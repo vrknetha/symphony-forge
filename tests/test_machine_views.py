@@ -115,6 +115,10 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     from test_run_records import configure, records
     from test_close import blocked, finding, report, CLEAN
     repo = configure(env)
+    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "",
+                    (repo.path / "forge.toml").read_text("utf-8"))
+    env.commit(repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
+    repo.git("push", "-q", "origin", "main")
     item, folder = env.start_fix()
     stub = repo.bin / "claude_agent_sdk/__init__.py"
     source = stub.read_text("utf-8")
@@ -181,7 +185,7 @@ def _next_rejects_the_first_placeholder_before_a_later_runnable_step(repo, gh):
     folder = worktree(repo, "task/BOARD-PAGE")
     # A human's historical merge lacks the outcome trailer now written by forge merge.
     repo.git("merge", "-q", "--squash", "task/BOARD-PAGE")
-    repo.git("commit", "-qm", "Merge the board task without an outcome")
+    repo.git("commit", "--allow-empty", "-qm", "Merge the board task without an outcome")
     repo.git("push", "-q", "origin", "main")
     repo.git("worktree", "remove", str(folder))
     made = repo.forge("fix", "start", "Polish the guide", "--done", "Reads clearly", "--slug", "polish")
@@ -269,7 +273,7 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
                'models.build = { model = "gpt-6.1-sol", effort = "medium" }\n'
                'models.fix = { model = "gpt-6-luna", effort = "high" }\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose build model")
+    repo.git("commit", "--allow-empty", "-qm", "Choose build model")
     story(repo)
     repo.git("worktree", "add", str(repo.path.parent / "repo-BOARD"), "story/BOARD")
     assert plain_next(repo)[0] == "forge task start BOARD/PAGE"
@@ -347,7 +351,7 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
         lock.unlink()
     # A landed task is finished, even though the committed state still says working.
     repo.git("add", "-A", cwd=folder)
-    repo.git("commit", "-qm", "Finish the task", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qm", "Finish the task", cwd=folder)
     repo.git("merge", "--no-ff", "-m", "Accept the task", "task/BOARD-PAGE")
     repo.git("push", "-q", "origin", "main")
     child = next(r for r in view(repo, "board")["items"] if r["id"] == "BOARD")["children"][0]
@@ -361,7 +365,7 @@ def _successful_checks_do_not_replace_close_receipts(repo, gh, context):
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + 'checks = ["forge-pr-check"]\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose required check")
+    repo.git("commit", "--allow-empty", "-qm", "Choose required check")
     repo.git("push", "-q", "origin", "main")
     story(repo)
     assert repo.forge("task", "start", "BOARD/PAGE").returncode == 0
@@ -391,7 +395,7 @@ def _successful_checks_do_not_replace_close_receipts(repo, gh, context):
     assert row["next"] == {"command": "forge close polish", "line": "Polish the guide is waiting for its checks.",
                           "step": "forge close polish"}
     # The GitHub request must ask for the fallback; a canned response cannot prove that.
-    query = next(c for c in gh.calls() if c[:2] == ["api", "graphql"])
+    query = next(c for c in gh.calls("api", "graphql", query="StatusContext"))
     assert "startedAt" in " ".join(query)
     assert "\n" not in query[-1], "Windows .cmd shims must receive the whole query on one line"
     # Failures need work, while other results still need close's receipt.
@@ -429,7 +433,7 @@ def _skipped_checks_fail_only_when_required(repo, gh, conclusion, required):
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + 'checks = ["forge-pr-check"]\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose required check")
+    repo.git("commit", "--allow-empty", "-qm", "Choose required check")
     repo.git("push", "-q", "origin", "main")
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
@@ -464,7 +468,7 @@ def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merg
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + f'merge = "{merge}"\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose merge owner")
+    repo.git("commit", "--allow-empty", "-qm", "Choose merge owner")
     repo.git("push", "-q", "origin", "main")
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
@@ -530,7 +534,8 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
         return
     setup(repo, keys=())
     assert view(repo, "board")["items"] == []
-    initial_calls = len([c for c in gh.calls() if c[:2] == ["api", "graphql"]])
+    check_query = "pullRequests(first: 25"
+    initial_calls = len(gh.calls("api", "graphql", query=check_query))
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:00:00+00:00")
     for name in ("first", "second", "older"):
         made = repo.forge("fix", "start", name, "--done", "Reads clearly", "--slug", name)
@@ -562,7 +567,7 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     # The --out board uses the same cache; it must not refresh the open checks early.
     written = repo.forge("board", "--out", str(repo.path / ".git/forge/cache-board.json"))
     assert written.returncode == 0, written.stderr
-    assert len([c for c in gh.calls() if c[:2] == ["api", "graphql"]]) == initial_calls + 1
+    assert len(gh.calls("api", "graphql", query=check_query)) == initial_calls + 1
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:01:00+00:00")
     rows = {r["id"]: r for r in view(repo, "board")["items"]}
     assert rows["first"]["pr"]["checks"] == "fail"
@@ -590,9 +595,9 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:04:00+00:00")
     events = {r["id"]: r for r in view(repo, "board")["items"]}["first"]["occurrences"]
     assert {e["id"] for e in events} == {"check-run:111371488291:2026-10-04T10:03:00Z", "status:SC_kwDNIULPAAAADOokTrg"}
-    calls = [c for c in gh.calls() if c[:2] == ["api", "graphql"]]
+    calls = gh.calls("api", "graphql", query=check_query)
     assert len(calls) == initial_calls + 5
-    assert "first: 25" in " ".join(calls[-1]) and "CREATED_AT" in " ".join(calls[-1])
+    assert all("CREATED_AT" in " ".join(call) for call in calls)
 
 
 @pytest.mark.parametrize("phase,history", [
@@ -619,7 +624,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt Forge v1.2.2")
+        repo.git("commit", "--allow-empty", "-qm", "Adopt Forge v1.2.2")
         env.commit(repo.path, ".factory/fixes/upgrade-client.json", json.dumps({
             "kind": "fix", "branch": "fix/upgrade-client", "why": "Upgrade Forge",
             "done_when": "The client uses this release", "status": "started"}))
@@ -632,7 +637,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stderr
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade Forge and sync")
+        repo.git("commit", "--allow-empty", "-qm", "Upgrade Forge and sync")
         checkout = env.tmp / "upgraded-checkout"
         remote = repo.git("remote", "get-url", "origin")
         repo.git("clone", "-q", "--branch", "fix/upgrade-client", str(repo.path), str(checkout))
@@ -741,7 +746,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
             if merged_fix:
                 # Retain the merged worktree to cover its permission-dependent cleanup instruction.
                 repo.git("merge", "--squash", "fix/tidy-readme")
-                repo.git("commit", "-qm", "Accept the fix")
+                repo.git("commit", "--allow-empty", "-qm", "Accept the fix")
                 repo.git("push", "-q", "origin", "main")
             repo.git("remote", "set-url", "origin", str(env.tmp / "unreachable.git"))
             offline = {r["id"]: r for r in view(repo, "board")["items"]}

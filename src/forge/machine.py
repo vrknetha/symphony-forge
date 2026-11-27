@@ -25,8 +25,10 @@ _WAIT_REASONS = {
 
 COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
     "help": "Show this release's machine-wide runs", "position": 60,
-    "args": [(("--json",), {"action": "store_true"})],
-    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person |"},
+    "args": [(("--json",), {"action": "store_true"}),
+             (("--box",), {"choices": ["setup", "off"], "help": "Set up or turn off your own Linux machine"}),
+             (("--host",), {"metavar": "NAME"}), (("--yes",), {"action": "store_true"})],
+    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off |"},
     {"words": "stop", "run": "stop", "changes_state": False,
     "help": "Stop a running or waiting run (only a person)", "position": 61,
     "args": [(("item",), {"nargs": "?"}), (("--repo",), {"metavar": "ROOT"}),
@@ -250,7 +252,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
             round_number = (round_number + 1 if isinstance(round_number, int)
                             else 1 if state.get("status") == "started" else None)
             near_end = bool(state.get("tests") or (round_number and round_number > 1))
-    title = _title(repo, item, state, kind == "read", kind == "read")
+    title = _title(repo, item, state, kind == "read", kind == "read") or ("A question" if kind == "ask" else None)
     entry = {"id": str(uuid.uuid4()), "version": __version__, "kind": kind, "repo_root": root.as_posix(),
              "checkout_root": repo.resolve().as_posix(),
              "repo_name": root.name, "item": item, "title": title, "model": model, "effort": effort,
@@ -546,6 +548,13 @@ def _pressed(agents: list[dict[str, Any]]) -> bool:
 
 def lanes(args: Any) -> int:
     """Show every release's runs, while all of them count towards queue admission."""
+    if args.host and args.box != "setup":
+        raise repo.Refused("Use --host only with --box setup.", "forge lanes --box setup --host <name>")
+    if args.yes and args.box != "off":
+        raise repo.Refused("Use --yes only with --box off.", "forge lanes --box off")
+    if args.box:
+        from forge import box
+        return box.command(repo.root(), args)
     result = view()
     now = datetime.fromisoformat(repo.now())
     live = _live_steps([run for lane in result.values() for run in lane["entries"]])

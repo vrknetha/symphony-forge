@@ -14,9 +14,9 @@ const CUT = 120
 const BLUE = '#1d4ed8'
 const SOFT = '#7f7f7f1f'
 const TRACK = '#7f7f7f40'
-const GROUPS: Record<string, string> = { work: 'Building', test: 'Tests', review: 'Review', read: 'Review' }
+const GROUPS: Record<string, string> = { work: 'Building', test: 'Tests', review: 'Review', read: 'Review', ask: 'Questions' }
 // A run Forge started with no item (a test run on the default branch) still shows, under a plain name.
-const PLAIN: Record<string, string> = { work: 'A build', test: 'A test run', review: 'A review', read: 'A plan read' }
+const PLAIN: Record<string, string> = { work: 'A build', test: 'A test run', review: 'A review', read: 'A plan read', ask: 'A question' }
 const OLDER = "This laptop's Forge is older than the pane. Update Forge to see what needs you."
 const MODELS = [/claude-([a-z]+)/, /gpt-[\d.]+-([a-z]+)/]
 
@@ -176,8 +176,8 @@ async function refresh(c: Ctx, $: CoreEngineInterface) {
   c.reading = true
   try {
     c.lastRead = await $.clock.now()
+    // A note follows a person's action: it stays through refreshes until the person acts again.
     take(c, await read(c, $), await $.clock.now())
-    c.note = null
     if ((await $.session.surfaces()).includes('desktop') && await isDesktop(c, $)) {
       const rows = rowsOf(c, c.answer!, c.answer!.at, await mainRoot(c, $))
       const row = rows.find(r => r.id === c.selected) ?? rows[0]
@@ -213,7 +213,7 @@ function rowsOf(c: Ctx, have: Answer, now: number, main: string): Row[] {
 function view(c: Ctx, now: number, main: string) {
   const needs = (c.answer?.lanes.needs ?? []).map(n => (n.repoName && !same(n.repoRoot, main) ? `${n.title} in ${n.repoName}` : n.title))
   const rows = c.answer ? rowsOf(c, c.answer, now, main) : []
-  const groups = ['Building', 'Tests', 'Review'].map(name => ({ name, rows: rows.filter(row => row.group === name) })).filter(group => group.rows.length)
+  const groups = ['Building', 'Tests', 'Review', 'Questions'].map(name => ({ name, rows: rows.filter(row => row.group === name) })).filter(group => group.rows.length)
   return {
     rows, groups, busy: c.answer?.lanes.busy === true, loading: !c.answer && !c.failed, attention: needs.length > 0 && !c.answer?.lanes.older,
     needs: !c.answer ? [] : c.answer.lanes.older ? [OLDER] : !needs.length ? ['Nothing needs you.'] : needs.length === 1 ? [`${needs[0]} needs you.`] : [`${needs.length} items need you.`, `First: ${needs[0]}.`],
@@ -274,6 +274,7 @@ export const register: Register = (on, options) => {
 
   // A fault here hands the command on to the guide skill.
   on('command.run', { command: 'forge' }, async $ => {
+    c.note = null
     const opened = await $.ui.open({ id: PANE, title: 'Forge', focus: true })
     if (opened.isPlaced) {
       void refresh(c, $)
@@ -310,10 +311,21 @@ export const register: Register = (on, options) => {
       } catch { return }
       try {
         const fresh = await read(c, $)
-        if (!fresh.runs.some(r => r.id === target.id)) { c.note = 'That run has ended.'; take(c, fresh, await $.clock.now()); return }
+        const now = fresh.runs.find(r => r.id === target.id)
+        // A run that joined a Claude session while the question was open: forge stop would clear Forge's record but not the subagent.
+        if (!now || now.native) {
+          c.note = now ? 'This run is now a subagent of an agent session. Ask that session\'s agent to stop it.' : 'That run has ended.'
+          take(c, fresh, await $.clock.now())
+          return
+        }
         const cwd = await $.session.root().catch(() => undefined)
         const done = await $.process.run(['forge', 'stop', '--id', target.id], { cwd, timeoutMs: 20000 })
         if (done.exitCode !== 0) c.note = 'Forge could not stop the run.'
+        // Forge's own words stay visible: the first line of the stop result, else of stderr. The plain result needs no note.
+        else {
+          const said = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
+          c.note = (said(done.stdout).length ? said(done.stdout).find(line => line !== 'Stopped the run.') : said(done.stderr)[0]) ?? null
+        }
       } catch { c.note = 'Forge did not answer.' } finally { $.ui.invalidate('ui.render') }
     }
     const buttons = (): RenderNode[] => (row ? [

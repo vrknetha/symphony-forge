@@ -16,7 +16,7 @@ const run = (o: Record<string, unknown>) => ({
   output_path: null, progress: null, ...o,
 })
 const lanes = (agents: object[], tests: object[] = [], more: object = {}) => ({
-  version: '1.2.40', needs_you: [], busy: false, agents: { size: 4, entries: agents }, tests: { size: 4, used: tests.length, entries: tests }, ...more,
+  version: '1.2.50', needs_you: [], busy: false, agents: { size: 4, entries: agents }, tests: { size: 4, used: tests.length, entries: tests }, ...more,
 })
 const answer = (value: unknown) => ({ value: { exitCode: 0, stdout: JSON.stringify(value), stderr: '' } })
 const inOrder = (drawn: string, words: string[]) => words.reduce((from, word) => {
@@ -370,6 +370,49 @@ test('3: buttons: a row is selected by its title; Open output and Stop run work'
   await ui.press({ key: 'stop-run' })
   expect(stops().length).toBe(1)
   expect(JSON.stringify(await ui.drawn())).toContain('That run has ended.')
+})
+
+test('3: Stop does not stop a run that became a session subagent while the question was open, and shows Forge\'s warning', async ($, on) => {
+  const world = machine(on)
+  const { clock } = world
+  // The run joins the session once the Stop question has been asked.
+  world.lanes = () => lanes([run({ id: 'a', title: 'First', native: world.asked.length > 0 })])
+  await $.session.start(started('terminal'))
+  const ui = await $.ui.mount(pane('terminal'))
+  await clock.advance(1000)
+  const stops = () => world.calls.filter(argv => argv[1] === 'stop')
+  world.answers = 'Stop'
+  await ui.press({ key: 'stop-run' })
+  expect(stops()).toEqual([])
+  expect(JSON.stringify(await ui.drawn())).toContain('This run is now a subagent of an agent session. Ask that session\'s agent to stop it.')
+  expect(await ui.find({ key: 'stop-run' })).toBeFalsy()
+  // The note follows the person's action: it stays through every refresh until the person acts again.
+  for (let n = 0; n < 3; n++) {
+    await clock.advance(5000)
+    expect(JSON.stringify(await ui.drawn())).toContain('now a subagent of an agent session')
+  }
+  await ui.press({ key: 'run-a' })
+  expect(JSON.stringify(await ui.drawn())).not.toContain('now a subagent of an agent session')
+})
+
+test('3: Stop shows the first line Forge prints when it stops a run', async ($, on) => {
+  const world = machine(on)
+  const { clock } = world
+  world.lanes = () => lanes([run({ id: 'a', title: 'First' })])
+  world.run = argv => (argv[1] === 'stop'
+    ? { value: { exitCode: 0, stdout: 'Stopped Forge\'s hold; stop the subagent in your session too.\nMore.\n', stderr: 'warning: a diagnostic\n' } }
+    : answer(lanes([run({ id: 'a', title: 'First' })])))
+  await $.session.start(started('terminal'))
+  const ui = await $.ui.mount(pane('terminal'))
+  await clock.advance(1000)
+  world.answers = 'Stop'
+  await ui.press({ key: 'stop-run' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('Stopped Forge\'s hold; stop the subagent in your session too.')
+  expect(drawn).not.toContain('More.')
+  expect(drawn).not.toContain('a diagnostic')
+  await clock.advance(5000)
+  expect(JSON.stringify(await ui.drawn())).toContain('Stopped Forge\'s hold; stop the subagent in your session too.')
 })
 
 test('3: the desktop draws more: meters, tags, progress and the latest output', async ($, on) => {
