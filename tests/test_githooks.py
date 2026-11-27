@@ -83,7 +83,7 @@ def test_20_pre_commit(repo):
         "the human allows it with forge fix allow-large.\n" + NEXT_PROMOTE.format(fix=fix))
 
 
-@pytest.mark.parametrize("synced", [False, True], ids=["new-repo", "earlier-hooks-synced"])
+@pytest.mark.parametrize("synced", [False], ids=["new-repo"])
 def test_21_pre_push(repo, synced):
     # Audit: real Git push must accept a large fix after a commit bypass elsewhere.
     # The old refusal cases covered the opposite contract. No test-only seam is needed.

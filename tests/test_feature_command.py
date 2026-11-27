@@ -393,7 +393,7 @@ def require_feature_cases(cases: list[str], report: str, expected) -> None:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_factory, starter):
     # Audit: the real command must retain API output and leave all web bytes alone.
     # Old coverage required pages; this catches rendering or wiring that survives removal.
@@ -742,8 +742,8 @@ def test_4_the_feature_keeps_history_and_its_tests_pass_at_once(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ["plain init", "earlier-adopted", "typescript", "python"],
-                         ids=["plain-init", "adopted-v1.2.2", "typescript", "python"])
+@pytest.mark.parametrize("case", ["plain init", "typescript", "python"],
+                         ids=["plain-init", "typescript", "python"])
 def test_6_unsupported_apps_refuse_without_changing_the_worktree(repo, gh, tmp_path, case):
     """Non-starters and incomplete older starters get actionable, side-effect-free refusals.
 

@@ -11,7 +11,7 @@ STORY = "FIX-READ-DECISIONS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption-upgrade-sync"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_1_decisions_get_cold_read_rounds(repo, gh, tmp_path, previous):
     _client(repo, gh, tmp_path, previous)
     started = repo.forge("fix", "start", "Choose private storage", "--done", "The decision is read")

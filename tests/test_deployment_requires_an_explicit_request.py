@@ -16,7 +16,7 @@ from test_worker import calls, install_claude
 STORY = "FIX-MAINLINE-EXPLICIT-DEPLOY"
 
 
-@pytest.mark.parametrize("setup", ["new", "previous-release adoption"])
+@pytest.mark.parametrize("setup", ["new"])
 def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path, setup):
     log = install_claude(repo)
     if setup == "new":

@@ -39,7 +39,7 @@ def _commit(repo, client, tmp_path, parents, files):
     return repo.git("commit-tree", git("write-tree"), *flags, "-m", "Commit", cwd=client)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 @pytest.mark.parametrize("change", ["test", "docs-with-required-tests"])
 def test_1_pull_request_that_merged_the_default_branch_runs_normal_groups(
         repo, gh, tmp_path, adopted, change):

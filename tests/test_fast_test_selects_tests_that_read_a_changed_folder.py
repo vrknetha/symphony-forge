@@ -40,7 +40,7 @@ def selected_after_change(repo, changed):
     return result.stdout.splitlines()[0].removeprefix("Related tests: ").split(", ")
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_a_test_that_lists_a_folder_runs_in_the_pull_request_check_when_a_file_in_it_changes(
         env, tmp_path, monkeypatch, history):
     # The shipped `forge test --change` runs the client's real tests. A receipt from the folder

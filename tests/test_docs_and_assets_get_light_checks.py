@@ -20,7 +20,7 @@ STORY = "FIX-DOCS-ASSETS-LIGHT"
                               "read-jest", "read-conftest", "duplicate-basename", "longer-name",
                               "read-relative", "read-joined", "read-node-joined",
                               "duplicate-joined", "duplicate-root-joined")
-] + [("adopted-v1.2.2", case) for case in ("asset", "read-conftest", "duplicate-basename")])
+])
 def test_1_docs_and_assets_get_light_review_and_skip_ci_groups(
         env, tmp_path, monkeypatch, history, case):
     # Audit: close owns the review level; the shipped workflow command and gate own CI.

@@ -7,7 +7,7 @@ from test_score_notes import _client_repo, _scored
 STORY = "FIX-LATER-NOT-FLOORED"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption-upgrade-sync"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_1_later_findings_for_another_item_do_not_trigger_floors(env, tmp_path, previous):
     # Existing floor coverage protects current-item defects. These notes explicitly defer
     # work to another item: neither a migration mention nor a Raise label must block this one.

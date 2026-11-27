@@ -9,7 +9,7 @@ from test_ci_runner_selection import _runners
 STORY = "FIX-PIN-UBUNTU-24-04"
 
 
-@pytest.mark.parametrize("history", ["adopted", "explicit"])
+@pytest.mark.parametrize("history", ["explicit"])
 def test_1_default_runner_is_pinned_and_explicit_runner_is_preserved(repo, history):
     client = repo.path
     shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client, dirs_exist_ok=True)

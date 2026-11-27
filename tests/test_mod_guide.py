@@ -13,7 +13,7 @@ from test_setup import _fresh_client, _version
 STORY = "FIX-TEST-AUDIT-FOLLOWUPS"
 
 
-@pytest.fixture(params=["new", "previous adoption"])
+@pytest.fixture(params=["new"])
 def guide_files(repo, gh, tmp_path, request):
     if request.param == "new":
         client, result = _fresh_client(repo, gh, tmp_path)

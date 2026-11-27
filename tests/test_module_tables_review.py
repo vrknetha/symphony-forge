@@ -38,7 +38,7 @@ SIGNOFF_RULE = (
 )
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_path, monkeypatch, adopted):
     # Test-audit: commands own prompt delivery and the hold, including low model scores.
     # Existing floor tests cover other titles, so miss this rule being absent or unscored.

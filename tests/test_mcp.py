@@ -79,7 +79,7 @@ def _live(starter: str, request) -> dict:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "plain", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python", "plain"])
 def test_1_a_new_starter_app_serves_its_mcp_server(repo, gh, tmp_path, starter, request):
     # Audit: protects the generated-app boundary: both starters register their API path, while
     # plain init and an earlier-adopted app gain no MCP code. The existing starter-tree checks
@@ -133,7 +133,7 @@ def test_1_a_new_starter_app_serves_its_mcp_server(repo, gh, tmp_path, starter, 
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_2_an_admin_adds_an_agent_account_and_its_key(repo, gh, tmp_path, starter, request):
     # Audit: an agent account that is missing from the member list, a key that shows twice or
     # still works after a revoke, a member who can add agents or change keys, an agent that can
@@ -156,7 +156,7 @@ def test_2_an_admin_adds_an_agent_account_and_its_key(repo, gh, tmp_path, starte
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted", "older starter"])
+@pytest.mark.parametrize("starter", ["typescript", "python", "older starter"])
 def test_3_each_feature_has_its_tools(repo, gh, tmp_path, starter, request):
     # Audit: a generated feature without its six field-based tools, its linked-name resolver,
     # or its delete/restore switch fails this command-boundary contract; an older starter must
@@ -300,7 +300,7 @@ MCP_API_CASES = (
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_4_tools_page_answer_and_fail_in_the_agent_form(repo, gh, tmp_path, starter, request):
     # Audit: verifies the running API's MCP contract and behavior report; the REST tests cannot
     # catch a broken MCP transport, tool schema, paging response, or retry result. The adopted

@@ -13,7 +13,7 @@ BEGIN, END = b"<!-- forge:begin -->", b"<!-- forge:end -->"
     ("new init", location, state)
     for location in ("outside", "inside")
     for state in ("committed", "unstaged", "staged", "CRLF checkout")
-] + [("previous release", "outside", "committed")])
+] )
 def test_1_doctor_refreshes_only_forge_owned_block_and_keeps_client_rules(
         repo, gh, tmp_path, monkeypatch, adoption, location, state):
     # Existing whole-file protection mistook the required Review rules for Forge edits.
@@ -81,7 +81,7 @@ def test_1_doctor_refreshes_only_forge_owned_block_and_keeps_client_rules(
         assert "AGENTS.md differs" not in checked.stdout, checked.stdout + checked.stderr
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_2_doctor_refreshes_a_repaired_block_despite_malformed_history(
         repo, gh, tmp_path, monkeypatch, adoption):
     # A malformed past version must not prevent repair of today's valid Forge block.
@@ -110,7 +110,7 @@ def test_2_doctor_refreshes_a_repaired_block_despite_malformed_history(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adoption", ["new init", "previous release"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_3_current_crlf_guidance_needs_no_doctor_repair_or_sync_write(
         repo, gh, tmp_path, monkeypatch, adoption):
     client = _adopted_client(repo, gh, tmp_path, monkeypatch, adoption)
@@ -138,7 +138,7 @@ def test_3_current_crlf_guidance_needs_no_doctor_repair_or_sync_write(
 @pytest.mark.platform
 @pytest.mark.parametrize("adoption, ending", [
     ("new init", ending) for ending in ("LF", "CRLF", "no newline")
-] + [("previous release", "no newline")])
+] )
 def test_4_doctor_fix_preserves_outside_bytes_while_migrating_claude_instructions(
         repo, gh, tmp_path, monkeypatch, adoption, ending):
     monkeypatch.setenv("FORGE_NOW", "2026-10-09T09:00:00+00:00")

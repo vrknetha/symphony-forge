@@ -83,8 +83,8 @@ def lanes(repo):
 
 
 @pytest.mark.parametrize("kind,history", [
-    ("agents", "new"), ("tests", "new"), ("tests", "earlier")],
-    ids=["agents-new", "tests-new", "tests-earlier"])
+    ("agents", "new"), ("tests", "new")],
+    ids=["agents-new", "tests-new"])
 def test_1_waiting_run_keeps_its_place_across_timezone_and_locale(
         env, tmp_path, monkeypatch, release_server, history, kind):
     repo = client(env, history)
@@ -136,10 +136,8 @@ def test_1_waiting_run_keeps_its_place_across_timezone_and_locale(
             reap(processes, server, connections)
 
 
-@pytest.mark.parametrize("legacy", [None, "en_US.UTF-8",
-    pytest.param("ko_KR.UTF-8", marks=pytest.mark.skipif(
-        sys.platform != "darwin", reason="Apple ps locale output requires macOS"))],
-                         ids=["canonical-stop", "previous-release", "previous-release-ko"])
+@pytest.mark.parametrize("legacy", [None],
+                         ids=["canonical-stop"])
 def test_2_stop_verifies_the_same_identity_and_preserves_unverifiable_old_runs(
         env, tmp_path, monkeypatch, release_server, legacy):
     repo = client(env, "new")

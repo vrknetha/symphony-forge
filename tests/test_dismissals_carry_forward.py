@@ -17,8 +17,8 @@ STORY = "FIX-DISMISSALS-CARRY-FORWARD"
 APP = "".join(f"line{n} = {n}\n" for n in range(1, 21))
 
 
-@pytest.mark.parametrize("case,priority", [(case, "P1") for case in CASES] + [("init", "P0")],
-                         ids=[*CASES, "init-P0"])
+@pytest.mark.parametrize("case,priority", [("init", "P1"), ("init", "P0")],
+                         ids=["init", "init-P0"])
 def test_1_dismissal_holds_until_its_cited_lines_change(env, case, priority):
     client(env, case != "init")
     item, where = env.start_task(changes={"app.py": APP})

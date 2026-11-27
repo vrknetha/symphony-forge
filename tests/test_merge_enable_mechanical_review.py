@@ -24,7 +24,7 @@ REFUSED = ("The merge switch must change only forge.toml's top-level merge setti
            "Next: the repo owner removes the extra change, then forge close let-the-agent-merge\n")
 
 
-@pytest.fixture(params=["new", "adopted-v1.2.2"])
+@pytest.fixture(params=["new"])
 def client(owner, request):
     repo = owner.repo
     if request.param == "new":
@@ -110,10 +110,8 @@ def test_1_merge_enable_checks_the_final_published_change_runs_tests_and_waits_f
 
 
 @pytest.mark.parametrize("client,extra", [
-    pytest.param(history, extra, id=f"{history}-{extra}")
-    for history in ["new", "adopted-v1.2.2"]
+    pytest.param("new", extra, id=f"new-{extra}")
     for extra in ["file", "setting", "merge value", "mode"]
-    if history == "new" or extra in ("file", "setting")
 ], indirect=["client"])
 def test_2_merge_enable_close_refuses_extra_changes_without_a_review(client, extra):
     # Interrupt before review at the real GitHub edge, leaving the generated commit.

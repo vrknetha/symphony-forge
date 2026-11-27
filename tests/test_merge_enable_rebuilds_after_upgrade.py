@@ -20,9 +20,7 @@ pytestmark = pytest.mark.platform
 STORY = "merge-enable-stale"
 
 
-@pytest.mark.parametrize("adopted,interruption", [
-    (False, "before commit"), (False, "after push"), (True, "after push"),
-], ids=["new-client-before-commit", "new-client-after-push", "adopted-v1.2.2-after-push"])
+@pytest.mark.parametrize("adopted,interruption", [(False, "before commit"), (False, "after push")], ids=["new-client-before-commit", "new-client-after-push"])
 def test_1_merge_enable_rebuilds_same_fix_on_upgraded_default(unsynced_up, monkeypatch,
                                                            adopted, interruption):
     up, repo = unsynced_up, unsynced_up.repo

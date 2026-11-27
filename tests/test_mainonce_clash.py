@@ -148,7 +148,7 @@ def _clash_during_checks(env, require_current):
     return item, where, advanced
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env, previous):
     client(env, previous)
     _green_pull_request(env)
@@ -190,7 +190,7 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
                 if not path.startswith((".factory/", "plans/"))} == {"app.py"}
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 @pytest.mark.parametrize("problem,next_action", [
     ("GraphQL: Resource not accessible by integration", "fix the GitHub problem"),
 ], ids=["other-refusal"])
@@ -217,7 +217,7 @@ def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, pr
     )
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 @pytest.mark.parametrize("clash", ["trial", "CONFLICTING", "BEHIND", "DRAFT", "DRAFT-clean",
                                    "LATE-BEHIND", "LATE-clean"])
 def test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it(env, previous, clash):

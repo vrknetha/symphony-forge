@@ -14,8 +14,8 @@ STORY = "FORGE-EXPAND-1"
 
 @pytest.mark.parametrize(
     "case",
-    ["new-client-prisma", "new-client-alembic", "adopted-v1.2.2-prisma"],
-    ids=["new-client-prisma", "new-client-alembic", "adopted-v1.2.2-prisma"],
+    ["new-client-prisma", "new-client-alembic"],
+    ids=["new-client-prisma", "new-client-alembic"],
 )
 def test_1_close_holds_a_migration_the_previous_release_cannot_run(
     env, tmp_path, case

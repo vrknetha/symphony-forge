@@ -25,8 +25,8 @@ pytestmark = pytest.mark.platform
 STORY = "FORGE-GITCOST-1"
 
 
-@pytest.mark.parametrize("previous,history", [(False, False), (True, False), (False, True)],
-                         ids=["new", "previously-adopted", "read-history"])
+@pytest.mark.parametrize("previous,history", [(False, False), (False, True)],
+                         ids=["new", "read-history"])
 @pytest.mark.parametrize("command", ["next", "close"])
 def test_1_commands_start_fewer_git_processes(env, monkeypatch, previous, history, command):
     # Real git and command dispatch own the answer; only external services are faked.

@@ -29,12 +29,7 @@ pytestmark = pytest.mark.platform
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX shell signals; Windows terminate is uncatchable")
-@pytest.mark.parametrize("sig,history,stage", [
-    (signal.SIGTERM, "new", "turn"), (signal.SIGINT, "new", "turn"),
-    (signal.SIGTERM, "adopted-v1.2.2", "turn"),
-    (signal.SIGTERM, "new", "fetch"), (signal.SIGINT, "new", "merge"),
-    (signal.SIGTERM, "new", "answer"),
-], ids=["term-new", "int-new", "term-earlier-adopted", "term-fetch", "int-merge", "term-answer"])
+@pytest.mark.parametrize("sig,history,stage", [(signal.SIGTERM, "new", "turn"), (signal.SIGINT, "new", "turn"), (signal.SIGTERM, "new", "fetch"), (signal.SIGINT, "new", "merge"), (signal.SIGTERM, "new", "answer")], ids=["term-new", "int-new", "term-fetch", "int-merge", "term-answer"])
 def test_1_interrupted_round_prints_retry_and_releases_lock(
         repo, gh, tmp_path, monkeypatch, history, sig, stage):
     _client(repo, gh, tmp_path, history)

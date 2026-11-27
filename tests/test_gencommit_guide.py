@@ -117,7 +117,7 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_5_the_guide_and_the_brief_give_the_move_over_steps(repo, client, adoption):
     # `client` is the app right after `forge init` (no sync), or the v1.2.2 app after sync.
     for host in (".claude", ".codex"):

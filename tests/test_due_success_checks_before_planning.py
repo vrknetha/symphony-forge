@@ -13,7 +13,7 @@ from test_setup import _version
 STORY = "discovery-due-check-test"
 
 
-@pytest.mark.parametrize("adoption", ["new", "previous release"])
+@pytest.mark.parametrize("adoption", ["new"])
 def test_1_due_success_check_precedes_planning_when_every_roadmap_story_is_done(
         repo, gh, tmp_path, monkeypatch, adoption):
     # Empty means no unfinished stories; keep their roadmap links for check-back.

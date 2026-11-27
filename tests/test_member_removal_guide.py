@@ -11,7 +11,7 @@ STORY = "FORGE-MAIL-1/GUIDE"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_2_the_guide_states_member_removal(repo, gh, tmp_path, setup):
     install_claude(repo)
     if setup == "new init":

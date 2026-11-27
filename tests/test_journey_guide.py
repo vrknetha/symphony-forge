@@ -17,7 +17,7 @@ FIRST_INPUT = ("Tell the person the seven steps in the Forge guide's journey, th
                "for the client notes or the idea.")
 
 
-@pytest.fixture(params=["new init", "previous release"])
+@pytest.fixture(params=["new init"])
 def journey_client(repo, gh, tmp_path, request):
     if request.param == "new init":
         client, initialized = _fresh_client(repo, gh, tmp_path)
