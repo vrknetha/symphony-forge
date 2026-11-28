@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PLANQUEUE-1-PLAN",
+  "chat": {
+    "approval": "2bb64e408c25024bc45e4df4fa11643a24d0d50d79f57db9d06ac25b9a86735d",
+    "claude": null,
+    "conversation": "01a22237-b373-7ab3-8013-2bd53afce683",
+    "head": null,
+    "start": "7c36b2b20471f2ed952d9436bc62c31422169502"
+  },
   "round": 1,
   "status": "working",
   "steps": [
