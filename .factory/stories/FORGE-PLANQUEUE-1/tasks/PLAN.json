@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-PLANQUEUE-1-PLAN",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T12:52:53.565761+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T12:53:22.921480+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "564c3096302c27d20e2b9026953bceccbd45369a",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
