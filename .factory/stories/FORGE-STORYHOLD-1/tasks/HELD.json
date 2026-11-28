@@ -1,6 +1,13 @@
 {
   "base": "6c194d24fe5435128e8620cfe2138de7a139d447",
   "branch": "task/FORGE-STORYHOLD-1-HELD",
+  "chat": {
+    "approval": "c834bb01e399e37e93acc1edabf79d8ab11efe20bba03edd9f3fead4b3bbd161",
+    "claude": null,
+    "conversation": "01a2228a-906a-7af0-b6c1-0bfaea48e3ec",
+    "head": null,
+    "start": "da3be2f7778f0696a56780f765ddca21455ca609"
+  },
   "round": 1,
   "stacked_on": "FORGE-STORYHOLD-1/RESTORE",
   "status": "working",
