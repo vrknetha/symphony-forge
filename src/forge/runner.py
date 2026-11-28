@@ -89,12 +89,17 @@ def record_install(cwd: Path) -> None:
     _installed_at()
 
 
-def _story_eligible(top: Path, key: str, cutoff: datetime) -> bool:
-    record = story.state_of(top, key, story.plan_ref(top, key))
-    if record.get("status") == "dropped":
+def _recent_approval(record: dict[str, Any], cutoff: datetime) -> bool:
+    approval = record.get("approval") or {}
+    if record.get("status") == "dropped" or not approval.get("hash"):
         return False
-    approved_at = _parse_time((record.get("approval") or {}).get("at"))
-    return approved_at is not None and approved_at >= cutoff
+    dates = [approval.get("at"), *(step.get("at") for step in record.get("steps", [])
+                                  if step.get("step") == "restore")]
+    return any(at is not None and at >= cutoff for at in map(_parse_time, dates))
+
+
+def _story_eligible(top: Path, key: str, cutoff: datetime) -> bool:
+    return _recent_approval(story.state_of(top, key, story.plan_ref(top, key)), cutoff)
 
 
 def _item_eligible(top: Path, item: str, state: dict[str, Any], cutoff: datetime) -> bool:
@@ -186,7 +191,7 @@ def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
 
 
 def _has_approved_unstarted(top: Path, cutoff: datetime) -> bool:
-    """Local-only check: any story approved at or after `cutoff` with an unmerged task."""
+    """Local-only check for a recently approved or restored story with an unmerged task."""
     landed = story.landed_ref(top)
     keys = set(story.stories_here(top))
     refs = repo.run("git", "for-each-ref", "--format=%(refname)",
@@ -198,10 +203,7 @@ def _has_approved_unstarted(top: Path, cutoff: datetime) -> bool:
     for key in keys:
         ref = story.plan_ref(top, key)
         record = story.state_of(top, key, ref)
-        if record.get("status") in ("done", "dropped") or not (record.get("approval") or {}).get("hash"):
-            continue
-        approved_at = _parse_time((record.get("approval") or {}).get("at"))
-        if approved_at is None or approved_at < cutoff:
+        if record.get("status") == "done" or not _recent_approval(record, cutoff):
             continue
         doc = story._plan(top, key)
         if not doc:
