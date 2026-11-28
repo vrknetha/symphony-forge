@@ -243,6 +243,11 @@ about every 30 seconds for parts that can start. It polls pull requests waiting 
 merge and removes finished folders.
 It ends when the remaining items need an owner answer or there is no work left. A Forge command
 wakes it again. If Forge's source files change, the runner starts a fresh copy between runs.
+The runner can answer up to two builder questions per item. It uses the repository, the approved
+plan, or recorded decisions. It checks the cited file and sends the answer with
+`forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
+the builder still needs a choice. Questions about plan approval, wider scope, known defects,
+another review round, or a split go to the owner unless a recorded standing choice covers them.
 Check progress with `forge board` and
 `forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a cold read at its round limit stops
