@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T02:35:52.661867+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T02:36:16.276785+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The coordinator guide sends routine builder and model changes through a shared settings fix even though Forge supports direct edits to forge.local.toml."
+  "stuck": {
+    "close": null,
+    "head": "6f861893d3876d51bde459d0214c06800e76a869",
+    "keys": {},
+    "round": null
+  },
+  "why": "The coordinator guide sends routine builder and model changes through a shared settings fix even though Forge supports direct edits to forge.local.toml.",
+  "worker": "codex"
 }
