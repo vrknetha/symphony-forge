@@ -17,7 +17,7 @@ STORY = "FORGE-STORYHOLD-1"
 
 @pytest.mark.platform
 @pytest.mark.parametrize("case", ["recreate", "keep", "branch-only", "merged", "task-overlap",
-                                 "fix-overlap", "different", "legacy", "runner", "options"])
+                                 "fix-overlap", "ahead", "behind", "diverged", "legacy", "runner", "options"])
 def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
     repo = land.repo
     folder, part = _start_one(land, tmp_path, monkeypatch, claude_payload, INDEPENDENT_PARTS_PLAN)
@@ -75,26 +75,41 @@ def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
     if case == "fix-overlap":
         fix = _start(repo, "other-work")
         land.commit(fix, "one.txt", "Other work\n", "Work on the same file")
-    if case == "different":
+    if case in ("behind", "diverged"):
+        peer = tmp_path / "peer"
+        repo.git("worktree", "add", "--detach", str(peer), f"origin/{branch}")
+        land.commit(peer, "one.txt", "Published work\n", "Build on another machine")
+        repo.git("push", "origin", f"HEAD:refs/heads/{branch}", cwd=peer)
+        repo.git("worktree", "remove", str(peer))
+    if case in ("ahead", "diverged"):
         land.commit(part, "one.txt", "Local work\n", "Keep local work")
+    if case in ("ahead", "behind", "diverged"):
+        local_tip = repo.git("rev-parse", branch)
+        published_tip = repo.git("rev-parse", f"origin/{branch}")
+        assert local_tip != published_tip
     if case == "runner":
         _mark_installed_before(tmp_path, datetime.now(timezone.utc).isoformat())
 
     options = ("--later",) if case == "options" else ()
     restored = repo.forge("story", "drop", STORY, "--undo", *options)
-    if case in ("task-overlap", "fix-overlap", "different", "options"):
+    if case in ("task-overlap", "fix-overlap", "diverged", "options"):
         assert restored.returncode == 1, restored.stdout + restored.stderr
         [line] = restored.stderr.splitlines()
         assert {
             "task-overlap": "OTHER/ONE", "fix-overlap": "other-work",
-            "different": "differ", "options": "--undo",
+            "diverged": "differ", "options": "--undo",
         }[case] in line
+        if case == "diverged":
+            assert repo.git("rev-parse", branch) == local_tip
         assert repo.git("rev-parse", f"origin/story/{STORY}") == held_tip
         assert json.loads(database.read_text("utf-8"))[0]["state"] == "CLOSED"
         return
 
     assert restored.returncode == 0, restored.stdout + restored.stderr
     assert part.is_dir()
+    if case in ("ahead", "behind"):
+        assert repo.git("rev-parse", branch) == (local_tip if case == "ahead" else published_tip)
+        assert repo.git("rev-parse", f"origin/{branch}") == published_tip
     if case == "merged":
         assert not repo.git("branch", "--list", f"task/{STORY}-ONE")
     if case == "legacy":

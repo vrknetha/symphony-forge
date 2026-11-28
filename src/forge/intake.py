@@ -300,10 +300,14 @@ def story_drop(args: Any) -> None:
         raise repo.Refused(f"{key} has uncommitted changes. Commit or set them aside first.", "forge next")
     repo.git("merge", "--ff-only", "--no-overwrite-ignore", ref, cwd=path)
     if args.undo:
-        for part, source in restore:
-            args_to_add = ("-b", part) if source != part else ()
-            folder = task._folder(part.removeprefix("task/"))
-            repo.git("worktree", "add", "-q", *args_to_add, str(folder), source, cwd=top)
+        for part, source, update in restore:
+            folder = trees.get(part)
+            if folder is None:
+                args_to_add = ("-b", part) if source != part else ()
+                folder = task._folder(part.removeprefix("task/"))
+                repo.git("worktree", "add", "-q", *args_to_add, str(folder), source, cwd=top)
+            if update:
+                repo.git("merge", "-q", "--ff-only", "--no-overwrite-ignore", update, cwd=folder)
         _restore_story(path, key, state, records)
         (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
         return
@@ -358,7 +362,7 @@ def board_story_states(top: Path, history: dict) -> dict:
 
 
 def _restore_parts(top: Path, key: str, ref: str, main: str, records: list[str],
-                   merged: list[str], trees: dict[str, Path]) -> list[tuple[str, str]]:
+                   merged: list[str], trees: dict[str, Path]) -> list[tuple[str, str, str | None]]:
     from forge import story, task
 
     busy = task._started(main, top)
@@ -397,11 +401,14 @@ def _restore_parts(top: Path, key: str, ref: str, main: str, records: list[str],
         _, refusal = task.can_start(f"{key}/{tid}", [], scope, busy, main, top)
         if refusal:
             raise repo.Refused(str(refusal).splitlines()[0], "")
-        if branch in refs and remote in refs and repo.git("rev-parse", branch, cwd=top) != repo.git(
-                "rev-parse", remote, cwd=top):
-            raise repo.Refused(f"Local and remote work for {key}/{tid} differ. Reconcile the branch first.", "")
-        if branch not in trees:
-            restore.append((branch, branch if branch in refs else remote))
+        update = None
+        if branch in refs and remote in refs and repo.run(
+                "git", "merge-base", "--is-ancestor", remote, branch, cwd=top).returncode:
+            if repo.run("git", "merge-base", "--is-ancestor", branch, remote, cwd=top).returncode:
+                raise repo.Refused(f"Local and remote work for {key}/{tid} differ. Reconcile the branch first.", "")
+            update = remote
+        if branch not in trees or update:
+            restore.append((branch, branch if branch in refs else remote, update))
     return restore
 
 
