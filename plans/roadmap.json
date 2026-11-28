@@ -807,6 +807,12 @@
       "story": "An adapter behind the same admission path and machine limit as the AWS boxes. No Kubernetes: one small adapter per cloud.",
       "status": "pending",
       "order": 124
+    },
+    {
+      "key": "FORGE-PLANQUEUE-1",
+      "title": "Move story plans to approval without reminders",
+      "status": "pending",
+      "order": 133
     }
   ],
   "epics": [
