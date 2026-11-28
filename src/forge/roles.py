@@ -70,10 +70,27 @@ ROLES = {
 }
 
 
-def _family(model: str) -> str:
+def model_family(model: str) -> str:
     if model.startswith("gemini"):
         return "antigravity"
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
+
+
+def _earlier_builder(item: str, family: str) -> bool:
+    """Find past worker choices in Git, since each round replaces the worker in the state."""
+    from forge.story import json_of
+
+    top, path = repo.root(), repo.state_path(item)
+    branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+    refs = [f"refs/heads/{branch}" for branch in branches]
+    tips = repo.blob_texts(top, [f"{ref}:{path}" for ref in refs])
+    for ref in refs:
+        if json_of(tips.get(f"{ref}:{path}")).get("branch") != ref.removeprefix("refs/heads/"):
+            continue
+        commits = repo.git("log", "--full-history", "--format=%H", ref, "--", path, cwd=top)
+        snapshots = repo.blob_texts(top, [f"{sha}:{path}" for sha in commits.splitlines()])
+        return any(json_of(text).get("worker") == family for text in snapshots.values())
+    return False
 
 
 def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
@@ -84,9 +101,9 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
         return "codex" if shutil.which(codex_bin) else "claude"
     family = selected or cfg["tools"]
     name = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}[family]
-    if selected and family == built_by:
+    if selected and built_by and (family == built_by or _earlier_builder(item, family)):
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
-                     "ask the owner, then set reviews in forge.toml to another family"))
+                     "ask the owner, then set reviews in forge.local.toml to another family"))
     if family == "antigravity":
         from forge import antigravity
         if message := antigravity.problem():
@@ -108,6 +125,8 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
                  "codex": here == "codex" or codex.installed()}
     gone = recorded in installed and not installed[recorded]
     other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
     # Both keeps the earlier reader while it is installed.
     reader = (cfg["tools"] if cfg["tools"] != "both" else
               recorded if recorded in installed and not gone else other if installed[other] else here)
@@ -140,7 +159,7 @@ def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False)
         entry = entry.get(family, {})
     model, effort = entry.get("model", ""), entry.get("effort", "")
     # A per-family entry is already the host's own; a single entry names one model for both hosts.
-    return (model if model and (per_family or _family(model) == family) else ""), effort
+    return (model if model and (per_family or model_family(model) == family) else ""), effort
 
 
 def subagent_defaults(cfg: dict[str, Any]) -> dict[str, str]:

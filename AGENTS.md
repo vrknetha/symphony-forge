@@ -6,14 +6,16 @@ Forge takes each change from an approved plan to a merged pull request. Whenever
 are unsure, run `forge next`: it says where things stand and gives the exact next command.
 
 If Forge started you with a brief, as a worker or a cold reader, that brief is your job: follow it
-and the Rules below, and leave the flow and the approval steps to the agent coordinating the work.
+and the Rules below, and leave the flow to Forge and approval decisions to the human coordinating
+the work.
 
 ### The flow
 
 1. Every idea starts with `forge start "<idea>"`. Forge picks a fix, a plan, discovery or the idea list.
    Never ask the human whether it is a story or a fix.
-2. A plan gets rounds of cold read (`forge read <KEY>`) until no notes block building, then one
-   approval from the human.
+2. After a story starts, the background runner writes its plan, has it read cold and answers
+   blocking notes until it is ready or needs the human. Forge sends one desktop notice when the
+   plan is ready for approval or needs a choice. The human approves the plan; Forge never approves it.
 3. After approval (or `forge fix start`), Forge's background runner starts each ready part, builds
    and checks it through `forge land`, merges it when `merge = "agent"` (or polls until a person
    merges), removes finished folders, and ends when nothing is left to do. You do not need to start

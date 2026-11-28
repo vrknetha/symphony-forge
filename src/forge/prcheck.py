@@ -552,8 +552,10 @@ def pr_check(args: argparse.Namespace) -> int:
             return 1
         if "tests" in cfg.get("checks", []):
             head_cfg = repo._config_text(story.show(top, head, "forge.toml") or "")
-            if docskip.only_docs(top, base, review.DOC_EXCLUDES,
-                                 allow_settings=not head_cfg["always_test"], head=head):
+            if (docskip.only_docs(top, base, review.DOC_EXCLUDES,
+                                  allow_settings=not head_cfg["always_test"], head=head)
+                    and not docskip.names_plan_test(review.commit_paragraph(
+                        top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):
