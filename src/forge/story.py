@@ -25,7 +25,11 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, machine, native, plan_scope, repo, review, review_process, score, task, worker
+from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge.read_notes import (
+    DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
+    _notes, _record as _record, read_question as read_question, undisposed as undisposed,
+)
 
 REFUSALS = {
     "bad_key": ("{key!r} is not a story key; a key is capital letters, digits and hyphens.",
@@ -59,6 +63,8 @@ REFUSALS = {
                   'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'),
     "bad_choice": ("Record the human's choice only on a stopped cold-read loop, with a non-empty --reason.",
                    'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'),
+    "bad_must_prove": ("Finding {number} in {notes} has an invalid must-prove disposition: {reason}.",
+                       "edit {notes}, then try again"),
     "no_disposition": ("Finding {number} in {notes} has no disposition: cut, defer, or keep with a "
                        "reason.", "edit {notes}, then forge next"),
     "not_finished": ("{key} isn't finished: {problem}.", "git fetch origin, then forge next"),
@@ -72,15 +78,9 @@ TEMPLATES = Path(__file__).parent / "templates"
 KEY = re.compile(r"[A-Z][A-Z0-9-]*")
 COLUMNS = ("ID", "Name", "What it delivers", "Covers", "Scope", "Tests", "After", "User-facing")
 APPROVED = ("What changes for you", "Done when")  # the sections an approval binds
-RECORD = ("reader", "read_at", "seconds", "read_hash", "round", "passed", "doc_seen", "spec_seen", "notes_seen",
-          "answers_seen", "conversation", "session", "loop_choice", "loop_reason")
-FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
-FINDING = re.compile(r"^(\d+)\.[ \t]", re.M)
 NUMBERED = re.compile(r"^(\d+)\.\s+", re.M)
 BUILDERS = re.compile(r"^## For the builders[ \t]*$", re.M)
 DETAILS = re.compile(r"^### Done-when details[ \t]*\n(.*?)(?=^#{1,3} |\Z)", re.M | re.S)
-DISPOSITION = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\**disposition:\**[ \t]*(cut|defer|keep)\b"
-                         r"[ \t:\u2014\u2013-]*(\S?)", re.I | re.M)
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
@@ -180,6 +180,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         repo.route(config, config["tools"], command="read", item=target)
     rel, old = _rel(top, doc), _text(notes)
     record, findings = _record(old)
+    if problem := read_notes.invalid(findings, _text(doc)):
+        repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
     choice, reason = getattr(args, "resolve", None), getattr(args, "reason", None)
     if choice or reason is not None:
         if not choice or not reason or not reason.strip() or not stopped(record, findings, config["cold_read_rounds"]):
@@ -195,6 +197,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                 if undisposed(block):
                     settled = DISPOSITION.sub("", block, count=1).rstrip()
                     findings = findings.replace(block, settled + f"\n   Disposition: keep - {reason}", 1)
+            if problem := read_notes.invalid(findings, _text(doc)):
+                repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
             record["read_hash"] = _store(top, doc.read_bytes(), rel)
         _write(notes, _notes(record, findings))
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
@@ -422,7 +426,10 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
               "session": codex.record(top, target, "Grill")["claude"]["id"]
                          if reader == "claude" and not result["native"] else ""}
     kept = findings.rstrip("\n") if later else head.strip()
-    _write(notes, _notes(record, f"{kept}\n\n## Round {round_number}\n\n{said}\n"))
+    combined = f"{kept}\n\n## Round {round_number}\n\n{said}\n"
+    _write(notes, _notes(record, combined))
+    if problem := read_notes.invalid(combined, text.decode("utf-8")):
+        repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
     if clean and left:
         print(f"The cold read's earlier {NAMES[recorded]} conversation for {target}, {left}, is left "
               f"as it is, because {NAMES[recorded]} is no longer installed.")
@@ -442,7 +449,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
             require_unfiltered(top, changed)
         repo.commit_state(f"Round {round_number} of the cold read of {rel} {outcome}", *changed,
                           top=top)
-    if stopped(record, f"{kept}\n\n## Round {round_number}\n\n{said}\n", repo.config(top)["cold_read_rounds"]):
+    if stopped(record, combined, repo.config(top)["cold_read_rounds"]):
         repo.refuse(REFUSALS["read_loop"], target=target, round=round_number,
                     question=read_question(text.decode("utf-8"), _text(notes)))
     print(f"Round {round_number} of the cold read of {rel} {outcome}.\nNext: forge next" if clean else
@@ -708,6 +715,9 @@ def gate(target: str, rel: str, notes: str, doc_hash: str, text: str | None = No
     record, findings = _record(notes)
     if not record.get("read_hash"):
         repo.refuse(REFUSALS["no_read"], doc=rel, target=target)
+    if problem := read_notes.invalid(findings, text or ""):
+        repo.refuse(REFUSALS["bad_must_prove"], number=problem[0],
+                    notes=rel.removesuffix(".md") + ".read.md", reason=problem[1])
     number = undisposed(findings)
     if number:
         repo.refuse(REFUSALS["no_disposition"], number=number, notes=rel.removesuffix(".md") + ".read.md")
@@ -767,18 +777,6 @@ def rounds(notes: str | None, state: str | None = None) -> bool:
                 or (json_of(state).get("approval") or {}).get("round"))
 
 
-def undisposed(findings: str) -> str:
-    """The number of the first finding without a disposition (keep needs a reason), or ""."""
-    parts = FINDING.split(findings)
-    for number, finding in zip(parts[1::2], parts[2::2]):
-        if not score.note_holds(finding):
-            continue
-        found = DISPOSITION.search(finding)
-        if not found or (found[1].lower() == "keep" and not found[2]):
-            return number
-    return ""
-
-
 def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
     """The story-doc part of forge-pr-check: the problem with the first bad story doc among the
     pull request's changed paths, or None. Everything is read from head, as data."""
@@ -794,7 +792,11 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
         except ValueError as exc:
             return f"The story doc {path} is malformed: {exc}."
         notes = show(top, head, f"plans/{match[1]}.read.md")
-        number = undisposed(_record(notes or "")[1])
+        findings = _record(notes or "")[1]
+        if problem := read_notes.invalid(findings, text):
+            return REFUSALS["bad_must_prove"][0].format(number=problem[0],
+                notes=f"plans/{match[1]}.read.md", reason=problem[1])
+        number = undisposed(findings)
         if number:
             return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
         approval = json_of(show(top, head, repo.state_path(match[1]))).get("approval") or {}
@@ -1052,38 +1054,6 @@ def _diff(old: str, new: str, path: str) -> str:
                                           lineterm=""))
 
 
-def read_question(doc: str, notes: str) -> str:
-    """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
-    blocking notes."""
-    flagged = []
-    for number, block in _latest(*_record(notes)).items():
-        title, _, body = block.split(". ", 1)[1].partition("\n")
-        if score.note_holds(block.split(". ", 1)[1]) and not DISPOSITION.search(body):  # cut, deferred or kept
-            flagged.append((number, review.plain(title, "\n".join(line for line in body.splitlines()
-                                                   if not DISPOSITION.match(line))), score.parse(body)))
-    title = re.search(r"^# (.+)$", doc, re.M)
-    found = sections(doc)
-    gives = review.plain(found.get("What changes for you") or found.get("Behaviour", ""))
-    return review.question(review.plain(title[1]) if title else "", gives, score.table(flagged),
-                           "Ask the human to choose one more round, split or accept before another read, "
-                           "in these words:",
-                         "keep these problems as known and mark the read accepted; approving or "
-                         "confirming the doc is still a separate step.",
-                         "Done when" if "What changes for you" in found else
-                         "Behaviour and Acceptance criteria")
-
-
-def _latest(record: dict[str, str], findings: str) -> dict[int, str]:
-    heading = re.search(rf"^## Round {re.escape(record.get('round') or '')}[ \t]*$", findings, re.M)
-    return _findings(findings[heading.end():] if heading else "")
-
-
-def _findings(text: str) -> dict[int, str]:
-    parts = FINDING.split(text)
-    return {int(n): f"{n}. " + re.split(r"^## ", body, flags=re.M)[0].rstrip()
-            for n, body in zip(parts[1::2], parts[2::2])}
-
-
 def agents_section(top: Path, heading: str) -> str:
     """A `## <heading>` section of AGENTS.md on the default branch, outside Forge's block."""
     text = show(top, landed_ref(top), "AGENTS.md") or ""
@@ -1098,16 +1068,6 @@ def _parsed(text: str, rel: str) -> dict[str, Any]:
         repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
 
 
-def _record(notes: str) -> tuple[dict[str, str], str]:
-    """A notes file's read record (its frontmatter) and the findings after it."""
-    match = FRONTMATTER.match(notes)
-    if not match:
-        return {}, notes
-    fields = {key.strip(): value.strip().strip("\"'")
-              for key, colon, value in (line.partition(":") for line in match[1].splitlines()) if colon}
-    return fields, notes[match.end():]
-
-
 def keep_reader_chat(top: Path, target: str, reader: str, chat: str) -> bool:
     """Commit a reader identity without accepting its read or changing its findings."""
     top, _, notes, _ = _paths(target, top)
@@ -1118,13 +1078,6 @@ def keep_reader_chat(top: Path, target: str, reader: str, chat: str) -> bool:
         return False
     _write(notes, _notes({**fields, **identity}, body))
     return repo.commit_state("Keep the reader conversation", _rel(top, notes), top=top)
-
-
-def _notes(record: dict[str, str], findings: str) -> str:
-    # ponytail: answers_seen came later; leave it out until a read saves it, so older notes keep their record.
-    head = "".join(f"{key}: {record.get(key) or ''}".rstrip() + "\n" for key in RECORD
-                   if key != "answers_seen" or record.get(key))
-    return f"---\n{head}---\n{findings}"
 
 
 def _repo_root_paths(said: str, roots: Any) -> str:

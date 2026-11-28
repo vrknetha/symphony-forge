@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from forge.close_remote import push_replay, reconcile, replay_baseline, save_replay, squash_replay
-from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, repo, review, review_skip, score, spotted, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -115,12 +115,17 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             repo.refuse(nextstep.resolve_refusal(item, state, top, stuck), item=item)
         if not continued:
             plan_updated = False
+            split_notes: set[str] = set()
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}
                 head = repo.resolve_commit(top, "HEAD")
                 base = repo.resolve_commit(top, f"origin/{repo.default_branch(top)}")
                 reviewed = result.get("branch_diff") == review.fingerprint(
                     head, item, top, state, base, branch_diff=True)
+                if choice == "split":
+                    open_findings = score.open_findings(result)
+                    split_notes = read_notes.split_numbers(top, item, open_findings, head="HEAD")
+                    split_notes.update(read_notes.split_numbers(top, item, open_findings))
                 plan_updated = task.apply_review_choice(top, item, choice, reason.strip())
                 # The owner's plan update does not require another code review. Keep any
                 # earlier unreviewed work or product edits merged from the story stale.
@@ -133,12 +138,18 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             if choice == "switch":  # the next forge work runs this item on the other tool
                 state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
-                details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in findings)
-                follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
-                                            f"A review no longer finds: {details}")
-                state["stop"]["fixes"] = [follow_up]
+                remaining = [finding for finding in findings if read_notes.finding_number(finding) not in split_notes]
+                if remaining:
+                    details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in remaining)
+                    follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
+                                                f"A review no longer finds: {details}")
+                    state["stop"]["fixes"] = [follow_up]
+                    for finding in remaining:
+                        finding["follow_up"] = f"Split into follow-up fix {follow_up}"
                 for finding in findings:
-                    finding["follow_up"] = f"Split into follow-up fix {follow_up}"
+                    if read_notes.finding_number(finding) in split_notes:
+                        finding.pop("required_done_when", None)
+                        finding["follow_up"] = "Split into the follow-up task"
                 state["review"]["status"] = "clean"
                 score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", state["review"]),
                                state["review"], sum(step["step"] == "review" for step in state.get("steps", [])), {})
@@ -401,6 +412,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             state.pop("tests", None)
         state["status"] = "fixing" if failed or review.blocking(result) else "waiting for checks"
         _save(top, item, state, f"Tests of {item}: {'failed' if failed else 'passed'}")
+    refreshed = read_notes.add_pending(top, item, result) or refreshed
     for finding, because, from_base in requested:
         number = next((n for n, current in enumerate(result["findings"], 1)
                        if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
