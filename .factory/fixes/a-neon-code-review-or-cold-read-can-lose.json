@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T17:40:11.719041+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T17:40:32.566757+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "A Neon code review or cold read can lose its round when it asks Git for history or other read-only evidence."
+  "stuck": {
+    "close": null,
+    "head": "d467e24a352bd0c1ac25beb0437ad78d083f723f",
+    "keys": {},
+    "round": null
+  },
+  "why": "A Neon code review or cold read can lose its round when it asks Git for history or other read-only evidence.",
+  "worker": "codex"
 }
