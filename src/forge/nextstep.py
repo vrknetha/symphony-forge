@@ -232,7 +232,8 @@ def handoff_hook(args: Any) -> int:
 
 def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
-            facts: dict[str, Any] | None = None) -> list[str]:
+            facts: dict[str, Any] | None = None,
+            story_lines_by_key: dict[str, list[str]] | None = None) -> list[str]:
     """The lines `forge next` prints."""
     agents = machine.view()["agents"]
     running = sum(run.get("version") == __version__ and run.get("kind") == "work"
@@ -255,9 +256,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         if branch.startswith(board.PREFIXES):
             _report_config(path, refusals)
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
-    cached_prs = history is not None
-    github = (facts["github"] if facts is not None else board_facts.prs(top)) if cached_prs else None
-    if github is None and cached_prs:  # the board's one try failed: unknown, no live call per item
+    github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
+    if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
         merged_prs, opened = set(), []
     elif github is None:
         merged_prs = {pr["headRefName"] for pr in _prs(top, "merged", "headRefName")} if trees else set()
@@ -289,6 +289,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals, history, readiness)
+        if story_lines_by_key is not None:
+            story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
                      for state in tasks if state.get("branch"))
         if history is not None:

@@ -125,6 +125,8 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
                  "codex": here == "codex" or codex.installed()}
     gone = recorded in installed and not installed[recorded]
     other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
     # Both keeps the earlier reader while it is installed.
     reader = (cfg["tools"] if cfg["tools"] != "both" else
               recorded if recorded in installed and not gone else other if installed[other] else here)
