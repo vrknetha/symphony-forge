@@ -1,6 +1,13 @@
 {
   "base": "dcc551c0b982d50bc453fc04954e0a5406ed1ce8",
   "branch": "fix/a-neon-code-review-or-cold-read-can-lose",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2233e-9b11-74b0-a730-8d135a913747",
+    "head": null,
+    "start": "8fab3698ddde40e7065eb51d88c2ae671940908c"
+  },
   "done_when": "On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only Git command in its filtered copy, and requests with pipes, redirections, other shell operators, or options that write are refused.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
