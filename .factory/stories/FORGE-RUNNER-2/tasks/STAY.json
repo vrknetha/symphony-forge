@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-RUNNER-2-STAY",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T16:38:50.747083+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T16:39:09.074633+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "cf39e57e0e5124fae581441d5df8e481ec60b40d",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
