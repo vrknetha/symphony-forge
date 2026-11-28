@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import ROOT
 from test_antigravity_build import install_agy, work
 from test_close import CLEAN, blocked, finding
 from test_land import _agent, land  # noqa: F401
@@ -12,6 +13,8 @@ from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,
 )
 from test_story import worktree
+from test_stuck_worker_asks import _rounds
+from test_setup import _fresh_client
 from test_task import story
 from test_worker import calls
 
@@ -144,3 +147,57 @@ def test_3_refusals_leave_branches_and_stopped_work_alone(land, monkeypatch):
     refused = repo.forge("fix", "start", "Fix a typo", "--done", "Fixed", "--tool", "antigravity")
     assert refused.returncode == 1
     assert "Forge cannot run the Antigravity CLI (agy)." in refused.stderr
+
+
+def test_4_switch_checks_before_history_repair_and_runs_the_named_builder(land, monkeypatch):
+    repo = land.repo
+    log = install_agy(repo, monkeypatch)
+    item = _rounds(land, "failing")
+    assert repo.forge("work", item).returncode == 1
+    branch = f"fix/{item}"
+    folder = worktree(repo, branch)
+    head = repo.git("rev-parse", "HEAD", cwd=folder)
+    remote = repo.git("ls-remote", "origin", branch)
+    pending = repo.path / ".git/forge/backfill-pending"
+    pending.touch()
+    with monkeypatch.context() as context:
+        context.setenv("AGY_BIN", str(repo.bin / "missing-agy"))
+        refused = land.close(item, "--resolve", "switch", "--tool", "antigravity", "--reason", "Try Gemini")
+    assert refused.returncode == 1
+    assert "Forge cannot run the Antigravity CLI (agy)." in refused.stderr
+    assert pending.exists()
+    assert not pending.with_name("start-repair-done").exists()
+    assert repo.git("rev-parse", "HEAD", cwd=folder) == head
+    assert repo.git("ls-remote", "origin", branch) == remote
+
+    repo.write("forge.local.toml", 'tools = "claude"\n')
+    refused = land.close(item, "--resolve", "switch", "--tool", "codex", "--reason", "Try Codex")
+    assert refused.returncode == 1
+    assert "forge.local.toml's tools is claude" in refused.stderr
+    assert pending.exists()
+
+    for choice in ((), ("--resolve", "same", "--reason", "Try again")):
+        refused = land.close(item, *choice, "--tool", "codex")
+        assert refused.returncode == 1
+        assert "Record the human's choice only" in refused.stderr
+
+    chosen = land.close(item, "--resolve", "switch", "--tool", "antigravity", "--reason", "Try Gemini")
+    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+    assert "# Antigravity builds it" in repo.forge("next").stdout
+    assert f"Building {item} with Antigravity" in work(repo, item)
+    assert any(call.get("method") == "session/prompt" for call in calls(log))
+
+
+def test_5_builder_choice_help_and_guides(land):
+    repo = land.repo
+    client, made = _fresh_client(repo, land.gh, land.tmp)
+    assert made.returncode == 0, made.stdout + made.stderr
+    for command in (("work",), ("land",), ("fix", "start"), ("task", "start"), ("close",)):
+        help_text = repo.forge(*command, "--help")
+        assert help_text.returncode == 0 and "--tool" in help_text.stdout
+    page = (ROOT / "docs/commands.md").read_text("utf-8")
+    assert "--resolve switch --tool <family>" in page
+    for host in (".codex", ".claude"):
+        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        assert "`forge work <item>`" in guide and "Add `--tool claude`" in guide
+        assert "--resolve switch --tool <family>" in guide
