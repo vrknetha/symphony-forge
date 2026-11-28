@@ -7,8 +7,137 @@
     "head": null,
     "start": "fdecaa8ed71c1233adf52f2a7af6d6d80ea97cd7"
   },
+  "known": [
+    {
+      "area": "stuck_round() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 606,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Owner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop",
+      "work": 1
+    },
+    {
+      "area": "bound_review() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 1066,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "work": 1
+    },
+    {
+      "area": "dismissals() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 214,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Existing tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules",
+      "work": 1
+    },
+    {
+      "area": "test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed() in tests/test_owner_decides_at_the_round_limit.py",
+      "file": "tests/test_owner_decides_at_the_round_limit.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed checks a nonexistent brief heading",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 1304,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e636794f7c8c2ab387d652f65bcae5d170f7aebd6b2aff533c109064652f77c8",
+    "changed": "7ac14b89d5842c7f7963e9d06e0f8eeabd377cff9d487e2e330ac7c3a9f16f82",
+    "commit": "9f41cbc7892f6a2e7f5ef83e93d5054518a0bfa1",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an open P0 stays open across review rounds 1 and 2 of a fix or story part, the owner answers the round-two stop with --resolve more, and forge work (or forge land) immediately refuses with a stuck-worker stop instead of running the granted round.\n\nIn src/forge/owner_choices.py:51-55, review_limit now stops on an open P0 at round 2 by setting state['stop'] without a 'question' key. When the owner runs `forge close <item> --resolve more --reason ...` (src/forge/close.py:165-176), close records choice='more' on that stop and instructs `Next: forge work <item>`. When `forge work` (or `forge land`) runs next, src/forge/worker.py:304 calls `close.stuck_round` (src/forge/close.py:584-611), which still tracks every open P0 in `keys` (lines 589-592), increments the count for the repeated P0 to 2, and checks only `if \"question\" in stop:` (line 606) before calling `stuck_stop` (line 609). Because a review-loop stop has no 'question' key, `stuck_stop` overwrites the owner's `more` choice with a new stuck-worker stop and refuses before the worker runs. Existing `--resolve more` tests missed this because they use `env.commit` instead of `forge work` after resolving.",
+        "file": "src/forge/close.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 606,
+        "priority": "P1",
+        "title": "Owner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Not done\nCase: normal use - in round two (a repair review) of a fix or story part, the reviewer raises a brand-new non-P0 `Not done:` finding (even one marked `Case: rare`); `bound_review` strips `REPAIR_FOLLOWUP`, sets `required_done_when = True`, and stops for the owner instead of keeping it as a follow-up.\n\nDone-when item 3 states: \"Round two checks the earlier findings and admits only a new P0 that happens in normal use.\" In src/forge/review.py:1054-1075, moving the `autoreview.REPAIR_FOLLOWUP` early return from line 1054 down to line 1074 places it after the `approved_missed` branch (lines 1066-1071). Although `autoreview.repair_findings` (src/forge/autoreview.py:19-34) still marks a new non-P0 `Not done:` finding as `REPAIR_FOLLOWUP`, `bound_review` runs immediately afterward (src/forge/review.py:1006), pops `follow_up` (line 1069), and turns it into a blocking `required_done_when` finding. This also forced tests/test_repair_reviews_keep_new_findings_as_followups.py:26-27 to flip both normal and `Case: rare` new `Not done:` cases from `followup=True` to `followup=False`. Keeping the `REPAIR_FOLLOWUP` skip before `approved_missed` still keeps earlier round-one `Not done:` findings, plan checks (`autoreview.py:29`), `Must:` kinds (`autoreview.py:32`), and new P0/security/data-loss `Not done:` findings blocking.",
+        "file": "src/forge/review.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 2,
+        "line": 1066,
+        "priority": "P1",
+        "title": "Not done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the repository's pytest suite (and pull request CI) fails on six existing test cases in tests/test_close.py and tests/test_score_bar.py that were not updated for the new dismissal refusal and round-limit rules.\n\n1. `review.dismissals` (src/forge/review.py:214-216) now refuses `--dismiss` on any P0 or `required_done_when` finding before `dismissal_line` or a fresh review runs, breaking:\n- tests/test_close.py:479-490 (`_dismissal_of_replaced_finding`), tests/test_close.py:492-499 (`_dismissal_cites_no_such_line`), and tests/test_close.py:502-509 (`_dismissal_cites_no_such_file`), which all dismiss `finding(\"P0\", \"Not done: The readme opens with a greeting\")` with valid `file:line reason` syntax and expect the replaced-finding or missing-line refusal instead of `protected`;\n- tests/test_close.py:587,664-665 (`test_18_close[task]`), which runs `--dismiss 1` on `finding(\"P1\", \"Not done: A shopper can save a basket\")` (`required_done_when=True`) and asserts exit code 0.\n\n2. `owner_choices.review_limit` (src/forge/owner_choices.py:30-37) now turns ordinary P1s into `ROUND_LIMIT_FOLLOW_UP` at the limit and stops for P0/required findings only from round 2, breaking:\n- tests/test_close.py:572-625 (`test_18_close[fix]`), which sets `task_review_rounds = 1` with `finding(\"P1\", \"Not done: ...\")` and asserts `reached the round limit with open findings` on round 1;\n- tests/test_close.py:696-711 (`test_18_close[task]`), which returns ordinary P1 `Saving loses the basket` (`Gain 4, Work 1, Harm 2`) in round 2 and asserts exit code 1 and an owner stop;\n- tests/test_score_bar.py:210-218 (`test_3_settled_notes_reach_later_reads_and_reviews_as_known`), which returns three ordinary P1s (`Gain 4, Work 1, Harm 2`) in round 2 of `SHOP/T1` and asserts `stopped.returncode == 1 and \"Ask the human\" in stopped.stderr`.",
+        "file": "src/forge/review.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 214,
+        "priority": "P1",
+        "title": "Existing tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nCase: normal use - after `--resolve split` on a stopped P0, the proof-list test checks that the next worker brief omits the split finding by asserting `\"Review findings to fix\" not in brief`, which always passes even if the split P0 is still included in the brief.\n\nAt tests/test_owner_decides_at_the_round_limit.py:71, `assert \"Review findings to fix\" not in brief` checks a heading Forge never generates. Both continued briefs (src/forge/worker.py:745) and full briefs (src/forge/templates/brief.md:468) list open findings under `### Open serious findings`. Assert `finding[\"title\"] not in brief` (and/or `\"### Open serious findings\" not in brief`) so the assertion actually fails if a split finding leaks back into the brief.",
+        "file": "tests/test_owner_decides_at_the_round_limit.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 71,
+        "priority": "P1",
+        "title": "Gate: test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed checks a nonexistent brief heading",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nIn src/forge/templates/skill.md:1303-1304 (and its synced copies .claude/skills/forge/SKILL.md:1304 and .codex/skills/forge/SKILL.md:1304), the client sign-off paragraph was edited to say \"For an unmarked prototype, a held P0 or required finding still needs the owner's choice after two reviews.\" That contradicts both src/forge/records.py:576-579 (`stop=bool(held and (sample_data or len(history) + 1 >= 2 and not critical))`, where unmarked prototypes keep P0 as a hard block and stop for held non-P0 findings) and src/forge/templates/skill.md:1315-1316 immediately below (\"Without the sample-data setting, a P0 keeps the current hard block.\").",
+        "file": "src/forge/templates/skill.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 1304,
+        "priority": "P2",
+        "title": "Follow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+        "work": 1
+      }
+    ],
+    "id": "9d9df53f-1c57-404a-914e-9ce225fca42c",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-28T20:02:10.844971+00:00",
@@ -18,6 +147,10 @@
       "at": "2026-11-28T20:02:29.421668+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T20:29:06.408415+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

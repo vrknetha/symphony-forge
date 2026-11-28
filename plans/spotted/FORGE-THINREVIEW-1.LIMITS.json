@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/close.py\tOwner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop\tFORGE-THINREVIEW-1/LIMITS",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 606,
+      "text": "Owner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tExisting tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules\tFORGE-THINREVIEW-1/LIMITS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 214,
+      "text": "Existing tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 1066,
+      "text": "Not done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tFollow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 1304,
+      "text": "Follow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+      "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
