@@ -12,7 +12,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "round": 2,
+  "round": 3,
   "status": "working",
   "steps": [
     {
@@ -27,6 +27,11 @@
     {
       "at": "2026-11-28T17:46:22.889178+00:00",
       "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T17:47:53.383297+00:00",
+      "round": 3,
       "step": "resume"
     }
   ],
