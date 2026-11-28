@@ -26,6 +26,7 @@ REFUSALS = {
     "one_run": ("A land run already works in this repo.", "wait for it to end, then forge land --all"),
     "item_locked": ("Another land run is working on {item}.", "wait for it to end, then forge land {item}"),
     "note_all": ("Give one change with --note.", 'forge land <item> --note "<text>"'),
+    "tool_all": ("Give one change with --tool.", "forge land <item> --tool <family>"),
 }
 # A child of forge land --all: lend its queue place while close waits for CI.
 QUEUED = "FORGE_LAND_QUEUED"
@@ -54,12 +55,15 @@ def _release_lock() -> None:
 
 
 def land(args: argparse.Namespace) -> int:
+    tool = getattr(args, "tool", None)
+    if tool and (len(args.item) != 1 or getattr(args, "all", False)):
+        repo.refuse(REFUSALS["tool_all"])
     if bool(args.item) == bool(getattr(args, "all", False)):
         repo.refuse(REFUSALS["one_or_all"])
-    if os.environ.get(QUEUED) != "1":
+    if not tool and os.environ.get(QUEUED) != "1":
         from forge import doctor
 
-        if removed := doctor.tidy_finished(repo.root()):
+        if removed := doctor.tidy_finished(repo.root(), requested=args.item):
             say(f"Removed {removed} finished folders.")
     if len(args.item) != 1:  # --all, or several named items: the same queue, the named ones only
         if getattr(args, "note", None) is not None:
@@ -92,9 +96,16 @@ def land(args: argparse.Namespace) -> int:
         repo.refuse(REFUSALS["item_locked"], item=item)
     _active_lock = land_lock
     try:
+        if tool:
+            task.require_active(item, allow_stopped=not queued and not os.environ.get("FORGE_RUNNER"))
+            branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+            top = task.pick_up(item, branches, tool=tool)
+            if top is None:
+                repo.refuse(close.REFUSALS["not_started"], item=item)
         if not queued and not os.environ.get("FORGE_RUNNER"):
             stops.lift(main_root, item)
-        top = close._worktree(item)
+        if not tool:
+            top = close._worktree(item)
         return _land_one(args, item, top, queued, member, hold, left)
     finally:
         _release_lock()
@@ -104,6 +115,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
               member: str, hold: bool, left: bool) -> int:
     pin = repo.config(top)["version"]
     state, branch = repo.read_state(item, top) or {}, repo.current_branch(top)
+    tool = getattr(args, "tool", None)
     step = argparse.Namespace(item=item, dismiss=None, because=None, wait_for_progress=True,
                               note=getattr(args, "note", None))
     if queued and not member:  # a train member merges alone, with no queue place to lend
@@ -127,6 +139,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
         start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--",
                          repo.state_path(item), cwd=top)
         if _pending(top, item):  # a round is out with the session's subagent, whatever the status
+            _save_tool(top, item, state, tool)
             _problems(top, item)
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
             return 0
@@ -141,8 +154,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
                 (handed.get("head"), handed.get("outcome")) != (head, "completed")):
             say(f"Building {item}.")
             step.land_rounds = rounds
+            step.tool = tool
             if _handed_out(step, top):
                 return 0
+            del step.tool
+        else:
+            _save_tool(top, item, state, tool)
         while True:
             repo.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
@@ -231,6 +248,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
             raise repo.Refused(problem, f"{next_step}, then forge land {item}",
                                NEEDS_CHOICE, error.entry) from None
         raise
+
+
+def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
+    if tool and state.get("tool") != tool:
+        state["tool"] = tool
+        repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
 
 
 def _handed_out(step: argparse.Namespace, top: Path) -> bool:
@@ -1024,6 +1047,8 @@ COMMANDS = [{
     "help": "Build, close, fix and merge a task or fix",
     "args": [(('item',), {"nargs": "*", "help": "the task or fix to land; name several to land only those"}),
              (("--note",), {"metavar": "TEXT", "help": "guide the first round this run starts"}),
+             (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                            "help": "build this item with this tool, now and in later rounds"}),
              (("--all",), {"action": "store_true",
                            "help": "close and merge every change in close, oldest first"})],
     "position": 165,
@@ -1031,6 +1056,7 @@ COMMANDS = [{
                "runs at most one fix round and merges a task or fix where the repo allows agent merges; "
                "`--all` closes and merges every change in close, and several named items only those, oldest "
                "first, several at a time, and tests two to five ready changes together once where the agent "
-               "merges and CI runs the tests; `--note \"<text>\"` guides one item's first round; run it in "
+               "merges and CI runs the tests; `--note \"<text>\"` guides one item's first round and "
+               "`--tool <family>` chooses one item's builder; run it in "
                "the background |",
 }]

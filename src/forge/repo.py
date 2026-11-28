@@ -814,7 +814,7 @@ def worker(cfg: dict[str, Any], kind: str, design: bool,
            ("it is user-facing" if design else "it isn't user-facing") + " (workers = split)"
            if cfg["workers"] == "split" else f"workers = {family}"
            + (", with the design model as it is user-facing" if design else ""))
-    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design)) else "")
+    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design, family)) else "")
 
 
 def worker_family(cfg: dict[str, Any], design: bool) -> str:
@@ -825,7 +825,7 @@ def worker_family(cfg: dict[str, Any], design: bool) -> str:
             cfg["workers"] if cfg["workers"] != "split" else "claude" if design else "codex")
 
 
-def setting_sources(cfg: dict[str, Any], kind: str, design: bool) -> str:
+def setting_sources(cfg: dict[str, Any], kind: str, design: bool, family: str | None = None) -> str:
     """With a forge.local.toml, which file set tools, workers and this work's models, such as
     "forge.local.toml: tools = both; forge.toml: workers = codex, models.build"; else ""."""
     local = cfg.get("local")
@@ -835,7 +835,7 @@ def setting_sources(cfg: dict[str, Any], kind: str, design: bool) -> str:
     files: dict[str, list[str]] = {LOCAL: [], "forge.toml": [], "built-in default": []}
     for key in ("tools", "workers"):
         files[LOCAL if key in local else "forge.toml"].append(f"{key} = {cfg[key]}")
-    files[model_source(cfg, kind, worker_family(cfg, design))].append(f"models.{kind}")
+    files[model_source(cfg, kind, family or worker_family(cfg, design))].append(f"models.{kind}")
     return "; ".join(f"{name}: {', '.join(keys)}" for name, keys in files.items() if keys)
 
 
@@ -850,6 +850,8 @@ def model_source(cfg: dict[str, Any], kind: str, family: str) -> str:
 
 def coordinator() -> str | None:
     """The session's app, or None when neither or both app identities are present."""
+    if os.environ.get("FORGE_RUNNER") == "1":
+        return os.environ.get("FORGE_RUNNER_AS")
     apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
             if os.environ.get(variable)]
     return apps[0] if len(apps) == 1 else None
@@ -941,7 +943,8 @@ def _config_problem(data: dict[str, Any]) -> str:
     return ""
 
 
-def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "") -> None:
+def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
+              tool: str | None = None) -> None:
     """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse.
 
     A folder outside git, or a repo with no forge.toml yet (before init or migrate), has no pin.
@@ -952,7 +955,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        prepare(item)  # Merge the default before even the release pin reads settings.
+        prepare(item, tool)  # Merge the default before even the release pin reads settings.
     done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
     top = Path(done.stdout.strip())
     if done.returncode or not (top / "forge.toml").is_file():

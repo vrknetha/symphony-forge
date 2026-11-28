@@ -82,11 +82,12 @@ that the branch and default branch share. Added checks keep their usual checks.
 Start with `forge next`. It says where things stand and gives the exact next command.
 If it names another coordinator session, use one chat to coordinate the repo.
 
-`forge next`, `forge start` and `forge land` also remove finished folders and
-say how many they removed. Forge keeps the current folder and folders with
-local work that GitHub does not have. For a closed pull request, GitHub must
-still have the matching branch. New repos get this at setup. Existing repos
-get it on upgrade.
+Forge commands remove finished work folders and say how many they removed.
+This includes folders whose branch adds no changes to the default branch,
+even after a squash merge. Forge lists the finished folders it keeps, such as
+the current folder, folders in use and folders with local changes.
+`forge doctor --fix` can also handle a lockfile changed by tests.
+New repos get this at setup. Existing repos get it on upgrade.
 
 ## Guide a person with little technical experience
 
@@ -174,8 +175,8 @@ the next merge.
 | "Show me progress" | `forge board` |
 | "Ask Codex, Claude or Gemini a question" | `forge ask "<question>" [--model <model>]`: one read-only turn in an agent place; the model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
-| "Read the plan cold" | `forge read <KEY>`, or `forge read <slug>` for a spec or decision |
-| "I've amended it" | `forge read <KEY>` again, for the next round |
+| "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
+| "I've amended a story plan" | Commit the plan and story record; the runner continues on the next Forge use. Use `forge read <slug>` for the next spec or decision round |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
 | "Give this story or part to a developer" | `forge assign <KEY or KEY/TASK> <login>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --slug <name>` |
@@ -185,10 +186,13 @@ the next merge.
 | "Make it a story" (a fix) | Add the key to the fix's roadmap and commit it, then `forge story new <KEY> --from-fix <fix>` |
 | "Make it a fix" or "Just fix it" (a plan with no merged part, even if approved or with unmerged built parts; `story drop` keeps the remote branches, closes the open pull requests of its own parts, frees their files and stops those parts from starting or closing again; merged parts count after branch cleanup) | `forge fix start "<its Problem>" --done "<its first Done-when>"`, then `forge story drop <KEY> --because "Moved to the fix <fix>"` |
 | "Do it later" (a fix) | `forge fix drop <fix> --because "The owner wants it later"`, then `forge start "Do this later: <its why> (kept on fix <fix>)"`. `fix drop --undo` brings it back |
+| "Do it later" (a story) | `forge story drop <KEY> --later`. This keeps the branches, closes open pull requests and pauses the story's parts |
+| "Bring it back" (a held or dropped story) | `forge story drop <KEY> --undo`. This restores the plan and its approval, restores started parts, and reopens the pull requests Forge closed. If other work took their files, finish that work first. For old drops, Forge lists pull requests to reopen by hand |
 | "Do it now" (an idea-list entry) | `forge start "<the owner's new words>: <the entry's idea without its deferral words>"`, for example `forge start "Do it now: add dark mode"`. Then remove the entry from the main checkout's file while it is waiting, or else in the new item's branch |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |
 | "Build it" | `forge work <item>` |
+| "Choose a builder for one item" | Add `--tool claude`, `--tool codex` or `--tool antigravity` to `forge work <item>`, `forge land <item>`, `forge task start <KEY>/<TASK>` or `forge fix start` |
 | "Tell the worker this round" | `forge work <item> --note "<text>"` |
 | "Ask about this code" | Hand the question to the session's `explorer` subagent role |
 | "Close it" or "Is it ready?" | `forge close <item>` |
@@ -229,10 +233,19 @@ and largest wait from How it went. The board shows the median start-to-merge tim
 items merged today in UTC. New and existing repos get these figures on upgrade.
 
 A background runner starts automatically when you use Forge, approve a plan, or open a chat in a
-Forge repo. It starts approved parts that nothing blocks (without stacking), runs `forge land` on
+Forge repo. With no chat open, it writes plans for local stories that need approval, has each plan
+read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
+coordinator does not write these plans, start their cold reads, or answer their notes.
+The runner also starts approved parts that nothing blocks (without stacking), runs `forge land` on
 started parts and fixes with no chat, polls pull requests waiting for a human merge, removes
 finished folders, and ends when nothing is left to do. Check progress with `forge board` and
-`forge next`. A coordinator no longer starts each approved part, starts each fix build, watches
+`forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
+ready for approval or needs a choice. A plan writer's question or a cold read at its round limit stops
+that story while other stories continue. When a writer asks a question, add your answer under the
+existing `Question for the owner` heading in the plan's Notes, commit the plan and story record
+together, and leave the heading for the resumed write turn. The coordinator shows the plan and
+choices made while answering notes when asking for approval, and asks the owner only when a notice
+says a plan needs an answer. A coordinator no longer starts each approved part, starts each fix build, watches
 background runs, checks `forge next` after every merge, or copies the queue into the handoff note;
 answer notices and builders' questions instead. Each notice names the repo, the item, and its
 question, refusal with next step, or pull request link; run `forge land <item>` by hand only when
@@ -277,7 +290,7 @@ Every client repo moves through seven steps. `forge next` names the current step
    When a release adds a migration file, Mainline takes a backup at Promote. Mainline runs one test restore before the first launch. Mainline checks the release for the added file itself and does both; the agent does neither and writes no mark. The migration rule belongs to FORGE-EXPAND-1.
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. Follow [After a demo](#after-a-demo) for demo notes. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. You fix the plan, and the reader reads it again. At the round limit (the repo's setting, two by default), Forge stops and the owner chooses: accept, read again, or split. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), Forge stops that story and the owner chooses: accept, read again, or split. A plan writer's question also stops only that story. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. Tasks and fixes get review rounds up to the repo's setting, two by default. At the round limit (the repo's setting, two by default), Forge stops and asks the owner, but a P0 problem keeps the loop going. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
@@ -721,12 +734,13 @@ happened and what they can do next. Say it once, then never repeat it, and never
 unless they ask. Note each one in the handoff so a new session doesn't repeat it.
 
 - A story plan shown for approval: "This is the plan in short; you can approve it as it is or tell me what to change."
-- A cold read finding: "A fresh reader found a gap in the plan, which I'm fixing; you can weigh in on the fix or wait for the next read."
+- A story cold-read note: "Forge is updating the plan and will show you its choices when it is ready for approval."
+- A spec or decision cold-read finding: "A fresh reader found a gap in the plan, which I'm fixing; you can weigh in on the fix or wait for the next read."
 - A part starting: "A worker is building this part on its own copy; you can keep planning meanwhile."
 - A pull request ready: "This part passed its tests and review; you can look it over before it merges."
 - A merge: "This part is now in the main code; you can try it there or pick what comes next."
 - A prototype demo: "The customer has seen it working; you can tell me what they did and said to shape the next round."
-- Sign-off: "The customer approved the prototype; you can now choose the first real story to plan."
+- Sign-off: "The customer approved the prototype; you can now choose the first real story to start."
 
 ## New directions
 
@@ -1335,9 +1349,12 @@ or production risks. Start from the prototype canvas or a newer design approved 
 Plan the first stories only from screens marked `Build: now`. A `Build: later` screen stays on
 the signed canvas as the source for a later story.
 
-When a story needs an answer that is still open or marked `later`, ask the question then and update
-the brief when the client replies. An open answer is context, not a blocker, in a cold read. Use a
-fake provider for an external service while its provider choice is open.
+When a story writer needs an answer that is still open or marked `later`, it asks through the
+runner's notice and stops only that story. The owner adds the answer under `Question for the owner`
+in the plan's Notes and commits the plan and story record together; leave the heading for the writer
+to find the reply. Update the brief when the client replies. An open answer is context, not a
+blocker, in a cold read. Use a fake provider for an external service while its provider choice is
+open.
 
 ## App constitution
 
@@ -1796,12 +1813,16 @@ Start with `forge start "<their words>"`. A spec is optional: when Forge chooses
 its missing roadmap entry, so no separate roadmap fix, spec read or spec confirmation is needed.
 The entry travels with its tasks to the default branch, including tasks waiting on another story.
 Write the problem, today's workaround and its cost in the plan's Why; the title seeds that
-section. Run the story's one cold-read loop, then get its one approval. A story already linked
-to a confirmed spec keeps that link and follows the same story read and approval as before.
+section. After a story starts, its runner writes the plan, cold-reads it, answers blocking notes
+and records choices in Notes. After the read passes, the runner sends one notice for the human to
+approve the plan. Forge never approves it. A story already linked to a confirmed spec keeps its
+link and uses the same background read and approval flow. Specs and decisions keep their manual
+cold-read and confirmation flow.
 Promotion keeps the fix's existing roadmap entry: before using `--from-fix`, put that entry
 on the fix's branch and commit it. Promotion adds no entry or separate roadmap copy.
 Forge refuses promotion while the fix's roadmap has uncommitted changes.
-New repos get this guide at init; existing repos get it after upgrading Forge and running sync.
+New repos get background planning at init; existing repos get it on upgrade and sync, with no
+setting change.
 
 End each item of a plan's What changes for you with its source in plain words, such as
 `(Source: the client's note on late orders, 12 Oct)`, or with the sourced item that needs it,
@@ -1821,11 +1842,17 @@ accepts replies with at least one no-findings line when every numbered or bullet
 there are no findings, ignoring other note lines. A numbered or bulleted blocking finding in round one still
 needs a disposition and another round.
 
-Handle cold-read rounds yourself: amend the plan and write dispositions.
-Once a read is clean, before approval, list the choices you made alone answering
-notes in all rounds: each amendment that picked a behaviour, a limit, a refusal or a scope cut.
-Grill the human one question at a time, with your recommendation first.
-Record each answer in the plan, then ask for approval. Plain factual corrections need no question.
+For a started story, the runner amends the plan, writes a disposition for each blocking note,
+records choices in Notes and starts the next cold read. Do not ask the owner to decide each choice
+in turn. If the writer asks a question, add the answer under the existing `Question for the owner`
+heading in the plan's Notes, commit the plan and story record together, and leave the heading for
+the resumed write turn. The next Forge use wakes the runner.
+
+At the cold-read round limit, use the printed question and ask the owner to accept, read again or
+split. Record that choice with `forge read <KEY> --resolve <accept|more|split> --reason
+"<human's choice>"`. The runner continues on the next pass. After a passing read, show the plan
+unchanged from its title through `## For the builders`, along with the choices in Notes, and ask
+for approval. Do not ask about those choices one at a time or approve the plan for the owner.
 
 Use one framing line before you show the story:
 `Approving: <title>, <n> parts, <risks>`.
@@ -1871,6 +1898,9 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   for the other through After, directly or through another task; the refusal names both tasks.
   Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps.
   Parts can share these test paths without an After link. Explicit After links still apply.
+  Parts can also list the same exact coordinator guide path without a Scope overlap or a
+  `Shared file:` note: `src/forge/templates/skill.md`, `docs/guide.md`,
+  `.claude/skills/forge/SKILL.md`, or `.codex/skills/forge/SKILL.md`.
   A refusal caused by a Scope overlap names the shared path, or the glob when its literal prefix is empty.
   Put a shared production file with its names and stubs in the first task that needs it. Tasks that need it
   wait for that task through After, then own only their files. Each row names the Done-when items
@@ -2056,6 +2086,21 @@ New repos get this guidance at init; existing repos get it after upgrading and r
 When `forge work` says Claude ended without running a turn, no worker ran: Claude is often
 waiting on a prompt, such as a review of changed hooks. Run `forge doctor --fix` in the item's
 checkout. Then run `forge work <item>` again. If no turn runs, inspect the saved log.
+
+`--tool` saves the builder for that item, including later rounds started by the background
+runner. Use it at task or fix start to choose before the first round. With `forge land`, name
+one item. Forge refuses an unavailable builder or a Claude or Codex choice excluded by
+the effective `tools` setting before merging or saving the choice.
+Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
+
+The chosen builder uses its existing model and effort settings. User-facing work uses
+`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
+`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+Forge uses the family's default when no entry applies. After a failed non-design round,
+Forge can raise the effort to the family's highest level.
+
+New repos have the option from their first command. Existing repos gain it on upgrade and
+get the updated guide on sync. Items with no saved choice keep the repo's usual routing.
 
 Every Codex worker, plan reader and review runs with low model verbosity, no reasoning
 summaries, and a developer instruction to write no progress commentary, only the final handoff
@@ -2897,8 +2942,9 @@ stops the item. It prints a
 ready-to-ask question: what the item delivers, what is stuck, what the worker tried, and the
 choices. Ask the owner exactly that question. Record the choice with
 `forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
-`forge work <item>`. Switch runs this item's next rounds on the other tool, as `forge next` shows;
-every choice buys one more round before Forge asks again.
+`forge work <item>`. Use `--resolve switch --tool <family>` to choose Claude, Codex or Antigravity
+for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
+to Claude. `forge next` shows the builder. Every choice buys one more round before Forge asks again.
 
 A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still open, or when P0 notes are open
 in two rounds in a row. This applies to stories, specs and decisions alike.

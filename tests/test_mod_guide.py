@@ -57,15 +57,21 @@ def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide
                      "short dated list", "forge start", "owner says later",
                      "waiting entries", "Remove an entry", "do it now"):
         assert contract in decisions, contract
-    # A clean read used to lead straight to approval, hiding choices made while
-    # answering notes. Both delivery paths must carry the questions before approval.
+    # Started stories now move through writing, reading and note answers in the
+    # background. Keep the owner choices and approval boundary in both guides.
     planning = " ".join(section(template, "Planning a story").split())
-    for contract in ("Handle cold-read rounds yourself", "amend the plan and write dispositions",
-                     "Once a read is clean, before approval",
-                     "all rounds", "behaviour, a limit, a refusal or a scope cut",
-                     "Grill the human one question at a time", "your recommendation first",
-                     "Record each answer in the plan, then ask for approval",
-                     "Plain factual corrections need no question",
+    for contract in ("After a story starts, its runner writes the plan, cold-reads it",
+                     "answers blocking notes and records choices in Notes",
+                     "After the read passes, the runner sends one notice for the human to approve "
+                     "the plan.",
+                     "Forge never approves it.",
+                     "Specs and decisions keep their manual cold-read and confirmation flow.",
+                     "add the answer under the existing `Question for the owner` heading",
+                     "commit the plan and story record together",
+                     "At the cold-read round limit, use the printed question",
+                     "forge read <KEY> --resolve <accept|more|split> --reason",
+                     "show the plan unchanged from its title through `## For the builders`, "
+                     "along with the choices in Notes",
                      "In Claude Code, exit Plan Mode with that text as the plan.",
                      "In Codex, ask the owner to type the"):
         assert contract in planning, contract

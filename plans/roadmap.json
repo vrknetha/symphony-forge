@@ -801,6 +801,24 @@
       "title": "Keep approved work moving without reminders",
       "status": "pending",
       "order": 133
+    },
+    {
+      "key": "FORGE-ITEMTOOL-1",
+      "title": "Choose a builder for one item",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-STORYHOLD-1",
+      "title": "Hold and safely drop stories",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PLANQUEUE-1",
+      "title": "Move story plans to approval without reminders",
+      "status": "pending",
+      "order": 133
     }
   ],
   "epics": [
