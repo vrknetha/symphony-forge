@@ -38,7 +38,10 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 
 
 def _worktree(top: Path, item: str) -> Path:
-    for branch, tree in story.worktrees(top).items():
+    trees = story.worktrees(top)
+    if f"story/{item}" in trees:
+        return trees[f"story/{item}"]
+    for branch, tree in trees.items():
         if branch.startswith("story/"):
             continue
         found = task.branch_item(branch, tree)
@@ -52,7 +55,11 @@ def _sig(top: Path, item: str, tree: Path | None = None) -> str:
     head = ""
     state_text = ""
     if location.is_dir():
-        head = repo.run("git", "rev-parse", "HEAD", cwd=location).stdout.strip()
+        command = ["rev-parse", "HEAD"]
+        if story.KEY.fullmatch(item):
+            command = ["log", "-1", "--format=%H", "--", f"plans/{item}.md",
+                       f"plans/{item}.read.md", repo.state_path(item)]
+        head = repo.run("git", *command, cwd=location).stdout.strip()
         state_file = location / repo.state_path(item)
         if state_file.is_file():
             with contextlib.suppress(OSError):
@@ -100,14 +107,23 @@ def add(top: Path, item: str) -> None:
 
 
 def _still_waiting(top: Path, item: str, default: str) -> bool:
+    tree = _worktree(top, item)
+    if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
+        from forge import approval
+
+        return approval.waiting_digest(item, tree) is not None
     if task._merged(f"origin/{default}", item, top):
         return False
-    tree = _worktree(top, item)
     state = repo.read_state(item, tree)
     return bool(state and state.get("status") != "dropped")
 
 
 def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
+    if story.KEY.fullmatch(item):
+        marker = f"The plan for {item} needs you."
+        for index in range(len(lines) - 1, -1, -1):
+            if lines[index] == marker:
+                return "\n".join(lines[index + 1:]).strip() or marker
     question = codex.record(top, item).get("question")
     if isinstance(question, str) and question.strip():
         return question.strip()
@@ -168,7 +184,8 @@ def _notify(title: str, body: str) -> None:
 
 def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
-    sig = _sig(top, item)
+    tree = _worktree(top, item)
+    sig = _sig(top, item, tree)
     path = _path(top)
     with codex._one_at_a_time(path):
         data = _read(path)
@@ -176,7 +193,10 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
             return
         data["told"][item] = sig
         _write(path, data)
-    _notify(f"{top.name}: {item}", _notice_body(top, item, code, lines))
+    title = item
+    if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
+        title = (repo.read_state(item, tree) or {}).get("title") or item
+    _notify(f"{top.name}: {title}", _notice_body(top, item, code, lines))
 
 
 def summary(top: Path, merged: list[str]) -> None:

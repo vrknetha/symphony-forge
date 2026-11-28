@@ -121,10 +121,10 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def _child_cmd(args: list[str]) -> list[str]:
+def _child_cmd(args: list[str], module: str = "cli") -> list[str]:
     src = str(Path(__file__).resolve().parents[1])
     code = (f"import sys; sys.path.insert(0, {src!r}); "
-            "from forge.cli import main; raise SystemExit(main())")
+            f"from forge.{module} import main; raise SystemExit(main())")
     return [sys.executable, "-c", code, *args]
 
 
@@ -230,8 +230,8 @@ def _retry_wait(count: int) -> float:
     return float(os.environ.get("FORGE_NETWORK_RETRY_WAIT", "10")) * (3 ** count)
 
 
-def _lock_free(top: Path, item: str) -> bool:
-    lock_path = repo.forge_dir(top) / f"land-{item.replace('/', '-')}.lock"
+def _lock_free(top: Path, item: str, kind: str = "land") -> bool:
+    lock_path = repo.forge_dir(top) / f"{kind}-{item.replace('/', '-')}.lock"
     try:
         with lock_path.open("ab") as handle:
             if not codex._try_lock(handle):
@@ -250,18 +250,20 @@ def _log_append(top: Path, text: str) -> None:
         pass
 
 
-def _spawn_land(top: Path, item: str) -> tuple[subprocess.Popen[bytes], Path]:
-    """Run forge land redirected to a file so killing the runner never breaks a child's stdout pipe."""
+def _spawn(top: Path, item: str, *, plan: bool = False) -> tuple[subprocess.Popen[bytes], Path]:
+    """Redirect the child's output to a file so it survives the runner."""
     env = _runner_env({"FORGE_RUNNER": "1"})
-    out_path = repo.forge_dir(top) / f"land-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
+    prefix = "plan" if plan else "land"
+    out_path = repo.forge_dir(top) / f"{prefix}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
+    command = _child_cmd([item], "planrun") if plan else _child_cmd(["land", item])
     with out_path.open("wb") as out:
         proc = subprocess.Popen(
-            _child_cmd(["land", item]), cwd=top, env=env,
+            command, cwd=top, env=env,
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
     return proc, out_path
 
 
-def _collect_land_output(top: Path, item: str, out_path: Path) -> list[str]:
+def _collect_output(top: Path, item: str, out_path: Path) -> list[str]:
     try:
         raw = out_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -305,6 +307,8 @@ def main() -> int:
 
 
 def _loop(wake_path: Path) -> int:
+    from forge import planrun
+
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     quiet: set[tuple[Path, str]] = set()
     retries: dict[tuple[Path, str], float] = {}
@@ -372,14 +376,27 @@ def _loop(wake_path: Path) -> int:
             quiet.clear()
             pass_needed.update(remembered)
 
-        # 1. Collect finished land runs.
+        # 1. Collect finished child runs.
         for key in list(running):
             proc, out_path, branch = running[key]
             if proc.poll() is None:
                 continue
             running.pop(key)
             top, item = key
-            lines = _collect_land_output(top, item, out_path)
+            lines = _collect_output(top, item, out_path)
+            if branch.startswith("story/"):
+                code = proc.returncode
+                if code in (0, 3) or f"The plan for {item} needs you." in lines:
+                    clear_item_retry(key)
+                    if code == 0:
+                        pass_needed.add(top)
+                    else:
+                        if code != 3:
+                            stops.ended(top, item, code, lines)
+                        quiet.add(key)
+                else:
+                    schedule_item_retry(key, code, lines, now)
+                continue
             if proc.returncode == 0:
                 ready_line = next((line for line in lines
                                    if line.startswith(f"{item} is ready; a human merges")), None)
@@ -457,7 +474,10 @@ def _loop(wake_path: Path) -> int:
                     continue
                 started = [(item, branch, tree, state) for item, branch, tree, state in _local_started(top)
                            if _item_eligible(top, item, state, cutoff)]
-                if not started and not _has_approved_unstarted(top, cutoff):
+                forge_dir = repo.forge_dir(top)
+                plans = {key: tree for key, tree in story.stories_here(top).items()
+                         if planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
+                if not plans and not started and not _has_approved_unstarted(top, cutoff):
                     for key in [k for k in set(retries) | set(attempts) if k[0] == top]:
                         clear_item_retry(key)
                     for key in [k for k in polling if k[0] == top]:
@@ -504,7 +524,7 @@ def _loop(wake_path: Path) -> int:
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in _local_started(top)
                                  if _item_eligible(top, item, state, cutoff)]
-                active_keys = {(top, item) for item, *_ in current_items}
+                active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                 for key in [k for k in set(retries) | set(attempts) if k[0] == top and k not in active_keys]:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
@@ -542,9 +562,20 @@ def _loop(wake_path: Path) -> int:
                     if not _lock_free(top, item):
                         continue
                     retries.pop(key, None)
-                    proc, out_path = _spawn_land(top, item)
+                    proc, out_path = _spawn(top, item)
                     running[key] = (proc, out_path, branch)
                     worked_repos.add(top)
+                for item, tree in plans.items():
+                    key = (top, item)
+                    if key in running or key in quiet or key in retries:
+                        continue
+                    if stops.stopped(top, item) or stops.parked(top, item, tree):
+                        continue
+                    if not _lock_free(top, item, "plan"):
+                        pass_needed.add(top)
+                        continue
+                    proc, out_path = _spawn(top, item, plan=True)
+                    running[key] = (proc, out_path, f"story/{item}")
 
         if merge_happened:
             continue

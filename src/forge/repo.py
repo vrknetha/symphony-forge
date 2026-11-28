@@ -850,6 +850,8 @@ def model_source(cfg: dict[str, Any], kind: str, family: str) -> str:
 
 def coordinator() -> str | None:
     """The session's app, or None when neither or both app identities are present."""
+    if os.environ.get("FORGE_RUNNER") == "1":
+        return os.environ.get("FORGE_RUNNER_AS")
     apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
             if os.environ.get(variable)]
     return apps[0] if len(apps) == 1 else None

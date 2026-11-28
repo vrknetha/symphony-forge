@@ -213,6 +213,8 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
                     ("Why", fields["Problem"][0]),
                     ("Done when", "\n".join(f"{n}. **{line}**" for n, line in enumerate(fields["Done"], done_count + 1)))]
         for heading, body in sections:
+            if joining and heading == "Done when":
+                body += "\n\n<!-- Update the tasks and evidence for the added idea. -->"
             def extend(match: re.Match) -> str:
                 existing = match[0].rstrip() if joining else f"## {heading}"
                 design = ""
