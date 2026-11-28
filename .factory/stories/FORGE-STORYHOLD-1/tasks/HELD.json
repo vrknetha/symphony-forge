@@ -1,12 +1,25 @@
 {
   "base": "6c194d24fe5435128e8620cfe2138de7a139d447",
   "branch": "task/FORGE-STORYHOLD-1-HELD",
+  "round": 1,
   "stacked_on": "FORGE-STORYHOLD-1/RESTORE",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T14:23:31.450543+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T14:23:53.247267+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "df0ebac78388699438baaae634b74c8e46fc4266",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
