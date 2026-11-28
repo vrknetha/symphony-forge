@@ -7,8 +7,45 @@
     "head": null,
     "start": "fa2b51cad1f717b5c543dc9a680538d33120a2f3"
   },
+  "known": [
+    {
+      "area": "checkout() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 120,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: --tool reads the item's own forge.toml before the default branch is merged",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "729c09e631ffa9d090d1a9117c9ec0acd2d42bf0e3975c4955028c75c402284c",
+    "changed": "d2a8d130a46e0dd5d54da19490de657740f3fbbe42d5c555b2c0ff9db24ba73d",
+    "commit": "f3ed1108a5dd8cc0e93e95056b012c2e340126f5",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 1\nWith `--tool`, `checkout` now calls `task.check_tool(top, item, tool)` on an existing worktree before the unfinished-merge check and before `prepare` merges the default branch. `check_tool` (src/forge/task.py:245) calls `repo.config(top)`, and `_config_text` (src/forge/repo.py:747-761) refuses on any setting this release does not accept. The merge was placed first on purpose: `prepare`'s docstring says \"Merge before even the pin check reads settings\" and `checkout`'s says it refuses \"before parsing any settings\".\nCase: rare - an item branch whose forge.toml predates a settings change on the default branch, or holds conflict markers from an unfinished merge. `forge work <item> --tool <family>` then refuses with a settings error, while plain `forge work <item>` first merges the default branch (or names the unfinished merge) and goes on. The workaround is one plain round, then `--tool`.\nNo Done-when item names this case, so it is advice and does not hold the merge. I did not run it; the order is read from the code.\nAdds work: read the routing settings for the check from the fetched default branch when the item's own file cannot be parsed, or run the unfinished-merge check first; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "src/forge/worker.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 120,
+        "priority": "P2",
+        "title": "Follow-up: --tool reads the item's own forge.toml before the default branch is merged",
+        "work": 2
+      }
+    ],
+    "id": "15439497-8709-4d2f-86a6-c0c6b74451ad",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T11:06:43.427676+00:00",
@@ -18,6 +55,10 @@
       "at": "2026-11-28T11:07:10.033450+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T11:23:04.072124+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
