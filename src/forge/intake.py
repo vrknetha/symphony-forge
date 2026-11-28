@@ -16,8 +16,11 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "listing": '| `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |'},
             {"words": "story drop", "run": "story_drop", "changes_state": True, "position": 75,
              "help": "Drop or hold a story and keep its branches",
-             "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"})],
-             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |'}]
+             "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
+                      (("--undo",), {"action": "store_true"})],
+             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |\n'
+                        '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
+                        '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
 
 REFUSALS = {
     "bad_reply": ("Forge cannot read the explorer's reply after two tries. Nothing started.",
@@ -253,35 +256,42 @@ def story_drop(args: Any) -> None:
     top, key = repo.root(), args.key
     if not story.KEY.fullmatch(key):
         raise repo.Refused("Give a story key to drop.", "forge next")
+    if args.undo and (args.because is not None or args.later):
+        raise repo.Refused("Use --undo without --because or --later.", "")
     reason = args.because
     if reason is None and args.later:
         reason = "The owner wants it later"
-    if reason is None or not task._one_line(reason):
+    if not args.undo and (reason is None or not task._one_line(reason)):
         raise repo.Refused("Give one reason to drop the plan.", "forge next")
-    reason = reason.strip()
+    reason = (reason or "").strip()
     branch, rel = f"story/{key}", repo.state_path(key)
     repo.git("fetch", "-q", "origin", cwd=top)  # a teammate's new or merged part counts
+    main = story.landed_ref(top)
     ref = story.plan_ref(top, key)
     state = story.json_of(story.show(top, ref, rel))
     if not state:
         raise repo.Refused(f"{key} has not started.", "forge next")
     previous = state.get("status")
+    if args.undo and previous != "dropped":
+        raise repo.Refused(f"{key} is not held or dropped.", "")
     if args.later and previous == "dropped":
         print(f"{key} is already held.")
         return
     parts = repo.git("for-each-ref", "--format=%(refname)", f"refs/heads/task/{key}-*",
                      f"refs/remotes/origin/task/{key}-*", cwd=top)
-    records = sorted({path for part in (ref, f"origin/{repo.default_branch(top)}", *parts.splitlines())
+    records = sorted({path for part in (ref, main, *parts.splitlines())
                       for path in repo.git("ls-tree", "-r", "--name-only", part, "--",
                                            f".factory/stories/{key}/tasks/", cwd=top).splitlines()})
-    merged = [path for path in records if repo.read_blob(top, f"origin/{repo.default_branch(top)}:{path}") is not None]
-    if merged and not args.later:
+    merged = [path for path in records if repo.read_blob(top, f"{main}:{path}") is not None]
+    if merged and not (args.later or args.undo):
         raise repo.Refused(f"{key} has started parts, so it cannot be dropped.",
                            f"forge close {key}/{Path(merged[0]).stem}")
     if previous not in ("planning", "read", "approved", "dropped"):
         raise repo.Refused(f"{key} is no longer an unstarted plan, so it cannot be dropped.", "forge next")
     root = machine.main_checkout(top)
-    path = story.worktrees(top).get(branch)
+    trees = story.worktrees(top)
+    restore = (_restore_parts(top, key, ref, main, records, merged, trees) if args.undo else [])
+    path = trees.get(branch)
     if path is None:
         path = root.parent / f"{root.name}-story-{key}"
         if repo.git("branch", "--list", branch, cwd=top):
@@ -291,6 +301,18 @@ def story_drop(args: Any) -> None:
     if repo.git("status", "--porcelain", "--untracked-files=all", cwd=path):
         raise repo.Refused(f"{key} has uncommitted changes. Commit or set them aside first.", "forge next")
     repo.git("merge", "--ff-only", "--no-overwrite-ignore", ref, cwd=path)
+    if args.undo:
+        for part, source, update in restore:
+            folder = trees.get(part)
+            if folder is None:
+                args_to_add = ("-b", part) if source != part else ()
+                folder = task._folder(part.removeprefix("task/"))
+                repo.git("worktree", "add", "-q", *args_to_add, str(folder), source, cwd=top)
+            if update:
+                repo.git("merge", "-q", "--ff-only", "--no-overwrite-ignore", update, cwd=folder)
+        _restore_story(path, key, state, records)
+        (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
+        return
     drop = dict(state.get("drop") or {}) if previous == "dropped" else {"status": previous}
     pull_requests = list(drop.get("pull_requests", []))
     # Close the pull requests first: the published drop frees the parts' files.
@@ -324,3 +346,95 @@ def story_drop(args: Any) -> None:
             repo.git("worktree", "remove", str(path), cwd=root)
             repo.git("branch", "-d", branch, cwd=root)
     (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
+
+
+def board_story_states(top: Path, history: dict) -> dict:
+    from forge import story
+
+    # A surviving worktree can still carry an older copy of a held or restored story.
+    states = {}
+    for rel, state, where in history["copies"]:
+        if rel in states or not rel.endswith("/story.json") or state.get("status") != "dropped":
+            continue
+        key = Path(rel).parent.name
+        ref = story.plan_ref(top, key, history)
+        current = story.state_of(top, key, ref, history)
+        states[rel] = (current, ref) if current else (state, where)
+    return states
+
+
+def _restore_parts(top: Path, key: str, ref: str, main: str, records: list[str],
+                   merged: list[str], trees: dict[str, Path]) -> list[tuple[str, str, str | None]]:
+    from forge import story, task
+
+    busy = task._started(main, top)
+    refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/",
+                        "refs/remotes/origin/fix/", "refs/heads/task/", "refs/remotes/origin/task/",
+                        cwd=top).splitlines())
+    for branch in sorted({ref.removeprefix("origin/") for ref in refs if ref.startswith(("fix/", "origin/fix/"))}):
+        slug = branch.removeprefix("fix/")
+        if task._merged(main, slug, top):
+            continue
+        remote = f"origin/{branch}"
+        state = story.json_of(story.show(top, remote if remote in refs else branch, repo.state_path(slug)))
+        if not state or state.get("status") == "dropped":
+            continue
+        changes = set()
+        for tip in (branch, remote):
+            if tip in refs:
+                base = repo.git("merge-base", main, tip, cwd=top)
+                changes.update(repo.git("diff", "--no-renames", "--name-only", "-z", base, tip, cwd=top).split("\0"))
+        if tree := trees.get(branch):
+            changes.update(repo.git("diff", "--no-renames", "--name-only", "-z", "HEAD", cwd=tree).split("\0"))
+            changes.update(repo.git("ls-files", "--others", "--exclude-standard", "-z", cwd=tree).split("\0"))
+        busy[slug] = sorted(file for file in changes if file and not file.startswith(".factory/"))
+
+    rows = task.rows(task.sections(story.show(top, ref, f"plans/{key}.md") or ""))
+    restore = []
+    for record in records:
+        if record in merged:
+            continue
+        tid = Path(record).stem
+        branch = f"task/{key}-{tid}"
+        remote = f"origin/{branch}"
+        if branch not in refs and remote not in refs:
+            continue
+        scope = task.cell_list(rows.get(tid, {}).get("Scope", ""))
+        _, refusal = task.can_start(f"{key}/{tid}", [], scope, busy, main, top)
+        if refusal:
+            raise repo.Refused(str(refusal).splitlines()[0], "")
+        update = None
+        if branch in refs and remote in refs and repo.run(
+                "git", "merge-base", "--is-ancestor", remote, branch, cwd=top).returncode:
+            if repo.run("git", "merge-base", "--is-ancestor", branch, remote, cwd=top).returncode:
+                raise repo.Refused(f"Local and remote work for {key}/{tid} differ. Reconcile the branch first.", "")
+            update = remote
+        if branch not in trees or update:
+            restore.append((branch, branch if branch in refs else remote, update))
+    return restore
+
+
+def _restore_story(path: Path, key: str, state: dict, records: list[str]) -> None:
+    from forge import close, story, task
+
+    branch = f"story/{key}"
+    drop = state.get("drop") or {}
+    manual = []
+    if "pull_requests" in drop:
+        for number in dict.fromkeys(drop["pull_requests"]):
+            if close._gh(path, "pr", "view", str(number), "--json", "state", "--jq", ".state").strip() == "CLOSED":
+                close._gh(path, "pr", "reopen", str(number))
+    else:
+        rows = task.rows(task.sections(story.show(path, "HEAD", f"plans/{key}.md") or ""))
+        ids = sorted(set(rows) | {Path(record).stem for record in records})
+        for head in [branch, *(f"task/{key}-{tid}" for tid in ids)]:
+            prs = json.loads(close._gh(path, "pr", "list", "--head", head, "--state", "all",
+                                       "--json", "number,state,url"))
+            manual.extend(pr.get("url") or f"#{pr['number']}" for pr in prs if pr["state"] in ("OPEN", "CLOSED"))
+    state["status"] = drop.get("status") or ("approved" if (state.get("approval") or {}).get("hash") else "planning")
+    repo.add_step(state, "restore")
+    repo.commit_state("Restore the plan", repo.write_state(key, state, path), top=path)
+    repo.git("push", "-q", "--set-upstream", "origin", branch, cwd=path)
+    print(f"Restored story {key}.")
+    if manual:
+        print("Reopen these pull requests by hand:", *manual)
