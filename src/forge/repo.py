@@ -47,7 +47,7 @@ REFUSALS = {
     "models": ("forge.toml's [models] table is not usable: {problem}.",
                "ask your agent to fix forge.toml's [models] table"),
     "bad_local": ("forge.local.toml is not usable: {problem}.", "ask your agent to fix forge.local.toml"),
-    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers and [models] tables, "
+    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews and [models] tables, "
                   "so settings the team shares stay in forge.toml.",
                   "move {key} to forge.toml in a fix, or take it out of forge.local.toml"),
     "pin": (
@@ -567,12 +567,12 @@ KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": st
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
         "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str,
-        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str}
+        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "aws_runners": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
             "signoff": "", "runner": "ubuntu-24.04", "test_runner": "", "codex_fast": "off",
             "stop_default": "narrow", "merge": "human", "stack": "on", "checks": [], "interfaces": [], "always_test": [],
-            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off"}
+            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "aws_runners": ""}
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
@@ -674,7 +674,7 @@ LOCAL = "forge.local.toml"
 
 def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     """forge.toml's settings with this clone's forge.local.toml laid over them. The file sits in the
-    main checkout, so every worktree of the clone shares it, and sets only tools, workers and
+    main checkout, so every worktree of the clone shares it, and sets only tools, workers, reviews and
     [models] kinds. "local" holds what it set; "shared" is forge.toml alone, for committed files."""
     path = _common_path(top).parent / LOCAL
     if not path.is_file():
@@ -684,7 +684,7 @@ def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         refuse(REFUSALS["bad_local"], problem=exc)
     for key in data:
-        if key not in ("tools", "workers", "models"):
+        if key not in ("tools", "workers", "reviews", "models"):
             refuse(REFUSALS["local_key"], key=key)
     problem = (_config_problem({"version": cfg["version"], **{k: v for k, v in data.items() if k != "models"}})
                or _models_problem(data.get("models", {})))
@@ -814,7 +814,7 @@ def worker(cfg: dict[str, Any], kind: str, design: bool,
            ("it is user-facing" if design else "it isn't user-facing") + " (workers = split)"
            if cfg["workers"] == "split" else f"workers = {family}"
            + (", with the design model as it is user-facing" if design else ""))
-    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design)) else "")
+    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design, family)) else "")
 
 
 def worker_family(cfg: dict[str, Any], design: bool) -> str:
@@ -825,7 +825,7 @@ def worker_family(cfg: dict[str, Any], design: bool) -> str:
             cfg["workers"] if cfg["workers"] != "split" else "claude" if design else "codex")
 
 
-def setting_sources(cfg: dict[str, Any], kind: str, design: bool) -> str:
+def setting_sources(cfg: dict[str, Any], kind: str, design: bool, family: str | None = None) -> str:
     """With a forge.local.toml, which file set tools, workers and this work's models, such as
     "forge.local.toml: tools = both; forge.toml: workers = codex, models.build"; else ""."""
     local = cfg.get("local")
@@ -835,7 +835,7 @@ def setting_sources(cfg: dict[str, Any], kind: str, design: bool) -> str:
     files: dict[str, list[str]] = {LOCAL: [], "forge.toml": [], "built-in default": []}
     for key in ("tools", "workers"):
         files[LOCAL if key in local else "forge.toml"].append(f"{key} = {cfg[key]}")
-    files[model_source(cfg, kind, worker_family(cfg, design))].append(f"models.{kind}")
+    files[model_source(cfg, kind, family or worker_family(cfg, design))].append(f"models.{kind}")
     return "; ".join(f"{name}: {', '.join(keys)}" for name, keys in files.items() if keys)
 
 
@@ -941,7 +941,8 @@ def _config_problem(data: dict[str, Any]) -> str:
     return ""
 
 
-def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "") -> None:
+def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
+              tool: str | None = None) -> None:
     """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse.
 
     A folder outside git, or a repo with no forge.toml yet (before init or migrate), has no pin.
@@ -952,7 +953,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        prepare(item)  # Merge the default before even the release pin reads settings.
+        prepare(item, tool)  # Merge the default before even the release pin reads settings.
     done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
     top = Path(done.stdout.strip())
     if done.returncode or not (top / "forge.toml").is_file():

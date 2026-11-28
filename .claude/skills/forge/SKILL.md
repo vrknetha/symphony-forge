@@ -172,7 +172,7 @@ the next merge.
 |---|---|
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
-| "Ask Codex (or Astra) a question" | `forge ask "<question>" [--model <model>]`: one read-only turn in an agent place; the model is `--model` or `[models.ask]` |
+| "Ask Codex, Claude or Gemini a question" | `forge ask "<question>" [--model <model>]`: one read-only turn in an agent place; the model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Read the plan cold" | `forge read <KEY>`, or `forge read <slug>` for a spec or decision |
 | "I've amended it" | `forge read <KEY>` again, for the next round |
@@ -185,10 +185,12 @@ the next merge.
 | "Make it a story" (a fix) | Add the key to the fix's roadmap and commit it, then `forge story new <KEY> --from-fix <fix>` |
 | "Make it a fix" or "Just fix it" (a plan with no merged part, even if approved or with unmerged built parts; `story drop` keeps the remote branches, closes the open pull requests of its own parts, frees their files and stops those parts from starting or closing again; merged parts count after branch cleanup) | `forge fix start "<its Problem>" --done "<its first Done-when>"`, then `forge story drop <KEY> --because "Moved to the fix <fix>"` |
 | "Do it later" (a fix) | `forge fix drop <fix> --because "The owner wants it later"`, then `forge start "Do this later: <its why> (kept on fix <fix>)"`. `fix drop --undo` brings it back |
+| "Do it later" (a story) | `forge story drop <KEY> --later`. This keeps the branches, closes open pull requests and pauses the story's parts |
 | "Do it now" (an idea-list entry) | `forge start "<the owner's new words>: <the entry's idea without its deferral words>"`, for example `forge start "Do it now: add dark mode"`. Then remove the entry from the main checkout's file while it is waiting, or else in the new item's branch |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |
 | "Build it" | `forge work <item>` |
+| "Choose a builder for one item" | Add `--tool claude`, `--tool codex` or `--tool antigravity` to `forge work <item>`, `forge land <item>`, `forge task start <KEY>/<TASK>` or `forge fix start` |
 | "Tell the worker this round" | `forge work <item> --note "<text>"` |
 | "Ask about this code" | Hand the question to the session's `explorer` subagent role |
 | "Close it" or "Is it ready?" | `forge close <item>` |
@@ -219,7 +221,8 @@ the next merge.
 | "Run everything in Codex" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "codex"`, `workers = "codex"`, and run `forge sync` |
 | "Build with Antigravity" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `workers = "antigravity"`. Install Antigravity CLI 1.5.12 or newer and run `agy` to sign in. |
 | "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
-| "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout (not a worktree): only `tools`, `workers` and `[models.<kind>]` tables. Git ignores it, so no fix; every worktree of that clone uses it. `forge next` and `forge doctor` name what it sets |
+| "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
+| "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. The reviewer must use a different family from the builder. |
 | "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus lint). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of 'Adopt a live app'); the nightly full run covers the rest |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
@@ -450,7 +453,7 @@ on the same machine and raise effort after a failed check or blocking finding. F
 its command guard and skills path in a separate profile for each worktree. Sign in with Google,
 a Gemini API key or Vertex AI.
 
-A developer's own `tools`, `workers` and `[models.<kind>]` choices go in the git-ignored
+A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go in the git-ignored
 `forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
@@ -458,6 +461,7 @@ does not support Ubuntu 26.04. Sync preserves explicit runner settings.
 Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs,
 with one group or several groups. All other jobs use `runner`.
 Without `test_runner`, all jobs use `runner`. Set the label in `forge.toml` in a settings fix whose `--done` names `forge.toml`, then run `forge sync`.
+AWS Actions runners are off by default (`aws_runners` unset) in new and upgraded repos, and work for private repos with Linux tests only. To turn them on, ask the owner, set `aws_runners = "<12-digit account>/<region>"` in a first settings fix whose `--done` names `forge.toml`, and have a person run `forge lanes --aws setup` (accepts `--max-machines`, `--budget`, `--email` and `--region`; never combined with `--box`). Only after setup reports verified should a second settings fix set `test_runner = "forge-aws"`.
 For self-hosted Linux runners, initialise with
 `forge init --runner self-hosted`, or set `runner = "self-hosted"` (or a custom label) in an
 existing repo's fix whose `--done` names `forge.toml`, then run `forge sync`. New repos get it at init; earlier adopted repos get
@@ -1869,6 +1873,9 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   for the other through After, directly or through another task; the refusal names both tasks.
   Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps.
   Parts can share these test paths without an After link. Explicit After links still apply.
+  Parts can also list the same exact coordinator guide path without a Scope overlap or a
+  `Shared file:` note: `src/forge/templates/skill.md`, `docs/guide.md`,
+  `.claude/skills/forge/SKILL.md`, or `.codex/skills/forge/SKILL.md`.
   A refusal caused by a Scope overlap names the shared path, or the glob when its literal prefix is empty.
   Put a shared production file with its names and stubs in the first task that needs it. Tasks that need it
   wait for that task through After, then own only their files. Each row names the Done-when items
@@ -2055,6 +2062,21 @@ When `forge work` says Claude ended without running a turn, no worker ran: Claud
 waiting on a prompt, such as a review of changed hooks. Run `forge doctor --fix` in the item's
 checkout. Then run `forge work <item>` again. If no turn runs, inspect the saved log.
 
+`--tool` saves the builder for that item, including later rounds started by the background
+runner. Use it at task or fix start to choose before the first round. With `forge land`, name
+one item. Forge refuses an unavailable builder or a Claude or Codex choice excluded by
+the effective `tools` setting before merging or saving the choice.
+Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
+
+The chosen builder uses its existing model and effort settings. User-facing work uses
+`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
+`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+Forge uses the family's default when no entry applies. After a failed non-design round,
+Forge can raise the effort to the family's highest level.
+
+New repos have the option from their first command. Existing repos gain it on upgrade and
+get the updated guide on sync. Items with no saved choice keep the repo's usual routing.
+
 Every Codex worker, plan reader and review runs with low model verbosity, no reasoning
 summaries, and a developer instruction to write no progress commentary, only the final handoff
 and any question. Forge sets these for each thread, including resumed threads; neither
@@ -2101,7 +2123,8 @@ ask the human to review it in Codex's /hooks, then run the command again.
 
 For a quick read-only question about this checkout, hand it to the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`; no separate Forge command is needed.
-To ask Codex itself (for example a stronger model), run `forge ask "<question>" [--model <model>]`.
+To ask Codex, Claude or Gemini (for example a stronger model or a second opinion), run `forge ask "<question>" [--model <model>]`.
+The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 It runs one read-only turn in an agent place and prints the answer.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
@@ -2140,7 +2163,9 @@ their instructions, and their records and round lines label it requested because
 Forge cannot check that the host applied it. A continued native Codex helper can
 retain its first effort. Each run records its round number and effort. The board
 and story history show `built at <effort>` in the round line, and omit it for old
-records without effort.
+records without effort. The pull request's "How it went" block also has a build line with the
+builder model and effort, token lines for build, review and plan read, the change size when
+ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry, or Autoreview's defaults when unset.
@@ -2383,9 +2408,9 @@ number under a `migrations` folder. The warning names both items and the number.
 stop work or need a setting. Forge refreshes origin once and reads its branch snapshot without
 a checkout. Completed items do not cause warnings, even when their branches remain on origin.
 Close checks the tracked guide copies before review or CI waits when this branch changes
-guides or their templates. If they differ from sync's output, run `forge sync` in the folder
-close names, then commit the generated guides and run close again. New and
-earlier-adopted repos get this check after upgrading Forge; other generated files stay as they are.
+guides or their templates. If they differ from sync's output, run `forge sync` (`uv run --frozen forge sync`
+in Forge's own checkout) in the folder close names, then commit the generated guides and run close again.
+New and earlier-adopted repos get this check after upgrading Forge; other generated files stay as they are.
 Close brings in the current default branch before it tests or reviews. If only files `forge sync` writes
 conflict, close takes the default branch's copies, runs sync and commits the merge. A conflict in
 any other file stops close for the worker to resolve. While waiting for checks, close stops at once
@@ -2892,8 +2917,9 @@ stops the item. It prints a
 ready-to-ask question: what the item delivers, what is stuck, what the worker tried, and the
 choices. Ask the owner exactly that question. Record the choice with
 `forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
-`forge work <item>`. Switch runs this item's next rounds on the other tool, as `forge next` shows;
-every choice buys one more round before Forge asks again.
+`forge work <item>`. Use `--resolve switch --tool <family>` to choose Claude, Codex or Antigravity
+for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
+to Claude. `forge next` shows the builder. Every choice buys one more round before Forge asks again.
 
 A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still open, or when P0 notes are open
 in two rounds in a row. This applies to stories, specs and decisions alike.

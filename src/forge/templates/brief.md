@@ -89,14 +89,16 @@ For a fix, follow the printed `forge fix amend` step to update its Done when bef
 Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
 
 When `reviews` names a family in `forge.toml`, Forge uses that family for cold reads and code reviews.
-If that family built the change, close asks the owner to choose another reviewer.
+Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
+If that family built any round of the change, close asks the owner to choose another reviewer in
+`forge.local.toml`. If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 Antigravity cold reads need plans and notes that Git can store without a filter.
 Over SSH, `forge task start` checks the new Antigravity work folder and gives its sign-in step if needed.
-New and existing repos keep their current review and read choices until they set `reviews`.
+New and existing repos can set a local `reviews` after they install this release.
 
 $story_files
 
@@ -104,6 +106,9 @@ You can continue, close and merge published work on another machine with `forge 
 Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
 When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
 If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
+In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
+Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
+before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
 Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
 `forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
 
@@ -197,7 +202,7 @@ $delegation
   only for a one-way step, a security question, a new moving part, or Done-when items that
   contradict each other; then say plainly what is wrong and what you need.
 - You may change a file outside your Scope that the change needs, such as a caller, a type or an
-  existing test it breaks, unless another open task's Scope owns it; name each such file and why
+  existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - When finishing needs a choice this item does not settle, end your final message with a
   paragraph starting `Question:` on its own line. Ask plainly and wait for the coordinator's answer.
@@ -295,6 +300,10 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 ## Tests first
 
 One command-level test per rule is enough.
+
+- Wait on a condition with a bounded timeout; never use a fixed sleep.
+- Start no process the test does not stop, and check none is left behind.
+- Point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder.
 
 Windows checklist:
 - A path written into a file or compared as text goes through `json.dumps` or `as_posix`.
