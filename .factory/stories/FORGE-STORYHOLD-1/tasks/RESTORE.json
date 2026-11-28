@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-STORYHOLD-1-RESTORE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T13:42:21.492614+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T13:42:46.619671+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0bd5c3d848e8d7d65f849b1f5a9eb2a1af9144bd",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
