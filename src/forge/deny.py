@@ -42,7 +42,13 @@ def hook(args: argparse.Namespace | None) -> None:
     except ValueError:
         payload = None
     if __name__ == "__main__" or isinstance(payload, dict) and "toolCall" in payload:
-        reason = _antigravity_reason(payload.get("toolCall") if isinstance(payload, dict) else None)
+        tool = payload.get("toolCall") if isinstance(payload, dict) else None
+        if __name__ == "__main__" and sys.argv[1:] == ["--read"]:
+            allowed = (isinstance(tool, dict) and tool.get("name") == "run_command"
+                       and read_git_command(tool.get("args"), os.environ.get("GIT_WORK_TREE")))
+            reason = "" if allowed else "Forge allows only approved read-only Git commands in the review copy."
+        else:
+            reason = _antigravity_reason(tool)
         print(json.dumps({"decision": "deny", "reason": reason} if reason else {"decision": "allow"}))
         return
     from forge.repo import refuse
@@ -61,6 +67,18 @@ def hook(args: argparse.Namespace | None) -> None:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "additionalContext": line,
         }}))
+
+
+def read_git_command(args: object, cwd: str | None) -> bool:
+    if not cwd or not isinstance(args, dict) or args.get("Cwd") != cwd:
+        return False
+    command = args.get("CommandLine")
+    # Match the original shell text. Quotes, expansions and shell operators are outside this grammar.
+    return isinstance(command, str) and re.fullmatch(
+        r"git +(?:ls-files(?: +--stage)?|status(?: +(?:--short|--porcelain))?"
+        r"|log(?: +(?:--oneline|-[1-9][0-9]?))*|show +HEAD:[a-zA-Z0-9_./-]+) *",
+        command,
+    ) is not None
 
 
 def _antigravity_reason(tool: object) -> str:
