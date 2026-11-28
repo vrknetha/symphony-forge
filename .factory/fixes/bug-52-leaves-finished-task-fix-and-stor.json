@@ -77,8 +77,8 @@
     "id": "419c88ad-6877-4084-bbb4-6d6964a56a9f",
     "status": "clean"
   },
-  "round": 7,
-  "status": "waiting for checks",
+  "round": 8,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-28T01:02:17.159204+00:00",
@@ -150,6 +150,11 @@
     {
       "at": "2026-11-28T12:06:52.691002+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-28T12:37:42.156063+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -162,10 +167,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "d384b7a3-b02c-4e4c-aa10-ee3dd65a6cee",
-    "head": "98d5356cc81e27de8856caa83573bba91a328d0d",
+    "close": "bee44c82-b95f-4607-9c10-2e0d787bec65",
+    "head": "e57575884375ac24e7586e7570bc32d1594b0dc7",
     "keys": {},
-    "round": 6
+    "round": 7
   },
   "why": "Bug #52 leaves finished task, fix, and story worktrees behind without listing them.",
   "worker": "codex"
