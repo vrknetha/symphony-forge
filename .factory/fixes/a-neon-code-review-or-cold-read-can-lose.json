@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "at": "2026-11-28T18:05:24.150712+00:00",
+      "because": "Owner, 28 Nov 2026: Google documents that agy --sandbox allows writes in the workspace and temp folders, so ship refusal plus recovery now and try the sandbox inside the throwaway review copy later",
+      "done_when": "On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only Git command in its filtered copy, and requests with pipes, redirections, other shell operators, or options that write are refused."
+    }
+  ],
   "base": "dcc551c0b982d50bc453fc04954e0a5406ed1ce8",
   "branch": "fix/a-neon-code-review-or-cold-read-can-lose",
   "chat": {
@@ -8,7 +15,7 @@
     "head": null,
     "start": "8fab3698ddde40e7065eb51d88c2ae671940908c"
   },
-  "done_when": "On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only Git command in its filtered copy, and requests with pipes, redirections, other shell operators, or options that write are refused.",
+  "done_when": "Neon read-only turns keep every shell command refused, the read-mode prompt says commands are unavailable, and a refused command no longer ends a Neon code review or cold read: the turn goes on with the refusal reason and finishes with its answer. Tests: the review recovery test, plus one command-level forge read case where the stub refuses a shell call and ends the turn and the read still finishes with the recovery answer. No --sandbox path and no live sandbox test in this fix (moved to the idea list). New and existing client repos get it on upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
