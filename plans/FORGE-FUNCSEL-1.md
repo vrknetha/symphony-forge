@@ -1,14 +1,17 @@
 # Select Forge tests by the functions they run
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: incomplete records can miss tests · New moving parts: one test map per release
 
 ## What changes for you
 
-- Forge pull requests run a smaller set of tests based on which tests actually exercise the changed code.
+- Forge pull requests run fewer tests when the release test map shows which tests exercise the changed function. The check runs more tests when the map cannot safely narrow the selection. (Source: the owner's request, 27 Nov 2026)
+
+Design: none (the existing pull request check runs a different set of tests)
 
 ## Why
 
 Forge tests call the command in separate processes, so the file-level picker cannot tell which functions each test exercises and can run too many tests or miss relevant ones.
+The nightly full run catches missed failures later.
 
 ## Done when
 
@@ -19,49 +22,31 @@ Forge tests call the command in separate processes, so the file-level picker can
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
+An incomplete or out-of-date map could miss a test that should run. The check runs the full suite when it cannot establish that the map applies, and keeps tests whose Forge calls could not be fully recorded. Recording adds work to the release test run. Compare its duration with an ordinary full run before relying on it for the release window.
 
-Risks: none
+There are no one-way steps.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Record during the existing Linux full test run for an unreleased version on Forge's default branch. Reuse that run as the release test proof when it passed on the exact cut commit. Collect function calls from the current Forge source in each pytest worker and its Forge child processes, and retain each full pytest test ID across setup, call and teardown. Capture trace output per process and combine the complete set of shards from the same successful run. Keep tests that skipped or had opaque or incomplete child traces in the selection for every pull request. Mark functions reached from collection or shared setup without reliable per-test attribution as unsafe to narrow. Publish a single `forge-function-map.json.gz` with the release. Pin its schema with the cut commit, Python version, test inventory, function identities and their test IDs, and the records for uncertain coverage. Keep trace files out of git. Prove the contract through `forge test --full` with multiple workers and child CLI calls that reach different functions. Read the resulting artifact through SELECT's map reader and show that a missing shard or a shard from another commit prevents publication.
+2. Use the map in Forge's Linux `forge test --change` job. Load it from a published release of the base repository, verify the cut commit against its tag and confirm it is an ancestor of the PR base. Compare the code with the tested checkout. For one mapped function body change, select its recorded test IDs, changed tests and their existing test readers, tests that directly read the changed source file, required tests, named proof tests, and tests marked by the recorder for every run. Use the existing pytest collection and shard assignment before filtering by ID. Include coverage for earlier mapped body changes and changed test files since the release because they can add calls the release did not see. Prove through the CLI that both functions in one source file can have distinct test selections, an unrelated test in the same test file is skipped, changed and required tests run, and an intervening mapped body change retains the tests that can reach new code.
+3. Run the full configured suite when the map is missing, unreadable, incomplete, or fails provenance or collection checks. Also run it when a relevant function has uncertain shared coverage or no recorded tests, or when the diff includes an unaccounted change such as a new or removed definition, a changed signature or decorator, or a change to shared fixtures, settings or dependencies. Check the inventory against the full collection before splitting, allowing new test IDs in changed test files, and print the reason for widening. Keep the same shard assignment if a single job cannot use the map. Prove through the CLI that fallback runs tests a narrow selection would miss. In a grouped run where only one job lacks the map, show that its full shard runs and the combined run includes all required and mapped tests.
+4. New repositories created by `forge init` or adopted from an app keep the current generated workflow and file-based selection. Existing client repositories keep the same behavior when they upgrade and sync, with no migration or map to publish. Use the existing Forge-source check to confine both workflow steps and map use. Prove through a new client repository's generated workflow and `forge test --change` that a map supplied to the command leaves the normal selection intact. Reuse the existing client upgrade selection check.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| RECORD | Record the release test map | Record calls through the existing full run, combine and publish the release artifact, and supply it to Forge's Linux PR job. Pin the format and reader for SELECT. | 1 | `src/forge/__init__.py`, `src/forge/function_map.py`, `src/forge/fullrun.py`, `src/forge/prcheck.py`, `.github/workflows/forge.yml`, `tests/conftest.py`, `tests/test_function_map_release.py`, `docs/guide.md`, `src/forge/templates/skill.md`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/SKILL.md` | `tests/test_function_map_release.py::test_1_full_run_records_a_release_map` | | no | |
+| SELECT | Run the tests for the changed function | Select by test ID in Forge's existing PR check, widen when the map cannot be used, and preserve client selection. | 2, 3, 4 | `src/forge/fasttest.py`, `src/forge/function_selection.py`, `tests/test_function_selection.py` | `tests/test_function_selection.py::test_2_pull_request_runs_tests_for_the_changed_function`, `::test_3_pull_request_widens_when_the_map_is_unsafe`, `::test_4_client_keeps_file_selection` | RECORD | yes | |
 
-New moving parts: none
+New moving parts: one test map per release (1, 2)
 
 ## Notes
+
+- The release procedure in `docs/guide.md` and the test placement decision in `docs/decisions/0107-test-place.md` already use a successful Linux full run on the exact cut commit. Add the map to that run and tell Forge maintainers how to download its shards, verify the cut and attach the map when they publish. The release needs a complete matching map. Pull requests can run the full suite until the first map is published.
+- Use Python's call profiler in recording mode and the existing test harness to pass the test ID into Forge subprocesses. Key a function by source path, qualified name and definition line in the release. Check that a traced copy matches the release source before using its calls. Keep coverage for earlier-release fixtures out of the map for current Forge code. If a launcher can run current Forge code with a clean environment or across a host boundary, carry the trace through it or mark its owning tests as mandatory.
+- Keep the current PR command and required-test handling. Use the existing `forge-source` workflow branch to fetch the artifact with read access. A failed fetch leaves the test job able to run the full suite. Leave worker-local selection and client commands on their existing paths.
+- Budget about 400 changed lines per part. Use the existing full-run jobs, pytest sharding, CLI tests and release publication step. For RECORD, rerun `tests/test_nightly_group_results.py` and `tests/test_release_version.py::test_2_release_checkout_generated_files_match_sync`. For SELECT, rerun `tests/test_selected_tests_choose_groups.py` and `tests/test_pytest_picker_uses_two_selection_rules.py`, which includes the client upgrade case. Run the two cheap rule checks for one test per rule and Forge's file size limit in each builder round. Record the test counts for the mapped-change and fallback cases and the time spent recording in the first Linux release-candidate run.
