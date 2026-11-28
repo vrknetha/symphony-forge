@@ -681,7 +681,10 @@ nothing uncommitted. The command starts a fix, changes only `version` in `forge.
 that release, has it rewrite Forge's generated files for Claude Code and Codex, and closes the
 fix. Close's last line says who merges, as described in Merging a ready item. When the command
 refuses, follow its `Next:` line; running it again picks up where it stopped.
-If the machine's lanes still have runs, the command names them and asks you to wait.
+If rounds are active, upgrade names them and waits for them to finish. The background runner
+holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait and let the
+runner resume. The first upgrade from v1.2.50 still requires you to stop the background runner
+by hand and let active rounds finish.
 
 If your installed Forge is too old to run `forge upgrade`, use the install and upgrade
 commands in [Recovering upgrades from the retired GitHub repository](#recovering-upgrades-from-the-retired-github-repository).

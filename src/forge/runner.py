@@ -28,6 +28,20 @@ def _state_dir() -> Path:
     return machine._repos_file().parent
 
 
+def install_lock() -> Path:
+    folder = _state_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "install.lock"
+
+
+def installing_runs() -> list[str] | None:
+    """None means a live runner has yet to acknowledge the installation pause."""
+    info = _read_json(_state_dir() / "runner.json")
+    if not info.get("pid") or codex._alive(info) is False:
+        return []
+    return info.get("paused")
+
+
 def _allowed_repo(top: Path) -> bool:
     """Under pytest, refuse any repo outside the test's temp folder."""
     test_root = os.environ.get("FORGE_TEST_ROOT")
@@ -297,9 +311,10 @@ def main() -> int:
         os.environ["FORGE_RUNNER"] = "1"
         info_path = state_dir / "runner.json"
         wake_path = state_dir / "runner.wake"
-        _write_json(info_path, codex.identity(os.getpid()) or {"pid": os.getpid()})
+        info = codex.identity(os.getpid()) or {"pid": os.getpid()}
+        _write_json(info_path, info)
         try:
-            return _loop(wake_path)
+            return _loop(wake_path, info_path, info)
         finally:
             try:
                 info_path.unlink(missing_ok=True)
@@ -308,7 +323,7 @@ def main() -> int:
             codex._unlock(lock)
 
 
-def _loop(wake_path: Path) -> int:
+def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     from forge import planrun
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
@@ -324,6 +339,8 @@ def _loop(wake_path: Path) -> int:
     merged_by_repo: dict[Path, list[str]] = {}
     cutoff = _installed_at()
     last_wake = _wake_mtime(wake_path)
+    pause_path = install_lock()
+    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
 
     def clear_item_retry(key: tuple[Path, str]) -> None:
         retries.pop(key, None)
@@ -435,6 +452,25 @@ def _loop(wake_path: Path) -> int:
                     clear_item_retry(key)
                     stops.ended(top, item, proc.returncode, lines)
                     quiet.add(key)
+
+        with pause_path.open("ab") as gate:
+            if not codex._try_lock(gate):
+                active = [f"{top.name}: {item}" for top, item in running]
+                if runner_info.get("paused") != active:
+                    runner_info["paused"] = active
+                    _write_json(info_path, runner_info)
+            else:
+                try:
+                    if "paused" in runner_info:
+                        # Clear the acknowledgement before another installer can claim the gate.
+                        del runner_info["paused"]
+                        _write_json(info_path, runner_info)
+                        pass_needed.update(remembered)
+                finally:
+                    codex._unlock(gate)
+        if "paused" in runner_info:
+            time.sleep(tick)
+            continue
 
         # 2. Poll pull requests waiting for a human merge.
         for key in list(polling):
@@ -587,4 +623,4 @@ def _loop(wake_path: Path) -> int:
             for top in sorted(worked_repos):
                 stops.summary(top, merged_by_repo.get(top, []))
             return 0
-        time.sleep(float(os.environ.get("FORGE_RUNNER_TICK", "2")))
+        time.sleep(tick)
