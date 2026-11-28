@@ -2,6 +2,13 @@
   "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "2af71efe53ce75fdc168bad14ecb9ba05b974afa",
   "branch": "fix/forge-still-identifies-and-installs-itse",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a222ce-6f64-71f2-a750-1b823366f314",
+    "head": null,
+    "start": "749c59e979208ff2656befe310804252053fb240"
+  },
   "done_when": "The release diff updates only current-version references, including forge.toml and uv.lock, preserves older minimum versions, and adds src/forge/release-notes/v1.2.51.md with an agent-facing entry for each merged change and a Workaround line for each known issue. The notes explain how to switch builders or models through forge.local.toml or --tool without a settings fix and say that sandboxes and AWS runners are off and unusable. The release notes checker and the release version and notes tests pass.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
