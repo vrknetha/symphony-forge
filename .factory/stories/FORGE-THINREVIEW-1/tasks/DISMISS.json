@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-THINREVIEW-1-DISMISS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T19:20:40.987984+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T19:20:59.876597+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5facd9fb48f2ced6f55ef04a118cc2117359ac70",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
