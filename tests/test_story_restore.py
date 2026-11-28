@@ -1,14 +1,15 @@
 """Restore a story through Forge, real Git and the GitHub pull request edge."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from test_close import env  # noqa: F401
+from test_close import env, finding, report  # noqa: F401
 from test_fix_drop import _github, _pr, _start
+from test_land import _agent
 from test_runner_moves_approved_work_to_merge import (
-    _approve, _human_merge, _install_multi_gh, _mark_installed_before,
-    _runner_log, _setup_two_part_story, _wait_for, land, runner_cleanup,
+    _approve, _human_merge, _install_multi_gh,
+    _runner_exited, _runner_log, _setup_two_part_story, _wait_for, land, runner_cleanup,
 )
 from test_story_hold import INDEPENDENT_PARTS_PLAN, _start_one
 
@@ -20,6 +21,9 @@ STORY = "FORGE-STORYHOLD-1"
                                  "fix-overlap", "ahead", "behind", "diverged", "legacy", "runner", "options"])
 def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
     repo = land.repo
+    if case == "runner":
+        # Only the restore is recent. The original approval and part start have aged out.
+        monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
     folder, part = _start_one(land, tmp_path, monkeypatch, claude_payload, INDEPENDENT_PARTS_PLAN)
     branch = f"task/{STORY}-ONE"
     if case == "merged":
@@ -87,10 +91,10 @@ def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
         local_tip = repo.git("rev-parse", branch)
         published_tip = repo.git("rev-parse", f"origin/{branch}")
         assert local_tip != published_tip
-    if case == "runner":
-        _mark_installed_before(tmp_path, datetime.now(timezone.utc).isoformat())
 
     options = ("--later",) if case == "options" else ()
+    if case == "runner":
+        monkeypatch.delenv("FORGE_NOW")
     restored = repo.forge("story", "drop", STORY, "--undo", *options)
     if case in ("task-overlap", "fix-overlap", "diverged", "options"):
         assert restored.returncode == 1, restored.stdout + restored.stderr
@@ -127,10 +131,22 @@ def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
     assert any(line.startswith("Next: forge ") and f"{STORY}/" in line
                for line in upcoming.stdout.splitlines()), upcoming.stdout
     if case == "runner":
+        _agent(land, "task_review_rounds = 1\n")
+        # Independent workers edit different files, as their scopes require.
+        sdk = repo.bin / "claude_agent_sdk" / "__init__.py"
+        sdk.write_text(sdk.read_text("utf-8").replace(
+            'Path(f"work-{done + 1}.txt")', 'Path(Path.cwd().name.rsplit("-", 1)[-1].lower() + ".txt")'
+        ), encoding="utf-8")
+        # Stop at review so neither part's merge can refresh the other's activity.
+        land.reviews({"exit": 0, "report": report(finding("P1", "Missing error check on empty input"))})
         _install_multi_gh(land, tmp_path)
         monkeypatch.delenv("FORGE_NO_RUNNER")
         monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
         woke = repo.forge("lanes")
         assert woke.returncode == 0, woke.stdout + woke.stderr
-        _wait_for(lambda: f"[task start {STORY}/TWO]" in _runner_log(land),
-                  detail=lambda: _runner_log(land))
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
+        log = _runner_log(land)
+        assert f"Started {STORY}/TWO" in log, log
+        for name in ("ONE", "TWO"):
+            assert f"Building {STORY}/{name}." in log, log
+        assert not list(repo.bin.glob(f"merged-task-{STORY}-*")), log

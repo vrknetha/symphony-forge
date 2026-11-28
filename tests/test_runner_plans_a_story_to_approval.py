@@ -26,7 +26,6 @@ from test_runner_moves_approved_work_to_merge import (
     _lock_is_free,
     _install_process_tracker,
     _runner_lock,
-    _mark_installed_before,
     _runner_exited,
     _wait_for,
     runner_cleanup,
@@ -168,7 +167,6 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
     settings = (land.repo.path / "forge.toml").read_text("utf-8")
     land.commit(land.repo.path, "forge.toml", settings.replace('workers = "claude"', 'workers = "antigravity"'))
     land.repo.git("push", "-q", "origin", "main")
-    _mark_installed_before(tmp_path)
     _install_notifier(land)
     bin_dir = land.repo.bin
     log = install_agy(land.repo, monkeypatch)
@@ -227,7 +225,6 @@ def test_5_runner_resumes_planning_after_a_committed_change(
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
     _agent(land, 'tools = "claude"\n')
-    _mark_installed_before(tmp_path)
     notices = _install_notifier(land)
     bin_dir = _plan_stub(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
@@ -302,7 +299,6 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
     _agent(land, 'tools = "claude"\n')
-    _mark_installed_before(tmp_path)
     notice_log = _install_notifier(land)
     bin_dir = _plan_stub(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
@@ -379,7 +375,6 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
     _agent(land, 'tools = "claude"\n')
-    _mark_installed_before(tmp_path)
     notice_log = _install_notifier(land)
     bin_dir = _plan_stub(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
