@@ -32,6 +32,17 @@
       "item": "FORGE-THINREVIEW-1/RECORD",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded its 0.30-second limit in CI and passed in isolation on both branches.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane read exceeded its 0.30-second limit in CI and passed in isolation on both branches.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
