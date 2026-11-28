@@ -97,6 +97,9 @@ for light reviews. If you leave either model or effort unset, Antigravity uses i
 Client sign-off reviews use Codex or Claude.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 Antigravity cold reads need plans and notes that Git can store without a filter.
+On new and upgraded repos, Antigravity reviews and cold reads refuse shell commands.
+If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
+the supplied evidence and read-only file tools.
 Over SSH, `forge task start` checks the new Antigravity work folder and gives its sign-in step if needed.
 New and existing repos can set a local `reviews` after they install this release.
 
