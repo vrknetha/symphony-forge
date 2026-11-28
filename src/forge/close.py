@@ -80,7 +80,10 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    top = _worktree(args.item)
+    tool = getattr(args, "tool", None)
+    if tool and args.resolve != "switch":
+        repo.refuse(REFUSALS["bad_choice"], item=args.item)
+    top = _worktree(args.item, tool=tool)
     return checks.publish_on_exit(top, lambda: _close(args, top))
 
 
@@ -128,7 +131,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                                   branch_diff=review.fingerprint("HEAD", item, top, state, base,
                                                                  branch_diff=True))
             if choice == "switch":  # the next forge work runs this item on the other tool
-                state["tool"] = SWITCH_WORKER.get(state["stop"]["tool"], "claude")
+                state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
                 details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in findings)
                 follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
@@ -494,6 +497,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                         accepted=choice == "accept", before=getattr(args, "pin_before", None))
         again = argparse.Namespace(**vars(args))
         again.dismiss = again.because = again.resolve = again.reason = again.by = None
+        again.tool = None
         again.no_review = False
         return close(again)
     if stacked_waiting:
@@ -503,6 +507,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             return 0
         again = argparse.Namespace(**vars(args))
         again.dismiss = again.because = again.resolve = again.reason = again.by = None
+        again.tool = None
         again.no_review = False
         return close(again)
     if "/" in item:
@@ -653,11 +658,11 @@ def merger(top: Path, state: dict[str, Any]) -> str:
     return "human" if state.get("kind") in ("migrate", "adopt") or state.get("why") == WHY else repo.merge_setting(top)
 
 
-def _worktree(item: str) -> Path:
+def _worktree(item: str, *, tool: str | None = None) -> Path:
     """Find the item's checkout, including work published on another machine."""
     task.require_active(item)
     branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
-    if tree := task.pick_up(item, branches):
+    if tree := task.pick_up(item, branches, tool=tool):
         return tree
     repo.refuse(REFUSALS["not_started"], item=item)
 
@@ -1168,7 +1173,9 @@ COMMANDS = [{
              (('item',), {}), (('--dismiss',), {"type": int, "action": "append", "metavar": "N"}),
              (('--because',), {"action": "append", "metavar": "FILE:LINE_REASON"}),
              (('--resolve',), {"choices": ["more", "narrow", "split", "accept", "switch", "same"]}),
+             (('--tool',), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                            "help": "With --resolve switch, choose claude, codex, or antigravity"}),
              (('--reason',), {"help": "The person's reason for a skip or choice after a review loop stop"})],
     "position": 150,
-    "listing": "| `forge close <item>` | Closes a task or fix; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes and parts use task_review_rounds, two by default; only blocked reviews count for a fix; open findings below P0 at the limit wait for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; an open P0 returns to the worker, and the same P0 after two worker rounds stops for the owner; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
+    "listing": "| `forge close <item>` | Closes a task or fix; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes and parts use task_review_rounds, two by default; only blocked reviews count for a fix; open findings below P0 at the limit wait for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; use `--resolve switch --tool <family>` with `--reason` to choose a builder for a stuck item; an open P0 returns to the worker, and the same P0 after two worker rounds stops for the owner; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
 }]
