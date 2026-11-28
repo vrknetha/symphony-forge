@@ -64,7 +64,7 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value), encoding="utf-8")
 
-    guard = root / f"deny-{'read-' if mode == 'read' else ''}{__version__}.py"
+    guard = root / f"deny-{__version__}.py"
     if not guard.exists():
         root.mkdir(parents=True, exist_ok=True)
         # Publish once so another work round cannot replace the guard from its checkout.
@@ -77,8 +77,6 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
                 pass
     python = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
     words = [str(python), "-I", "-S", str(guard)]
-    if mode == "read":
-        words.append("--read")
     command = subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
     write("config/hooks.json", {"forge": {"PreToolUse": [{
         "matcher": tool, "hooks": [{"type": "command", "command": command, "timeout": 60}],
@@ -92,8 +90,8 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
         write("config/skills.json", {"entries": [{"path": str(checkout / ".codex/skills")}]})
     else:
         settings.update(toolPermission="strict", permissions={
-            "deny": ["write_file(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
-            "ask": ["read_file(*)", "command(*)"],
+            "deny": ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
+            "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
@@ -192,33 +190,6 @@ def copy_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str])
         target = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(resolved, target, follow_symlinks=False)
-
-
-@contextmanager
-def _read_environment(cwd: Path, enabled: bool):
-    env = machine.worker_env()
-    if not enabled:
-        yield env
-        return
-    # Give Git a snapshot of the visible files, without copying source history or configuration.
-    with TemporaryDirectory(dir=cwd.parent, prefix="git-evidence-") as temp:
-        env = {key: value for key, value in env.items() if not key.upper().startswith("GIT_")}
-        env.update(GIT_DIR=str(Path(temp) / "objects.git"),
-                   GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_OPTIONAL_LOCKS="0",
-                   GIT_PAGER="", GIT_TERMINAL_PROMPT="0")
-        subprocess.run(["git", "init", "--bare", "--template="], cwd=temp, env=env,
-                       check=True, capture_output=True)
-        env["GIT_WORK_TREE"] = str(cwd)
-        # The copy contains working-tree bytes, which repo attributes must not convert.
-        info = Path(env["GIT_DIR"]) / "info"
-        info.mkdir(exist_ok=True)
-        (info / "attributes").write_text("* -text -crlf -ident -filter -working-tree-encoding\n",
-                                         encoding="utf-8")
-        for args in (("add", "--force", "--", "."),
-                     ("-c", "user.name=Forge", "-c", "user.email=forge@example.invalid",
-                      "commit", "--allow-empty", "-m", "Filtered review snapshot")):
-            subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
-        yield env
 
 
 def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool) -> tuple[str, str]:
@@ -367,8 +338,6 @@ def _permission(params: dict, cwd: Path, mode: str, questions: list[str]) -> dic
         return {"outcome": "cancelled"}
     kind = tool.get("kind")
     allow = mode == "full" or kind == "think"
-    if mode == "read" and (kind == "execute" or tool.get("name") == "run_command"):
-        allow = deny.read_git_command(tool.get("rawInput"), str(cwd))
     if mode == "read" and kind in ("read", "search"):
         locations = [location.get("path") for location in tool.get("locations", [])]
         extra = [value for key, value in (tool.get("rawInput") or {}).items()
@@ -395,7 +364,8 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
     refused_tool, message_id = "", None
     message_starts = [0]
     tool_names: dict[str, str] = {}
-    commands: dict[str, dict] = {}
+    shell_calls: set[str] = set()
+    shell_refusal = "Shell commands are unavailable in read-only mode."
     unfinished = (("{detail}", "") if probe else
                   ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
@@ -407,9 +377,8 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
         command = [str(Path(program).absolute()), "acp", "--gemini-dir", str(folder)]
         if mode == "full":
             command.append("--dangerously-skip-permissions")
-        with _read_environment(cwd, mode == "read" and not probe) as env, \
-                log.open("a", encoding="utf-8") as out, subprocess.Popen(
-            command, cwd=cwd, env=env, stdin=subprocess.PIPE,
+        with log.open("a", encoding="utf-8") as out, subprocess.Popen(
+            command, cwd=cwd, env=machine.worker_env(), stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=out, text=True, encoding="utf-8",
             **(codex.GROUP if group else {}),
         ) as process, machine.agent_process(process, log), _probe_deadline(process, probe):
@@ -431,16 +400,15 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                     if name and "id" in message:
                         answer: dict[str, Any]
                         if name == "session/request_permission":
-                            tool = data["toolCall"]
-                            if tool.get("toolCallId") in commands:
-                                data = {**data, "toolCall": {**commands[tool["toolCallId"]], **tool}}
                             outcome = _permission(data, cwd, mode, questions)
-                            if kind == "review" and (outcome["outcome"] == "cancelled" or any(
+                            tool = data["toolCall"]
+                            tool_id = tool.get("toolCallId")
+                            if (kind == "review" or tool_id in shell_calls
+                                    or mode == "read" and tool.get("kind") == "execute") and (
+                                outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
                             )):
-                                tool = data["toolCall"]
-                                tool_id = tool.get("toolCallId")
                                 refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
                                                 or tool.get("name") or tool.get("kind") or "unknown tool")
                                 message_starts.append(len(chunks))
@@ -456,14 +424,17 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 message_starts.append(len(chunks))
                                 message_id = current_id
                             chunks.append(update.get("content", {}).get("text", ""))
-                        if kind == "review" and event in ("tool_call", "tool_call_update"):
+                        if mode == "read" and event in ("tool_call", "tool_call_update"):
                             tool_id = update.get("toolCallId")
+                            if tool_id and (update.get("kind") == "execute" or update.get("name") == "run_command"):
+                                shell_calls.add(tool_id)
                             if event == "tool_call":
                                 message_starts.append(len(chunks))
                                 if tool_id and (title := update.get("title") or update.get("name")):
                                     tool_names[tool_id] = title
                             raw_output = update.get("rawOutput")
-                            if (update.get("status") == "failed" and isinstance(raw_output, str)
+                            if ((kind == "review" or tool_id in shell_calls)
+                                    and update.get("status") == "failed" and isinstance(raw_output, str)
                                     and "permission check failed" in raw_output.lower()):
                                 refused_tool = (update.get("title") or tool_names.get(tool_id)
                                                 or update.get("name") or update.get("kind") or "unknown tool")
@@ -471,8 +442,6 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                         if event == "tool_call":
                             raw = update.get("rawInput") or {}
                             action = update.get("kind")
-                            if mode == "read" and action == "execute" and update.get("toolCallId"):
-                                commands[update["toolCallId"]] = update
                             if not probe and (run_id := ran.get("run_id")) and action in ("execute", "edit", "read"):
                                 step = repo.worker_step("Edit" if action == "edit" else action,
                                     {"command": raw.get("CommandLine"), "path": raw.get("Path") or
@@ -576,25 +545,23 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                         return text
                 return ""
 
-            if mode == "read":
-                prompt += ("\n\nFor Git evidence, run git ls-files, git status, git log -1 --oneline, "
-                           "or git show HEAD:path with the review copy as the working directory. "
-                           "Git sees one snapshot of the filtered files. Use any history or diff "
-                           "supplied in the prompt as evidence about the original checkout.")
             result = ask(prompt)
             report = review_report(result)
             # ACP permission requests can omit the tool kind.
-            if extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled") and not report:
+            stop = result.get("stopReason")
+            retry = (not report if extract_json else stop == "cancelled"
+                     or not "".join(chunks[message_starts[-1]:]).strip())
+            if refused_tool and stop in ("end_turn", "cancelled") and retry:
                 chunks.clear()
                 questions.clear()
                 message_starts[:] = [0]
                 message_id = None
-                result = ask("That command was refused. Continue the same review using "
-                             "the supplied diff and evidence and the read-only file tools in the review copy. "
-                             "Return the JSON review report specified in the original request.")
+                result = ask(shell_refusal + " Continue the original request using the supplied evidence "
+                             "and the read-only file tools in the review copy."
+                             + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
             stop = result.get("stopReason")
-            if stop != "end_turn" and not refused_tool:
+            if stop != "end_turn" and not (extract_json and refused_tool):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
             response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
@@ -603,7 +570,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
                 response["report"] = report
             return response
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)
 
 

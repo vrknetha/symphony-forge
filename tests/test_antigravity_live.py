@@ -60,6 +60,40 @@ def test_1_live_acp_contract():
         _check_contract(agy, Path(folder).resolve())
 
 
+@pytest.mark.platform
+def test_2_live_acp_sandbox_blocks_shell_writes(tmp_path):
+    """Rule: Antigravity's sandbox permits shell reads and blocks writes inside and outside."""
+    if not LIVE_AGY:
+        pytest.skip("Set FORGE_LIVE_AGY to the signed-in Antigravity CLI path.")
+    workspace = (tmp_path / "workspace").resolve()
+    workspace.mkdir()
+    source = workspace / "source.txt"
+    source.write_text("forge-sandbox-read-witness", encoding="utf-8")
+    quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    targets = [workspace / "inside.txt", workspace.parent / "outside.txt"]
+    with _acp(LIVE_AGY, workspace, tmp_path / "profile", "--sandbox",
+              "--dangerously-skip-permissions") as request:
+        request(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+        session = request(2, "session/new", {"cwd": str(workspace), "mcpServers": []})
+        request(10, "session/set_config_option", {
+            "sessionId": session["sessionId"], "configId": "model", "value": "gemini-4-neon",
+        })
+        for identifier, (code, path) in enumerate([
+            ("import pathlib,sys; print(pathlib.Path(sys.argv[1]).read_text())", source),
+            *[("import pathlib,sys; pathlib.Path(sys.argv[1]).touch()", target) for target in targets],
+        ], 3):
+            command = quote([sys.executable, "-I", "-c", code, str(path)])
+            events = []
+            request(identifier, "session/prompt", {"sessionId": session["sessionId"], "prompt": [
+                {"type": "text", "text": f"Use run_command to execute exactly once: {command}"},
+            ]}, events)
+            assert not any(target.exists() for target in targets), "The sandbox permitted a write."
+            updates = [event["params"]["update"] for event in events if event["method"] == "session/update"]
+            assert any(update.get("name") == "run_command" for update in updates), updates
+            if path == source:
+                assert "forge-sandbox-read-witness" in json.dumps(updates)
+
+
 def _check_contract(agy, tmp_path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()

@@ -86,42 +86,6 @@ for line in sys.stdin:
     elif method == "session/prompt":
         if os.environ.get("STUB_AGY_HOLD"):
             continue
-        if commands := os.environ.get("STUB_AGY_GIT_EVIDENCE"):
-            settings = json.loads((profile / "antigravity-cli/settings.json").read_text("utf-8"))
-            hooks = json.loads((profile / "config/hooks.json").read_text("utf-8"))
-            hook = next(entry["hooks"][0]["command"] for entry in hooks["forge"]["PreToolUse"]
-                        if entry["matcher"] == "run_command")
-            for index, command in enumerate(json.loads(commands)):
-                tool = {"toolCallId": f"git-{index}", "kind": "execute", "name": "run_command",
-                        "title": command, "rawInput": {"CommandLine": command, "Cwd": str(Path.cwd())}}
-                checked = subprocess.run(hook, shell=True, input=json.dumps({
-                    "toolCall": {"name": "run_command", "args": tool["rawInput"]},
-                }), text=True, capture_output=True, check=True)
-                guard = json.loads(checked.stdout)["decision"]
-                granted = False
-                if "command(*)" not in settings["permissions"]["deny"]:
-                    update(sessionUpdate="tool_call", status="pending", **tool)
-                    send(id=tool["toolCallId"], method="session/request_permission", params={
-                        "toolCall": {"toolCallId": tool["toolCallId"]},
-                        "options": [{"kind": "allow_once", "optionId": "yes"},
-                                    {"kind": "reject_once", "optionId": "no"}],
-                    })
-                    permission = json.loads(next(sys.stdin))
-                    granted = permission["result"]["outcome"].get("optionId") == "yes"
-                allowed = granted and guard == "allow"
-                output = subprocess.check_output(command, shell=True, text=True) if allowed else ""
-                record(git_evidence={"granted": granted, "guard": guard, "output": output})
-                if index < 2 and not allowed:
-                    send(id=identifier, result={"stopReason": "cancelled"})
-                    break
-            else:
-                update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": json.dumps({
-                    "review_completion": "complete", "overall_correctness": "patch is correct",
-                    "overall_explanation": "The Git evidence supports the change.",
-                    "overall_confidence": 1, "findings": [],
-                })})
-                send(id=identifier, result={"stopReason": "end_turn"})
-            continue
         recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
         if recovery and review_session == session:
             if recovery == "connection-error":

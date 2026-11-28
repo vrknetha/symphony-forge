@@ -40,6 +40,7 @@ def test_1_close_recovers_neon_review_after_shell_denial(env, monkeypatch, neon_
     initial, recovery = [row["params"] for row in calls(log) if row.get("method") == "session/prompt"]
     assert "+print('hello')" in initial["prompt"][0]["text"]
     assert initial["sessionId"] == recovery["sessionId"]
+    assert "Shell commands are unavailable" in recovery["prompt"][0]["text"]
     assert "read-only file tools" in recovery["prompt"][0]["text"]
 
 
