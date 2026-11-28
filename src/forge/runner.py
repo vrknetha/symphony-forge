@@ -155,6 +155,8 @@ def resume_after_install(top: Path) -> None:
 
 def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
     """Started, non-dropped task/fix worktrees in this repo: (item, branch, tree, state)."""
+    from forge import upgrade
+
     found = []
     for branch, tree in story.worktrees(top).items():
         if branch.startswith("story/"):
@@ -163,6 +165,11 @@ def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
         if not entry:
             continue
         item, state = entry
+        # The upgrade command syncs and closes its own fix after it resumes the runner.
+        if item.startswith(upgrade.PREFIX):
+            release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
+            if upgrade.made(item, state, release):
+                continue
         if branch.startswith("task/") and task._dropped(item.split("/", 1)[0], top, None):
             continue
         if state.get("status") != "dropped":
