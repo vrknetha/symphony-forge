@@ -951,12 +951,20 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 and not (settlement.startswith("dismissed because ") and _cited_changed(
                     top, history, key, head, finding if history_priority(finding) == "P0" else None))])
             if not signoff_prompt:
-                # Recheck evidence for reworded findings in every round.
-                result["dismissals"].extend(
-                    {"finding": number, "because": because, "carried": True, "reworded": True}
-                    for number, finding in enumerate(findings, 1)
-                    if score.identity(finding["file"], finding["title"]) not in settled
-                    and (because := _reworded_dismissal(top, history, head, finding)))
+                earlier_reworded = {
+                    score.identity(f["file"], f["title"])
+                    for old in history for d in old.get("dismissals", []) if d.get("reworded")
+                    for f in (old["findings"][d["finding"] - 1],)
+                }
+                for number, finding in enumerate(findings, 1):
+                    key = score.identity(finding["file"], finding["title"])
+                    because = None if key in settled else _reworded_dismissal(top, history, head, finding)
+                    if because:
+                        result["dismissals"].append(
+                            {"finding": number, "because": because, "carried": True, "reworded": True})
+                    # A carried title belongs to an earlier finding even when its evidence changes.
+                    if (because or key in earlier_reworded) and finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
+                        finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
         identity = repo.record_event(top, item, "review result", commit=head,

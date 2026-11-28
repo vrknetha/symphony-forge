@@ -162,18 +162,22 @@ def _reworded_dismissal(top: Path, history: list[dict[str, Any]], head: str,
     line = int(finding["line"])
     priority = score.priority(finding)
     for commit, path, number, original, because in reversed(_dismissal_evidence(history).values()):
-        if file != path or priority < score.priority(original):
+        if file != original["file"] or priority < score.priority(original):
             continue
-        targets = {(path, number)}
-        if priority == "P0":
-            if (file, str(line)) != (original["file"], str(original["line"])):
-                continue
-            targets.add((file, line))
+        original_line = str(original["line"])
+        if priority == "P0" and str(line) != original_line:
+            continue
+        original_number = int(original_line) if original_line.isdecimal() else 0
+        targets = {(path, number), (file, original_number)}
+        anchors = {original_number}
+        if file == path and priority != "P0":
+            anchors.add(number)
         text = _line_text(top, head, file, line)
-        if (text is not None and text == _line_text(top, commit, path, number)
-                and area(top, head, file, line) == area(top, commit, original["file"], original["line"])
-                and not _evidence_changed(top, commit, head, targets, moved=(path, number, line))):
-            return because
+        for anchor in anchors:
+            if (text is not None and text == _line_text(top, commit, file, anchor)
+                    and area(top, head, file, line) == area(top, commit, file, original_number)
+                    and not _evidence_changed(top, commit, head, targets, moved=(file, anchor, line))):
+                return because
     return None
 
 

@@ -8,33 +8,49 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 
 STORY = "FORGE-THINREVIEW-1"
 APP = "def checkout():\n    coupon = 3\n    return coupon\n"
+AUTH = "require_auth = True\n"
 
 
 @pytest.mark.parametrize(
-    "priority,edit,line,repeat_priority,carried",
+    "priority,edit,line,repeat_priority,carried,proof,repair",
     [
-        ("P1", APP + "\nlimit = 10\n", 2, "P1", True),
-        ("P1", "limit = 10\n\n" + APP, 4, "P1", True),
-        ("P1", APP.replace("coupon = 3", "coupon = 0"), 2, "P1", False),
-        ("P1", APP + "\nlimit = 10\n", 3, "P1", False),
-        ("P1", APP + "    coupon = 3\n", 4, "P1", False),
-        ("P1", APP.replace("def checkout", "def refund"), 2, "P1", False),
-        ("P0", "limit = 10\n\n" + APP, 4, "P0", False),
-        ("P0", APP + "\nlimit = 10\n", 2, "P0", True),
-        ("P1", APP + "\nlimit = 10\n", 2, "P0", False),
+        ("P1", APP + "\nlimit = 10\n", 2, "P1", True, "app.py:2", False),
+        ("P1", "limit = 10\n\n" + APP, 4, "P1", True, "app.py:2", False),
+        ("P1", APP.replace("coupon = 3", "coupon = 0"), 2, "P1", False, "app.py:2", False),
+        ("P1", APP + "\nlimit = 10\n", 3, "P1", False, "app.py:2", False),
+        ("P1", APP + "    coupon = 3\n", 4, "P1", False, "app.py:2", False),
+        ("P1", APP.replace("def checkout", "def refund"), 2, "P1", False, "app.py:2", False),
+        ("P0", "limit = 10\n\n" + APP, 4, "P0", False, "app.py:2", False),
+        ("P0", APP + "\nlimit = 10\n", 2, "P0", True, "app.py:2", False),
+        ("P1", APP + "\nlimit = 10\n", 2, "P0", False, "app.py:2", False),
+        ("P1", APP + "\nlimit = 10\n", 2, "P1", True, "app.py:2", True),
+        ("P1", APP + "\nlimit = 10\n", 2, "P1", True, "app.py:3", False),
+        ("P1", "limit = 10\n\n" + APP, 4, "P1", True, "auth.py:1", False),
+        ("P0", APP + "\nlimit = 10\n", 2, "P0", True, "auth.py:1", False),
     ],
     ids=["unchanged", "moved", "edited", "new-evidence", "same-text-other-line", "other-area",
-         "p0-moved", "p0-same", "higher-priority"],
+         "p0-moved", "p0-same", "higher-priority", "repair", "other-proof-line", "other-proof-file",
+         "p0-other-proof-file"],
 )
-def test_2_reworded_dismissals_follow_unchanged_evidence(env, priority, edit, line, repeat_priority, carried):
+def test_2_reworded_dismissals_follow_unchanged_evidence(
+    env, priority, edit, line, repeat_priority, carried, proof, repair,
+):
     client(env, False)
-    item, where = env.start_task(changes={"app.py": APP})
-    env.reviews(blocked(finding(priority, "Checkout drops the coupon", line=2)))
+    changes = {"app.py": APP}
+    if proof.startswith("auth.py"):
+        changes["auth.py"] = AUTH
+    item, where = env.start_task(changes=changes)
+    findings = [finding(priority, "Checkout drops the coupon", line=2)]
+    if repair:
+        findings.append(finding("P1", "Checkout needs a purchase limit", line=3))
+    env.reviews(blocked(*findings))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    reason = "app.py:2 Checkout already sets the coupon"
+    reason = f"{proof} Checkout already applies the required check"
     dismissed = env.close(item, "--dismiss", "1", "--because", reason)
-    assert dismissed.returncode == 0, dismissed.stdout + dismissed.stderr
+    assert dismissed.returncode == int(repair), dismissed.stdout + dismissed.stderr
+    if repair:
+        assert "Checkout needs a purchase limit" in dismissed.stderr
 
     env.commit(where, "app.py", edit)
     title = "Coupon is missing from checkout"
@@ -45,8 +61,13 @@ def test_2_reworded_dismissals_follow_unchanged_evidence(env, priority, edit, li
     outcome = f"dismissed because {reason}" if carried else "blocks the merge"
     assert f"{title} (app.py:{line}): {outcome}" in shown
 
-    if line == 4 and carried:
-        env.commit(where, "app.py", edit.replace("coupon = 3", "coupon = 0"))
+    if carried and (line == 4 or repair or proof == "app.py:3"):
+        if proof.startswith("auth.py"):
+            env.commit(where, "auth.py", AUTH.replace("True", "False"))
+        else:
+            env.commit(where, "app.py", edit.replace("coupon = 3", "coupon = 0"))
         reopened = env.close(item)
         assert reopened.returncode == 1, reopened.stdout + reopened.stderr
         assert f"{title} (app.py:{line}): blocks the merge" in body(env.gh_calls("pr", "edit")[-1])
+        if repair:
+            assert title not in result.stdout, result.stdout

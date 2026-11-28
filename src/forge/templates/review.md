@@ -512,10 +512,10 @@ Raise a ruled or dismissed point again only with new evidence the ruling or dism
 weigh, and name that evidence in the finding's body and a distinct title. Settled findings stay
 settled: Forge ignores a finding with the same title and file as a fixed or dismissed finding,
 or a finding the human accepted. The `Not fixed:` prefix does not change a title match.
-A new title does not reopen a finding in the same area on the same unchanged line cited
-in the dismissal, even if edits elsewhere move that line. A more serious finding stays open,
-and a P0 must still match the original file and line number. Changed or different evidence
-can reopen the finding.
+A new title keeps the dismissal when the finding is in the same file and area on the original
+finding's line or the proof line named in the dismissal. Both lines must stay unchanged. Edits
+elsewhere can move them. A more serious finding stays open, and a P0 must still match the
+original file and line number. Changed or different evidence can reopen the finding.
 
 Your working folder is a read-only checkout of the branch head, so the repository's unchanged
 files are there to read; the standard note that the sandbox is empty does not apply to this run.
