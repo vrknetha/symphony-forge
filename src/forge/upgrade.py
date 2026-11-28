@@ -6,7 +6,7 @@ close through uv, so neither an old cached build nor an older forge on PATH writ
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 import re
@@ -19,7 +19,7 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from forge import close, codex, event_log, machine, native, quicktest, repo, story, task
+from forge import close, codex, event_log, land, machine, native, quicktest, repo, runner, story, task
 
 COMMANDS = [{
     "words": "upgrade", "run": "upgrade", "changes_state": False,
@@ -79,33 +79,49 @@ def made(item: str, state: dict[str, Any], release: str) -> bool:
 
 
 def upgrade(args: argparse.Namespace) -> int:
-    with ExitStack() as pause:
-        return _upgrade(args, pause)
+    with ExitStack() as checkout, ExitStack() as pause:
+        return _upgrade(args, checkout, pause)
 
 
-def _wait_to_install(top: Path, pause: ExitStack) -> None:
-    from forge import runner
+@contextmanager
+def _install_pause(top: Path):
+    with runner.install_lock().open("ab") as gate:
+        announced = False
+        while not codex._try_lock(gate):
+            if not announced:
+                print("Waiting for another Forge installation.", flush=True)
+                announced = True
+            time.sleep(0.25)
+        try:
+            yield
+        finally:
+            codex._unlock(gate)
+            gate.close()
+            runner.resume_after_install(top)
 
-    gate = pause.enter_context(runner.install_lock().open("ab"))
-    announced = False
-    while not codex._try_lock(gate):
-        if not announced:
-            print("Waiting for another Forge installation.", flush=True)
-            announced = True
-        time.sleep(0.25)
-    pause.callback(codex._unlock, gate)
+
+def _wait_to_install(top: Path, release: str) -> None:
     previous: set[str] = set()
     reviewing: dict[int, dict[str, Any]] = {}
     while True:
-        background = runner.installing_runs()
+        background = runner.active()
+        paused = background.get("paused") if background else []
         runs = machine.entries()
-        if not runs and background == []:
+        if not runs and paused == []:
             # A close can leave the review lane before it records its CI wait.
             # Let it exit or reach that wait before deciding which processes to end.
             reviewing = {pid: who for pid, who in reviewing.items() if machine._running(who)}
             if not reviewing or reviewing.keys() <= {wait["process"]["pid"] for wait in _ci_waits(top)}:
+                if background:
+                    launchers = _launchers(background)
+                    live = codex._alive(background)
+                    if live is None or (live and not codex._stop(background, False)):
+                        repo.refuse(REFUSALS["install"], release=release,
+                                    reason="The background runner is still running.",
+                                    install=INSTALL.format(version=release.removeprefix("v")))
+                    _wait_gone(launchers)
                 return
-        waiting: dict[str, str | None] = dict.fromkeys(background or ())
+        waiting: dict[str, str | None] = dict.fromkeys(paused or ())
         for run in runs:
             item = run.get("item")
             if run.get("legacy") and not item:
@@ -123,7 +139,7 @@ def _wait_to_install(top: Path, pause: ExitStack) -> None:
         time.sleep(0.25)
 
 
-def _upgrade(args: argparse.Namespace, pause: ExitStack) -> int:
+def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) -> int:
     top = repo.root()
     again = " ".join(["forge upgrade", *([args.release] if args.release else [])])
     if repo.config(top)["repo"] == "forge-source":
@@ -145,9 +161,14 @@ def _upgrade(args: argparse.Namespace, pause: ExitStack) -> int:
     pinned = repo.default_config(top)["version"]  # fetches the default branch first
     if _numbers(release) <= _numbers(pinned):
         repo.refuse(REFUSALS["not_newer"], default=default, pinned=pinned, release=release)
-    if needs_install:
-        _wait_to_install(top, pause)
     name, ref = PREFIX + release.replace(".", "-"), f"origin/{default}"
+    lock = checkout.enter_context((repo.forge_dir(top) / f"land-{name}.lock").open("ab"))
+    if not codex._try_lock(lock):
+        repo.refuse(land.REFUSALS["item_locked"], item=name)
+    checkout.callback(codex._unlock, lock)
+    if needs_install:
+        pause.enter_context(_install_pause(top))
+        _wait_to_install(top, release)
     repo.set_version(story.show(top, ref, "forge.toml") or "", release)  # refuses before anything
     trees = story.worktrees(top)
     for other, path in trees.items():
@@ -281,6 +302,9 @@ def _upgrade(args: argparse.Namespace, pause: ExitStack) -> int:
                     if where else "no forge")
     print(f"The forge on your PATH is Forge {release}.", flush=True)
     pause.close()
+    if needs_install:
+        # This command still runs the old release. The installed Forge already woke its runner.
+        os.environ["FORGE_NO_RUNNER"] = "1"
     _update_tools()
 
     # 5. The release's own sync refreshes Forge's files in the fix's folder.

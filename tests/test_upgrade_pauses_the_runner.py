@@ -1,4 +1,5 @@
 """An upgrade drains the running fix and holds the next one through installation."""
+import json
 import os
 import signal
 import subprocess
@@ -9,9 +10,9 @@ import pytest
 from conftest import _install
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
-from test_lanes_agents import finish, hold_agents, make_work
+from test_lanes_agents import alive, finish, hold_agents, make_work
 from test_runner_moves_approved_work_to_merge import _runner_exited, runner_cleanup  # noqa: F401
-from test_upgrade_command import RELEASE, unsynced_up, up  # noqa: F401
+from test_upgrade_command import NAME, RELEASE, unsynced_up, up  # noqa: F401
 
 STORY = "upgrade-pauses-the-runner"
 pytestmark = pytest.mark.platform
@@ -28,6 +29,13 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
         '    import time\n'
         '    (here / "install-started").touch()\n'
         '    while not (here / "install-go").exists(): time.sleep(0.05)\n',
+    ).replace(
+        'release = release_of(args[3])\n',
+        'release = release_of(args[3])\n'
+        'if release == ' + repr(RELEASE) + ' and args[5:] == ["sync"]:\n'
+        '    import time\n'
+        '    (here / "sync-started").touch()\n'
+        '    while not (here / "sync-go").exists(): time.sleep(0.05)\n',
     ))
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.delenv("FORGE_NO_RUNNER")
@@ -36,6 +44,8 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
     try:
         first, first_folder = make_work(up.repo, "First fix")
         _until(lambda: (bin_dir / f"started-{first_folder}").exists(), "the first runner round")
+        runner_info = tmp_path / "config" / "forge" / "runner.json"
+        old_runner = json.loads(runner_info.read_text("utf-8"))["pid"]
         output = tmp_path / "upgrade.out"
         with output.open("w", encoding="utf-8") as sink:
             upgrade = subprocess.Popen(
@@ -60,11 +70,19 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
         if not cancel:
             _until(lambda: (bin_dir / "install-started").exists(), "the installer after the first round")
             assert not second_started.exists()
+            assert not alive(old_runner), "The old runner still used the tool environment at install"
             (bin_dir / "install-go").touch()
+            _until(lambda: (bin_dir / "sync-started").exists(), "the upgrade to start sync")
         _until(second_started.exists, f"the runner to start {second}")
         if not cancel:
-            assert f"Installed Forge {RELEASE}." in output.read_text("utf-8")
+            assert not (bin_dir / f"started-{up.folder.name}").exists()
+            (bin_dir / "sync-go").touch()
+            assert upgrade.wait(timeout=60) == 0, output.read_text("utf-8")
     finally:
         (bin_dir / "install-go").touch()
+        (bin_dir / "sync-go").touch()
         finish(up.repo, processes)
         _until(lambda: _runner_exited(tmp_path), "the runner to exit")
+    if not cancel:
+        log = up.repo.path / ".git" / "forge" / "runner.log"
+        assert f"Building {NAME}." not in log.read_text("utf-8")

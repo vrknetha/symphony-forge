@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +15,7 @@ from typing import Any
 from forge import __version__, board, close, codex, doctor, land, machine, nextstep, repo, stops, story, task
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
+_PREVIOUS_PIN = "FORGE_RUNNER_PREVIOUS_PIN"
 _POLL_INITIAL = 60.0
 _POLL_CAP = 1800.0
 _POLL_MAX_AGE = 86400.0
@@ -34,12 +36,10 @@ def install_lock() -> Path:
     return folder / "install.lock"
 
 
-def installing_runs() -> list[str] | None:
-    """None means a live runner has yet to acknowledge the installation pause."""
+def active() -> dict[str, Any]:
+    """The live runner's identity and pause status, if it has started."""
     info = _read_json(_state_dir() / "runner.json")
-    if not info.get("pid") or codex._alive(info) is False:
-        return []
-    return info.get("paused")
+    return info if info.get("pid") and codex._alive(info) is not False else {}
 
 
 def _allowed_repo(top: Path) -> bool:
@@ -167,8 +167,7 @@ def wake(cwd: Path) -> None:
     _installed_at()
     machine.remember(top)
     state_dir = _state_dir()
-    info = _read_json(state_dir / "runner.json")
-    if info.get("pid") and codex._alive(info) is not False:
+    if active():
         try:
             state_dir.mkdir(parents=True, exist_ok=True)
             (state_dir / "runner.wake").touch()
@@ -182,11 +181,28 @@ def wake(cwd: Path) -> None:
         {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
         if os.name == "nt" else {"start_new_session": True})
     try:
-        subprocess.Popen([sys.executable, "-c", code], cwd=top, env=_runner_env(),
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, **kwargs)
+        with install_lock().open("ab") as gate:
+            if codex._try_lock(gate):
+                try:
+                    subprocess.Popen([sys.executable, "-c", code], cwd=top, env=_runner_env(),
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, **kwargs)
+                finally:
+                    codex._unlock(gate)
     except OSError:
         pass
+
+
+def resume_after_install(top: Path) -> None:
+    """Wake through the Forge on PATH, which may have replaced this process's release."""
+    if any(os.environ.get(name) for name in _SKIP_ENV) or active() or not (forge := shutil.which("forge")):
+        return
+    try:
+        # A read-only command wakes the runner even while the default branch still pins this release.
+        subprocess.run([forge, "lanes"], cwd=top, env=_runner_env({_PREVIOUS_PIN: __version__}),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        wake(top)
 
 
 def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
@@ -340,6 +356,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     cutoff = _installed_at()
     last_wake = _wake_mtime(wake_path)
     pause_path = install_lock()
+    previous_pin = os.environ.pop(_PREVIOUS_PIN, None)
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
 
     def clear_item_retry(key: tuple[Path, str]) -> None:
@@ -506,7 +523,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     continue
                 pass_needed.discard(top)
                 try:
-                    if repo._pin((top / "forge.toml").read_text(encoding="utf-8")) != __version__:
+                    if repo._pin((top / "forge.toml").read_text(encoding="utf-8")) not in (
+                            __version__, previous_pin):
                         continue
                 except OSError:
                     continue
