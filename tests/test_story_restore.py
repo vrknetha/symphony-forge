@@ -137,8 +137,8 @@ def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
         sdk.write_text(sdk.read_text("utf-8").replace(
             'Path(f"work-{done + 1}.txt")', 'Path(Path.cwd().name.rsplit("-", 1)[-1].lower() + ".txt")'
         ), encoding="utf-8")
-        # Stop at review so neither part's merge can refresh the other's activity.
-        land.reviews({"exit": 0, "report": report(finding("P1", "Missing error check on empty input"))})
+        # Keep a P0 open so neither part's merge can refresh the other's activity.
+        land.reviews({"exit": 0, "report": report(finding("P0", "Saving a change deletes existing records"))})
         _install_multi_gh(land, tmp_path)
         monkeypatch.delenv("FORGE_NO_RUNNER")
         monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")

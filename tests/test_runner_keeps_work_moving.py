@@ -125,8 +125,9 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
     folder = _setup_two_part_story(land, key=STORY)
     _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
     if wait == "owner":
-        p1 = finding("P1", "Missing error check on empty input", file="work-1.txt")
-        land.reviews({"exit": 0, "report": report(p1)})
+        # The owner decides only if a serious issue stays open after repair.
+        p0 = finding("P0", "Saving a change deletes existing records", file="work-1.txt")
+        land.reviews({"exit": 0, "report": report(p0)})
     elif wait == "start_refused":
         path = tmp_path / f"repo-{STORY}-ONE"
         path.mkdir()
