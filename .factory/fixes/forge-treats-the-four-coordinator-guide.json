@@ -1,6 +1,13 @@
 {
   "base": "a45b144007b8ead3002fbf389194e25de719a697",
   "branch": "fix/forge-treats-the-four-coordinator-guide",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a221f8-473f-7250-b066-9bc0816cdd4d",
+    "head": null,
+    "start": "23e83623851685de3fa4ca41d3f2653ca21da3d9"
+  },
   "done_when": "Parts that share only those four paths can start together without a Shared file warning, while explicit After dependencies and other scope overlaps still apply. If the source guide conflicts, the builder resolves it once and regenerates the copies before merge. One regression test covers the scheduling exception.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
