@@ -190,7 +190,7 @@ def _later_change_gets_full_review(env):
     stale = env.repo.forge("next")
     assert stale.returncode == 0, stale.stderr
     assert f"The fix {item} is ready to merge." not in stale.stdout
-    defect = finding("P1", "The later change loses the greeting")
+    defect = finding("P0", "The later change loses the greeting")
     env.reviews(blocked(defect))
     reviewed = env.close(item)
     assert reviewed.returncode == 1, reviewed.stdout + reviewed.stderr
@@ -246,12 +246,15 @@ def _missing_tool_skip(env, monkeypatch):
 def _blocked_history(env, tmp_path, resolution, adopted=False):
     if adopted:
         setup_adopted_client(env, True)
-    # This skip-history contract needs a stopped review, so select a one-round limit.
-    config = (env.repo.path / "forge.toml").read_text("utf-8")
-    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
-    env.repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix()
-    branch = "fix/tidy-readme"
+    if resolution == "dismiss":
+        # This case keeps an ordinary task finding open for an owner dismissal.
+        config = (env.repo.path / "forge.toml").read_text("utf-8")
+        env.commit(env.repo.path, "forge.toml", "task_review_rounds = 2\n" + config)
+        env.repo.git("push", "-q", "origin", "main")
+        item, where = env.start_task()
+    else:
+        item, where = env.start_fix()
+    branch = env.repo.git("symbolic-ref", "--short", "HEAD", cwd=where)
     stale = None
     local_tip = None
     if resolution in ("stale-clone", "diverged-clone"):
@@ -263,10 +266,12 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
         stale.git("checkout", "-q", "-b", branch, f"origin/{branch}")
         if resolution == "diverged-clone":
             local_tip = env.commit(clone_path, "local.py", "print('local work')\n")
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+    priority = "P1" if resolution == "dismiss" else "P0"
+    issue = finding(priority, "The readme opens with a greeting")
+    env.reviews(blocked(issue))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    assert "reached the round limit with open findings" in first.stderr
+    assert "The readme opens with a greeting" in first.stderr
     env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     direct = _skip(env, item)
@@ -275,21 +280,22 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
     assert env.repo.git("rev-parse", "HEAD", cwd=where) == head
     assert len(env.review_calls()) == 1
     if resolution in ("worker-clean", "stale-clone", "diverged-clone"):
-        # At the configured limit, the owner records another round before the worker repairs it.
-        more = env.close(item, "--resolve", "more", "--reason", "Repair the greeting")
-        assert more.returncode == 0, more.stdout + more.stderr
+        # A clean repair clears the finding, while the earlier block still forbids a skip.
         env.commit(where, "app.py", "print('the greeting is now present')\n")
         env.reviews(CLEAN)
         clean = env.close(item)
         assert clean.returncode == 0, clean.stdout + clean.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     elif resolution == "dismiss":
-        more = env.close(item, "--resolve", "more", "--reason", "Repair the greeting")
-        assert more.returncode == 0, more.stdout + more.stderr
         resolved = env.close(item, "--dismiss", "1", "--because", "app.py:1 The greeting is present")
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     else:
+        env.commit(where, "app.py", "print('the greeting is now present')\n")
+        env.reviews(blocked(issue))
+        stopped = env.close(item)
+        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+        assert "One more round, split or accept?" in stopped.stderr
         resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this change")
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
@@ -308,7 +314,7 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
     assert result.returncode == 1
     assert f"A review already blocked {item}, so the model review cannot be skipped." in result.stderr
     assert f"forge work {item}, then forge close {item} the normal way" in result.stderr
-    assert len(env.review_calls()) == (2 if resolution in ("worker-clean", "stale-clone", "diverged-clone") else 1)
+    assert len(env.review_calls()) == (2 if resolution in ("worker-clean", "stale-clone", "diverged-clone", "accept") else 1)
 
 
 def _skip_does_not_bypass_checks(env, tmp_path, failure, monkeypatch):

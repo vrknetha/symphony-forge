@@ -134,10 +134,14 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     assert ends and all(e["id"] in occurrences for e in ends)
     stub.write_text(source, "utf-8")
     assert repo.forge("work", item, "--note", "Yes").returncode == 0
-    problem = finding(priority, "Parser drops input")
+    problem = finding(priority, "Not done: Parser keeps input" if priority == "P1" else "Parser drops input")
     env.reviews(blocked(problem) if priority == "P1" else {"exit": 0, "report": report(problem)})
     # A finding has a review occurrence until the owner accepts it.
     closed = env.close(item)
+    if priority == "P1":
+        assert closed.returncode == 1, closed.stdout + closed.stderr
+        env.commit(folder, "app.py", "print('parser repair in progress')\n")
+        closed = env.close(item)
     row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
     result = [e for e in records(repo, "events.jsonl") if e["event"] == "review result"][-1]
     assert result["id"] in {o["id"] for o in row["occurrences"]}

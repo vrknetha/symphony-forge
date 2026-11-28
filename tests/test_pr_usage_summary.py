@@ -194,7 +194,7 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     # Case C: shortened history through real compaction adds the notice sentence inside How it went.
     env.open_pr(refreshed_body)
     env.commit(where, "feature.py", "print('v3')\n", "Round 3\n\nProof list:\n- Done when: check: synthetic fixture")
-    many = [finding("P1", "Main blocker", "feature.py"),
+    many = [finding("P0", "Main blocker", "feature.py"),
             *(finding("P2", f"Detailed note {i} " + "x" * 160, "feature.py") for i in range(110))]
     env.reviews(blocked(*many))
     blocked_close = env.close(fix)
