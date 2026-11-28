@@ -1,13 +1,12 @@
 """Restore a story through Forge, real Git and the GitHub pull request edge."""
 import json
-from datetime import datetime, timezone
 
 import pytest
 
 from test_close import env  # noqa: F401
 from test_fix_drop import _github, _pr, _start
 from test_runner_moves_approved_work_to_merge import (
-    _approve, _human_merge, _install_multi_gh, _mark_installed_before,
+    _approve, _human_merge, _install_multi_gh,
     _runner_log, _setup_two_part_story, _wait_for, land, runner_cleanup,
 )
 from test_story_hold import INDEPENDENT_PARTS_PLAN, _start_one
@@ -87,8 +86,6 @@ def test_4_restore_story(land, tmp_path, monkeypatch, claude_payload, case):
         local_tip = repo.git("rev-parse", branch)
         published_tip = repo.git("rev-parse", f"origin/{branch}")
         assert local_tip != published_tip
-    if case == "runner":
-        _mark_installed_before(tmp_path, datetime.now(timezone.utc).isoformat())
 
     options = ("--later",) if case == "options" else ()
     restored = repo.forge("story", "drop", STORY, "--undo", *options)

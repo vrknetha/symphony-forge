@@ -236,9 +236,13 @@ A background runner starts automatically when you use Forge, approve a plan, or 
 Forge repo. With no chat open, it writes plans for local stories that need approval, has each plan
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
-The runner also starts approved parts that nothing blocks (without stacking), runs `forge land` on
-started parts and fixes with no chat, polls pull requests waiting for a human merge, removes
-finished folders, and ends when nothing is left to do. Check progress with `forge board` and
+The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
+It takes work with recorded activity in the last seven days. An approval or a step on any part
+counts as activity for the story. While work remains, it checks about every 30 seconds for parts
+that can start, polls pull requests waiting for a human merge, and removes finished folders.
+It ends when the remaining items need an owner answer or there is no work left. A Forge command
+wakes it again. If Forge's source files change, the runner starts a fresh copy between runs.
+Check progress with `forge board` and
 `forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a cold read at its round limit stops
 that story while other stories continue. When a writer asks a question, add your answer under the

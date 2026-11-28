@@ -162,9 +162,6 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         repo.refuse(REFUSALS["not_built"], command=args.words)
     wake_runner = args.words != "test" and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
-    if wake_runner:
-        from forge import runner
-        runner.record_install(Path.cwd())
     try:
         result = function(args) or 0
         # Give the command first use of its checkout. These commands and hooks own their cleanup.
