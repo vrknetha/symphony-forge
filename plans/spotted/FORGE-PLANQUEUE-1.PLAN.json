@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_pane_speed.py\tThe pane response time test exceeded its 0.30-second limit in Linux CI and passed locally.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane response time test exceeded its 0.30-second limit in Linux CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/planrun.py\tA writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
       "kind": "edge",
       "path": "src/forge/planrun.py",
