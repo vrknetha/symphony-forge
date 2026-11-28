@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const runner = path.basename(process.argv[1] || '');
 const runnerPath = (process.argv[1] || '').replace(/\\/g, '/');
 const vitest = /^(vitest)(\.(cjs|mjs|js))?$/.test(runner);
-const playwright = runner === 'playwright' || /(?:^|\/)playwright\/cli\.(?:c?js|mjs)$/i.test(runnerPath);
+const playwright = runner === 'playwright' || /(?:^|\/)(?:playwright|@playwright\/test)\/cli\.(?:c?js|mjs)$/i.test(runnerPath);
 const budget = Number(process.env.FORGE_TEST_CPUS);
 if (/^(vitest|jest)(\.(cjs|mjs|js))?$/.test(runner) && budget > 0) {
   const args = process.argv.slice(2);

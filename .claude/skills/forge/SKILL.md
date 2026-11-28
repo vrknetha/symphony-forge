@@ -2460,6 +2460,7 @@ review and tests. Forge resolves literal paths from the repository or test file'
 both sides of the change, including literal path joins, `__tests__/` files and shared
 `conftest.py` fixtures.
 CI checks this once before the tests job and skips that job for a docs-only change.
+A test named for a must-prove plan note runs even when the change only updates documentation.
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.

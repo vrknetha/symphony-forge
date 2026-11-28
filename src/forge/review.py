@@ -385,6 +385,12 @@ def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD"
     from forge import quicktest
 
     cfg = repo.config(top)
+    # A changed-test command can select nothing when only documentation changed.
+    if (closing and cfg["fast_test"] and cfg["test"]
+            and docskip.only_docs(top, base, DOC_EXCLUDES, head=head, allow_required=True,
+                                  allow_settings=not cfg["always_test"])
+            and docskip.names_plan_test(commit_paragraph(top, base, "Proof list:", head))):
+        return cfg["test"].replace("{base}", repo.git("merge-base", base, head, cwd=top))
     command = cfg["fast_test"] or cfg["test"]
     select = (closing or
               any(kind == "python" for kind, _, _ in quicktest.test_parts(top, command)))
@@ -445,8 +451,8 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             return int(not valid), "\n".join([
                 "Sample-data mode skips tests and CI." if repo.sample_data(top)
                 else "forge.toml names no test command, so close ran none.", *lines])
-        # Worker tests always run; close skips documentation before it enters the test lane.
-        if not always and docs_only(top, base):
+        # Worker tests always run. Close skips untested documentation before entering the test lane.
+        if not always and docs_only(top, base, proof_base=proof_base):
             said = DOCS_ONLY.format(command=command)
             valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
                             if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
@@ -607,10 +613,11 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         repo.record_timing(top, item, "test run", start, clock, outcome)
 
 
-def docs_only(top: Path, base: str) -> bool:
-    """Docs skip tests; settings alone retain the always_test contract."""
-    return docskip.only_docs(top, base, DOC_EXCLUDES,
+def docs_only(top: Path, base: str, *, proof_base: str | None = None) -> bool:
+    """Skip tests for docs unless a plan check names one."""
+    return (docskip.only_docs(top, base, DOC_EXCLUDES,
                              allow_settings=not repo.config(top)["always_test"])
+            and not docskip.names_plan_test(commit_paragraph(top, proof_base or base, "Proof list:")))
 
 
 DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "

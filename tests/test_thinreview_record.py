@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-from test_close import CLEAN, approve_story, blocked, body, env, finding
+import pytest
+
+from test_close import CLEAN, GREEN, approve_story, blocked, body, env, finding
 from test_story import DESIGN_TREE, worktree
 from test_worker import calls, install_claude
 
@@ -37,16 +43,16 @@ Risks: none
 """
 
 
+@pytest.mark.timeout(360)
 def test_1_accepted_notes_reach_only_their_assigned_builder(env, monkeypatch):
     # Test audit:
-    # 1. Contract: must-prove notes reach assigned briefs and close verifies the named outcome;
-    #    accepted notes stay informational and after-merge notes remain pending.
-    # 2. Regression: close records a must-prove note as accepted, or lets an unproved check pass.
-    # 3. Choice: new; closest tests are tests/test_worker.py::test_17_worker and
-    #    tests/test_close.py::test_19_functional_check; neither covers plan-note routing.
-    # 4. No production seam: use forge read, task start, and forge work.
-    # The command-level note parser and brief rendering have no existing behavior owner, so this
-    # is the primary regression at the real worker boundary.
+    # 1. Contract: decisions reach the assigned brief, both review templates, and close; close
+    #    checks flow results, leaf routing, pytest, Vitest and Playwright outcomes.
+    # 2. Regression: accepted notes leak into a brief, owed checks go to the wrong part, or close
+    #    accepts missing or skipped evidence.
+    # 3. Choice: extend this command-level test; closest is tests/test_close.py::test_19_functional_check,
+    #    which covers general close proof but not plan-note routing or JS runner results.
+    # 4. No production seam: use forge read, task start, work, and close.
     log = install_claude(env.repo)
     config = env.repo.path / "forge.toml"
     config_lines = [line for line in config.read_text(encoding="utf-8").splitlines()
@@ -319,3 +325,312 @@ def test_1_accepted_notes_reach_only_their_assigned_builder(env, monkeypatch):
     env.reviews(CLEAN)
     after_split = env.close("ROUND/A")
     assert after_split.returncode == 0, after_split.stdout + after_split.stderr
+
+    _docs_only_note(env, monkeypatch)
+    _light_review_prompt(env)
+    _all_notes_route(env, log)
+    _javascript_note_proof(env, monkeypatch)
+
+
+def _approve_with_note(env, key, doc, title, disposition):
+    repo = env.repo
+    approve_story(repo, doc, key=key)
+    plan = worktree(repo, f"story/{key}")
+    path = f"plans/{key}.read.md"
+    header = (plan / path).read_text("utf-8").partition("\n## Round 1")[0]
+    env.commit(plan, path, header + "\n\n## Owner decisions\n\n"
+               f"1. {title}\n   Disposition: keep - {disposition}\n\n"
+               "## Round 1\n\nNo findings.\n", "Assign the plan check")
+    repo.git("merge", "-q", "--ff-only", f"story/{key}")
+    repo.git("push", "-q", "origin", "main")
+
+
+def _docs_only_note(env, monkeypatch):
+    """A document change with a named plan test runs it in local close and the generated CI job."""
+    repo = env.repo
+    config = (repo.path / "forge.toml").read_text("utf-8")
+    config = "\n".join(line for line in config.splitlines()
+                       if line.partition("=")[0].strip() not in ("checks", "test", "fast_test", "test_place"))
+    command = f'"{Path(sys.executable).as_posix()}" -m pytest -q -p no:cacheprovider tests/test_note_docs.py'
+    config += f'\nchecks = ["tests", "forge-pr-check"]\ntest = {json.dumps(command)}\n'
+    config += f'fast_test = {json.dumps(command + " -k unrelated")}\n'
+    env.commit(repo.path, "forge.toml", config + 'test_place = "ci"\n')
+    repo.git("switch", "-qc", "fix/note-ci-setup")
+    synced = repo.forge("sync")
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    repo.git("config", "core.hooksPath", (env.tmp / "fixture-hooks").as_posix())
+    workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
+    excludes = re.search(r"^ +DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)[1]
+    env.commit(repo.path, "forge.toml", config + 'test_place = "local"\n')
+    receipt = env.tmp / "docs-plan-test-ran"
+    env.commit(repo.path, "tests/test_note_docs.py",
+               "import os\nfrom pathlib import Path\nimport pytest\n\n"
+               "def test_example_runs():\n"
+               f"    Path({json.dumps(receipt.as_posix())}).touch()\n"
+               "    if os.environ.get('CI_NOTE_SKIP'):\n"
+               "        pytest.skip('the example was not exercised')\n")
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--ff-only", "fix/note-ci-setup")
+    doc = (RECORD_DOC.replace("src/basket.py", "docs/new-basket-example.md")
+           .replace("src/page.py", "docs/returning-shopper.md")
+           .replace("tests/test_plan_note.py", "tests/test_note_docs.py"))
+    _approve_with_note(env, "NOTEDOCS", doc, "Prove the example runs.",
+                       "must prove A: run the basket example")
+    started = repo.forge("task", "start", "NOTEDOCS/A")
+    assert started.returncode == 0, started.stdout + started.stderr
+    part = worktree(repo, "task/NOTEDOCS-A")
+    named = "tests/test_note_docs.py::test_example_runs"
+    head = env.commit(part, "docs/new-basket-example.md", "# Save a basket\n",
+                      f"Document the example\n\nProof list:\n- 1: check: read the example\n- note 1: `{named}`")
+    base = repo.git("rev-parse", "origin/main")
+    outputs = env.tmp / "note-docs-ci-outputs"
+    selection = subprocess.run([sys.executable, ".forge/review-tests.py"], cwd=part,
+        env={**os.environ, "BASE_SHA": base, "HEAD_SHA": head, "DOCS_ONLY_EXCLUDES": excludes,
+             "GITHUB_OUTPUT": str(outputs), "GITHUB_EVENT_NAME": "pull_request",
+             "PR_REUSE": "true", "PR_PARENT_CONCLUSION": "success"},
+        capture_output=True, text=True, timeout=30)
+    assert selection.returncode == 0, selection.stderr
+    chosen = dict(line.split("=", 1) for line in outputs.read_text("utf-8").splitlines())
+    with monkeypatch.context() as ci:
+        ci.setenv("GITHUB_ACTIONS", "true")
+        ci.setenv("FORGE_GROUPS", "1")
+        ci.setenv("FORGE_GROUP", "1")
+        ci.setenv("CI_NOTE_SKIP", "1")
+        tested = repo.forge("test", "--change", cwd=part)
+    ran_in_ci = receipt.is_file()
+    receipt.unlink(missing_ok=True)
+    closed = env.close("NOTEDOCS/A")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert receipt.is_file()
+    assert chosen.get("docs-only") != "true" and chosen["reuse"] == "false", chosen
+    assert chosen["one-group"] == "true", chosen
+    assert tested.returncode == 1, tested.stdout + tested.stderr
+    assert f"{named} was skipped in this test run" in tested.stdout + tested.stderr
+    assert ran_in_ci
+
+
+def _light_review_prompt(env):
+    repo = env.repo
+    original = (repo.path / "forge.toml").read_text("utf-8")
+    config = "\n".join(line for line in original.splitlines()
+                       if line.partition("=")[0].strip() not in ("repo", "stage", "signoff", "test_place", "fast_test"))
+    config = ('repo = "client"\nstage = "prototype"\n'
+              'signoff = "docs/decisions/9999-client-signoff.md"\n'
+              'test_place = "local"\n' + config + "\n")
+    env.commit(repo.path, "forge.toml", config)
+    repo.git("push", "-q", "origin", "main")
+    env.checks(GREEN)
+    env.reviews(CLEAN)
+    item, _ = env.start_fix(allow_large="Prototype before sign-off")
+    closed = env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    prompt = env.prompt()
+    section = prompt.split("## Checks the plan owes", 1)[1].split("\n## ", 1)[0]
+    assert section.strip().splitlines()[0] == "- none"
+    assert "Review this unsigned working prototype." in prompt
+    env.commit(repo.path, "forge.toml", original)
+    repo.git("push", "-q", "origin", "main")
+
+
+ROUTED_DOC = f"""# The whole route is checked
+
+## What changes for you
+The complete route is checked after its parts are ready.
+
+Design: docs/design/baskets/ ({DESIGN_TREE})
+
+## Why
+The route must keep its saved state.
+
+## Done when
+1. The saved route keeps its state.
+
+## Tasks
+| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |
+|---|---|---|---|---|---|---|---|
+| A | Start the route | The first path is ready | 1 | `src/route_a.py` | `tests/test_note_docs.py` | — | no |
+| D | Extend the route | The path after A is ready | 1 | `src/route_d.py` | `tests/test_note_docs.py` | A | no |
+| B | Add the second path | The second path is ready | 1 | `src/route_b.py` | `tests/test_note_docs.py` | — | no |
+| C | Check the whole route | The final route is checked | 1 | `src/route_c.py` | `tests/test_note_docs.py` | — | no |
+
+New moving parts: none
+
+## Risks
+Risks: none
+"""
+
+
+def _all_notes_route(env, log):
+    repo = env.repo
+    settings = (repo.path / "forge.toml").read_text("utf-8")
+    settings = "\n".join(line for line in settings.splitlines()
+                          if line.partition("=")[0].strip() != "fast_test") + "\n"
+    env.commit(repo.path, "forge.toml", settings)
+    repo.git("push", "-q", "origin", "main")
+    _approve_with_note(env, "ROUTED", ROUTED_DOC, "The complete route keeps its saved state.",
+                       "must prove all: load the route modules and check their saved values")
+
+    def start(part):
+        started = repo.forge("task", "start", f"ROUTED/{part}")
+        assert started.returncode == 0, started.stdout + started.stderr
+        built = repo.forge("work", "ROUTED/" + part)
+        assert built.returncode == 0, built.stdout + built.stderr
+        return worktree(repo, f"task/ROUTED-{part}"), calls(log)[-1]["brief"]
+
+    def finish(part, branch, proof_line, *, refuse=None):
+        env.commit(branch, f"src/route_{part.lower()}.py", f"route = {part!r}\n",
+                   f"Build route {part}\n\nProof list:\n"
+                   "- 1: `tests/test_note_docs.py::test_example_runs` "
+                   "(reuse; proves the route check command runs)\n" + proof_line)
+        env.checks(GREEN)
+        result = env.close(f"ROUTED/{part}", "--no-review", "--by", "A Person", "--reason",
+                           "Check the plan route proof")
+        if refuse:
+            output = result.stdout + result.stderr
+            assert result.returncode == 1, output
+            assert refuse in output, output
+            return output
+        assert result.returncode == 0, result.stdout + result.stderr
+        repo.git("merge", "-q", "--no-ff", "--no-edit", f"task/ROUTED-{part}")
+        repo.git("push", "-q", "origin", "main")
+
+    a, brief_a = start("A")
+    assert "Plan read note 1" not in brief_a
+    finish("A", a, "")
+
+    decline = "- note 1: check: not reachable in this part - the complete route is checked by C\n"
+    d, brief_d = start("D")
+    assert "Plan read note 1" in brief_d and "C must still prove it" in brief_d
+    finish("D", d, decline)
+
+    b, brief_b = start("B")
+    assert "Plan read note 1" in brief_b and "C must still prove it" in brief_b
+    finish("B", b, decline)
+
+    c, brief_c = start("C")
+    assert "Plan read note 1" in brief_c
+    unreachable = "- note 1: check: not reachable in this part - C cannot reach the complete route\n"
+    finish("C", c, unreachable,
+           refuse="Plan read note 1 may say it is not reachable only when a later part is named")
+    finish("C", c, "- note 1: check:\n",
+           refuse="Plan read note 1 has an empty check result")
+    flow = subprocess.run(
+        [sys.executable, "-c", "from runpy import run_path\n"
+         "for part in ('A', 'D', 'B', 'C'):\n"
+         "    assert run_path(f'src/route_{part.lower()}.py')['route'] == part\n"
+         "print('all route parts keep their saved values')"],
+        cwd=c, capture_output=True, text=True, timeout=10,
+    )
+    assert flow.returncode == 0, flow.stdout + flow.stderr
+    finish("C", c, f"- note 1: check: ran the route check and saw: {flow.stdout.strip()}\n")
+
+
+JS_DOC = f"""# The browser can show a saved basket
+
+## What changes for you
+The browser keeps the saved basket visible.
+
+Design: docs/design/baskets/ ({DESIGN_TREE})
+
+## Why
+The saved basket must remain visible.
+
+## Done when
+1. The browser keeps the saved basket visible.
+
+## Tasks
+| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |
+|---|---|---|---|---|---|---|---|
+| A | Keep the basket visible | The browser keeps the basket visible | 1 | `libs/shared/util/src/basket.js` | `libs/shared/util/src/basket.test.ts`, `tests/basket.spec.ts` | — | no |
+
+New moving parts: none
+
+## Risks
+Risks: none
+"""
+
+
+def _javascript_note_proof(env, monkeypatch):
+    repo = env.repo
+    config = (repo.path / "forge.toml").read_text("utf-8")
+    config = "\n".join(line for line in config.splitlines()
+                       if line.partition("=")[0].strip() not in ("checks", "fast_test", "test", "test_place"))
+    command = ("npm exec -- vitest run --config apps/web/vitest.config.mts && "
+               "node node_modules/@playwright/test/cli.js test --config playwright.config.mts")
+    config += f'\nchecks = ["tests", "forge-pr-check"]\ntest_place = "local"\ntest = {json.dumps(command)}\n'
+    env.commit(repo.path, "forge.toml", config)
+    _approve_with_note(env, "JSNOTE", JS_DOC, "The browser must keep the saved basket visible.",
+                       "must prove A: run the browser checks and see the saved basket")
+    started = repo.forge("task", "start", "JSNOTE/A")
+    assert started.returncode == 0, started.stdout + started.stderr
+    built = repo.forge("work", "JSNOTE/A")
+    assert built.returncode == 0, built.stdout + built.stderr
+    branch = worktree(repo, "task/JSNOTE-A")
+    npm = shutil.which("npm")
+    assert npm, "The plan-note runner regression requires npm."
+    for name in list(os.environ):
+        if name.lower().startswith("npm_config_"):
+            monkeypatch.delenv(name)
+    for kind in ("user", "global"):
+        config_file = env.tmp / f"plan-note-npm-{kind}.rc"
+        config_file.write_text("", encoding="utf-8")
+        monkeypatch.setenv(f"NPM_CONFIG_{kind.upper()}CONFIG", config_file.as_posix())
+    package = {"name": "plan-note-runners", "private": True, "type": "module",
+               "devDependencies": {"@playwright/test": "1.64.0", "vitest": "3.2.4"}}
+    (branch / "package.json").write_text(json.dumps(package) + "\n", encoding="utf-8")
+    ignore_file = branch / ".gitignore"
+    ignore = ignore_file.read_text("utf-8") if ignore_file.exists() else ""
+    if not re.search(r"^/?node_modules/?$", ignore, re.M):
+        ignore_file.write_text(ignore.rstrip() + "\nnode_modules/\n", encoding="utf-8")
+    ignore = ignore_file.read_text("utf-8")
+    if not re.search(r"^/?test-results/?$", ignore, re.M):
+        ignore_file.write_text(ignore.rstrip() + "\ntest-results/\n", encoding="utf-8")
+    env.repo.git("add", "package.json", ".gitignore", cwd=branch)
+    env.repo.git("commit", "-q", "-m", "Pin plan proof test runners", cwd=branch)
+    installed = subprocess.run([npm, "install", "--no-audit", "--no-fund", "--no-package-lock"],
+                               cwd=branch, capture_output=True, text=True, timeout=240)
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+
+    vitest_case = "libs/shared/util/src/basket.test.ts::shows saved basket"
+    playwright_case = "tests/basket.spec.ts::saved basket remains visible"
+    for rel, contents in (
+        ("apps/web/vitest.config.mts",
+         'export default { root: "apps/web", test: { globals: true, '
+         'include: ["../../libs/shared/util/src/**/*.test.ts"] } };\n'),
+        ("playwright.config.mts", 'export default { testDir: "./tests" };\n'),
+        ("libs/shared/util/src/basket.test.ts",
+         'import { basket } from "./basket.js";\n'
+         'if (process.env.NOTE_VITEST_STATUS === "skipped") {\n'
+         '  test.skip("shows saved basket", () => expect(basket).toBe(true));\n'
+         '} else {\n'
+         '  test("shows saved basket", () => expect(basket).toBe(true));\n'
+         '}\n'
+         'test("a separate basket example passes", () => expect(basket).toBe(true));\n'),
+        ("tests/basket.spec.ts",
+         'import { test, expect } from "@playwright/test";\n'
+         'import { basket } from "../libs/shared/util/src/basket.js";\n'
+         'test("saved basket remains visible", () => expect(basket).toBe(true));\n'),
+        ("libs/shared/util/src/basket.js", "export const basket = true;\n"),
+    ):
+        path = branch / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
+    env.repo.git("add", "-A", cwd=branch)
+    env.repo.git("commit", "-q", "-m", "Build the browser basket", "-m",
+                 f"Proof list:\n- 1: `{vitest_case}` "
+                 "(new; closest none; proves the saved basket through Vitest)\n"
+                 f"- note 1: `{vitest_case}`\n- note 1: `{playwright_case}`", cwd=branch)
+
+    env.checks(GREEN)
+    monkeypatch.setenv("NOTE_VITEST_STATUS", "skipped")
+    skipped = env.close("JSNOTE/A", "--no-review", "--by", "A Person", "--reason",
+                        "Check skipped named Vitest proof")
+    output = skipped.stdout + skipped.stderr
+    assert skipped.returncode == 1, output
+    assert f"Done-when proof: {vitest_case} was skipped in this test run" in output, output
+
+    monkeypatch.setenv("NOTE_VITEST_STATUS", "passed")
+    env.checks(GREEN)
+    closed = env.close("JSNOTE/A", "--no-review", "--by", "A Person", "--reason",
+                       "Check passed Vitest and Playwright proof")
+    assert closed.returncode == 0, closed.stdout + closed.stderr

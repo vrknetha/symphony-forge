@@ -324,7 +324,7 @@ def close_tests(base: str) -> int:
         if kind == "python":
             status = pytest_tests(base, part)
         else:
-            if kind in ("vitest", "jest"):
+            if kind == "jest" or (kind == "vitest" and os.environ.get("FORGE_NOTE_PROOF_RESULTS") != "1"):
                 words = shlex.split(part)
                 if words[:2] == ["npm", "exec"] and "--" not in words:
                     tokens = list(re.finditer(r'''(?:[^\s"']+|"[^"]*"|'[^']*')+''', part))
@@ -827,6 +827,8 @@ def _junit_results(top: Path, report: Path) -> str:
         if not path_match:
             continue
         path = Path(path_match.group()).as_posix().lstrip("/")
+        while path.startswith("../"):
+            path = path[3:]
         in_class = path_match.end() <= len(classname)
         if in_class:
             start, end = path_match.start(), path_match.end()
