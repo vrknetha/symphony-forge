@@ -29,13 +29,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a67346472b7f9ecb8da3c2c466c73096ab35997b8098a4286a73f1ae238ce808",
-    "changed": "7bcf93f850af99446e47784c4b74d300538d113c6bbc70852dd287619f37dedd",
-    "commit": "196aad2d29473342f7b3854bdca0a49152df7078",
-    "dismissals": [],
+    "branch_diff": "2342a7f305f262fcde338f3bd1d1ee910ba3c1c96dd55a9c8f63d2b6f17bf7fc",
+    "changed": "f27bd0c97ec4c3d562141e12d6d72d1f74ff5d1f0d681a6e7085d09ce7388850",
+    "commit": "968a6b3efec6fdd24ac2a23c2d3e19720c3cd4d5",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "findings": [
       {
-        "body": "Gain 2, Work 2, Harm 1\nThe exemption matches four path strings in every repo, not only the Forge source repo, so a client app's own `docs/guide.md` is no longer protected by the Scope overlap check.\n\nEvidence: `COORDINATOR_GUIDES` (src/forge/task.py:18-21) is checked unconditionally in `_overlap` (src/forge/task.py:691) and in `plan_scope.say` (src/forge/plan_scope.py:46). The worker ownership message (src/forge/worker.py:74-75) also tells every client worker these paths can be shared. The two installed `SKILL.md` copies are sync-written in client repos, so sharing them is harmless. `docs/guide.md` is different: in a client app it is an ordinary hand-written file.\n\nCase: rare - a client plan has two parts with no After link that both list the app's own `docs/guide.md`. Before this change the plan check refused it; now both parts start together and the second meets a hand-resolved doc conflict at merge. The new brief text on regenerating copies is scoped to \"the Forge source repo\" and does not help here.\n\nThe Done-when does not name client repos, so this does not block. If the exception is meant for Forge's own repo only, gate it on the source template existing (`src/forge/templates/skill.md` under the repo top) or drop `docs/guide.md` from the set for other repos.\n\nAdds work: gate the exception to the Forge source repo; F 1 x H 2 = 2; 2 x C 1 = 2",
+        "body": "Gain 2, Work 2, Harm 1\nNot fixed, and already settled as a known limit (below the bar, live with). It does not block the merge.\n\nEvidence: `COORDINATOR_GUIDES` (src/forge/task.py:18-21) is still applied in every repo by `_overlap` (src/forge/task.py:723) and by `plan_scope.say` (src/forge/plan_scope.py:46). The worker ownership message (src/forge/worker.py:74-75) lists the same four paths for every client worker. A client app's own hand-written `docs/guide.md` therefore has no Scope overlap protection.\n\nCase: rare - a client plan has two parts with no After link that both list the app's own `docs/guide.md`; both start together and the second meets a hand-resolved doc conflict at merge.\n\nThe coordinator's ruling keeps the exception at four exact paths. I have no new evidence of harm beyond what round one weighed.\n\nAdds work: gate the exception to the Forge source repo; F 1 x H 2 = 2; 2 x C 1 = 2",
         "file": "src/forge/task.py",
         "follow_up": "Rare case outside normal use",
         "gain": 2,
@@ -46,11 +52,11 @@
         "work": 2
       }
     ],
-    "id": "69cce3fb-66b6-40cf-9a8e-cad9bfb74680",
+    "id": "475a80ac-5b5f-4a26-b189-eb7cd9fdb244",
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T11:43:42.287169+00:00",
@@ -69,6 +75,10 @@
       "at": "2026-11-28T12:19:52.186424+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T12:24:30.053222+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
