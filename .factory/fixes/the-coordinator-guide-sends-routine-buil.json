@@ -1,6 +1,13 @@
 {
   "base": "736caa91f545eef2c403f2875c594276b3c6c955",
   "branch": "fix/the-coordinator-guide-sends-routine-buil",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22002-b55f-7180-a159-4191a5c382b6",
+    "head": null,
+    "start": "b974f7d17bccca6cbf04b8bbda57560f8d859dbf"
+  },
   "done_when": "The guide and its synced copies explain how to switch builders or models in forge.local.toml, reserve forge.toml for shared defaults and Fast tier policy, and describe the existing per-item switch for stalled work. The current checkout has no per-item --tool option to document.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
