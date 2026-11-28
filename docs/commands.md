@@ -17,6 +17,8 @@
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |
 | `forge story new <KEY> "<title>"` | Starts a story's branch, worktree and doc (`--from-fix <fix>` promotes a fix) |
 | `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |
+| `forge story drop <KEY> --later` | Holds a story and its parts |
+| `forge story drop <KEY> --undo` | Restores a held or dropped story |
 | `forge story done <KEY> "<outcome>"` | Corrects a finished story's outcome on an existing work branch; opens no separate pull request |
 | `forge read <KEY or spec or decision>` | Reads a story doc, spec or decision. At the round limit, open notes below P0, or P0 notes in two rounds in a row, wait for `--resolve more`, `split` or `accept` with `--reason "<human's choice>"` |
 | `forge assign <KEY or KEY/TASK> <login>` | Gives a story or part to a developer and publishes the plan |
