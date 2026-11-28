@@ -1,0 +1,16 @@
+{
+  "base": "a45b144007b8ead3002fbf389194e25de719a697",
+  "branch": "fix/forge-treats-the-four-coordinator-guide",
+  "done_when": "Parts that share only those four paths can start together without a Shared file warning, while explicit After dependencies and other scope overlaps still apply. If the source guide conflicts, the builder resolves it once and regenerates the copies before merge. One regression test covers the scheduling exception.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-28T11:43:42.287169+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge treats the four coordinator guide paths as shared work, so otherwise independent parts wait for each other."
+}
