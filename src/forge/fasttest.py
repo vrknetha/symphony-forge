@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from forge import docskip, init, machine, quicktest, repo
@@ -323,7 +324,7 @@ def close_tests(base: str) -> int:
         if kind == "python":
             status = pytest_tests(base, part)
         else:
-            if kind in ("vitest", "jest"):
+            if kind == "jest" or (kind == "vitest" and os.environ.get("FORGE_NOTE_PROOF_RESULTS") != "1"):
                 words = shlex.split(part)
                 if words[:2] == ["npm", "exec"] and "--" not in words:
                     tokens = list(re.finditer(r'''(?:[^\s"']+|"[^"]*"|'[^']*')+''', part))
@@ -731,6 +732,26 @@ def vitest_failures(lines):
 
 
 def test_process(top, item, command, env, entry, ran, log):
+    """Capture supported JS runner reports for plan-note proof."""
+    if env.get("FORGE_NOTE_PROOF_RESULTS") != "1":
+        return _run_test_process(top, item, command, env, entry, ran, log)
+    with tempfile.TemporaryDirectory(prefix="forge-note-junit-") as folder:
+        env["FORGE_NOTE_JUNIT_DIR"] = folder
+        try:
+            done = _run_test_process(top, item, command, env, entry, ran, log)
+            if env.get("FORGE_TEST_RESULTS"):
+                result_path = Path(env["FORGE_TEST_RESULTS"])
+                result_path.parent.mkdir(parents=True, exist_ok=True)
+                with result_path.open("a", encoding="utf-8") as results:
+                    results.write("# forge junit results\n")
+                    for report in sorted(Path(folder).glob("*.xml")):
+                        results.write(_junit_results(top, report))
+            return done
+        finally:
+            env.pop("FORGE_NOTE_JUNIT_DIR", None)
+
+
+def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
     from forge import codex
 
@@ -786,6 +807,58 @@ def test_process(top, item, command, env, entry, ran, log):
                 process.wait()
             raise
     return done
+
+
+def _junit_results(top: Path, report: Path) -> str:
+    if not report.is_file():
+        return ""
+    try:
+        root = ET.parse(report).getroot()
+    except (ET.ParseError, OSError):
+        return ""
+    lines = []
+    root_path = top.resolve().as_posix().rstrip("/") + "/"
+    for case in root.iter("testcase"):
+        classname, name = case.get("classname", ""), case.get("name", "")
+        classname = classname.replace("\\", "/").replace(root_path, "")
+        name = name.replace("\\", "/").replace(root_path, "")
+        combined = f"{classname} {name}"
+        path_match = re.search(r"[^\s›>]+\.[cm]?[jt]sx?", combined)
+        if not path_match:
+            continue
+        path = Path(path_match.group()).as_posix().lstrip("/")
+        while path.startswith("../"):
+            path = path[3:]
+        in_class = path_match.end() <= len(classname)
+        if in_class:
+            start, end = path_match.start(), path_match.end()
+            class_before, class_after = classname[:start], classname[end:]
+            name_after = name
+        else:
+            start = path_match.start() - len(classname) - 1
+            end = path_match.end() - len(classname) - 1
+            class_before, class_after = classname, ""
+            name_after = name[end:]
+
+        def split_selectors(value: str) -> list[str]:
+            return [part.strip() for part in re.split(r"\s*(?:›|>|::)\s*", value.strip(" ›>")) if part.strip()]
+
+        names = split_selectors(class_before)
+        names += split_selectors(class_after)
+        names += split_selectors(name_after)
+        selected = list(dict.fromkeys(names))
+        if not selected:
+            continue
+        if case.find("error") is not None:
+            status = "error"
+        elif case.find("failure") is not None:
+            status = "failed"
+        elif case.find("skipped") is not None:
+            status = "skipped"
+        else:
+            status = "passed"
+        lines.append(f"{status} {path}::{'::'.join(selected)}\n")
+    return "".join(lines)
 
 
 def run_logged(command: str, environment: dict, entry: dict | None) -> int:

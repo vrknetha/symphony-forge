@@ -17,7 +17,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, repo, review_process, roles, routing, story, task
+from forge import claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -639,7 +639,11 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         moving = re.search(r"^New moving parts:.*", doc.get("Tasks", ""), re.M | re.S)
         on.add("task")
         user_facing = row.get("User-facing", "").lower() in ("yes", "true")
+        owed = read_notes.brief(top, f"{match['key']}/{match['task']}")
+        if owed:
+            on.add("owed")
         values.update(
+            owed=owed,
             title=doc["#"], what=doc.get("What changes for you", ""), why=doc.get("Why", ""),
             done="\n".join(story.item(parsed, n, n in covers) for n in parsed["done"]),
             risks=doc.get("Risks", ""), notes=doc.get("Notes", ""),
@@ -715,6 +719,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             brief += (f"\nScope: {values['scope']}\nTests: {values['tests']}\n"
                       f"Existing related tests: {values['existing_tests']}.\n"
                       f"\n## Current Done when\n\n{values['done']}\n")
+            if values["owed"]:
+                brief += f"\n{values['owed']}\n"
         brief += "\n" + values["delegation"] + "\n"
         brief += "\n" + FILE_OWNERSHIP + "\n"
         brief += "\n" + STORY_FILES + "\n"

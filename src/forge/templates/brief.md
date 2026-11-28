@@ -276,6 +276,9 @@ $risks
 $notes
 
 <!-- end -->
+<!-- if owed -->
+$owed
+<!-- end -->
 <!-- if fix -->
 ## The fix
 
