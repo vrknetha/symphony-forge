@@ -101,7 +101,7 @@
     "id": "568c19b1-f380-4ed2-8e42-b5b6692fcd68",
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -130,6 +130,11 @@
     {
       "at": "2026-11-28T18:03:12.754066+00:00",
       "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:06:53.275340+00:00",
+      "round": 5,
       "step": "resume"
     }
   ],
