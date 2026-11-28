@@ -87,6 +87,17 @@
       "item": "FORGE-RUNNER-2/STAY",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tTest cleanup can fail while reading an empty process marker.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can fail while reading an empty process marker.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
