@@ -27,7 +27,7 @@ from typing import Any
 from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, roles, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _previous as _previous, _rulings as _rulings, _settled as _settled,
+    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
 )
 from forge.task import branch_item, sections
 
@@ -907,7 +907,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             history_priority = score.severity if signoff_prompt else score.priority
             history = state["signoff_history"] if signoff_prompt else _history(top, item, base, previous, state=state)
             settled = {score.identity(*key): reason for key, reason in
-                       _settled(history).items()}
+                       _settled(history, include_reworded=False).items()}
             # A settlement never covers a finding more serious than the settled ones (by scored priority).
             ceiling = {}
             for old in history:
@@ -951,6 +951,12 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 and not (settlement.startswith("dismissed because ") and _cited_changed(
                     top, history, key, head, finding if history_priority(finding) == "P0" else None))])
             if not signoff_prompt:
+                # Recheck evidence for reworded findings in every round.
+                result["dismissals"].extend(
+                    {"finding": number, "because": because, "carried": True, "reworded": True}
+                    for number, finding in enumerate(findings, 1)
+                    if score.identity(finding["file"], finding["title"]) not in settled
+                    and (because := _reworded_dismissal(top, history, head, finding)))
                 bound_review(top, item, state, result)
         serious = blocking(result)
         identity = repo.record_event(top, item, "review result", commit=head,

@@ -82,7 +82,7 @@ def _history(top: Path, item: str, base: str, previous: dict[str, Any],
     return list(rounds.values())
 
 
-def _settled(history: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
+def _settled(history: list[dict[str, Any]], *, include_reworded: bool = True) -> dict[tuple[str, str], str]:
     """Earlier rounds' settled findings, one per identity under its first spelling."""
     settled, earlier, names = {}, set(), {}
     for result in history:
@@ -98,17 +98,20 @@ def _settled(history: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
             if finding.get("follow_up"):
                 settled.setdefault(score.identity(finding["file"], finding["title"]),
                                    "known: " + finding["follow_up"])
-        accepted = set()
+        accepted, reworded = set(), set()
         for dismissal in result.get("dismissals", []):
             finding = result["findings"][dismissal["finding"] - 1]
             key = score.identity(finding["file"], finding["title"])
+            if dismissal.get("reworded") and not include_reworded:
+                reworded.add(key)
+                continue
             if dismissal.get("accepted"):
                 accepted.add(key)
                 settled[key] = "accepted by the owner: " + dismissal["because"]
             else:  # a repeat dismissed as known or accepted keeps that reason
                 settled[key] = (dismissal["because"] if dismissal["because"].startswith(
                     ("known:", "accepted by the owner:")) else "dismissed because " + dismissal["because"])
-        earlier = (earlier | current) - accepted
+        earlier = (earlier | (current - reworded)) - accepted
     return {names[key]: reason for key, reason in settled.items()}
 
 
@@ -116,25 +119,72 @@ def _cited_changed(top: Path, history: list[dict[str, Any]], key: tuple[str, str
                    current: dict[str, Any] | None = None) -> bool:
     """Whether dismissal evidence changed; a current P0 must also match its original location.
     A line only shifted by edits elsewhere counts as unchanged."""
-    cited = None
+    source = _dismissal_evidence(history).get(key)
+    if not source:
+        return current is not None  # a P0 needs recorded evidence; legacy dismissals stay as before
+    commit, path, number, finding, _ = source
+    file, line = finding["file"], finding["line"]
+    if current is not None and (current["file"], current["line"]) != (file, line):
+        return True
+    targets = {(path, number)} | ({(file, line)} if current is not None else set())
+    return _evidence_changed(top, commit, head, targets)
+
+
+def _dismissal_evidence(history: list[dict[str, Any]]
+                        ) -> dict[tuple[str, str], tuple[str, str, int, dict[str, Any], str]]:
+    cited = {}
     for result in history:
         for dismissal in result.get("dismissals", []):
             finding = result["findings"][dismissal["finding"] - 1]
             where = re.fullmatch(r"(.+):(\d+)", (dismissal["because"].split() or [""])[0])
-            if (where and score.identity(finding["file"], finding["title"]) == key
-                    and not dismissal.get("accepted") and not dismissal.get("carried")):
-                cited = (result["commit"], where[1], int(where[2]), finding["file"], finding["line"])
-    if not cited:
-        return current is not None  # a P0 needs recorded evidence; legacy dismissals stay as before
-    commit, path, number, file, line = cited
-    if current is not None and (current["file"], current["line"]) != (file, line):
-        return True
-    targets = {(path, number)} | ({(file, line)} if current is not None else set())
+            if where and not dismissal.get("accepted") and not dismissal.get("carried"):
+                key = score.identity(finding["file"], finding["title"])
+                cited.pop(key, None)
+                cited[key] = (result["commit"], where[1], int(where[2]), finding, dismissal["because"])
+    return cited
+
+
+def _line_text(top: Path, commit: str, path: str, number: int) -> str | None:
+    shown = repo.run("git", "show", f"{commit}:{path}", cwd=top)
+    lines = shown.stdout.splitlines()
+    if shown.returncode == 0 and 1 <= number <= len(lines):
+        return lines[number - 1].strip()
+    return None
+
+
+def _reworded_dismissal(top: Path, history: list[dict[str, Any]], head: str,
+                        finding: dict[str, Any]) -> str | None:
+    from forge.review import area
+
+    file = finding["file"]
+    if not str(finding["line"]).isdecimal():
+        return None
+    line = int(finding["line"])
+    priority = score.priority(finding)
+    for commit, path, number, original, because in reversed(_dismissal_evidence(history).values()):
+        if file != path or priority < score.priority(original):
+            continue
+        targets = {(path, number)}
+        if priority == "P0":
+            if (file, str(line)) != (original["file"], str(original["line"])):
+                continue
+            targets.add((file, line))
+        text = _line_text(top, head, file, line)
+        if (text is not None and text == _line_text(top, commit, path, number)
+                and area(top, head, file, line) == area(top, commit, original["file"], original["line"])
+                and not _evidence_changed(top, commit, head, targets, moved=(path, number, line))):
+            return because
+    return None
+
+
+def _evidence_changed(top: Path, commit: str, head: str, targets: set[tuple[str, int]], *,
+                      moved: tuple[str, int, int] | None = None) -> bool:
     # A Windows checkout can change CRLF to LF without changing the cited evidence.
-    diff = repo.run("git", "diff", "--ignore-cr-at-eol", "-U0", "-M", commit, head, cwd=top)
+    diff = repo.run("git", "-c", "core.quotePath=false", "diff", "--ignore-cr-at-eol", "-U0", "-M",
+                    commit, head, cwd=top)
     if diff.returncode:
         return True  # the dismissal's commit is gone: nothing proves the line unchanged
-    old, header = "", False
+    old, header, shift = "", False, 0
     for line in diff.stdout.splitlines():
         if line.startswith("diff --git "):
             old, header = "", True
@@ -144,8 +194,10 @@ def _cited_changed(top: Path, history: list[dict[str, Any]], key: tuple[str, str
             return True  # the cited file was deleted
         elif header and line.startswith("@@"):
             header = False
-        if not header and (hunk := re.match(r"@@ -(\d+)(?:,(\d+))? ", line)):
+        if not header and (hunk := re.match(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? ", line)):
             first, count = int(hunk[1]), int(hunk[2] or 1)
             if any(old == path and first <= number < first + count for path, number in targets):
                 return True
-    return False
+            if moved and old == moved[0] and first + count <= moved[1] and first < moved[1]:
+                shift += int(hunk[3] or 1) - count
+    return moved is not None and moved[1] + shift != moved[2]

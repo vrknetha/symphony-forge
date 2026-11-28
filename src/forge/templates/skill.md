@@ -2058,9 +2058,10 @@ to a change without a migration addition or edit.
 **Settled findings stay settled.** Readers and reviewers receive all earlier rounds' notes,
 answers and fixed or dismissed findings, including the coordinator's recorded work notes.
 Forge ignores repeats of disposed cold-read text or a fixed review title and file; they cannot
-block or start another round. A dismissed finding stays dismissed while the line its `file:line`
-cites is unchanged, even when it moves; once that line changes, a repeat of it blocks again and
-needs a fix or a new dismissal. A new defect needs distinct text and new evidence.
+block or start another round. A new title keeps the dismissal when the finding is in the
+same area on the same unchanged line cited in the dismissal. Edits above that line can
+move it. A more serious finding stays open, and a P0 must match the original file and
+line number. Changed or different evidence can reopen the finding.
 Human acceptance still expires when the accepted version changes. New repos get this on init;
 existing repos, including earlier adopted ones, get it on upgrade and sync.
 
