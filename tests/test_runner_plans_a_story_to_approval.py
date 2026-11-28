@@ -159,6 +159,7 @@ def _process_running(pid: int) -> bool:
     return True
 
 
+@pytest.mark.platform
 def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, monkeypatch, sdk_data):
     approved_constitution(land.repo)
     _install_multi_gh(land, tmp_path)
@@ -295,6 +296,7 @@ def test_5_runner_resumes_planning_after_a_committed_change(
         assert "Disposition: keep" in (folder / "plans/PLAN.read.md").read_text("utf-8")
 
 
+@pytest.mark.platform
 def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch, claude_payload):
     approved_constitution(land.repo)
     _install_multi_gh(land, tmp_path)
