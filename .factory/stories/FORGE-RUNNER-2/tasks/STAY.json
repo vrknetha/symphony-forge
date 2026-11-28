@@ -7,8 +7,113 @@
     "head": null,
     "start": "5d4f5e44b4b106499c16cfa0d6bffcc87a0bd98f"
   },
+  "known": [
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 527,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+      "work": 2
+    },
+    {
+      "area": "_current_unstarted() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 175,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restored >7-day stories and started tasks with recent story activity are skipped",
+      "work": 1
+    },
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 497,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "30-second passes run uncached GitHub API calls even when no part can start",
+      "work": 2
+    },
+    {
+      "area": "test_4_restore_story() in tests/test_story_restore.py",
+      "file": "tests/test_story_restore.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 86,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: weakened restore runner test hides broken >7-day story restore",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "126fae0f7b21e074802dd442336ad5fb55de20f4be3e51b0953276b10efed4f5",
+    "changed": "6c5f4faaa6e7cc9fc0d66eff485b68cd5a001f3445ff86518ba2a0b7d49b0507",
+    "commit": "010cbf9de568b9a5b0ece812ce2e210518d5bf80",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nCase: normal use - a multi-part story's first part stops on a builder question, review limit, or forge stop while its second part (After: ONE) is unstarted\nAdding `top` to `pending_repos` whenever `unstarted` is non-empty (`src/forge/runner.py:527-528`) prevents the runner from exiting at `src/forge/runner.py:588` and from sending the `Forge runner done` summary (`src/forge/runner.py:591-592`) whenever an unstarted part is blocked by an owner-stopped or parked item, even though `src/forge/templates/skill.md:243` and Plan read note 1 require the runner to end when remaining items wait on the owner. The same 7-day spin loop occurs if `forge task start` fails with a non-transient refusal (`src/forge/runner.py:517-521` never removes the part from `unstarted`) or after a human-merge PR hits its 24h polling deadline (`src/forge/runner.py:426-430`) while a dependent part remains unstarted. `tests/test_runner_keeps_work_moving.py:62-64` misses this because its stopped item (`owner-stop`) is an independent fix rather than a blocker of `STORY/TWO`.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 527,
+        "priority": "P1",
+        "title": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an owner holds an approved story with forge story drop <KEY> --later for more than 7 days and restores it with --undo, or approves a story promoted from a fix started more than 7 days ago\nBefore this branch, `_recent_approval` included `restore` steps from `story.json` and `_item_eligible` checked story eligibility for tasks. At `src/forge/runner.py:175`, `_current_unstarted` calls `_current(cutoff, *parts.values(), approval_at=approval.get(\"at\"))` and omits `record` (`story.json`), so the `restore` step written by `forge story drop <KEY> --undo` (`src/forge/intake.py:450`) is ignored and unstarted parts of a restored >7-day story never start. Likewise, `src/forge/runner.py:467` and `:531` call `_current(cutoff, state)` on a started task's own state file only, ignoring `story.json`'s `approval.at`/`restore` steps and sibling parts' steps (contradicting `src/forge/templates/skill.md:240-241`), so started parts of a restored >7-day story and a fix started >7 days ago that was promoted (`src/forge/story.py:1155-1156`) and freshly approved are skipped.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 175,
+        "priority": "P1",
+        "title": "Restored >7-day stories and started tasks with recent story activity are skipped",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Scale\nCase: normal use - one or more repos have a build running or part 1 waiting on a human merge while part 2 is unstarted\nEvery `FORGE_RUNNER_PASS` (30s, `src/forge/runner.py:350-352`), whenever `local_work` is truthy (`src/forge/runner.py:476`, which includes already-`running` items in `started` and blocked unstarted parts), the loop runs `git fetch` (`:485`), `doctor.tidy_finished(top)` (`:497`, which defaults to `all_prs=True` and executes `gh api graphql FinishedFolders` in `src/forge/doctor.py:158-162,275`), and unconditionally calls `nextstep.startable(top)` (`:502`) even when `unstarted` is empty (`src/forge/nextstep.py:194,263-272` executes uncached `gh pr list --state merged`, `gh pr list --state open`, and `board._machine_prs(top)`). That repeats ~4 GitHub API calls and a `git fetch` every 30 seconds per active repo (~480 GitHub API calls/hour per repo, or ~1,920/hour across 4 repos), bypassing the 60s-to-1800s human-merge polling backoff (`_POLL_INITIAL`/`_POLL_CAP`) and risking rate-limit exhaustion.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 497,
+        "priority": "P1",
+        "title": "30-second passes run uncached GitHub API calls even when no part can start",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - restoring a held story whose original approval is older than 7 days\nPreviously, `tests/test_story_restore.py` called `_mark_installed_before(tmp_path, datetime.now(timezone.utc).isoformat())` before `forge story drop STORY --undo` in `case == \"runner\"` so the approval preceded the runner's cutoff and the test proved `restore` made the runner start `STORY/TWO`. Removing those lines at `tests/test_story_restore.py:86-91` without aging the approval past 7 days (for example via `FORGE_NOW` 8 days earlier before `_approve`) leaves `approval.at` at current time, so `case == \"runner\"` (`:126-133`) now passes while `src/forge/runner.py:175` fails to pick up restored >7-day stories.",
+        "file": "tests/test_story_restore.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 86,
+        "priority": "P1",
+        "title": "Gate: weakened restore runner test hides broken >7-day story restore",
+        "work": 1
+      }
+    ],
+    "id": "d6be1839-94e3-4775-88cc-2daa5f9efc86",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-28T16:38:50.747083+00:00",
@@ -18,6 +123,10 @@
       "at": "2026-11-28T16:39:09.074633+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T17:07:42.693756+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\t30-second passes run uncached GitHub API calls even when no part can start\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 497,
+      "text": "30-second passes run uncached GitHub API calls even when no part can start",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tRestored >7-day stories and started tasks with recent story activity are skipped\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 175,
+      "text": "Restored >7-day stories and started tasks with recent story activity are skipped",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tUnstarted parts blocked by owner stops keep the runner spinning instead of exiting\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 527,
+      "text": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_story_restore.py\tGate: weakened restore runner test hides broken >7-day story restore\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "tests/test_story_restore.py",
+      "line": 86,
+      "text": "Gate: weakened restore runner test hides broken >7-day story restore",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
