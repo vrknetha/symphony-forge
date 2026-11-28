@@ -1702,17 +1702,14 @@ An open upgrade or local work still refuses and stays in place. Ignored configur
 also stay in place; only recognized cache directories may be discarded.
 
 1. Ask which release to move to, recommending the newest.
-2. If the target release differs from the release on PATH, wait for work rounds, reviews and
-   local tests anywhere on the machine. A close, merge or merge train that only waits for CI
-   does not block an upgrade. Upgrade ends its verified process tree before the install.
-   It names the command it ends and the command to resume it. CI continues on GitHub.
-   A run whose recorded process ended
-   no longer blocks the install, even without an end record. A reused process number does
-   not keep that run alive. New and existing repos get this check on upgrade.
-   `forge upgrade` lists each blocking lane run's id, kind, item and repo, with its exact
-   `forge stop --id <id>` command. Only a person can stop a run, after confirmation in the host.
-   Wait for the runs to finish or let the person stop them. If the target release is already on
-   PATH, upgrade skips the install and continues while other runs remain in progress.
+2. If Forge on PATH is v1.2.50, wait for active rounds and stop the background runner by hand
+   before this first upgrade. Only a person can stop a run.
+   With the release that includes this repair, new and existing repos can run an upgrade
+   while rounds are active. Forge names the rounds and waits for them to finish. The background
+   runner holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait
+   and let the runner resume. If the target release is already on PATH, upgrade skips the install.
+   Upgrade ends standalone close, merge or merge train commands that only wait for CI.
+   It prints the command to resume them. CI continues on GitHub.
 3. Run `forge upgrade <release>` in the main checkout, on the default branch. It installs the
    release, has that release refresh Forge's files in the fix, commits them and closes the fix.
    Its commit includes the upgrade's proof list; close reports tests and review results together.
