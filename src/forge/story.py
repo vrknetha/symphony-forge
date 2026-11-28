@@ -796,8 +796,6 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
         if problem := read_notes.invalid(findings, text):
             return REFUSALS["bad_must_prove"][0].format(number=problem[0],
                 notes=f"plans/{match[1]}.read.md", reason=problem[1])
-        if path not in changed:
-            continue
         number = undisposed(findings)
         if number:
             return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
