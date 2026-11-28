@@ -9,7 +9,15 @@
     "session": "defc2e85-5a69-4ec7-8d30-1a66f4aa5ff6"
   },
   "doc": "plans/FORGE-TIDYUP-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-11-28T14:23:21.836346+00:00",
+    "because": "Held until v1.2.51 ships: its stale part blocks the held-stories part; restart from main later",
+    "by": "vrknetha <vrknetha@gmail.com> 1795875801 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-25T06:56:23.146716+00:00",
