@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 955,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 2,
       "line": 165,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,37 +37,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f6a4a0925832a7b67f3b1f759f476aeff0f50442851a986178cecd5316d93cec",
-    "changed": "1bac17bc1f203a3e82af3e94e7b9077003bf08c8fb179b9060711b24b635bb31",
-    "commit": "509aad27ccffb9662466839e83b9c34c9dba1cf1",
+    "branch_diff": "20c4c66d2591e5cd0c5b54c7461cef5e8485cbc92b8f06332fa884df06f810d2",
+    "changed": "2800848c57b229454adab764ed427dd2d92a33356a179304b967d26170fbebf0",
+    "commit": "0f1776723ba98873f7adaa41c4f3a1c403ab08e4",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Round 1 has two blocking findings; the coordinator dismisses finding 1 with evidence and sends finding 2 back to the worker, leaving round 1 blocked. In round 2 (a repair review), the reviewer rewords finding 1 on the same unchanged line. Later, in round 3, the worker edits the cited line and the reviewer reports the defect again under round 2's title.\n\nIn src/forge/review.py:943, `autoreview.repair_findings(findings, previous, history)` runs before `_reworded_dismissal` at src/forge/review.py:955-959. Because round 1's status is `blocked` and the reworded title is not in `earlier`, `repair_findings` (src/forge/autoreview.py:22-34) sets `finding[\"follow_up\"] = REPAIR_FOLLOWUP`. `_reworded_dismissal` then appends a carried reworded dismissal without clearing `follow_up`, causing two defects:\n1. In round 2, `src/forge/close.py:463-477` sees `score.holds(finding)` return `False` (src/forge/score.py:136) and prints the dismissed finding as a repair follow-up.\n2. In round 3, even though `_settled(history, include_reworded=False)` omits the reworded dismissal and `_reworded_dismissal` detects that the cited line changed, `autoreview.repair_findings` (src/forge/autoreview.py:24-25,31) scans all findings in `history` (including dismissed ones) for `REPAIR_FOLLOWUP`, re-applies `follow_up = REPAIR_FOLLOWUP` to the reopened finding, `bound_review` skips it (src/forge/review.py:1004), and `review.blocking` returns empty so `forge close` reports clean instead of reopening the defect.\n\n`tests/test_thinreview_dismissals.py` misses this because round 1 has only one finding, so `--dismiss` leaves round 1 `clean` and round 2 is never a repair review.",
-        "file": "src/forge/review.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 955,
-        "priority": "P1",
-        "title": "Reworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nCase: normal use - A reviewer flags a finding at `src/api.py:42` (for example in `handle_delete()`), and the coordinator dismisses it with `--because \"src/auth.py:15 require_auth runs before every route\"` or `--because \"src/api.py:10 @require_auth validates callers\"` (the documented `--because \"<file:line> <reason>\"` proof format in src/forge/close.py:43-45). Neither the finding's line nor the proof line changes, and the next review repeats the same defect at `src/api.py:42` with a different title.\n\nIn src/forge/review_history.py:164-176, `_reworded_dismissal` compares the new finding's `(file, line)` only against the `--because` proof location `(path, number)` rather than also matching the original finding's location `(original[\"file\"], original[\"line\"])`:\n- Line 165 skips the dismissal whenever `file != path`, so no dismissal citing proof in another file can ever carry over (and pinning the reworded finding at `path` instead fails the `area` comparison against `original[\"file\"]` on line 174).\n- Lines 173 and 175 compare `_line_text(top, head, file, line)` against `_line_text(top, commit, path, number)` and pass `moved=(path, number, line)` to `_evidence_changed`, so a reworded finding at the original finding's unchanged line fails whenever `--because` cites any other line in the same file. This also makes the P0 check on lines 169-171 (which requires `(file, line) == (original[\"file\"], original[\"line\"])` and adds `(file, line)` to `targets`) impossible to satisfy whenever `(original[\"file\"], original[\"line\"]) != (path, number)`.\n\n`tests/test_thinreview_dismissals.py:34` only tests `reason = \"app.py:2 ...\"`, where `--because` cites the exact same file and line as the finding.",
-        "file": "src/forge/review_history.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 165,
-        "priority": "P1",
-        "title": "Reworded dismissal matching fails whenever --because cites a different line or file than the finding",
-        "work": 2
-      }
-    ],
-    "id": "54e3f9da-9572-4244-aaa1-51e9a5799b20",
-    "status": "blocked"
+    "findings": [],
+    "id": "6e09802b-96d1-44c2-93b4-770b2ac913bc",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T19:20:40.987984+00:00",
@@ -86,6 +65,10 @@
       "at": "2026-11-28T19:35:31.156733+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:49:20.864054+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
