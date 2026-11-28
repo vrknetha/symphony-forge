@@ -94,7 +94,7 @@
     "id": "568c19b1-f380-4ed2-8e42-b5b6692fcd68",
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -119,13 +119,20 @@
     {
       "at": "2026-11-28T18:02:49.310311+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-28T18:03:12.754066+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "972523ff-75ed-4960-b520-678420ac6e90",
-    "head": "cb3f492390ab45274dbe3416ee0506f7d548ae2b",
-    "keys": {},
-    "round": 1
+    "close": "bc53d870-c967-4d3f-bcfe-b56ed01a0331",
+    "head": "5827bdbe168eeaa1fa541737ba5ad20b4bcf9c1b",
+    "keys": {
+      "the open P0 not done: on new client repos and after upgrade on existing repos, a neon read-mode review can finish after running an approved read-only... in src/forge/antigravity.py": 1
+    },
+    "round": 3
   },
   "why": "A Neon code review or cold read can lose its round when it asks Git for history or other read-only evidence.",
   "worker": "codex"
