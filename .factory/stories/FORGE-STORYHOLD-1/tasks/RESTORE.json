@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 400,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,27 +24,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6500fb45c60ae1cdb6ceb389134fa2c7298ab8d8c730336997f9d5390342d9a2",
-    "changed": "56758fb6779e6346016f8914be2e22442be35409f91943db49deb4329aa6ea1e",
-    "commit": "1b6b270b031b4d2a444ab5f42875a0fd24794f6a",
+    "branch_diff": "b3c10b3bbd5e76af48c0850105287da25890dd42f1dc9c58c8c579f488eddc0b",
+    "changed": "ea624fc2576667baf5e15993fef6c067f94c26232d48f6334124176d2e628f37",
+    "commit": "1089ef9b0430b4894f394f8cbded6733f634332f",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - A part is mid-build when the owner holds its story. The builder has committed in the part's checkout, and Forge pushes a part branch only at `task start` and at `forge close` (src/forge/task.py:355 and :445, src/forge/close.py:892). The local branch is therefore ahead of `origin/task/<KEY>-<ID>`. `forge story drop <KEY> --undo` then refuses with \"Local and remote work for <KEY>/<ID> differ. Reconcile the branch first.\" and restores nothing.\n\nEvidence: src/forge/intake.py:400-402 refuses whenever `rev-parse` of the local and remote tips are unequal. That covers a local branch that is merely ahead, and one that is merely behind and could fast-forward. In both cases the checkout usually still exists and nothing needs recreating. The refusal has an empty next step, and no Forge command pushes a held part (`close` refuses while the story is dropped), so the owner must push the branch with git by hand before the story can come back.\n\n`fix drop --undo`, which this is meant to mirror, refuses only when neither tip is an ancestor of the other (src/forge/task.py:1061-1063). The `different` case in tests/test_story_restore.py makes one local commit, which is the ahead case, and asserts the refusal, so the test locks this in.\n\nFix: refuse only on real divergence (ancestry check both ways, as in `fix_drop`); reuse an ahead branch as it is, and fast-forward or reuse a behind one. Change the `different` case to a truly diverged branch.",
-        "file": "src/forge/intake.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 400,
-        "priority": "P1",
-        "title": "Undo refuses a held story whose started part has unpushed builder commits",
-        "work": 1
-      }
-    ],
-    "id": "a893c842-04cb-4e1e-bd55-1455564bffbb",
-    "status": "blocked"
+    "findings": [],
+    "id": "9b48afe2-3fd1-43d7-a56e-47d1ac71fe58",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T13:42:21.492614+00:00",
@@ -63,6 +52,10 @@
       "at": "2026-11-28T13:56:12.565190+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T14:00:01.128343+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
