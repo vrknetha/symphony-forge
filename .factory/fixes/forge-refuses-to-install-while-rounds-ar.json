@@ -1,6 +1,13 @@
 {
   "base": "970ed9c8c62a108e8779615875065cbf2bdd4fc2",
   "branch": "fix/forge-refuses-to-install-while-rounds-ar",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22378-8eb6-71c0-8c7e-aa255474ffd5",
+    "head": null,
+    "start": "2a6bd59333cf9d1d383b86269e1c2701fd5c940f"
+  },
   "done_when": "With one round running and another ready, upgrade reports which round it is waiting for, holds the ready round until installation finishes, then lets it start. Cancelling the upgrade also lets the runner resume.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
