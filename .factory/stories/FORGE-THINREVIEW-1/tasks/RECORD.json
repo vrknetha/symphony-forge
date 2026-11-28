@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 449,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 2,
       "line": 829,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 4,
       "harm": 2,
       "line": 40,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,47 +50,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "88abd0d9f77220bbca9b6e4ca35a532d5bfad7d7879b27feee00cb85109414d4",
-    "changed": "c4d6dfdb71330bd858e2d42bb057ff22efe00cba6c5c4f27bc698997003b82ee",
-    "commit": "6265ed24a763a2d606d6bc4da76b1307e24549b3",
+    "branch_diff": "166031c0e233b9e9df5b170108f2ea658a072246f1ad1ea7a08549acbf789f5a",
+    "changed": "5add791fb17808f1e3a98c00974d9b49e19cb3f3bb7b523d319882786897158e",
+    "commit": "5ffe336cf8922f4ea79e598b8a6b22032b3a1c2b",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a story part that changes only Markdown docs or forge-sync skill files (such as `.claude/skills/forge/SKILL.md`) owes a must-prove note proven by a named test; local `forge close` skips the test command because `docs_only` is true, then immediately calls `proof.check` with `ran=True` and empty results, refusing the part because the named test did not run.\n\nIn `src/forge/review.py:449-453`, when `docs_only(top, base)` is true, `test_run` returns without executing `command` and calls `proof.check(top, item, proof_base, \"\", head=note_head)` in local mode. Because `ran` defaults to `True` (`src/forge/proof.py:232`) and `results` is empty, `src/forge/proof.py:273-276,319-334` adds the owed note's test to `note_python_names` or `note_js_names`, finds no matching outcome in `_results(\"\")`, and refuses with `Done-when proof: <name> did not run in this test run.`, deadlocking any docs-only or synced-markdown part that proves a plan note with a test. Conversely, in CI mode (`test_place == \"ci\"`), `src/forge/review.py:451-452` skips `proof.check` altogether on the `docs_only` branch (and `src/forge/templates/review-tests.py:279` skips the CI `tests` job while `src/forge/prcheck.py:548` only runs `proof.check(..., ran=False)`), so a docs-only PR naming a failing or skipped must-prove test never runs it.",
-        "file": "src/forge/review.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 449,
-        "priority": "P1",
-        "title": "Docs-only and synced-markdown parts with a must-prove test deadlock in local close and skip runs in CI",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a builder in a Forge starter repo proves a must-prove note with a Vitest test under `libs/` or runs Playwright on Windows (or via `@playwright/test/cli.js`); the test runs and passes, yet `forge close` refuses it as `did not run in this test run`.\n\nTwo defects in the new JS JUnit capture/parsing break valid passing tests:\n1. `src/forge/fasttest.py:826-829` (`_junit_results`) keeps leading `../` segments when extracting the test path from JUnit `classname`. Forge's own starter `src/forge/templates/starter/apps/web/vitest.config.ts:6,17` sets `root` to `apps/web` and includes `../../libs/*/*/src/**/*.test.{ts,tsx}`, so Vitest emits `classname=\"../../libs/...\"`. `src/forge/proof.py:176-183` (`_matches`) compares that against repo-relative `git ls-tree` paths (`libs/...`) via `candidate.endswith(\"/\" + node_path)`, which never matches `../../libs/...`, causing every passing `libs/` Vitest must-prove test to be refused as not run.\n2. `src/forge/node_workers.cjs:8` detects Playwright only via `runner === 'playwright' || /(?:^|\\/)playwright\\/cli\\.(?:c?js|mjs)$/i.test(runnerPath)`. The `@playwright/test` package (`src/forge/templates/starter/package.json:61`) declares `\"bin\": {\"playwright\": \"cli.js\"}`, so Windows `.cmd` shims and direct invocations pass `.../@playwright/test/cli.js` as `process.argv[1]`. That matches neither check, so no JUnit XML is written to `FORGE_NOTE_JUNIT_DIR` and `proof.check` refuses every Playwright must-prove test as not run.",
-        "file": "src/forge/fasttest.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 829,
-        "priority": "P1",
-        "title": "JS plan-note proof fails to match starter libs/ Vitest paths and misses @playwright/test/cli.js",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Test\nCase: normal use - `tests/test_thinreview_record.py::test_1_accepted_notes_reach_only_their_assigned_builder` is the sole proof test for Done-when item 1, but its assertions still pass if three distinct runtime behaviours this branch adds are broken or deleted.\n\n1. Both review prompts: Done-when 1 requires must-prove checks to show in both review prompts (`src/forge/templates/review.md` and `src/forge/templates/review-light.md`). `tests/test_thinreview_record.py:197-202` checks `review.md` only and never runs a light review; removing `## Checks the plan owes` from `src/forge/templates/review-light.md:46-52` leaves `test_1` passing.\n2. Real-flow results and leaf-only/`all` decline rules: Done-when 1 requires close to check a real-flow result (`- note <n>: check: ...`), and `src/forge/read_notes.py:104-115` and `src/forge/proof.py:258-269` implement leaf-only routing for `all`, empty `check:` refusal, and refusing `not reachable in this part` on the last leaf. `RECORD_DOC` (`tests/test_thinreview_record.py:28-31`) has only two independent leaves (`A` and `B`, both `After = \u2014`) and every proof line in `test_1` names a pytest test, so none of those paths is exercised.\n3. Vitest/Playwright proof verification: the branch adds over 120 lines across `src/forge/fasttest.py:734-751,812-859`, `src/forge/node_workers.cjs:32-76`, `src/forge/proof.py:129-141,169-192,323-334`, and `src/forge/review.py:419-422,510-511` to capture JUnit XML and refuse skipped or missing JS tests, with zero test coverage in `tests/test_thinreview_record.py` (which also allowed the starter `libs/` Vitest path and `@playwright/test/cli.js` defects to go undetected).",
-        "file": "tests/test_thinreview_record.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 40,
-        "priority": "P1",
-        "title": "Test: tests/test_thinreview_record.py misses light review prompt, real-flow/leaf checks, and Vitest/Playwright proof",
-        "work": 2
-      }
-    ],
-    "id": "03587c38-84eb-41f4-879a-58aad90d4de1",
-    "status": "blocked"
+    "findings": [],
+    "id": "2f1bf520-76e0-4071-8429-165d5089449f",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T13:46:14.472748+00:00",
@@ -109,6 +78,10 @@
       "at": "2026-11-28T14:54:23.144651+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T15:48:18.384642+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
