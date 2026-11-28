@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-THINREVIEW-1-RECORD",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T13:46:14.472748+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T13:46:33.152243+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d2f4611607c80e73fe01bc7fbd968872095f75db",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
