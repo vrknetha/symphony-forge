@@ -149,7 +149,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         return review_skip.show(args)
     if args.changes and not args.words.startswith("hook "):
         named = getattr(args, "item", None) or ""
-        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""), words=args.words)
+        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                       words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
