@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/sync.py\tForge can crash when it reads a worker lock just after the worker removes it.",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 155,
+      "text": "Forge can crash when it reads a worker lock just after the worker removes it.",
+      "from": "worker",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/planrun.py\tA writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
       "kind": "edge",
       "path": "src/forge/planrun.py",
