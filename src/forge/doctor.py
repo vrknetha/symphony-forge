@@ -126,14 +126,21 @@ def _in_main(top: Path, heads: Iterable[str]) -> set[str]:
 
 def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
               ) -> list[tuple[Path, str, str, str, bool]]:
+    prefixes = ("story/", "task/", "fix/", "forge/")
+    # Even without linked worktrees, the primary checkout can be on a finished branch.
+    with suppress(OSError, UnicodeError):
+        if (not any(key in os.environ for key in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"))
+                and not (common / "worktrees").exists()):
+            head = (common / "HEAD").read_text(encoding="utf-8").strip()
+            if head.startswith("ref: refs/heads/") and not head.removeprefix("ref: refs/heads/").startswith(prefixes):
+                return []
     names = {item.replace("/", "-") for item in requested}
     trees = {}
     for entry in repo.git("worktree", "list", "--porcelain", cwd=top).split("\n\n"):
         lines = entry.splitlines()
         if len(lines) < 3 or not lines[2].startswith("branch refs/heads/"): continue
         branch = lines[2].removeprefix("branch refs/heads/")
-        kind, _, name = branch.partition("/")
-        if kind in ("story", "task", "fix", "forge") and name not in names:
+        if branch.startswith(prefixes) and branch.partition("/")[2] not in names:
             trees[branch] = (lines[0].removeprefix("worktree "), lines[1].removeprefix("HEAD "))
     if not trees: return []
 
