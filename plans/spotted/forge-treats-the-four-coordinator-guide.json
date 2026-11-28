@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/task.py\tFollow-up: client repos lose overlap protection for their own docs/guide.md",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 18,
+      "text": "Follow-up: client repos lose overlap protection for their own docs/guide.md",
+      "from": "review",
+      "item": "forge-treats-the-four-coordinator-guide",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
