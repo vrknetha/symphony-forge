@@ -346,6 +346,21 @@ def story_drop(args: Any) -> None:
     (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
 
 
+def held_block(top: Path, history: dict | None = None) -> list[str]:
+    from forge import nextstep, story
+
+    keys = {ref.rsplit("/", 1)[1] for ref in nextstep.branch_tips(top)
+            if ref.startswith(("refs/heads/story/", "refs/remotes/origin/story/"))}
+    lines = []
+    for key in sorted(keys):
+        ref = story.plan_ref(top, key, history)
+        state = story.state_of(top, key, ref, history)
+        if state.get("status") == "dropped" and (state.get("drop") or {}).get("later"):
+            lines.extend([f"{state.get('title') or key} is held for later.",
+                          f"Next: forge story drop {key} --undo"])
+    return lines
+
+
 def board_story_states(top: Path, history: dict) -> dict:
     from forge import story
 
