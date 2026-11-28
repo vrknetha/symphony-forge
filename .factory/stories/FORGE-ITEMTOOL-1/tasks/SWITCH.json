@@ -18,8 +18,8 @@
     "id": "219e8eeb-3474-4254-b848-7c549e261cbb",
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-28T12:07:42.712814+00:00",
@@ -33,13 +33,18 @@
     {
       "at": "2026-11-28T12:14:55.622719+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-28T12:42:54.446422+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "eddc430a6a062eeb582a7107fa82658f1da2d065",
+    "close": "4c578783-4fd1-4742-a257-be37f202ecc4",
+    "head": "02ae0bdf0ba761718bd97ab94afb8972f3f961c0",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "worker": "codex"
 }
