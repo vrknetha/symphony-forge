@@ -1,0 +1,12 @@
+{
+  "base": "6c194d24fe5435128e8620cfe2138de7a139d447",
+  "branch": "task/FORGE-STORYHOLD-1-HELD",
+  "stacked_on": "FORGE-STORYHOLD-1/RESTORE",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-28T14:23:31.450543+00:00",
+      "step": "start"
+    }
+  ]
+}
