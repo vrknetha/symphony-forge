@@ -71,7 +71,8 @@ START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`):
 FILE_OWNERSHIP = ("Do not change a file that another open task's Scope owns. "
                   "Leave it and name it in your handback. "
                   "This restriction excludes paths with a segment named tests, test, __tests__ or spec. "
-                  "These test paths can be shared.")
+                  "These test paths can be shared. Parts can also share these exact coordinator guide paths: "
+                  + ", ".join(sorted(task.COORDINATOR_GUIDES)) + ".")
 STORY_FILES = "Never delete story-level files, such as design images, to keep a part narrow."
 # Sent once, in the same conversation, when a round ends with changes left uncommitted.
 COMMIT_NUDGE = ("Your turn ended with changes left uncommitted, so the review can't see them. "
