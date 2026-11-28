@@ -82,11 +82,12 @@ that the branch and default branch share. Added checks keep their usual checks.
 Start with `forge next`. It says where things stand and gives the exact next command.
 If it names another coordinator session, use one chat to coordinate the repo.
 
-`forge next`, `forge start` and `forge land` also remove finished folders and
-say how many they removed. Forge keeps the current folder and folders with
-local work that GitHub does not have. For a closed pull request, GitHub must
-still have the matching branch. New repos get this at setup. Existing repos
-get it on upgrade.
+Forge commands remove finished work folders and say how many they removed.
+This includes folders whose branch adds no changes to the default branch,
+even after a squash merge. Forge lists the finished folders it keeps, such as
+the current folder, folders in use and folders with local changes.
+`forge doctor --fix` can also handle a lockfile changed by tests.
+New repos get this at setup. Existing repos get it on upgrade.
 
 ## Guide a person with little technical experience
 
@@ -186,6 +187,7 @@ the next merge.
 | "Make it a fix" or "Just fix it" (a plan with no merged part, even if approved or with unmerged built parts; `story drop` keeps the remote branches, closes the open pull requests of its own parts, frees their files and stops those parts from starting or closing again; merged parts count after branch cleanup) | `forge fix start "<its Problem>" --done "<its first Done-when>"`, then `forge story drop <KEY> --because "Moved to the fix <fix>"` |
 | "Do it later" (a fix) | `forge fix drop <fix> --because "The owner wants it later"`, then `forge start "Do this later: <its why> (kept on fix <fix>)"`. `fix drop --undo` brings it back |
 | "Do it later" (a story) | `forge story drop <KEY> --later`. This keeps the branches, closes open pull requests and pauses the story's parts |
+| "Bring it back" (a held or dropped story) | `forge story drop <KEY> --undo`. This restores the plan and its approval, restores started parts, and reopens the pull requests Forge closed. If other work took their files, finish that work first. For old drops, Forge lists pull requests to reopen by hand |
 | "Do it now" (an idea-list entry) | `forge start "<the owner's new words>: <the entry's idea without its deferral words>"`, for example `forge start "Do it now: add dark mode"`. Then remove the entry from the main checkout's file while it is waiting, or else in the new item's branch |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |

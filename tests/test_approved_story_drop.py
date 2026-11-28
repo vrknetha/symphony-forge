@@ -32,7 +32,9 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
     for key in ("WAITING", "APPROVED"):
         _started(intake, f"Another saved basket {key}", _plan(key))
         where = _checkout(repo, top, f"story/{key}")
-        (where / f"plans/{key}.md").write_text(approved_doc, "utf-8")
+        doc = approved_doc if key == "APPROVED" else approved_doc.replace(
+            "Shoppers can save a basket and come back to it later.", "Shoppers can share a basket.")
+        (where / f"plans/{key}.md").write_text(doc, "utf-8")
         read = owner.forge("read", key, cwd=where)
         assert read.returncode == 0, read.stdout + read.stderr
         if read.stdout.lstrip().startswith("{"):
@@ -51,6 +53,11 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
             next_step = repo.forge("next", cwd=top)
             assert next_step.returncode == 0, next_step.stdout + next_step.stderr
             assert "WAITING" not in next_step.stdout, next_step.stdout
+            restored = repo.forge("story", "drop", key, "--undo", cwd=top)
+            assert restored.returncode == 0, restored.stdout + restored.stderr
+            next_step = repo.forge("next", cwd=top)
+            assert next_step.returncode == 0, next_step.stdout + next_step.stderr
+            assert "WAITING" in next_step.stdout and "approve" in next_step.stdout.lower()
     approval = repo.forge("hook", "approval", input=json.dumps(claude_plan(
         claude_payload, approved_doc, cwd=where)), cwd=where)
     assert approval.returncode == 0, approval.stdout + approval.stderr
@@ -71,11 +78,9 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
     assert board.returncode == 0, board.stdout + board.stderr
     assert "APPROVED" not in {row["id"] for row in json.loads(board.stdout)["items"]}
     assert json.loads(roadmap.read_text("utf-8")) == data
-    # Revert the drop on its retained branch, as for an unapproved plan.
-    repo.git("worktree", "add", "-q", "-b", "story/APPROVED", str(where),
-             "origin/story/APPROVED", cwd=top)
-    repo.git("revert", "--no-edit", "HEAD", cwd=where)
-    repo.git("push", "-q", "origin", "story/APPROVED", cwd=where)
+    # The restore command now brings back the approval that a manual revert restored before.
+    restored = repo.forge("story", "drop", "APPROVED", "--undo", cwd=top)
+    assert restored.returncode == 0, restored.stdout + restored.stderr
     assert "APPROVED" in repo.forge("next", cwd=top).stdout
     started = repo.forge("task", "start", "APPROVED/SAVE", cwd=top)
     assert started.returncode == 0, started.stdout + started.stderr
