@@ -1809,6 +1809,17 @@ findings block in round one. A cold read stops at the round limit (the repo's se
 open, or when P0 notes are open in two rounds in a row.
 New repos get this rule on init; existing repos get it on upgrade plus sync.
 
+Use `Disposition: keep - must prove <PART>: <check>` to give a kept plan note to a builder.
+Use `all` for the parts that no other part waits for. For a check that needs work
+from several parts, name the first part that waits for all of them. If there is
+no such part, the last part listed that no other part waits for must prove the check.
+For a check that can only run after merge, use
+`Disposition: keep - must prove after merge <PART> (owner <name>): <check>`.
+The pull request keeps that check and its owner. For a check due before merge, close reads the
+builder's proof even when it skips model review. An owner split moves the check to the follow-up
+task. Other kept notes stay accepted risks, including notes kept before this release.
+New repos get this at setup. Existing repos get it on upgrade.
+
 Start with `forge start "<their words>"`. A spec is optional: when Forge chooses a plan, its branch adds
 its missing roadmap entry, so no separate roadmap fix, spec read or spec confirmation is needed.
 The entry travels with its tasks to the default branch, including tasks waiting on another story.
@@ -2472,6 +2483,7 @@ review and tests. Forge resolves literal paths from the repository or test file'
 both sides of the change, including literal path joins, `__tests__/` files and shared
 `conftest.py` fixtures.
 CI checks this once before the tests job and skips that job for a docs-only change.
+A test named for a must-prove plan note runs even when the change only updates documentation.
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.

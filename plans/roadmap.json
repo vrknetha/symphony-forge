@@ -758,6 +758,12 @@
       "order": 130
     },
     {
+      "key": "FORGE-THINREVIEW-1",
+      "title": "Shorten reviews and carry plan requirements through to close",
+      "status": "pending",
+      "order": 132
+    },
+    {
       "key": "FORGE-ITEMTOOL-1",
       "title": "Choose a builder for one item",
       "status": "pending",
