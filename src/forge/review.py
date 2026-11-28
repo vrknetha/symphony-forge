@@ -27,7 +27,7 @@ from typing import Any
 from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, roles, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _previous as _previous, _rulings as _rulings, _settled as _settled,
+    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
 )
 from forge.task import branch_item, sections
 
@@ -907,7 +907,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             history_priority = score.severity if signoff_prompt else score.priority
             history = state["signoff_history"] if signoff_prompt else _history(top, item, base, previous, state=state)
             settled = {score.identity(*key): reason for key, reason in
-                       _settled(history).items()}
+                       _settled(history, include_reworded=False).items()}
             # A settlement never covers a finding more serious than the settled ones (by scored priority).
             ceiling = {}
             for old in history:
@@ -951,6 +951,20 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 and not (settlement.startswith("dismissed because ") and _cited_changed(
                     top, history, key, head, finding if history_priority(finding) == "P0" else None))])
             if not signoff_prompt:
+                earlier_reworded = {
+                    score.identity(f["file"], f["title"])
+                    for old in history for d in old.get("dismissals", []) if d.get("reworded")
+                    for f in (old["findings"][d["finding"] - 1],)
+                }
+                for number, finding in enumerate(findings, 1):
+                    key = score.identity(finding["file"], finding["title"])
+                    because = None if key in settled else _reworded_dismissal(top, history, head, finding)
+                    if because:
+                        result["dismissals"].append(
+                            {"finding": number, "because": because, "carried": True, "reworded": True})
+                    # A carried title belongs to an earlier finding even when its evidence changes.
+                    if (because or key in earlier_reworded) and finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
+                        finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
         identity = repo.record_event(top, item, "review result", commit=head,
