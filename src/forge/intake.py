@@ -216,6 +216,8 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
                     ("Why", fields["Problem"][0]),
                     ("Done when", "\n".join(f"{n}. **{line}**" for n, line in enumerate(fields["Done"], done_count + 1)))]
         for heading, body in sections:
+            if joining and heading == "Done when":
+                body += "\n\n<!-- Update the tasks and evidence for the added idea. -->"
             def extend(match: re.Match) -> str:
                 existing = match[0].rstrip() if joining else f"## {heading}"
                 design = ""
@@ -344,6 +346,21 @@ def story_drop(args: Any) -> None:
             repo.git("worktree", "remove", str(path), cwd=root)
             repo.git("branch", "-d", branch, cwd=root)
     (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
+
+
+def held_block(top: Path, history: dict | None = None) -> list[str]:
+    from forge import nextstep, story
+
+    keys = {ref.rsplit("/", 1)[1] for ref in nextstep.branch_tips(top)
+            if ref.startswith(("refs/heads/story/", "refs/remotes/origin/story/"))}
+    lines = []
+    for key in sorted(keys):
+        ref = story.plan_ref(top, key, history)
+        state = story.state_of(top, key, ref, history)
+        if state.get("status") == "dropped" and (state.get("drop") or {}).get("later"):
+            lines.extend([f"{state.get('title') or key} is held for later.",
+                          f"Next: forge story drop {key} --undo"])
+    return lines
 
 
 def board_story_states(top: Path, history: dict) -> dict:
