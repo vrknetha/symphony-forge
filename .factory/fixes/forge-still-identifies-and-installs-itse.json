@@ -24,8 +24,8 @@
     "id": "64274ba2-7956-4bad-a022-e78e0bb425a9",
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-28T15:37:38.088901+00:00",
@@ -39,13 +39,18 @@
     {
       "at": "2026-11-28T15:46:06.628728+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-28T15:51:08.699636+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0e27384ea01288d32af6c2f90f5a590951ecb476",
+    "close": "46aea486-ac18-4ed5-8d5f-3363928b28f3",
+    "head": "dbd825a956710f767d19fcbbe56da50391448544",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Forge still identifies and installs itself as v1.2.50, and agents need v1.2.51 notes that explain what changed since that tag and what to do differently.",
   "worker": "codex"
