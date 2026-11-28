@@ -7,8 +7,114 @@
     "head": null,
     "start": "7c36b2b20471f2ed952d9436bc62c31422169502"
   },
+  "known": [
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 572,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A plan step that fails three times is parked with no way to resume except an unrelated commit",
+      "work": 2
+    },
+    {
+      "area": "_step() in src/forge/planrun.py",
+      "file": "src/forge/planrun.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 138,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "A writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
+      "work": 1
+    },
+    {
+      "area": "_turn() in src/forge/planrun.py",
+      "file": "src/forge/planrun.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 48,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the Codex writer and answerer path has no test",
+      "work": 2
+    },
+    {
+      "area": "_process_running() in tests/test_runner_plans_a_story_to_approval.py",
+      "file": "tests/test_runner_plans_a_story_to_approval.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 156,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46ac08c9451b9382d4d3ad956acced0622ed6242567d876f84031a881a203bd1",
+    "changed": "6c2d891a8ded4e77b44877b2c66a0887b12ed8ab08710ff81f2eaa6fa83fc590",
+    "commit": "02b99395d962485c2c8044f8d8b41155184447a6",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Functional \u2014 a failed write or answer turn stops planning for that story until someone commits a change to its plan, and nothing tells the owner that.\n\nEvidence:\n- A failed turn (Claude usage limit or SDK error, a Codex turn that is not `completed`) raises `Refused` or `ValueError`, and `planrun.main` exits 1.\n- The runner retries twice, after 10 s and 30 s, then calls `stops.ended` and adds the story to the quiet set (src/forge/runner.py:330-339).\n- On every later wake the plan loop skips the story because `stops.parked` is true (src/forge/runner.py:572). The story signature is the last commit on the plan, notes and record plus the record text (src/forge/stops.py:59-62), and a failed turn commits nothing, so the signature never changes.\n- A land item is resumed by `forge land <item>`, which lifts the stop. A story has no such command, and the guide text names no way to resume after a failure notice.\n\nThe same path also leaves the turn marker set: `_mark` at src/forge/planrun.py:132 is cleared only after the commit. Later children therefore run as `resumed` and skip the dirty-folder check for that story.\n\nCase: normal use - the worker tool hits a usage limit or an outage longer than about 40 seconds while a plan is being written.\n\nAdds work: lift a failure park on the next wake (keep the park only for needs-you and ready stops), or name the way to resume in the guide; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/runner.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 572,
+        "priority": "P1",
+        "title": "A plan step that fails three times is parked with no way to resume except an unrelated commit",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional \u2014 the step trusts the reply text over the plan file, so a question written in the plan can be marked as answered without the owner seeing it.\n\nEvidence:\n- `worker.questions` matches only a final paragraph that starts with the literal `Question:` (src/forge/worker.py:469-472).\n- When it finds none and the plan holds `### Question for the owner`, the step rewrites that heading to `### Owner's answer` (src/forge/planrun.py:138-139), commits, and returns 0.\n- The story then goes on to the cold read and the ready notice with no stop.\n\nThe opposite mismatch (a question in the reply but no heading) is handled at lines 136-137. This one is not.\n\nCase: rare - the writer adds the heading as the prompt asks but ends its reply with a differently formatted question, such as bold `**Question:**`, or with a summary after the question.\n\nFix: when the heading is present after a turn that the owner has not answered (the last plan commit is the runner's own), treat it as a question and stop.",
+        "file": "src/forge/planrun.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 3,
+        "harm": 3,
+        "line": 138,
+        "priority": "P1",
+        "title": "A writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe new tests run the write and answer turns only on Claude (`tools = \"claude\"`) and Antigravity. The `codex.run(..., \"full-access\", **chosen)` branch in `_turn` (src/forge/planrun.py:48-51) is never run. That branch serves repos with `workers = \"codex\"` and the non-design side of `workers = \"split\"`.\n\nA break in the branch \u2014 the model arguments, the hold, the trust check on the story folder, or the status check \u2014 would pass every test on this branch. I read the call against `codex.run`'s signature (src/forge/codex.py:536-543) and found no defect, so this is advice only.\n\nOne case that uses the existing Codex app-server stub for the writer would close the gap.",
+        "file": "src/forge/planrun.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 48,
+        "priority": "P2",
+        "title": "Follow-up: the Codex writer and answerer path has no test",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`_process_running` calls `os.kill(pid, 0)` (tests/test_runner_plans_a_story_to_approval.py:156). On Windows, signal 0 is CTRL_C_EVENT, so the call sends an event to the process instead of checking it. The repo already says so in tests/test_upgrade_during_ci_wait.py:43 (\"os.kill(pid, 0) sends Ctrl+C there; it is no check\").\n\n`test_1_runner_plans_a_started_story_to_approval` and the limit test use this helper to wait for the idle runner before they assert that no turn or notice was added. On Windows that wait can interrupt the runner or raise, so the \"repeated wake adds nothing\" assertions prove nothing there.\n\nReuse the Windows-safe check that test_upgrade_during_ci_wait.py uses, or wait on `_runner_exited` alone.",
+        "file": "tests/test_runner_plans_a_story_to_approval.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 156,
+        "priority": "P2",
+        "title": "Follow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+        "work": 1
+      }
+    ],
+    "id": "51b293aa-f005-4fec-8531-89669e7f487a",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T12:52:53.565761+00:00",
@@ -18,6 +124,10 @@
       "at": "2026-11-28T12:53:22.921480+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T13:52:48.438992+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
