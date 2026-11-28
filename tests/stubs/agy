@@ -91,6 +91,10 @@ for line in sys.stdin:
             if recovery == "connection-error":
                 send(id=identifier, error={"code": -32000, "message": "Review connection lost"})
                 continue
+            if answer := os.environ.get("STUB_AGY_READ_ANSWER"):
+                update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": answer})
+                send(id=identifier, result={"stopReason": "end_turn"})
+                continue
             send(id="review-read", method="session/request_permission", params={
                 "toolCall": {"kind": "read", "locations": [{"path": "app.py"}]},
                 "options": [{"kind": "allow_once", "optionId": "yes"}],
@@ -128,6 +132,9 @@ for line in sys.stdin:
                 if decision["result"]["outcome"].get("optionId") != "no":
                     raise RuntimeError("The read-only review must refuse the command")
             else:
+                settings = json.loads((profile / "antigravity-cli/settings.json").read_text("utf-8"))
+                if "command(*)" not in settings["permissions"]["deny"]:
+                    raise RuntimeError("The read-only profile must refuse the command")
                 update(sessionUpdate="tool_call_update", toolCallId=tool["toolCallId"],
                        status="failed", rawOutput="permission check failed")
         if recovery:
