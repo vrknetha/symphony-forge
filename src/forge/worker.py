@@ -101,7 +101,7 @@ REFUSALS = {
 }
 
 
-def checkout(item: str) -> tuple[re.Match[str], Path]:
+def checkout(item: str, tool: str | None = None) -> tuple[re.Match[str], Path]:
     """Find a work checkout and refuse its unfinished merge before parsing any settings."""
     task.require_active(item)
     match = repo.ITEM.fullmatch(item)
@@ -114,7 +114,11 @@ def checkout(item: str) -> tuple[re.Match[str], Path]:
     if task._merged(f"origin/{default}", item, top):
         refuse(REFUSALS["merged"], item=item)
     trees = story.worktrees(top)
-    top = next((trees[branch] for branch in branches if branch in trees), None) or task.pick_up(item, branches)
+    top = next((trees[branch] for branch in branches if branch in trees), None)
+    if top is None:
+        top = task.pick_up(item, branches, tool=tool)
+    elif tool:
+        task.check_tool(top, item, tool)
     if top is None:
         refuse(REFUSALS["no_checkout"], item=item)
     if not repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
@@ -147,11 +151,11 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str) -> tuple[re.Match[str], Path, str]:
+def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
-        match, top = checkout(item)
+        match, top = checkout(item, tool)
         default = repo.default_branch(top)
         first = ""
         with codex.hold(top, item, "Build"):
@@ -172,7 +176,8 @@ def _work(args: argparse.Namespace) -> bool:
     note = getattr(args, "note", None)
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
-    match, top, merge_first = prepare(item)
+    selected = getattr(args, "tool", None)
+    match, top, merge_first = prepare(item, selected)
     repo.command_fact("prepared work", top, dict).pop(item)
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
@@ -196,7 +201,7 @@ def _work(args: argparse.Namespace) -> bool:
         design = repo.user_facing(config, row)
     else:
         design = state.get("fix_kind") == "ui"
-    tool = getattr(args, "fallback", None) or state.get("tool")
+    tool = getattr(args, "fallback", None) or selected or state.get("tool")
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
@@ -325,6 +330,8 @@ def _work(args: argparse.Namespace) -> bool:
             fresh_brief = merge_first + fresh_brief
         state["status"] = "fixing" if findings or failing else "working"
         state["worker"] = family
+        if selected:
+            state["tool"] = selected
         state["round"] = round_number
         admission["round"] = round_number
         if is_native and getattr(args, "land_rounds", None) is not None:
@@ -955,7 +962,9 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
 COMMANDS = [{
     "words": "work", "run": "work", "changes_state": True,
     "help": "Run the configured worker on a task or fix",
-    "args": [(('item',), {}), (('--note',), {"metavar": "TEXT", "help": "guide this round of work"})],
+    "args": [(('item',), {}), (('--note',), {"metavar": "TEXT", "help": "guide this round of work"}),
+             (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                            "help": "build this item with this tool, now and in later rounds"})],
     "position": 130,
-    "listing": '| `forge work <item>` | Runs the worker on a task or fix: the first build, or a fix round (`--note "<text>"` guides that round) |',
+    "listing": '| `forge work <item>` | Runs the first build or a fix round; `--tool <family>` chooses the builder and `--note "<text>"` guides the round |',
 }]
