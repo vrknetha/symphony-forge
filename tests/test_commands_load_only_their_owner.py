@@ -16,12 +16,13 @@ HELP = {**HELP_GOLDEN,
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
                 "  --pytest BASE\n  --full\n  --change\n",
-        "land": "usage: forge land [-h] [--note TEXT] [--all] [item ...]\n\n"
+        "land": "usage: forge land [-h] [--note TEXT] [--tool FAMILY] [--all] [item ...]\n\n"
                 "Build, close, fix and merge a task or fix\n\n"
-                "positional arguments:\n  item         the task or fix to land; name several to land only those\n\n"
-                "options:\n  -h, --help   show this help message and exit\n"
-                "  --note TEXT  guide the first round this run starts\n"
-                "  --all        close and merge every change in close, oldest first\n",
+                "positional arguments:\n  item           the task or fix to land; name several to land only those\n\n"
+                "options:\n  -h, --help     show this help message and exit\n"
+                "  --note TEXT    guide the first round this run starts\n"
+                "  --tool FAMILY  build this item with this tool, now and in later rounds\n"
+                "  --all          close and merge every change in close, oldest first\n",
         "hook handoff": "usage: forge hook handoff [-h]\n\n"
                         "Before compaction: save forge next beside the agent's decisions and lessons\n\n"
                         "options:\n  -h, --help  show this help message and exit\n",

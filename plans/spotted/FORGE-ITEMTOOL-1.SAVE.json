@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tThe next-step note can still show the model source for the repo's usual builder.",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 1184,
+      "text": "The next-step note can still show the model source for the repo's usual builder.",
+      "from": "worker",
+      "item": "FORGE-ITEMTOOL-1/SAVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\tFollow-up: --tool reads the item's own forge.toml before the default branch is merged",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 120,
+      "text": "Follow-up: --tool reads the item's own forge.toml before the default branch is merged",
+      "from": "review",
+      "item": "FORGE-ITEMTOOL-1/SAVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
