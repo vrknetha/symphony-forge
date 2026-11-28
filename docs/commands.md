@@ -5,7 +5,7 @@
 | `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |
 | `forge init` | Sets up a new repo: `forge.toml`, the docs skeleton, the first commit, then `forge sync` |
 | `forge sync` | Writes the generated files for both hosts, the CI workflow and the git hooks |
-| `forge ask "<question>" [--model <model>]` | Asks Codex one question in a read-only turn that waits for an agent place and prints the answer; the model comes from `--model` or `[models.ask]` in `forge.toml` |
+| `forge ask "<question>" [--model <model>]` | Asks Codex, Claude or Gemini one question in a read-only turn that waits for an agent place and prints the answer; the model name picks the family, `--model` wins over `[models.ask]`, and with no model Forge asks the other family of the session |
 | `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |
 | `forge test` | Run fast_test (else test) in the machine test lane; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
 | `forge handback <target>` | Records a session subagent result and frees its held place |
@@ -13,7 +13,7 @@
 | `forge upgrade [release]` | Upgrades Forge to the release, or the newest: installs it, has it refresh Forge's files in a fix, and closes that fix |
 | `forge next` | Says where things stand and gives the exact next command |
 | `forge board` | Opens the live board page on this computer; stops after 30 minutes with no page open or Ctrl-C (`--out <path>` writes every item's facts as JSON instead) |
-| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off |
+| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--aws setup|off|status` manages private-repo AWS Actions runners |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |
 | `forge story new <KEY> "<title>"` | Starts a story's branch, worktree and doc (`--from-fix <fix>` promotes a fix) |
 | `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |

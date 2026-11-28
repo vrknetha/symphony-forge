@@ -47,7 +47,7 @@ REFUSALS = {
     "models": ("forge.toml's [models] table is not usable: {problem}.",
                "ask your agent to fix forge.toml's [models] table"),
     "bad_local": ("forge.local.toml is not usable: {problem}.", "ask your agent to fix forge.local.toml"),
-    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers and [models] tables, "
+    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews and [models] tables, "
                   "so settings the team shares stay in forge.toml.",
                   "move {key} to forge.toml in a fix, or take it out of forge.local.toml"),
     "pin": (
@@ -567,12 +567,12 @@ KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": st
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
         "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str,
-        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str}
+        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "aws_runners": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
             "signoff": "", "runner": "ubuntu-24.04", "test_runner": "", "codex_fast": "off",
             "stop_default": "narrow", "merge": "human", "stack": "on", "checks": [], "interfaces": [], "always_test": [],
-            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off"}
+            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "aws_runners": ""}
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
@@ -674,7 +674,7 @@ LOCAL = "forge.local.toml"
 
 def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     """forge.toml's settings with this clone's forge.local.toml laid over them. The file sits in the
-    main checkout, so every worktree of the clone shares it, and sets only tools, workers and
+    main checkout, so every worktree of the clone shares it, and sets only tools, workers, reviews and
     [models] kinds. "local" holds what it set; "shared" is forge.toml alone, for committed files."""
     path = _common_path(top).parent / LOCAL
     if not path.is_file():
@@ -684,7 +684,7 @@ def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         refuse(REFUSALS["bad_local"], problem=exc)
     for key in data:
-        if key not in ("tools", "workers", "models"):
+        if key not in ("tools", "workers", "reviews", "models"):
             refuse(REFUSALS["local_key"], key=key)
     problem = (_config_problem({"version": cfg["version"], **{k: v for k, v in data.items() if k != "models"}})
                or _models_problem(data.get("models", {})))
