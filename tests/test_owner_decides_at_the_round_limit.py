@@ -52,6 +52,10 @@ def test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed(
     assert early.returncode == 1 and finding["title"] in early.stderr
     denied = env.close(item, "--dismiss", "1", "--because", "app.py:1 Already fixed")
     assert denied.returncode == 1 and "needs a repair or the owner's choice" in denied.stderr
+    if case == "fix":
+        log = install_claude(env.repo)
+        worked = env.repo.forge("work", item)
+        assert worked.returncode == 0, worked.stdout + worked.stderr
     env.commit(where, "app.py", "print('repair saving')\n", "Repair saving")
     if case == "new p0":
         finding = note("P0", "Reopening deletes the basket")
@@ -61,6 +65,14 @@ def test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed(
     assert "One more round, split or accept?" in stopped.stderr
     assert finding["title"] in stopped.stdout and "Applied the owner's policy" not in stopped.stdout
     assert len(env.review_calls()) == 2
+    if case == "fix":
+        reason = "Repair basket saving once more"
+        resolved = env.close(item, "--resolve", "more", "--reason", reason)
+        assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+        worked = env.repo.forge("work", item)
+        assert worked.returncode == 0, worked.stdout + worked.stderr
+        _, extra_turn = calls(log)
+        assert reason in extra_turn["brief"]
     if case == "part":
         log = install_claude(env.repo)
         split = env.close(item, "--resolve", "split", "--reason", "Fix basket deletion separately")

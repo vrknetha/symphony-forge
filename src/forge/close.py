@@ -605,7 +605,7 @@ def stuck_round(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any]
     same = [key for key, count in counts.items() if count >= 2]
     if "question" in stop:
         state.pop("stop")
-    elif same:
+    elif same and not (stop.get("choice") == "more" and stop.get("worker_round") == state.get("round")):
         stuck_stop(top, item, state, cfg, "\n".join(f"Two rounds in a row left {key}." for key in same))
     state["stuck"] = {"keys": counts, "head": repo.git("rev-parse", "HEAD", cwd=top), "close": closed,
                       "round": state.get("round")}
