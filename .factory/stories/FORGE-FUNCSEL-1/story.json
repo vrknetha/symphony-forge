@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22364-c57a-7562-9ae9-b381ece4ef85",
+    "head": null,
+    "start": "733a3aae5a92ac79f53235340a0a2bf480898ed7"
+  },
   "doc": "plans/FORGE-FUNCSEL-1.md",
   "status": "planning",
   "steps": [
