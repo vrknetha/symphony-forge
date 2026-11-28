@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\t.test_durations\tNine test names from the previous review-limit behavior no longer match collected tests.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "Nine test names from the previous review-limit behavior no longer match collected tests.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tOwner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop\tFORGE-THINREVIEW-1/LIMITS",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -23,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/upgrade.py\tUpgrade waits for an active run in two recovery cases that expect it to report the run and return.",
+      "kind": "bug",
+      "path": "src/forge/upgrade.py",
+      "line": 137,
+      "text": "Upgrade waits for an active run in two recovery cases that expect it to report the run and return.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
       "kind": "edge",
       "path": "src/forge/review.py",
@@ -40,6 +62,17 @@
       "line": 1304,
       "text": "Follow-up: Prototype sign-off guide line in skill.md contradicts records.py",
       "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded 0.3 seconds on CI and passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane read exceeded 0.3 seconds on CI and passed locally.",
+      "from": "worker",
       "item": "FORGE-THINREVIEW-1/LIMITS",
       "status": "open",
       "closed_by": null
