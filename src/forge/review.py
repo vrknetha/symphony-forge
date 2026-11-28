@@ -192,13 +192,51 @@ def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
     return "P0" if repo.is_prototype(top, refs=(base, commit, story.landed_ref(top))) else "P1"
 
 
+_DISMISSAL_REFUSALS = {
+    "bad_dismiss": ("Each --dismiss needs an open finding number from the item's review and its own "
+                    "--because that starts with the file:line proving that finding wrong.",
+                    'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "no_such_line": ("{where} is not a line of the reviewed commit, so it can't prove a finding "
+                     "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "no_such_base_line": ("{where} is not a line of the base commit, so it can't prove a finding "
+                          "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "protected": ("A P0 or required finding needs a repair or the owner's choice.", "forge work {item}"),
+}
+
+
+def dismissals(numbers: list[int] | None, reasons: list[str] | None, item: str, previous: dict[str, Any]) -> list[tuple[int, str]]:
+    numbers, reasons = numbers or [], reasons or []
+    open_numbers = {n for n, f in enumerate(previous.get("findings", []), 1)
+                    if f in score.open_findings(previous) and not score.split(f)}
+    if (len(numbers) != len(reasons) or not set(numbers) <= open_numbers
+            or not all(re.match(r"\S+:\d+\s+\S", r) for r in reasons)):
+        repo.refuse(_DISMISSAL_REFUSALS["bad_dismiss"], item=item)
+    if any(f.get("required_done_when") or score.holds(f, "P0")
+           for n, f in enumerate(previous.get("findings", []), 1) if n in numbers):
+        repo.refuse(_DISMISSAL_REFUSALS["protected"], item=item)
+    return list(zip(numbers, reasons))
+
+
+def dismissal_line(top: Path, item: str, commit: str, base: str, where: str) -> bool:
+    """Use the base only when the branch deleted the cited file."""
+    base = repo.git("merge-base", base, commit, cwd=top)
+    path, _, line = where.rpartition(":")
+    from_base = path in repo.git("diff", "--name-only", "-z", "--diff-filter=D", "--no-renames",
+                                 base, commit, "--", path, cwd=top).split("\0")
+    shown = repo.run("git", "show", f"{base if from_base else commit}:{path}", cwd=top)
+    if shown.returncode or not 1 <= int(line) <= len(shown.stdout.splitlines()):
+        repo.refuse(_DISMISSAL_REFUSALS["no_such_base_line" if from_base else "no_such_line"],
+                    where=where, item=item)
+    return from_base
+
+
 def blocking(result: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
     """The numbered blocking findings of a review result that no one dismissed."""
     dismissed = {d.get("finding") for d in result.get("dismissals", []) if isinstance(d, dict)}
     return [(n, f) for n, f in enumerate(result.get("findings", []), 1)
             if not isinstance(f, dict) or
             ((f.get("required_done_when") or score.holds(f, result.get("blocking_level")))
-             and n not in dismissed)]
+             and n not in dismissed and not score.split(f))]
 
 
 def area(top: Path, commit: str, file: str, line: Any) -> str:
@@ -271,8 +309,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
         name = plain(row.get("Name") or item) + (f" (part of {plain(title[1])})" if title else "")
         delivers = plain(row.get("What it delivers", ""))
     result = state.get("review") or {}
-    # The table lists every open finding, the ones Accept dismisses, below the bar included.
-    opened = [id(finding) for finding in score.open_findings(result)]
+    opened = [id(finding) for finding in score.open_findings(result)
+              if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
     rows = [(n, plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
     return question(name, delivers, score.table(rows), score.who(rows, (
@@ -1005,11 +1043,15 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
     kinds = {kind.strip().casefold() for kind in settings.get("always_block", [])}
     minimum = settings.get("added_work_min_gain", 3)
     for finding in findings:
+        if score.split(finding):
+            if finding.pop("required_done_when", False):
+                changed = True
+            continue
         if score.holds(finding, "P0"):
             if finding.pop("follow_up", None):
                 changed = True
             continue
-        if finding.get("follow_up") in (autoreview.REPAIR_FOLLOWUP, score.PENDING):
+        if score.pending(finding):
             continue
         title = re.sub(r"^\[P[0-3]\]\s*", "", finding["title"].strip())
         missed = re.match(r"Not done\s*:\s*(.*)", title, re.I)
@@ -1022,14 +1064,14 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
         must = score.MUST.match(title)
         raised = missed and any(p.search(finding["body"]) for p, _ in score.FLOORS[:2])
         if approved_missed or raised or (must and must[1].strip().casefold() in kinds):
-            if not finding.get("required_done_when") or not str(finding.get("follow_up") or "Split into").startswith("Split into"):
+            if not finding.get("required_done_when") or finding.get("follow_up"):
                 finding["required_done_when"] = True
                 finding.pop("follow_up", None)
                 changed = True
             continue
         if finding.pop("required_done_when", False):
             changed = True
-        if plan_check and str(finding.get("follow_up", "")).startswith("Split into"):
+        if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
             continue
         reason = ""
         if score.RARE.search(finding["body"]):

@@ -25,12 +25,11 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "At the round limit (the repo's setting, two by default) for a task or fix review, "
-    "close stops when findings below P0 are still open. "
-    "If close applied the owner's policy, complete its authorized repair round. "
-    "Otherwise, wait for the owner's recorded choice of one more round, "
-    "split or accept. An open P0 never stops for the owner: fix it in this round. "
-    "When the same P0 stays open two rounds in a row, Forge stops and asks the owner. "
+    "A fix gets one full review. A story part gets up to two. "
+    "Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open "
+    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "A cold read stops at the round limit (the repo's setting, two by default) when notes below "
     "P0 are still open, or when P0 notes are open in two rounds in a row. "
     "The coordinator records the owner's choice with "

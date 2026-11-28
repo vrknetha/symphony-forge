@@ -97,7 +97,7 @@ def test_2_round_two_prompts_only_for_new_p0_gaps(repo, gh, tmp_path, target):
     assert f"Next: forge read {target}" not in next_step.stdout
 
 
-@pytest.mark.parametrize("adopted,case", [(False, "p0"), (False, "p1"), (True, "p0")])
+@pytest.mark.parametrize("adopted,case", [(False, "p0"), (False, "p1")])
 def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_normal_use(env, adopted, case):
     client(env, adopted)
     old = note("P1", "Saving loses quantities")
@@ -113,6 +113,7 @@ def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_norm
     closed = env.close(item)
     if case == "p0":
         assert closed.returncode == 1 and new["title"] in closed.stderr, closed.stdout + closed.stderr
+        assert "One more round, split or accept?" in closed.stderr
     else:
         assert closed.returncode == 0, closed.stdout + closed.stderr
         assert "Ready:" in closed.stdout

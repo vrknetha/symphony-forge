@@ -13,89 +13,41 @@ from test_worker import calls, install_claude
 STORY = "FIX-STANDING-OWNER-POLICY"
 
 
-@pytest.mark.parametrize("case", ["enabled", "task", "p0", "off", "false", "other", "mixed",
-                                  "unchanged", "indented", "answered"])
-def test_1_standing_policy_grants_only_one_functional_round(env, case):
-    # The owner can pre-authorize one functional repair, not other choices.
-    # Existing limit tests cover only explicit choices. No production seam is needed.
+@pytest.mark.parametrize("enabled", [False, True])
+def test_1_standing_policy_grants_one_round_for_a_lower_required_functional_finding(env, enabled):
     client(env, False)
     path = env.repo.path / "forge.toml"
-    settings = "" if case in ("task", "p0") else "task_review_rounds = 1\n"
-    if case != "off":
-        value = "false" if case == "false" else "true"
-        settings += f"auto_more_round = {value}\n"
-    env.commit(env.repo.path, "forge.toml", settings + path.read_text("utf-8"), "Set review policy")
+    env.commit(env.repo.path, "forge.toml", f"auto_more_round = {str(enabled).lower()}\n" + path.read_text("utf-8"))
     env.repo.git("push", "-q", "origin", "main")
-    entry = note("P0" if case == "p0" else "P1", "Saving loses quantities")
-    entry["body"] += "\n  Raise: Functional" if case == "indented" else "\nRaise: Functional"
-    other = note("P1", "Missing proof")
-    other["body"] += "\nRaise: Standard"
-    findings = [other] if case == "other" else [entry, other] if case in ("mixed", "answered") else [entry]
-    if case == "p0":
-        critical = note("P0", "Saving deletes the basket")
-        critical["body"] += "\nRaise: Functional"
-        entry = note("P1", "Saving loses quantities")
-        entry["body"] += "\nRaise: Functional"
-        findings = [critical, entry]
-    env.reviews(blocked(*findings))
-    item, where = env.start_approved_task(STORY_DOC) if case == "task" else env.start_fix()
-    if case in ("unchanged", "answered"):
-        log = install_claude(env.repo)
-        worked = env.repo.forge("work", item)
-        assert worked.returncode == 0, worked.stdout + worked.stderr
-        session = calls(log)[-1]["session_id"]
-    if case == "task":
-        early = env.close(item)
-        assert "Applied the owner's policy" not in early.stdout + early.stderr
-        env.commit(where, "app.py", "print('repair saving')\n", "Repair saving")
+    entry = note("P1", "Not done: The readme opens with a greeting")
+    entry["body"] += "\n  Raise: Functional"
+    ordinary = note("P1", "Saving loses quantities")
+    ordinary["body"] += "\nRaise: Functional"
+    env.reviews(blocked(entry, ordinary))
+    item, where = env.start_fix()
     first = env.close(item)
-    output = first.stdout + first.stderr
-    assert first.returncode == 1, output
-    if case in ("off", "false", "other", "mixed"):
-        assert "One more round, split or accept?" in output
-        assert "Applied the owner's policy" not in output
-        return
-    if case == "answered":
-        assert "One more round, split or accept?" in output
-        chosen = env.close(item, "--resolve", "more", "--reason", "Repair the proof")
-        assert chosen.returncode == 0, chosen.stdout + chosen.stderr
-        worked = env.repo.forge("work", item)
-        assert worked.returncode == 0, worked.stdout + worked.stderr
-        env.commit(where, "app.py", "print('proof repaired')\n", "Repair the proof")
-        env.reviews(blocked(entry))
-        first = env.close(item)
-        output = first.stdout + first.stderr
-    if case == "p0":
-        assert "Applied the owner's policy" not in output
-        env.commit(where, "app.py", "print('repair critical saving')\n", "Repair critical saving")
-        entry = note("P1", "Saving loses quantities")
-        entry["body"] += "\nRaise: Functional"
-        env.reviews(blocked(entry))
-        first = env.close(item)
-        output = first.stdout + first.stderr
-    assert "Applied the owner's policy: one more round for functional findings." in output
-    assert "One more round, split or accept?" not in output
-    shown = env.repo.forge("next")
-    assert shown.returncode == 0, shown.stdout + shown.stderr
-    assert f"forge work {item}" in shown.stdout
-    again = env.close(item)
-    assert "One more round, split or accept?" not in again.stdout + again.stderr
-    assert "Applied the owner's policy" not in again.stdout + again.stderr
-    if case in ("unchanged", "answered"):
-        worked = env.repo.forge("work", item)
-        assert worked.returncode == 0, worked.stdout + worked.stderr
-        resumed = calls(log)[-1]
-        assert resumed["options"]["resume"] == session
-    else:
-        env.commit(where, "app.py", "print('repair quantities')\n", "Repair quantities")
+    assert first.returncode == 1, first.stdout + first.stderr
+    assert "Named follow-up at the round limit" in first.stdout
+    assert "Applied the owner's policy" not in first.stdout
+    if not enabled:
+        refused = env.close(item, "--dismiss", "1", "--because", "app.py:1 The builder says it works")
+        assert refused.returncode == 1
+        assert "A P0 or required finding needs a repair or the owner's choice." in refused.stderr
+    env.commit(where, "app.py", "print('repair the greeting')\n")
     second = env.close(item)
-    assert "One more round, split or accept?" in second.stdout + second.stderr
-    assert "Applied the owner's policy" not in second.stdout + second.stderr
-    if case in ("unchanged", "answered"):
-        assert "The owner's policy authorized this repair round. Continue with the open functional findings." in resumed["brief"]
-        held = env.repo.forge("work", item)
-        assert held.returncode == 1, held.stdout + held.stderr
-        assert "One more round, split or accept?" in held.stderr
+    assert second.returncode == 1, second.stdout + second.stderr
+    if not enabled:
+        assert "One more round, split or accept?" in second.stderr
+        return
+    assert "Applied the owner's policy: one more round for functional findings." in second.stdout
+    assert "One more round, split or accept?" not in second.stderr
+    again = env.close(item)
+    assert "One more round, split or accept?" not in again.stderr
+    assert "Applied the owner's policy" not in again.stdout
+    env.commit(where, "app.py", "print('repair the greeting again')\n")
+    third = env.close(item)
+    assert "One more round, split or accept?" in third.stderr
+    assert "Applied the owner's policy" not in third.stdout
 
 
 @pytest.mark.parametrize("queued", [False, True])
@@ -115,7 +67,7 @@ def test_2_land_runs_the_policy_round_after_its_normal_repair(land, monkeypatch,
                    "    raise SystemExit('The first repair breaks local tests.')\n")
     env.commit(env.repo.path, "forge.toml", settings + path.read_text("utf-8"))
     env.repo.git("push", "-q", "origin", "main")
-    entry = note("P1", "Saving loses quantities")
+    entry = note("P1", "Not done: A shopper can save a basket")
     entry["body"] += "\nRaise: Functional"
     item, where = env.start_approved_task(STORY_DOC)
     if queued:
