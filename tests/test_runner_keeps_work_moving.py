@@ -22,30 +22,34 @@ STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("approval_days", [3, 8])
-def test_1_runner_takes_recent_work(approval_days, land, tmp_path, monkeypatch, claude_payload, fake_clock):
+@pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
+def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)
     _agent(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     now = datetime.now(timezone.utc)
-    folder = _setup_two_part_story(land, key=STORY)
-    monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
-    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
-    if approval_days == 8:
-        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=1)).isoformat())
-        assert land.repo.forge("task", "start", f"{STORY}/ONE").returncode == 0
-        assert land.repo.forge("land", f"{STORY}/ONE").returncode == 0
-
-    monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=3)).isoformat())
-    assert land.repo.forge("fix", "start", "Recent fix", "--done", "Build recent fix",
-                           "--slug", "recent-fix").returncode == 0
+    # Give each case its own remote because the GitHub stub shares a PR number.
+    if case == "recent_fix":
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=3)).isoformat())
+        assert land.repo.forge("fix", "start", "Recent fix", "--done", "Build recent fix",
+                               "--slug", "recent-fix").returncode == 0
+        merged = "merged-fix-recent-fix"
+    else:
+        folder = _setup_two_part_story(land, key=STORY)
+        approval_days = 8 if case == "older_active_story" else 3
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
+        _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+        if case == "older_active_story":
+            monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=1)).isoformat())
+            assert land.repo.forge("task", "start", f"{STORY}/ONE").returncode == 0
+            assert land.repo.forge("land", f"{STORY}/ONE").returncode == 0
+        merged = f"merged-task-{STORY}-TWO"
     monkeypatch.delenv("FORGE_NOW")
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert land.repo.forge("lanes").returncode == 0
 
     _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
-    assert (land.repo.bin / f"merged-task-{STORY}-TWO").exists(), _runner_log(land)
-    assert (land.repo.bin / "merged-fix-recent-fix").exists(), _runner_log(land)
+    assert (land.repo.bin / merged).exists(), _runner_log(land)
 
 
 def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):

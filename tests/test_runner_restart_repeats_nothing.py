@@ -166,6 +166,7 @@ def test_5_runner_restart_repeats_nothing(case, land, tmp_path, monkeypatch, req
         return
 
     if case == "sigkill_restart_at_build_and_merge_boundaries":
+        monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
         # Pause right inside close's pr create (after build finishes, before merge) so SIGKILL hits
         # between build and close, and again right after pr merge writes merged-fix-* (before cleanup).
         close_entered = tmp_path / "close-entered"
@@ -198,22 +199,20 @@ def test_5_runner_restart_repeats_nothing(case, land, tmp_path, monkeypatch, req
 
         # 1. Kill runner with SIGKILL after build finishes and before close completes.
         _wait_for(lambda: close_entered.exists(), timeout=60.0)
-        _kill_runner(tmp_path)
+        old_pid = _kill_runner(tmp_path)
 
-        # Revive runner while the surviving land process still holds the lock; it leaves once-fix alone.
+        # The replacement runner stays on while the surviving land process owns the fix.
+        once_lock = land.repo.path / ".git" / "forge" / "land-once-fix.lock"
         woke1 = land.repo.forge("next")
         assert woke1.returncode == 0, woke1.stderr
-        _wait_for(lambda: _all_runners_done(tmp_path), timeout=45.0)
+        _wait_for(lambda: _runner_pid(tmp_path) not in (None, old_pid)
+                  and not _lock_is_free(_runner_lock(tmp_path)), timeout=45.0)
+        assert not _lock_is_free(once_lock)
 
-        # Release close and merge so the surviving land run finishes on its own and frees its lock.
-        once_lock = land.repo.path / ".git" / "forge" / "land-once-fix.lock"
+        # Release the surviving run. The replacement runner can go idle without another wake.
         merge_release.write_text("go", encoding="utf-8")
         close_release.write_text("go", encoding="utf-8")
         _wait_for(lambda: (land.repo.bin / "merged-fix-once-fix").exists() and _lock_is_free(once_lock), timeout=60.0)
-
-        # Revive runner after merge; it cleans up the folder and repeats neither build nor merge.
-        woke2 = land.repo.forge("next")
-        assert woke2.returncode == 0, woke2.stderr
         _wait_for(lambda: not (tmp_path / "repo-fix-once-fix").exists() and _all_runners_done(tmp_path), timeout=60.0)
 
         assert len(calls(land.repo.bin / "claude-sdk-calls.jsonl")) == 1
