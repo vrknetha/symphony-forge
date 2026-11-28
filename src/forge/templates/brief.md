@@ -106,6 +106,9 @@ You can continue, close and merge published work on another machine with `forge 
 Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
 When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
 If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
+In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
+Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
+before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
 Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
 `forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
 
@@ -199,7 +202,7 @@ $delegation
   only for a one-way step, a security question, a new moving part, or Done-when items that
   contradict each other; then say plainly what is wrong and what you need.
 - You may change a file outside your Scope that the change needs, such as a caller, a type or an
-  existing test it breaks, unless another open task's Scope owns it; name each such file and why
+  existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - When finishing needs a choice this item does not settle, end your final message with a
   paragraph starting `Question:` on its own line. Ask plainly and wait for the coordinator's answer.
