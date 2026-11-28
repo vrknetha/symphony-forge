@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +15,7 @@ from typing import Any
 from forge import __version__, board, close, codex, doctor, land, machine, nextstep, repo, stops, story, task
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
+_PREVIOUS_PIN = "FORGE_RUNNER_PREVIOUS_PIN"
 _POLL_INITIAL = 60.0
 _POLL_CAP = 1800.0
 _POLL_MAX_AGE = 86400.0
@@ -26,6 +28,18 @@ _TRANSIENT_HTTP = re.compile(
 
 def _state_dir() -> Path:
     return machine._repos_file().parent
+
+
+def install_lock() -> Path:
+    folder = _state_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "install.lock"
+
+
+def active() -> dict[str, Any]:
+    """The live runner's identity and pause status, if it has started."""
+    info = _read_json(_state_dir() / "runner.json")
+    return info if info.get("pid") and codex._alive(info) is not False else {}
 
 
 def _allowed_repo(top: Path) -> bool:
@@ -153,8 +167,7 @@ def wake(cwd: Path) -> None:
     _installed_at()
     machine.remember(top)
     state_dir = _state_dir()
-    info = _read_json(state_dir / "runner.json")
-    if info.get("pid") and codex._alive(info) is not False:
+    if active():
         try:
             state_dir.mkdir(parents=True, exist_ok=True)
             (state_dir / "runner.wake").touch()
@@ -168,11 +181,28 @@ def wake(cwd: Path) -> None:
         {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
         if os.name == "nt" else {"start_new_session": True})
     try:
-        subprocess.Popen([sys.executable, "-c", code], cwd=top, env=_runner_env(),
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, **kwargs)
+        with install_lock().open("ab") as gate:
+            if codex._try_lock(gate):
+                try:
+                    subprocess.Popen([sys.executable, "-c", code], cwd=top, env=_runner_env(),
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, **kwargs)
+                finally:
+                    codex._unlock(gate)
     except OSError:
         pass
+
+
+def resume_after_install(top: Path) -> None:
+    """Wake through the Forge on PATH, which may have replaced this process's release."""
+    if any(os.environ.get(name) for name in _SKIP_ENV) or active() or not (forge := shutil.which("forge")):
+        return
+    try:
+        # A read-only command wakes the runner even while the default branch still pins this release.
+        subprocess.run([forge, "lanes"], cwd=top, env=_runner_env({_PREVIOUS_PIN: __version__}),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        wake(top)
 
 
 def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
@@ -297,9 +327,10 @@ def main() -> int:
         os.environ["FORGE_RUNNER"] = "1"
         info_path = state_dir / "runner.json"
         wake_path = state_dir / "runner.wake"
-        _write_json(info_path, codex.identity(os.getpid()) or {"pid": os.getpid()})
+        info = codex.identity(os.getpid()) or {"pid": os.getpid()}
+        _write_json(info_path, info)
         try:
-            return _loop(wake_path)
+            return _loop(wake_path, info_path, info)
         finally:
             try:
                 info_path.unlink(missing_ok=True)
@@ -308,7 +339,7 @@ def main() -> int:
             codex._unlock(lock)
 
 
-def _loop(wake_path: Path) -> int:
+def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     from forge import planrun
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
@@ -324,6 +355,9 @@ def _loop(wake_path: Path) -> int:
     merged_by_repo: dict[Path, list[str]] = {}
     cutoff = _installed_at()
     last_wake = _wake_mtime(wake_path)
+    pause_path = install_lock()
+    previous_pin = os.environ.pop(_PREVIOUS_PIN, None)
+    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
 
     def clear_item_retry(key: tuple[Path, str]) -> None:
         retries.pop(key, None)
@@ -436,6 +470,25 @@ def _loop(wake_path: Path) -> int:
                     stops.ended(top, item, proc.returncode, lines)
                     quiet.add(key)
 
+        with pause_path.open("ab") as gate:
+            if not codex._try_lock(gate):
+                active = [f"{top.name}: {item}" for top, item in running]
+                if runner_info.get("paused") != active:
+                    runner_info["paused"] = active
+                    _write_json(info_path, runner_info)
+            else:
+                try:
+                    if "paused" in runner_info:
+                        # Clear the acknowledgement before another installer can claim the gate.
+                        del runner_info["paused"]
+                        _write_json(info_path, runner_info)
+                        pass_needed.update(remembered)
+                finally:
+                    codex._unlock(gate)
+        if "paused" in runner_info:
+            time.sleep(tick)
+            continue
+
         # 2. Poll pull requests waiting for a human merge.
         for key in list(polling):
             top, item = key
@@ -470,7 +523,8 @@ def _loop(wake_path: Path) -> int:
                     continue
                 pass_needed.discard(top)
                 try:
-                    if repo._pin((top / "forge.toml").read_text(encoding="utf-8")) != __version__:
+                    if repo._pin((top / "forge.toml").read_text(encoding="utf-8")) not in (
+                            __version__, previous_pin):
                         continue
                 except OSError:
                     continue
@@ -587,4 +641,4 @@ def _loop(wake_path: Path) -> int:
             for top in sorted(worked_repos):
                 stops.summary(top, merged_by_repo.get(top, []))
             return 0
-        time.sleep(float(os.environ.get("FORGE_RUNNER_TICK", "2")))
+        time.sleep(tick)
