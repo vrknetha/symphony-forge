@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/conftest.py\tTest cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded 0.3 seconds on CI and passed locally.",
       "kind": "edge",
       "path": "tests/test_pane_speed.py",
