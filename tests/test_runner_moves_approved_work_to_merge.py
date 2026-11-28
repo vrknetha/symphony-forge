@@ -117,7 +117,7 @@ if args[:2] == ["pr", "list"] and "--head" in args:
     log_path = pathlib.Path({runner_log!r})
     item = branch.removeprefix("fix/").removeprefix("task/")
     if (clock_path.exists() and log_path.exists()
-            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8")):
+            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
         with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
             log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
 

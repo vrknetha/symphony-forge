@@ -237,9 +237,10 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
-It takes work with recorded activity in the last seven days. An approval or a step on any part
-counts as activity for the story. While work remains, it checks about every 30 seconds for parts
-that can start, polls pull requests waiting for a human merge, and removes finished folders.
+It takes work with recorded activity in the last seven days. Approving or restoring a story, or
+taking a step on any of its parts, counts as activity. While work remains, the runner checks
+about every 30 seconds for parts that can start. It polls pull requests waiting for a human
+merge and removes finished folders.
 It ends when the remaining items need an owner answer or there is no work left. A Forge command
 wakes it again. If Forge's source files change, the runner starts a fresh copy between runs.
 Check progress with `forge board` and
