@@ -97,7 +97,7 @@ def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
         for host in (".codex", ".claude"):
             skill = (top / host / "skills/forge/SKILL.md").read_text("utf-8")
             assert "Settled findings stay settled" in skill
-            assert "a repeat of it blocks again" in skill
+            assert "they cannot block or start another round" in " ".join(skill.split())
 
     if adopted:
         shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client",
