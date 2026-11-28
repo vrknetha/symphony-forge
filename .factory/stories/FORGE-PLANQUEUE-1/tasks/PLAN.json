@@ -1,0 +1,10 @@
+{
+  "branch": "task/FORGE-PLANQUEUE-1-PLAN",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-28T12:52:53.565761+00:00",
+      "step": "start"
+    }
+  ]
+}
