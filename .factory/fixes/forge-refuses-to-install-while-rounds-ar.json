@@ -94,7 +94,7 @@
     "id": "e38ce45f-e2ab-48f2-a263-0b05ac0f2f3f",
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -109,13 +109,18 @@
     {
       "at": "2026-11-28T19:04:52.510473+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-28T19:05:16.599301+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3dc5c2a4c297a52baf619dde5df5a0f9f57dd699",
+    "close": "a4acdd66-a4ce-4d20-b5b3-395634e0b5dd",
+    "head": "e48f00378c4de6a271bb2eee6017c8917b538612",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Forge refuses to install while rounds are active, but the background runner can keep replacing finished rounds, so the owner has to stop work by hand. New and existing client repos get the repair with the release that includes it. The first upgrade from v1.2.50 still needs the manual workaround.",
   "worker": "codex"
