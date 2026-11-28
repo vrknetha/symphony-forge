@@ -388,7 +388,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
                        for state, _ in fixes if state.get("branch"))
     report = (build + _due(top, history) + pinned + [line for alert in alerts.values() for line in alert]
             + _hotspots(top, trees) + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
-            + lines + [f"Builds running: {running} of {agents['size']}"])
+            + lines + intake.held_block(top, history) + [f"Builds running: {running} of {agents['size']}"])
     ready = [(index, report[index - 1].split(" is ready to merge", 1)[0].removeprefix("The fix "), line)
              for index, line in enumerate(report) if line.startswith(("Next: forge merge ", "Next: merge "))
              and index and " is ready to merge" in report[index - 1]]
