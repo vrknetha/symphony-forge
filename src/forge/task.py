@@ -15,6 +15,10 @@ from forge import repo
 from forge.repo import git, refuse, run
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
+COORDINATOR_GUIDES = frozenset({
+    "src/forge/templates/skill.md", "docs/guide.md",
+    ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
+})
 
 REFUSALS = {
     "bad_task": ("{item!r} is not a task; a task is named KEY/TASK.", "forge next"),
@@ -716,6 +720,8 @@ def _overlap(a: str, b: str) -> bool:
     """Two Scope entries (files, folders or globs) that may touch the same file: their literal
     prefixes, up to the first wildcard, are disjoint only when neither contains the other."""
     # ponytail: prefix rule, may refuse some disjoint globs; widen only with a real need
+    if a == b and a in COORDINATOR_GUIDES:
+        return False
     if any(segment in {"tests", "test", "__tests__", "spec"}
            for entry in (a, b) for segment in entry.split("/")):
         return False
