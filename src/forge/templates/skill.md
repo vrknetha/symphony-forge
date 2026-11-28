@@ -215,11 +215,12 @@ the next merge.
 | "Bring our live app into Forge" | Adopt a live app, below |
 | "Change the test command" | Ask, then start a settings fix with `--done` naming `forge.toml` (never its `merge` setting) |
 | "Use fewer cold-read or task-review rounds" | Ask the owner which limit to change; then start a settings fix with `--done` naming `forge.toml` to set `cold_read_rounds` or `task_review_rounds` to `1` |
-| "Run everything in Claude" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "claude"`, `workers = "claude"`, and run `forge sync` |
-| "Run everything in Codex" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "codex"`, `workers = "codex"`, and run `forge sync` |
-| "Build with Antigravity" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `workers = "antigravity"`. Install Antigravity CLI 1.5.12 or newer and run `agy` to sign in. |
-| "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
-| "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout (not a worktree): only `tools`, `workers` and `[models.<kind>]` tables. Git ignores it, so no fix; every worktree of that clone uses it. `forge next` and `forge doctor` name what it sets |
+| "Run everything in Claude" | Set `tools = "claude"` and `workers = "claude"` in `forge.local.toml` |
+| "Run everything in Codex" | Set `tools = "codex"` and `workers = "codex"` in `forge.local.toml` |
+| "Build with Antigravity" | Set `tools = "both"` and `workers = "antigravity"` in `forge.local.toml`. Install Antigravity CLI 1.5.12 or newer and run `agy` to sign in. |
+| "Use both" | Set `tools = "both"` in `forge.local.toml`. Set `workers` there to choose who builds. |
+| "Change the builder model or effort" | Edit the matching `[models.<kind>.<tool>]` table in `forge.local.toml`. See **Tools** below. |
+| "Switch the builder for this stalled item" | When Forge stops for the owner's choice, record it with `forge close <item> --resolve switch --reason "<owner's reason>"`, then run `forge work <item>` |
 | "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus lint). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of 'Adopt a live app'); the nightly full run covers the rest |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
@@ -429,7 +430,8 @@ Write text that people read with the simplified-technical-english skill: a story
 for you, Why and Done when, a fix's why and Done when, pull request summaries, questions to the
 human, and board and `forge next` lines. Briefs, guides and code stay as they are.
 
-The human never edits `forge.toml`; you keep it. When a setting must change, ask first with
+Keep shared repository defaults and the Codex Fast tier policy (`codex_fast`) in `forge.toml`.
+For a shared settings change, ask first with
 options, then start a settings fix whose `--done` names `forge.toml`:
 `forge fix start "<why>" --done "<done when naming forge.toml>"`. The background runner builds,
 checks and merges it, and its worker edits only the named settings in `forge.toml`.
@@ -444,14 +446,12 @@ New and earlier-adopted repos get this check on upgrade. Workers edit `forge.tom
 fix's Done-when names `forge.toml` (never on a story part).
 New and existing repos can choose Antigravity for builds and fixes after installing this release.
 Use `[models.build.antigravity]`, `[models.fix.antigravity]` or `[models.lite.antigravity]`
-(in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Forge uses the account's default model when the entry is absent.
+in `forge.local.toml` to name a model and effort for this clone. Forge uses the account's default model when the entry is absent.
 Gemini 4 Neon uses `gemini-4-neon` and needs a plan above Free and Plus. Repair rounds resume
 on the same machine and raise effort after a failed check or blocking finding. Forge installs
 its command guard and skills path in a separate profile for each worktree. Sign in with Google,
 a Gemini API key or Vertex AI.
 
-A developer's own `tools`, `workers` and `[models.<kind>]` choices go in the git-ignored
-`forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
@@ -494,11 +494,36 @@ next, and status, numbers and uncertainty kept exact.
 ## Tools
 
 **Who does what.** The coordinator is the app the developer opens: Claude Code or Codex.
-`tools` in `forge.toml` says which tools run Forge's work: `"claude"`, `"codex"`, or
-`"both"` (the default when absent). One tool puts every item on it, including design work
-with its own design model; `workers` is ignored. With both, `workers` keeps its usual meaning.
+For routine builder or model changes, edit `forge.local.toml` directly beside `forge.toml` in the
+main checkout. Git ignores the file, and every worktree of that clone uses it. It accepts only
+`tools`, `workers` and `[models]` tables. The next work round reads the change. It needs no
+settings fix or `forge sync`. `forge next` and `forge doctor` show where the settings come from.
+
+`tools` says which tools run Forge's work: `"claude"`, `"codex"`, or
+`"both"` (the default when absent). A single tool also builds each item, including design work
+with its own design model, unless `workers = "antigravity"` selects Antigravity for builds.
+With both, `workers` chooses the builder.
 Forge's planning, approval, build, review, CI and merge process stays the same.
 Doctor's SDK, project trust and UI skill checks follow the selected tool too.
+
+For example, add the following to `forge.local.toml` to use Codex for builds and fixes with Sol
+at low effort. Put `tools` and `workers` before the first table in the file.
+
+```toml
+tools = "both"
+workers = "codex"
+
+[models.build.codex]
+model = "gpt-6.2-sol"
+effort = "low"
+
+[models.fix.codex]
+model = "gpt-6.2-sol"
+effort = "low"
+```
+
+Each local `[models.<kind>]` replaces the shared entries for that kind. Include any other tool
+entries for the same kind that you want to keep.
 
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
 Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native. Plan reads stay native on their coordinator.
@@ -2105,7 +2130,7 @@ To ask Codex, Claude or Gemini (for example a stronger model or a second opinion
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 It runs one read-only turn in an agent place and prints the answer.
 
-Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
+Each kind in the `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
 names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
 and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
@@ -2146,7 +2171,7 @@ Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry, or Autoreview's defaults when unset.
 
-Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
+Existing model entries stay unchanged on upgrade. To opt in for the whole repository, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
 Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` and
@@ -2161,13 +2186,14 @@ Claude entry. Then run `forge sync` to refresh subagent roles. Existing review e
 unchanged and still set the review model and effort.
 
 Routing settings (`tools`, `workers` and `models`) come from the default branch's `forge.toml`, plus the clone's `forge.local.toml`, unless a branch changed that key itself; after a settings fix whose `--done` names `forge.toml` changes them on the default branch, run `forge sync`.
-With `tools = "both"`, `forge.toml`'s `workers` says who builds each task and fix.
+With `tools = "both"`, `workers` says who builds each task and fix.
 `forge work` prints the worker,
 model and effort it starts with, and why; `forge next` names the worker beside each ready task:
 
 - `codex`: everything on Codex; user-facing work uses `[models.design.codex]`.
 - `claude`: everything on Claude; user-facing work uses `[models.design.claude]`.
 - `split`: user-facing story tasks on Claude, everything else on Codex.
+- `antigravity`: everything on Antigravity; user-facing work uses `[models.design.antigravity]`.
 
 Split routing also applies in Forge's source repo: a task row's `User-facing: yes` selects
 Claude and its design entry. `forge init` writes `workers = "claude"`; existing repos keep their setting.
@@ -2893,8 +2919,9 @@ stops the item. It prints a
 ready-to-ask question: what the item delivers, what is stuck, what the worker tried, and the
 choices. Ask the owner exactly that question. Record the choice with
 `forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
-`forge work <item>`. Switch runs this item's next rounds on the other tool, as `forge next` shows;
-every choice buys one more round before Forge asks again.
+`forge work <item>`. Switch changes only this item. It moves a Claude item to Codex and a Codex
+or Antigravity item to Claude. `forge next` shows the new worker. Every choice buys one more
+round before Forge asks again.
 
 A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still open, or when P0 notes are open
 in two rounds in a row. This applies to stories, specs and decisions alike.
