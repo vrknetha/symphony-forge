@@ -24,13 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "035aa8ee2d2558b67607956501ffb0fc3ed153f3e620d145cfaf16a9aaa0a462",
-    "changed": "ceb90b633e2be449adb418a5e7b49c80bd617d2a5b47046f3040f0249203a5e0",
-    "commit": "ed60597d2c38bd3cfb9c3ac0edcca2e45049b842",
-    "dismissals": [],
+    "branch_diff": "febc6b9a43cf8a3a19cebe0f7cbff1d7d77eaafe1c7ec61f8a58c0b7ec7d43d2",
+    "changed": "893d10356639c645ea6f633375d755638e7233cff0a83ead64ed6349c0f0cf74",
+    "commit": "1a8b003582f1ec047a73b3f69b2e94cb56ac3d69",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "findings": [
       {
-        "body": "Gain 2, Work 1, Harm 1\nThe `size_question` and `review_limit` cases of `test_4` end with `assert _notices(notice_log)` and no Windows branch, so they would fail on a Windows run with the code correct.\n\nEvidence:\n- `src/forge/stops.py:168` returns before sending anything when `os.name == \"nt\"`.\n- `_install_notifier` in `tests/test_runner_stops_one_item_and_tells_the_owner.py:39` installs no notifier stub on Windows, so the notice log stays empty there.\n- The same file's `_owner_notices` helper and `test_3` both handle Windows by expecting an empty list; this one line does not.\n- The test is marked `@pytest.mark.platform` (OS-sensitive), and the plan says \"Windows still sends no pop-up\".\n\nThe pull-request checks in `.github/workflows/forge.yml` run only on `ubuntu-24.04`, so the close run is not affected. The Done-when items do not name Windows, so this is advice and does not hold the merge.\n\nFix: guard the line as the other helpers do \u2014 expect `[]` on Windows, a non-empty list elsewhere.",
+        "body": "Gain 2, Work 1, Harm 1\nNot fixed in this round, and already settled as lived with. The repair diff does not touch `tests/test_runner_answers_builder_questions.py`, so the `size_question` and `review_limit` cases of `test_4` still end with `assert _notices(notice_log)` and no Windows branch. They would fail on a Windows run with the code correct, because `stops._notify` sends nothing on Windows and the notifier stub is not installed there.\n\nThe pull-request checks run only on Ubuntu, and no Done-when item names Windows, so this is advice and does not hold the merge.\n\nFix: expect `[]` on Windows and a non-empty list elsewhere, as the sibling helpers do.",
         "file": "tests/test_runner_answers_builder_questions.py",
         "gain": 2,
         "harm": 1,
@@ -40,11 +46,11 @@
         "work": 1
       }
     ],
-    "id": "d8e09db6-15d4-4674-8859-29c28818caef",
+    "id": "ad75d962-009d-4a66-bbad-0580d8e0fc91",
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-28T22:52:44.425033+00:00",
@@ -63,6 +69,10 @@
       "at": "2026-11-28T23:26:50.551771+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-28T23:33:00.867075+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
