@@ -287,12 +287,12 @@ def _log_append(top: Path, text: str) -> None:
         pass
 
 
-def _spawn(top: Path, item: str, *, plan: bool = False) -> tuple[subprocess.Popen[bytes], Path]:
+def _spawn(top: Path, item: str, *, mode: str = "land") -> tuple[subprocess.Popen[bytes], Path]:
     """Redirect the child's output to a file so it survives the runner."""
     env = _runner_env({"FORGE_RUNNER": "1"})
-    prefix = "plan" if plan else "land"
-    out_path = repo.forge_dir(top) / f"{prefix}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
-    command = _child_cmd([item], "planrun") if plan else _child_cmd(["land", item])
+    out_path = repo.forge_dir(top) / f"{mode}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
+    module = {"plan": "planrun", "answer": "stops"}.get(mode)
+    command = _child_cmd([item], module) if module else _child_cmd(["land", item])
     with out_path.open("wb") as out:
         proc = subprocess.Popen(
             command, cwd=top, env=env,
@@ -360,6 +360,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     from forge import planrun
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
+    answering: dict[tuple[Path, str], tuple[int, list[str]]] = {}
     quiet: set[tuple[Path, str]] = set()
     retries: dict[tuple[Path, str], float] = {}
     attempts: dict[tuple[Path, str], int] = {}
@@ -447,6 +448,11 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             top, item = key
             pass_needed.add(top)
             lines = _collect_output(top, item, out_path)
+            if previous_stop := answering.pop(key, None):
+                if proc.returncode:
+                    stops.ended(top, item, *previous_stop)
+                    quiet.add(key)
+                continue
             if branch.startswith("story/"):
                 code = proc.returncode
                 if code in (0, 3) or f"The plan for {item} needs you." in lines:
@@ -492,8 +498,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     schedule_item_retry(key, proc.returncode, lines, now)
                 else:
                     clear_item_retry(key)
-                    stops.ended(top, item, proc.returncode, lines)
-                    quiet.add(key)
+                    step = f'Next: forge work {item} --note "<answer>"'
+                    last_step = next((line for line in reversed(lines) if line.startswith("Next: ")), "")
+                    if last_step == step and (child := stops.try_answer(top, item)):
+                        running[key] = (*child, branch)
+                        answering[key] = (proc.returncode, lines)
+                    else:
+                        stops.ended(top, item, proc.returncode, lines)
+                        quiet.add(key)
 
         with pause_path.open("ab") as gate:
             if not codex._try_lock(gate):
@@ -682,7 +694,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if not _lock_free(top, item, "plan"):
                         pass_needed.add(top)
                         continue
-                    proc, out_path = _spawn(top, item, plan=True)
+                    proc, out_path = _spawn(top, item, mode="plan")
                     running[key] = (proc, out_path, f"story/{item}")
 
         if merge_happened:
