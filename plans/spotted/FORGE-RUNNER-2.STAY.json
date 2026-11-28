@@ -43,6 +43,17 @@
       "item": "FORGE-RUNNER-2/STAY",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_run_recovery.py\tTwo recovery tests hold a run while waiting for upgrade to return, but upgrade waits for the run to finish.",
+      "kind": "bug",
+      "path": "tests/test_upgrade_run_recovery.py",
+      "line": 46,
+      "text": "Two recovery tests hold a run while waiting for upgrade to return, but upgrade waits for the run to finish.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
