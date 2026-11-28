@@ -1874,6 +1874,9 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   for the other through After, directly or through another task; the refusal names both tasks.
   Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps.
   Parts can share these test paths without an After link. Explicit After links still apply.
+  Parts can also list the same exact coordinator guide path without a Scope overlap or a
+  `Shared file:` note: `src/forge/templates/skill.md`, `docs/guide.md`,
+  `.claude/skills/forge/SKILL.md`, or `.codex/skills/forge/SKILL.md`.
   A refusal caused by a Scope overlap names the shared path, or the glob when its literal prefix is empty.
   Put a shared production file with its names and stubs in the first task that needs it. Tasks that need it
   wait for that task through After, then own only their files. Each row names the Done-when items
