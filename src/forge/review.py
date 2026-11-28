@@ -24,7 +24,11 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, repo, roles, score, spotted
+from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, roles, score, spotted
+from forge.review_history import (
+    _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
+    _previous as _previous, _rulings as _rulings, _settled as _settled,
+)
 from forge.task import branch_item, sections
 
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
@@ -125,7 +129,8 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                if path and (not path.startswith(BOOKKEEPING) or path in named)}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
-    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")}
+    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
+                and not f.get("plan_pending")}
     # Close writes the spotted list after the review, so it never makes that review stale.
     changed = {path for path in changed if path != spotted.PATH
                and not path.startswith("plans/spotted/")}
@@ -155,8 +160,10 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
         entry = next((value for value in items if value.get("key") == key), {})
         parts = [text, json.dumps(entry, sort_keys=True)]
         if branch_diff:
-            # Close's reuse key covers the same live story document as the review prompt.
+            # Close's reuse key covers the same live plan as the review prompt.
             parts.append(task(top, item)[0])
+        parts.extend(note.render() for note in read_notes.owed(top, item, None if branch_diff else commit)
+                     if not note.owner)
     else:
         parts = [str(state.get("why", "")), str(state.get("done_when", ""))]
     parts.append(commit_paragraph(top, ancestor, "Functional check:", commit))
@@ -300,6 +307,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                               f"{title} ({file}): {reason}" for (file, title), reason in settled.items()),
               "rulings": _rulings(top, base, history),
               "accepted": _accepted(top, item, history),
+              "owed": _bullets(note.render() for note in read_notes.owed(top, item) if not prototype and not note.owner),
               "test_run": tested,
               "before_coding": before_coding(top, base) or "missing",
               "proof_list": proof.proof_list(top, base) or "missing",
@@ -309,7 +317,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                   "When its test run finishes, close refuses a Done-when line with no test, a named "
                   "test that is not on the branch, and a named pytest test that did not run, failed "
                   "or was skipped; that run may still be going while you read. For Vitest and "
-                  "Playwright names close checks only that the test is on the branch, so judge "
+                  "Playwright names under ordinary Done-when items, close checks only that the test is on the branch, so judge "
                   "from the pull request's checks whether they ran and passed."
                   if repo.test_place(cfg) == "local" or "tests" in cfg["checks"] else
                   "Close checks only that each Done-when line names a test on the branch. Forge "
@@ -407,6 +415,11 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
     command = repo.grouped(top, command)
     branch = pull_request_branch(top) or "HEAD"
     item = (branch_item(branch, top) or (branch, {}))[0]
+    note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
+    js_note_proof = closing and proof.js_note_tests(top, item, note_head)
+    # Group 1 runs the complete selected JavaScript tests when a plan check names one.
+    sharded = bool(js_note_proof and int(os.environ.get("FORGE_GROUPS", "1")) > 1
+                   and os.environ.get("FORGE_GROUP", "1") != "1")
     proof_base = base
     if closing:
         _, recorded_base = proof._proof(top, item, "HEAD")
@@ -422,20 +435,20 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
     results.unlink(missing_ok=True)
     try:
         if closing and repo.test_place(repo.config(top)) == "local":
-            passed, lines = proof.check(top, item, proof_base, "", ran=False)
+            passed, lines = proof.check(top, item, proof_base, "", ran=False, head=note_head, include_notes=False)
             if not passed:
                 return 1, "\n".join(lines)
             if lines:
                 print("\n".join(lines), flush=True)
         if not command:
-            valid, lines = proof.check(top, item, proof_base, "") if closing else (True, [])
+            valid, lines = proof.check(top, item, proof_base, "", head=note_head) if closing else (True, [])
             return int(not valid), "\n".join([
                 "Sample-data mode skips tests and CI." if repo.sample_data(top)
                 else "forge.toml names no test command, so close ran none.", *lines])
         # Worker tests always run; close skips documentation before it enters the test lane.
         if not always and docs_only(top, base):
             said = DOCS_ONLY.format(command=command)
-            valid, lines = (proof.check(top, item, proof_base, "")
+            valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
                             if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
             return int(not valid), "\n".join([said, *lines])
         from forge import records  # imports review indirectly
@@ -450,10 +463,12 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 "then close again."])
         passed = None if always else passed_record(top, command, base=proof_base)
         skipped = SKIPPED.format(command=command)
-        if passed and passed.exists():
+        if (passed and passed.exists()
+                and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
             results.write_text(passed.read_text("utf-8"), "utf-8")
             if closing:
-                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"))
+                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                           head=note_head, sharded=sharded)
                 if valid:
                     valid, lines = proof.replay(top, item, proof_base)
                 if not valid:
@@ -463,10 +478,12 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         entry = machine.join("test", top, item, None, None)
         preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
         try:
-            if passed and passed.exists():  # the close this one waited for passed the same files
+            if (passed and passed.exists()  # the close this one waited for passed the same files
+                    and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
                 results.write_text(passed.read_text("utf-8"), "utf-8")
                 if closing:
-                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"))
+                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                               head=note_head, sharded=sharded)
                     if valid:
                         machine.leave(entry)  # the old-code run asks for a place of its own
                         valid, lines = proof.replay(top, item, proof_base)
@@ -490,6 +507,8 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                        PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
                                                              "_forge_test_results"])))
             env.pop("FORGE_WORKER_TESTS", None)
+            if js_note_proof:
+                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
             with repo.record_run(top, item, "test") as ran:
@@ -542,7 +561,8 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 done = subprocess.CompletedProcess(command, done.returncode, "".join(history))
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
-                                              results.read_text("utf-8") if results.is_file() else "")
+                                              results.read_text("utf-8") if results.is_file() else "",
+                                              head=note_head, sharded=sharded)
                     done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
                                                        done.stdout + "\n" + "\n".join(lines))
                 outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
@@ -616,146 +636,6 @@ def passed_record(top: Path, command: str, *, base: str | None = None) -> Path |
     return machine._repos_file().parent / "passed-tests" / key
 
 
-def _previous(result: dict[str, Any]) -> str:
-    findings = result.get("findings", [])
-    dismissals = {d["finding"]: d["because"] for d in result.get("dismissals", [])
-                  if not d.get("accepted")}
-    return "\n".join(
-        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
-        f"{finding['body']}" + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
-        for n, finding in enumerate(findings, 1)) or "- none"
-
-
-def _accepted(top: Path, item: str, history: list[dict[str, Any]]) -> str:
-    """A task's kept or deferred plan read notes, then this item's below-bar and accepted findings."""
-    from forge import story  # story imports review indirectly
-
-    found = []
-    if "/" in item:
-        key = item.partition("/")[0]
-        notes = story.show(top, f"story/{key}", f"plans/{key}.read.md") or story._text(top / "plans" / f"{key}.read.md")  # pyright: ignore[reportPrivateUsage]
-        for number, block in story._findings(story._record(notes)[1]).items():  # pyright: ignore[reportPrivateUsage]
-            kept = story.DISPOSITION.search(block)
-            if kept and kept[1].lower() in ("keep", "defer"):
-                found.append(f"Plan read note {number}: {' '.join(block.split(None, 1)[1].split())}")
-    for (file, title), reason in _settled(history).items():
-        scores = next((f"; {line[0].strip()}" for result in history for f in result.get("findings", [])
-                       if (f["file"], f["title"]) == (file, title) and (line := score.LINE.search(f["body"]))), "")
-        found.append(f"{title} ({file}): {reason}{scores}")
-    return _bullets(found)
-
-
-def _rulings(top: Path, base: str, history: list[dict[str, Any]]) -> str:
-    """Every `Ruling:` line in the branch's commit messages, then evidence-based dismissals with
-    their reasons, oldest first. Git holds both; Forge copies them, never stores them."""
-    commits = list(reversed(repo.commit_log(top, base)))
-    found = [line.strip() for _, message, _ in commits
-             for line in message.splitlines() if line.startswith(("Ruling:", "Declined:"))]
-    found += [part.strip() for _, message, _ in commits
-              for part in re.findall(r"^Coordinator note:.*\Z", message, re.M | re.S)]
-    for result in history:
-        for dismissal in result.get("dismissals", []):
-            if dismissal.get("accepted"):
-                continue  # Human acceptance expires before a subsequent review.
-            finding = result["findings"][dismissal["finding"] - 1]
-            line = (f"{finding['title']} ({finding['file']}): dismissed because "
-                    f"{dismissal['because']}")
-            if line not in found:
-                found.append(line)
-    return _bullets(found)
-
-
-def _history(top: Path, item: str, base: str, previous: dict[str, Any],
-             ref: str = "HEAD", *, state: dict[str, Any] | None = None,
-             path: str = "", section: str = "", include_merged: bool = False) -> list[dict[str, Any]]:
-    """Git owns earlier reviews; later dismissals replace that round's original result."""
-    path = path or repo.state_path(item)
-    rounds = {}
-    traversal = "--full-history" if include_merged else "--first-parent"
-    for sha in repo.git("rev-list", "--reverse", traversal, f"{base}..{ref}" if base else ref, "--", path,
-                        cwd=top).split():
-        saved = json.loads(repo.git("show", f"{sha}:{path}", cwd=top))
-        result = (saved.get(section, {}) if section else saved).get("review") or {}
-        if result.get("commit"):  # one per round: two rounds at one commit differ in their findings
-            if state is not None:
-                bound_review(top, item, state, result)
-            rounds[result["commit"], str(result.get("findings"))] = result
-    if previous.get("commit"):
-        if state is not None:
-            bound_review(top, item, state, previous)
-        rounds[previous["commit"], str(previous.get("findings"))] = previous
-    return list(rounds.values())
-
-
-def _settled(history: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
-    """Earlier rounds' settled findings, one per identity under its first spelling."""
-    settled, earlier, names = {}, set(), {}
-    for result in history:
-        current = {score.identity(f["file"], f["title"]) for f in result.get("findings", [])}
-        names = {**{score.identity(f["file"], f["title"]): (f["file"], f["title"]) for f in result.get("findings", [])}, **names}
-        for key in earlier - current:
-            settled.setdefault(key, "fixed: absent from a later review")
-        for finding in score.open_findings(result):
-            if finding.get("required_done_when") and not str(finding.get("follow_up", "")).startswith("Split into"):
-                continue
-            if (outcome := score.bar(score.of(finding))) in ("follow-up", "live with"):
-                settled.setdefault(score.identity(finding["file"], finding["title"]), f"known: below the bar ({outcome})")
-            if finding.get("follow_up"):
-                settled.setdefault(score.identity(finding["file"], finding["title"]),
-                                   "known: " + finding["follow_up"])
-        accepted = set()
-        for dismissal in result.get("dismissals", []):
-            finding = result["findings"][dismissal["finding"] - 1]
-            key = score.identity(finding["file"], finding["title"])
-            if dismissal.get("accepted"):
-                accepted.add(key)
-                settled[key] = "accepted by the owner: " + dismissal["because"]
-            else:  # a repeat dismissed as known or accepted keeps that reason
-                settled[key] = (dismissal["because"] if dismissal["because"].startswith(
-                    ("known:", "accepted by the owner:")) else "dismissed because " + dismissal["because"])
-        earlier = (earlier | current) - accepted
-    return {names[key]: reason for key, reason in settled.items()}
-
-
-def _cited_changed(top: Path, history: list[dict[str, Any]], key: tuple[str, str], head: str,
-                   current: dict[str, Any] | None = None) -> bool:
-    """Whether dismissal evidence changed; a current P0 must also match its original location.
-    A line only shifted by edits elsewhere counts as unchanged."""
-    cited = None
-    for result in history:
-        for dismissal in result.get("dismissals", []):
-            finding = result["findings"][dismissal["finding"] - 1]
-            where = re.fullmatch(r"(.+):(\d+)", (dismissal["because"].split() or [""])[0])
-            if (where and score.identity(finding["file"], finding["title"]) == key
-                    and not dismissal.get("accepted") and not dismissal.get("carried")):
-                cited = (result["commit"], where[1], int(where[2]), finding["file"], finding["line"])
-    if not cited:
-        return current is not None  # a P0 needs recorded evidence; legacy dismissals stay as before
-    commit, path, number, file, line = cited
-    if current is not None and (current["file"], current["line"]) != (file, line):
-        return True
-    targets = {(path, number)} | ({(file, line)} if current is not None else set())
-    # A Windows checkout can change CRLF to LF without changing the cited evidence.
-    diff = repo.run("git", "diff", "--ignore-cr-at-eol", "-U0", "-M", commit, head, cwd=top)
-    if diff.returncode:
-        return True  # the dismissal's commit is gone: nothing proves the line unchanged
-    old, header = "", False
-    for line in diff.stdout.splitlines():
-        if line.startswith("diff --git "):
-            old, header = "", True
-        elif header and line.startswith("--- "):
-            old = line[6:] if line.startswith("--- a/") else ""
-        elif header and line == "+++ /dev/null" and any(old == path for path, _ in targets):
-            return True  # the cited file was deleted
-        elif header and line.startswith("@@"):
-            header = False
-        if not header and (hunk := re.match(r"@@ -(\d+)(?:,(\d+))? ", line)):
-            first, count = int(hunk[1]), int(hunk[2] or 1)
-            if any(old == path and first <= number < first + count for path, number in targets):
-                return True
-    return False
-
-
 def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
     """Read the newest planning lines, ahead of any inherited parent approach."""
     for _, message, files in repo.commit_log(top, base, head):
@@ -785,10 +665,6 @@ def results_path(top: Path) -> Path:
     branch = pull_request_branch(top)
     item = (branch_item(branch, top) or (branch, {}))[0]
     return repo.forge_dir(top) / f"test-results-{item.replace('/', '-')}.txt"
-
-
-def _bullets(items: Any) -> str:
-    return "\n".join(f"- {item}" for item in items) or "- none"
 
 
 # --- the round -------------------------------------------------------------------------
@@ -1116,8 +992,12 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             continue
         title = re.sub(r"^\[P[0-3]\]\s*", "", finding["title"].strip())
         missed = re.match(r"Not done\s*:\s*(.*)", title, re.I)
+        normalized = score.identity("", title)[1]
+        plan_check = read_notes.PLAN_CHECK.match(normalized)
+        if plan_check:
+            missed = re.match(r"Not done\s*:\s*(.*)", normalized, re.I)
         approved_missed = missed and ("/" not in item or any(
-            item and noise.sentence(missed[1]).startswith(item) for item in approved))
+            noise.covers(item, noise.sentence(missed[1])) for item in approved))
         must = score.MUST.match(title)
         raised = missed and any(p.search(finding["body"]) for p, _ in score.FLOORS[:2])
         if approved_missed or raised or (must and must[1].strip().casefold() in kinds):
@@ -1128,6 +1008,8 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             continue
         if finding.pop("required_done_when", False):
             changed = True
+        if plan_check and str(finding.get("follow_up", "")).startswith("Split into"):
+            continue
         reason = ""
         if score.RARE.search(finding["body"]):
             reason = "Rare case outside normal use"

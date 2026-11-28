@@ -455,6 +455,14 @@ The owner, the coordinator or Forge settled these notes; Forge ignores a repeat 
 Raise one again only with new evidence of harm, titled `Disputed keep <the note>: <the new harm>`.
 $accepted
 
+## Checks the plan owes
+$owed
+
+For each plan check listed here, judge whether the named test or real-flow result in the
+Proof list exercises the promised behaviour. If the plan names a later part, judge the
+worker's reason for leaving the check to that part. Report an unmet check as
+`Not done: Plan check <n>: <title>`.
+
 ## Scores
 Score every finding on Gain, Work and Harm, each an integer from 1 to 5. The scores are your
 judgement, not measurement. Write them as one line, exactly `Gain <g>, Work <w>, Harm <h>`,
@@ -538,11 +546,12 @@ The previous review checked commit $reviewed. From this second or later round, c
 previous finding, fixed or not fixed. Return each not fixed finding with its previous title and
 file. The supplied base shows the diff since that commit; after a merge of the default branch,
 it shows this change's full diff against its new merge base, excluding the default branch's work.
-Read unchanged code as context. Do not start a fresh review of the whole branch or proof list.
+Read unchanged code as context. Review the listed plan checks and the proof for those checks.
+Do not start a fresh review of the whole branch or proof list.
 If an earlier finding has a migration floor and this change adds or edits no migration,
 score Harm from the evidence in that finding.
 
-Raise a new finding only when it is a P0 that happens in normal use, on any line.
+Raise new findings for unmet listed plan checks or for P0 problems that happen in normal use.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
 Forge asks the owner about each finding below P0 that is still open at the round limit.
 
