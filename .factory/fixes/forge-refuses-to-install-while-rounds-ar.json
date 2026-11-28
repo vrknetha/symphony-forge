@@ -1,0 +1,16 @@
+{
+  "base": "970ed9c8c62a108e8779615875065cbf2bdd4fc2",
+  "branch": "fix/forge-refuses-to-install-while-rounds-ar",
+  "done_when": "With one round running and another ready, upgrade reports which round it is waiting for, holds the ready round until installation finishes, then lets it start. Cancelling the upgrade also lets the runner resume.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-28T18:43:20.635612+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge refuses to install while rounds are active, but the background runner can keep replacing finished rounds, so the owner has to stop work by hand. New and existing client repos get the repair with the release that includes it. The first upgrade from v1.2.50 still needs the manual workaround."
+}
