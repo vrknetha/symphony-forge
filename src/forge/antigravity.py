@@ -545,6 +545,8 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                         return text
                 return ""
 
+            if mode == "read":
+                prompt = shell_refusal + "\n\n" + prompt
             result = ask(prompt)
             report = review_report(result)
             # ACP permission requests can omit the tool kind.
