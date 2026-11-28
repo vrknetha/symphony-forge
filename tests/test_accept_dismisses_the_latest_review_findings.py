@@ -25,7 +25,7 @@ def _stop_with_remaining_findings(env):
     # A new P0 at review two stops; the dismissal's cited line stays intact.
     env.commit(where, "src/a.py", "pass\nprint(2)\n")
     env.reviews(blocked(safe, {**finding("P0", "Remaining defect", "src/a.py", line=2), "body": "Gain 5, Work 1, Harm 4\nEvidence for the remaining defect."},
-                        finding("P2", "Remaining advice", "src/a.py", line=2)))
+                        finding("P2", "Remaining advice", "app.py")))
     assert env.close(item).returncode == 1
     assert saved(where, item)["status"] == "hotspot"
     return item, where
