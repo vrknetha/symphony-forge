@@ -6,12 +6,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-28T15:37:38.088901+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-28T15:38:02.115018+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Forge still identifies and installs itself as v1.2.50, and agents need v1.2.51 notes that explain what changed since that tag and what to do differently."
+  "stuck": {
+    "close": null,
+    "head": "0e27384ea01288d32af6c2f90f5a590951ecb476",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge still identifies and installs itself as v1.2.50, and agents need v1.2.51 notes that explain what changed since that tag and what to do differently.",
+  "worker": "codex"
 }
