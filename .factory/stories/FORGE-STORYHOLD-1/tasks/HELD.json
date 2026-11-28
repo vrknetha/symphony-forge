@@ -40,7 +40,7 @@
     "blocking_level": "P1",
     "branch_diff": "d8db94cc1baab4db624e7a6ae6dbc7d1c3a45ab787398e3a46e54440d39df5bd",
     "changed": "9aadd73a9ec5db5b18484e1ac44775927e81ed6a5f463b07fe566d658bf6c130",
-    "commit": "925df784e28ec55be6928b5a769a4e58ad8f11f1",
+    "commit": "24eb86e7b86f8c71a76bc746d05a219968dcfa6f",
     "dismissals": [],
     "findings": [
       {
