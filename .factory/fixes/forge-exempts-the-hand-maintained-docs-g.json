@@ -1,0 +1,16 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/forge-exempts-the-hand-maintained-docs-g",
+  "done_when": "The existing guide-overlap test shows that parts sharing docs/commands.md can start together without a Shared file warning and that explicit dependencies still make parts wait.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T04:43:32.521100+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge exempts the hand-maintained docs/guide.md in place of the generated docs/commands.md, so otherwise independent parts wait when their only shared file is the command reference."
+}
