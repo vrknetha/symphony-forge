@@ -1,6 +1,13 @@
 {
   "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
   "branch": "fix/forge-exempts-the-hand-maintained-docs-g",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2259d-dc22-73d3-8569-281f1f92ca8d",
+    "head": null,
+    "start": "88075ed3a67136eaac565cf1e16453f4345fd303"
+  },
   "done_when": "The existing guide-overlap test shows that parts sharing docs/commands.md can start together without a Shared file warning and that explicit dependencies still make parts wait.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
