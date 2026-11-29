@@ -627,7 +627,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert 86400.0 - 2 * tick <= poll_times[-1] - poll_times[0] <= 86400.0, (poll_times[0], poll_times[-1])
         log = _runner_log(land)
         assert "The requested URL returned error: 503" in log, log
-        assert log.count("retry-fix is ready; a human merges") == 1, log
+        # Count finished land runs. The chat notice quotes the same message.
+        assert sum(line.startswith("[retry-fix] retry-fix is ready; a human merges")
+                   for line in log.splitlines()) == 1, log
         return
 
     if case == "two_part_human_merge":

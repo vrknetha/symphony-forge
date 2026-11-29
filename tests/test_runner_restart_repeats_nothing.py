@@ -115,7 +115,9 @@ def test_5_runner_restart_repeats_nothing(case, land, tmp_path, monkeypatch, req
         _wait_for(lambda: not (tmp_path / "repo-fix-poll-fix").exists() and _runner_exited(tmp_path), timeout=45.0)
 
         assert len(calls(land.repo.bin / "claude-sdk-calls.jsonl")) == calls_before
-        assert _runner_log(land).count("poll-fix is ready; a human merges") == 1
+        log = _runner_log(land)
+        assert sum(line.startswith("[poll-fix] poll-fix is ready; a human merges")
+                   for line in log.splitlines()) == 1, log
         if os.name != "nt":
             poll_notices = [a for a in _notices(notice_log)
                             if any("poll-fix" in x for x in a) and not any("Forge runner done" in x for x in a)]

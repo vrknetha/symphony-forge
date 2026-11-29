@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
-                   intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+                   intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
@@ -27,8 +27,8 @@ COMMANDS = [
     {
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
-        "args": [], "position": 50,
-        "listing": "| `forge next` | Says where things stand and gives the exact next command |",
+        "args": [(("--wait",), {"action": "store_true", "help": "Wait for the first new stop"})], "position": 50,
+        "listing": "| `forge next [--wait]` | Says where things stand, or waits for the first new stop |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
@@ -144,6 +144,8 @@ def signoff(top: Path, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
 @repo.command_cache(snapshot=True)
 def next_step(args: Any) -> int:
     top = repo.root()
+    if getattr(args, "wait", False):
+        return stops.wait_for_stop(top)
     from forge import doctor, fullrun
 
     if (top / "forge.toml").is_file():
