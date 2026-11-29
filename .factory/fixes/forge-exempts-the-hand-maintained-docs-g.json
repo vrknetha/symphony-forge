@@ -50,8 +50,8 @@
     "id": "241706c7-f82a-44cc-9417-5a2ddadd4af2",
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T04:43:32.521100+00:00",
@@ -74,13 +74,18 @@
     {
       "at": "2026-11-29T04:53:56.681813+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-29T05:55:00.555687+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "21a01736-e1ca-4b56-bc8b-70cf575b358e",
-    "head": "47613bee6c009de71321e6bac60b39303fc3f620",
+    "close": "5408abde-9c78-4183-a2e7-6eefc44398b5",
+    "head": "c10cc10807ef65712f05d40d5d062b0887abd7bc",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "why": "Forge exempts the hand-maintained docs/guide.md in place of the generated docs/commands.md, so otherwise independent parts wait when their only shared file is the command reference.",
   "worker": "codex"
