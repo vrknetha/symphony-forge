@@ -63,7 +63,10 @@ existence doesn't leak (see security.md), and bad input gets 400.
 ## Browser tests
 
 Every user-facing Done-when item gets one Playwright test when it changes runtime behaviour, walking
-the flow in a browser against the running app and API. Find elements by role and label:
+the flow in a browser against the running app and API. Add or update the test when changing a flow,
+including an old flow the story touches for the first time. Follow the
+playwright-tests skill (`.codex/skills/playwright-tests/SKILL.md`) when changing the tests or their CI.
+Find elements by role and label:
 
 ```tsx
 await page.getByRole('button', { name: 'Cancel order' }).click();
@@ -79,14 +82,23 @@ import { checkScreen } from '../../../.forge/design/render-check.mjs';
 test('renders orders', async ({ page }) => { await checkScreen(page, { name: 'orders', path: '/orders' }); });
 ```
 
-It opens the screen in its loaded state, in light and dark, at 1440 pixels. Add `phone: true` only for an
-app that needs a phone view; it then also checks at 375 pixels. `path` is the address the screen ends on.
-A hash counts as part of it only when `path` has one. Overflow, cut text and low contrast fail the test.
+It opens the screen in its loaded state, in light and dark, at 1440 pixels. Add `phone: true` when the
+brief's `## Answers` gives `Phone view: desktop and phone` or `yes`. It then also checks at 375 pixels.
+Leave it out for any other answer or no answer. A new app asks about phone view before the build.
+An existing app asks at the next screen change. List every screen when adding the first tests to
+a sample-data prototype.
+`path` is the address the screen ends on. A hash counts as part of it only when `path` has one.
+Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
 Close runs this check only when its test command runs the browser tests.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
-run, outside `fast_test`, even when shared settings select all other tests.
+run, outside `fast_test`, even when shared settings select all other tests. This is the default
+for Forge's separate browser job. When splitting an adopted app's combined test script, keep its
+existing browser steps in the quick command for the pull request check.
+On Windows, a builder's bare `forge test` skips separate Playwright or Cypress steps, including
+steps reached through one package script. A step that reaches the runner through another file
+still runs. Pull request checks, close and full runs keep their configured browser steps.
 Pull request CI runs the desktop Playwright project. Nightly runs all projects. Playwright runs in
 parallel workers with zero retries: an intermittent failure fails the check. Fix its cause by
 waiting for real app state, never by adding a fixed sleep. A minimal config is:
