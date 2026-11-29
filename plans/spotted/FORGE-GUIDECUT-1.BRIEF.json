@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_pane_speed.py\tCI group 1 failed on the earlier-adopted repo with over 1,000 rows when one read used 0.35 seconds of processor time against a 0.30-second limit.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 100,
+      "text": "CI group 1 failed on the earlier-adopted repo with over 1,000 rows when one read used 0.35 seconds of processor time against a 0.30-second limit.",
+      "from": "worker",
+      "item": "FORGE-GUIDECUT-1/BRIEF",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_pane_speed.py\tCI group 4 stopped when one read used 0.31 seconds of processor time against a 0.30-second limit.",
       "kind": "bug",
       "path": "tests/test_pane_speed.py",
