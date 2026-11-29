@@ -1,6 +1,13 @@
 {
   "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
   "branch": "fix/a-long-list-of-problem-files-hides-free",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a225de-7124-7b61-a477-6ac20da4cff4",
+    "head": null,
+    "start": "5f6c22f382bc60264894c50cf7f5ef937bce3a8e"
+  },
   "done_when": "Forge next shows free builder and test places, ready work, and the runner\u2019s next action before the problem-file list, groups notes on generated guides under their source files, and AGENTS.md directs coordinators to forge next and the runner.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
