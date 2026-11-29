@@ -349,9 +349,10 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    file on purpose, give its change to one first part that the other parts wait for. Three or more
    parts that list the same file make the plan read print a `Shared file:` note. The `Shared file:` note
    is advice: it does not stop the read or the approval, and it looks only at the plan being read.
-3. `forge read <KEY>` runs an independent cold read. Answer every finding (cut, defer or keep),
-   amend the doc, then run `forge read <KEY>` again; the same reader reads the whole doc again,
-   and this repeats until a round finds nothing.
+3. `forge read <KEY>` runs an independent cold read. Answer blocking notes (cut, defer or keep),
+   amend the doc, then run `forge read <KEY>` again. The same reader reads the whole doc again.
+   At the round limit, Forge turns open story notes into checks the builders must prove and
+   sends the plan for approval.
 4. The human approves once, and sees only the top of the story doc: from its title down to
    `## For the builders`, or the whole doc when it has no such heading. In Claude Code, exit
    Plan Mode with that part as the plan. In Codex, show it and ask the owner to type the

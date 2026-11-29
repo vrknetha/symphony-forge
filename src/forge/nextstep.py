@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import (__version__, approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
-                   intake, journey, land, native, owner_choices, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+                   intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
 
@@ -822,6 +823,8 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     limit = config["cold_read_rounds"]
     if story.stopped(record, findings, limit):
         return _read_loop(key, doc, text)
+    if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
+        return [f"The cold read of {title} reached its round limit.", f"Next: forge read {key}"]
     if not story.passed(record, findings):
         why = f"round {done} of its cold read had findings"
         wait = [f"Cold read round {done} of {limit}: {len(story._latest(record, findings))} notes to answer."]
@@ -833,15 +836,6 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     return [f"Planning {title}: {why}, so round {done + 1} is next.", *wait,
             f"Next: {f'give finding {number} in {notes} a disposition, then ' if number else ''}"
             f"forge read {key}"]
-
-
-def _read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
-    """A stopped cold-read loop's lines: the stop, its ready-to-ask question and the next step,
-    run in `where` for a spec, which forge read finds only in its own checkout."""
-    cd = f"cd {repo.quote(str(where))} && " if where else ""
-    record, _ = story._record(notes)  # pyright: ignore[reportPrivateUsage]
-    return [line.format(target=target, round=record["round"], question=story.read_question(doc, notes)) for line in
-            (story.REFUSALS["read_loop"][0], "Next: " + cd + story.REFUSALS["read_loop"][1])]
 
 
 def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: set[str],

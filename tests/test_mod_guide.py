@@ -68,8 +68,7 @@ def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide
                      "Specs and decisions keep their manual cold-read and confirmation flow.",
                      "add the answer under the existing `Question for the owner` heading",
                      "commit the plan and story record together",
-                     "At the cold-read round limit, use the printed question",
-                     "forge read <KEY> --resolve <accept|more|split> --reason",
+                     "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
                      "show the plan unchanged from its title through `## For the builders`, "
                      "along with the choices in Notes",
                      "In Claude Code, exit Plan Mode with that text as the plan.",

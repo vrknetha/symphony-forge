@@ -14,7 +14,7 @@ import pytest
 
 from test_close import blocked, env  # noqa: F401
 from test_fix_plan_reads_capped import _client as read_client
-from test_readloop_gates import dispose_all, say
+from test_readloop_gates import say
 from test_records import SPEC
 from test_story import DOC, new_story
 from test_two_round_limit import client as prepare_client, note
@@ -73,24 +73,9 @@ def test_3_cold_read_and_task_review_round_limits_are_configurable(env, case):
         output = first.stdout + first.stderr
 
         if case == "cold-one":
-            assert first.returncode == 1, output
-            for text in ("Round 1 of the cold read of SHOP stopped with open notes",
-                         "One more round, split or accept?",
-                         "forge read SHOP --resolve <accept|more|split>"):
-                assert text in first.stderr
-            next_step = repo.forge("next", cwd=repo.path)
-            assert next_step.returncode == 0, next_step.stdout + next_step.stderr
-            assert "One more round, split or accept?" in next_step.stdout
-            assert "forge read SHOP --resolve <accept|more|split>" in next_step.stdout
-            chosen = repo.forge("read", "SHOP", "--resolve", "more", "--reason",
-                                "The owner wants one more read", cwd=where)
-            assert chosen.returncode == 0, chosen.stdout + chosen.stderr
-            assert "Next: forge read SHOP" in chosen.stdout
-            dispose_all(where / "plans/SHOP.read.md")
-            say(repo, "No findings.\n")
-            second = repo.forge("read", "SHOP", cwd=where)
-            assert second.returncode == 0, second.stdout + second.stderr
-            assert "Round 2" in second.stdout
+            assert first.returncode == 0 and "Next: forge next" in output
+            assert "Disposition: keep - must prove all:" in (
+                where / "plans/SHOP.read.md").read_text("utf-8")
         else:
             assert first.returncode == 0, output
             assert "Wrote round 1 of the cold read" in first.stdout
@@ -116,19 +101,9 @@ def test_3_cold_read_and_task_review_round_limits_are_configurable(env, case):
             "   Case: normal use - A shopper reopens a saved basket and loses its contents.\n"
             "   Gain 4, Work 1, Harm 2\n")
         first = repo.forge("read", "invoices", cwd=where)
-        if branch_limit == 1:
-            assert first.returncode == 1, first.stdout + first.stderr
-            assert "Round 1 of the cold read of invoices stopped with open notes" in first.stderr
-        else:
-            assert first.returncode == 0, first.stdout + first.stderr
-        next_step = repo.forge("next", cwd=repo.path)
-        assert next_step.returncode == 0, next_step.stdout + next_step.stderr
-        if branch_limit == 1:
-            assert "One more round, split or accept?" in next_step.stdout
-            assert "forge read invoices --resolve <accept|more|split>" in next_step.stdout
-        else:
-            assert "One more round, split or accept?" not in next_step.stdout
-            assert "forge read invoices --resolve <accept|more|split>" not in next_step.stdout
+        assert first.returncode == 0, first.stdout + first.stderr
+        notes = spec.with_suffix(".read.md").read_text("utf-8")
+        assert ("Disposition: keep - round limit, no builders" in notes) == (branch_limit == 1)
         return
 
     if case == "invalid":
