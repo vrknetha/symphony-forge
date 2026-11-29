@@ -93,14 +93,23 @@ def _earlier_builder(item: str, family: str) -> bool:
     return False
 
 
+# Claude must match Terra max on the recorded cases (11 of 13 defects, no more false blocks).
+CODEX_BUILD_REVIEW_EXCEPTION = "codex"
+FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+
+
 def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
-    """Select this repo's reviewer and keep a family from reviewing its own build."""
+    """Select the reviewer for this build and honor explicit family exclusions."""
     selected = cfg.get("reviews")
     codex_bin = os.environ.get("CODEX_BIN") or "codex"
-    if not selected and cfg["tools"] == "both":
+    tools = cfg["tools"]
+    if not selected and tools == "both" and not built_by:
+        # Old work without a builder record has no family to exclude.
         return "codex" if shutil.which(codex_bin) else "claude"
-    family = selected or cfg["tools"]
-    name = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}[family]
+    family = selected or tools
+    if family == "both":
+        family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
+    name = FAMILY_NAMES[family]
     if selected and built_by and (family == built_by or _earlier_builder(item, family)):
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
                      "ask the owner, then set reviews in forge.local.toml to another family"))
@@ -110,7 +119,7 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
             repo.refuse((message, antigravity.INSTALL))
     elif not shutil.which(codex_bin if family == "codex" else "claude"):
         if not selected:
-            repo.refuse(repo.REFUSALS["tool_missing"], tool=family, name=name)
+            repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
         repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
     return family
 
@@ -119,6 +128,10 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
     from forge import claude_sdk, codex
 
     configured = cfg.get("reviews")
+    if configured == here:
+        name = FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
     if configured == "antigravity":
         return configured, False
     installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
@@ -127,10 +140,14 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
     other = "claude" if here == "codex" else "codex"
     if here == "antigravity" and not installed["codex"]:
         other = "claude"
-    # Both keeps the earlier reader while it is installed.
-    reader = (cfg["tools"] if cfg["tools"] != "both" else
-              recorded if recorded in installed and not gone else other if installed[other] else here)
-    return configured or reader, gone
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        name = "Claude Agent SDK" if other == "claude" else "Codex SDK"
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both", name=name)
+    return other, gone
 
 
 def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False) -> tuple[str, str]:

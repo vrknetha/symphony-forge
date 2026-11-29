@@ -88,10 +88,16 @@ This plan update keeps the code review when no other reviewed input changed.
 For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
 Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
 
+With both tools, Codex reviews work built by Claude or Antigravity. Codex-built work keeps its Codex
+review until Claude passes the recorded cases. Forge keeps configured review models and stops if
+the selected tool is missing. A one-tool repo uses its own tool.
+With both tools, the first cold reader comes from a different family than the session that runs the
+read. That reader stays for repairs while installed.
 When `reviews` names a family in `forge.toml`, Forge uses that family for cold reads and code reviews.
 Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
 If that family built any round of the change, close asks the owner to choose another reviewer in
-`forge.local.toml`. If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
+`forge.local.toml`. An explicit cold reader must also differ from the plan author.
+If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
