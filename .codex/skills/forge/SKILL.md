@@ -346,6 +346,8 @@ If the file sets do not overlap, Forge restores the original head and merges wit
 If the file sets overlap, Forge keeps the local merge, reuses the existing review and commits its coverage of the combined change.
 It pushes that commit, waits for its required checks, then merges.
 In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
+With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests.
+The full suite still follows the repo's `test_place`.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
 It publishes the combined change and waits for that commit's checks, even when the changed
 files do not overlap. This applies to every test runner and custom fast command.
@@ -1162,6 +1164,8 @@ fix's folder:
    `forge-pr-check`, which runs no app tests. Otherwise close runs tests locally.
    An explicit choice keeps its value. New and earlier-adopted repos get this default on upgrade.
    Keep `test` as the full suite for the nightly run and change selection in `fast_test`.
+   With the owner's agreement, use a settings fix to set `test_select = "small"` for a pytest
+   repo with a nightly full run. See the pytest selection rules below.
    Doctor warns about a `test` that looks like change selection, without failing the check.
    Follow the repo's `test_place`: in local mode, run the related tests through
    `forge test`; in CI mode, do not run them here. Commit, then `forge close <fix>`.
@@ -1917,8 +1921,17 @@ select every test.
 Bare `forge test` keeps worker runs bounded: when the pytest selection would cover more than
 a third of the Python test files, it runs only the part's Tests column or the fix's touched test
 files, plus `always_test`, and says "The nightly full run covers the rest." With no named tests
-it runs only `always_test`. An explicit `forge test --pytest <base>` keeps the full selection.
+it runs only `always_test`. With the default `test_select = "related"`, an explicit
+`forge test --pytest <base>` keeps the full related selection.
 New repos get this bound at init; existing repos get it after upgrade and sync.
+Set `test_select = "small"` only through a settings fix whose `--done` names `forge.toml`,
+with the owner's agreement and a nightly full run in place. On close and pull requests, the
+pytest picker runs changed test files, tests named in the Proof list, and basic tests from
+`always_test` and `.forge/always-tests.txt`. Pull requests use one group. A command with a
+fixed shard count keeps its groups. Use `--splits {groups}` for a hand-written pytest split command.
+This setting affects only Forge's pytest picker, including `fast_test = "forge test --pytest {base}"`.
+Other `fast_test` commands and full runs keep their existing behavior. If the repo sets
+`full_suite_workflow`, make sure that workflow has a nightly schedule before choosing `small`.
 Setup steps such as `uv sync` and `npm ci` keep their arguments; no filenames are appended.
 Forge's initial optional-package Node command uses the same selection once an app adds
 `package.json`; with no package it still runs nothing.

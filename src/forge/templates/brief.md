@@ -383,7 +383,10 @@ keep the configured CI groups and Windows coverage.
 When the pytest picker selects more than a third of the test files, bare `forge test` runs
 only the part's Tests column or the fix's touched test files, plus `always_test`, and says
 "The nightly full run covers the rest." This includes shared-fixture changes. With no named
-tests it runs only `always_test`. An explicit `forge test --pytest <base>` keeps the full selection.
+tests it runs only `always_test`. With the default `test_select = "related"`, an explicit
+`forge test --pytest <base>` keeps the full related selection.
+With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched test files
+and basic tests. Close and the pull request check use the Proof list in place of the Tests column.
 The repo can also list required pytest files or node IDs, one per line, in
 `.forge/always-tests.txt`. These join `always_test` for related-test selection,
 including broad worker selections. Documentation-only changes run this list through

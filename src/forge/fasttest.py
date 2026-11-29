@@ -393,7 +393,7 @@ def test(args) -> int:
         machine.leave(entry)
 
 
-def related(base: str) -> tuple[list[str], list[str], bool, list[str]]:
+def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bool, list[str]]:
     """The selected test files, all test files, whether shared inputs changed (all selected), and
     the changed sources no test file names."""
     changed = git_files("diff", "--no-renames", "--name-only", base)
@@ -412,6 +412,9 @@ def related(base: str) -> tuple[list[str], list[str], bool, list[str]]:
                         if Path(name) in tests or Path(name).name == "conftest.py"
                         or any(part in {"tests", "test", "__tests__", "spec"}
                                for part in Path(name).parts)]
+    if small:
+        everything = [path.as_posix() for path in tests]
+        return [path for path in everything if path in changed], everything, False, []
     fixtures = [Path(name).parent for name in changed if Path(name).name == "conftest.py"]
     shared_names = [name for name in changed
               if name == "conftest.py"
@@ -906,10 +909,12 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         environment["FORGE_TEST_LANE"] = entry["id"]
     excluded = []
     # Read as forge test --pytest reads test: close has already checked forge.toml.
-    always = always_tests(Path.cwd(), tomllib.loads(Path("forge.toml").read_text("utf-8")))
+    cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
+    small = cfg.get("test_select") == "small"
+    always = always_tests(Path.cwd(), cfg)
     required = always[:]
     named = []
-    picked, tests, shared_changed, missed = related(base)
+    picked, tests, shared_changed, missed = related(base, small=small)
     # Tests that run the program from outside never name its files, so say what local runs miss.
     from forge import review  # imported late: review's imports lead back here
     if not worker:
@@ -922,9 +927,14 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
                                        for name in names if proof.TEST_NAME.fullmatch(name)))
     print("".join(f"{review.GAP}{source}. The nightly full run covers it.\n" for source in missed),
           end="", flush=True)
-    if worker and len(picked) * 3 > len(tests):
-        print("Broad selection: only the item's tests run locally. Other tests are skipped. "
-              "The nightly full run covers the rest.", flush=True)
+    if small:
+        print("Small selection (test_select = small): changed tests, "
+              + ("the part's named tests" if worker else "Proof list tests")
+              + " and the basic tests run. The nightly full run covers the rest.", flush=True)
+    if worker and (small or len(picked) * 3 > len(tests)):
+        if not small:
+            print("Broad selection: only the item's tests run locally. Other tests are skipped. "
+                  "The nightly full run covers the rest.", flush=True)
         item = review.branch_item(repo.current_branch(Path.cwd()), Path.cwd())
         if item and "/" in item[0]:
             notes = review.task(Path.cwd(), item[0])[2].get("tests", "")
@@ -940,8 +950,9 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
                     name = file + name
                 file = name.split("::", 1)[0]
                 named.append(name)
-            picked = []
-        else:
+            if not small:
+                picked = []
+        elif not small:
             changed = git_files("diff", "--no-renames", "--name-only", base)
             changed += git_files("ls-files", "--others", "--exclude-standard")
             picked = [path for path in tests if path in changed]
