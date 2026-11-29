@@ -59,7 +59,24 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
-INSTALLED_PIN = 'command -v forge >/dev/null 2>&1 && [ "$(forge --version </dev/null 2>/dev/null)" = "forge v$forge_pin" ]'
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
 UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
 SOURCE_PROJECT = """\
 forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
@@ -89,9 +106,10 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
 done
 export PATH
 forge_pin=<version>
-<source><installed-pin>; then :
+<compatible-forge>
+<source>forge_compatible; then :
 elif command -v uvx >/dev/null 2>&1; then
-  forge() { <uvx-pin> "$@"; }
+  forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
   forge() { echo "Forge isn't installed, so this hook can't run; install it with <install>, then run forge doctor." >&2; return 2; }
 fi
@@ -119,7 +137,7 @@ def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
     source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
     return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
-            .replace("<installed-pin>", INSTALLED_PIN).replace("<uvx-pin>", UVX_PIN)
+            .replace("<compatible-forge>", COMPATIBLE_FORGE)
             .replace("<version>", version))
 
 
