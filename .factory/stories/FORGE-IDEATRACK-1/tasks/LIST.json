@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-IDEATRACK-1-LIST",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T20:22:14.632569+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T20:22:34.025688+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "3ed4c6e843b20637c170e30f8ce71f918cd43a19",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
