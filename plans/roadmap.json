@@ -821,8 +821,8 @@
       "order": 133
     },
     {
-      "key": "FORGE-GUIDECUT-1",
-      "title": "Load Forge guidance when it applies",
+      "key": "FORGE-CIBASE-1",
+      "title": "Repair shared test failures once",
       "status": "pending",
       "order": 134
     },
@@ -831,6 +831,12 @@
       "title": "Keep approved work moving without reminders",
       "status": "pending",
       "order": 133
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
     }
   ],
   "epics": [
