@@ -10,6 +10,17 @@
       "item": "FORGE-PRSMOKE-1/SMALL",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_signoff_refuses_the_old_review_model.py\tThe test still requires a sentence that the review routing guide removed.",
+      "kind": "bug",
+      "path": "tests/test_signoff_refuses_the_old_review_model.py",
+      "line": 30,
+      "text": "The test still requires a sentence that the review routing guide removed.",
+      "from": "worker",
+      "item": "FORGE-PRSMOKE-1/SMALL",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
