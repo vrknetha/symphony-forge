@@ -1,6 +1,13 @@
 {
   "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
   "branch": "fix/land-tries-to-install-a-release-that-has",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a225e1-af17-7680-a0bf-338b8c299b24",
+    "head": null,
+    "start": "1f97f549b20fee461abe40e8318137e82d794a16"
+  },
   "done_when": "From the main checkout, land continues on an unpublished release using the item checkout\u2019s Forge without a manual rerun, and approval and pre-push checks run with compatible Forge code even when the installed version rejects a local setting.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
