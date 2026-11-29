@@ -84,7 +84,7 @@
     "id": "9ec36668-8ebe-45c9-abd7-81d33a38e290",
     "status": "clean"
   },
-  "round": 11,
+  "round": 12,
   "status": "fixing",
   "steps": [
     {
@@ -184,6 +184,11 @@
     {
       "at": "2026-11-29T03:42:30.715064+00:00",
       "round": 11,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T04:02:28.901978+00:00",
+      "round": 12,
       "step": "resume"
     }
   ],
