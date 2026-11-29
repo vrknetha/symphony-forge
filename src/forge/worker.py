@@ -638,9 +638,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         user_facing = facing in ("yes", "true")
         scope = task.cell_list(row.get("Scope", ""))
         known_non_ui = facing in ("no", "false") and bool(scope)
-        api_topic = " ".join(row.values())
-        browser_topic = "\n".join((api_topic, doc.get("Why", ""),
-                                   *(story.item(parsed, n, True) for n in parsed["done"] if n in covers)))
+        topic_text = "\n".join((*row.values(), doc.get("Why", ""),
+                               *(story.item(parsed, n, True) for n in parsed["done"] if n in covers)))
         owed = read_notes.brief(top, f"{match['key']}/{match['task']}")
         if owed:
             on.add("owed")
@@ -667,7 +666,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                                            repo.config(top)["interfaces"]) or "none",
                       allowance=state.get("allow_large") or "No recorded allowance")
         known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
-        browser_topic = api_topic = "\n".join((values["why"], values["done"]))
+        topic_text = "\n".join((values["why"], values["done"]))
     values["prototype_proof"] = ""
     sample_data = not match["task"] and repo.sample_data(top)
     if sample_data:
@@ -753,11 +752,11 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     values["standards"] = (HERE / "standards.md").as_posix()
     values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
-    if re.search(r"\b(?:api-types|api contract|openapi\.json)\b", api_topic, re.I):
+    if re.search(r"\b(?:api[ -]+(?:types|contract)|openapi\.json)\b", topic_text, re.I):
         on.add("api-types-move")
     if not known_non_ui or re.search(
             r"\b(?:playwright|cypress|checkscreen|browser[ -]+tests?)\b|\.spec\.|"
-            r"\b(?:apps/web|web|frontend)/", browser_topic.replace("\\", "/"), re.I):
+            r"\b(?:apps/web|web|frontend)/", topic_text.replace("\\", "/"), re.I):
         on.add("browser")
     else:
         on.add("browser-reference")

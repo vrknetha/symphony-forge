@@ -1,4 +1,4 @@
-"""Full worker briefs keep browser guidance when the work may need it."""
+"""Full worker briefs keep migration and browser guidance when the work may need it."""
 import re
 from pathlib import Path
 
@@ -56,9 +56,14 @@ def test_2_full_briefs_load_guidance_by_topic(repo, gh, tmp_path):
     untyped = fix("trim-summary-labels", "Trim summary labels", "Summary labels are shorter")
     browser = fix("trim-results-labels", "Trim results labels", "A Playwright test verifies labels",
                   "--kind", "mechanical")
+    move_types = fix("move-committed-api-types-out-of-git", "Move committed API types out of git",
+                     "Committed API types stay out of git", "--kind", "mechanical")
     doc = (DOC.replace("`web/board.py`, `web/templates/`", "`src/board.py`")
            .replace("`web/help.py`", "`src/help.py`")
            .replace("`tests/test_help.py`", "`tests/help.spec.ts`")
+           .replace("2. Each story has a state sentence.", "2. The API contract is generated.")
+           .replace("| The board's routes | 1 |", "| The board's routes | 2 |")
+           .replace("`src/**/routes/*`", "`lib/routes.py`")
            .replace("`web/templates/board.html`", "`libs/shared/api-types/openapi.json`"))
     story(repo, doc=doc, approved=doc)
 
@@ -69,5 +74,8 @@ def test_2_full_briefs_load_guidance_by_topic(repo, gh, tmp_path):
 
     for rendered in (untyped, browser, part("PAGE"), part("HELP")):
         assert "checkScreen(page, { name, path })" in rendered
+        assert RECIPE not in rendered
     migration = part("STYLE")
     assert RECIPE in migration and "checkScreen" not in migration
+    recipes = {"fix naming API types": move_types, "part covering API contract": part("ROUTES")}
+    assert not [case for case, rendered in recipes.items() if RECIPE not in rendered]
