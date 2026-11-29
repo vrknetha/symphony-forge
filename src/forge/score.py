@@ -17,6 +17,8 @@ FLOORS = ((re.compile(r"^[ \t]*Raise:[ \t]*Security\b", re.I | re.M), "security"
 ADVISORY = re.compile(r"^[ \t]*Advisory:[ \t]*\S", re.I)
 RARE = re.compile(r"^[ \t]*Case:[ \t]*rare\b", re.I | re.M)
 ADDS_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*\S", re.I | re.M)
+RARE_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*(?:[^\r\n]*;[ \t]*)?F 1 x\b", re.I | re.M)
+READ_REPEAT = re.compile(r"^[ \t]*(?:Blocking:[ \t]*)?(?:Not fixed|Disputed keep) \d+:", re.I)
 MUST = re.compile(r"^Must:[ \t]*([^:]+):[ \t]*\S", re.I)
 ADDED_WORK_REASON = "Adds work below this repo's minimum Gain "
 DECLINED = "Declined as not worth the code: "
@@ -75,7 +77,9 @@ def notes(said: str) -> str:
         if not body:
             return block
         scores, body = normalise(title, body)
-        if (outcome := "follow-up" if RARE.search(block) else bar(scores)) not in (None, *HOLD):
+        note = re.sub(r"^\d+\.[ \t]+", "", f"{title}\n{body}")
+        if (not READ_REPEAT.match(note) and not ADVISORY.match(note)
+                and (outcome := read_bar(note, scores)) not in (None, *HOLD)):
             kept = body.rstrip("\n")
             body = f"{kept}\n   Disposition: keep - below the bar ({outcome})" + body[len(kept):]
         return f"{title}\n{body}"
@@ -157,12 +161,24 @@ def severity(finding: dict[str, Any]) -> str:
     return finding["priority"]
 
 
-def note_holds(note: str) -> bool:
-    """A read note (text after its number) holds by the bar, or unscored unless `Advisory:`."""
-    if RARE.search(note):
+def read_bar(note: str, scores: Scores | None) -> str | None:
+    """Apply the plan-only exceptions to the shared score bar."""
+    if not scores or scores[2] < 4:
+        if RARE.search(note) or RARE_WORK.search(note):
+            return "follow-up"
+        if scores and scores[0] == scores[2] == 3:
+            return "follow-up"
+    return bar(scores)
+
+
+def note_holds(note: str, round_number: int = 1) -> bool:
+    """A read note is evaluated in the round that raised it."""
+    if ADVISORY.match(note):
         return False
-    outcome = bar(parse(note))
-    return outcome in HOLD if outcome else not ADVISORY.match(note)
+    scores = parse(note)
+    if round_number >= 2:
+        return bool(READ_REPEAT.match(note) or (scores and scores[2] >= 4))
+    return read_bar(note, scores) in (None, *HOLD)
 
 
 def identity(file: Any, title: Any) -> tuple[str, str]:

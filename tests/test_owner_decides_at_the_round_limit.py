@@ -85,15 +85,14 @@ def test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed(
         assert ready.returncode == 0 and "Ready:" in ready.stdout, ready.stdout + ready.stderr
 
 
-@pytest.mark.parametrize("adopted,target,case", [
-    (adopted, target, case)
-    for adopted in (False, True)
-    for target in ("SHOP", "invoices")
-    for case in ("below p0", "p0 once")
-] + [(False, target, "p0 twice") for target in ("SHOP", "invoices")])
-def test_3_from_round_two_a_cold_read_with_an_open_note_below_p0_stops_for_the_owner(
-        repo, gh, tmp_path, adopted, target, case):
-    read_client(repo, gh, tmp_path, adopted)
+@pytest.mark.parametrize("target,case", [
+    ("SHOP", "new low"), ("SHOP", "high once"), ("SHOP", "high twice"),
+    ("invoices", "new assign"), ("invoices", "legacy high"), ("SHOP", "legacy low"),
+    ("SHOP", "legacy repeat"),
+])
+def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
+        repo, gh, tmp_path, target, case):
+    read_client(repo, gh, tmp_path, case.startswith("legacy"))
     where = new_story(repo, "SHOP")
     if target == "SHOP":
         doc = where / "plans/SHOP.md"
@@ -105,83 +104,71 @@ def test_3_from_round_two_a_cold_read_with_an_open_note_below_p0_stops_for_the_o
         saved = repo.forge("spec", "save", target, cwd=where)
         assert saved.returncode == 0, saved.stdout + saved.stderr
     notes = doc.with_suffix(".read.md")
-    first_harm = 5 if case == "p0 twice" else 2
-    first_title = "Saving deletes the basket" if case == "p0 twice" else "Recovery loses saved quantities"
-    say(repo, f"1. Blocking: {first_title}.\n"
-        "   Case: normal use - A shopper reopens a saved basket and its contents are lost.\n"
-        f"   Gain 4, Work 1, Harm {first_harm}\n")
+    first_harm = 5 if case == "high twice" else 2
+    say(repo, f"1. Blocking: Recovery loses saved quantities.\n   Gain 4, Work 1, Harm {first_harm}\n")
     first = repo.forge("read", target, cwd=where)
     assert first.returncode == 0, first.stdout + first.stderr
     dispose_all(notes)
 
-    second_harm = 2 if case == "below p0" else 5
-    title = ("Recovery loses saved quantities again" if case == "below p0" else
-             "Saving deletes a different basket" if case == "p0 twice" else
-             "Saving deletes the basket")
-    say(repo, f"1. Blocking: {title}.\n"
-        "   Case: normal use - A shopper reopens a saved basket and its contents are lost.\n"
-        f"   Gain 4, Work 1, Harm {second_harm}\n")
+    second_harm = 2 if case in ("new low", "new assign", "legacy low", "legacy repeat") else 5
+    title = ("Not fixed 1: Recovery still loses quantities" if case in ("new assign", "legacy repeat")
+             else "Blocking: Saving deletes a different basket.")
+    say(repo, f"1. {title}\n   Gain 4, Work 1, Harm {second_harm}\n")
     second = repo.forge("read", target, cwd=where)
-    calls_log = repo.bin / "claude-calls.jsonl"
-    prompt = json.loads(calls_log.read_text("utf-8").splitlines()[-1])["prompt"]
-    assert "Forge asks the owner about every other open note at the round limit." in " ".join(prompt.split())
-    if case == "p0 once":
-        assert second.returncode == 0, second.stdout + second.stderr
-        assert "Wrote round 2" in second.stdout
-        assert "One more round, split or accept?" not in second.stdout + second.stderr
-        next_step = repo.forge("next", cwd=where)
-        assert next_step.returncode == 0, next_step.stdout + next_step.stderr
-        assert "One more round, split or accept?" not in next_step.stdout
-        assert len(calls_log.read_text("utf-8").splitlines()) == 2
-        dispose_all(notes)
-        say(repo, "No findings.\n")
-        third = repo.forge("read", target, cwd=where)
-        assert third.returncode == 0, third.stdout + third.stderr
-        assert "Round 3" in third.stdout
-        assert len(calls_log.read_text("utf-8").splitlines()) == 3
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "asks the owner" not in second.stdout + second.stderr
+    if case == "legacy low":
+        # This note held at the old bar but no longer holds in round two.
+        notes.write_text(notes.read_text("utf-8").replace("read_bar: narrow\n", "")
+                         .replace("passed: yes", "passed: no"), encoding="utf-8")
+        before = notes.read_bytes()
+        passed = repo.forge("read", target, cwd=where)
+        assert passed.returncode == 0 and "Next: forge next" in passed.stdout
+        assert notes.read_bytes() == before
+        return
+    if case == "legacy repeat":
+        before = notes.read_text("utf-8").replace("read_bar: narrow\n", "").replace("passed: yes", "passed: no")
+        before = before.replace("loop_choice: accept", "loop_choice:").replace(
+            "loop_reason: round limit: builders must prove the open notes", "loop_reason:").replace(
+            "   Disposition: keep - must prove all: add a test that proves it\n", "")
+        notes.write_text(before, encoding="utf-8")
+        shown = repo.forge("next", cwd=where)
+        assert "Next: forge read SHOP" in shown.stdout
+        passed = repo.forge("read", target, cwd=where)
+        assert passed.returncode == 0 and "Next: forge next" in passed.stdout
+        assert "keep - must prove all: add a test that proves it" in notes.read_text("utf-8")
+        return
+    if case in ("new low", "new assign", "high twice"):
+        assert "Next: forge next" in second.stdout and "passed: yes" in notes.read_text("utf-8")
+        if case == "new assign":
+            assert "keep - round limit, no builders" in notes.read_text("utf-8")
+        if case == "high twice":
+            assert "keep - must prove all: add a test that proves it" in notes.read_text("utf-8")
         return
 
-    question = "One more round, split or accept?"
-    resolution = f'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'
-    stop = f"Round 2 of the cold read of {target} stopped with open notes, so Forge asks the owner."
-    assert second.returncode == 1, second.stdout + second.stderr
-    assert stop in second.stderr
-    assert question in second.stderr and title in second.stderr and resolution in second.stderr
-    assert "Left open after round two" not in notes.read_text("utf-8")
-    shown = repo.forge("next", cwd=where)
-    assert shown.returncode == 0, shown.stdout + shown.stderr
-    assert question in shown.stdout and resolution in shown.stdout and title in shown.stdout
-    held = repo.forge("read", target, cwd=where)
-    assert held.returncode == 1, held.stdout + held.stderr
-    assert resolution in held.stderr
-    assert len(calls_log.read_text("utf-8").splitlines()) == 2
-
-    if case == "below p0":
-        if not adopted and target == "SHOP":
-            invalid = repo.forge("read", target, "--resolve", "accept", "--reason", " ", cwd=where)
-            assert invalid.returncode == 1, invalid.stdout + invalid.stderr
-            assert invalid.stderr == (
-                "Record the human's choice only on a stopped cold-read loop, with a non-empty --reason.\n"
-                f"Next: {resolution}\n")
-            assert len(calls_log.read_text("utf-8").splitlines()) == 2
-        reason = "The owner accepts the remaining recovery note"
-        chosen = repo.forge("read", target, "--resolve", "accept", "--reason", reason, cwd=where)
-        assert chosen.returncode == 0, chosen.stdout + chosen.stderr
-        assert f"Disposition: keep - {reason}" in notes.read_text("utf-8")
-        next_step = repo.forge("next", cwd=where)
-        assert next_step.returncode == 0, next_step.stdout + next_step.stderr
-        assert ("Plan Mode" if target == "SHOP" else "forge spec confirm invoices") in next_step.stdout
-    else:
+    assert "Wrote round 2" in second.stdout
+    if case == "legacy high":
+        # The old release left two consecutive high-harm rounds stopped for the owner.
+        notes.write_text(notes.read_text("utf-8").replace("read_bar: narrow\n", "")
+                         .replace("Harm 2", "Harm 5", 1), encoding="utf-8")
+        before = notes.read_bytes()
+        stopped = repo.forge("read", target, cwd=where)
+        assert stopped.returncode == 1 and "asks the owner" in stopped.stderr
+        assert "One more round, split or accept?" in stopped.stderr
+        assert notes.read_bytes() == before
+        shown = repo.forge("next", cwd=where)
+        assert "One more round, split or accept?" in shown.stdout
         chosen = repo.forge("read", target, "--resolve", "more", "--reason",
                             "The owner wants one more read", cwd=where)
         assert chosen.returncode == 0, chosen.stdout + chosen.stderr
-        assert f"Next: forge read {target}" in chosen.stdout
-        dispose_all(notes)
-        say(repo, "No findings.\n")
-        third = repo.forge("read", target, cwd=where)
-        assert third.returncode == 0, third.stdout + third.stderr
-        assert "Round 3" in third.stdout
-        assert len(calls_log.read_text("utf-8").splitlines()) == 3
+
+    dispose_all(notes)
+    say(repo, "No findings.\n")
+    third = repo.forge("read", target, cwd=where)
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert "Round 3" in third.stdout
+    calls_log = repo.bin / "claude-calls.jsonl"
+    assert len(calls_log.read_text("utf-8").splitlines()) == 3
 
 
 @pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
@@ -199,7 +186,7 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
         "A coordinator cannot dismiss a P0 or required finding.",
         "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
         "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
-        "A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still open, or when P0 notes are open in two rounds in a row.",
+        "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
     )
     for host in (".claude", ".codex"):
         guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())

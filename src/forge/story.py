@@ -28,7 +28,8 @@ from typing import Any
 from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
-    _notes, _record as _record, read_question as read_question, undisposed as undisposed,
+    _notes, _record as _record, passed as passed, read_question as read_question, stopped as stopped,
+    undisposed as undisposed,
 )
 
 REFUSALS = {
@@ -183,8 +184,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if problem := read_notes.invalid(findings, _text(doc)):
         repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
     choice, reason = getattr(args, "resolve", None), getattr(args, "reason", None)
+    limit = config["cold_read_rounds"]
     if choice or reason is not None:
-        if not choice or not reason or not reason.strip() or not stopped(record, findings, config["cold_read_rounds"]):
+        if not choice or not reason or not reason.strip() or not read_notes.legacy_stop(record, findings, limit):
             repo.refuse(REFUSALS["bad_choice"], target=target)
         if is_story:
             plan_scope.say(_text(doc), top)
@@ -193,10 +195,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         record.update(loop_choice=choice, loop_reason=reason)
         if choice == "accept":
             # Keep the notes and the owner's evidence; acceptance covers the current document.
-            for block in _findings(findings).values():
-                if undisposed(block):
-                    settled = DISPOSITION.sub("", block, count=1).rstrip()
-                    findings = findings.replace(block, settled + f"\n   Disposition: keep - {reason}", 1)
+            for block in read_notes.open_notes(findings).values():
+                settled = DISPOSITION.sub("", block, count=1).rstrip()
+                findings = findings.replace(block, settled + f"\n   Disposition: keep - {reason}", 1)
             if problem := read_notes.invalid(findings, _text(doc)):
                 repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
             record["read_hash"] = _store(top, doc.read_bytes(), rel)
@@ -210,16 +211,22 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             f"Next: forge read {target}" if choice == "more" else
             f"{choice.capitalize()} the part as agreed, then forge read {target}."))
         return 0
-    if stopped(record, findings, config["cold_read_rounds"]):
+    if stopped(record, findings, limit):
         repo.refuse(REFUSALS["read_loop"], target=target, round=record["round"],
                     question=read_question(_text(doc), old))
+    doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
+    if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
+        return _accept_read_limit(top, doc, notes, record, findings, is_story, config)
+    if (not record.get("read_bar") and record.get("passed") == "no" and passed(record, findings)
+            and not undisposed(findings) and doc_hash == record.get("read_hash")):
+        print("The cold read has no blocking notes.\nNext: forge next")
+        return 0
     later = bool(record.get("read_hash"))
     if is_story:
         parsed = _parsed(_text(doc), rel)
         approval = (repo.read_state(target, top) or {}).get("approval") or {}
         if approval.get("hash") != approval_hash(_text(doc)):
             plan_scope.check(parsed["tasks"])
-    doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
     if (later and is_story and doc_hash != record["read_hash"] and passed(record, findings)
             and not changed_since_read(record["read_hash"], doc_hash, _text(doc), top)):
         repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
@@ -304,7 +311,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if constitution := records.constitution(top):
         context += ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
                     "report a plan that goes against it as a note titled "
-                    "`Constitution: <the line it breaks>`; this is not limited to P0.\n\n" + constitution)
+                    "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
     prompt += context
     fresh_prompt += context
     result = {"before": before, "read_hash": read_hash, "round": round_number,
@@ -362,6 +369,23 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     return read_result(top, target, result, said, failed, problem, ran)
 
 
+def _accept_read_limit(top: Path, doc: Path, notes: Path, record: dict[str, str], findings: str,
+                      is_story: bool, config: dict[str, Any]) -> int:
+    findings, record = read_notes.accept_limit(record, findings, is_story)
+    text = _text(doc)
+    if problem := read_notes.invalid(findings, text):
+        repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
+    folder = design.check(top, text) if is_story else None
+    changed = [_rel(top, doc), _rel(top, notes), *([folder] if folder else [])]
+    if config.get("reviews") == "antigravity":
+        from forge.antigravity import require_unfiltered
+        require_unfiltered(top, changed)
+    _write(notes, _notes(record, findings))
+    repo.commit_state("Keep open notes at the cold-read limit", *changed, top=top)
+    print("The cold read reached its round limit.\nNext: forge next")
+    return 0
+
+
 def read_result(top: Path, target: str, result: dict[str, Any], said: str,
                 failed: bool = False, problem: str = "it wrote nothing.",
                 ran: dict[str, Any] | None = None) -> int:
@@ -406,8 +430,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
         # Keep one canonical passing reply so every downstream gate sees the same result.
         said = "No findings."
     if not clean:
-        # ponytail: unstructured output is one finding, so it still needs a disposition. Findings
-        # number on from earlier rounds', whatever numbers the reader used.
+        # Treat unstructured output as one finding and continue the earlier rounds' numbering.
         numbers = itertools.count(max(blocks, default=0) + 1)
         said = score.notes(FINDING.sub(lambda match: f"{next(numbers)}.{match[0][-1]}",
                                        said if FINDING.search(said) else f"1. {said}"))
@@ -418,7 +441,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
                   if result["native"] else ""),
               # A session subagent's read has no measured time, so it records none.
               "read_at": repo.now(), "seconds": str(result.get("seconds", "")), "read_hash": read_hash,
-              "round": str(round_number), "passed": "yes" if clean else "no",
+              "round": str(round_number), "passed": "yes" if clean else "no", "read_bar": "narrow",
               "doc_seen": read_hash, "spec_seen": _store(top, spec_text.encode("utf-8")),
               "answers_seen": result.get("answers_seen", ""),
               "notes_seen": _store(top, old.encode("utf-8")),
@@ -427,6 +450,10 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
                          if reader == "claude" and not result["native"] else ""}
     kept = findings.rstrip("\n") if later else head.strip()
     combined = f"{kept}\n\n## Round {round_number}\n\n{said}\n"
+    limited = read_notes.at_limit(record, combined, repo.config(top)["cold_read_rounds"])
+    if limited:
+        combined, record = read_notes.accept_limit(record, combined, is_story)
+        clean = True
     _write(notes, _notes(record, combined))
     if problem := read_notes.invalid(combined, text.decode("utf-8")):
         repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
@@ -443,15 +470,13 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
             state["status"] = "read"
         changed.append(repo.write_state(target, repo.add_step(state, "read"), top))
     if clean:  # a passing round is committed, so tasks and pull requests carry what passed
-        outcome = "found nothing" if said == "No findings." else "had no blocking notes"
+        outcome = ("reached its round limit" if limited else
+                   "found nothing" if said == "No findings." else "had no blocking notes")
         if reader == "antigravity":
             from forge.antigravity import require_unfiltered
             require_unfiltered(top, changed)
         repo.commit_state(f"Round {round_number} of the cold read of {rel} {outcome}", *changed,
                           top=top)
-    if stopped(record, combined, repo.config(top)["cold_read_rounds"]):
-        repo.refuse(REFUSALS["read_loop"], target=target, round=round_number,
-                    question=read_question(text.decode("utf-8"), _text(notes)))
     print(f"Round {round_number} of the cold read of {rel} {outcome}.\nNext: forge next" if clean else
           f"Wrote round {round_number} of the cold read to {_rel(top, notes)}.\n"
           f"Next: give every blocking finding a disposition, amend the doc, then forge read {target}")
@@ -742,32 +767,6 @@ def changed_since_read(read_hash: str | None, doc_hash: str, text: str | None = 
     return (old is None
             or _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(old)), {}, False)
             != _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(text)), {}, False))
-
-
-def passed(record: dict[str, str], findings: str) -> bool:
-    """The latest round has no blockers or the human accepted it; never trust the passed flag."""
-    if record.get("loop_choice") == "accept" and record.get("loop_reason"):
-        return True
-    heading = re.search(rf"^## Round {re.escape(record.get('round') or '')}[ \t]*$", findings, re.M)
-    if not record.get("round") or not heading:
-        return False
-    text = findings[heading.end():].strip()
-    if text == "No findings.":
-        return True
-    parts = FINDING.split(text)
-    return (len(parts) > 1 and parts[0].strip() in ("", "No findings.")
-            and not any(score.note_holds(body) for body in parts[2::2]))
-
-
-def stopped(record: dict[str, str], findings: str, limit: int = 2) -> bool:
-    """At the limit, P0s get a round before a repeated P0 stop; other open notes stop."""
-    latest = _latest(record, findings)
-    previous = {n: b for n, b in _latest(
-        {"round": str(int(record.get("round") or 0) - 1)}, findings).items() if n not in latest}
-    p0 = lambda notes: any(score.note_holds(FINDING.sub("", block, count=1))
-                           and score.bar(score.parse(block)) == "block" for block in notes.values())
-    return (int(record.get("round") or 0) >= limit and not passed(record, findings)
-            and not record.get("loop_choice") and (not p0(latest) or p0(previous)))
 
 
 def rounds(notes: str | None, state: str | None = None) -> bool:
@@ -1147,7 +1146,7 @@ COMMANDS = [
               (('--resolve',), {"choices": ["accept", "more", "split"]}),
               (('--reason',), {})],
      "position": 90,
-     "listing": '| `forge read <KEY or spec or decision>` | Reads a story doc, spec or decision. At the round limit, open notes below P0, or P0 notes in two rounds in a row, wait for `--resolve more`, `split` or `accept` with `--reason "<human\'s choice>"` |'},
+     "listing": '| `forge read <KEY or spec or decision>` | Reads a story doc, spec or decision. At the round limit, open story notes become checks for the builders. Specs and decisions keep open notes as accepted risks. An earlier high-harm stop still takes `--resolve more`, `split` or `accept` with `--reason "<human\'s choice>"`. |'},
 ]
 
 GROUP_HELP = {"story": "Start a story, or record its outcome"}

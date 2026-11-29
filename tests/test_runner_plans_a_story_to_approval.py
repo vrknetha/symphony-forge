@@ -286,11 +286,12 @@ def test_5_runner_resumes_planning_after_a_committed_change(
         assert joined.returncode == 0, joined.stdout + joined.stderr
         assert "Added the idea to the story PLAN" in joined.stdout
         notes = folder / "plans/PLAN.read.md"
-        wake(lambda: "## Round 3" in notes.read_text("utf-8"))
+        wake(lambda: "## Round 2" in notes.read_text("utf-8"))
         steps = [json.loads(line)["step"] for line in turns.read_text("utf-8").splitlines()]
-        assert steps == ["Write the plan for PLAN.", "Write the plan for PLAN.",
-                         "Answer the cold read for PLAN."]
-        assert "Disposition: keep" in (folder / "plans/PLAN.read.md").read_text("utf-8")
+        assert steps == ["Write the plan for PLAN.", "Write the plan for PLAN."]
+        second_round = notes.read_text("utf-8").split("## Round 2", 1)[1]
+        assert "Harm 3" in second_round
+        assert "Disposition:" not in second_round
 
 
 @pytest.mark.platform
