@@ -672,7 +672,10 @@ with the Forge release. Neither gets `docs/handover.md` until its first hand ove
 
 You never edit `forge.toml` by hand. Ask your coding agent to upgrade Forge, or to change any
 other setting such as the workers or the test command; it asks you first, with options, then
-makes the change in a fix like any other.
+makes the change in a fix like any other. The worker brief permits settings edits when the
+fix's Done-when or the story part's covered Done-when, including its details, names `forge.toml`.
+Workers in repos set up at init or adoption get this brief from the installed release. Workers
+in existing repos get it after upgrading Forge.
 
 Before an upgrade, wait until no Forge runs are in progress anywhere on the machine.
 Let workers, plan reads, tests and close finish first. An install during a close can mix two releases.
@@ -685,7 +688,9 @@ fix. Close's last line says who merges, as described in Merging a ready item. Wh
 refuses, follow its `Next:` line; running it again picks up where it stopped.
 If rounds are active, upgrade names them and waits for them to finish. The background runner
 holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait and let the
-runner resume. Follow the upgrade's `Next:` line for any steps required before installation.
+runner resume. New repos start on the installed release at init or adoption. For existing repos,
+this release's `forge next` lists any required pre-install steps before the upgrade command on
+the `Next:` line.
 
 If your installed Forge is too old to run `forge upgrade`, use the install and upgrade
 commands in [Recovering upgrades from the retired GitHub repository](#recovering-upgrades-from-the-retired-github-repository).

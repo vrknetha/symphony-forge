@@ -464,8 +464,10 @@ For a task part, name `forge.toml` in the plan's covered Done-when details in th
 and commit the plan there. These details do not change the approved numbered result.
 Then run `forge close <item>` again. A version-pin-only difference still passes.
 Initial migration and adoption keep their new settings until their first pull request merges.
-New and earlier-adopted repos get this check on upgrade. Workers edit `forge.toml` only when a
-fix's Done-when names `forge.toml` (never on a story part).
+The worker brief permits edits to `forge.toml` when the fix's Done-when or the story part's
+covered Done-when, including its details, names the file. Workers in repos set up at init or
+adoption get this brief from the installed release. Workers in existing repos get it after
+upgrading Forge.
 New and existing repos can choose Antigravity for builds and fixes after installing this release.
 Use `[models.build.antigravity]`, `[models.fix.antigravity]` or `[models.lite.antigravity]`
 (in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Forge uses the account's default model when the entry is absent.
@@ -1275,8 +1277,7 @@ without the setting keeps the current full-run and whole-source review rules, in
 earlier-adopted repo whose sign-off record says `sample_data: true`.
 
 Ask the person before turning on `sample_data = true` in `forge.toml`, then start a settings fix
-whose `--done` names `forge.toml` so its worker makes the edit (a worker never edits `forge.toml`
-without `forge.toml` in its fix's Done-when). Existing clients get the new sign-off behaviour after the setting is
+whose `--done` names `forge.toml` so its worker makes the edit. Existing clients get the new sign-off behaviour after the setting is
 written, and get the brief rules after upgrading and syncing. They do not need to add prototype
 design files for sign-off. A sample-data repo may approve its rules page and start stories with an
 open `Personal data` answer. A repo that never declared sample data keeps today's refusal at rules
@@ -1694,8 +1695,10 @@ After an upgrade, forge upgrade and then forge next (once on each computer) list
 release and the open known Forge issues. Tell the owner the changes that affect them in plain
 words, follow each line's instruction, and read the "Known Forge issues" part at the end of
 this guide.
-`forge next` gives the upgrade command and any steps required before installation when PyPI has
-a newer release than the repo pins. If upgrade refuses outside the default branch, move to the main checkout.
+New repos start on the installed Forge release at init or adoption. For existing repos, this
+release's `forge next` lists any required pre-install steps before the upgrade command on the
+`Next:` line when PyPI has a newer release than the repo pins.
+If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.
 If the upgrade's fix name belongs to a dropped or restored fix with no other work, upgrade
