@@ -114,7 +114,9 @@ def _run_pr_check_job(env, where, steps, branch="fix/tidy-readme") -> subprocess
     until the job installs one: each step in bash -e, each seeing what earlier steps added to
     $GITHUB_ENV, stopping at the first failure."""
     (env.repo.bin / "forge").unlink()
-    env.repo.git("push", "-q", "origin", "HEAD:refs/pull/1/head", cwd=where)
+    # GitHub creates the pull request ref on the server before the runner starts.
+    remote = env.repo.git("remote", "get-url", "origin")
+    env.repo.git("--git-dir", remote, "fetch", "-q", str(where), "HEAD:refs/pull/1/head")
     github_env = env.tmp / "github-env"
     github_env.write_text("", "utf-8")
     variables = {**os.environ, "PR": "1", "GITHUB_ENV": str(github_env), "RUNNER_TEMP": str(env.tmp),

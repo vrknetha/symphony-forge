@@ -114,7 +114,11 @@ def _stub_forge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str = 
     input, and fails the call named by failing. The tests' own forge calls still run the real one."""
     folder, log = tmp_path / "hook-forge", tmp_path / "hook-calls.log"
     folder.mkdir()
-    _executable(folder / "forge", f'#!/bin/sh\n{{ echo "$*"; cat; echo; }} >> "{log.as_posix()}"\n'
+    forge = shutil.which("forge")
+    assert forge is not None
+    version = subprocess.check_output([forge, "--version"], text=True, timeout=60).strip()
+    _executable(folder / "forge", f'#!/bin/sh\nif [ "$1" = --version ]; then echo "{version}"; exit; fi\n'
+                                  f'{{ echo "$*"; cat; echo; }} >> "{log.as_posix()}"\n'
                                   f'[ "$*" != "{failing}" ]\n')
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("XDG_BIN_HOME", str(folder))  # host hooks put uv's tool folder first
@@ -438,6 +442,7 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
     broken = tmp_path / "broken"
     broken.mkdir()
     _executable(broken / "forge", '#!/bin/sh\nexec /nonexistent/forge-interpreter "$@"\n')
+    _executable(broken / "uvx", '#!/bin/sh\nexit 1\n')
     path = [folder for folder in os.environ["PATH"].split(os.pathsep)
             if not (Path(folder) / "forge").is_file()]
     env = {**os.environ, "PATH": os.pathsep.join([str(broken), *path]),
