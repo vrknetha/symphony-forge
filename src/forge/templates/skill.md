@@ -249,8 +249,12 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
-Check progress with `forge board` and
-`forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
+Check progress with `forge board` and `forge next`. In an open coordinator chat, keep one
+`forge next --wait` command active in the background. It returns on the first new stop, even
+while other runs continue. Tell the owner in one line what the item needs. Answer questions
+that the coordinator can settle from the repo, the approved plan, or a recorded decision.
+Then start the wait again. If it says no work is left, wait until new work starts.
+The runner never approves a plan. The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a high-harm cold-read stop from before the upgrade stops
 that story while other stories continue. When a writer asks a question, add your answer under the
 existing `Question for the owner` heading in the plan's Notes, commit the plan and story record
@@ -2040,7 +2044,9 @@ Busy local CI jobs reduce the available budget until they finish. Within the rem
 first, first-come within each group; runs print their place and why when they start waiting and
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
-run is working as meant; the background runner keeps moving work without a chat watching it. When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
+run is normal. The background runner continues even if the chat is closed. In an open chat,
+use the single `forge next --wait` command to hear about the first new stop.
+When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
 content history, never commit dates: an older copy on the default branch does not block a start.
 When only the story doc differs, `forge task start` merges the default branch into the clean

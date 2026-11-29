@@ -11,7 +11,7 @@
 | `forge handback <target>` | Records a session subagent result and frees its held place |
 | `forge migrate` | Moves a client from the copied-in Forge in one pull request |
 | `forge upgrade [release]` | Upgrades Forge to the release, or the newest: installs it, has it refresh Forge's files in a fix, and closes that fix |
-| `forge next` | Says where things stand and gives the exact next command |
+| `forge next [--wait]` | Says where things stand, or waits for the first new stop |
 | `forge board` | Opens the live board page on this computer; stops after 30 minutes with no page open or Ctrl-C (`--out <path>` writes every item's facts as JSON instead) |
 | `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--aws setup|off|status` manages private-repo AWS Actions runners |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |

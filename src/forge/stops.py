@@ -8,6 +8,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -107,16 +109,88 @@ def add(top: Path, item: str) -> None:
             _write(path, data)
 
 
-def _still_waiting(top: Path, item: str, default: str) -> bool:
+def _still_waiting(top: Path, item: str, landed: str) -> bool:
     tree = _worktree(top, item)
     if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
         from forge import approval
 
         return approval.waiting_digest(item, tree) is not None
-    if task._merged(f"origin/{default}", item, top):
+    if task._merged(landed, item, top):
         return False
     state = repo.read_state(item, tree)
     return bool(state and state.get("status") != "dropped")
+
+
+def wait_for_stop(top: Path) -> int:
+    """Wait for a change in the local runner records without refreshing GitHub."""
+    from forge import planrun, runner
+
+    path = _path(top)
+    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
+    baseline: dict[str, str] | None = None
+    while True:
+        # Other processes can change the worktrees and Git refs between polls.
+        with repo.command_cache():
+            data = _read(path)
+            landed = story.landed_ref(top)
+            cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
+                days=runner.CURRENT_DAYS)
+            current, pending = runner._current_parts(top, cutoff)
+            open_stops = {
+                item: data["told"].get(item, "") for item in dict.fromkeys([*data["told"], *data["stopped"]])
+                if repo.ITEM.fullmatch(item)
+                and (item in data["stopped"] or parked(top, item))
+                and (item in pending or _still_waiting(top, item, landed))
+            }
+            if baseline is None:
+                baseline = open_stops
+            else:
+                for item, signature in open_stops.items():
+                    if baseline.get(item) != signature:
+                        _print_stop(top, item, item in data["stopped"])
+                        return 0
+                baseline = open_stops
+            if not (open_stops or pending or any(
+                not task._merged(landed, item, top)
+                and (item.split("/", 1)[0] in current if "/" in item else runner._current(cutoff, state))
+                for item, _, _, state in runner._local_started(top)
+            ) or any(
+                planrun.eligible(key, tree, path.parent / f"plan-{key}.lock")
+                for key, tree in story.stories_here(top).items()
+            )):
+                print("No work is left.")
+                return 0
+        time.sleep(tick)
+
+
+def _print_stop(top: Path, item: str, owner_stopped: bool) -> None:
+    prefix = f"[{item}] "
+    lines = []
+    if owner_stopped:
+        lines = ["You stopped this item."]
+    else:
+        # The runner already logs the child output that supplied the desktop notice.
+        with contextlib.suppress(OSError):
+            for line in reversed((_path(top).parent / "runner.log").read_text(
+                    encoding="utf-8", errors="replace").splitlines()):
+                if line.startswith(prefix):
+                    lines.append(line.removeprefix(prefix))
+                elif lines:
+                    break
+        lines.reverse()
+    ready = next((line for line in reversed(lines) if line.startswith(f"{item} is ready; a human merges")), "")
+    body = _notice_body(top, item, 0 if ready else 1, lines)
+    print(f"{item} needs you:\n{body}")
+    if not any(line.startswith("Next: ") for line in body.splitlines()):
+        step = next((line for line in reversed(lines) if line.startswith("Next: ")), "")
+        if not step:
+            if ready:
+                step = f"Next: merge {ready.rsplit(': ', 1)[-1]}"
+            elif codex.record(top, item).get("question") and not owner_stopped:
+                step = f'Next: forge work {item} --note "<answer>"'
+            else:
+                step = "Next: forge next" if not owner_stopped else f"Next: forge land {item}"
+        print(step)
 
 
 def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
@@ -289,14 +363,14 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
 def summary(top: Path, merged: list[str]) -> None:
     """Send the end-of-run summary notice for a repo the runner worked on."""
     path = _path(top)
-    default = repo.default_branch(top)
+    landed = story.landed_ref(top)
     merged_set = set(merged)
     with codex._one_at_a_time(path):
         data = _read(path)
         kept_stopped = [item for item in data["stopped"]
-                        if item not in merged_set and _still_waiting(top, item, default)]
+                        if item not in merged_set and _still_waiting(top, item, landed)]
         kept_told = {item: sig for item, sig in data["told"].items()
-                     if item not in merged_set and _still_waiting(top, item, default)}
+                     if item not in merged_set and _still_waiting(top, item, landed)}
         if kept_stopped != data["stopped"] or kept_told != data["told"]:
             data["stopped"] = kept_stopped
             data["told"] = kept_told
