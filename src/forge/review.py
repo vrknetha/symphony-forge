@@ -388,7 +388,14 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         if not cfg["interfaces"] and not state.get("allow_large"):
             chosen.insert(1, "promote")
     has_web = any((top / path / "package.json").is_file() for path in ("apps/web", "web", "frontend"))
-    chosen += (["screens"] if cfg["repo"] == "client" and has_web else []) + ["app-rules", "design-context"]
+    if cfg["repo"] == "client" and has_web:
+        chosen.append("screens")
+    if cfg["repo"] != "forge-source" or any(
+        path.startswith(("src/forge/templates/starter/", "src/forge/templates/starter-python/"))
+        for path in changed
+    ):
+        chosen.append("app-rules")
+    chosen += ["review-footer", "design-context"]
     values["design_context"], owned_design = (antigravity.review_design_context(
         top, cfg, values.get("changes", ""), user_facing) if cfg.get("reviews") == "antigravity"
         else worker.design_context(top, doc_text, user_facing, review_base=previous.get("commit") or base))
