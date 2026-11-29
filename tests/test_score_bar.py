@@ -207,11 +207,11 @@ def test_3_settled_notes_reach_later_reads_and_reviews_as_known(env, tmp_path, c
     known = env.prompt().split("## Known and accepted", 1)[1].split("##", 1)[0]
     assert "Sign-in is out of scope" in known and "The title could be shorter" in known
 
-    # The part's second review has P1s at the bar; the owner accepts them as follow-ups.
+    # The part's second review stops for a P0 and records ordinary findings as follow-ups.
     env.commit(where, "app.py", "print('saved twice')\n")
-    env.reviews(blocked(*[_scored("P1", title, "Gain 4, Work 1, Harm 2\nRaise: Functional")
-                          for title in ("Saving drops the basket", "Saving skips the coupon",
-                                        "Saving forgets the address")],
+    env.reviews(blocked(_scored("P0", "Saving drops the basket", "Gain 5, Work 1, Harm 5\nRaise: Functional\n"
+                        "Case: normal use - Saving deletes the basket."),
+                        _scored("P1", "Saving skips the coupon", "Gain 4, Work 1, Harm 2\nRaise: Functional"),
                         _scored("P2", "Label spacing", "Gain 2, Work 1, Harm 1\nRaise: Functional")))
     stopped = env.close("SHOP/T1")
     assert stopped.returncode == 1 and "Ask the human" in stopped.stderr

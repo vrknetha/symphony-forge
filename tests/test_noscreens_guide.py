@@ -167,8 +167,10 @@ def test_7_the_review_reports_a_person_facing_api_with_no_screen(
         env.reviews(blocked(review_finding))
         closed = env.close(item)
         output = closed.stdout + closed.stderr
-        assert closed.returncode == 1, output
+        assert closed.returncode == 0, output
+        assert "Ready:" in output
         assert "Screen: /api/v1/orders" in output
+        assert "Does not block: Named follow-up at the round limit." in output
         assert REVIEW_RULE in " ".join(env.prompt().split())
     else:
         env.reviews(CLEAN)

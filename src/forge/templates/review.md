@@ -556,7 +556,7 @@ score Harm from the evidence in that finding.
 
 Raise new findings for unmet listed plan checks or for P0 problems that happen in normal use.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
-Forge asks the owner about each finding below P0 that is still open at the round limit.
+Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 
 Previous round's findings and answers:
 $findings

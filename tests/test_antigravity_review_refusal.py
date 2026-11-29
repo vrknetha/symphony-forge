@@ -69,6 +69,6 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
     }, indent=2))
     reviewed = env.close(item)
     output = reviewed.stdout + reviewed.stderr
-    assert reviewed.returncode == 1, output
-    assert "The review left serious findings open" in output, output
+    assert reviewed.returncode == 0, output
     assert serious["title"] in output, output
+    assert "Does not block: Named follow-up at the round limit." in output, output

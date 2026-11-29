@@ -129,8 +129,14 @@ def of(finding: dict[str, Any]) -> Scores | None:
     return (finding["gain"], finding["work"], finding["harm"]) if "harm" in finding else None
 
 
+def split(finding: dict[str, Any]) -> bool:
+    return str(finding.get("follow_up", "")).startswith("Split into")
+
+
 def holds(finding: dict[str, Any], level: str | None = "P1") -> bool:
     """P0 always holds; other findings use the bar, or priority when unscored."""
+    if split(finding):
+        return False
     if finding.get("priority") == "P0":
         return True
     if finding.get("follow_up") or RARE.search(finding.get("body", "")):
@@ -164,6 +170,9 @@ def identity(file: Any, title: Any) -> tuple[str, str]:
     return " ".join(str(file).split()).casefold(), re.sub(r"^(?:(?:\[p[0-3]\]|not fixed:)\s*)+", "", title)
 
 
+ROUND_LIMIT_FOLLOW_UP = "Named follow-up at the round limit"
+
+
 def pending(finding: dict[str, Any]) -> bool:
     """Whether a finding is a post-merge check that never blocks."""
     return finding.get("follow_up") == PENDING
@@ -188,7 +197,7 @@ def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: 
         reason = because.get(n, f.get("follow_up", ""))
         outcome = ("follow-up" if n in accepted else
                    "lived with" if reason.startswith(("settled area", "known:")) else "accepted" if n in because
-                   else "open" if f.get("required_done_when") or holds(f, result.get("blocking_level"))
+                   else "open" if not split(f) and (f.get("required_done_when") or holds(f, result.get("blocking_level")))
                    else "follow-up" if f.get("follow_up") or RARE.search(f.get("body", ""))
                    or bar(of(f)) == "follow-up" else "lived with")
         if key not in by:

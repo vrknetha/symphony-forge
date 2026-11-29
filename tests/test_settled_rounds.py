@@ -97,6 +97,7 @@ def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
         for host in (".codex", ".claude"):
             skill = (top / host / "skills/forge/SKILL.md").read_text("utf-8")
             assert "Settled findings stay settled" in skill
+            assert "Changed or different evidence can reopen the finding." in " ".join(skill.split())
             assert "they cannot block or start another round" in " ".join(skill.split())
 
     if adopted:
