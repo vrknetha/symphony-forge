@@ -395,10 +395,10 @@ with one tool `workers` is ignored, including for design work. Upgrade Forge bef
 `tools` to an older repo. The planning, approval, build, review, CI and merge process is the same
 with any choice. Claude worker rounds use the Agent SDK whenever installed, including in
 a Claude coordinator. Without it, that coordinator uses its background subagent. Codex rounds
-in a Codex coordinator stay native; other Codex rounds use the app server. Plan reads on
-the coordinator's tool stay native. Code reviews use the selected tool and its `[models.review]`
-model and effort through Autoreview. With both selected, reviews use Codex when installed,
-otherwise Claude. Unset entries use Autoreview's defaults.
+in a Codex coordinator stay native; other Codex rounds use the app server. With both tools,
+the first cold read uses the other family from the session that runs it. Forge keeps that
+reader for repairs while it is installed. If the other tool is missing, run `forge doctor --fix`.
+An explicit `reviews` choice must differ from the plan author's family.
 
 For a native plan read, `forge read <target>` hands out the `reader` role, the plan's checkout
 and its prompt. Run that background subagent in your session, then record its final message
@@ -453,11 +453,12 @@ For plan reads, use this line:
 Move a single build, fix or lite entry to its family's table first. Run `forge sync` after
 changing settings to refresh subagent roles.
 
-Every normal, light and prototype sign-off review runs through the external Autoreview
-program on the repo's tool: Claude with `tools = "claude"`, Codex with `tools = "codex"`.
-With `tools = "both"`, reviews use Codex when installed and Claude otherwise.
-Forge passes the selected tool's `[models.review]` model and optional effort to Autoreview.
-An unset entry or effort uses Autoreview's default. Existing review entries stay unchanged.
+Normal, light and prototype sign-off reviews run through Autoreview. A one-tool repo uses its
+own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
+keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
+review. Prototype sign-off still uses Codex when installed and Claude otherwise.
+New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
+settings. Unset model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and

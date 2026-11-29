@@ -224,7 +224,7 @@ the next merge.
 | "Build with Antigravity" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `workers = "antigravity"`. Install Antigravity CLI 1.5.12 or newer and run `agy` to sign in. |
 | "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
 | "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
-| "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. The reviewer must use a different family from the builder. |
+| "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
 | "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus lint). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of 'Adopt a live app'); the nightly full run covers the rest |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
@@ -534,9 +534,13 @@ Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
 Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
 Without a coordinating session, a one-tool repo waits for it.
-Reviews run externally through Autoreview on the named tool; with both, Codex when installed,
-otherwise Claude. Normal, light and sign-off reviews use `[models.review]` or its per-tool entries.
-Unset entries use Autoreview's default model and effort; unset effort uses its default effort.
+With both tools, Autoreview uses Codex for work built by Claude or Antigravity.
+Codex-built work keeps its Codex review until Claude passes the recorded cases.
+Forge stops if the selected tool is missing. A one-tool repo uses its own tool.
+New repos use Terra at max effort for Codex code reviews. Existing repos keep their model settings.
+The first cold read uses the other family from the session that runs `forge read` with both tools.
+Forge keeps that reader for repairs while it is installed. If the other tool is missing, run
+`forge doctor --fix`. An explicit `reviews` cannot name the plan author's family.
 
 **Running a handed-out round.** When Forge prints a subagent instruction, run that instruction
 as a background subagent of the named role. Keep the item's chat while the session is open;
@@ -601,7 +605,8 @@ Before `forge init` writes any files in a new or existing repo, it checks Git's 
 When `forge init` writes settings, it checks `claude auth status` and `codex login status`.
 If only Claude is signed in, it sets `tools = "claude"` and `workers = "claude"` and says so.
 If only Codex is signed in, it sets `tools = "codex"` and `workers = "codex"`.
-Otherwise it sets `workers = "claude"`: Claude builds, and code reviews use Codex when it is installed, and cold reads use the other tool than the one you coordinate with. An unavailable check keeps that default unless the binary is missing.
+Otherwise it sets `workers = "claude"`. Claude builds, Codex reviews, and the first cold read uses
+the other tool from the session that runs it.
 If neither tool is signed in, it asks you to sign in. Existing repos keep their settings.
 `forge doctor` says when the repo needs Codex but Codex is not signed in, and gives `codex login`.
 
@@ -1347,11 +1352,10 @@ the signer.
 Forge writes the current Answers section into the sign-off record, so the record always quotes the
 brief used for sign-off.
 
-Every normal, light and sign-off review runs through the external Autoreview program:
-Claude when `tools = "claude"`, Codex when `tools = "codex"`. With `tools = "both"`,
-it uses Codex when installed and Claude otherwise. Forge passes the selected tool's
-`[models.review]` model and optional effort to Autoreview; without an entry, it uses
-Autoreview's defaults. New and earlier-adopted repos get this behaviour on the current release.
+Normal, light and sign-off reviews run through Autoreview. A one-tool repo uses its own tool.
+With both tools, normal and light code reviews use Codex by default. Sign-off still uses Codex
+when installed and Claude otherwise. Forge passes the selected tool's model and optional effort
+to Autoreview. Unset values use Autoreview's defaults.
 A requested working prototype proves the demo steps and its security and data boundaries.
 Its light review checks demo breakage, security and data loss, using `[models.light_review]`.
 A requested working prototype gets a light review that blocks only on P0 findings.
@@ -2369,6 +2373,7 @@ For a fix, close also runs its new or changed pytest Done-when tests on the code
 
 A person can ask you to skip the model review for a task or fix. Run `forge close <item> --no-review --by "<name>" --reason "<why>"` only when a person asks. Close adds the name and reason to the pull request. Close refuses if an earlier review blocked the item. Tests, CI, design checks and merge still run.
 
+A fix gets one full code review and a story part gets up to two.
 Ordinary open findings become named follow-ups at the round limit. After two reviews (two blocked
 reviews for a fix), an open P0 or unmet approved requirement needs the owner's choice unless close
 applies the policy above. Forge asks the owner to choose one more round, split or accept.

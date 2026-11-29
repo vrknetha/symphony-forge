@@ -490,22 +490,17 @@ def _stays_pinned(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
                              "--subagent", "pinned-reader", "--text", "No findings.")
     assert finished.returncode == 0, finished.stdout + finished.stderr
 
-    # From the other coordinator, a missing recorded app starts a fresh native reader.
+    # From the other coordinator, a missing recorded app in a both-tools repo stops.
     reader.coordinate("codex")
     _no_claude(repo, monkeypatch, tmp_path)
     reader.doc.write_text(reader.doc.read_text("utf-8") + "\nSaved baskets expire after thirty days.\n",
                           encoding="utf-8")
-    moved = reader.native("read", "SHOP")
-    assert moved.returncode == 0, moved.stdout + moved.stderr
-    native = json.loads(moved.stdout)
-    assert native["reason"] == "its reader, Claude Code, is no longer installed"
-    assert native["tool"] == "codex" and native["model"] == "gpt-6.1-terra"
-    assert "Round 3 of your cold read" in native["fresh_prompt"]
-    assert "You are doing the one cold read" in native["fresh_prompt"]
-    finished = reader.native("handback", "SHOP", "--round", str(native["round"]),
-                             "--subagent", "replacement-reader", "--text", "No findings.")
-    assert finished.returncode == 0, finished.stdout + finished.stderr
-    assert "reader: codex (gpt-6.1-terra), a subagent of this Codex session" in reader.text()
+    notes = reader.text()
+    refused = reader.native("read", "SHOP")
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "Claude Agent SDK, which isn't installed" in refused.stderr
+    assert "Next: forge doctor --fix" in refused.stderr
+    assert reader.text() == notes
 
 
 def _native_round(reader, text="No findings."):
@@ -523,6 +518,8 @@ def _one_app(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     # Only Claude Code: the session's reader replaces the old separate CLI conversation.
     reader = _setup(repo, monkeypatch, tmp_path, sdk_data, "claude")
     reader.coordinate("claude")
+    local = repo.path / "forge.local.toml"
+    local.write_text('tools = "claude"\n', encoding="utf-8")
     _no_codex(monkeypatch, tmp_path)
     _native_round(reader, f"1. {FIRST}\n")
     assert "reader: claude (opus), a subagent of this Claude Code session" in reader.text()
@@ -537,6 +534,7 @@ def _one_app(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     _no_claude(repo, monkeypatch, tmp_path)
     codex = Reader(repo, monkeypatch, "codex")
     codex.coordinate("codex")
+    local.write_text('tools = "codex"\n', encoding="utf-8")
     codex.notes.unlink()
     _native_round(codex, f"1. {FIRST}\n")
     assert "reader: codex (gpt-6.1-terra), a subagent of this Codex session" in codex.text()
