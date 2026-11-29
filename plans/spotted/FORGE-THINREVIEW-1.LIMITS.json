@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tThe board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 325,
+      "text": "The board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
       "kind": "edge",
       "path": "src/forge/review.py",
