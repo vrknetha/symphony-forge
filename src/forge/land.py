@@ -8,15 +8,17 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
+import tomllib
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
+from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -52,6 +54,35 @@ def _release_lock() -> None:
         codex._unlock(_active_lock)
         _active_lock.close()
         _active_lock = None
+
+
+def checkout_command(top: Path) -> list[str] | None:
+    """Run the Forge source project even before its version is available as a package."""
+    if not all((top / name).is_file() for name in ("src/forge/cli.py", "uv.lock", "forge.toml")):
+        return None
+    try:
+        if tomllib.loads((top / "forge.toml").read_text("utf-8")).get("repo") == "forge-source":
+            return [shutil.which("uv") or "uv", "run", "--frozen", "--project", str(top), "forge"]
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        pass  # Let the normal config check report malformed settings.
+    return None
+
+
+def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
+    """Use the item checkout for a named land run, or the current source project for its pin."""
+    if repo.ITEM.fullmatch(item):
+        branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
+        trees = story.worktrees(top)
+        for branch in branches:
+            if (folder := trees.get(branch)) is not None and folder != top:
+                if command := checkout_command(folder):
+                    return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
+    if checkout_command(top):
+        release = "v" + repo._pin((top / "forge.toml").read_text("utf-8"))  # pyright: ignore[reportPrivateUsage]
+        if (release != f"v{__version__}" and repo.VERSION.fullmatch(release)
+                and os.environ.get("FORGE_PINNED_RUN") != release):
+            return repo.run_release(release, args, top)
+    return None
 
 
 def land(args: argparse.Namespace) -> int:

@@ -463,6 +463,11 @@ def release_notice(top: Path) -> list[str]:
                     tag = None
                 json.dump(tag, claimed)
         if isinstance(tag, str) and RELEASE.fullmatch(tag) and _numbers(tag) > _numbers(pinned):
+            if _numbers("v1.2.50") <= _numbers(pinned) < _numbers("v1.2.52") <= _numbers(tag):
+                return [f"Forge {tag} is out (you pin {pinned}).",
+                        "Next: If Forge on PATH is older than v1.2.52, set FORGE_NO_RUNNER=1 "
+                        "and keep it set through the upgrade. Stop the background runner by hand. "
+                        f"Wait until forge lanes shows no active work. Then run forge upgrade {tag}."]
             return [f"Forge {tag} is out (you pin {pinned}): forge upgrade {tag}",
                     f"Next: forge upgrade {tag}"]
     except (repo.Refused, OSError, ValueError):

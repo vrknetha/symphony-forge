@@ -244,10 +244,12 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
         **clean, "findings": [p1], "overall_correctness": "patch is incorrect",
     }))
     before = len(calls(log))
-    blocked = close.close(item)
-    assert blocked.returncode == 1 and "The review left serious findings open" in blocked.stderr
-    assert p1["title"] in blocked.stderr + blocked.stdout
-    assert "(app.py:1)" in blocked.stderr + blocked.stdout
+    reviewed = close.close(item)
+    output = reviewed.stderr + reviewed.stdout
+    assert reviewed.returncode == 0, output
+    assert p1["title"] in output
+    assert "(app.py:1)" in output
+    assert "Does not block: Named follow-up at the round limit." in output
     runs = [row for row in records(repo, "events.jsonl")
             if row["item"] == item and row["event"] == "run end" and row["kind"] == "review"]
     assert runs[-1]["family"] == "antigravity" and runs[-1]["model"] == "gemini-4-neon"

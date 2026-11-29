@@ -24,7 +24,6 @@ from test_close import env  # noqa: F401
 from test_land import _agent, land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh,
-    _mark_installed_before,
     _install_process_tracker,
     _runner_exited,
     _wait_for,
@@ -56,7 +55,6 @@ def test_3_runner_stops_only_a_plan_at_its_limit_and_resumes_on_the_owners_choic
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
     _agent(land, 'tools = "claude"\ncold_read_rounds = 2\n')
-    _mark_installed_before(tmp_path)
     notice_log = _install_notifier(land)
     bin_dir = _plan_stub(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")

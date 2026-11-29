@@ -25,12 +25,11 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "At the round limit (the repo's setting, two by default) for a task or fix review, "
-    "close stops when findings below P0 are still open. "
-    "If close applied the owner's policy, complete its authorized repair round. "
-    "Otherwise, wait for the owner's recorded choice of one more round, "
-    "split or accept. An open P0 never stops for the owner: fix it in this round. "
-    "When the same P0 stays open two rounds in a row, Forge stops and asks the owner. "
+    "A fix gets one full review. A story part gets up to two. "
+    "Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open "
+    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "A cold read stops at the round limit (the repo's setting, two by default) when notes below "
     "P0 are still open, or when P0 notes are open in two rounds in a row. "
     "The coordinator records the owner's choice with "
@@ -43,7 +42,7 @@ SETTINGS = ("Workers never edit `forge.toml`. Never edit it even temporarily. It
             "coordinator, through a settings fix the owner asked for. Report a needed settings "
             "change in your last message instead. To run an extra suite, run its command directly "
             "alongside `forge test`.")
-SETTINGS_ALLOWED = ("This fix's Done-when names `forge.toml`. Edit only the named settings in "
+SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the named settings in "
                     "`forge.toml` and nothing else there. To run an extra suite, run its command "
                     "directly alongside `forge test`.")
 TEST_STEPS = {
@@ -610,8 +609,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     on: set[str] = set()
     design_text = ""
     untyped_fix = False
-    settings_text = (SETTINGS_ALLOWED if not match["task"] and task.settings_allowed(match[0], top, state)
-                     else SETTINGS)
+    settings_text = SETTINGS_ALLOWED if task.settings_allowed(match[0], top, state) else SETTINGS
     values: dict[str, str] = {
         "settings": settings_text,
         "test_step": TEST_STEPS[repo.config(top)["test_place"]],

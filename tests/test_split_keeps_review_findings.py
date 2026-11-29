@@ -45,17 +45,17 @@ def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, previ
     seed(env, "src/safe.py")
     item, where = env.start_approved_task(STORY_DOC) if kind == "task" else env.start_fix()
     safe = finding("P1", "Proven safe", "src/safe.py")
-    # Fixes and parts both stop after two blocked reviews and keep prior dismissals.
+    # A P0 in either item remains open through the owner stop after two reviews.
     last_round = 2
     for number in range(1, last_round + 1):
         env.commit(where, "src/a.py", f"pass  # round {number}\n")
         env.commit(where, "app.py", f"print({number})\n")
-        # Keep both split findings at the P1 bar.
+        # Both serious findings stay open so the owner can split them together.
         defects = [
-            {**finding("P1", "Round 1 defect", "src/a.py"),
-             "body": "Gain 4, Work 1, Harm 2\nEvidence for the open defect."},
-            {**finding("P1", "Second split defect", "app.py"),
-             "body": "Gain 4, Work 1, Harm 2\nEvidence for the second defect."},
+            {**finding("P0", "Round 1 defect", "src/a.py"),
+             "body": "Gain 5, Work 1, Harm 4\nEvidence for the open defect."},
+            {**finding("P0", "Second split defect", "app.py"),
+             "body": "Gain 5, Work 1, Harm 4\nEvidence for the second defect."},
         ]
         env.reviews(blocked(*defects, *([safe] if kind == "task" else [])))
         held = env.close(item)
@@ -107,6 +107,10 @@ def test_2_split_not_done_finding_stays_settled_in_a_later_review(env):
     missed = {**finding("P1", "Not done: The readme opens with a greeting", "src/a.py"),
               "body": "Gain 4, Work 1, Harm 2\nEvidence for the open defect."}
     env.reviews(blocked(missed))
+    first = env.close(item)
+    assert first.returncode == 1, first.stdout + first.stderr
+    assert "Next: forge work" in first.stderr
+    env.commit(where, "src/a.py", "pass  # repair review requirement\n", "Repair the required result")
     held = env.close(item)
     assert held.returncode == 1, held.stdout + held.stderr
     assert "Ask the human" in held.stderr, held.stdout + held.stderr

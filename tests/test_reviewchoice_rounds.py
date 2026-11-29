@@ -159,26 +159,23 @@ def test_3_cold_read_and_task_review_round_limits_are_configurable(env, case):
         task, _ = env.start_task(task="T1")
         closed = env.close(task)
         output = closed.stdout + closed.stderr
-        assert closed.returncode == 1, output
         assert finding["title"] in output
         if case.endswith("-one") and not p0:
-            assert ("Review round 1 of SHOP/T1 reached the round limit with open findings, "
-                    "so Forge stopped.") in closed.stderr
-            assert "reached the round limit with open findings" in closed.stderr
-            assert "One more round, split or accept?" in closed.stderr
+            assert closed.returncode == 0, output
+            assert "Named follow-up at the round limit" in output
+            assert "One more round, split or accept?" not in output
         else:
+            assert closed.returncode == 1, output
             assert "reached the round limit" not in closed.stderr
             assert "One more round, split or accept?" not in output
             assert "The review left serious findings open" in output
         return
 
-    # A fix stops after one review only when the configured limit is one.
+    # The task setting does not control the fix's one full review.
     finding = note("P1", "The readme loses its greeting")
     env.reviews(blocked(finding))
     fix, _ = env.start_fix()
     closed = env.close(fix)
-    assert closed.returncode == 1, closed.stdout + closed.stderr
-    assert ("Review round 1 of tidy-readme reached the round limit with open findings, "
-            "so Forge stopped.") in closed.stderr
-    assert "reached the round limit with open findings" in closed.stderr
-    assert "One more round, split or accept?" in closed.stderr
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Named follow-up at the round limit" in closed.stdout
+    assert "One more round, split or accept?" not in closed.stdout + closed.stderr

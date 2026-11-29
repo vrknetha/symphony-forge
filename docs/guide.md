@@ -10,14 +10,16 @@ inside Forge and goes into every worker's brief. How Forge behaves is set by its
 
 You need git, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv`, and the agent your
 repo uses: Claude Code, Codex, or both (new repos: Claude builds, and code reviews use Codex). Either agent can coordinate the work;
-with one tool selected, that tool reads plans. With both selected, the first read uses the other
+an explicit `reviews` choice takes priority for plan reviews. Set it in `forge.toml` or override
+it for this clone in `forge.local.toml`. When `reviews` is unset and one tool is selected, that
+tool reads plans. With both selected, the first read uses the other
 installed tool, or the coordinator's tool if the other is unavailable. Later reads keep that
 reader while available. A native read uses a separate `reader` subagent.
 `forge.toml` chooses which one builds tasks and fixes.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.51
+uv tool install symphony-forge==1.2.52
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -332,8 +334,12 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    refuses two tasks whose Scope paths share a prefix up to the first wildcard unless one waits
    for the other through After, directly or through another task. It names both tasks and says to
    put shared files, names and stubs in the first task, then make tasks that need them wait through
-   After and own only their files. Parts can share the exact paths of the four coordinator guides
-   without a Scope overlap or a `Shared file:` note. Keep any required After links.
+   After and own only their files. Parts can share the exact paths of the coordinator guide
+   template, the Claude and Codex copies, and the generated `docs/commands.md` without a Scope
+   overlap or a `Shared file:` note. Keep any required After links.
+   New client repos use this rule when you initialize them or adopt an existing app. Existing client
+   repos use it after upgrading to this release. The upgrade runs `forge sync` to refresh their
+   coordinator guides. Forge generates `docs/commands.md` only in its own repo.
    Paths with a segment named `tests`, `test`, `__tests__` or `spec`
    do not cause Scope overlaps. Parts can share these test paths without an After link. Explicit
    After links still apply. An in-flight story gets the same check at its next plan check;
@@ -670,7 +676,10 @@ with the Forge release. Neither gets `docs/handover.md` until its first hand ove
 
 You never edit `forge.toml` by hand. Ask your coding agent to upgrade Forge, or to change any
 other setting such as the workers or the test command; it asks you first, with options, then
-makes the change in a fix like any other.
+makes the change in a fix like any other. The worker brief permits settings edits when the
+fix's Done-when or the story part's covered Done-when, including its details, names `forge.toml`.
+Workers in repos set up at init or adoption get this brief from the installed release. Workers
+in existing repos get it after upgrading Forge.
 
 Before an upgrade, wait until no Forge runs are in progress anywhere on the machine.
 Let workers, plan reads, tests and close finish first. An install during a close can mix two releases.
@@ -683,8 +692,9 @@ fix. Close's last line says who merges, as described in Merging a ready item. Wh
 refuses, follow its `Next:` line; running it again picks up where it stopped.
 If rounds are active, upgrade names them and waits for them to finish. The background runner
 holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait and let the
-runner resume. The first upgrade from v1.2.50 still requires you to stop the background runner
-by hand and let active rounds finish.
+runner resume. New repos start on the installed release at init or adoption. For existing repos,
+this release's `forge next` lists any required pre-install steps before the upgrade command on
+the `Next:` line.
 
 If your installed Forge is too old to run `forge upgrade`, use the install and upgrade
 commands in [Recovering upgrades from the retired GitHub repository](#recovering-upgrades-from-the-retired-github-repository).

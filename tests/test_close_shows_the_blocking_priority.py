@@ -1,4 +1,4 @@
-"""Worker stops still treat score-based blockers as P0 after two rounds."""
+"""Close shows reviewer priority and stops for score-based P0s after two reviews."""
 import pytest
 
 from test_close import blocked, env, finding  # noqa: F401
@@ -27,9 +27,9 @@ def test_1_close_shows_the_priority_that_blocks_past_the_round_limit(env, adopte
         env.commit(where, "app.py", f"print('repair {number}')\n")
         closed = env.close(item)
         assert closed.returncode == 1, closed.stdout + closed.stderr
-        assert "reached the round limit" not in closed.stderr
+        assert ("reached the round limit" in closed.stderr) == (number == 2)
         assert "1. P1, blocks the merge. Saving deletes the basket (app.py:1)\n" in closed.stdout
 
     stopped = env.repo.forge("work", item)
     assert stopped.returncode == 1, stopped.stdout + stopped.stderr
-    assert "Two rounds in a row left the open P0 saving deletes the basket in app.py." in stopped.stderr
+    assert "Ask the human" in stopped.stderr and note["title"] in stopped.stderr

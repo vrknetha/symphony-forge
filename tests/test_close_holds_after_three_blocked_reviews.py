@@ -1,4 +1,4 @@
-"""Close keeps both review-loop holds and their owner choices after init or upgrade."""
+"""Shared client setup for review stops that need an owner's choice."""
 STORY = "any-file-hold"
 
 import shutil

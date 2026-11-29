@@ -42,7 +42,7 @@ def test_1_worker_changes_needed_outside_scope_files_and_names_them(repo):
     assert "Do not change a file that another open task's Scope owns." in rules
     assert ("Parts can also share these exact coordinator guide paths: "
             ".claude/skills/forge/SKILL.md, .codex/skills/forge/SKILL.md, "
-            "docs/guide.md, src/forge/templates/skill.md.") in rules
+            "docs/commands.md, src/forge/templates/skill.md.") in rules
     assert ("Stop only for a one-way step, a security question, a new moving part, or Done-when "
             "items that contradict each other") in rules
     assert "path outside" not in flat(brief.split("## Standards", 1)[0])
