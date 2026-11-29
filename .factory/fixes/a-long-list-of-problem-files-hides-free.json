@@ -29,27 +29,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d4b0aa37fbfa52a87c6cf1c9a5e00fe050596be0ac0e5b5a54cf81a6e5de57c4",
-    "changed": "320de2f7750cad74f67e83f496d893a8616a6259a09c2973554630c142f68dfc",
-    "commit": "73c665c052612da0b6e65cf8217f9f6b3bd1ab7b",
+    "branch_diff": "8eb14e0b73906395f36a023ebeecbde364923ebf96aaba5eeac420eb70bae1a9",
+    "changed": "5c674cdfd9fff15c62b02c852d711db0ba9b6975bdd529beff157fc6f892fded",
+    "commit": "c167463599d62271544cc8f360bd31b0967dc7ff",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - Forge's own repo records spotted notes on .claude/skills/forge/fde.md, .claude/skills/app-baseline/SKILL.md, or .claude/skills/test-audit/{SKILL.md,NOTICE.md} and runs forge next or closes a fix naming the .codex/skills/ source file.\n_source_path in src/forge/spotted.py:121-132 assumes every generated guide under .claude/skills/ or .codex/skills/ has its source under src/forge/templates/ or src/forge/standards.md. In Forge's own repository, four synced guides use .codex/skills/... as their checked-in source and copy it to .claude/skills/... via sync._synced_text (pyproject.toml:32-35; src/forge/story.py:101-103 for fde.md; src/forge/app_baseline.py:142-149 for app-baseline/SKILL.md; src/forge/review.py:61-65 for test-audit/SKILL.md and test-audit/NOTICE.md), and no matching files exist under src/forge/templates/. Because `source in files` at src/forge/spotted.py:132 is False for those four paths, _source_path returns the generated .claude/skills/... path unchanged: spotted.hotspots() leaves their notes split from the .codex/skills/... source instead of grouping and deduplicating them, and spotted.record() at src/forge/spotted.py:248 does not close open notes on the .claude/skills/... copy when a fix's Done-when names the .codex/skills/... source.",
-        "file": "src/forge/spotted.py",
-        "gain": 3,
-        "harm": 1,
-        "line": 132,
-        "priority": "P1",
-        "title": "Generated guides sourced from .codex/skills are not grouped under their source files",
-        "work": 1
-      }
-    ],
-    "id": "7ed88564-4b4d-457f-8ec7-228cb627446f",
+    "findings": [],
+    "id": "4357d974-a5f8-4039-828a-f8f21455bba4",
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-29T05:54:07.239284+00:00",
@@ -68,6 +57,10 @@
       "at": "2026-11-29T06:36:16.046277+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:42:36.548037+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
