@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe test still expects the worker settings sentence that main replaced.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The test still expects the worker settings sentence that main replaced.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_thinreview_reads.py\tTest: 4. ... at the read limit the open notes become must-prove checks for the builders and the plan goes to approval\tFORGE-THINREVIEW-1/READS",
       "kind": "bug",
       "path": "tests/test_thinreview_reads.py",
