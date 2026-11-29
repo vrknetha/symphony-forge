@@ -50,8 +50,8 @@
     "id": "4453dfda-1b30-43cb-a87e-a2520c34c478",
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T05:52:43.862382+00:00",
@@ -74,13 +74,18 @@
     {
       "at": "2026-11-29T06:09:49.974126+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:22:45.010058+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "58cfc953-3630-4562-a5e1-ab300438850d",
-    "head": "ff2dae6d7bdc83f086f4b636a521743269475c54",
+    "close": "5a7dabcd-5076-4a62-a820-b5164a0c68d0",
+    "head": "0ab213209a5f92df36c6e46bf3a8c4ab7c7cde6e",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "why": "Workers are told to skip settings edits that Forge permits, coordinators can overlook the configured plan reviewer, and people upgrading to v1.2.52 can miss the required runner drain.",
   "worker": "codex"
