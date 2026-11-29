@@ -2020,7 +2020,9 @@ to end and usable by the client; it brings only the setup, sign-in and data it n
 setup-only, platform or "foundation" stories. Cut a story that answers no problem in its Why;
 when linked to a spec, it must also serve that spec's behaviour.
 
-`forge next` shows this release's running builder rounds against this machine's builder places as `Builds running: N of M`.
+`forge next` shows free builder and test places, ready work, and the runner's next action before the problem-file list.
+It counts this release's active builder rounds in `Builds running: N of M`.
+New repos get this guidance at setup. Existing repos get it on upgrade and sync.
 Forge's background runner starts each ready part after approval and builds, closes and merges
 started parts and fixes through `forge land`. Check `forge board` and `forge next` to see progress;
 start or land an item by hand only when a notice says the runner cannot, or run `forge land <item>`
