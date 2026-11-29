@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T08:52:11.752831+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T08:52:32.025599+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The new-client adoption test expects wording about forge.toml that the worker brief no longer uses."
+  "stuck": {
+    "close": null,
+    "head": "6c1ea9b1ad659cfe833b2d309dc43a02644687a9",
+    "keys": {},
+    "round": null
+  },
+  "why": "The new-client adoption test expects wording about forge.toml that the worker brief no longer uses.",
+  "worker": "codex"
 }
