@@ -478,6 +478,9 @@ a Gemini API key or Vertex AI.
 
 A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go in the git-ignored
 `forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
+When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
+the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
+for this clone in `forge.local.toml`. Follow the reviewer Forge names.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
@@ -528,11 +531,8 @@ Forge's planning, approval, build, review, CI and merge process stays the same.
 Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
-Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native. Plan reads stay native on their coordinator.
+Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
 Without a coordinating session, a one-tool repo waits for it.
-An explicit `reviews` choice in `forge.toml` takes priority over `tools`, the coordinator's
-tool, and the previous reader when Forge picks a plan reviewer. The clone's
-`forge.local.toml` can override `reviews`. Follow the reviewer Forge names.
 Reviews run externally through Autoreview on the named tool; with both, Codex when installed,
 otherwise Claude. Normal, light and sign-off reviews use `[models.review]` or its per-tool entries.
 Unset entries use Autoreview's default model and effort; unset effort uses its default effort.
@@ -544,7 +544,7 @@ If that chat is unreachable in the same session, start fresh with the whole brie
 Run `forge handback` with its last message and id and the printed `--round` when it finishes.
 Send the nudge when asked; never edit the brief. Only the coordinator hands back or starts a round.
 
-**Native plan reads.** With one tool, that tool reads every plan. With both, the first read
+**Native plan reads.** With `reviews` unset, one tool reads every plan. With both, the first read
 chooses the other installed tool, and later rounds keep their reader while it is available.
 When that reader is your session's tool, `forge read <target>` prints a JSON instruction for
 the `reader` role in the plan's checkout. Continue its named subagent with `prompt`, or start
