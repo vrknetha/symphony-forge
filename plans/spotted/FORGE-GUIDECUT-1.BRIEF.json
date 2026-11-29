@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tFull brief omits the API-types move-over recipe when a fix or task writes 'API types' with a space or only in covered Done when\tFORGE-GUIDECUT-1/BRIEF",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 756,
+      "text": "Full brief omits the API-types move-over recipe when a fix or task writes 'API types' with a space or only in covered Done when",
+      "from": "blocking",
+      "item": "FORGE-GUIDECUT-1/BRIEF",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_speed.py\tCI group 1 failed on the earlier-adopted repo with over 1,000 rows when one read used 0.35 seconds of processor time against a 0.30-second limit.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 100,
+      "text": "CI group 1 failed on the earlier-adopted repo with over 1,000 rows when one read used 0.35 seconds of processor time against a 0.30-second limit.",
+      "from": "worker",
+      "item": "FORGE-GUIDECUT-1/BRIEF",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_speed.py\tCI group 4 stopped when one read used 0.31 seconds of processor time against a 0.30-second limit.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 100,
+      "text": "CI group 4 stopped when one read used 0.31 seconds of processor time against a 0.30-second limit.",
+      "from": "worker",
+      "item": "FORGE-GUIDECUT-1/BRIEF",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
