@@ -118,7 +118,7 @@
     "id": "d9a7ae82-aaec-4163-bc88-ac19a611a794",
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -133,13 +133,18 @@
     {
       "at": "2026-11-29T06:17:23.737658+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:17:44.768606+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6cb860cc55512a3e25baa4f96ef31cb38cedcee8",
+    "close": "a9e435fd-cdc7-4b83-a4f8-7b7d1410b8c0",
+    "head": "c6a9315bf4d531e9b5023ddcfdc2da474dbeef90",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Land tries to install a release that has yet to be published, and the approval and pre-push hooks can run an older Forge that rejects local settings the checkout supports.",
   "worker": "codex"
