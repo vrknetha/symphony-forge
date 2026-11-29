@@ -32,6 +32,17 @@
       "item": "FORGE-RUNNER-2/WAIT",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_signoff_refuses_the_old_review_model.py\tThe synced guide check still expects wording removed by the reviewer-family change.",
+      "kind": "bug",
+      "path": "tests/test_signoff_refuses_the_old_review_model.py",
+      "line": 30,
+      "text": "The synced guide check still expects wording removed by the reviewer-family change.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
