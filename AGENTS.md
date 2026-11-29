@@ -18,8 +18,9 @@ the work.
    plan is ready for approval or needs a choice. The human approves the plan; Forge never approves it.
 3. After approval (or `forge fix start`), Forge's background runner starts each ready part, builds
    and checks it through `forge land`, merges it when `merge = "agent"` (or polls until a person
-   merges), removes finished folders, and ends when nothing is left to do. You do not need to start
-   each part, start each fix build, or watch background runs; answer notices and builders' questions.
+   merges), removes finished folders, and ends when nothing is left to do. Run `forge next` to see
+   ready work and the runner's next action. Let the runner handle routine work. Act when Forge
+   asks for an owner decision.
 4. `forge close <item>` closes an item by hand when needed, when tests pass and review finds no
    serious problem.
 5. The human merges unless the default branch's `forge.toml` has `merge = "agent"`.
