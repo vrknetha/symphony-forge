@@ -59,7 +59,7 @@ Line numbers are on this branch at `c211b2ce9` and approximate; search for the n
 
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
-| MAINRED | Hold branches that fail on the default branch's tests | A failed-test check on the default branch before a builder round, one shared fix for main, a waiting field on the branch's record, a runner that stays on while branches wait, and a resume that merges the default branch in or releases the branch if the fix is dropped | 1, 2, 3, 4 | `src/forge/mainred.py` (new), `src/forge/land.py`, `src/forge/runner.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/*`, `.codex/skills/forge/*` | `tests/test_land_main_red.py` (new): 1 `test_1_...`, 2 `test_2_...`, 3 `test_3_...` and `test_4_...`; 4 `tests/test_setup.py` kept passing | | no | |
+| MAINRED | Hold branches that fail on the default branch's tests | A failed-test check on the default branch before a builder round, one shared fix for main, a waiting field on the branch's record, a runner that stays on while branches wait, and a resume that merges the default branch in or releases the branch if the fix is dropped | 1, 2, 3, 4 | `src/forge/mainred.py` (new), `src/forge/land.py`, `src/forge/runner.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md` | `tests/test_land_main_red.py` (new): 1 `test_1_...`, 2 `test_2_...`, 3 `test_3_...` and `test_4_...`; 4 `tests/test_setup.py` kept passing | | no | |
 
 New moving parts: none
 
