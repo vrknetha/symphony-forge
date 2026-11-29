@@ -26,10 +26,6 @@ pytestmark = pytest.mark.platform
 
 STORY = "FORGE-PANE-1"
 
-# Capture the runner flag before the isolation fixture clears it.
-ON_GITHUB_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
-
-
 def remembered(env, tmp_path, count):
     """Other Forge repos on this laptop, each with a fix worktree, in the registry that init and next fill."""
     registry = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge" / "repos"
@@ -61,6 +57,8 @@ def read_lanes(repo):
     return min(runs, key=lambda run: run[0])
 
 
+@pytest.mark.skipif(os.environ.get("GITHUB_ACTIONS") == "true",
+                    reason="Runs on the laptop and in local full runs")
 @pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier adopted"])
 @pytest.mark.parametrize("case", ["new", "over 1,000 rows"])
 def test_4_forge_answers_the_pane_fast_small_and_cheap(env, tmp_path, monkeypatch, case, previous):
@@ -89,10 +87,9 @@ def test_4_forge_answers_the_pane_fast_small_and_cheap(env, tmp_path, monkeypatc
             ["Finished fix busy-7"] if case != "new" else [])
         assert data["busy"] is False
         assert len(data["agents"]["entries"]) == len(processes)
-        # GitHub Actions runners can exceed the local limit even after repeated measurements.
-        limit = 0.6 if ON_GITHUB_ACTIONS else 0.3
+        limit = 0.3
         if seconds >= limit:
-            # A brief burst of runner load can skew the first measurement.
+            # A brief burst of local load can skew the first measurement.
             seconds, _, _, _ = read_lanes(repo)
         assert seconds < limit, f"one read took {seconds:.2f} seconds"
         assert size < 20_000, f"one read printed {size} bytes"

@@ -357,9 +357,14 @@ their settings until that fix changes them. Keep `test` as the full suite.
 For a pytest repo, the shipped picker is `forge test --pytest <base>`; it runs the repo's own
 test command without installing Forge in the project. This picker belongs in `fast_test`;
 workers run bare `forge test` to enter the lane.
+<!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
 Pull request checks, close and full runs keep their configured browser steps.
+<!-- end -->
+<!-- if browser-reference -->
+For browser test rules, open `$conventions/testing.md`.
+<!-- end -->
 Codex full-access worker turns send permission requests to Forge, which accepts them,
 including requests to run `forge test`. Read-only turns decline permission requests.
 Root dependency files select the full test command. A nested project's dependency files
@@ -388,8 +393,10 @@ flows in a browser through Playwright. Settings, docs, deletions and test-only i
 the check the item names. Fake only third-party services at their edge. Unit tests are only for pure logic with
 many cases, never an item's only proof. Review reports an item proven only by unit tests as a P1
 `Not done` and never asks for unit tests of helpers.
+<!-- if browser -->
 When changing a user-facing flow, add or update its Playwright test, including an old flow a story
 touches for the first time.
+<!-- end -->
 
 Add every test your task's Tests column names, even when the change is documentation only.
 The pytest picker extracts file paths and node IDs from that column and ignores prose and
@@ -473,6 +480,7 @@ $findings
 $checks
 
 <!-- end -->
+<!-- if api-types-move -->
 ## Moving a Python app off committed API types
 
 A fix that moves an existing Python app off committed API types changes six files (`.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and the two removed generated files), one over a fix's five-code-file limit. The coordinator records `forge fix allow-large` for the fix before you start, so the limit does not apply to you: make all six changes in this fix, and do not skip a step, split the fix or stop at the limit.
@@ -488,6 +496,7 @@ When your fix moves an existing Python app off committing its API contract and t
 
 A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
 
+<!-- end -->
 ## Build simple
 
 Record this paragraph in an empty commit before you edit code:
@@ -613,6 +622,7 @@ pressed state (the `link` variant is exempt), a new animation that ignores reduc
 hand-built loading, empty or error block where the app has the shared state parts, and motion that
 skips the shared curve and speeds.
 
+<!-- if browser -->
 When you build or change a screen in an app that has Playwright browser tests, add it to the render list
 beside the app's browser tests: one `checkScreen(page, { name, path })` call from
 `.forge/design/render-check.mjs` for each screen, with the address the screen ends on. A hash counts as
@@ -635,6 +645,7 @@ When you add a sample-data prototype's first
 tests, list every screen the prototype has. A new app asks the phone-view question before its build
 starts; an existing app asks at the next change to one of its screens.
 
+<!-- end -->
 In a feature that makes a record wait for a person, use the `notifications` module.
 Add `notify` in the same transaction as the change that makes a record wait;
 add `resolve` in the transaction of the action.
@@ -664,8 +675,10 @@ table or column, or changes a column's type, add a `-- Contract: ...` comment to
 `# Contract: ...` to Alembic Python. Explain why the live release no longer reads the table or
 column; close allows the migration when the line is present, and review reads the explanation.
 
+<!-- if browser -->
 Follow the playwright-tests skill (.codex/skills/playwright-tests/SKILL.md) when writing or changing Playwright tests or their CI.
 
+<!-- end -->
 Before any agent, chat, voice or in-app assistant work, load the agents skill (.codex/skills/agents/SKILL.md) and follow it. Say which of its sections apply to your change. A review holds a broken Must rule.
 
 In an app that has libs/organisations, scope every query to the caller's organisation
