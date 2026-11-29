@@ -1919,6 +1919,9 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   Parts can also list these exact paths without a Scope overlap or a
   `Shared file:` note: `src/forge/templates/skill.md`, `docs/commands.md`,
   `.claude/skills/forge/SKILL.md`, or `.codex/skills/forge/SKILL.md`.
+  New client repos use this rule when you initialize them or adopt an existing app. Existing client
+  repos use it after upgrading to this release. The upgrade runs `forge sync` to refresh their
+  coordinator guides. Forge generates `docs/commands.md` only in its own repo.
   A refusal caused by a Scope overlap names the shared path, or the glob when its literal prefix is empty.
   Put a shared production file with its names and stubs in the first task that needs it. Tasks that need it
   wait for that task through After, then own only their files. Each row names the Done-when items

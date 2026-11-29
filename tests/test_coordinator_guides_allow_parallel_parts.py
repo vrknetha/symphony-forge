@@ -1,4 +1,4 @@
-"""Shared coordinator guides do not serialize otherwise independent parts.
+"""Shared coordinator guides and the command reference allow independent parts.
 
 The closest start test shares a test folder and never reaches the guide rule.
 The plan read and task start use the real commands with no production test seam.
@@ -15,10 +15,11 @@ pytestmark = pytest.mark.platform
 def test_1_parts_can_share_coordinator_guides(repo, claude_payload):
     setup(repo)
     path = new_story(repo, "SHOP")
-    reference = "`docs/commands.md`"
-    text = plan(("A", 1, f"`src/a.py`, {reference}", "none"),
-                ("B", 1, f"`src/b.py`, {reference}", "none"),
-                ("C", 1, f"`src/c.py`, {reference}", "B"))
+    guides = ("`src/forge/templates/skill.md`, `docs/commands.md`, "
+              "`.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`")
+    text = plan(("A", 1, f"`src/a.py`, {guides}", "none"),
+                ("B", 1, f"`src/b.py`, {guides}", "none"),
+                ("C", 1, f"`src/c.py`, {guides}", "B"))
     (path / "plans/SHOP.md").write_text(text, encoding="utf-8")
     read = repo.forge("read", "SHOP")
     assert read.returncode == 0 and "Shared file:" not in read.stdout, read.stdout + read.stderr

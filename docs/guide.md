@@ -335,6 +335,9 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    After and own only their files. Parts can share the exact paths of the coordinator guide
    template, the Claude and Codex copies, and the generated `docs/commands.md` without a Scope
    overlap or a `Shared file:` note. Keep any required After links.
+   New client repos use this rule when you initialize them or adopt an existing app. Existing client
+   repos use it after upgrading to this release. The upgrade runs `forge sync` to refresh their
+   coordinator guides. Forge generates `docs/commands.md` only in its own repo.
    Paths with a segment named `tests`, `test`, `__tests__` or `spec`
    do not cause Scope overlaps. Parts can share these test paths without an After link. Explicit
    After links still apply. An in-flight story gets the same check at its next plan check;
