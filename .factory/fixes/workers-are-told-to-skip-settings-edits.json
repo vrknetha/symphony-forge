@@ -12,8 +12,67 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 467,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: coordinator guide still forbids worker forge.toml edits on story parts",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 1713,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: change does not say what new and existing client repos each get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "afbfc10772649562a589f1d1c27b583f31c9c9e23aecc6d79ceb26c97dc02297",
+    "changed": "565cfdfd4520c602876d08911600a9bca1bd6521feb5afcf0a65cd0856638465",
+    "commit": "80e3d7b5c879342ac6184153efbabad08a35bb41",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - a coordinator reads the Forge skill while managing a story part whose covered Done-when details name forge.toml.\n\nThis change updates src/forge/worker.py (line 612) and src/forge/templates/brief.md (lines 127-128) so workers follow task.settings_allowed on story parts as well as fixes, removing the old '(never on a story part)' restriction. However, src/forge/templates/skill.md still states the contradicted rule in two places\u2014lines 467-468 ('Workers edit `forge.toml` only when a fix's Done-when names `forge.toml` (never on a story part).') and lines 1278-1279 ('(a worker never edits `forge.toml` without `forge.toml` in its fix's Done-when)')\u2014and both generated copies (.claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md, same lines) carry the stale text. Under this repository's review rules, a change to what a worker can do must update src/forge/templates/skill.md (and its synced copies) in the same change so the coordinator guide agrees with the worker brief.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 4,
+        "harm": 2,
+        "line": 467,
+        "priority": "P1",
+        "title": "Gate: coordinator guide still forbids worker forge.toml edits on story parts",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - maintainers and coordinators read the shipped guides to see how new and upgraded client repos receive the new brief permission and upgrade Next-line drain notice.\n\nThis repository's review rules require every change to Forge to state what a new client repo (init or adoption of a live app) and an existing client repo (on upgrade to the new release) each get, and to report a missing statement as P1. The branch changes runtime behaviour in src/forge/worker.py (line 612) and src/forge/upgrade.py (lines 466-470) and removes the existing 'new and existing repos' sentence at src/forge/templates/skill.md (line 1713), leaving neither the updated worker brief settings permission nor the upgrade Next-line runner drain notice stating what new vs. existing client repos receive in src/forge/templates/skill.md (and its synced .claude/.codex copies) or docs/guide.md.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 4,
+        "harm": 2,
+        "line": 1713,
+        "priority": "P1",
+        "title": "Gate: change does not say what new and existing client repos each get",
+        "work": 1
+      }
+    ],
+    "id": "bcfcf2a6-a6ad-4866-981e-b5c8943cf09b",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T05:52:43.862382+00:00",
@@ -23,6 +82,10 @@
       "at": "2026-11-29T05:54:24.708641+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:04:08.616242+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
