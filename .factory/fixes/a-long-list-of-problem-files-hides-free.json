@@ -37,8 +37,8 @@
     "id": "ec852056-2df9-4695-9926-31aff0a6318d",
     "status": "clean"
   },
-  "round": 4,
-  "status": "waiting for checks",
+  "round": 5,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T05:54:07.239284+00:00",
@@ -79,13 +79,18 @@
     {
       "at": "2026-11-29T07:58:43.965584+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-29T09:02:23.403938+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "58fcecc4-58ec-4b16-b4f0-c2e513c82647",
-    "head": "812776793d716c5576a832a1c92e5b3e7efcc698",
+    "close": "4d2bfa3f-9dab-489a-b525-bc6876b8fe6c",
+    "head": "1f0af4ee66402d716bfd1941ba8d9d34c22faa1a",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "why": "A long list of problem files hides free places and ready work, and AGENTS.md still tells coordinators to answer builders\u2019 questions.",
   "worker": "codex"
