@@ -1,0 +1,16 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/workers-are-told-to-skip-settings-edits",
+  "done_when": "Worker briefs follow Forge\u2019s existing settings permission, the guide explains that an explicit reviewer choice takes priority, and Forge prints the required runner drain on the upgrade\u2019s Next line before installing, with the version-specific step removed from the guide.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T05:52:43.862382+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Workers are told to skip settings edits that Forge permits, coordinators can overlook the configured plan reviewer, and people upgrading to v1.2.52 can miss the required runner drain."
+}
