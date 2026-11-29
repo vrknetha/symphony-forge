@@ -1,10 +1,18 @@
 {
   "doc": "plans/FORGE-IDEATRACK-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-11-29T12:07:54.365307+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T12:29:40.700165+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T12:33:47.548073+00:00",
+      "step": "read"
     }
   ],
   "title": "Track every idea until it ships or the owner drops it",
