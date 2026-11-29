@@ -15,11 +15,10 @@ pytestmark = pytest.mark.platform
 def test_1_parts_can_share_coordinator_guides(repo, claude_payload):
     setup(repo)
     path = new_story(repo, "SHOP")
-    guides = ("`src/forge/templates/skill.md`, `docs/guide.md`, "
-              "`.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`")
-    text = plan(("A", 1, f"`src/a.py`, {guides}", "none"),
-                ("B", 1, f"`src/b.py`, {guides}", "none"),
-                ("C", 1, f"`src/c.py`, {guides}", "B"))
+    reference = "`docs/commands.md`"
+    text = plan(("A", 1, f"`src/a.py`, {reference}", "none"),
+                ("B", 1, f"`src/b.py`, {reference}", "none"),
+                ("C", 1, f"`src/c.py`, {reference}", "B"))
     (path / "plans/SHOP.md").write_text(text, encoding="utf-8")
     read = repo.forge("read", "SHOP")
     assert read.returncode == 0 and "Shared file:" not in read.stdout, read.stdout + read.stderr

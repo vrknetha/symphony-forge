@@ -332,8 +332,9 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    refuses two tasks whose Scope paths share a prefix up to the first wildcard unless one waits
    for the other through After, directly or through another task. It names both tasks and says to
    put shared files, names and stubs in the first task, then make tasks that need them wait through
-   After and own only their files. Parts can share the exact paths of the four coordinator guides
-   without a Scope overlap or a `Shared file:` note. Keep any required After links.
+   After and own only their files. Parts can share the exact paths of the coordinator guide
+   template, the Claude and Codex copies, and the generated `docs/commands.md` without a Scope
+   overlap or a `Shared file:` note. Keep any required After links.
    Paths with a segment named `tests`, `test`, `__tests__` or `spec`
    do not cause Scope overlaps. Parts can share these test paths without an After link. Explicit
    After links still apply. An in-flight story gets the same check at its next plan check;
