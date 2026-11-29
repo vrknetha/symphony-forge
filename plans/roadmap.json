@@ -825,6 +825,30 @@
       "title": "Track every idea until it ships or the owner drops it",
       "status": "pending",
       "order": 134
+    },
+    {
+      "key": "FORGE-PRSMOKE-1",
+      "title": "Run fewer tests on Forge pull requests",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-CIBASE-1",
+      "title": "Repair shared test failures once",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-RUNNER-2",
+      "title": "Keep approved work moving without reminders",
+      "status": "pending",
+      "order": 133
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
     }
   ],
   "epics": [

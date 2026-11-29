@@ -3,6 +3,7 @@
 import json
 
 from test_close import GREEN, env, run
+from guide_text import guide_with_references
 
 STORY = "FORGE-SALES-1"
 
@@ -16,7 +17,7 @@ def test_3_sync_teaches_demo_rounds_and_platform_handoff(repo):
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
     for host in (".claude", ".codex"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        skill = guide_with_references(repo.path / host / "skills/forge/SKILL.md")
         prototype = skill.split("\n## Prototype\n")[1].split("\n## ")[0]
         for instruction in ("one conversation", "one prototype fix", "demo round",
                             "next version is ready to demo", "reviewer found", "deploy platform",

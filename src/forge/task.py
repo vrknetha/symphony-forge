@@ -16,7 +16,7 @@ from forge.repo import git, refuse, run
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 COORDINATOR_GUIDES = frozenset({
-    "src/forge/templates/skill.md", "docs/guide.md",
+    "src/forge/templates/skill.md", "docs/commands.md",
     ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
 })
 

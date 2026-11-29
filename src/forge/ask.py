@@ -3,6 +3,7 @@ import contextlib
 import io
 import os
 import uuid
+from pathlib import Path
 from typing import Any
 
 from forge import antigravity, claude_sdk, codex, doctor, machine, repo, roles, routing, story
@@ -26,32 +27,42 @@ def _choose(cfg: dict[str, Any], requested: str | None) -> tuple[str, str | None
 
 
 def ask(args: Any) -> int:
-    top = repo.root()
+    print(read_answer(repo.root(), args.question, args.model))
+    return 0
+
+
+def read_answer(top: Path, question: str, requested: str | None = None, *,
+                install_missing: bool = True) -> str:
+    """Run one read-only turn and return the model's reply apart from queue output."""
     cfg = routing.routed(top, repo.config(top))
-    family, model, effort = _choose(cfg, args.model)
+    family, model, effort = _choose(cfg, requested)
     ag_models: dict[str, str] = {}
     if family == "codex":
-        if codex.sdk_problem(reuse=True):  # a Claude-only repo never installed it
+        if problem := codex.sdk_problem(reuse=True):  # a Claude-only repo never installed it
+            if not install_missing:
+                raise repo.Refused(problem, "")
             codex.install()
     elif family == "claude":
-        if claude_sdk.sdk_problem():
+        if problem := claude_sdk.sdk_problem():
+            if not install_missing:
+                raise repo.Refused(problem, "")
             claude_sdk.install()
     else:
         ag_models = dict(repo.worker_models(cfg, "ask", "antigravity"))
-        if args.model:
-            ag_models["model"] = args.model
+        if requested:
+            ag_models["model"] = requested
         antigravity.ready(cfg, "ask", False)
         model, effort = ag_models["model"], ag_models["effort"]
 
     item = f"ask-{uuid.uuid4().hex[:8]}"  # each ask is its own run: its log and record meet no other's
     again = ("run forge ask again with the same question"
-             + (f" and --model {repo.quote(args.model)}" if args.model else ""))
+             + (f" and --model {repo.quote(requested)}" if requested else ""))
     # A worker or reader already holds a place for its whole round, so its question needs no second one.
     place = (contextlib.nullcontext() if os.environ.get("FORGE_WORKER") == "1"
              else machine.agent_slot(top, "ask", None, model, effort))
     with place:
         if family == "codex":
-            ran = codex.run(top, item, "Ask", "Ask", args.question, "read-only",
+            ran = codex.run(top, item, "Ask", "Ask", question, "read-only",
                             model=model, effort=effort, echo=False)
             if ran["status"] != "completed":
                 ended = [line for line in repo.work_log(top, item).read_text("utf-8", errors="replace").splitlines()
@@ -61,12 +72,12 @@ def ask(args: Any) -> int:
         elif family == "claude":
             flags = [*(["--model", model] if model else []), *(["--effort", effort] if effort else [])]
             with contextlib.redirect_stdout(io.StringIO()):
-                done = story._sdk_read(top, item, flags, args.question, args.question, None, "", 1, lambda _: None)
+                done = story._sdk_read(top, item, flags, question, question, None, "", 1, lambda _: None)
             if done.returncode:
                 raise repo.Refused(doctor._last(done), again)
             text = (done.stdout or "").strip()
         else:
-            done = antigravity.read(top, item, ag_models, args.question, args.question,
+            done = antigravity.read(top, item, ag_models, question, question,
                                     kind="explore", again=again)
             text = (done.stdout or "").strip()
     if family != "codex":
@@ -74,5 +85,4 @@ def ask(args: Any) -> int:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as out:
             out.write(text + "\n")
-    print(text)
-    return 0
+    return text

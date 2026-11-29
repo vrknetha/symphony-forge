@@ -438,6 +438,7 @@ through context; logic with no markup is a custom hook; and no boolean prop swit
 between modes. Code under `components/ui/` is not a finding, and neither is code the default
 branch already has.
 
+<!-- review-footer -->
 ## How to report
 Name the scenario with `Case: normal use - <the scenario>` or `Case: rare - <the scenario>`
 in each finding that would block. A rare case is a follow-up, whatever its scores.
@@ -556,7 +557,7 @@ score Harm from the evidence in that finding.
 
 Raise new findings for unmet listed plan checks or for P0 problems that happen in normal use.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
-Forge asks the owner about each finding below P0 that is still open at the round limit.
+Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 
 Previous round's findings and answers:
 $findings

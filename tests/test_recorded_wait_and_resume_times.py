@@ -43,7 +43,7 @@ def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(en
     monkeypatch.setenv("FORGE_NOW", at(0))
     item, where = env.start_fix(steps=[{"step": "start", "at": at(0)}])
     install_claude(env.repo)
-    env.reviews(blocked(finding("P1", "Basket disappears")))
+    env.reviews(blocked(finding("P0", "Basket disappears")))
     # Fixes now stop after two blocked reviews; reach that stop through real closes
     # before testing the dated owner decision and delayed worker resume.
     monkeypatch.setenv("FORGE_NOW", at(15))

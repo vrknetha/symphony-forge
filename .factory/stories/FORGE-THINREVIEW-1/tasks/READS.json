@@ -1,0 +1,152 @@
+{
+  "branch": "task/FORGE-THINREVIEW-1-READS",
+  "chat": {
+    "approval": "50e6dd5da628271a1853f087653db841371ff6722d8f8f66123099b49dcb2c88",
+    "claude": null,
+    "conversation": "01a2259c-ae7b-7b53-9d8a-6df141890ed0",
+    "head": null,
+    "start": "7c804ac3dfd51a1c9c59432e4efde4fc0af9d179"
+  },
+  "known": [
+    {
+      "area": "src/forge/score.py",
+      "file": "src/forge/score.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 21,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Disputed keep 24: Blocking-prefixed Not fixed and Disputed keep notes do not hold in round two",
+      "work": 1
+    },
+    {
+      "area": "src/forge/score.py",
+      "file": "src/forge/score.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 20,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "RARE_WORK misses documented Adds work lines with a description before F 1 x",
+      "work": 1
+    },
+    {
+      "area": "test_4_cold_read_uses_the_round_bar_and_passes_checks_to_builders() in tests/test_thinreview_reads.py",
+      "file": "tests/test_thinreview_reads.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 49,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 4. ... at the read limit the open notes become must-prove checks for the builders and the plan goes to approval",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/cold-read.md",
+      "file": "src/forge/templates/cold-read.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 266,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: stale round-two and rare-case rules remain in cold-read.md and skill.md",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "50f9817882e593c2970972ccabebd2634c3e449f8856dd752ec486387dea34d3",
+    "changed": "8517b1bdd50ffed3add9f3725552d74937b5aba80b7020bf6586e66b660f2f12",
+    "commit": "c6c9ffd64965987d936777e0489ede68a1849bad",
+    "dismissals": [],
+    "findings": [],
+    "id": "8ab59ab0-ef92-4f36-ac3c-b05effff4a14",
+    "status": "clean"
+  },
+  "round": 7,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T04:42:09.379457+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T04:42:32.945722+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T05:10:36.095709+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T05:10:58.519820+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T05:17:25.838095+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:10:12.591474+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:32:01.564935+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T07:02:55.992630+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T07:12:05.577282+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T08:02:30.848078+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T08:09:06.684781+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T08:37:58.520353+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T08:44:04.161660+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T09:22:32.911032+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T09:28:42.053651+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d2234dcc-ec5e-4710-a4f3-52300a53f9e0",
+    "head": "85cebe3f815f425ce5e3802a411e23c08bc9f853",
+    "keys": {},
+    "round": 6
+  },
+  "worker": "codex"
+}

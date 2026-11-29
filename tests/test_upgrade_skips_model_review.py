@@ -147,11 +147,11 @@ def test_4_a_fix_that_forge_upgrade_did_not_make_gets_a_review(env, name, why):
 def test_5_an_earlier_blocking_finding_is_not_replaced_by_the_mechanical_result(unsynced_up):
     up = _ready(unsynced_up, False)
     assert up.run(RELEASE).returncode == 0
-    # A hand edit gets a blocked review and another worker round. Its finding names a
+    # A hand edit gets a blocking review and another worker round. Its finding names a
     # file that is not in the tree, so the review leaves no spotted record behind in the diff.
     _hand_edit(up)
-    up.env.reviews(blocked({**finding("P1", "The note is wrong", "docs/missing.md"),
-                            "body": "Gain 4, Work 1, Harm 2\nThe note is wrong."}), CLEAN)
+    up.env.reviews(blocked({**finding("P0", "The note is wrong", "docs/missing.md"),
+                            "body": "Gain 5, Work 2, Harm 4\nThe note is wrong."}), CLEAN)
     held = up.repo.forge("close", NAME, cwd=up.folder)
     assert held.returncode == 1, held.stdout + held.stderr
     assert len(up.env.review_calls()) == 1, held.stdout + held.stderr

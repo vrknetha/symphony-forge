@@ -18,7 +18,9 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
     fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
-    env.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
+    # Mixed-tool work defaults to Codex. Select Antigravity explicitly so this
+    # still exercises permission refusals from that reviewer on a Claude build.
+    env.commit(repo.path, "forge.toml", settings + 'tools = "both"\nreviews = "antigravity"\n'
                '[models.review.antigravity]\nmodel = "gemini-4-neon"\n')
     repo.git("push", "-q", "origin", "main")
     item, _ = env.start_fix(worker="claude")
@@ -69,6 +71,6 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
     }, indent=2))
     reviewed = env.close(item)
     output = reviewed.stdout + reviewed.stderr
-    assert reviewed.returncode == 1, output
-    assert "The review left serious findings open" in output, output
+    assert reviewed.returncode == 0, output
     assert serious["title"] in output, output
+    assert "Does not block: Named follow-up at the round limit." in output, output

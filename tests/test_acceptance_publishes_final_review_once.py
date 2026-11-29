@@ -18,9 +18,13 @@ def test_1_acceptance_publishes_once_after_final_review_records(env, previous):
     env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix()
-    defect = finding("P1", "Greeting needs more detail")
-    defect["body"] = "Gain 4, Work 1, Harm 2\nCase: normal use - Readers miss the detail."
-    env.reviews(blocked(defect))
+    defect = finding("P0", "Greeting needs more detail")
+    defect["body"] = "Gain 5, Work 1, Harm 4\nCase: normal use - Readers miss the detail."
+    env.reviews(blocked(defect), blocked(defect))
+    first = env.close(item)
+    assert first.returncode == 1, first.stdout + first.stderr
+    assert "Next: forge work" in first.stderr
+    env.commit(where, "app.py", "print('hello again')\n", "Repair the greeting")
     stopped = env.close(item)
     assert stopped.returncode == 1, stopped.stdout + stopped.stderr
     assert "reached the round limit" in stopped.stderr

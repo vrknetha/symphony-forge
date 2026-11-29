@@ -25,16 +25,13 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "At the round limit (the repo's setting, two by default) for a task or fix review, "
-    "close stops when findings below P0 are still open. "
-    "If close applied the owner's policy, complete its authorized repair round. "
-    "Otherwise, wait for the owner's recorded choice of one more round, "
-    "split or accept. An open P0 never stops for the owner: fix it in this round. "
-    "When the same P0 stays open two rounds in a row, Forge stops and asks the owner. "
-    "A cold read stops at the round limit (the repo's setting, two by default) when notes below "
-    "P0 are still open, or when P0 notes are open in two rounds in a row. "
-    "The coordinator records the owner's choice with "
-    "forge read <target> --resolve <accept|more|split> --reason \"<human's choice>\".")
+    "A fix gets one full review. A story part gets up to two. "
+    "Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open "
+    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "If close applied the owner's policy for a lower required finding, complete that repair round. "
+    "At the cold-read limit, open story notes become checks the builders must prove. "
+    "A spec or decision keeps them as accepted risks.")
 LIVE_RUN = ("Before review round two, run the real flow once (not tests or stubs). "
             "Add `Live run: <what you ran> - <what you saw>` to your `Functional check:` paragraph.")
 RELATED_TEST_LIST_LIMIT = 2_000
@@ -43,7 +40,7 @@ SETTINGS = ("Workers never edit `forge.toml`. Never edit it even temporarily. It
             "coordinator, through a settings fix the owner asked for. Report a needed settings "
             "change in your last message instead. To run an extra suite, run its command directly "
             "alongside `forge test`.")
-SETTINGS_ALLOWED = ("This fix's Done-when names `forge.toml`. Edit only the named settings in "
+SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the named settings in "
                     "`forge.toml` and nothing else there. To run an extra suite, run its command "
                     "directly alongside `forge test`.")
 TEST_STEPS = {
@@ -610,8 +607,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     on: set[str] = set()
     design_text = ""
     untyped_fix = False
-    settings_text = (SETTINGS_ALLOWED if not match["task"] and task.settings_allowed(match[0], top, state)
-                     else SETTINGS)
+    settings_text = SETTINGS_ALLOWED if task.settings_allowed(match[0], top, state) else SETTINGS
     values: dict[str, str] = {
         "settings": settings_text,
         "test_step": TEST_STEPS[repo.config(top)["test_place"]],
@@ -638,7 +634,12 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         subject = row.get("Name", "")
         moving = re.search(r"^New moving parts:.*", doc.get("Tasks", ""), re.M | re.S)
         on.add("task")
-        user_facing = row.get("User-facing", "").lower() in ("yes", "true")
+        facing = row.get("User-facing", "").strip().lower()
+        user_facing = facing in ("yes", "true")
+        scope = task.cell_list(row.get("Scope", ""))
+        known_non_ui = facing in ("no", "false") and bool(scope)
+        topic_text = "\n".join((*row.values(), doc.get("Why", ""),
+                               *(story.item(parsed, n, True) for n in parsed["done"] if n in covers)))
         owed = read_notes.brief(top, f"{match['key']}/{match['task']}")
         if owed:
             on.add("owed")
@@ -652,7 +653,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                 list(row), ["---"] * len(row), list(row.values()))),
             covers=row.get("Covers", ""), scope=row.get("Scope", ""), tests=row.get("Tests", ""),
             existing_tests=_existing_tests(top, f"{match['key']}/{match['task']}",
-                                           task.cell_list(row.get("Scope", ""))))
+                                           scope))
     else:
         on.add("fix")
         fix_kind = state.get("fix_kind")
@@ -664,6 +665,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                       interfaces=", ".join(f"`{pattern}`" for pattern in
                                            repo.config(top)["interfaces"]) or "none",
                       allowance=state.get("allow_large") or "No recorded allowance")
+        known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
+        topic_text = "\n".join((values["why"], values["done"]))
     values["prototype_proof"] = ""
     sample_data = not match["task"] and repo.sample_data(top)
     if sample_data:
@@ -749,6 +752,14 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     values["standards"] = (HERE / "standards.md").as_posix()
     values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
+    if re.search(r"\b(?:api[ -]+(?:types|contract)|openapi\.json)\b", topic_text, re.I):
+        on.add("api-types-move")
+    if not known_non_ui or re.search(
+            r"\b(?:playwright|cypress|checkscreen|browser[ -]+tests?)\b|\.spec\.|"
+            r"\b(?:apps/web|web|frontend)/", topic_text.replace("\\", "/"), re.I):
+        on.add("browser")
+    else:
+        on.add("browser-reference")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",

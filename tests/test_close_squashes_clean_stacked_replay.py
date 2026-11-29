@@ -41,7 +41,7 @@ def test_1_close_squashes_only_intermediate_conflicts(env, kind):
     note = "The witness value is missing"
     env.reviews(blocked(finding("P1", note, "witness.py")))
     first = env.close(item)
-    assert first.returncode == 1, first.stdout + first.stderr
+    assert first.returncode == (0 if kind == "fix" else 1), first.stdout + first.stderr
     reason = "witness.py:1 the constant provides the value"
     dismissed = env.close(item, "--dismiss", "1", "--because", reason)
     assert dismissed.returncode == 0, dismissed.stdout + dismissed.stderr

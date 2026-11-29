@@ -6,6 +6,7 @@ import pytest
 from conftest import ROOT
 from test_setup import _fresh_client, _version
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-SERVICES-1"
 
@@ -46,7 +47,7 @@ def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
     assert worked.returncode == 0, worked.stdout + worked.stderr
 
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         top = guide.split("| The human says |", 1)[0]
         for instruction in (
             "Our deploy platform reads `services.toml` at the repo root",
@@ -58,8 +59,9 @@ def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
             "the list does not hold it",
         ):
             assert instruction in top, (host, instruction)
-        assert ("10. When the repo has a Dockerfile, write `services.toml` as the deploy paragraph "
-                "at the top of this guide says, get the human's confirmation, and add it to the adoption fix.") in guide
+        assert ("10. When the repo has a Dockerfile, write `services.toml` as the [deploy rules]"
+                "(SKILL.md#mainline-deploy) in the guide say, get the human's confirmation, "
+                "and add it to the adoption fix.") in guide
 
     brief = " ".join(calls(log)[-1]["brief"].split())
     for instruction in (
