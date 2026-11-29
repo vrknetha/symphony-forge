@@ -155,6 +155,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
     rounds = 0
     conflict_retry = False
     review_retry = False
+    released = False
     try:
         if member:  # the train tested this change; its own close and re-run would only move its head
             step.train = member
@@ -175,6 +176,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
                 close._push_ready(top, branch)
             elif mainred.ended(top, base, fix):
                 mainred.save(top, item, state, mainred.RELEASED)
+                released = True
                 say(f"{item}: the fix {fix} was dropped or stopped; the branch goes back to its builder.")
             else:
                 say(f"{item} waits for {fix}: the default branch repair is still open.")
@@ -196,13 +198,18 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
         head = repo.git("rev-parse", "HEAD", cwd=top)
         # A completed session round handed back at this HEAD made no commit; it goes to close.
         handed = codex.record(top, item).get("native") or {}
-        if not merged and state.get("kind") not in ("story-done", "migrate", "adopt") and (
+        if not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
                 step.note is not None or (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
                 repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
-                (handed.get("head"), handed.get("outcome")) != (head, "completed")):
-            say(f"Building {item}.")
+                (handed.get("head"), handed.get("outcome")) != (head, "completed")))):
+            if released:
+                # Closing first would publish records over the CI run that has the failed test logs.
+                rounds = 1
+                say(f"Fix round {rounds} of 1: the worker fixes the failing checks.")
+            else:
+                say(f"Building {item}.")
             step.land_rounds = rounds
             step.tool = tool
             if _handed_out(step, top):

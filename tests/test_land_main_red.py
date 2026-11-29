@@ -130,13 +130,32 @@ def test_3_waiting_branches_merge_the_repaired_default(land):
 def test_4_dropped_repair_releases_the_branch_once(land):
     first, _, _ = _shared(land, human_merges=True)
     fix = _state(first, ITEM)["main_red_fix"]
+    branch = f"fix/{ITEM}"
+    red_head = land.repo.git("rev-parse", f"origin/{branch}")
+    # GitHub reuses the failure for a records-only push, but the new job has no pytest log.
+    reused = json.dumps([{"name": "tests", "bucket": "fail", "link": LINK.format(12)}])
+    gh = land.repo.bin / "gh"
+    _install(land.repo.bin, "gh", gh.read_text("utf-8").replace(
+        'queues = here / "gh-queues.json"', f"""
+if args[:3] == ["pr", "checks", {branch!r}] and heads().get("refs/heads/" + args[2]) != {red_head!r}:
+    answer({reused!r}, 1)
+if args[:len({RUNS!r})] == {RUNS!r}:
+    sha = args[-1].split("/commits/")[1].split("/")[0]
+    built = subprocess.run(["git", "--git-dir", remote, "cat-file", "-e", sha + ":work-1.txt"],
+                           capture_output=True, timeout=60).returncode == 0
+    answer({_runs(GREEN)[0]!r} if built else {_runs(RED)[0]!r})
+queues = here / "gh-queues.json"
+""", 1))
+    land.gh.respond("run", "view", "--job", "12", stdout="Process exited with code 1\n")
     done = land.repo.forge("fix", "drop", fix, "--because", "Use a different repair")
     assert done.returncode == 0, done.stdout + done.stderr
-    _queue(land, RUNS, *_runs(RED, GREEN, GREEN, GREEN))
     done = land.repo.forge("land", ITEM)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "was dropped or stopped; the branch goes back to its builder." in done.stdout
     assert FIX_ROUND in done.stdout
+    worker, = _workers(land)
+    checks = worker["prompt"].partition("### Failing checks\n")[2].split("\n## ", 1)[0]
+    assert FIRST in checks and SECOND in checks
     again = land.repo.forge("land", ITEM)
     assert again.returncode == 0, again.stdout + again.stderr
     assert "was dropped or stopped" not in again.stdout
