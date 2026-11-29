@@ -30,7 +30,7 @@ def test_1_dismissed_p1_does_not_settle_a_more_serious_finding_with_the_same_tit
     env.reviews(blocked({**demo, "code_location": {"file_path": "app.py", "line": 4}}, real))
     result = env.close(item)
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "serious findings open: finding 2 (Handler skips the check)" in result.stderr
+    assert "Review round 2 of SHOP/T1 reached the round limit with open findings" in result.stderr
     shown = body(env.gh_calls("pr", "edit")[-1])
     assert f"Handler skips the check (app.py:4): dismissed because {reason}" in shown
     assert "Handler skips the check (app.py:9): blocks the merge" in shown

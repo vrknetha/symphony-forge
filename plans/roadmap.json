@@ -819,6 +819,24 @@
       "title": "Move story plans to approval without reminders",
       "status": "pending",
       "order": 133
+    },
+    {
+      "key": "FORGE-THINREVIEW-1",
+      "title": "Shorten reviews and carry plan requirements through to close",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-CIBASE-1",
+      "title": "Repair shared test failures once",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
     }
   ],
   "epics": [

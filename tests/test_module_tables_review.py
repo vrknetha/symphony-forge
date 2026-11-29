@@ -88,11 +88,12 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
     assert read.returncode == 0, read.stdout + read.stderr
     assert READ_RULE in " ".join(_read_prompt(repo).split())
     notes = (shop / "plans/MODULES.read.md").read_text("utf-8")
-    held = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)[0]
+    held, advisory = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)
     assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in held
     assert "below the bar" not in held
     assert "passed: no\n" in notes
-    assert "Disposition: keep - below the bar (follow-up)" in notes
+    assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in advisory
+    assert "Disposition:" not in advisory
     assert "give finding 1" in repo.forge("next").stdout
 
     # Later findings keep their scores; fixing the current query releases normal close.

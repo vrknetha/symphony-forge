@@ -51,6 +51,13 @@ echo "Next: <install>" >&2
 exit 1
 """
 
+# Git shims are shared by worktrees. Earlier launchers have no pin for the shim to enforce.
+PINNED_SHIM = r"""forge_pin=$(sed -n 's/^forge_pin=\([0-9][0-9A-Za-z.-]*\)$/\1/p' .forge/hooks.sh 2>/dev/null)
+<compatible-forge>
+forge_compatible && exec forge hook <hook> "$@"
+[ -n "$forge_pin" ] && command -v uvx >/dev/null 2>&1 && exec <uvx-pin> hook <hook> "$@"
+""".rstrip("\n")
+
 
 def husky_folder(top: Path) -> Path | None:
     folder = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=top))
@@ -66,6 +73,9 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
     if husky_folder(top):
         return {}
     folder = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=top))
+    pinned = (PINNED_SHIM.replace("<compatible-forge>", sync.COMPATIBLE_FORGE)
+              .replace("<uvx-pin>", sync.UVX_PIN))
+    shim = SHIM.replace('command -v forge >/dev/null 2>&1 && exec forge hook <hook> "$@"', pinned)
     wanted = {}
     for hook, what in (("pre-commit", "commit"), ("pre-push", "push")):
         path = folder / hook
@@ -75,9 +85,13 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
                   's=$(dirname "$(dirname "$0")")/$n' in prior))
         run_prior = ('sh -c \'. "$0.pre-forge"\' "$0" "$@"' if husky
                      else '"$0.pre-forge" "$@"')
-        wanted[path] = (SHIM.replace("<version>", cfg["version"]).replace("<hook>", hook)
+        wanted[path] = (shim.replace("<version>", cfg["version"]).replace("<hook>", hook)
                         .replace("<what>", what).replace("<install>", sync.install_line(cfg["version"]))
                         .replace("<run-prior>", run_prior))
+        if cfg.get("repo") == "forge-source":
+            source = ('if [ -f src/forge/cli.py ] && [ -f uv.lock ]; then\n'
+                      f'  exec uv run --frozen --project . forge hook {hook} "$@"\nfi\n')
+            wanted[path] = wanted[path].replace("forge_pin=$(", source + "forge_pin=$(", 1)
     return wanted
 
 

@@ -128,7 +128,14 @@ def test_4_next_surfaces_approval_and_read_resolution_before_routine_advice(repo
     dispose_all(waiting / "plans/WAIT.read.md")
     (repo.bin / "claude-says.md").write_text(
         "2. Checkout discards the saved basket.\n   Case: normal use - Checkout loses all saved items.\n"
-        "   Gain 4, Work 1, Harm 3\n", encoding="utf-8")
+        "   Gain 4, Work 1, Harm 5\n", encoding="utf-8")
+    limited = repo.forge("read", "WAIT")
+    assert limited.returncode == 0, limited.stdout + limited.stderr
+    # Recreate an earlier-release stop after consecutive high-harm rounds.
+    notes = waiting / "plans/WAIT.read.md"
+    old = notes.read_text("utf-8").replace("Gain 4, Work 1, Harm 3", "Gain 4, Work 1, Harm 5", 1)
+    old = old.replace("read_bar: narrow\n", "")
+    notes.write_text(old, encoding="utf-8")
     stopped = repo.forge("read", "WAIT")
     assert stopped.returncode != 0 and "One more round, split or accept?" in stopped.stderr
     _records(repo, "events.jsonl", [

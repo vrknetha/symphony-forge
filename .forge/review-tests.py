@@ -30,6 +30,12 @@ def required_tests(top: Path) -> list[str]:
     return [line.strip() for line in listing.read_text("utf-8").splitlines() if line.strip()] if listing.is_file() else []
 
 
+def names_plan_test(proof: str) -> bool:
+    """Keep the test job when a plan note names a test. Forge checks the proof itself."""
+    entries = re.findall(r"^[ \t]*(?:-[ \t]*)?note[ \t]+\d+[ \t]*:(.*)$", proof, re.I | re.M)
+    return any(entry.strip() and not entry.lstrip().lower().startswith("check:") for entry in entries)
+
+
 def reads_file_relative(source: str, paths: set[str], added: set[str] = frozenset()) -> bool:
     """Match literals in file-relative paths, not unrelated content assertions. A test that
     scans a folder tree recursively also reads a file `added` anywhere inside it."""
@@ -435,6 +441,7 @@ if sys.argv[1:2] == ["status"]:
 
 docs_only = False
 docs_tests = False
+plan_tests = False
 tests_only, platform_files = False, []
 one_group = False
 records_only = "--records-only" in sys.argv[1:]
@@ -451,9 +458,14 @@ try:
                                                 json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
         one_group = small_change(os.environ["BASE_SHA"],
                                  json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), tests_only)
-        docs_only = only_docs(Path.cwd(), os.environ["BASE_SHA"],
-                              json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
-        if docs_only and required_tests(Path.cwd()):
+        documentation = only_docs(Path.cwd(), os.environ["BASE_SHA"],
+                                   json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
+        plan_tests = documentation and names_plan_test(effective_proof(
+            os.environ["BASE_SHA"], os.environ["HEAD_SHA"]))
+        docs_only = documentation and not plan_tests
+        if plan_tests:
+            one_group = True
+        elif docs_only and required_tests(Path.cwd()):
             docs_tests = True
             docs_only, tests_only = False, True
             one_group = True
@@ -463,8 +475,9 @@ try:
                 check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
             if place == "local":
                 tests_only, platform_files = False, []
-                one_group = False
-    parent_conclusion = "" if docs_only else reuse()
+                one_group = plan_tests
+    # An earlier docs-only run could have skipped the named test.
+    parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
         allowed_event = os.environ.get("GITHUB_EVENT_NAME") in {"push", "pull_request"}
         passed = allowed_event and parent_conclusion == "success"

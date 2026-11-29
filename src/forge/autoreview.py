@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import machine, repo, score
+from forge import machine, read_notes, repo, score
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
@@ -26,6 +26,8 @@ def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
     for finding in findings:
         title = re.sub(r"^\[P[0-3]\]\s*", "", finding["title"].strip())
         key = score.identity(finding["file"], finding["title"])
+        if read_notes.PLAN_CHECK.match(key[1]):
+            continue
         if not score.holds(finding, "P0") and (key in followups or (repair and key not in earlier
                 and not score.MUST.match(title)
                 and not re.match(r"Gate\s*:", title, re.I))):

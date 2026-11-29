@@ -1,0 +1,148 @@
+{
+  "branch": "task/FORGE-RUNNER-2-STAY",
+  "chat": {
+    "approval": "85f5f2390eab12256a7249a0e1681c847de2f3f7be1086cb60180457d7db2046",
+    "claude": null,
+    "conversation": "01a22306-651e-7561-9246-349f6debd31d",
+    "head": null,
+    "start": "5d4f5e44b4b106499c16cfa0d6bffcc87a0bd98f"
+  },
+  "known": [
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 527,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+      "work": 2
+    },
+    {
+      "area": "_current_unstarted() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 175,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restored >7-day stories and started tasks with recent story activity are skipped",
+      "work": 1
+    },
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 497,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "30-second passes run uncached GitHub API calls even when no part can start",
+      "work": 2
+    },
+    {
+      "area": "test_4_restore_story() in tests/test_story_restore.py",
+      "file": "tests/test_story_restore.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 86,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: weakened restore runner test hides broken >7-day story restore",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "275e95da181e2cf9ce9a74d7a1f10ab19336c587c7f8e7f330bd59d4d9462e74",
+    "changed": "74124362fc50576788d2c50589414567932bd33feb76093960242df31dac843b",
+    "commit": "184da1e0fabf391d7fdfa71cdd5ad110305d435c",
+    "dismissals": [],
+    "findings": [],
+    "id": "d40bc49e-758d-48f8-a665-7aea9b96e455",
+    "status": "clean"
+  },
+  "round": 7,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T16:38:50.747083+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T16:39:09.074633+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T17:07:42.693756+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T17:08:06.325340+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:04:11.449050+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T18:33:11.418286+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:45:57.150769+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T19:42:23.304839+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:55:46.789025+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T20:27:10.889730+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T20:46:17.987332+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T21:17:49.106192+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T22:02:39.199364+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T22:23:18.774158+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "87313292-74e1-468f-a053-108dbfd1e95f",
+    "head": "2b45e6fa186cca747ef67444d7f5a3fbd08c40dc",
+    "keys": {},
+    "round": 6
+  },
+  "worker": "codex"
+}

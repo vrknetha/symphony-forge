@@ -458,6 +458,16 @@ def view() -> dict[str, Any]:
             for name, size in (("agents", half_cores(runners)), ("tests", test_slots(runners)))}
 
 
+def capacity_lines() -> list[str]:
+    lanes = view()
+    agents, tests = lanes["agents"], lanes["tests"]
+    occupied = [run for run in agents["entries"] if not run.get("free") and _admitted(run)]
+    running = sum(run.get("version") == __version__ and run["kind"] == "work" for run in occupied)
+    return [f"Free places: {max(0, agents['size'] - len(occupied))} for builders, "
+            f"{max(0, tests['size'] - tests['used'])} for tests.",
+            f"Builds running: {running} of {agents['size']}"]
+
+
 def _step(run: dict[str, Any], live: dict[tuple[str, str], str]) -> str | None:
     """What the run's builder does now, as `editing <file name>`; Forge shows no other step."""
     step = live.get((run["repo_root"], str(run["item"])))

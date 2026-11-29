@@ -16,7 +16,7 @@ from forge.repo import git, refuse, run
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 COORDINATOR_GUIDES = frozenset({
-    "src/forge/templates/skill.md", "docs/guide.md",
+    "src/forge/templates/skill.md", "docs/commands.md",
     ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
 })
 
@@ -106,7 +106,7 @@ def approval_hash(text: str) -> str | None:
 
 def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
     """Publish a task's owner choice in its builder plan and bring it to the worker."""
-    from forge import story
+    from forge import read_notes, score, story
 
     match = repo.ITEM.fullmatch(item)
     if not match or not match["task"]:
@@ -137,6 +137,8 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
     note = f"Owner's {choice} choice for {name}: {' '.join(reason.split())}"
     # A failed push or task merge can be retried without creating another follow-up.
     if note not in text:
+        moved_notes = ""
+        notes = folder / f"plans/{key}.read.md"
         if choice == "split":
             existing = rows(sections(text))
             followup, number = f"{name}-FOLLOWUP", 2
@@ -150,6 +152,10 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
                          line.strip().strip("|").split("|")[0].strip("` ") == name)
             lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
             text = "".join(lines)
+            review = (repo.read_state(item, top) or {}).get("review") or {}
+            numbers = read_notes.split_numbers(top, item, score.open_findings(review))
+            if numbers and notes.is_file():
+                moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
         more = story.details(text)
         for covered in (int(n) for n in re.findall(r"\d+", row["Covers"])):
             more[covered] = (more.get(covered, "") + "\n   " + note).strip()
@@ -163,7 +169,11 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             text = text.rstrip() + "\n\n### Done-when details\n\n" + body
         story.parse(text, folder, key=key)
         path.write_text(text, encoding="utf-8", newline="\n")
-        repo.commit_state(f"Record the owner's {choice} choice in the plan", rel, top=folder)
+        paths = [rel]
+        if moved_notes:
+            notes.write_text(moved_notes, encoding="utf-8", newline="\n")
+            paths.append(notes.relative_to(folder).as_posix())
+        repo.commit_state(f"Record the owner's {choice} choice in the plan", *paths, top=folder)
     git("push", "-q", "-u", "origin", branch, cwd=folder)
     merged = run("git", "merge", "-q", "--no-edit", branch, cwd=top)
     if merged.returncode:

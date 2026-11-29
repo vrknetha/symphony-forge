@@ -203,9 +203,6 @@ class Reader:
         return (self.native if self.coordinator == self.app else self.repo.forge)(
             "read", "SHOP", "--resolve", choice, "--reason", reason)
 
-    def accept(self, reason: str):
-        return self.resolve("accept", reason)
-
     def ok(self, text: str = "No findings.\n") -> str:
         self.say(text)
         done = self.read()
@@ -320,8 +317,9 @@ def _continues(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
         assert fact in notes, notes
     assert not _sent(reader.log, "thread/archive")  # a round with findings keeps its conversation
 
-    # forge next names the round before its build summary; the round waits for every disposition.
-    assert repo.forge("next").stdout.splitlines()[-4:-1] == [
+    # forge next names the round before the capacity summary; the round waits for every disposition.
+    report = repo.forge("next").stdout.partition("\nFree places: ")[0]
+    assert report.splitlines()[-3:] == [
         "Planning Shoppers can save a basket: round 1 of its cold read had findings, so round 2 is "
         "next.",
         "Cold read round 1 of 2: 2 notes to answer.",
@@ -347,11 +345,7 @@ def _continues(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     brief.write_text("# Brief\n\n## Answers\n\n- Hosting: the client's own servers\n", encoding="utf-8")
 
     # The reader restarts its numbering at 1; Forge numbers it after round 1's findings.
-    reader.say("1. Disputed keep 1: shoppers without an account lose baskets too.\n")
-    stopped = reader.read()
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-    resolved = reader.resolve("more", "the owner wants one more read")
-    assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+    assert "Next: forge next" in reader.ok("1. Disputed keep 1: shoppers without an account lose baskets too.\n")
     assert reader.continued()
     prompt = reader.prompt()
     flat = _flat(prompt)
@@ -379,13 +373,13 @@ def _continues(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     reader.doc.write_text(AMENDED + f"\n{decided}\n", encoding="utf-8")
     text = reader.text().replace("keep because shoppers asked for it", f"keep per {decided}")
     reader.notes.write_text(text, encoding="utf-8")
-    reader.dispose("lose baskets too.", f"keep per {decided}")
     reader.ok()
     assert reader.continued()
     prompt = reader.prompt()
     assert "Round 3 of your cold read" in prompt and f"+{decided}" in prompt
     # Every earlier answer now remains in the brief, including unchanged dispositions.
-    assert f"3. Disputed keep 1: shoppers without an account lose baskets too.\n   Disposition: keep per {decided}" in prompt
+    assert ("3. Disputed keep 1: shoppers without an account lose baskets too.\n"
+            "   Disposition: keep - must prove all: add a test that proves it") in prompt
     assert f"1. {FIRST}\n   Disposition: keep per {decided}" in prompt
     assert SECOND in prompt
     assert "a numbered list starting at 4" in _flat(prompt)
@@ -415,12 +409,7 @@ def _starts_fresh(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     def fresh(why: str, says: str = "No findings.\n") -> str:
         """A round that starts a new conversation with the first round's instructions, the whole
         doc and every earlier finding with its disposition, and says why."""
-        reader.say(says)
-        stopped = reader.read()
-        assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-        out = stopped.stdout + stopped.stderr
-        accepted = reader.accept("the owner accepts the tax note")
-        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        out = reader.ok(says)
         assert FRESH[app].format(why) in out, out
         assert not reader.continued()
         prompt = reader.prompt()
@@ -429,16 +418,8 @@ def _starts_fresh(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
             assert sent in prompt, sent
         return prompt
 
-    def continued(says="No findings.\n", accept_reason=None):
-        if accept_reason is None:
-            out = reader.ok(says)
-        else:
-            reader.say(says)
-            stopped = reader.read()
-            assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-            out = stopped.stdout + stopped.stderr
-            accepted = reader.accept(accept_reason)
-            assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    def continued(says="No findings.\n"):
+        out = reader.ok(says)
         assert "Starting a new" not in out
         assert reader.continued()
         return reader.prompt()
@@ -455,10 +436,10 @@ def _starts_fresh(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     assert reader.text() == notes
     reader.fail(False)
     # A reply with no numbered finding becomes one, numbered after the earlier rounds'.
-    prompt = continued("The totals are unclear.\n", "the owner accepts the unclear totals")
+    prompt = continued("Not fixed 1: The totals are unclear.\n")
     assert "Round 2 of your cold read" in prompt and "a numbered list starting at 2" in _flat(prompt)
-    assert "## Round 2\n\n2. The totals are unclear.\n" in reader.text()
-    assert "Disposition: keep - the owner accepts the unclear totals" in reader.text()
+    assert "## Round 2\n\n2. Not fixed 1: The totals are unclear.\n" in reader.text()
+    assert "Disposition: keep - must prove all: add a test that proves it" in reader.text()
 
     # A discarded round too.
     notes = reader.text()
@@ -476,13 +457,14 @@ def _starts_fresh(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     reader.lose()
     fresh("Codex couldn't resume its conversation: no rollout found for thread id thr-stub-1" if app == "codex"
           else f"Claude couldn't continue session {session}", "3. Totals need tax.\n")
-    assert "Disposition: keep - the owner accepts the tax note" in reader.text()
+    assert "## Round 3\n\n3. Totals need tax." in reader.text()
 
     # Notes written before rounds: no round number and no copy of what was read. That is round 1,
     # and the next round starts fresh with no diff.
-    old = re.sub(r"^(round|passed|doc_seen|spec_seen|notes_seen|blocked_rounds|loop_choice|loop_reason):.*\n",
+    old = re.sub(r"^(round|passed|doc_seen|spec_seen|notes_seen|blocked_rounds|loop_choice|loop_reason|read_bar):.*\n",
                  "", reader.text(), flags=re.M)
     reader.notes.write_text(re.sub(r"^## Round \d+\n\n", "", old, flags=re.M), encoding="utf-8")
+    reader.dispose("Totals need tax.", "cut")
     prompt = continued()
     assert "Shoppers can save a basket and come back" in prompt
     assert "Round 2 of your cold read" in prompt and "(not available)" in prompt
@@ -526,19 +508,14 @@ def _stays_pinned(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     assert "reader: codex (gpt-6.1-terra), a subagent of this Codex session" in reader.text()
 
 
-def _native_round(reader, text="No findings.", resolve=None):
+def _native_round(reader, text="No findings."):
     offered = reader.native("read", "SHOP")
     assert offered.returncode == 0, offered.stdout + offered.stderr
     native = json.loads(offered.stdout)
     assert native["role"] == "reader" and native["tool"] == reader.app
     finished = reader.native("handback", "SHOP", "--round", str(native["round"]),
                              "--subagent", "readloop-reader", "--text", text)
-    if resolve is None:
-        assert finished.returncode == 0, finished.stdout + finished.stderr
-    else:
-        assert finished.returncode == 1 and "asks the owner" in finished.stderr, finished.stdout + finished.stderr
-        resolved = reader.resolve(*resolve)
-        assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+    assert finished.returncode == 0, finished.stdout + finished.stderr
     return native
 
 
@@ -561,7 +538,7 @@ def _one_app(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     codex = Reader(repo, monkeypatch, "codex")
     codex.coordinate("codex")
     codex.notes.unlink()
-    _native_round(codex, f"1. {FIRST}\n", ("more", "the owner wants one more read"))
+    _native_round(codex, f"1. {FIRST}\n")
     assert "reader: codex (gpt-6.1-terra), a subagent of this Codex session" in codex.text()
     codex.dispose(FIRST, "cut")
     native = _native_round(codex)
@@ -598,27 +575,22 @@ def _spec_diff(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
     (repo.bin / "claude-says.md").write_text(f"1. {FIRST}\n", encoding="utf-8")
     assert repo.forge("read", "BASKET").returncode == 0
 
-    def next_round(finding: str, resolve=None) -> str:
-        text = notes.read_text("utf-8")
-        notes.write_text(text.replace(finding, f"{finding}\n   Disposition: cut"), encoding="utf-8")
+    def next_round(finding: str = "") -> str:
+        if finding:
+            text = notes.read_text("utf-8")
+            notes.write_text(text.replace(finding, f"{finding}\n   Disposition: cut"), encoding="utf-8")
         read = repo.forge("read", "BASKET")
-        if resolve is None:
-            assert read.returncode == 0, read.stdout + read.stderr
-        else:
-            assert read.returncode == 1 and "asks the owner" in read.stderr, read.stdout + read.stderr
-            choice, reason = resolve
-            resolved = repo.forge("read", "BASKET", "--resolve", choice, "--reason", reason)
-            assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+        assert read.returncode == 0, read.stdout + read.stderr
         return json.loads(calls.read_text("utf-8").splitlines()[-1])["prompt"]
 
     confirm("A saved basket gets lost, and shoppers leave.")
     (repo.bin / "claude-says.md").write_text("2. Leaving is not measured.\n", encoding="utf-8")
-    prompt = next_round(FIRST, ("more", "the owner wants one more read"))
+    prompt = next_round(FIRST)
     assert "-A saved basket gets lost.\n+A saved basket gets lost, and shoppers leave." in prompt
     assert "- BASKET: Recover baskets" not in prompt  # the diff, not the whole spec
     # Unchanged since the last round: an empty spec diff.
     (repo.bin / "claude-says.md").write_text("No findings.\n", encoding="utf-8")
-    prompt = next_round("Leaving is not measured.")
+    prompt = next_round()
     assert "empty when it is unchanged:\n\n\n\nWhen that diff" in prompt
 
 

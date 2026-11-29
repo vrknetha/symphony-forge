@@ -69,8 +69,14 @@ def _assert_hooks_are_small(repo, client, log):
     repo.git("commit", "-qm", "Small change", cwd=work)
     repo.git("push", "-q", "-u", "origin", "HEAD", cwd=work)
     runs = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
-    assert [run["argv"][:2] for run in runs] == [["hook", "pre-commit"], ["hook", "pre-push"]]
-    for run in runs:
+    assert [run["argv"][:2] for run in runs] == [
+        ["--version"], ["hook", "pre-commit"], ["--version"], ["hook", "pre-push"],
+    ]
+    for probe in runs[::2]:
+        assert probe["parsers"] == ["forge"]
+        assert probe["sources"] == []
+        assert len(probe["modules"]) <= 4, probe["modules"]
+    for run in runs[1::2]:
         assert len(run["modules"]) <= 6, run["modules"]
         assert run["parsers"] == ["forge", "forge hook", "forge " + " ".join(run["argv"][:2])]
         assert len(run["sources"]) == 1, run["sources"]

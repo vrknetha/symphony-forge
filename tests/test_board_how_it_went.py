@@ -52,9 +52,9 @@ def github_list_fields(env):
         sys.stdout.write(output)'''), "utf-8")
 
 
-def p1_at_bar(title):
-    entry = finding("P1", title)
-    entry["body"] = "Gain 4, Work 1, Harm 2\nCase: normal use - The basket disappears."
+def p0_in_normal_use(title):
+    entry = finding("P0", title)
+    entry["body"] = "Gain 5, Work 1, Harm 5\nCase: normal use - The basket disappears."
     return entry
 
 
@@ -137,8 +137,8 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
                  for block in listing.split("\n\n") if f"branch refs/heads/fix/{item}" in block)
     env.commit(where, "app.py", "print('basket')\n")
     # Two blocked reviews stop for the owner at the default round limit and remain across machines.
-    env.reviews(blocked(p1_at_bar("Basket disappears")),
-                blocked(p1_at_bar("Basket disappears")))
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")),
+                blocked(p0_in_normal_use("Basket disappears")))
     env.checks([run("tests", None, "queued"), run("forge-pr-check")])
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
@@ -367,9 +367,13 @@ def warm_checks_cache(env, monkeypatch):
     env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix(round=1)
-    env.reviews(blocked(p1_at_bar("Basket disappears")))
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
+    published(env, item)
+    env.commit(where, "app.py", "print('basket repair in progress')\n")
+    stopped = env.close(item)
+    assert stopped.returncode == 1 and "One more round, split or accept?" in stopped.stderr
     old_body = published(env, item)
     old_head = env.repo.git("ls-remote", "origin", f"refs/heads/fix/{item}").split()[0]
     old_pr = {"number": 7, "headRefName": f"fix/{item}", "headRefOid": old_head,
@@ -412,7 +416,7 @@ def warm_checks_cache(env, monkeypatch):
     assert check_reads() == calls, "Checks remain cached inside the same minute"
     written = next(row for row in json.loads(page.read_text("utf-8"))["items"] if row["id"] == item)
     observations = {"json": current["stage"] == "ready" and
-                    current["gates"]["review"]["status"] == "clean" and len(current["rounds"]) == 2,
+                    current["gates"]["review"]["status"] == "clean" and len(current["rounds"]) == 3,
                     "checks": current["pr"]["checks"] == "unknown",
                     "out": (written["title"], written["status"]) == ("Readme greets new readers", "Ready to merge"),
                     "next": any(item in line and "is ready" in line for line in next_step.stdout.splitlines())}
@@ -561,7 +565,11 @@ def conflict_wait(env, monkeypatch):
     assert datetime.fromisoformat(wait["end"]) == at + timedelta(seconds=30)
     # A later conflict keeps the pull request's earlier findings instead of a made-up result.
     env.commit(where, "app.py", "print('branch basket again')\n")
-    env.reviews(blocked(p1_at_bar("Basket disappears")))
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")))
+    blocked_review = env.close(item)
+    assert blocked_review.returncode == 1, blocked_review.stdout + blocked_review.stderr
+    published(env, item)
+    env.commit(where, "app.py", "print('attempted basket repair')\n")
     stopped = env.close(item)
     assert stopped.returncode == 1 and "One more round, split or accept?" in stopped.stderr
     published(env, item)

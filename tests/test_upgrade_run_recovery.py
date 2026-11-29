@@ -1,13 +1,13 @@
-"""Audit: protect actionable upgrade refusals and refused handback lane release.
+"""Audit: protect upgrade waits and refused handback lane release.
 
-Existing tests cover live/dead processes and accepted results, not these refusals.
-Real commands and a real session need no production seam. Stop must release the
-advertised lane and permit upgrade. A stopped intake's later result must be refused.
+Real commands and a real session need no production seam. Upgrade must name
+the active run and wait for it. The same upgrade must continue when the run
+stops or finishes. A stopped intake's later result must be refused.
 The legacy case exercises the earlier lane record reader, not an ordinary rule
 on a second adopted repo. Only that historical input uses the old record shape.
 """
+from contextlib import contextmanager
 import json
-import re
 
 import pytest
 
@@ -38,25 +38,34 @@ def intake(up, tmp_path, monkeypatch):
         owner.close()
 
 
-def test_1_upgrade_names_each_run_and_its_stop_command(up, intake, person):
+@contextmanager
+def _waiting_upgrade(up, tmp_path, name):
+    (up.repo.bin / "uv-install-fails").touch()
+    upgrade, output = start(up.repo.path, tmp_path / "upgrade", up.repo, "upgrade", RELEASE)
+    waiting = f"Waiting for {name} to finish before installing Forge."
+    try:
+        _until(lambda: upgrade.poll() is not None or waiting in output.read_text("utf-8"), waiting)
+        assert upgrade.poll() is None, output.read_text("utf-8")
+        assert up.uv() == []
+        yield
+        assert upgrade.wait(timeout=30) == 1, output.read_text("utf-8")
+        assert "Installing Forge" in output.read_text("utf-8"), output.read_text("utf-8")
+    finally:
+        if upgrade.poll() is None:
+            upgrade.terminate()
+            upgrade.wait(timeout=30)
+
+
+def test_1_upgrade_names_and_waits_for_the_active_run(up, intake, person, tmp_path):
     owner, offered = intake
     lanes = owner.forge("lanes", "--json")
     assert lanes.returncode == 0, lanes.stderr
     [run] = json.loads(lanes.stdout)["agents"]["entries"]
-    result = up.run(RELEASE)
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert (f"- {run['repo_name']}: {offered['target']} (read), id {run['id']}\n"
-            f"  To end this run: forge stop --id {run['id']}") in result.stderr
-    assert up.uv() == []
-    command = re.search(r"To end this run: (forge stop --id \S+)", result.stderr)[1]
-    stopped = owner.forge(*command.split()[1:])
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
-    lanes = owner.forge("lanes", "--json")
-    assert json.loads(lanes.stdout)["agents"]["entries"] == []
-    (up.repo.bin / "uv-install-fails").touch()
-    allowed = up.run(RELEASE)
-    assert "Installing Forge" in allowed.stderr, allowed.stdout + allowed.stderr
-    assert "Forge runs are still in progress" not in allowed.stderr
+    with _waiting_upgrade(up, tmp_path, f"{run['repo_name']}: {offered['target']} (read)"):
+        stopped = owner.forge("stop", "--id", run["id"])
+        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        lanes = owner.forge("lanes", "--json")
+        assert json.loads(lanes.stdout)["agents"]["entries"] == []
 
 
 def test_2_refused_handback_releases_its_round_lane(up, intake, person):
@@ -79,7 +88,7 @@ def test_2_refused_handback_releases_its_round_lane(up, intake, person):
     assert "Forge runs are still in progress" not in result.stderr
 
 
-def test_3_upgrade_names_legacy_work_and_its_usable_stop_command(up, tmp_path, person):
+def test_3_upgrade_names_and_waits_for_legacy_work(up, tmp_path, person):
     hold_agents(up.env)
     item, name = make_work(up.repo, "Correct a legacy typo")
     worker, output = start(up.repo.path, tmp_path / "work", up.repo, "work", item)
@@ -93,17 +102,9 @@ def test_3_upgrade_names_legacy_work_and_its_usable_stop_command(up, tmp_path, p
         legacy = {"kind": "work", "repo": entry["checkout_root"],
                   "forge": entry["forge"], "agent": entry["agent"]}
         patient(lambda: queue.write_text(json.dumps([legacy]), "utf-8"))
-        refused = up.run(RELEASE)
-        assert refused.returncode == 1, refused.stdout + refused.stderr
-        assert f": {item} (work), id " in refused.stderr
-        assert refused.stderr.count("To end this run:") == 1
-        command = re.search(r"To end this run: (forge stop --id \S+)", refused.stderr)[1]
-        stopped = up.repo.forge(*command.split()[1:])
-        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
-        _until(lambda: worker.poll() is not None, "the stopped worker")
-        (up.repo.bin / "uv-install-fails").touch()
-        allowed = up.run(RELEASE)
-        assert "Installing Forge" in allowed.stderr, allowed.stdout + allowed.stderr
+        with _waiting_upgrade(up, tmp_path, f"{name}: {item} (work)"):
+            (up.repo.bin / f"go-{name}").touch()
+            worker.wait(timeout=30)
     finally:
         finish(up.repo, [worker])
 
