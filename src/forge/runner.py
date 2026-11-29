@@ -44,6 +44,18 @@ def active() -> dict[str, Any]:
     return info if info.get("pid") and codex._alive(info) is not False else {}
 
 
+def next_action(lines: list[str]) -> list[str]:
+    for line in lines:
+        for prefix, action in (("task start", "start"), ("work", "build"), ("close", "check"),
+                               ("merge", "merge"), ("land", "check and merge")):
+            command = f"Next: forge {prefix} "
+            if line.startswith(command):
+                items = line.removeprefix(command).split("  #", 1)[0].split()
+                if items and all(repo.ITEM.fullmatch(item) for item in items):
+                    return [f"Runner's next action: {action} {', '.join(items)}."]
+    return []
+
+
 def _allowed_repo(top: Path) -> bool:
     """Under pytest, refuse any repo outside the test's temp folder."""
     test_root = os.environ.get("FORGE_TEST_ROOT")
