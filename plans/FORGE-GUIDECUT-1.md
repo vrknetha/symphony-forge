@@ -1,68 +1,64 @@
 # Load Forge guidance when it applies
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: none one-way; two accepted limits · New moving parts: none
 
 ## What changes for you
 
-- Coordinators open the slow CI, prototyping, and adoption guides from the action table when they need them.
-- Builders get shorter full briefs, and reviewers get app rules when the change calls for them.
+- The coordinator guide (the long instruction file your agent reads to run Forge) becomes about 14,000 tokens smaller (a token is a small piece of text that an agent reads and pays for). The guides for slow CI, prototyping and adopting a live app move into three reference files. The guide's action table links to each one, so an agent opens a reference only when the task needs it. Nothing in these guides is cut. (Source: your decision of 29 Nov 2026)
+- A builder's full brief no longer carries the Python app migration recipe (the steps for moving an app off committed API types) or the browser-test instructions unless the part needs them. The browser rules stay in full in the testing convention, and the recipe stays in the guide. A part that needs either still gets the full text in its brief. That saves about 980 tokens in a brief that does not need them. (Source: your decision of 29 Nov 2026)
+- A code review gets the rules for generated client apps (icons, database tables, agents, request checks, motion and the like) only when the change touches app code or either starter template. A review of a documents-only or Forge-internal change no longer carries them, which saves up to 2,780 tokens. A review of any app change or starter-template change gets every rule it gets today. (Source: your decision of 29 Nov 2026)
+- What each repo gets: a new repo gets the smaller guide and the three reference files from `forge init`. An existing repo gets them when it upgrades and runs `forge sync`; the brief and review changes arrive with the new release itself. No setting is added and no record changes. (Source: your decision of 29 Nov 2026)
+
+Design: none (no screen changes)
 
 ## Why
 
-The coordinator guide loads about 63,400 estimated tokens when opened, and full worker and review prompts carry app instructions that many changes never use.
+On 29 Nov 2026, Astra audited what Forge's agents read. Opening one synced copy of the guide costs about 63,400 tokens, and its first 83 lines cover slow CI, which most turns never need. Full worker briefs and code reviews also carry text that many changes never use.
+
+These numbers are Astra's estimates (characters divided by 4), not measured per turn. Forge's records do not show how often a coordinator reloads the guide, so the real saving per turn is not known. The text is cut only where a link or a condition still reaches it.
 
 ## Done when
 
-1. **The coordinator action table links to the complete slow CI, prototyping, and adoption guides in both synced copies, with about 14,000 fewer estimated tokens in the main guide.**
-2. **Unrelated full worker briefs omit the Python migration recipe and detailed browser-test instructions, while workers can find the complete recipe and the browser rules in their guides, including conventions/testing.md.**
-3. **Review prompts omit app-specific rules for unrelated changes and retain every applicable rule for app changes and changes to either starter template.**
-4. **New client repos and existing repos after upgrade and sync can find the moved guidance, and checks verify that generated client apps retain all applicable rules.**
+1. **The guide's slow CI, prototyping and adoption text lives in three reference files, linked from the guide's action table, and the guide source is at least 56,000 characters (about 14,000 tokens) shorter. Every moved paragraph is still in the guide or in one of those files.**
+2. **A full brief for a part that does not move an app off committed API types and does not touch browser tests leaves out the migration recipe and the browser-test instructions. A brief for a part that needs either still gets its full text, and the testing convention keeps all browser rules.**
+3. **A review of a change with no app code and no starter-template change leaves out the app-review rules. A review of a client app change, or of a change under either starter template, gets all of them.**
+4. **A new repo from `forge init` and an existing repo after `forge sync` have the three reference files and the links, and no rule that applies to a generated client app is lost.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
+Risks: none one-way. Each part reverts with its pull request.
 
-Risks: none
+Accepted limits:
+- A cut that is too wide could hide a rule from a review or brief that needed it. The tests name the relevant cases (an app change, a starter-template change, a migration part, a browser-test part), and when a case is unclear the rule stays in.
+- An agent that skips the link in the action table does not read a moved guide. The links are the ones the guide already uses for `run-reference.md`.
 
 ## For the builders
 
 <!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
 tightening it needs no new approval. -->
 
+Line numbers are on this branch at `47556e62d` (29 Nov 2026) and approximate; search for the named symbol or heading.
+
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. **The guide.** In `src/forge/templates/skill.md` the moved sections are `## When CI is over 10 minutes` (line 9, 6.5k characters), `## Prototype` with its `### Removing a feature` (line 892, 38k), `## Adopt a live app` (line 1522, 11k) and `### Keep CI fast` (line 2770, 10k): 66k characters in all, so keep the cut at 56,000 or more. Each becomes a reference file next to `run-reference.md` (suggested names `slow-ci-reference.md`, `prototype-reference.md`, `adopt-reference.md`; they may keep their section headings). Replace each section with a short pointer and make the action table rows point at the link (for example rows 218-219 and 228, which say "Adopt a live app, below" and "step 9 of Adopt a live app"); search the guide for every "below" or section name that now points at moved text and fix it. Reuse the `run-reference.md` path exactly: `src/forge/story.py` `ships()` writes `{host}/skills/forge/run-reference.md` for `.claude` and `.codex` from `TEMPLATES`; add the three files in the same dict (a loop over the four names is fine) and keep `story.py` at or below 1,200 lines (it is 1,153). `sync.files` collects `ships()` from every module, so `forge init` and `forge sync` need no other change. Then add the three files to `LISTED` in `tests/test_setup.py` (line 58 does it for `run-reference.md`), and run `forge sync` so the repo's own `.claude/skills/forge/` and `.codex/skills/forge/` copies match. Leave `src/forge/records.py` (it reads the guide's `Topic` table) and `src/forge/task.py:19` alone; check that no code reads a moved heading. About 13 tests name these headings (`tests/test_aha_demo.py`, `test_built_in_defaults_guide.py`, `test_close_test_state_reuses_parent_ci.py`, `test_growth_notes.py`, `test_fix_the_skill_never_tells_the_agent_to_build.py`, `test_live_skill.py`, `test_notes_first_discovery.py`, `test_proto_topics.py`, `test_prototype_build_worker.py`, `test_sales_talk.py`, `test_setup_proposes_a_fast_test.py`, `test_one_company_guide.py`, `test_prospect_research.py`), and others may read moved text without naming it. Change each to read the guide and its linked references together, with one small helper in `tests/`; never loosen what a test checks. New test `tests/test_guide_loads_by_topic.py`, `STORY = "FORGE-GUIDECUT-1"`, `test_1_...` on the `guide_files` fixture of `tests/test_mod_guide.py`: the guide is at least 56,000 characters shorter than the pre-change copy (record that size as a constant), each of the three references is linked from the action table and exists next to `SKILL.md`, and a sentence from each moved section (for example the `fast_test` rule of Adopt a live app step 9, the `Chosen prototype` rule, the CI slowest-run line) is in its reference file.
+2. **The brief.** In `src/forge/templates/brief.md` the recipe `## Moving a Python app off committed API types` (line 477) is unconditional, and the browser paragraphs (the `checkScreen` render-list rule and the Windows and nightly browser-step lines, about lines 612-634 plus the Playwright lines near 335-363 and 388-393) are in every full brief. `worker._brief` already removes `<!-- if NAME -->` blocks that are not in its `on` set: wrap each text in one block (for example `api-types-move` and `browser`) and add the name to `on` in `_brief`. Suggested rules: `api-types-move` is on when a fix's `why` or `done_when`, or a task's row, names the API contract or types (`api-types`, "API contract", `openapi.json`); `browser` is on when the part is user-facing or its Scope or Tests name a Playwright or browser test file. When the rule is unclear the block stays on. Where a block is off, leave one line: the browser rules are in `conventions/testing.md` (the brief already gives `$conventions`), and the recipe is in the guide. First check that `src/forge/templates/conventions/testing.md` holds every browser rule the brief states (it has the render list at about line 73 and the nightly rule at line 88); add any rule it lacks, and keep the shorter continued-round brief as it is. The recipe's steps stay word for word in the guide, which `tests/test_gencommit_guide.py::test_5_the_guide_and_the_brief_give_the_move_over_steps` already checks; change its brief half to a fix that names the API contract. New test `tests/test_brief_loads_by_topic.py`, `test_2_...`, with the stub worker of `tests/test_worker.py` (`install_claude`, `calls`) on a repo made by `forge init`: a plain fix and a plain non-UI task get a brief without the recipe heading and without `checkScreen`, but with the one-line pointer; a fix naming the API contract gets all seven recipe steps; a user-facing task gets the browser rules; and `conventions/testing.md` still contains the render-list, Windows and nightly rules. The full brief of the plain fix is at least 3,000 characters shorter than before (about 980 tokens).
+3. **The review.** `review._prompt` (about `src/forge/review.py:298-360`) always adds `app-rules` and, in a client repo with a web app, `screens`. `changed` (the `git diff --name-only base...HEAD` list at line 298) is already there. Add `app-rules` only when a changed path is app code. Suggested rule: in a client repo, every changed path counts as app code except `docs/`, `plans/`, `.factory/`, `.github/`, `.claude/`, `.codex/`, Markdown files, `forge.toml` and `.gitignore`; in a `forge-source` repo (this repo's `forge.toml` says `repo = "forge-source"`), only paths under `src/forge/templates/starter/` and `src/forge/templates/starter-python/` count. Read the review's block list in `review.md` (about lines 366-440) and move only blocks that are app-only; leave the shared rules, the test audit, "Build simple" and the others alone. The prototype review (`review-light.md`) and the sign-off reviews are not changed. Existing tests that depend on the block (`tests/test_client_screen_icon_guidance.py`, `test_database_review.py`, `test_module_tables_review.py`, `tests/test_agents_review.py`) keep passing unchanged or change only to make an app change. New test `tests/test_review_loads_app_rules_by_change.py`, `test_3_...`, on a repo made by `forge init` and the stub reviewer of `tests/test_database_review.py`: a docs-only change gets a prompt without the app-rules text (for example without `Module tables:`) and at least 1,300 characters shorter; a change to `apps/` gets all of it; in a copy of the Forge source repo, a change under `src/forge/templates/starter/` and one under `src/forge/templates/starter-python/` each get all of it, and a change to `src/forge/review.py` alone does not.
+4. **Clients and no lost rule.** No new command, setting or record. The reference files and the guide ship through `forge init` and `forge sync`; the brief and review changes live in the installed Forge. `tests/test_upgrade_to_installed_release.py` is not extended. The reachability tests above run on a new repo; add one adopted-repo case only in `tests/test_guide_loads_by_topic.py` through the `previous adoption` parameter of `guide_files`, since that fixture already carries both. Per the repo's rules, `src/forge/templates/skill.md` and `brief.md` change in this story, so the coordinator and worker text stays in step. Before each round ends run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| GUIDE | Move slow CI, prototyping and adoption into reference files | Three linked reference files, a guide at least 56,000 characters shorter, synced into new and existing repos | 1, 4 | `src/forge/templates/skill.md`, `src/forge/templates/slow-ci-reference.md`, `src/forge/templates/prototype-reference.md`, `src/forge/templates/adopt-reference.md`, `src/forge/story.py`, `.claude/skills/forge/*`, `.codex/skills/forge/*` | `tests/test_guide_loads_by_topic.py` (new); changed: `tests/test_setup.py` and the tests that read the moved text | | no | |
+| BRIEF | Keep the migration recipe and browser rules for briefs that need them | Conditional blocks in the full brief and a complete browser section in the testing convention | 2, 4 | `src/forge/templates/brief.md`, `src/forge/worker.py`, `src/forge/templates/conventions/testing.md` | `tests/test_brief_loads_by_topic.py` (new); changed: `tests/test_gencommit_guide.py` | | no | |
+| REVIEW | Give app-review rules only to changes that need them | The app-rules block is added for app code and starter-template changes only | 3, 4 | `src/forge/review.py`, `src/forge/templates/review.md` | `tests/test_review_loads_app_rules_by_change.py` (new) | | no | |
 
 New moving parts: none
 
 ## Notes
+
+- Why three parts with no chain: they own different files (the guide and its copies, the brief code, the review code), so they can be built at the same time. The guide part is the largest.
+- Cost check (F x H >= 2 x C): F 3 (the guide and prompts load on most turns), H 1 (it costs tokens and time; it is not wrong information), C 2 (about 150 lines of moved text and conditions plus new tests, no model call): 3 against 4, under the bar on this scale. You chose it on 29 Nov 2026 for the speed and cost of every turn, so the cut stays, but H is 1 only if no rule is lost, which is why Done-when 4 and the reachability tests exist. If you want less, drop the review part first: its saving is smaller and its risk of a missed rule is the largest.
+- Out of scope: the other audit items (the wrong first actions on settings and upgrades, the order of `forge next`, release `land` from its item checkout); running other conventions or review blocks behind conditions.
+- Measure after the release: the size of the synced guide copy, and the median size of full briefs and review prompts. Forge's `.git/forge/events.jsonl` has no prompt-size field today (its events are run, lane, review result and similar), so the measurement uses the saved briefs and landing logs as Astra's audit did. This story adds no field for it.
