@@ -89,6 +89,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane command took 300.843 ms in group 2 and exceeded the 300 ms limit.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane command took 300.843 ms in group 2 and exceeded the 300 ms limit.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded 0.3 seconds on CI and passed locally.",
       "kind": "edge",
       "path": "tests/test_pane_speed.py",
