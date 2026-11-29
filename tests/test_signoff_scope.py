@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 
+from guide_text import guide_with_references
 from test_open_decisions import _question
 from test_proto_signoff import _adopted_client, _client, _decision, _request_build
 from test_signoff_design import _calls
@@ -79,7 +80,7 @@ def test_4_canvas_first_and_build_marks(repo, tmp_path, monkeypatch, setup):
     synced = repo.forge("sync", cwd=fix)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".claude", ".codex"):
-        guide = (fix / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = guide_with_references(fix / host / "skills/forge/SKILL.md")
         for text in ("Play mode", "Build: now", "Build: later"):
             assert text in guide
 

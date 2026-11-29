@@ -8,6 +8,7 @@ import re
 
 import pytest
 
+from guide_text import guide_with_references
 from test_proto_signoff import _adopted_client, _client
 from test_worker import calls, install_claude
 from conftest import patient
@@ -122,7 +123,7 @@ def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, 
     synced = repo.forge("sync", cwd=fix)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".claude", ".codex"):
-        guide = " ".join((fix / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(fix / host / "skills/forge/SKILL.md").split())
         assert "forge decision open" in guide
         assert "forge decision answer" in guide
         assert "Why this default:" in guide
