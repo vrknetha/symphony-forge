@@ -223,7 +223,7 @@ def test_4_a_dependent_story_delivers_its_roadmap_entry_with_its_first_task(
     assert delivered["owner_note"] == roadmap["owner_note"]
     assert delivered["items"][:-1] == roadmap["items"]
     assert delivered["items"][-1] == {"key": "BASKET", "title": "Shoppers can save a basket",
-                                       "status": "pending", "order": 10}
+                                       "order": 10}
     assert repo.git("status", "--porcelain", cwd=basket) == ""
     _merge_fixture(repo, basket, "task/BASKET-SAVE")
     assert json.loads((repo.path / "plans/roadmap.json").read_text("utf-8")) == delivered

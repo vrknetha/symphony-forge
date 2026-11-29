@@ -267,6 +267,7 @@ def test_2_git_merges_and_release_tags_set_idea_states(intake, tmp_path):
     assert "NEWROAD-1 is retired" in retired.stdout
 
 
+@pytest.mark.platform
 def test_3_session_and_next_report_stale_git_work_without_changing_it(
         intake, monkeypatch, tmp_path, claude_payload):
     repo, top, *_ = intake

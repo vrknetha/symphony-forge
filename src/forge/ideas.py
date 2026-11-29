@@ -66,19 +66,20 @@ def _start_at(state: dict[str, Any]) -> str:
     return next((step.get("at", "") for step in state.get("steps", []) if step.get("step") == "start"), "")
 
 
-def _moved(top: Path, landed: str, refs: list[str], dates: list[str], fallback: str) -> str:
+def _moved(top: Path, landed: str, tips: list[str], dates: list[str], fallback: str) -> str:
     timestamps = [time_records.when(date) for date in dates]
-    timestamps.extend(time_records.when(repo.git("log", "-1", "--no-merges", "--format=%cI", ref,
-                                                f"^{landed}", cwd=top)) for ref in refs)
+    if tips:
+        timestamps.append(time_records.when(repo.git("log", "-1", "--no-merges", "--format=%cI",
+                                                     *dict.fromkeys(tips), f"^{landed}", cwd=top)))
     latest = max((value for value in timestamps if value is not None), default=None)
     return latest.isoformat() if latest else fallback
 
 
-def rows(top: Path) -> list[dict[str, Any]]:
+def rows(top: Path, *, landed_paths: set[str] | None = None) -> list[dict[str, Any]]:
     landed = story.landed_ref(top)
     tips = _refs(top, landed)
-    paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--",
-                         ".factory/stories", ".factory/fixes", cwd=top).splitlines())
+    paths = landed_paths if landed_paths is not None else set(repo.git(
+        "ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", ".factory/fixes", cwd=top).splitlines())
     keys = {path.split("/")[2] for path in paths if path.endswith("/story.json")}
     for ref in tips:
         key = ref.rsplit("/", 1)[1]
@@ -102,11 +103,6 @@ def rows(top: Path) -> list[dict[str, Any]]:
         specs.append(f"{ref}:{path}")
     blobs = repo.blob_texts(top, specs)
     merges = _merges(top, landed)
-    tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
-            if releases.VERSION.fullmatch(tag)]
-    # The merge records share a first-parent chain, so the furthest tag by ancestry covers all earlier ones.
-    unreleased = set(repo.git("rev-list", "--first-parent", landed, *(f"^refs/tags/{tag}" for tag in tags),
-                              cwd=top).splitlines()) if tags else {commit for commit, _ in merges.values()}
 
     def full_ref(ref: str) -> str:
         return ("refs/remotes/" if ref.startswith("origin/") else "refs/heads/") + ref
@@ -120,10 +116,19 @@ def rows(top: Path) -> list[dict[str, Any]]:
 
     result: list[dict[str, Any]] = []
     story_keys = set()
+    unreleased: set[str] | None = None
 
     def delivery(key: str, title: str, item_paths: list[str]) -> None:
+        nonlocal unreleased
         changes = [merges[path] for path in item_paths if path in merges]
-        if not changes or any(commit in unreleased for commit, _ in changes):
+        if changes and unreleased is None:
+            tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
+                    if releases.VERSION.fullmatch(tag)]
+            # Merge records share a first-parent chain. A tag on a later commit covers earlier work.
+            unreleased = (set(repo.git("rev-list", "--first-parent", landed,
+                                       *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
+                          if tags else {commit for commit, _ in merges.values()})
+        if unreleased is None or not changes or any(commit in unreleased for commit, _ in changes):
             moved = max((date for _, date in changes), key=time_records.when, default="")
             result.append(dict(key=key, title=title, state=MERGED, moved=moved))
 
@@ -156,7 +161,8 @@ def rows(top: Path) -> list[dict[str, Any]]:
         row = dict(key=key, title=title, state=state, moved="", done=len(done), parts=len(part_paths))
         if pending and (status == "approved" or started or done):
             activity = [*refs, *(ref for refs_for_part in part_refs.values() for ref in refs_for_part)]
-            row["moved"] = _moved(top, landed, activity, [merges[path][1] for path in done if path in merges],
+            row["moved"] = _moved(top, landed, [tips[ref] for ref in activity],
+                                  [merges[path][1] for path in done if path in merges],
                                   (record.get("approval") or {}).get("at", _start_at(record)))
             unstarted = next((part for part in pending if not part_refs[part]
                               and all(repo.ITEM.fullmatch(dep) and repo.state_path(dep) in paths
@@ -178,7 +184,7 @@ def rows(top: Path) -> list[dict[str, Any]]:
         if path in paths:
             delivery(name, title, [path])
         else:
-            activity = [ref for ref in (branch, f"origin/{branch}") if ref in tips]
+            activity = [tips[ref] for ref in (branch, f"origin/{branch}") if ref in tips]
             moved = _moved(top, landed, activity, [], _start_at(record))
             result.append(dict(key=name, title=title, state="in progress", moved=moved,
                                start=f"forge land {name}", fix=True))
@@ -237,7 +243,7 @@ def session_lines(top: Path) -> list[str]:
 
 
 def next_lines(top: Path, history: dict | None = None) -> list[str]:
-    items = rows(top)
+    items = rows(top, landed_paths=set(history["states"]) if history is not None else None)
     lines = []
     merged = []
     for row in items:
