@@ -960,6 +960,10 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     top = Path(done.stdout.strip())
     if done.returncode or not (top / "forge.toml").is_file():
         return
+    if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
+        from forge import land
+        if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
+            sys.exit(status)
     pinned = ""
     if words == "handback" and ITEM.fullmatch(item):
         from forge import codex
@@ -1032,10 +1036,12 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
 
 
 def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
-    """Run a Forge release's `forge <args>` through uv in cwd, its output streamed; its exit code."""
+    """Run `forge <args>` through uv, using the source project when available."""
+    from forge import land
+    source = land.checkout_command(Path(cwd or ".").resolve())
     return subprocess.run(
-        [shutil.which("uv") or "uv", "tool", "run", "--from",
-         f"symphony-forge=={release.removeprefix('v')}", "forge", *args],
+        [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
+                      f"symphony-forge=={release.removeprefix('v')}", "forge"]), *args],
         cwd=cwd, env={**uv_env(), "FORGE_PINNED_RUN": release}).returncode
 
 
