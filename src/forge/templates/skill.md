@@ -528,6 +528,9 @@ Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
 Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native. Plan reads stay native on their coordinator.
 Without a coordinating session, a one-tool repo waits for it.
+An explicit `reviews` choice in `forge.toml` takes priority over `tools`, the coordinator's
+tool, and the previous reader when Forge picks a plan reviewer. The clone's
+`forge.local.toml` can override `reviews`. Follow the reviewer Forge names.
 Reviews run externally through Autoreview on the named tool; with both, Codex when installed,
 otherwise Claude. Normal, light and sign-off reviews use `[models.review]` or its per-tool entries.
 Unset entries use Autoreview's default model and effort; unset effort uses its default effort.
@@ -1691,8 +1694,8 @@ After an upgrade, forge upgrade and then forge next (once on each computer) list
 release and the open known Forge issues. Tell the owner the changes that affect them in plain
 words, follow each line's instruction, and read the "Known Forge issues" part at the end of
 this guide.
-`forge next` gives `Next: forge upgrade <release>` when PyPI has a newer release
-than the repo pins. If upgrade refuses outside the default branch, move to the main checkout.
+`forge next` gives the upgrade command and any steps required before installation when PyPI has
+a newer release than the repo pins. If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.
 If the upgrade's fix name belongs to a dropped or restored fix with no other work, upgrade
@@ -1707,10 +1710,8 @@ An open upgrade or local work still refuses and stays in place. Ignored configur
 also stay in place; only recognized cache directories may be discarded.
 
 1. Ask which release to move to, recommending the newest.
-2. If Forge on PATH is v1.2.50, wait for active rounds and stop the background runner by hand
-   before this first upgrade. Only a person can stop a run.
-   With the release that includes this repair, new and existing repos can run an upgrade
-   while rounds are active. Forge names the rounds and waits for them to finish. The background
+2. Follow the upgrade's `Next:` line for any steps required before installation.
+   Forge names active rounds and waits for them to finish. The background
    runner holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait
    and let the runner resume. If the target release is already on PATH, upgrade skips the install.
    Upgrade ends standalone close, merge or merge train commands that only wait for CI.
