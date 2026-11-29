@@ -28,7 +28,9 @@ pytestmark = pytest.mark.platform
 STORY = "FORGE-PANE-1"
 QUESTION = "\n\nQuestion: May I reuse the basket parser?"
 FIX = {"kind": "fix", "done_when": "It works"}
-STOPPED_READ = "---\nround: 2\npassed: no\n---\n\n## Round 2\n\n1. Blocking: The basket has no size limit.\n"
+STOPPED_READ = ("---\nround: 2\npassed: no\n---\n\n## Round 1\n\n"
+                "1. Blocking: Baskets disappear.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n"
+                "## Round 2\n\n2. Blocking: Saving empties the basket.\n   Gain 4, Work 1, Harm 4\n")
 
 
 def client(env, previous):

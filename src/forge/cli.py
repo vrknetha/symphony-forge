@@ -149,7 +149,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         return review_skip.show(args)
     if args.changes and not args.words.startswith("hook "):
         named = getattr(args, "item", None) or ""
-        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""), words=args.words)
+        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                       words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
@@ -159,10 +160,23 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         function = None
     if function is None:
         repo.refuse(REFUSALS["not_built"], command=args.words)
+    wake_runner = args.words != "test" and (
+        not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         result = function(args) or 0
+        # Give the command first use of its checkout. These commands and hooks own their cleanup.
+        if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+                and args.words not in ("doctor", "land", "next", "start")):
+            from forge import doctor
+
+            requested = (args.item,) if args.words in ("close", "merge") else ()
+            if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
+                print(f"Removed {removed} finished folders.", file=sys.stderr)
         if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
             machine.remember(Path.cwd())
+        if result == 0 and wake_runner:
+            from forge import runner
+            runner.wake(Path.cwd())
         return result
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.

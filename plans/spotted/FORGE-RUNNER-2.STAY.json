@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\t30-second passes run uncached GitHub API calls even when no part can start\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 497,
+      "text": "30-second passes run uncached GitHub API calls even when no part can start",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tRestored >7-day stories and started tasks with recent story activity are skipped\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 175,
+      "text": "Restored >7-day stories and started tasks with recent story activity are skipped",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tUnstarted parts blocked by owner stops keep the runner spinning instead of exiting\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 527,
+      "text": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tA worker can remove its lock after Forge checks for it and before Forge reads it.",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 155,
+      "text": "A worker can remove its lock after Forge checks for it and before Forge reads it.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_accept_dismisses_the_latest_review_findings.py\tThe acceptance test places a new finding on evidence that the earlier dismissal already covers.",
+      "kind": "bug",
+      "path": "tests/test_accept_dismisses_the_latest_review_findings.py",
+      "line": 28,
+      "text": "The acceptance test places a new finding on evidence that the earlier dismissal already covers.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_settled_rounds.py\tThe guide test still expects a sentence that the updated dismissal rule replaced.",
+      "kind": "bug",
+      "path": "tests/test_settled_rounds.py",
+      "line": 100,
+      "text": "The guide test still expects a sentence that the updated dismissal rule replaced.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_story_restore.py\tGate: weakened restore runner test hides broken >7-day story restore\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "tests/test_story_restore.py",
+      "line": 86,
+      "text": "Gate: weakened restore runner test hides broken >7-day story restore",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_run_recovery.py\tTwo recovery tests hold a run while waiting for upgrade to return, but upgrade waits for the run to finish.",
+      "kind": "bug",
+      "path": "tests/test_upgrade_run_recovery.py",
+      "line": 46,
+      "text": "Two recovery tests hold a run while waiting for upgrade to return, but upgrade waits for the run to finish.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tTest cleanup can fail while reading an empty process marker.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can fail while reading an empty process marker.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

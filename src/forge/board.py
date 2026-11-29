@@ -196,7 +196,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, known_issues, nextstep, releases, time_records
+    from forge import backfill, intake, known_issues, nextstep, releases, time_records
 
     repo.forge_dir(top)
     repo.default_branch(top)
@@ -265,9 +265,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             if rel not in merged and state.get("branch") not in merged_prs:
                 state = nextstep.at_ref(top, fix, state, by_branch.get(state.get("branch")))
             best[rel] = state, where
-    # A part's older worktree can hold an older story record, so any dropped copy counts.
-    dropped = {STATE.fullmatch(rel)["key"] for rel, state, _ in history["copies"]
-               if rel.endswith("/story.json") and state.get("status") == "dropped"}
+    story_states = intake.board_story_states(top, history)
+    best.update(story_states)
+    dropped = {STATE.fullmatch(rel)["key"] for rel, (state, _) in story_states.items() if state.get("status") == "dropped"}
     promoted = {state["from_fix"] for state, _ in best.values() if state.get("from_fix")}
     best = {rel: pair for rel, pair in best.items()
             if pair[0].get("status") != "dropped" and STATE.fullmatch(rel)["fix"] not in promoted

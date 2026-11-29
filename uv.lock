@@ -208,7 +208,7 @@ wheels = [
 
 [[package]]
 name = "symphony-forge"
-version = "1.2.50"
+version = "1.2.52"
 source = { editable = "." }
 dependencies = [
     { name = "pillow" },

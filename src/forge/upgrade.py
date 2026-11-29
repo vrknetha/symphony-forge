@@ -6,6 +6,7 @@ close through uv, so neither an old cached build nor an older forge on PATH writ
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack, contextmanager
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from forge import close, codex, event_log, machine, native, quicktest, repo, story, task
+from forge import close, codex, event_log, land, machine, native, quicktest, repo, runner, story, task
 
 COMMANDS = [{
     "words": "upgrade", "run": "upgrade", "changes_state": False,
@@ -46,9 +47,6 @@ REFUSALS = {
                     "Then switch to the default branch and run forge upgrade <release>."),
     "dirty": ("This checkout has changes you haven't committed: {files}.",
               "commit or undo them, then {again}"),
-    "running": ("Forge runs are still in progress on this machine:\n{runs}\n"
-                "An install during a run can mix two releases.",
-                "Wait until no Forge runs are in progress, then {again}"),
     "wait_end": ("Forge could not end the {command} CI wait for {item} in {repo}.",
                  "Wait for that command to finish, then {again}"),
     "bad_release": ("{release!r} is not a Forge release; a release is v and three numbers, such "
@@ -81,6 +79,67 @@ def made(item: str, state: dict[str, Any], release: str) -> bool:
 
 
 def upgrade(args: argparse.Namespace) -> int:
+    with ExitStack() as checkout, ExitStack() as pause:
+        return _upgrade(args, checkout, pause)
+
+
+@contextmanager
+def _install_pause(top: Path):
+    with runner.install_lock().open("ab") as gate:
+        announced = False
+        while not codex._try_lock(gate):
+            if not announced:
+                print("Waiting for another Forge installation.", flush=True)
+                announced = True
+            time.sleep(0.25)
+        try:
+            yield
+        finally:
+            codex._unlock(gate)
+            gate.close()
+            runner.resume_after_install(top)
+
+
+def _wait_to_install(top: Path, release: str) -> None:
+    previous: set[str] = set()
+    reviewing: dict[int, dict[str, Any]] = {}
+    while True:
+        background = runner.active()
+        paused = background.get("paused") if background else []
+        runs = machine.entries()
+        if not runs and paused == []:
+            # A close can leave the review lane before it records its CI wait.
+            # Let it exit or reach that wait before deciding which processes to end.
+            reviewing = {pid: who for pid, who in reviewing.items() if machine._running(who)}
+            if not reviewing or reviewing.keys() <= {wait["process"]["pid"] for wait in _ci_waits(top)}:
+                if background:
+                    launchers = _launchers(background)
+                    live = codex._alive(background)
+                    if live is None or (live and not codex._stop(background, False)):
+                        repo.refuse(REFUSALS["install"], release=release,
+                                    reason="The background runner is still running.",
+                                    install=INSTALL.format(version=release.removeprefix("v")))
+                    _wait_gone(launchers)
+                return
+        waiting: dict[str, str | None] = dict.fromkeys(paused or ())
+        for run in runs:
+            item = run.get("item")
+            if run.get("legacy") and not item:
+                checkout = Path(run["repo"])
+                found = task.branch_item(repo.current_branch(checkout), checkout)
+                item = found[0] if found else None
+            name = f"{run['repo_name']}: {item or 'command'}"
+            waiting[name] = run["kind"]
+            if run["kind"] == "review" and (who := run.get("forge")):
+                reviewing[who["pid"]] = who
+        for name in sorted(waiting.keys() - previous):
+            kind = f" ({waiting[name]})" if waiting[name] else ""
+            print(f"Waiting for {name}{kind} to finish before installing Forge.", flush=True)
+        previous.update(waiting)
+        time.sleep(0.25)
+
+
+def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) -> int:
     top = repo.root()
     again = " ".join(["forge upgrade", *([args.release] if args.release else [])])
     if repo.config(top)["repo"] == "forge-source":
@@ -99,36 +158,17 @@ def upgrade(args: argparse.Namespace) -> int:
     if not RELEASE.fullmatch(release):
         repo.refuse(REFUSALS["bad_release"], release=release)
     needs_install = _on_path()[0] != release
-    runs = machine.entries() if needs_install else []
-    waits = []
-    if needs_install:
-        # Only lane entries have ids that forge stop can end. CI-only waits release
-        # the installed environment here instead of appearing in that stop list.
-        for root in dict.fromkeys([top, *machine.remembered()]):
-            activity = event_log.read(root)
-            ended = {event.get("run_id") for event in activity if event.get("event") == "run end"}
-            for event in activity:
-                if (event.get("event") == "run start" and event.get("kind") == "ci"
-                        and event.get("id") not in ended
-                        and machine._running(event.get("process"))
-                        and not any(run.get("process") == event["process"] for run in runs)):
-                    if not any(wait["process"] == event["process"] for wait in waits):
-                        waits.append({**event, "repo_name": root.name})
-    if runs:
-        for run in runs:
-            if run.get("legacy") and not run.get("item"):
-                checkout = Path(run["repo"])
-                found = task.branch_item(repo.current_branch(checkout), checkout)
-                run["item"] = found[0] if found else None
-        repo.refuse(REFUSALS["running"], runs="\n".join(
-            f"- {run['repo_name']}: {run['item'] or ('test command' if run['kind'] == 'test' else 'item not recorded')} "
-            f"({run['kind']}), id {run['id']}\n"
-            f"  To end this run: forge stop --id {run['id']}"
-            for run in runs), again=again)
     pinned = repo.default_config(top)["version"]  # fetches the default branch first
     if _numbers(release) <= _numbers(pinned):
         repo.refuse(REFUSALS["not_newer"], default=default, pinned=pinned, release=release)
     name, ref = PREFIX + release.replace(".", "-"), f"origin/{default}"
+    lock = checkout.enter_context((repo.forge_dir(top) / f"land-{name}.lock").open("ab"))
+    if not codex._try_lock(lock):
+        repo.refuse(land.REFUSALS["item_locked"], item=name)
+    checkout.callback(codex._unlock, lock)
+    if needs_install:
+        pause.enter_context(_install_pause(top))
+        _wait_to_install(top, release)
     repo.set_version(story.show(top, ref, "forge.toml") or "", release)  # refuses before anything
     trees = story.worktrees(top)
     for other, path in trees.items():
@@ -235,7 +275,7 @@ def upgrade(args: argparse.Namespace) -> int:
     if not needs_install:
         print(f"Forge {release} is already installed, so the install was skipped.", flush=True)
     else:
-        for wait in waits:
+        for wait in _ci_waits(top):
             process = wait["process"]
             command = wait.get("command", "close")
             live = codex._alive(process)
@@ -261,6 +301,10 @@ def upgrade(args: argparse.Namespace) -> int:
                     found=(f"Forge {found} at {where}" if found else f"a forge of unknown version at {where}")
                     if where else "no forge")
     print(f"The forge on your PATH is Forge {release}.", flush=True)
+    pause.close()
+    if needs_install:
+        # This command still runs the old release. The installed Forge already woke its runner.
+        os.environ["FORGE_NO_RUNNER"] = "1"
     _update_tools()
 
     # 5. The release's own sync refreshes Forge's files in the fix's folder.
@@ -299,6 +343,20 @@ def upgrade(args: argparse.Namespace) -> int:
 
 CODEX_INSTALL = ("irm https://chatgpt.com/codex/install.ps1 | iex" if os.name == "nt"
                  else "curl -fsSL https://chatgpt.com/codex/install.sh | sh")  # OpenAI's standalone installer
+
+
+def _ci_waits(top: Path) -> list[dict[str, Any]]:
+    waits = []
+    for root in dict.fromkeys([top, *machine.remembered()]):
+        activity = event_log.read(root)
+        ended = {event.get("run_id") for event in activity if event.get("event") == "run end"}
+        for event in activity:
+            if (event.get("event") == "run start" and event.get("kind") == "ci"
+                    and event.get("id") not in ended
+                    and machine._running(event.get("process"))
+                    and not any(wait["process"] == event["process"] for wait in waits)):
+                waits.append({**event, "repo_name": root.name})
+    return waits
 
 
 def _launchers(process: dict[str, Any]) -> list[dict[str, Any]]:
@@ -405,6 +463,11 @@ def release_notice(top: Path) -> list[str]:
                     tag = None
                 json.dump(tag, claimed)
         if isinstance(tag, str) and RELEASE.fullmatch(tag) and _numbers(tag) > _numbers(pinned):
+            if _numbers("v1.2.50") <= _numbers(pinned) < _numbers("v1.2.52") <= _numbers(tag):
+                return [f"Forge {tag} is out (you pin {pinned}).",
+                        "Next: If Forge on PATH is older than v1.2.52, set FORGE_NO_RUNNER=1 "
+                        "and keep it set through the upgrade. Stop the background runner by hand. "
+                        f"Wait until forge lanes shows no active work. Then run forge upgrade {tag}."]
             return [f"Forge {tag} is out (you pin {pinned}): forge upgrade {tag}",
                     f"Next: forge upgrade {tag}"]
     except (repo.Refused, OSError, ValueError):

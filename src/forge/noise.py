@@ -11,14 +11,21 @@ def sentence(text: str) -> str:
 
 def approved(top: Path, item: str, commit: str | None = None) -> set[str]:
     """The task's covered, owner-approved Done-when sentences; empty for a fix."""
-    from forge import review, story
+    from forge import read_notes, review, story
 
     if "/" not in item:
         return set()
     text, _, row = review.task(top, item, commit)
     doc = story.parse(text)
     covers = {int(n) for n in re.findall(r"\d+", row.get("covers", ""))}
-    return {sentence(doc["done"][n]) for n in covers if n in doc["done"]}
+    return ({sentence(doc["done"][n]) for n in covers if n in doc["done"]}
+            | {f"plan check {note.number}" for note in read_notes.owed(top, item, commit) if not note.owner})
+
+
+def covers(approved: str, said: str) -> bool:
+    if approved.startswith("plan check "):
+        return said == approved or said.startswith(approved + ":")
+    return bool(approved and said.startswith(approved))
 
 
 def drop(top: Path, item: str, findings: list[dict[str, Any]],
@@ -34,9 +41,13 @@ def drop(top: Path, item: str, findings: list[dict[str, Any]],
             finding = {**finding, "priority": "P2", "follow_up": score.PENDING}
         title = re.sub(r"^\[P[0-3]\]\s*", "", finding["title"].strip())
         missed = re.match(r"Not done\s*:\s*(.*)", title, re.I)
+        normalized = score.identity("", title)[1]
+        if normalized.startswith("not done: plan check "):
+            missed = re.match(r"Not done\s*:\s*(.*)", normalized, re.I)
         said = sentence(missed[1]) if missed else ""
         if (not score.holds(finding, "P0") and "/" in item and missed and not finding.get("follow_up")
-                and not any(said in a or a in said for a in owned if a)
+                and not any(covers(a, said) if a.startswith("plan check ") else said in a or a in said
+                            for a in owned if a)
                 and not any(p.search(finding["body"]) for p, _ in score.FLOORS[:2])):
             continue
         key = tuple(str(finding.get(k, "")).strip() for k in ("title", "file", "line", "body"))

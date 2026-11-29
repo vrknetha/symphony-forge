@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from forge.close_remote import push_replay, reconcile, replay_baseline, save_replay, squash_replay
-from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, repo, review, review_skip, score, spotted, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -40,13 +40,6 @@ REFUSALS = {
                       "fetch and reconcile {branch}, then forge close {item}"),
     "base_merged_by_hand": ("{item} builds on {base}, which was merged on GitHub outside Forge, so its pull request still targets {base}'s branch.",
                             "gh pr edit {number} --base {default}, then forge close {item}"),
-    "bad_dismiss": ("Each --dismiss needs an open finding number from the item's review and its own "
-                    "--because that starts with the file:line proving that finding wrong.",
-                    'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
-    "no_such_line": ("{where} is not a line of the reviewed commit, so it can't prove a finding "
-                     "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
-    "no_such_base_line": ("{where} is not a line of the base commit, so it can't prove a finding "
-                          "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
     "blocked": ("The review left serious findings open: {findings}.",
                 'forge work {item}, or forge close {item} --dismiss <n> --because '
                 '"<file:line> <reason>"'),
@@ -60,7 +53,7 @@ REFUSALS = {
               'forge close {item} --resolve <switch|same|narrow|split> --reason "<human\'s choice>"'),
     "chosen": ("The owner's choice is recorded; the worker's next round follows it.", "forge work {item}"),
     "unsynced": ("This {kind} changes Forge's version, but {files} {verb} what forge sync writes "
-                 "for it.", "forge sync in {path}, commit what it wrote, then forge close {item}"),
+                 "for it.", "{sync_cmd} in {path}, commit what it wrote, then forge close {item}"),
     "unsynced_forge": ("This {kind} pins Forge {pinned}, but Forge {installed} is running close, "
                        "so it can't tell whether the {kind}'s files are what {pinned} writes.",
                        "uv tool install symphony-forge=={package_version}, "
@@ -80,7 +73,10 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    top = _worktree(args.item)
+    tool = getattr(args, "tool", None)
+    if tool and args.resolve != "switch":
+        repo.refuse(REFUSALS["bad_choice"], item=args.item)
+    top = _worktree(args.item, tool=tool)
     return checks.publish_on_exit(top, lambda: _close(args, top))
 
 
@@ -112,12 +108,17 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             repo.refuse(nextstep.resolve_refusal(item, state, top, stuck), item=item)
         if not continued:
             plan_updated = False
+            split_notes: set[str] = set()
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}
                 head = repo.resolve_commit(top, "HEAD")
                 base = repo.resolve_commit(top, f"origin/{repo.default_branch(top)}")
                 reviewed = result.get("branch_diff") == review.fingerprint(
                     head, item, top, state, base, branch_diff=True)
+                if choice == "split":
+                    open_findings = score.open_findings(result)
+                    split_notes = read_notes.split_numbers(top, item, open_findings, head="HEAD")
+                    split_notes.update(read_notes.split_numbers(top, item, open_findings))
                 plan_updated = task.apply_review_choice(top, item, choice, reason.strip())
                 # The owner's plan update does not require another code review. Keep any
                 # earlier unreviewed work or product edits merged from the story stale.
@@ -128,14 +129,22 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                                   branch_diff=review.fingerprint("HEAD", item, top, state, base,
                                                                  branch_diff=True))
             if choice == "switch":  # the next forge work runs this item on the other tool
-                state["tool"] = SWITCH_WORKER.get(state["stop"]["tool"], "claude")
+                state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
-                details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in findings)
-                follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
-                                            f"A review no longer finds: {details}")
-                state["stop"]["fixes"] = [follow_up]
+                remaining = [finding for finding in findings if read_notes.finding_number(finding) not in split_notes
+                             and finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
+                if remaining:
+                    details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in remaining)
+                    follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
+                                                f"A review no longer finds: {details}")
+                    state["stop"]["fixes"] = [follow_up]
+                    for finding in remaining:
+                        finding.pop("required_done_when", None)
+                        finding["follow_up"] = f"Split into follow-up fix {follow_up}"
                 for finding in findings:
-                    finding["follow_up"] = f"Split into follow-up fix {follow_up}"
+                    if read_notes.finding_number(finding) in split_notes:
+                        finding.pop("required_done_when", None)
+                        finding["follow_up"] = "Split into the follow-up task"
                 state["review"]["status"] = "clean"
                 score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", state["review"]),
                                state["review"], sum(step["step"] == "review" for step in state.get("steps", [])), {})
@@ -146,7 +155,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                     {"finding": number, "because": f"Human accepted the remaining finding: {reason}",
                      "accepted": True}
                     for number, finding in enumerate(result["findings"], 1)
-                    if number not in dismissed and not score.pending(finding))
+                    if number not in dismissed and not score.pending(finding)
+                    and finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP)
                 result["status"] = "clean"
                 score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", result),
                                result, sum(step["step"] == "review" for step in state.get("steps", [])), {})
@@ -219,7 +229,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     reconcile(top, branch)
     state = repo.read_state(item, top) or state
     previous = state.get("review") or {}
-    dismissals = _dismissals(args, item, previous)
+    dismissals = review.dismissals(args.dismiss, args.because, item, previous)
     legacy_diff = None
     if (previous and "branch_diff" not in previous and previous.get("changed") ==
             review.fingerprint("HEAD", item, top, state, f"origin/{default}")):
@@ -240,19 +250,12 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if pending := time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
         repo.record_event(top, item, "owner wait end", wait_id=pending["id"])
         _refresh_record(top, item, state, pr)
+    size_lines, size_files = time_records.change_size(top, review_ref)
     if "/" in item:
         key = item.split("/")[0]
         design.check(top, design.kept_plan(top, key), "HEAD", required=False)
-        excluded = list(review.DOC_EXCLUDES)
-        excluded += [path.replace(":(glob)", ":(exclude,glob)") for path in repo.TEST_PATHS]
-        stats = repo.git("diff", "--numstat", "-z", "--no-renames", f"{review_ref}...HEAD",
-                         "--", ".", *excluded, cwd=top)
-        counts = [row for record in stats.split("\0") if len(row := record.split("\t", 2)) == 3]
-        generated = repo.generated_files(top, [row[2] for row in counts], "HEAD")
-        lines = sum(int(number) for added, deleted, path in counts if path not in generated
-                    for number in (added, deleted) if number.isdigit())
-        if lines > 400:
-            print(f"Warning: This part changes {lines} lines outside tests and docs; aim for about 400.")
+        if size_lines > 400:
+            print(f"Warning: This part changes {size_lines} lines outside tests and docs; aim for about 400.")
     task.check_settings_change(item, top, state, default)
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
@@ -335,7 +338,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     requested = []
     for number, because in dismissals:
         finding = previous["findings"][number - 1]
-        requested.append((finding, because, _check_line(top, item, result["commit"] if fresh else head,
+        requested.append((finding, because, review.dismissal_line(top, item, result["commit"] if fresh else head,
                                                        review_ref, because.split()[0])))
     evidence = ("\n\n".join(part for part in (
                     review.before_coding(top, base, head),
@@ -405,30 +408,24 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             state.pop("tests", None)
         state["status"] = "fixing" if failed or review.blocking(result) else "waiting for checks"
         _save(top, item, state, f"Tests of {item}: {'failed' if failed else 'passed'}")
+    refreshed = read_notes.add_pending(top, item, result) or refreshed
     for finding, because, from_base in requested:
         number = next((n for n, current in enumerate(result["findings"], 1)
                        if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
-        if not number:
-            continue  # The repair review no longer reports this earlier finding.
+        if not number or any(n == number and (f.get("required_done_when") or score.holds(f, "P0"))
+                             for n, f in review.blocking(result)):
+            continue  # The finding disappeared or now needs an owner choice.
         result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
         result["dismissals"].append({"finding": number, "because": because,
                                      "from_base": from_base})
     refreshed = review.declines(top, review_ref, result) or refreshed
-    serious = review.blocking(result)
-    stopped = None
     round_number = sum(step["step"] == "review" for step in state.get("steps", []))
+    serious, stopped, limited = owner_choices.review_limit(top, item, state, result, cfg, review_ref, round_number, fresh=fresh)
+    refreshed = refreshed or limited
     if not fresh or dismissals or refreshed:
         score.remember(_known(top, item, state, review_ref, previous), result, round_number,
                        {} if fresh else areas,
                        repaired=previous if not (fresh or records_only or switch or replayed) else None)
-    blocked_rounds = round_number
-    if serious and "/" not in item:
-        blocked_rounds = sum(bool(review.blocking(old)) for old in
-                             review._history(top, item, review_ref, result, state=state))  # pyright: ignore[reportPrivateUsage]
-    if serious and blocked_rounds >= cfg["task_review_rounds"]:
-        stopped, granted = owner_choices.review_limit(top, item, state, result, serious,
-                                                     fresh=fresh, auto_more=cfg["auto_more_round"])
-        refreshed = refreshed or granted
     noted = (spotted.own_path(item),) if not switch and spotted.record(
         top, item, state, review_ref, result) else ()
     if not fresh or dismissals or refreshed or stopped:
@@ -453,7 +450,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if pending := pr_block.pending_lines(result["findings"]):
         print("Pending after merge:\n" + "\n".join(pending) + "\n")
     advice = [(n, f) for n, f in enumerate(result["findings"], 1)
-              if not score.pending(f) and not f.get("required_done_when")
+              if not score.pending(f) and (not f.get("required_done_when") or score.split(f))
               and not score.holds(f, result.get("blocking_level"))]
     if advice:
         print("Advice that does not block the merge:" if serious else
@@ -489,6 +486,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         raise
     # Publish successful CI with Ready, or once before restarting on a refreshed head.
     if pr and pr.get("isDraft") and not stacked_waiting:  # a blocked review left it a draft
+        if "/" in item:
+            task.require_active(item, top)
         _gh(top, "pr", "ready", str(pr["number"]))
     # Main can move during checks; DRAFT also hides an up-to-date requirement until ready.
     pr = _pull_request(top, branch) or pr
@@ -499,6 +498,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                         accepted=choice == "accept", before=getattr(args, "pin_before", None))
         again = argparse.Namespace(**vars(args))
         again.dismiss = again.because = again.resolve = again.reason = again.by = None
+        again.tool = None
         again.no_review = False
         return close(again)
     if stacked_waiting:
@@ -508,8 +508,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             return 0
         again = argparse.Namespace(**vars(args))
         again.dismiss = again.because = again.resolve = again.reason = again.by = None
+        again.tool = None
         again.no_review = False
         return close(again)
+    if "/" in item:
+        task.require_active(item, top)
     merge = merger(top, state)
     path = repo.ready_path(item, top)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -518,7 +521,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         if not pending:
             repo.record_event(top, item, "owner wait start", reason="merge", commit=head)
     tmp = path.with_suffix(".tmp")
-    ready = {"commit": head, "review": "clean", **({"skipped": result["skipped"]} if result.get("skipped") else {})}
+    ready = {"commit": head, "review": "clean", "size": {"lines": size_lines, "files": size_files},
+             **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
         ready["base"] = base
     tmp.write_text(json.dumps(ready) + "\n", encoding="utf-8")
@@ -601,7 +605,7 @@ def stuck_round(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any]
     same = [key for key, count in counts.items() if count >= 2]
     if "question" in stop:
         state.pop("stop")
-    elif same:
+    elif same and not (stop.get("choice") == "more" and stop.get("worker_round") == state.get("round")):
         stuck_stop(top, item, state, cfg, "\n".join(f"Two rounds in a row left {key}." for key in same))
     state["stuck"] = {"keys": counts, "head": repo.git("rev-parse", "HEAD", cwd=top), "close": closed,
                       "round": state.get("round")}
@@ -655,35 +659,13 @@ def merger(top: Path, state: dict[str, Any]) -> str:
     return "human" if state.get("kind") in ("migrate", "adopt") or state.get("why") == WHY else repo.merge_setting(top)
 
 
-def _worktree(item: str) -> Path:
+def _worktree(item: str, *, tool: str | None = None) -> Path:
     """Find the item's checkout, including work published on another machine."""
     task.require_active(item)
     branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
-    if tree := task.pick_up(item, branches):
+    if tree := task.pick_up(item, branches, tool=tool):
         return tree
     repo.refuse(REFUSALS["not_started"], item=item)
-
-
-def _dismissals(args: argparse.Namespace, item: str, previous: dict[str, Any]) -> list[tuple[int, str]]:
-    numbers, reasons = args.dismiss or [], args.because or []
-    open_numbers = {n for n, f in enumerate(previous.get("findings", []), 1) if f in score.open_findings(previous)}
-    if (len(numbers) != len(reasons) or not set(numbers) <= open_numbers
-            or not all(re.match(r"\S+:\d+\s+\S", r) for r in reasons)):
-        repo.refuse(REFUSALS["bad_dismiss"], item=item)
-    return list(zip(numbers, reasons))
-
-
-def _check_line(top: Path, item: str, commit: str, base: str, where: str) -> bool:
-    """Use the base only when the branch deleted the cited file."""
-    base = repo.git("merge-base", base, commit, cwd=top)
-    path, _, line = where.rpartition(":")
-    from_base = path in repo.git("diff", "--name-only", "-z", "--diff-filter=D", "--no-renames",
-                                 base, commit, "--", path, cwd=top).split("\0")
-    shown = repo.run("git", "show", f"{base if from_base else commit}:{path}", cwd=top)
-    if shown.returncode or not 1 <= int(line) <= len(shown.stdout.splitlines()):
-        repo.refuse(REFUSALS["no_such_base_line" if from_base else "no_such_line"],
-                    where=where, item=item)
-    return from_base
 
 
 def _merge_default(top: Path, item: str, branch: str, default: str,
@@ -793,7 +775,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                       "sync.write(top, cfg, keep); "
                       "sync.write_file(top, 'docs/commands.md', sync.command_page()) "
                       "if cfg.get('repo') == 'forge-source' else None")
-            if release != cfg["version"] and repo.VERSION.fullmatch(release):
+            if (cfg.get("repo") != "forge-source" and release != cfg["version"]
+                    and repo.VERSION.fullmatch(release)):
                 # Isolate Python imports too: the old checkout may have set PYTHONPATH.
                 done = repo.run("uv", "run", "--isolated", "--no-project", "--with",
                                 f"symphony-forge=={release.removeprefix('v')}",
@@ -835,16 +818,25 @@ def _synced(top: Path, item: str, changed_files: list[str]) -> None:
     repo.git("worktree", "add", "-q", "-b", branch, str(check), "HEAD", cwd=top)
     try:
         cfg = repo.config(check)
-        sync.write(check, cfg)
-        if cfg.get("repo") == "forge-source":
-            sync.write_file(check, "docs/commands.md", sync.command_page())
+        is_source = cfg.get("repo") == "forge-source"
+        if is_source:
+            script = ("from forge import repo, sync; top = repo.root(); "
+                      "sync.write(top, repo.config(top)); "
+                      "sync.write_file(top, 'docs/commands.md', sync.command_page())")
+            repo.run(sys.executable, "-B", "-c",
+                     f"import sys; sys.path.insert(0, {json.dumps((check / 'src').as_posix())}); {script}",
+                     cwd=check).check_returncode()
+        else:
+            sync.write(check, cfg)
         stale = synced_changes(check)
     finally:
         repo.git("worktree", "remove", "-f", str(check), cwd=top)
         repo.git("branch", "-D", branch, cwd=top)
     if stale:
         repo.refuse(REFUSALS["unsynced"], kind=kind, files=", ".join(stale),
-                    verb="aren't" if len(stale) > 1 else "isn't", path=top, item=item)
+                    verb="aren't" if len(stale) > 1 else "isn't",
+                    sync_cmd="uv run --frozen forge sync" if is_source else "forge sync",
+                    path=top, item=item)
 
 
 def generated_fix_proof(done: str, evidence: str, item: str) -> str:
@@ -988,6 +980,8 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         body_file.write_bytes(_bounded_body(f"Why: {why}\nDone when: {summary}\n\n{notes}{block}\n").encode("utf-8"))
         create = ("--base", default, "--head", branch, "--title", title, "--body-file",
                   str(body_file))
+        if "/" in item:
+            task.require_active(item, top)
         url = _draft(top, "pr", "create", "--draft", *create) if draft else ""
         is_draft = bool(url)
         url = url or _gh(top, "pr", "create", *create)
@@ -1159,7 +1153,9 @@ COMMANDS = [{
              (('item',), {}), (('--dismiss',), {"type": int, "action": "append", "metavar": "N"}),
              (('--because',), {"action": "append", "metavar": "FILE:LINE_REASON"}),
              (('--resolve',), {"choices": ["more", "narrow", "split", "accept", "switch", "same"]}),
+             (('--tool',), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                            "help": "With --resolve switch, choose claude, codex, or antigravity"}),
              (('--reason',), {"help": "The person's reason for a skip or choice after a review loop stop"})],
     "position": 150,
-    "listing": "| `forge close <item>` | Closes a task or fix; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes and parts use task_review_rounds, two by default; only blocked reviews count for a fix; open findings below P0 at the limit wait for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; an open P0 returns to the worker, and the same P0 after two worker rounds stops for the owner; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
+    "listing": "| `forge close <item>` | Closes a task or fix; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes get one full review; story parts use task_review_rounds, two by default; ordinary findings become named follow-ups at the limit; an open P0 or required finding after two reviews (two blocked reviews for a fix) waits for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; use `--resolve switch --tool <family>` with `--reason` to choose a builder for a stuck item; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
 }]

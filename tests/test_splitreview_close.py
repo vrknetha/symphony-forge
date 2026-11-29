@@ -110,7 +110,7 @@ def test_1_close_reviews_only_conflict_repairs_and_unreviewed_edits(env, previou
             env.commit(where, "worker-only.py", "unreviewed_edit = True\n",
                        "Add worker file\n\n" + evidence)
         if case == "blocked-conflict":
-            env.reviews(blocked(finding("P1", "Conflict repair loses the greeting", line=10)))
+            env.reviews(blocked(finding("P0", "Conflict repair loses the greeting", line=10)))
     before = len(marker.read_text("utf-8").splitlines())
     closed = env.close(item)
     assert closed.returncode == (1 if case == "blocked-conflict" else 0), closed.stdout + closed.stderr

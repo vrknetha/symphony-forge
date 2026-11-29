@@ -67,8 +67,7 @@ There are two sizes of change:
 
 Two checks read your work before Forge ships it. The **cold read** reads the plan of a story
 before you approve it. The **code review** reads each change before it merges. Both checks use
-the same three scores and the same bar. Thus Forge judges a plan note and a code review note in the
-same way.
+the same three scores. The cold read has its own rules for when a note holds the plan.
 
 ### Three scores
 
@@ -85,7 +84,7 @@ A note about security, data loss or a migration always gets Harm 4 or more. Forg
 floor if the reader gave a lower Harm. Forge shows the reason, for example
 `Harm 4 (floor: security)`.
 
-### The bar
+### The code review bar
 
 | When | What occurs |
 |---|---|
@@ -105,18 +104,24 @@ A note with `Case: rare` never stops the work, whatever its scores. A note that 
 must name a case in normal use. A security hole or data loss that any user can reach is normal use.
 
 From code review round two, the review checks each earlier finding and raises new findings only for P0s in normal use.
-A fix that breaks the main path is a P0. At the round limit, open findings below P0 need your choice.
+A fix that breaks the main path is a P0. At the round limit, ordinary findings become named follow-ups.
 Accept puts them in Known issues as follow-ups with your reason.
 
 A worker can decline a finding as "not worth the code" with a reason in a commit message.
 Forge records it as a follow-up, even if no code changed. A P0 stays open.
 Review rules and recorded owner decisions settle a question for later readers and reviewers.
 
+### The cold read bar
+
+Advisory notes never hold a plan. In round one, Harm 4 or 5, Gain 5, or Gain 4 with Work 1 or 2
+holds the plan. Gain 3 with Harm 3 and rare cases below Harm 4 are follow-ups. From round two,
+notes at Harm 4 or 5 and notes marked `Not fixed` or `Disputed keep` hold the plan.
+
 ### Who decides
 
 - **The reader gives the scores.** The worker and the agent do not change a score.
-- **Forge applies the bar.** A plan passes its read, and a change is ready to merge, when no
-  note is at the bar.
+- **Forge applies the bar.** A plan passes its read when no note holds it or when Forge assigns
+  its open notes at the limit. A code review must settle blocking findings before the change merges.
 - **The agent decides small items.** The agent decides each note with Harm 1 or 2 that a revert
   can remove. Then the agent tells you.
 - **You decide the other items.** The agent asks you about Harm 3 or more, about new scope
@@ -136,7 +141,7 @@ Review rules and recorded owner decisions settle a question for later readers an
 
 ### When a loop stops
 
-Fixes and story parts use `task_review_rounds`, two by default. For a fix, only blocked reviews count toward this limit. At the limit, open findings below P0 stop the change.
+A fix gets one full review. A story part uses `task_review_rounds`, two by default. After two reviews, an open P0 or unmet approved requirement stops for your choice, unless your standing policy grants another round for a lower required finding. For a fix, only blocked reviews count toward this stop.
 Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
 
 One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
@@ -144,17 +149,16 @@ Accept puts them in Known issues as follow-ups with your reason.
 A merge of the default branch or a clean review does not clear an unanswered stop.
 
 An open P0 returns to the worker. A P0 is a security hole, data loss or a broken main path.
-If the same P0 stays open for two worker rounds in a row, Forge stops with the stuck question.
-Work waits for your recorded choice of switch, same, narrow or split.
 
 `forge land` runs at most one fix round, including across session handbacks. If findings, tests
 or checks still need a worker, land stops. A review stop exits with status 3 and prints the
 question. Record the choice with `forge close <item> --resolve <more|split|accept> --reason
 "<human's choice>"`, then run land again.
 
-A cold read stops after round two when notes below P0 are still open, or when P0 notes are open
-in two rounds in a row. Forge asks: "One more round, split or accept?"
-Forge waits for your choice and never starts a third round by itself. Record your choice with
+At the cold-read limit, Forge gives the builders the open story notes as checks they must prove.
+The plan is ready for approval. Specs and decisions keep these notes as accepted risks. An open
+Harm 4 or 5 note gets one more read if the previous round had no blocking note at Harm 4 or 5.
+A high-harm read that stopped before the upgrade still waits for your choice. Record it with
 `forge read <KEY or spec or decision> --resolve <accept|more|split> --reason "<human's choice>"`.
 
 A note from an earlier release of Forge has no scores. Forge judges that note as before, until
@@ -188,9 +192,9 @@ developer can take over using the discovery notes and answers page. To start one
 6. **Deploy on Mainline.** When you ask, the agent sets up Mainline and deploys dev, and a person presses Promote in Mainline for production. You can say: "Deploy this on Mainline".
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The agent fixes the plan, and the reader reads it again. After two rounds that still have open notes, Forge stops and you choose: accept, read again, or split. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The agent answers blocking notes, and the reader reads the plan again. At the round limit, Forge turns open story notes into checks the builders must prove and sends the plan for your approval. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
 
-**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. Tasks and fixes use the repo's review limit, two by default. For a fix, only blocked reviews count toward this limit. At the limit Forge stops and asks you, but a P0 problem keeps the loop going. It exists because a reviewer sees problems that the worker cannot see in its own work.
+**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. An open P0 or unmet requirement after two reviews can stop the change for your choice. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
 **The CI checks.** GitHub runs the repo's checks on the pull request. Close waits while they are queued or running, and a red check goes back to the worker. They exist because the checks run the tests on a clean machine, the same way for every change.
 
@@ -232,7 +236,7 @@ where things are in one sentence and gives the exact next step.
 ### Install
 
 ```sh
-uv tool install --python 3.11 "symphony-forge==1.2.50"
+uv tool install --python 3.11 "symphony-forge==1.2.52"
 ```
 
 Check it worked with `forge --version`. Each project pins the Forge version it uses, and Forge
@@ -295,7 +299,7 @@ Your agent runs these for you. You'll see them in its messages.
 | `forge work` | Has the worker build a task or fix, or fix what the review found |
 | `forge close` | Runs the review, waits for the tests, and marks the pull request ready |
 | `forge merge` | Merges a ready pull request, when the project allows the agent to merge |
-| `forge ask "<question>" [--model <model>]` | Asks Codex a quick read-only question about the code |
+| `forge ask "<question>" [--model <model>]` | Asks Codex, Claude or Gemini a quick read-only question about the code |
 | `forge doctor` | Checks your setup and says how to fix each problem |
 
 The full command list is in the [Forge guide](docs/guide.md#commands).

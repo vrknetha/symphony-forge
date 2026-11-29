@@ -17,8 +17,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (__version__, approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
-                   intake, journey, land, native, owner_choices, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
+                   intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
 
@@ -158,7 +159,7 @@ def next_step(args: Any) -> int:
     repo.forge_dir(top)
     repo.default_branch(top)
     story.worktrees(top)
-    # Independent network reads overlap each other and the bulk local history.
+    # Other network reads run while the migration warning check refreshes Git refs.
     with ThreadPoolExecutor(max_workers=6) as pool:
         open_fields = "headRefName,headRefOid,body,url,isDraft"
         open_read = pool.submit(board_facts._listing, top, "open", fields=open_fields)
@@ -173,8 +174,8 @@ def next_step(args: Any) -> int:
                    "checks": pool.submit(checks), "github": github_read}
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
-        history = board._machine_history(top)
         warnings = warning_read.result()
+        history = board._machine_history(top)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     lines = warnings + _report(
@@ -232,12 +233,9 @@ def handoff_hook(args: Any) -> int:
 
 def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
-            facts: dict[str, Any] | None = None) -> list[str]:
+            facts: dict[str, Any] | None = None,
+            story_lines_by_key: dict[str, list[str]] | None = None) -> list[str]:
     """The lines `forge next` prints."""
-    agents = machine.view()["agents"]
-    running = sum(run.get("version") == __version__ and run.get("kind") == "work"
-        and not run.get("free") and not run.get("suspended_by") and bool(
-            run.get("admitted") or run.get("started_at")) for run in agents["entries"])
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
     parts: list[tuple[str, dict[str, Any]]] = []
@@ -255,9 +253,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         if branch.startswith(board.PREFIXES):
             _report_config(path, refusals)
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
-    cached_prs = history is not None
-    github = (facts["github"] if facts is not None else board_facts.prs(top)) if cached_prs else None
-    if github is None and cached_prs:  # the board's one try failed: unknown, no live call per item
+    github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
+    if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
         merged_prs, opened = set(), []
     elif github is None:
         merged_prs = {pr["headRefName"] for pr in _prs(top, "merged", "headRefName")} if trees else set()
@@ -289,6 +286,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals, history, readiness)
+        if story_lines_by_key is not None:
+            story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
                      for state in tasks if state.get("branch"))
         if history is not None:
@@ -387,8 +386,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     item_states.update((f"The fix {state['branch'].partition('/')[2]}", state)
                        for state, _ in fixes if state.get("branch"))
     report = (build + _due(top, history) + pinned + [line for alert in alerts.values() for line in alert]
-            + _hotspots(top, trees) + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
-            + lines + [f"Builds running: {running} of {agents['size']}"])
+            + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
+            + lines + intake.held_block(top, history))
     ready = [(index, report[index - 1].split(" is ready to merge", 1)[0].removeprefix("The fix "), line)
              for index, line in enumerate(report) if line.startswith(("Next: forge merge ", "Next: merge "))
              and index and " is ready to merge" in report[index - 1]]
@@ -400,7 +399,9 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         commands = {line for _, _, line in ready}
         report = [line for line in report if line not in commands]
         report.insert(ready[0][0], "Next: forge land " + " ".join(item for _, item, _ in ready))
-    return report
+    from forge import runner
+
+    return report + machine.capacity_lines() + runner.next_action(report) + _hotspots(top, trees)
 
 
 def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
@@ -457,15 +458,14 @@ def _hotspots(top: Path, trees: dict[str, Path], cap: int | None = None) -> list
     except spotted.Unreadable as problem:
         return [f"{spotted.PATH} on the default branch can't be read, so no hotspots are "
                 f"listed: {problem}."]
-    hotspots = spotted.hotspots(items)
-    if not hotspots:
+    if not items:
         return []
     files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
     whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
             for branch, path in trees.items()
             if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
     lines: list[list[str]] = []
-    for hotspot in hotspots:
+    for hotspot in spotted.hotspots(items, files):
         path, count = hotspot["path"], hotspot["count"]
         why, done = spotted.fix_text(path, hotspot["texts"])
         if path not in files or why in whys:
@@ -820,6 +820,8 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     limit = config["cold_read_rounds"]
     if story.stopped(record, findings, limit):
         return _read_loop(key, doc, text)
+    if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
+        return [f"The cold read of {title} reached its round limit.", f"Next: forge read {key}"]
     if not story.passed(record, findings):
         why = f"round {done} of its cold read had findings"
         wait = [f"Cold read round {done} of {limit}: {len(story._latest(record, findings))} notes to answer."]
@@ -831,15 +833,6 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     return [f"Planning {title}: {why}, so round {done + 1} is next.", *wait,
             f"Next: {f'give finding {number} in {notes} a disposition, then ' if number else ''}"
             f"forge read {key}"]
-
-
-def _read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
-    """A stopped cold-read loop's lines: the stop, its ready-to-ask question and the next step,
-    run in `where` for a spec, which forge read finds only in its own checkout."""
-    cd = f"cd {repo.quote(str(where))} && " if where else ""
-    record, _ = story._record(notes)  # pyright: ignore[reportPrivateUsage]
-    return [line.format(target=target, round=record["round"], question=story.read_question(doc, notes)) for line in
-            (story.REFUSALS["read_loop"][0], "Next: " + cd + story.REFUSALS["read_loop"][1])]
 
 
 def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: set[str],
