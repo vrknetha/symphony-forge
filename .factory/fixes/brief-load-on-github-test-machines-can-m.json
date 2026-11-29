@@ -1,0 +1,16 @@
+{
+  "base": "f766a100b77c96b73269c9ded513c5eea26a5e4d",
+  "branch": "fix/brief-load-on-github-test-machines-can-m",
+  "done_when": "If the first pane speed measurement misses the existing time limit, the test measures once more and fails the timing check only if the second measurement also misses the limit.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T02:35:45.022521+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Brief load on GitHub test machines can make the pane speed test fail even when Forge has not slowed down."
+}
