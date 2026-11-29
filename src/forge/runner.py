@@ -357,7 +357,7 @@ def _ready_for_human(top: Path, item: str, tree: Path, state: dict[str, Any]) ->
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
-    from forge import planrun
+    from forge import mainred, planrun
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     answering: dict[tuple[Path, str], tuple[int, list[str]]] = {}
@@ -467,7 +467,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             if proc.returncode == 0:
                 ready_line = next((line for line in lines
                                    if line.startswith(f"{item} is ready; a human merges")), None)
-                if ready_line:
+                prefix = f"{item} waits for "
+                repair = next((line.removeprefix(prefix).partition(":")[0] for line in lines
+                               if line.startswith(prefix)), None)
+                if repair:
+                    clear_item_retry(key)
+                    polling[key] = {"repair": repair, "deadline": float("inf")}
+                elif ready_line:
                     clear_item_retry(key)
                     polling[key] = {"branch": branch, "delay": _POLL_INITIAL,
                                     "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE}
@@ -536,7 +542,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 quiet.add(key)
                 pass_needed.add(top)
                 continue
-            if now >= info["next"]:
+            if "repair" not in info and now >= info["next"]:
                 if _safe_merged(top, info["branch"]) is True:
                     record_merge(top, item)
                     merge_happened = True
@@ -599,6 +605,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     for key in waiting_merge:
                         if task._merged(f"origin/{default}", key[1], top):
                             record_merge(top, key[1])
+                        elif (repair := polling[key].get("repair")) and mainred.ended(
+                                top, f"origin/{default}", repair):
+                            polling.pop(key)
                     current, unstarted = _current_parts(top, cutoff)
                     ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
                 if top in tidy_needed:

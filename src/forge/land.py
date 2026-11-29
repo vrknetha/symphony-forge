@@ -19,6 +19,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
+from forge import mainred
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -160,6 +161,24 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
             say(f"Merging {item}.")
             return merge.merge(step)
         close.check_stop(item, state, top)
+        fix = state.get(mainred.FIELD)
+        if fix and fix != mainred.RELEASED:
+            default = repo.default_branch(top)
+            base = f"origin/{default}"
+            repo.git("fetch", "-q", "origin", default, cwd=top)
+            if task._merged(base, fix, top):
+                pr = close._pull_request(top, branch) or {}
+                close._merge_default(top, item, branch, default, {**pr, "mergeStateStatus": "BEHIND"},
+                                     repo.config(top), refreshed=True, publish=False)
+                state = repo.read_state(item, top) or state
+                mainred.save(top, item, state, None)
+                close._push_ready(top, branch)
+            elif mainred.ended(top, base, fix):
+                mainred.save(top, item, state, mainred.RELEASED)
+                say(f"{item}: the fix {fix} was dropped or stopped; the branch goes back to its builder.")
+            else:
+                say(f"{item} waits for {fix}: the default branch repair is still open.")
+                return 0
         # A session round carries its count until ready or a recorded choice.
         saved = state.get("land") or {}
         rounds = int(os.environ.pop("FORGE_LAND_ROUNDS", "0")) or (
@@ -216,6 +235,8 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
                     continue
                 if red and _rerun(top, item, branch):
                     continue
+                if red and mainred.hold(top, item, failing):
+                    return 0
                 if red and left:  # it left a red train: its own check failed too, so it stops for you
                     raise
                 what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
@@ -418,8 +439,7 @@ PYTEST_TIMEOUT = r"Failed: Timeout (?:>[^\s]+s|\(>[^\s]+s\) from pytest-timeout\
 
 
 def _product_failure(text: str) -> bool:
-    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "\n")
-    text = re.sub(r"(?m)^(?:[^\t\n]*\t){2}\d{4}-\d\d-\d\dT\S+[ \t]?", "", text)
+    text = mainred.clean_log(text)
     progress = "".join(re.findall(
         r"(?m)^[ \t]*(?:[^\n]*\.py[ \t]+)?([.FEsxXR]+)(?:[ \t]+\[[ \t]*\d+%\])?[ \t]*$", text))
     reports = re.findall(r"\b(?:FAILED|ERROR)\b[^\n]*", text)
@@ -656,6 +676,7 @@ def _queue(top: Path, only: set[str]) -> int:
             and "tests" in settings["checks"] else None)
     members = {member[0] for member in plan["members"]} if plan else set()
     held, notes, handled, last = set(), [], set(), []
+    main_waits = {}
     former = set(members)
 
     def ride() -> None:
@@ -763,7 +784,12 @@ def _queue(top: Path, only: set[str]) -> int:
             finished.add(item)
             url = next((line.rsplit(": ", 1)[1] for line in lines
                         if line.startswith(f"{item} is ready; a human merges")), None)
-            if child.returncode == 0 and url:
+            wait_prefix = f"{item} waits for "
+            fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
+                        if line.startswith(wait_prefix)), None)
+            if child.returncode == 0 and fix:
+                main_waits[item] = fix
+            elif child.returncode == 0 and url:
                 ready_prs.append((order[item], f"{item} {url}"))
                 say(f"{item} is ready for a human merge.")
             elif child.returncode == 0 and _merged(top, branches[item]):
@@ -783,7 +809,10 @@ def _queue(top: Path, only: set[str]) -> int:
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     say(f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "
-        f"{', '.join(ready_prs) or 'none'} · Needs you ({len(stopped)}): {', '.join(stopped) or 'none'}")
+        f"{', '.join(ready_prs) or 'none'} · Needs you ({len(stopped)}): {', '.join(stopped) or 'none'}"
+        + (f" · Waiting ({len(main_waits)}): {', '.join(main_waits)}" if main_waits else ""))
+    for item, fix in main_waits.items():
+        say(f"- {item}: it waits for the fix {fix}.")
     for item in stopped:
         say(f"- {item}: {needs[item][1]}\n  Next: {needs[item][2]}")
     for note in notes:
