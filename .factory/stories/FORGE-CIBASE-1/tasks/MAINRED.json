@@ -7,8 +7,113 @@
     "head": null,
     "start": "34597f2322e7606b1476553c432885d7f888823f"
   },
+  "known": [
+    {
+      "area": "_land_one() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 176,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Releasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs",
+      "work": 1
+    },
+    {
+      "area": "_find_or_start() in src/forge/mainred.py",
+      "file": "src/forge/mainred.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "_find_or_start joins an already-stopped default-branch repair fix",
+      "work": 1
+    },
+    {
+      "area": "test_4_dropped_repair_releases_the_branch_once() in tests/test_land_main_red.py",
+      "file": "tests/test_land_main_red.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 130,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3: If the fix is dropped or stopped instead, the branches go back to their builders with one notice.",
+      "work": 1
+    },
+    {
+      "area": "test_1_two_branches_wait_for_one_default_branch_fix() in tests/test_land_main_red.py",
+      "file": "tests/test_land_main_red.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 1: Neither branch gets a builder round for that test, and both stay waiting.",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8370077f3660c4ed8891f07ff70e75e4ce14d72588a314a1ecfdae0c385e2e5c",
+    "changed": "0abc57d54b81ea47b9d2d46670f1fa0745d5115e5566495330de0e0b37c4c51b",
+    "commit": "924c3a5a961c62df7dfaa2e00df9370335b9bc1e",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a shared default-branch repair fix is dropped or stopped in any CI repo (single-group or multi-group) and a waiting branch is released back to its builder.\n\nWhen `mainred.hold` holds a branch (`src/forge/mainred.py:124, 141-147`), it commits `.factory/.../<item>.json` locally without pushing, leaving `origin/<branch>` at the red head whose failed CI job holds the real pytest logs. When the repair fix is dropped or stopped, `src/forge/land.py:176-178` commits another `.factory/`-only update (`main_red_fix = \"released\"`), prints the notice, and falls through to `close.close(step)` (`src/forge/land.py:218`). Inside `close.close`, `checks.push_after_checks` (`src/forge/close.py:441`, `src/forge/checks.py:252-267`) pushes those `.factory/`-only commits to `origin/<branch>` and `checks.wait` (`src/forge/close.py:480`) waits on the new head.\n\nIn both multi-group and single-group CI workflows (`src/forge/prcheck.py:108-120, 424-433`), `.forge/review-tests.py` (`src/forge/templates/review-tests.py:236-254, 305-324`) detects that only `.factory/` changed since the failed ancestor, sets `reuse=true` and `parent-conclusion=failure`, skips `<test>`, and fails the job via `run: exit 1`. `land.py:224` and `worker._fix_round` (`src/forge/worker.py:559-598`) then read `gh pr checks` for that new head and hand the builder only bare `exit 1` with no failed test names or tracebacks (after wasting a full CI run). `tests/test_land_main_red.py:130-143` missed this because its stubbed `gh` keeps returning the pre-push job logs. Send a released branch directly to its builder round while `origin/<branch>` still points at the red run with its real failure logs.",
+        "file": "src/forge/land.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 176,
+        "priority": "P1",
+        "title": "Releasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - the owner stops an open default-branch repair fix with `forge stop <fix>`, and another branch subsequently fails the same default-branch test.\n\n`src/forge/mainred.py:71-76` scans `runner._local_started(main)` and joins any non-merged `fix/` whose `why` names the failing tests without checking `stops.stopped(main, item)`. `runner._local_started` (`src/forge/runner.py:156-177`) filters out `status == \"dropped\"` but not owner-stopped items, and `forge stop <fix>` (`src/forge/machine.py:682-687`) records the fix in `.git/forge/runner.json` while leaving its worktree and branch in place. Because `mainred.ended` (`src/forge/mainred.py:131-133`) immediately treats `stops.stopped(top, fix)` as ended, `_find_or_start` holds the new branch on an already-stopped fix, prints `<item> waits for <fix>` and `Next: forge land <fix>` (`src/forge/mainred.py:124-128`), and exits `0` without starting either an active fix or a builder round until a second `forge land` releases it.",
+        "file": "src/forge/mainred.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 71,
+        "priority": "P1",
+        "title": "_find_or_start joins an already-stopped default-branch repair fix",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Test\nCase: normal use - the owner stops the shared default-branch repair fix with `forge stop <fix>` instead of dropping it, and waiting branches are released back to their builders.\n\n`tests/test_land_main_red.py:130-143` (`test_4_dropped_repair_releases_the_branch_once`) only exercises `forge fix drop` on one branch and never calls `forge stop <fix>`. Removing `stops.stopped(top, fix)` from `src/forge/mainred.py:132` would still allow all tests in `tests/test_land_main_red.py` to pass while breaking the \"or stopped\" requirement in Done-when 3, and the test also missed the stopped-fix join defect in `src/forge/mainred.py:71-76`.",
+        "file": "tests/test_land_main_red.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 130,
+        "priority": "P1",
+        "title": "Test: 3: If the fix is dropped or stopped instead, the branches go back to their builders with one notice.",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nCase: normal use - `forge land` or the background runner runs again while the shared default-branch repair fix is still open.\n\n`tests/test_land_main_red.py:71-84` (`test_1_two_branches_wait_for_one_default_branch_fix`) runs `forge land --all` only once (entering `mainred.hold`) and never invokes `forge land` again while the repair fix remains open. Consequently, the open-fix waiting gate in `src/forge/land.py:179-181` (as well as the runner's repair-wait polling and wakeup in `src/forge/runner.py:470-476, 545, 608-610`) is never executed; deleting lines 179-181 in `src/forge/land.py` would let all four tests pass while a repeated `forge land` breaks the hold and sends waiting branches back through close.",
+        "file": "tests/test_land_main_red.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 71,
+        "priority": "P1",
+        "title": "Test: 1: Neither branch gets a builder round for that test, and both stay waiting.",
+        "work": 1
+      }
+    ],
+    "id": "30b31916-d059-43f1-8ee6-5effc1d7223e",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T10:42:21.017834+00:00",
@@ -18,6 +123,10 @@
       "at": "2026-11-29T10:42:39.639181+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T11:08:30.963633+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

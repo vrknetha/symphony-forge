@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tReleasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs\tFORGE-CIBASE-1/MAINRED",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 176,
+      "text": "Releasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs",
+      "from": "blocking",
+      "item": "FORGE-CIBASE-1/MAINRED",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
