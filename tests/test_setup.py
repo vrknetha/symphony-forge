@@ -55,7 +55,8 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
             for name in PLAIN_ENGLISH), *ROLE_FILES}
 LISTED.add(".forge/design/support.js")
 LISTED.update((".forge/design/ui-checks.js", ".forge/design/render-check.mjs", ".forge/design/render-check.d.mts"))
-LISTED.update(f"{host}/skills/forge/run-reference.md" for host in (".claude", ".codex"))
+LISTED.update(f"{host}/skills/forge/{name}-reference.md" for host in (".claude", ".codex")
+              for name in ("run", "slow-ci", "prototype", "adopt"))
 # Init and sync now also deliver the complete pinned design skills to client repos.
 LISTED.update(f"{host}/skills/{path.relative_to(source).as_posix()}"
               for source in (Path(__file__).resolve().parents[1] / "src/forge/templates/skills",)

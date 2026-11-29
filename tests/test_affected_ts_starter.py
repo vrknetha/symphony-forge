@@ -13,6 +13,7 @@ from conftest import _install
 from test_close import GREEN, env  # noqa: F401
 from test_setup import _fresh_client
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from guide_text import guide_with_references
 
 STORY = "FORGE-AFFECTED-1"
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,8 +64,7 @@ def test_5_typescript_starter_selects_its_affected_parts(repo, gh, tmp_path):
     phrase = ("New repos leave `fast_test` unset, except a new starter, whose init writes one for "
               "its own script")
     assert phrase in " ".join((ROOT / "docs/guide.md").read_text(encoding="utf-8").split())
-    assert phrase in " ".join((ROOT / "src/forge/templates/skill.md").read_text(
-        encoding="utf-8").split())
+    assert phrase in " ".join(guide_with_references(ROOT / "src/forge/templates/skill.md").split())
 
     node = shutil.which("node")
     if not node:

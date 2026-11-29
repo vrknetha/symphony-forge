@@ -18,7 +18,7 @@ def _synced(repo) -> dict[str, str]:
     done = repo.forge("sync")
     assert done.returncode == 0, done.stderr
     pages = {}
-    for name in ("SKILL.md", "fde.md"):
+    for name in ("SKILL.md", "fde.md", "prototype-reference.md"):
         copies = {(repo.path / host / "skills/forge" / name).read_text(encoding="utf-8")
                   for host in HOSTS}
         assert len(copies) == 1, name
