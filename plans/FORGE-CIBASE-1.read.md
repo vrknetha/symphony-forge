@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-11-29T10:10:07.437493+00:00
-seconds: 415.497
-read_hash: 69681feb7c8322f83d05c621a2d2ae27826051e4
-round: 1
+read_at: 2026-11-29T10:13:38.929834+00:00
+seconds: 113.975
+read_hash: 1c32c40e9ecbd37fca4fa4b224d59f76fbd45dea
+round: 2
 passed: no
-doc_seen: 69681feb7c8322f83d05c621a2d2ae27826051e4
+doc_seen: 0025dd05c36106573dd5040e2696cbb25a80f281
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 1630d208c85eb30e8718eeffc7cad5b671828923
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: Owner, 29 Nov 2026: accept; notes 8 and 9 are must-fix lines for the builder
 ---
 # Cold read notes
 
@@ -88,3 +88,19 @@ Only a genuine trade-off goes to the human, as a question with options.
    In `src/forge/land.py:741-747`, any child `forge land <item>` that exits `0` without merging and without `is ready; a human merges` defaults to `why = "its builder has the round"`, prints `<item> stopped: its builder has the round, so its pull request is not merged yet.`, puts the item under `Needs you`, and exits `1`. Recognising `<item> waits for <fix>` there reports the real waiting reason instead of contradicting Done-when 1.
    Gain 3, Work 1, Harm 1
    Disposition: keep - done in the plan: land --all reports the held state
+
+## Round 2
+
+8. Blocking: Setting `main_red_fix = "released"` permanently wedges the branch on the next `forge land`
+   Raise: Plan gap
+   Case: normal use - after a dropped or stopped shared fix releases a branch, any subsequent `forge land <item>` (including every native Claude/Codex session after `forge handback` at `src/forge/land.py:209-210`, or any retry after a failed fix round) re-enters the `_land_one` gate.
+   In `plans/FORGE-CIBASE-1.md:53`, releasing a branch sets `state["main_red_fix"] = "released"` and tells `mainred.hold` to return `False` for `"released"`, but the `_land_one` gate right after `close.check_stop` (`src/forge/land.py:131`) checks only whether `state.get("main_red_fix")` is merged, dropped, or stopped and otherwise prints the waiting line and returns `0`. Because `"released"` is a non-empty string that is never merged, dropped, or stopped, the next `forge land <item>` prints `<item> waits for released` and exits `0` forever. Skip the `_land_one` waiting gate when `state.get("main_red_fix") == "released"`.
+   Gain 5, Work 1, Harm 3
+   Disposition: keep - Owner, 29 Nov 2026: accept; notes 8 and 9 are must-fix lines for the builder
+
+9. Blocking: Disputed keep 1: `land._product_failure`'s prefix regex misses bare `<ISO time> ` lines from `worker._failing`'s job-logs API fallback
+   Raise: Plan gap
+   Case: normal use - in a multi-group CI workflow (such as Forge's own 6-group CI in `Why`), one `test group` fails while sibling groups are still running.
+   In `src/forge/checks.py:331, 666-667`, `checks.wait` fails as soon as one group is red while other jobs in the workflow are still running, so `gh run view --job <id> --log-failed` exits non-zero and `worker._failing` (`src/forge/worker.py:587-593`) falls back to `gh api repos/{owner}/{repo}/actions/jobs/{id}/logs`, whose lines start with `<ISO time> ` without `<job>\t<step>\t`. Because `src/forge/land.py:391` requires two tab-separated columns (`(?:[^\t\n]*\t){2}`) before the timestamp, cleaning tails the way `land._product_failure` does (`plans/FORGE-CIBASE-1.md:45`) leaves the timestamp on every `- <id>` line and returns `False` on the main multi-group fail-fast path. Make the `(?:[^\t\n]*\t){2}` prefix optional before the ISO timestamp and cover a bare `<ISO time> ` line in `test_1`.
+   Gain 5, Work 1, Harm 3
+   Disposition: keep - Owner, 29 Nov 2026: accept; notes 8 and 9 are must-fix lines for the builder
