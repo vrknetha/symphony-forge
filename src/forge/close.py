@@ -775,7 +775,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                       "sync.write(top, cfg, keep); "
                       "sync.write_file(top, 'docs/commands.md', sync.command_page()) "
                       "if cfg.get('repo') == 'forge-source' else None")
-            if release != cfg["version"] and repo.VERSION.fullmatch(release):
+            if (cfg.get("repo") != "forge-source" and release != cfg["version"]
+                    and repo.VERSION.fullmatch(release)):
                 # Isolate Python imports too: the old checkout may have set PYTHONPATH.
                 done = repo.run("uv", "run", "--isolated", "--no-project", "--with",
                                 f"symphony-forge=={release.removeprefix('v')}",

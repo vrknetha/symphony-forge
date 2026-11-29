@@ -960,9 +960,9 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     top = Path(done.stdout.strip())
     if done.returncode or not (top / "forge.toml").is_file():
         return
-    if words == "land" and item:
+    if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
         from forge import land
-        if (status := land.checkout_land(top, item, sys.argv[1:])) is not None:
+        if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
             sys.exit(status)
     pinned = ""
     if words == "handback" and ITEM.fullmatch(item):
@@ -1030,15 +1030,15 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
     # The selected release can remove this checkout. A waiting parent must not
     # hold its current directory open on Windows; children still start in top.
     os.chdir(forge_dir(top).parent.parent)
-    source = land.checkout_command(top)
-    if before and (status := run_release(release, before, top, source=source)):
+    if before and (status := run_release(release, before, top)):
         sys.exit(status)
-    sys.exit(run_release(release, sys.argv[1:], top, source=source))
+    sys.exit(run_release(release, sys.argv[1:], top))
 
 
-def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None,
-                *, source: list[str] | None = None) -> int:
-    """Run a Forge release's `forge <args>` through uv in cwd, its output streamed; its exit code."""
+def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
+    """Run `forge <args>` through uv, using the source project when available."""
+    from forge import land
+    source = land.checkout_command(Path(cwd or ".").resolve())
     return subprocess.run(
         [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
                       f"symphony-forge=={release.removeprefix('v')}", "forge"]), *args],

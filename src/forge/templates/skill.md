@@ -2745,6 +2745,9 @@ otherwise it hands the ready pull request to the human. It replaces private land
 loops, with check waits and bounded fix rounds. In the Forge source repo, a named local item runs
 with the Forge code in its own checkout, including before the release is published. Sync gives
 the source repo's approval and Git hooks the checkout's Forge code too.
+On new client repos, init and adoption set up approval and Git hooks to run the pinned
+Forge release if a different version is installed. Existing client repos get these hooks
+when they upgrade to this release.
 Land waits for the pushed head's checks while
 GitHub shows progress or a check is in progress, retrying unreadable or failed answers. It stops
 waiting on green or failed checks, or after 30 minutes without progress when no check is queued or running.

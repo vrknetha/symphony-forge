@@ -18,7 +18,7 @@ from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
+from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -68,16 +68,20 @@ def checkout_command(top: Path) -> list[str] | None:
     return None
 
 
-def checkout_land(top: Path, item: str, args: list[str]) -> int | None:
-    """Select local item code before the main checkout's release check can run."""
-    if not repo.ITEM.fullmatch(item):
-        return None
-    branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
-    trees = story.worktrees(top)
-    for branch in branches:
-        if (folder := trees.get(branch)) is not None and folder != top:
-            if command := checkout_command(folder):
-                return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
+def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
+    """Use the item checkout for a named land run, or the current source project for its pin."""
+    if repo.ITEM.fullmatch(item):
+        branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
+        trees = story.worktrees(top)
+        for branch in branches:
+            if (folder := trees.get(branch)) is not None and folder != top:
+                if command := checkout_command(folder):
+                    return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
+    if checkout_command(top):
+        release = "v" + repo._pin((top / "forge.toml").read_text("utf-8"))  # pyright: ignore[reportPrivateUsage]
+        if (release != f"v{__version__}" and repo.VERSION.fullmatch(release)
+                and os.environ.get("FORGE_PINNED_RUN") != release):
+            return repo.run_release(release, args, top)
     return None
 
 
