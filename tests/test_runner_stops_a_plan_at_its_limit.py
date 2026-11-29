@@ -1,18 +1,16 @@
-"""A plan stop parks one story until its owner chooses how to continue.
+"""A plan reaching its read limit proceeds while other stories keep moving.
 
-Test audit: protects the story-plan read-limit stop, its one owner notice, and resume after the
-owner's choice while another story continues. A regression could keep rereading a stopped story,
-hide its choice from the owner, or hold unrelated plans. Closest:
-test_runner_stops_one_item_and_tells_the_owner covers other runner stops but not story cold reads.
-New; closest test_runner_stops_one_item_and_tells_the_owner; proves plan-specific stop and resume.
-The reader and writer are stubbed at their tool edges; no production seam is needed.
+Test audit: protects the story-plan read-limit handoff and makes sure it does not hold another
+story. A regression could leave an eligible plan waiting for an owner choice or repeat its read.
+Closest: test_runner_stops_one_item_and_tells_the_owner covers other runner stops but not story
+cold reads. Extend this test to prove the plan-specific read-limit behavior. The reader and writer
+are stubbed at their tool edges; no production seam is needed.
 """
 from __future__ import annotations
 
 STORY = "FORGE-PLANQUEUE-1"
-# Done-when 3: a story planning stop parks only that story until the owner chooses how to continue.
-# The runner sends one notice, does not repeat the read on wake, and resumes at the next round.
-# This keeps a stopped plan from blocking a different story.
+# Done-when 3: the runner sends one notice when a plan is ready and leaves it alone on wake.
+# A writer's question parks only its own story until the owner answers.
 
 import json
 import os
@@ -43,12 +41,12 @@ from test_story import approved_constitution
 READ_NOTE2 = (
     "2. Blocking: The task does not say how a saved basket is confirmed.\n"
     "   Case: after saving - The person cannot tell whether the basket was stored.\n"
-    "   Gain 4, Work 1, Harm 2\n"
+    "   Gain 4, Work 1, Harm 5\n"
 )
 
 
 @pytest.mark.platform
-def test_3_runner_stops_only_a_plan_at_its_limit_and_resumes_on_the_owners_choice(
+def test_3_runner_sends_a_plan_to_approval_at_its_read_limit(
     land, tmp_path, monkeypatch, claude_payload
 ):
     approved_constitution(land.repo)
@@ -66,7 +64,8 @@ def test_3_runner_stops_only_a_plan_at_its_limit_and_resumes_on_the_owners_choic
     assert second.returncode == 0, second.stdout + second.stderr
     first_folder = tmp_path / "repo-story-LIMIT"
     second_folder = tmp_path / "repo-story-READY"
-    _reader_sequence(bin_dir, first_folder, [READ_NOTE, READ_NOTE2])
+    high_harm_note = READ_NOTE.replace("Gain 4, Work 1, Harm 2", "Gain 4, Work 1, Harm 5")
+    _reader_sequence(bin_dir, first_folder, [high_harm_note, READ_NOTE2])
     _reader_sequence(bin_dir, second_folder, ["No findings.\n"])
 
     before = _runner_pids(tmp_path)
@@ -87,46 +86,25 @@ def test_3_runner_stops_only_a_plan_at_its_limit_and_resumes_on_the_owners_choic
     if os.name == "nt":
         assert notices == []
     else:
-        limit_notices = [" ".join(args) for args in notices if "The first plan needs an outcome" in " ".join(args)]
+        first_notices = [" ".join(args) for args in notices if "The first plan needs an outcome" in " ".join(args)]
         ready_notices = [" ".join(args) for args in notices if "The second plan can be approved" in " ".join(args)]
-        assert len(limit_notices) == 1, notices
-        assert "The task does not say how a saved basket is confirmed" in limit_notices[0]
-        assert all(choice in limit_notices[0].lower() for choice in ("accept", "more", "split"))
+        assert len(first_notices) == 1, notices
+        assert "ready" in first_notices[0].lower()
         assert len(ready_notices) == 1, notices
         assert "ready" in ready_notices[0].lower()
 
-    # A new runner process parks the stopped story and leaves the ready story alone.
+    # A new runner process leaves both completed reads alone while approval waits.
     before = _runner_pids(tmp_path)
     woke_again = land.repo.forge("next")
     assert woke_again.returncode == 0, woke_again.stdout + woke_again.stderr
     _wait_for(lambda: len(_runner_pids(tmp_path)) > len(before), timeout=20)
-    parked_runner = _runner_pids(tmp_path)[-1]
-    _wait_for(lambda: not _process_running(parked_runner) and _runner_exited(tmp_path))
+    idle_runner = _runner_pids(tmp_path)[-1]
+    _wait_for(lambda: not _process_running(idle_runner) and _runner_exited(tmp_path))
     assert _reader_count(bin_dir, first_folder) == 2
     assert len(_notices(notice_log)) == len(notices)
-    # The owner's recorded choice starts the next read round.
-    _reader_sequence(bin_dir, first_folder, [READ_NOTE, READ_NOTE2, "No findings.\n"])
-    monkeypatch.setenv("FORGE_NO_RUNNER", "1")
-    choice = land.repo.forge(
-        "read", "LIMIT", "--resolve", "more", "--reason", "The owner wants one more read", cwd=first_folder
-    )
-    assert choice.returncode == 0, choice.stdout + choice.stderr
-    monkeypatch.delenv("FORGE_NO_RUNNER")
-    before = _runner_pids(tmp_path)
-    next_wake = land.repo.forge("next")
-    assert next_wake.returncode == 0, next_wake.stdout + next_wake.stderr
-    _wait_for(lambda: len(_runner_pids(tmp_path)) > len(before), timeout=20)
-    _wait_for(lambda: _reader_count(bin_dir, first_folder) == 3, timeout=60)
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=60)
-    assert _reader_count(bin_dir, first_folder) == 3
     first_notes = (first_folder / "plans/LIMIT.read.md").read_text("utf-8")
-    assert "## Round 3" in first_notes and "No findings." in first_notes
-    if os.name != "nt":
-        resumed_notices = _notices(notice_log)
-        resumed_first = [" ".join(args) for args in resumed_notices
-                         if "The first plan needs an outcome" in " ".join(args)]
-        assert len(resumed_first) == 2, resumed_notices
-        assert "ready" in resumed_first[-1].lower()
+    assert "## Round 2" in first_notes
+    assert "Disposition: keep - must prove all: add a test that proves it" in first_notes
 
     # A writer question parks only its own story. A committed human answer lets it reach a read.
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
