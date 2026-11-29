@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_lanes_view.py\tThe lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 192,
+      "text": "The lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
       "kind": "edge",
       "path": "src/forge/review.py",
@@ -127,6 +138,17 @@
       "path": "tests/test_pane_speed.py",
       "line": 91,
       "text": "The pane speed check exceeded its limit for two earlier-adopted repositories in CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tTwo pane cases exceeded 300 ms on GitHub even with the second measurement.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 94,
+      "text": "Two pane cases exceeded 300 ms on GitHub even with the second measurement.",
       "from": "worker",
       "item": "FORGE-THINREVIEW-1/LIMITS",
       "status": "open",
