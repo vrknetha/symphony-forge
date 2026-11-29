@@ -6,12 +6,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T03:05:24.873743+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T03:05:50.819896+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Forge still identifies and installs itself as v1.2.51, and agents need v1.2.52 release notes that explain the merged changes and the manual drain required before the first upgrade."
+  "stuck": {
+    "close": null,
+    "head": "53b1758078c1e308d35e80c0fee98c26d81291d6",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge still identifies and installs itself as v1.2.51, and agents need v1.2.52 release notes that explain the merged changes and the manual drain required before the first upgrade.",
+  "worker": "codex"
 }
