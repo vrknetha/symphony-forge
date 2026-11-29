@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/board.py\tForge next crashes if a listed work folder is missing.",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 988,
+      "text": "Forge next crashes if a listed work folder is missing.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/score.py\tDisputed keep 24: Blocking-prefixed Not fixed and Disputed keep notes do not hold in round two\tFORGE-THINREVIEW-1/READS",
       "kind": "bug",
       "path": "src/forge/score.py",
@@ -18,6 +29,17 @@
       "line": 20,
       "text": "RARE_WORK misses documented Adds work lines with a description before F 1 x",
       "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe new-client adoption test still expects the worker settings sentence that main replaced.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The new-client adoption test still expects the worker settings sentence that main replaced.",
+      "from": "worker",
       "item": "FORGE-THINREVIEW-1/READS",
       "status": "open",
       "closed_by": null
