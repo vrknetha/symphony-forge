@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-CIBASE-1-MAINRED",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T10:42:21.017834+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T10:42:39.639181+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "83ad45b16453fd095a2e99d9fbfad8cea7af1136",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
