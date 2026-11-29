@@ -59,6 +59,11 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
+SOURCE_PROJECT = """\
+forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
+if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
+  forge() { uv run --frozen --project "$forge_root" forge "$@"; }
+elif """
 CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
@@ -81,7 +86,7 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
   [ -d "$folder" ] && PATH="$folder:$PATH"
 done
 export PATH
-if command -v forge >/dev/null 2>&1; then :
+<source>command -v forge >/dev/null 2>&1; then :
 elif command -v uvx >/dev/null 2>&1; then
   forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
@@ -109,7 +114,9 @@ forge_husky() {
 
 def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
-    return LAUNCHER_TEXT.replace("<install>", install_line(version)).replace("<version>", version)
+    source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
+    return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
+            .replace("<version>", version))
 
 
 HOSTS = githooks.HOSTS

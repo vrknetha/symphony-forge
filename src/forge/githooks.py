@@ -78,6 +78,10 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
         wanted[path] = (SHIM.replace("<version>", cfg["version"]).replace("<hook>", hook)
                         .replace("<what>", what).replace("<install>", sync.install_line(cfg["version"]))
                         .replace("<run-prior>", run_prior))
+        if cfg.get("repo") == "forge-source":
+            source = ('if [ -f src/forge/cli.py ] && [ -f uv.lock ]; then\n'
+                      f'  exec uv run --frozen --project . forge hook {hook} "$@"\nfi\n')
+            wanted[path] = wanted[path].replace("command -v forge", source + "command -v forge")
     return wanted
 
 

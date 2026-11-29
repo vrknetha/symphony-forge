@@ -8,10 +8,12 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
+import tomllib
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -52,6 +54,31 @@ def _release_lock() -> None:
         codex._unlock(_active_lock)
         _active_lock.close()
         _active_lock = None
+
+
+def checkout_command(top: Path) -> list[str] | None:
+    """Run the Forge source project even before its version is available as a package."""
+    if not all((top / name).is_file() for name in ("src/forge/cli.py", "uv.lock", "forge.toml")):
+        return None
+    try:
+        if tomllib.loads((top / "forge.toml").read_text("utf-8")).get("repo") == "forge-source":
+            return [shutil.which("uv") or "uv", "run", "--frozen", "--project", str(top), "forge"]
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        pass  # Let the normal config check report malformed settings.
+    return None
+
+
+def checkout_land(top: Path, item: str, args: list[str]) -> int | None:
+    """Select local item code before the main checkout's release check can run."""
+    if not repo.ITEM.fullmatch(item):
+        return None
+    branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
+    trees = story.worktrees(top)
+    for branch in branches:
+        if (folder := trees.get(branch)) is not None and folder != top:
+            if command := checkout_command(folder):
+                return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
+    return None
 
 
 def land(args: argparse.Namespace) -> int:

@@ -2742,7 +2742,10 @@ round if the check is still red.
 
 Use `forge land <item>` for build, close, fix rounds and merge where agent merges are allowed;
 otherwise it hands the ready pull request to the human. It replaces private landing and CI-wait
-loops, with check waits and bounded fix rounds. Land waits for the pushed head's checks while
+loops, with check waits and bounded fix rounds. In the Forge source repo, a named local item runs
+with the Forge code in its own checkout, including before the release is published. Sync gives
+the source repo's approval and Git hooks the checkout's Forge code too.
+Land waits for the pushed head's checks while
 GitHub shows progress or a check is in progress, retrying unreadable or failed answers. It stops
 waiting on green or failed checks, or after 30 minutes without progress when no check is queued or running.
 Queued or running checks keep the command alive until they finish. Progress prints at most once every five minutes.
