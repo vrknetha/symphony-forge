@@ -528,19 +528,15 @@ next, and status, numbers and uncertainty kept exact.
 `tools` in `forge.toml` says which tools run Forge's work: `"claude"`, `"codex"`, or
 `"both"` (the default when absent). One tool puts every item on it, including design work
 with its own design model; `workers` is ignored. With both, `workers` keeps its usual meaning.
-Forge's planning, approval, build, review, CI and merge process stays the same.
 Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
 Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
 Without a coordinating session, a one-tool repo waits for it.
-With both tools, Autoreview uses Codex for work built by Claude or Antigravity.
-Codex-built work keeps its Codex review until Claude passes the recorded cases.
-Forge stops if the selected tool is missing. A one-tool repo uses its own tool.
-New repos use Terra at max effort for Codex code reviews. Existing repos keep their model settings.
-The first cold read uses the other family from the session that runs `forge read` with both tools.
-Forge keeps that reader for repairs while it is installed. If the other tool is missing, run
-`forge doctor --fix`. An explicit `reviews` cannot name the plan author's family.
+Autoreview uses Codex for builds by Claude or Antigravity when both tools are set.
+Codex builds keep Codex review until Claude passes the recorded cases.
+A missing review tool stops the review. New repos set Codex reviews to Terra at max effort.
+Existing repos keep their settings. Unset entries use Autoreview's default model and effort.
 
 **Running a handed-out round.** When Forge prints a subagent instruction, run that instruction
 as a background subagent of the named role. Keep the item's chat while the session is open;
@@ -549,8 +545,9 @@ If that chat is unreachable in the same session, start fresh with the whole brie
 Run `forge handback` with its last message and id and the printed `--round` when it finishes.
 Send the nudge when asked; never edit the brief. Only the coordinator hands back or starts a round.
 
-**Native plan reads.** With `reviews` unset, one tool reads every plan. With both, the first read
-chooses the other installed tool, and later rounds keep their reader while it is available.
+**Native plan reads.** With both tools and no `reviews` setting, the first read chooses the other
+tool from the session that runs `forge read`. Later rounds keep that reader while it is installed.
+If the other tool is missing, run `forge doctor --fix`.
 When that reader is your session's tool, `forge read <target>` prints a JSON instruction for
 the `reader` role in the plan's checkout. Continue its named subagent with `prompt`, or start
 one with `fresh_prompt` when no subagent is named. Run it in the background, read only, then
@@ -565,8 +562,7 @@ With no message, repeat handback; the round stays open. Send any printed nudge, 
 Hand-back restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
 
 **Upgrade first.** Older Forge refuses the `tools` key. Follow Upgrade Forge before adding it.
-New repos get the setting's default at init; existing repos get this guide when the upgraded
-Forge syncs, keeping their settings as written.
+Forge syncs this guide on init and upgrade.
 
 ## Reporting a Forge bug
 

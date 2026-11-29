@@ -440,13 +440,15 @@ def _passing_reader_keeps_its_chat(repo, claude_payload, monkeypatch, tmp_path,
     assert _sent(reader.log, "thread/resume")[-1]["threadId"] == conversation
     reader.dispose(FIRST, "cut")
 
-    # Codex is uninstalled: this Claude session hands out the replacement, then records its pass.
+    # After uninstalling Codex, choose Claude-only routing to resume the read.
     _no_codex(monkeypatch, tmp_path)
+    config = reader.shop / "forge.toml"
+    config.write_text('tools = "claude"\n' + config.read_text("utf-8"), encoding="utf-8")
     out = reader.native("read", "SHOP")
     assert out.returncode == 0, out.stderr
     offered = json.loads(out.stdout)
     assert (offered["role"], offered["tool"]) == ("reader", "claude")
-    assert offered["reason"] == "its reader, Codex, is no longer installed"
+    assert offered["reason"] == "forge.toml's tools is now claude"
     out = reader.native("handback", "SHOP", "--round", str(offered["round"]),
                      "--subagent", "replacement-reader",
                      "--text", "No findings.")
