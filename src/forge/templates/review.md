@@ -438,6 +438,7 @@ through context; logic with no markup is a custom hook; and no boolean prop swit
 between modes. Code under `components/ui/` is not a finding, and neither is code the default
 branch already has.
 
+<!-- review-footer -->
 ## How to report
 Name the scenario with `Case: normal use - <the scenario>` or `Case: rare - <the scenario>`
 in each finding that would block. A rare case is a follow-up, whatever its scores.
