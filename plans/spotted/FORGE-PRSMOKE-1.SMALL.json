@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tForge next can crash if a temporary checkout disappears while it reads the list of worktrees.",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 988,
+      "text": "Forge next can crash if a temporary checkout disappears while it reads the list of worktrees.",
+      "from": "worker",
+      "item": "FORGE-PRSMOKE-1/SMALL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
