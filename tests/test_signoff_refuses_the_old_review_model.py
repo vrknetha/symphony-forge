@@ -3,6 +3,7 @@ import json
 
 from test_close import env  # noqa: F401 (pytest fixture)
 from test_proto_signoff import _client, _decision
+from guide_text import guide_with_references
 
 STORY = "FIX-THE-OWNER-CHOSE-GPT-6-1-SOL-AT-HIGH-EFFO"
 
@@ -26,7 +27,7 @@ def test_2_the_skill_explains_autoreviews_defaults(env):
     env.repo.git("checkout", "-q", "-b", "fix/review-models")
     synced = env.repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
-    skill = " ".join((env.repo.path / ".claude/skills/forge/SKILL.md").read_text("utf-8").split())
+    skill = " ".join(guide_with_references(env.repo.path / ".claude/skills/forge/SKILL.md").split())
     assert "Every normal, light and sign-off review" in skill
     assert 'Claude when `tools = "claude"`, Codex when `tools = "codex"`' in skill
     assert "`[models.review]` model and optional effort to Autoreview" in skill

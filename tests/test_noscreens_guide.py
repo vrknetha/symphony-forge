@@ -26,6 +26,7 @@ from test_score_notes import _client_repo as setup_client
 from test_setup import LISTED, _fresh_client, _version
 from test_shadcn_only import _commit_main
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-NOSCREENS-1"
 
@@ -118,7 +119,7 @@ def test_6_the_guide_says_who_builds_the_screens(repo, gh, tmp_path, setup):
         for sentence in (*GUIDE_SENTENCES, *BASIC_SCREEN_RULES):
             assert sentence in baseline, (host, sentence)
 
-        guide = _collapsed(client / host / "skills/forge/SKILL.md")
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "Build the basic screens first, in the client's design" in guide
         assert "the starter has none, and has a `Project` API" in guide
         assert guide.count("the agent builds the Members screen in the client's design") == 2

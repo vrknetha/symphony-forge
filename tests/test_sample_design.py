@@ -13,6 +13,7 @@ from conftest import ROOT
 from test_app_constitution import _fixture_git
 from test_setup import _fresh_client
 from test_story import prototype_design
+from guide_text import guide_with_references
 
 STORY = "FORGE-SAMPLE-1"
 
@@ -61,7 +62,7 @@ def test_5_a_ui_fix_needs_no_saved_design_images(repo, gh, tmp_path, adopted):
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert (fix / "docs/product/BRIEF.md").read_text("utf-8") == brief + "\n## Design\n\n[Orders](https://example.com/design/orders)\n"
     for host in (".claude", ".codex"):
-        guide = " ".join((fix / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(fix / host / "skills/forge/SKILL.md").split())
         assert "Any way of making the design works" in guide
         assert "one link" in guide and "## Design" in guide
         assert "design was not read" in guide

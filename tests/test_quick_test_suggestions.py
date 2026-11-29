@@ -15,6 +15,7 @@ from conftest import ROOT, FORGE_SHIM, _install
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
 from test_close import env  # noqa: F401
+from guide_text import guide_with_references
 
 STORY = "FIX-REPOS-WITHOUT-A-QUICK-TEST-SETTING-DON-T"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
@@ -87,7 +88,7 @@ def test_1_doctor_suggests_the_new_clients_test_kind(repo, gh, tmp_path, cases):
         _advice(done, expected)
         assert (client / "forge.toml").read_bytes() == before
     for host in (".claude", ".codex"):
-        skill = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        skill = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "`forge doctor` and `forge upgrade` print one suggested" in skill
         assert "Mixed repos get one part per kind." in skill
         assert "Go, Rust, Java, .NET and Ruby get no suggestion." in skill
@@ -228,5 +229,5 @@ def test_3_successful_upgrade_keeps_the_suggestion_and_ships_the_guidance(unsync
     assert upgraded["test"] == 'python -c "print(123)"'
     assert "fast_test" not in upgraded
     for host in (".claude", ".codex"):
-        skill = " ".join(up.show(f"{host}/skills/forge/SKILL.md").split())
+        skill = " ".join(guide_with_references(Path(f"{host}/skills/forge/SKILL.md"), lambda path: up.show(path.as_posix())).split())
         assert "`forge doctor` and `forge upgrade` print one suggested" in skill
