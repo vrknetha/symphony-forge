@@ -726,7 +726,8 @@ def roadmap_retire(args: argparse.Namespace) -> None:
         repo.refuse(REFUSALS["not_on_roadmap"], key=key, spec=slug)
     started = repo.read_state(key, top) is not None or repo.git(
         "for-each-ref", f"refs/heads/story/{key}", f"refs/remotes/origin/story/{key}", cwd=top)
-    status = "started" if started and item.get("status") == "pending" else item.get("status")
+    current = item.get("status") or "pending"
+    status = "started" if started and current == "pending" else current
     if status != "pending":
         repo.refuse(REFUSALS["not_pending"], key=key, status=status or "without a status")
     if not (top / rel).is_file():

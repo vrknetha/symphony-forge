@@ -314,11 +314,15 @@ recommendation first. Save the answer before moving to the next question.
   same change, before close, update each line that no longer fits. On upgrade, the first
   `forge sync` lists the old spec lines that seem to repeat a rule, with a fix to start. Show
   the list to the owner and ask with options: rewrite those specs now in that fix, or later.
-- `forge start` keeps `plans/ideas.md`, a short dated list, when the owner says later, and
-  carries waiting entries into the next fix or story. When you, a planner or a worker think of
-  something useful that nothing needs, add one line `- <YYYY-MM-DD>: <the idea>` to
-  `plans/ideas.md` in the branch in hand and build nothing for it.
-  Remove an entry when the owner says to do it now, as the command table explains.
+- `forge start` keeps `plans/ideas.md`, a short dated list, when the owner says later. It also
+  saves discovery questions and carries these entries into a new fix or story. When the owner
+  answers a question and work starts, Forge adds an `Answered` line. Both lines stay in the file.
+  When you, a planner or a worker think of something useful that nothing needs, add one line
+  `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
+  Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
+- `forge hook context` and `forge next` show the open idea list. A stale item shows a question
+  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
+  notice gives the same choices.
 
 ## Merges and settings
 
