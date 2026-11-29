@@ -566,7 +566,7 @@ def record_run(top: Path, item: str, kind: str, **fields: Any):
 KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": str, "tools": str, "test": str, "fast_test": str,
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
-        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str,
+        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str,
         "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "aws_runners": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
@@ -579,7 +579,7 @@ CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
            "workers": (*FAMILIES, "split"), "reviews": FAMILIES,
            "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
-           "test_place": ("ci", "local"), "boxes": ("off", "ssh")}
+           "test_place": ("ci", "local"), "test_select": ("related", "small"), "boxes": ("off", "ssh")}
 # signoff pins the client's sign-off record: a decision directly under docs/decisions whose slug
 # ends in client-signoff, as `forge decision new` names it and the old Forge accepted it.
 SIGNOFF = re.compile(r"docs/decisions/[0-9]{4,}-[a-z0-9-]*client-signoff\.md")

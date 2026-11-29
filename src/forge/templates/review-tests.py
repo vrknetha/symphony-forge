@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 
 # <docs-only-rule>
 
+PYTEST_PICKER = r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}"
+
 
 def run(*args: str) -> str:
     # Resolve PATH first, including the .cmd shims used on Windows.
@@ -121,9 +123,7 @@ def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
 
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         # Direct fast commands and mixed runners do more work than related() counts.
-        if cfg.get("fast_test") and not re.fullmatch(
-                r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}",
-                cfg["fast_test"].strip()):
+        if cfg.get("fast_test") and not re.fullmatch(PYTEST_PICKER, cfg["fast_test"].strip()):
             return False
         parts = test_parts(Path.cwd(), cfg["test"])
         if len(parts) != 1 or parts[0][0] != "python" or not repo.pytest_split(Path.cwd(), cfg["test"]):
@@ -288,13 +288,22 @@ try:
             docs_tests = True
             docs_only, tests_only = False, True
             one_group = True
+        cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         if merged:
-            cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
             place = cfg.get("test_place", "ci" if any(
                 check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
             if place == "local":
                 tests_only, platform_files = False, []
                 one_group = plan_tests
+        if cfg.get("test_select") == "small":
+            fast = cfg.get("fast_test", "").strip()
+            if not fast or re.fullmatch(PYTEST_PICKER, fast):
+                try:
+                    from forge.quicktest import test_parts
+
+                    one_group |= any(kind == "python" for kind, _, _ in test_parts(Path.cwd(), cfg["test"]))
+                except ImportError:
+                    pass  # The fallback classifier runs without Forge installed.
     # An earlier docs-only run could have skipped the named test.
     parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
