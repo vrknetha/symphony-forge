@@ -29,12 +29,12 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2cc792decf2b5b2d569dd73bf8ec4b17538f6f5301467c945d64e2d84251173a",
-    "changed": "ca643a4aca5b5d8415adee15e72e06d0a743c5f70ac93cd8005afeef6a468e16",
-    "commit": "47634e986594e88e62dc804c4722cc7447b30cd6",
+    "branch_diff": "2bc1b3c605cbe8c7744fb7d85807c9529c1a7544b2789f4b15be6ed0c8316d01",
+    "changed": "e714bdba1a8559f80832120b5cc9ff51aec371aaa59071f230c54f14612730a0",
+    "commit": "ff381936afdaf405dc24471b7f37cee155bb1474",
     "dismissals": [],
     "findings": [],
-    "id": "6e98b8f9-e784-4029-8cdf-06eeeecdc384",
+    "id": "ba22dd1e-4a7b-4a7a-9d9a-cfd0750de082",
     "status": "clean"
   },
   "round": 6,
@@ -96,6 +96,10 @@
     },
     {
       "at": "2026-11-29T10:26:22.136168+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T10:40:24.979679+00:00",
       "step": "review"
     }
   ],
