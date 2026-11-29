@@ -30,10 +30,8 @@ REVIEW_LOOP = (
     "Repair an open P0 or required finding in the first round. If either remains open "
     "after the second review, wait for the owner's choice of one more round, split or accept. "
     "If close applied the owner's policy for a lower required finding, complete that repair round. "
-    "A cold read stops at the round limit (the repo's setting, two by default) when notes below "
-    "P0 are still open, or when P0 notes are open in two rounds in a row. "
-    "The coordinator records the owner's choice with "
-    "forge read <target> --resolve <accept|more|split> --reason \"<human's choice>\".")
+    "At the cold-read limit, open story notes become checks the builders must prove. "
+    "A spec or decision keeps them as accepted risks.")
 LIVE_RUN = ("Before review round two, run the real flow once (not tests or stubs). "
             "Add `Live run: <what you ran> - <what you saw>` to your `Functional check:` paragraph.")
 RELATED_TEST_LIST_LIMIT = 2_000

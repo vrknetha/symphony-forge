@@ -683,10 +683,10 @@ with a zod schema in the module's contracts package, through ZodValidationPipe, 
 same schema, as the API convention says. Do not add class-validator rules or @ApiProperty to
 request input. Review flags new request input that no zod schema checks.
 
-A plan's cold read passes when no note is at the bar. A note is at the bar when the plan is wrong,
-contradicts itself, or a builder could not act on it. Notes below the bar, or unscored and marked
-`Advisory:`, need no disposition or another round; only notes at the bar need the coordinator to amend
-the plan and read again.
+A plan's cold read passes when no note holds it. An `Advisory:` note never holds. From round two,
+only Harm 4 or 5 and `Not fixed <n>:` or `Disputed keep <n>:` notes hold. At the round limit,
+Forge assigns open story notes as checks the builders must prove. Specs and decisions keep
+their open notes as accepted risks.
 
 Take the first rung that holds: don't build it; reuse what the repo has; the standard library; the
 platform; an installed dependency; one line; then the least code that works. Never simplify away

@@ -250,7 +250,7 @@ the builder still needs a choice. Questions about plan approval, wider scope, kn
 another review round, or a split go to the owner unless a recorded standing choice covers them.
 Check progress with `forge board` and
 `forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
-ready for approval or needs a choice. A plan writer's question or a cold read at its round limit stops
+ready for approval or needs a choice. A plan writer's question or a high-harm cold-read stop from before the upgrade stops
 that story while other stories continue. When a writer asks a question, add your answer under the
 existing `Question for the owner` heading in the plan's Notes, commit the plan and story record
 together, and leave the heading for the resumed write turn. The coordinator shows the plan and
@@ -300,7 +300,7 @@ Every client repo moves through seven steps. `forge next` names the current step
    When a release adds a migration file, Mainline takes a backup at Promote. Mainline runs one test restore before the first launch. Mainline checks the release for the added file itself and does both; the agent does neither and writes no mark. The migration rule belongs to FORGE-EXPAND-1.
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. Follow [After a demo](#after-a-demo) for demo notes. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), Forge stops that story and the owner chooses: accept, read again, or split. A plan writer's question also stops only that story. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), open story notes become checks the builders must prove. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it.
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
@@ -1811,9 +1811,11 @@ Follow the agents skill (.codex/skills/agents/SKILL.md) for any agent, chat, voi
 
 A cold read passes when no note is at the bar (blocking): the plan is wrong, contradicts itself,
 or a builder could not act on it. Readers prefix numbered findings with `Blocking:` or
-`Advisory:`. Advisory and below-bar notes need no disposition from you or another round; unmarked
-findings block in round one. A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still
-open, or when P0 notes are open in two rounds in a row.
+`Advisory:`. Advisory notes never hold. Gain 3 with Harm 3 and rare cases below Harm 4 are
+follow-ups. From round two only Harm 4 or 5, `Not fixed <n>:` and `Disputed keep <n>:` hold.
+Unmarked notes without scores hold in round one.
+Use `Disposition: cut` only to remove or narrow plan text. If a repair would add a table,
+column, flow, sign-in or question, defer it or ask the owner.
 New repos get this rule on init; existing repos get it on upgrade plus sync.
 
 Use `Disposition: keep - must prove <PART>: <check>` to give a kept plan note to a builder.
@@ -1866,9 +1868,8 @@ in turn. If the writer asks a question, add the answer under the existing `Quest
 heading in the plan's Notes, commit the plan and story record together, and leave the heading for
 the resumed write turn. The next Forge use wakes the runner.
 
-At the cold-read round limit, use the printed question and ask the owner to accept, read again or
-split. Record that choice with `forge read <KEY> --resolve <accept|more|split> --reason
-"<human's choice>"`. The runner continues on the next pass. After a passing read, show the plan
+At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.
+After a passing read, show the plan
 unchanged from its title through `## For the builders`, along with the choices in Notes, and ask
 for approval. Do not ask about those choices one at a time or approve the plan for the owner.
 
@@ -2964,14 +2965,14 @@ choices. Ask the owner exactly that question. Record the choice with
 for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
 to Claude. `forge next` shows the builder. Every choice buys one more round before Forge asks again.
 
-A cold read stops at the round limit (the repo's setting, two by default) when notes below P0 are still open, or when P0 notes are open
-in two rounds in a row. This applies to stories, specs and decisions alike.
-Ask the owner: "One more round, split or accept?" Do not read again
-until the choice is recorded with
+At the cold-read round limit, Forge gives a Harm 4 or 5 note one more round if the previous round
+had no such note. When the read ends, open story notes become must-prove checks and the plan
+goes to approval. Specs and decisions keep their open notes as accepted risks.
+An open high-harm stop from before the upgrade still waits for the owner's choice. Record it with
 `forge read <KEY or spec or decision> --resolve <accept|more|split> --reason "<human's choice>"`.
-More permits one more read round. The same stop rule applies to that round.
+More permits one more read round.
 Accept keeps the notes with the owner's reason and permits approval or confirmation. Split
-the plan as agreed before reading again. Forge never starts a third round by itself.
+the plan as agreed before reading again.
 For a review loop stopped by `forge land`, record the choice with the same `forge close --resolve`
 command as a close stop.
 

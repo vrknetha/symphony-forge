@@ -91,30 +91,35 @@ def test_5_stop_questions_rank_open_notes_in_one_table(env, tmp_path, case):
     def read_two(key: str, last: str):
         shop = new_story(repo, key)
         (shop / "plans" / f"{key}.md").write_text(DOC, encoding="utf-8")
-        # Consecutive P0 rounds reach the stop; the previous disposition still counts.
+        # Recreate a pre-upgrade high-harm stop from a round that got extra time.
         for number in (1, 2):
-            scores = ("   Gain 4, Work 1, Harm 4\n" if number == 1 else
+            scores = ("   Gain 4, Work 1, Harm 2\n" if number == 1 else
                       "   Gain 4, Work 1, Harm 1\n" if key == "SHOP" else "")
-            _says(repo, f"1. Blocking: Gap {number}.\n   Raise: Not done. Builders guess the limit.\n"
+            label = "Blocking:" if number == 1 else "Not fixed 1:"
+            _says(repo, f"1. {label} Gap {number}.\n   Raise: Not done. Builders guess the limit.\n"
                   + scores + (last if number == 2 else ""))
             read = repo.forge("read", key)
             if number < 2:
                 notes = shop / "plans" / f"{key}.read.md"
                 notes.write_text(notes.read_text("utf-8").rstrip() + "\n   Disposition: keep - fine\n", encoding="utf-8")
+        assert read.returncode == 0, read.stdout + read.stderr
+        notes.write_text(notes.read_text("utf-8").replace("read_bar: narrow\n", "").replace(
+            "Gain 4, Work 1, Harm 2", "Gain 4, Work 1, Harm 4", 1), encoding="utf-8")
+        read = repo.forge("read", key)
         assert read.returncode == 1, read.stdout + read.stderr
         return shop, read.stderr
 
     note = lambda n, title, scores: f"{n}. Blocking: {title}.\n   Raise: Not done. Shoppers notice.\n   {scores}\n"  # noqa: E731
     shop, stop = read_two("SHOP", note(2, "Saved baskets vanish", "Gain 4, Work 2, Harm 4")
-                            + note(3, "Totals drift", "Gain 5, Work 1, Harm 1")
+                            + note(3, "Totals drift", "Gain 5, Work 1, Harm 4")
                             + note(4, "Sorting is random", "Gain 3, Work 1, Harm 2")
-                            + note(5, "Names are cut", "Gain 4, Work 2, Harm 1")
+                            + note(5, "Names are cut", "Gain 4, Work 2, Harm 4")
                             + note(6, "Dates are local", "Gain 3, Work 2, Harm 1"))
     rows = [*HEAD,
+            "| 4 | Totals drift: shoppers notice. | 5 | 1 | 4 | fix now |",
             "| 3 | Saved baskets vanish: shoppers notice. | 4 | 2 | 4 | fix now |",
-            "| 4 | Totals drift: shoppers notice. | 5 | 1 | 1 | fix now |",
-            "| 2 | Gap 2: builders guess the limit. | 4 | 1 | 1 | fix this round |",
-            "| 6 | Names are cut: shoppers notice. | 4 | 2 | 1 | fix this round |"]
+            "| 6 | Names are cut: shoppers notice. | 4 | 2 | 4 | fix now |",
+            "| 2 | Not fixed 1: Gap 2: builders guess the limit. | 4 | 1 | 1 | fix this round |"]
     assert _table(stop) == rows, stop
     assert "\n".join(rows) in repo.forge("next", cwd=shop).stdout
     # Low-Harm Gain 3 notes now settle as follow-ups, so they leave the open-note table.
@@ -124,6 +129,6 @@ def test_5_stop_questions_rank_open_notes_in_one_table(env, tmp_path, case):
 
     # A read note without scores beside a scored one: the read stop lists every note as a plain line.
     _, stop = read_two("BAKE", note(2, "Totals drift", "Gain 5, Work 1, Harm 4"))
-    assert ("It still has these problems:\n- Gap 2: builders guess the limit.\n"
+    assert ("It still has these problems:\n- Not fixed 1: Gap 2: builders guess the limit.\n"
             "- Totals drift: shoppers notice.\nOne more round") in stop, stop
     assert not _table(stop)
