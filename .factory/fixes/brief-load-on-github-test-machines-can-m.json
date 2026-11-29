@@ -1,6 +1,13 @@
 {
   "base": "f766a100b77c96b73269c9ded513c5eea26a5e4d",
   "branch": "fix/brief-load-on-github-test-machines-can-m",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22528-d9a7-7a02-87de-50df79ec3953",
+    "head": null,
+    "start": "e876e674a829582b2feb604c93851e7c62760e54"
+  },
   "done_when": "If the first pane speed measurement misses the existing time limit, the test measures once more and fails the timing check only if the second measurement also misses the limit.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
