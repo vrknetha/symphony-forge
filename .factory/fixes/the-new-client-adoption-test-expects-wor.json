@@ -1,0 +1,16 @@
+{
+  "base": "bf435b35f65fb2c63857185337f2d104ef4e6413",
+  "branch": "fix/the-new-client-adoption-test-expects-wor",
+  "done_when": "The new-client adoption test passes in CI with only its stale assertion updated to check the current brief\u2019s rule for editing forge.toml.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T08:52:11.752831+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The new-client adoption test expects wording about forge.toml that the worker brief no longer uses."
+}
