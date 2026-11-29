@@ -77,9 +77,9 @@ def stopped(top: Path, item: str) -> bool:
     return item in _read(_path(top))["stopped"]
 
 
-def parked(top: Path, item: str, tree: Path | None = None) -> bool:
+def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | None = None) -> bool:
     """Whether this item was already told to the owner with the same signature."""
-    recorded = _read(_path(top))["told"].get(item)
+    recorded = _read(_path(top))["told"].get(item) if signature is None else signature
     return recorded is not None and recorded == _sig(top, item, tree)
 
 
@@ -139,7 +139,7 @@ def wait_for_stop(top: Path) -> int:
             open_stops = {
                 item: data["told"].get(item, "") for item in dict.fromkeys([*data["told"], *data["stopped"]])
                 if repo.ITEM.fullmatch(item)
-                and (item in data["stopped"] or parked(top, item))
+                and (item in data["stopped"] or parked(top, item, signature=data["told"][item]))
                 and (item in pending or _still_waiting(top, item, landed))
             }
             if baseline is None:
@@ -147,9 +147,8 @@ def wait_for_stop(top: Path) -> int:
             else:
                 for item, signature in open_stops.items():
                     if baseline.get(item) != signature:
-                        _print_stop(top, item, item in data["stopped"])
+                        _print_stop(top, item, None if item in data["stopped"] else signature)
                         return 0
-                baseline = open_stops
             if not (open_stops or pending or any(
                 not task._merged(landed, item, top)
                 and (item.split("/", 1)[0] in current if "/" in item else runner._current(cutoff, state))
@@ -163,34 +162,32 @@ def wait_for_stop(top: Path) -> int:
         time.sleep(tick)
 
 
-def _print_stop(top: Path, item: str, owner_stopped: bool) -> None:
-    prefix = f"[{item}] "
-    lines = []
-    if owner_stopped:
-        lines = ["You stopped this item."]
-    else:
-        # The runner already logs the child output that supplied the desktop notice.
-        with contextlib.suppress(OSError):
+def _print_stop(top: Path, item: str, signature: str | None) -> None:
+    print(f"{item} needs you:")
+    if signature is not None:
+        prefix = f"[stop {item} {signature}] "
+        with contextlib.suppress(OSError, ValueError):
             for line in reversed((_path(top).parent / "runner.log").read_text(
                     encoding="utf-8", errors="replace").splitlines()):
                 if line.startswith(prefix):
-                    lines.append(line.removeprefix(prefix))
-                elif lines:
-                    break
-        lines.reverse()
-    ready = next((line for line in reversed(lines) if line.startswith(f"{item} is ready; a human merges")), "")
-    body = _notice_body(top, item, 0 if ready else 1, lines)
-    print(f"{item} needs you:\n{body}")
-    if not any(line.startswith("Next: ") for line in body.splitlines()):
-        step = next((line for line in reversed(lines) if line.startswith("Next: ")), "")
-        if not step:
-            if ready:
-                step = f"Next: merge {ready.rsplit(': ', 1)[-1]}"
-            elif codex.record(top, item).get("question") and not owner_stopped:
-                step = f'Next: forge work {item} --note "<answer>"'
-            else:
-                step = "Next: forge next" if not owner_stopped else f"Next: forge land {item}"
-        print(step)
+                    print(json.loads(line.removeprefix(prefix)))
+                    return
+        print(_notice_body(top, item, 1, []))
+        print(_notice_step(top, item, 1, []))
+    else:
+        print(f"You stopped this item.\nNext: forge land {item}")
+
+
+def _notice_step(top: Path, item: str, code: int, lines: list[str]) -> str:
+    last = next((line for line in reversed(lines) if line.strip()), "")
+    if code == 0 and last.startswith(f"{item} is ready; a human merges"):
+        return f"Next: merge {last.rsplit(': ', 1)[-1]}"
+    for line in reversed(lines):
+        if line.startswith("Next: "):
+            return line
+    if codex.record(top, item).get("question"):
+        return f'Next: forge work {item} --note "<answer>"'
+    return "Next: forge next"
 
 
 def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
@@ -345,6 +342,8 @@ def _answer(top: Path, item: str) -> bool:
 
 def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
+    from forge import runner
+
     tree = _worktree(top, item)
     sig = _sig(top, item, tree)
     path = _path(top)
@@ -352,12 +351,17 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
         data = _read(path)
         if data["told"].get(item) == sig:
             return
+        body = _notice_body(top, item, code, lines)
+        chat = body if any(line.startswith("Next: ") for line in body.splitlines()) else (
+            f"{body}\n{_notice_step(top, item, code, lines)}")
+        # Publish the notice from this stop before the signature becomes visible to the chat.
+        runner._log_append(top, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
         _write(path, data)
     title = item
     if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
         title = (repo.read_state(item, tree) or {}).get("title") or item
-    _notify(f"{top.name}: {title}", _notice_body(top, item, code, lines))
+    _notify(f"{top.name}: {title}", body)
 
 
 def summary(top: Path, merged: list[str]) -> None:
