@@ -13,10 +13,17 @@ STORY = "FORGE-THINREVIEW-1"
     ("Advisory: Shorter heading.\n   Gain 5, Work 1, Harm 5", "", "pass"),
     ("Blocking: Clarify recovery.\n   Gain 3, Work 1, Harm 3", "", "pass"),
     ("Blocking: Recover old baskets.\n   Adds work: F 1 x H 2\n   Gain 5, Work 1, Harm 2", "", "pass"),
+    pytest.param("Blocking: Recover old baskets.\n"
+                 "   Adds work: Add a recovery check; F 1 x H 2 = 2; 2 x C = 2\n"
+                 "   Gain 5, Work 1, Harm 2", "", "pass", id="rare-added-work-with-description"),
     ("Blocking: Recover old baskets.\n   Case: rare\n   Gain 5, Work 1, Harm 2", "", "pass"),
     ("Clarify the save format.\n   Gain 4, Work 1, Harm 3",
      "Clarify recovery.\n   Gain 4, Work 1, Harm 3", "gates"),
     ("Define the save format.", "Not fixed 1: Format is missing.\n   Gain 3, Work 1, Harm 3", "assign"),
+    pytest.param("Define the save format.", "Blocking: Not fixed 1: Format is missing.\n"
+                 "   Gain 3, Work 1, Harm 3", "assign", id="blocking-not-fixed"),
+    pytest.param("Define the save format.", "Blocking: Disputed keep 1: Restoring a basket still fails.\n"
+                 "   Gain 4, Work 3, Harm 3", "assign", id="blocking-disputed-keep"),
     ("Define the save format.", "A shopper loses a basket.\n   Gain 4, Work 1, Harm 4", "reread"),
 ])
 def test_4_cold_read_uses_the_round_bar_and_passes_checks_to_builders(
@@ -36,7 +43,7 @@ def test_4_cold_read_uses_the_round_bar_and_passes_checks_to_builders(
         if outcome == "gates":
             refused = hook(repo, claude_plan(claude_payload, DOC))
             assert refused.returncode == 1 and "Finding 1" in refused.stderr
-        dispose_all(notes)
+        dispose_all(notes, "keep - format already defined" if "Disputed keep" in second else "cut")
         separator = "\t" if outcome == "assign" else " "
         say(repo, f"1.{separator}{second}\n")
         result = repo.forge("read", "SHOP", cwd=where)
@@ -49,6 +56,7 @@ def test_4_cold_read_uses_the_round_bar_and_passes_checks_to_builders(
         assert "Next: forge next" in result.stdout and "passed: yes" in saved
         if outcome == "assign":
             assert "Disposition: keep - must prove all: add a test that proves it" in saved
+            assert "Recorded the approval" in approve(repo, claude_payload, DOC)
         if outcome == "gates":
             assert "Disposition:" not in saved.split("## Round 2", 1)[1]
             approve(repo, claude_payload, DOC)
