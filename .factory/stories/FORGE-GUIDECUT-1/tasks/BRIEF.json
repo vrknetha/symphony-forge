@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-GUIDECUT-1-BRIEF",
+  "chat": {
+    "approval": "6d6e2dcf2d68151bfec54ed681e921aed7ac3f11da42f2407918a9d7697ef49a",
+    "claude": null,
+    "conversation": "01a226e6-9398-7ed2-8589-d94302653959",
+    "head": null,
+    "start": "262fba63dfd22ebf8d4ca987e1c3d21e8c4caef2"
+  },
   "round": 1,
   "status": "working",
   "steps": [
