@@ -71,7 +71,8 @@ def test_3_plan_read_with_no_claude_entry_uses_builtin_sonnet_high(repo, tmp_pat
     setup(repo)
     shop = new_story(repo, "SHOP")
     toml = shop / "forge.toml"
-    toml.write_text(toml.read_text("utf-8").replace(GRILL, 'workers = "claude"\n'), "utf-8")
+    # A native first read uses Claude in a Claude-only repo. Both tools require Codex here.
+    toml.write_text(toml.read_text("utf-8").replace(GRILL, 'tools = "claude"\n'), "utf-8")
     (shop / "plans/SHOP.md").write_text(DOC, "utf-8")
     log = install_claude(repo)
     # Launch before Claude-only PATH filtering can remove Node's shared command folder.
@@ -82,7 +83,6 @@ def test_3_plan_read_with_no_claude_entry_uses_builtin_sonnet_high(repo, tmp_pat
         monkeypatch.setenv("CLAUDECODE", "1")
         result = owner.forge("read", "SHOP")
         assert result.returncode == 0, result.stdout + result.stderr
-        # The same-tool fallback uses a real session reader, with the same built-in defaults.
         offered = json.loads(result.stdout)
         assert (offered["role"], offered["tool"], offered["model"], offered["effort"]) == (
             "reader", "claude", "claude-sonnet-5-5", "high")

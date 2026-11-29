@@ -893,20 +893,23 @@ def test_20_returning_reader_tool_starts_fresh_then_resumes_its_replacement(
     reader.dispose(FIRST, "cut")
     claude = (repo.bin / "claude").read_text("utf-8")
     other = "claude" if app == "codex" else "codex"
+    config = reader.shop / "forge.toml"
+    both_tools = config.read_text("utf-8")
     for unavailable, selected in ((app, other), (other, app)):
         with monkeypatch.context() as availability:
             if unavailable == "codex":
                 _no_codex(availability, tmp_path)
             else:
                 _no_claude(repo, availability, tmp_path)
+            # Choose the tool that remains available after the previous reader disappears.
+            config.write_text(f'tools = "{selected}"\n' + both_tools, encoding="utf-8")
             reader.app = selected
             reader.log = repo.bin / ("codex-app-server.jsonl" if selected == "codex" else
                                     "claude-calls.jsonl")
             reader.coordinate(selected)
             before = reader.calls()
             native = _native_round(reader)
-            name = "Codex" if unavailable == "codex" else "Claude Code"
-            assert native["reason"] == f"its reader, {name}, is no longer installed"
+            assert native["reason"] == f"forge.toml's tools is now {selected}"
             assert native["subagent"] is None
             assert "You are doing the one cold read" in native["fresh_prompt"]
             assert reader.doc.read_text("utf-8") in native["fresh_prompt"]

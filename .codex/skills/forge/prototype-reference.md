@@ -426,11 +426,10 @@ the signer.
 Forge writes the current Answers section into the sign-off record, so the record always quotes the
 brief used for sign-off.
 
-Every normal, light and sign-off review runs through the external Autoreview program:
-Claude when `tools = "claude"`, Codex when `tools = "codex"`. With `tools = "both"`,
-it uses Codex when installed and Claude otherwise. Forge passes the selected tool's
-`[models.review]` model and optional effort to Autoreview; without an entry, it uses
-Autoreview's defaults. New and earlier-adopted repos get this behaviour on the current release.
+Normal, light and sign-off reviews run through Autoreview. A one-tool repo uses its own tool.
+With both tools, normal and light code reviews use Codex by default. Sign-off still uses Codex
+when installed and Claude otherwise. Forge passes the selected tool's model and optional effort
+to Autoreview. Unset values use Autoreview's defaults.
 A requested working prototype proves the demo steps and its security and data boundaries.
 Its light review checks demo breakage, security and data loss, using `[models.light_review]`.
 A requested working prototype gets a light review that blocks only on P0 findings.
