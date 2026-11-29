@@ -59,6 +59,30 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
+UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+SOURCE_PROJECT = """\
+forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
+if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
+  forge() { uv run --frozen --project "$forge_root" forge "$@"; }
+elif """
 CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
@@ -81,7 +105,9 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
   [ -d "$folder" ] && PATH="$folder:$PATH"
 done
 export PATH
-if command -v forge >/dev/null 2>&1; then :
+forge_pin=<version>
+<compatible-forge>
+<source>forge_compatible; then :
 elif command -v uvx >/dev/null 2>&1; then
   forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
@@ -109,7 +135,10 @@ forge_husky() {
 
 def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
-    return LAUNCHER_TEXT.replace("<install>", install_line(version)).replace("<version>", version)
+    source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
+    return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
+            .replace("<compatible-forge>", COMPATIBLE_FORGE)
+            .replace("<version>", version))
 
 
 HOSTS = githooks.HOSTS

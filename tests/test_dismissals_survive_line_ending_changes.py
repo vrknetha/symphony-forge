@@ -33,8 +33,8 @@ def test_1_dismissed_findings_keep_their_evidence_after_line_ending_changes(env,
     # A real edit to the cited text still reopens the finding.
     env.commit(where, "src/a.py", "raise RuntimeError('changed')\nprint('new work')\n")
     result = env.close(item)
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert "reached the round limit with open findings" in result.stderr
-    assert "One more round, split or accept?" in result.stderr
+    assert result.returncode == 0, result.stdout + result.stderr
     shown = body(env.gh_calls("pr", "edit")[-1])
-    assert "Already proved safe (src/a.py:1): blocks the merge" in shown
+    assert "Already proved safe (src/a.py:1): blocks the merge" not in shown
+    assert ("Already proved safe (src/a.py:1): Named follow-up at the round limit; "
+            "Gain 4, Work 1, Harm 2") in shown

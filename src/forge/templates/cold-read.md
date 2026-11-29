@@ -43,19 +43,17 @@ Its parts list only new work or production risks.
 Report as P1 a `Design: none (<why>)` story if a part adds a screen or changes a flow.
 That choice covers only small changes to existing screens.
 
-A note blocks only when it names a case that happens in normal use. Include
-`Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each note that would
-block. A rare case never blocks. A security hole or data loss that any user can reach is normal
+Include `Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each note that would
+block. A rare case blocks only at Harm 4 or 5. A security hole or data loss that any user can reach is normal
 use. Do not raise a finding that this repo's Review rules or a recorded owner decision
 (a decision in `docs/decisions/`, a `Decided:` line or a `Ruling:` line) already settles.
 
-Your scores (see Scores below) decide: Harm 4 or 5, or Gain 5 holds the plan. Otherwise, Gain 4,
-or Gain 3 with Harm 3, holds the plan only with Work 1 or 2. Every other Gain 3 or 4 note is a
-follow-up, even a Gain 3 note with Harm 1 or 2 and Work 1 or 2. Gain 1 or 2 is lived with.
-Forge writes each below-bar note's disposition. A read passes when no note is at the bar.
-Score a note at the bar only when
-the plan is wrong, contradicts itself, or a builder could not act on it. Still start each note with
-`Blocking:` or `Advisory:`; Forge reads that label only for a note without scores.
+An `Advisory:` note never blocks. In round one, Harm 4 or 5, Gain 5, or Gain 4 with Work 1 or 2
+holds the plan. Gain 3 with Harm 3 is a follow-up. A rare case (including `Adds work: F 1 x`)
+below Harm 4 is also a follow-up. Score a note at the bar only when the plan is wrong,
+contradicts itself, or a builder could not act on it. Start each note with `Blocking:` or
+`Advisory:`. In later rounds use `Not fixed <n>:` or `Disputed keep <n>:` for earlier notes
+that still need an answer. Other later notes hold only at Harm 4 or 5.
 
 ## What counts
 Report exactly what falls inside this boundary: nothing outside it, and nothing inside it left out.
@@ -284,7 +282,7 @@ $answers_diff
 
 Check:
 
-1. Is each of those findings closed? `cut` means the doc was edited to remove it, `defer` that it
+1. Is each of those findings closed? `cut` means the doc was edited only to remove or narrow it, `defer` that it
    moved to the spec's Out of scope, and `keep` that it stays for the stated reason.
    Settled findings stay settled: do not repeat a disposed note or finding. Forge ignores a
    repeat with the same finding text, even when its evidence or number changes. Report a new
@@ -292,17 +290,15 @@ Check:
    - Raise a kept finding again only with new evidence of a distinct defect, as
      `Disputed keep <n>: <why>`, where `<n>` is the kept finding's number.
    - Never raise again a finding whose disposition cites a `Decided:` line. The human settled it.
-2. Block on anything new only for a P0 that happens in normal use: a security hole, data loss or
-   a broken main path. A fix for an earlier finding that breaks the main path counts as a P0.
-   Score a P0 with Harm 4 or 5, or Gain 5. Forge asks the owner about every other open note at the round limit.
+2. Block on anything new only at Harm 4 or 5. At the round limit Forge assigns open story
+   notes to the builders as checks. Specs and decisions keep them as accepted risks.
 
 This includes the diff, the spec and Answers diffs, and known traps: $traps
 
 Write only your new findings, as a numbered list starting at $next, in your first round's format.
 End each finding with its score line, scored as in your first round.
-Block only on an earlier finding that is not closed or a new P0 that happens in normal use.
-Prefix blocking findings with `Blocking:` and other notes with `Advisory:` after the number;
-advisory notes need no disposition or another round.
+Use `Not fixed <n>:` or `Disputed keep <n>:` for an earlier note that still needs an answer.
+Use `Blocking:` for a new Harm 4 or 5 note and `Advisory:` for other notes.
 If there is nothing to report, write exactly `No findings.` and nothing else.
 
 <!-- forge:notes -->
@@ -312,9 +308,11 @@ Written by `forge read`. Under every blocking finding, write one disposition lin
 doc, then run `forge read <doc>` again until a round has no blocking notes. Notes marked
 `Advisory:` are recorded without requiring a disposition or another round:
 
-- `Disposition: cut` when the doc was edited to remove it;
+- `Disposition: cut` when the edit only removes or narrows plan text;
 - `Disposition: defer` when the item moved to the spec's Out of scope;
 - `Disposition: keep <one-line reason>` otherwise.
+
+If a repair would add a table, column, flow, sign-in or question, defer it or ask the owner.
 
 A finding inside What counts is cut or deferred. Keep one only when it falls outside that boundary
 or is factually wrong or not worth the change, and give as the reason the Leave out line, the

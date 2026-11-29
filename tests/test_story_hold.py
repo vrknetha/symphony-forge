@@ -18,7 +18,6 @@ from test_runner_moves_approved_work_to_merge import (
     _approve,
     _human_merge,
     _install_multi_gh,
-    _mark_installed_before,
     _runner_exited,
     _runner_log,
     _setup_two_part_story,
@@ -38,7 +37,6 @@ INDEPENDENT_PARTS_PLAN = TWO_PART_PLAN.replace(
 
 def _start_one(land, tmp_path, monkeypatch, claude_payload, plan=TWO_PART_PLAN):
     _agent(land)
-    _mark_installed_before(tmp_path)
     folder = _setup_two_part_story(land, key=STORY, plan=plan)
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
     _approve(land, folder, plan, claude_payload, monkeypatch)

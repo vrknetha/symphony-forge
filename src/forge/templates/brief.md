@@ -31,7 +31,7 @@ test still passes keeps its normal blocking score.
 
 From the second review round, close checks the previous round's findings and new P0s that
 happen in normal use. A round-one fix that breaks the main path counts as a P0.
-`task_review_rounds` sets the task and fix review limit. For a fix, only blocked reviews count toward this limit. At that limit (the repo's setting, two by default), open findings below P0 need the owner's choice before they become follow-ups.
+`task_review_rounds` sets the story part's review limit, two by default. A fix gets one full review. At those limits, ordinary open findings become named follow-ups. After two reviews (two blocked reviews for a fix), an open P0 or required finding needs the owner's choice unless the standing policy grants another round for a lower required finding.
 Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, `Not done` blocks only against a covered owner-approved Done-when item,
 including a title that starts with that item and adds words after it. Builder details
@@ -124,10 +124,9 @@ $delegation
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
-- A worker edits `forge.toml` only when its fix's Done-when names `forge.toml` (never on a story part).
-  Close refuses settings changes in forge.toml unless this item's Done-when names forge.toml.
-  It leaves the settings change intact. A fix gets the forge fix amend step; a task part needs
-  forge.toml in its covered Done-when details in the task checkout. A version-pin-only difference
+- Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
+  covered by the task (including its Done-when details) names `forge.toml`.
+  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
   unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
@@ -351,7 +350,7 @@ During adoption review, name cheap whole-repo checks that read shared files with
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
 TypeScript `fast_test` beside changed-test selection, through the normal settings fix with the
-owner's agreement. A worker edits `forge.toml` only when its fix's Done-when names `forge.toml`; otherwise give the coordinator the list. New repos get
+owner's agreement. If your brief asks you to report settings changes, give the coordinator the list. New repos get
 this review at setup; earlier-adopted repos get this guidance on upgrade and sync, which keep
 their settings until that fix changes them. Keep `test` as the full suite.
 
@@ -683,10 +682,10 @@ with a zod schema in the module's contracts package, through ZodValidationPipe, 
 same schema, as the API convention says. Do not add class-validator rules or @ApiProperty to
 request input. Review flags new request input that no zod schema checks.
 
-A plan's cold read passes when no note is at the bar. A note is at the bar when the plan is wrong,
-contradicts itself, or a builder could not act on it. Notes below the bar, or unscored and marked
-`Advisory:`, need no disposition or another round; only notes at the bar need the coordinator to amend
-the plan and read again.
+A plan's cold read passes when no note holds it. An `Advisory:` note never holds. From round two,
+only Harm 4 or 5 and `Not fixed <n>:` or `Disputed keep <n>:` notes hold. At the round limit,
+Forge assigns open story notes as checks the builders must prove. Specs and decisions keep
+their open notes as accepted risks.
 
 Take the first rung that holds: don't build it; reuse what the repo has; the standard library; the
 platform; an installed dependency; one line; then the least code that works. Never simplify away

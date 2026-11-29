@@ -79,10 +79,10 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
             assert len(human_notices) == 1, sent_after_first
             assert any("https://" in x for x in human_notices[0]), human_notices[0]
 
-        # Session 2: review-fix hits task_review_rounds = 1 with a blocking P1 finding;
+        # Session 2: review-fix stops after two reviews leave the same P0 open;
         # summary must include review-fix and exclude already-resolved human-fix.
-        p1 = finding("P1", "Missing error check on empty input", file="work-1.txt")
-        land.reviews({"exit": 0, "report": report(p1)})
+        p0 = finding("P0", "Missing error check on empty input", file="work-1.txt")
+        land.reviews({"exit": 0, "report": report(p0)})
         s2 = land.repo.forge("fix", "start", "Review fix", "--done", "Review fix done", "--slug", "review-fix")
         assert s2.returncode == 0, s2.stderr
         _wait_for(lambda: "Stopped: review-fix needs you." in _runner_log(land) and _runner_exited(tmp_path), timeout=45.0)

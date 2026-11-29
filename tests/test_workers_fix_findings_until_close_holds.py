@@ -48,12 +48,9 @@ def test_1_workers_fix_each_round_unless_close_has_stopped_the_review_loop(env, 
         command.write_text(current_command, encoding="utf-8")
     # The old unconditional wait made each finding look like a fresh choice.
     # This is a delivered prompt contract; the host stub only captures its input.
-    rule = ("At the round limit (the repo's setting, two by default) for a task or fix review, "
-            "close stops when findings below P0 are still open. "
-            "If close applied the owner's policy, complete its authorized repair round. "
-            "Otherwise, wait for the owner's recorded choice of one more round, split or accept. "
-            "An open P0 never stops for the owner: fix it in this round. "
-            "When the same P0 stays open two rounds in a row, Forge stops and asks the owner.")
+    rule = ("Ordinary open findings become named follow-ups at the limit. "
+            "Repair an open P0 or required finding in the first round. If either remains open "
+            "after the second review, wait for the owner's choice of one more round, split or accept.")
     first = calls(log)[-1]
     assert (rule in " ".join(first["brief"].split())) == (not previous)
     if previous:
