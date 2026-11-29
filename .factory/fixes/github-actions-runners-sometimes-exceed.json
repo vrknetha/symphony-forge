@@ -1,0 +1,16 @@
+{
+  "base": "bf435b35f65fb2c63857185337f2d104ef4e6413",
+  "branch": "fix/github-actions-runners-sometimes-exceed",
+  "done_when": "The pane speed test captures the GitHub Actions flag before test setup clears it and allows 0.6 seconds when the flag is true and 0.3 seconds everywhere else.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T08:48:25.148311+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "GitHub Actions runners sometimes exceed the 0.3-second limit even after repeated measurements, and the test setup clears the GitHub Actions flag before the test runs."
+}
