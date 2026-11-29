@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-PRSMOKE-1-SMALL",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T17:02:19.637557+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T17:03:00.477795+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "f80a005af003c3e4fa7b897e01250f3bab8eb9e8",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
