@@ -4,41 +4,20 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Owners and agents see one list of ideas from intake through release, including ideas awaiting an answer or held for later.
+- Fresh sessions and release cuts show what is still open, and the runner asks the owner about stalled work without blocking delivery.
 
 ## Why
 
-Track every idea until it ships or the owner drops it
-
-
+Discovery can ask a question without saving the idea, held stories can disappear from the idea list, and the roadmap keeps pending entries after delivery while partly delivered stories can fall out of the runner’s queue.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **Every intake path captures the idea, including discovery, and keeps it visible as open until it ships or the owner explicitly drops it. Held ideas stay visible.**
+2. **Forge shows an idea as merged when its delivery reaches the default branch and as shipped when a release tag contains the full delivery. Partly delivered ideas stay open.**
+3. **On upgrade, Forge corrects roadmap states from Git, restores missing held stories to the idea list, and shows unfinished approved work. New repos use the same list from their first idea.**
+4. **A daily runner check sends one combined notice when approved or started work has gone three days without progress, with start, hold, or drop choices. The tracking check adds no delivery gate.**
+5. **Each new Forge session shows the open ideas and marks stale work. Every release cut lists each open idea and its state.**
 
 ## Risks
 
