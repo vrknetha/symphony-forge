@@ -30,6 +30,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_merge_command import _merge_at_github
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-SAMPLE-1"
 ADOPTED = ROOT / "tests/fixtures/adopted-v1.2.2/client"
@@ -105,7 +106,7 @@ def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert (workflow.read_bytes() if workflow.exists() else None) == workflow_before
     for host in (".claude", ".codex"):
-        skill = (top / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        skill = guide_with_references(top / host / "skills/forge/SKILL.md")
         # FORGE-RUNNER-1 turns sample_data on via a settings fix whose --done names forge.toml.
         assert "settings fix whose `--done` names `forge.toml` to set `sample_data = true`" in " ".join(skill.split())
     assert not marker.exists()

@@ -1,3 +1,4 @@
+from guide_text import guide_with_references
 STORY = "FORGE-PROTO-1"
 
 TOPICS = (
@@ -16,7 +17,7 @@ def test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics(repo):
     repo.git("checkout", "-q", "-b", "fix/prototype-guidance")
     done = repo.forge("sync")
     assert done.returncode == 0, done.stderr
-    copies = {(repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+    copies = {guide_with_references(repo.path / host / "skills/forge/SKILL.md")
               for host in (".claude", ".codex")}
     assert len(copies) == 1
     [skill] = copies
@@ -27,18 +28,20 @@ def test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics(repo):
     assert "demo the prototype" in prototype
     assert "review" in prototype and "sign-off" in prototype and "stories" in prototype
     assert "one" in prototype and "Ask the client" in prototype and "Decide later" in prototype
-    rows = [line.split("|")[1].strip() for line in prototype.splitlines()
+    _, table = skill.split("\n| Topic |", 1)
+    table = "| Topic |" + table.split("\n\n", 1)[0]
+    rows = [line.split("|")[1].strip() for line in table.splitlines()
             if line.startswith("| ") and line.split("|")[1].strip() in TOPICS]
     assert rows == list(TOPICS)
     prose = " ".join(prototype.split())
-    assert "| Ask by |" in prototype
-    assert "before sign-off" in prose
-    assert "before the demo" in prose
-    assert "when a story needs it" in prose
+    assert "| Ask by |" in table
+    assert "before sign-off" in table
+    assert "before the demo" in table
+    assert "when a story needs it" in table
     assert "conversation prompts, not gates" in prose
     assert "never blocks planning, review, ordinary close, merge or sign-off" in prose
-    assert "| must |" not in prototype
-    assert "| may wait |" not in prototype
+    assert "| must |" not in table + prototype
+    assert "| may wait |" not in table + prototype
     assert "- <Topic>: <answer> (<source>, <YYYY-MM-DD>)" in prototype
 
 
