@@ -216,24 +216,23 @@ def test_3_reader_turns_trust_forge_s_own_hooks_and_stop_on_a_changed_one(
         line = [line for line in text.splitlines() if line.startswith(("1. ", "2. "))][-1]
         notes.write_text(text.replace(line, f"{line}\n   Disposition: cut"), encoding="utf-8")
 
-    # Round two resumes with current hook hashes, then waits for the owner's read choice.
+    # Round two resumes with current hook hashes, and the settled repeat does not reopen.
     dispose()
     monkeypatch.setenv("STUB_CODEX_RESUME", "1")
     before = len(_stub(calls))
     again = repo.forge("read", "SHOP")
 
-    assert again.returncode == 1 and "One more round, split or accept?" in again.stderr, (
-        again.stdout + again.stderr)
+    assert again.returncode == 0, again.stdout + again.stderr
     [resume] = _sent(calls, "thread/resume")
     assert resume["threadId"] == "thr-stub-1" and resume["sandbox"] == "read-only"
     assert resume["config"]["hooks"] == _trusted(calls, before)
     assert len(_sent(calls, "thread/start")) == 1
 
-    # A foreign untrusted hook stops a round that would resume: neither the resume nor a turn.
-    chosen = repo.forge("read", "SHOP", "--resolve", "more", "--reason",
-                        "The owner wants one more read")
-    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
-    dispose()
+    # A changed plan starts another read. A foreign untrusted hook stops it before resume.
+    plan = shop / "plans" / "SHOP.md"
+    plan.write_text(DOC.replace("People lose their basket when they leave.",
+                                "People lose their basket when they switch devices."),
+                    encoding="utf-8")
     text, named = _edits(forge_own)[2]
     hooks_file.write_text(text, encoding="utf-8")
     before = len(_stub(calls))

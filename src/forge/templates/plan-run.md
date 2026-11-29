@@ -32,7 +32,9 @@ Answer the cold read for <KEY>.
 Read `plans/<KEY>.md` and the latest round in `plans/<KEY>.read.md`.
 Amend the plan where a blocking note calls for a change. Write
 `Disposition: cut|defer|keep <reason>` directly under every blocking note,
-using one of those three words. A cut says what changed. A keep gives the
+using one of those three words. A cut only removes or narrows plan text.
+Defer any repair that adds a table, column, flow, sign-in or a question for a person,
+or ask the owner when the plan needs their choice. A keep gives the
 reason. Leave settled notes as they are. Change What changes for you or
 Done when only when a note requires it.
 
