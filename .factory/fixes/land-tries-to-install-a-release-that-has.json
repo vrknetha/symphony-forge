@@ -1,0 +1,16 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/land-tries-to-install-a-release-that-has",
+  "done_when": "From the main checkout, land continues on an unpublished release using the item checkout\u2019s Forge without a manual rerun, and approval and pre-push checks run with compatible Forge code even when the installed version rejects a local setting.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T05:56:28.301168+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Land tries to install a release that has yet to be published, and the approval and pre-push hooks can run an older Forge that rejects local settings the checkout supports."
+}
