@@ -2,6 +2,13 @@
   "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "86ed668df0b302b1bd7b90d4c76c08b873f8bc5c",
   "branch": "fix/forge-still-identifies-and-installs-itse-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22544-26b0-7d21-8d50-f9880ce71461",
+    "head": null,
+    "start": "f7b8ed6be6ee6874c237a2718d9d9ff919bff5a1"
+  },
   "done_when": "All current release references, including forge.toml and uv.lock, say v1.2.52, older minimum-version references are preserved, the release notes cover each merged change and document known-issue workarounds and the first-upgrade drain (set FORGE_NO_RUNNER=1, stop the runner, then wait for forge lanes to show no active work), and the release notes checker and release tests pass with no unrelated changes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
