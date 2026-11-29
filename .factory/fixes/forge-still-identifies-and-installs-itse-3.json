@@ -24,8 +24,8 @@
     "id": "94296913-2ef3-4c4c-b998-118f0984f7b7",
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T20:23:32.195531+00:00",
@@ -39,13 +39,18 @@
     {
       "at": "2026-11-29T20:35:53.321331+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-29T20:41:04.915975+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3fd860b075c28b6f2e3ae8e445aa0fc827fe7042",
+    "close": "186891d8-e5b6-4ee4-97da-24d2d6983b35",
+    "head": "9b2495ff546a6391f9f535c5256aebdfb738266d",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Forge still identifies and installs itself as v1.2.52, and agents lack release notes that explain the merged changes and any steps they or the owner need to take.",
   "worker": "codex"
