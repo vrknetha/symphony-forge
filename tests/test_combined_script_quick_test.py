@@ -14,6 +14,9 @@ from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_live_adopt import _live_app
 from test_quick_test_suggestions import _inputs
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from pathlib import Path
+
+from guide_text import guide_with_references
 
 STORY = "FIX-TODAY-WHEN-A-REPO-S-TEST-SETTING-RUNS-ON"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
@@ -122,12 +125,12 @@ def test_2_the_synced_guide_tells_the_agent_how_to_write_the_quicker_command(rep
     if repo_kind == "earlier-adopted repo":
         up = request.getfixturevalue("unsynced_up")
         _adopted_upgrade(up, COMBINED)
-        skills = [up.show(f"{host}/skills/forge/SKILL.md") for host in hosts]
+        skills = [guide_with_references(Path(f"{host}/skills/forge/SKILL.md"), lambda path: up.show(path.as_posix())) for host in hosts]
     else:
         repo, gh = request.getfixturevalue("repo"), request.getfixturevalue("gh")
         client = _new_repo(repo, gh, request.getfixturevalue("tmp_path"))
         assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
-        skills = [(client / host / "skills/forge/SKILL.md").read_text("utf-8") for host in hosts]
+        skills = [guide_with_references(client / host / "skills/forge/SKILL.md") for host in hosts]
     for skill in skills:
         text = " ".join(skill.split())
         end = 0

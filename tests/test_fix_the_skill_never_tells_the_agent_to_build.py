@@ -1,6 +1,7 @@
 """The skill's prototype steps cover demo data, the customer's words and the demo toolbar."""
 
 import subprocess
+from guide_text import guide_with_references
 
 STORY = "FIX-THE-SKILL-NEVER-TELLS-THE-AGENT-TO-BUILD"
 
@@ -10,7 +11,7 @@ RULES = ("build the demo-data loader in the first version",
 
 
 def _prototype(path):
-    skills = [(path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+    skills = [guide_with_references(path / host / "skills/forge/SKILL.md")
               for host in (".claude", ".codex")]
     assert skills[0] == skills[1]
     return " ".join(skills[0].split("\n## Prototype\n")[1].split("\n## ")[0].split())
