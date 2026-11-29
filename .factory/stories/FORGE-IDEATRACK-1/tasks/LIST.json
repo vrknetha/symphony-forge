@@ -7,8 +7,45 @@
     "head": null,
     "start": "257a86460558b66849a9cfbf78b7297ef751d5f0"
   },
+  "known": [
+    {
+      "area": "_merges() in src/forge/ideas.py",
+      "file": "src/forge/ideas.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 55,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ce3b07a7179a807a5a2ab11d9a6de87610e5585fc118590dc2fdfc34d2b27b13",
+    "changed": "4234e6d44ce541fcf59c3907ec1195ce30e6e3848f9dded196f0936f5b6fdf0e",
+    "commit": "49879c43a61d35548be6f14f8649beac45977074",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Not done\n`_merges()` omits `-m` in `git log --first-parent --diff-filter=A --no-renames --name-only`, so Git emits no file paths for two-parent merge commits and every story or fix merged via a merge commit stays permanently listed as \"merged and waiting for a release\" even after a release tag contains it.\n\nIn `src/forge/ideas.py:55-62`, `_merges()` runs `git log --first-parent --diff-filter=A --no-renames --format=%x00%H %cI%x00 --name-only` without `-m` (or `--diff-merges=first-parent`). In Git, `git log` suppresses diffs for merge commits unless `-m` is passed, so state files added by a merge commit (`.factory/stories/<KEY>/tasks/<TASK>.json` and `.factory/fixes/<fix>.json`) never appear in `merges`. Consequently, `delivery()` (`src/forge/ideas.py:124-128`) gets an empty `changes` list, takes the `if not changes` branch, and always appends the item with `state=MERGED` instead of treating it as shipped once a version tag covers the merge commit. The same missing lookup also leaves `[merges[path][1] for path in done if path in merges]` empty in `src/forge/ideas.py:159`, so merging a story part via a merge commit fails to refresh `moved` for the 3-day stale check. `tests/test_idea_list.py:85-88,202,212-216` (`test_2_git_merges_and_release_tags_set_idea_states`) missed this because `_merged_part` and the fix commit wrote the `.factory/` records directly onto `main` as single-parent commits rather than merging task/fix branches with `--no-ff`.\n\nCase: normal use - merging a task or fix pull request onto the default branch with a standard merge commit (GitHub's default under Forge's default `merge = \"human\"`) and then tagging a release.",
+        "file": "src/forge/ideas.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 2,
+        "line": 55,
+        "priority": "P1",
+        "title": "Not done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+        "work": 1
+      }
+    ],
+    "id": "865459a7-efed-40f7-b7ee-edf7c345c549",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-29T20:22:14.632569+00:00",
@@ -18,6 +55,10 @@
       "at": "2026-11-29T20:22:34.025688+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T20:59:03.732954+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

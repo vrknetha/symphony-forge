@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/ideas.py\tNot done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "kind": "edge",
+      "path": "src/forge/ideas.py",
+      "line": 55,
+      "text": "Not done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "from": "review",
+      "item": "FORGE-IDEATRACK-1/LIST",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
