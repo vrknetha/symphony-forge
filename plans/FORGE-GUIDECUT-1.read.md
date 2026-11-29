@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-11-29T06:09:05.769981+00:00
-seconds: 450.03
-read_hash: b8ee23eba86c4dfedda1d7a3c14a295ca98ceb03
-round: 1
-passed: no
-doc_seen: b8ee23eba86c4dfedda1d7a3c14a295ca98ceb03
+read_at: 2026-11-29T06:11:59.568559+00:00
+seconds: 50.873
+read_hash: 92b92aa5a6d7bedebdf57544729edd4fa4316d9d
+round: 2
+passed: yes
+doc_seen: 92b92aa5a6d7bedebdf57544729edd4fa4316d9d
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 86421d5e2d26fa93947b0bfbadb675304147405c
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -79,3 +79,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    This repo's `AGENTS.md` review rules state that each ordinary rule is tested on a new repo only ("do not add a second case on a repo adopted on an earlier release... Report a new earlier-adopted case of an ordinary rule as a deletion candidate"). Done-when details 1 and 4 reuse `tests/test_mod_guide.py:16-30`'s `guide_files` fixture specifically to add its `previous adoption` (`tests/fixtures/adopted-v1.2.2/client`) case. Testing `forge init` and `forge sync` on new repos (as `tests/test_setup.py:125` does for `sync`) proves Done-when 4 without adding a new earlier-adopted case.
    Gain 2, Work 1, Harm 1
    Disposition: keep - below the bar (live with)
+
+## Round 2
+
+No findings.
