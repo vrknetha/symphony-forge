@@ -7,12 +7,11 @@ stubbed; they write the scored findings and notes.
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 
 import pytest
 
-from test_close import blocked, env  # noqa: F401 (env is a fixture)
+from test_close import env  # noqa: F401 (env is a fixture)
 from test_score_bar import CASES, _client_on_this_release, _round, _says
 from test_score_notes import _scored
 from test_story import DOC, new_story
@@ -35,15 +34,6 @@ def _table(text: str) -> list[str]:
 def test_5_stop_questions_rank_open_notes_in_one_table(env, tmp_path, case):
     _client_on_this_release(env, tmp_path, case)
     repo = env.repo
-    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "",
-                    (repo.path / "forge.toml").read_text("utf-8"))
-    repo.write("forge.toml", "task_review_rounds = 1\n" + config)
-    no_hooks = tmp_path / "fixture-no-hooks"
-    no_hooks.mkdir(exist_ok=True)
-    hook_setting = f"core.hooksPath={no_hooks.as_posix()}"
-    repo.git("add", "forge.toml")
-    repo.git("-c", hook_setting, "commit", "-q", "-m", "Set one review round for this test")
-    repo.git("-c", hook_setting, "push", "-q", "origin", "main")
 
     # The guide arrives with the table rule, the coordinator's rule and the stop rule, and without the old rules.
     for host in (".claude", ".codex"):
@@ -55,32 +45,30 @@ def test_5_stop_questions_rank_open_notes_in_one_table(env, tmp_path, case):
         assert "never a dismissal for being unnecessary, rare or low value" not in guide
         assert "whatever files they were in" not in guide
 
-    # With a one-review fixture, a fix's question lists every open
-    # finding, ranked by the bar, then Harm, then Gain, then Work, below-bar ones too.
+    # Only the findings that still block appear in the ranked owner question.
     item, where = env.start_fix()
     found = lambda title, scores, number, who="": _scored(  # noqa: E731
         "P1", title, f"{scores}\nRaise: Functional.{who}", f"docs/{number}.md")
-    _round(env, item, where, 1,
+    findings = (
            found("Other shells", "Gain 3, Work 4, Harm 3", 3, " Fish users get no prompt."),
            found("Saving drops the basket", "Gain 3, Work 2, Harm 2", 4, " Returning shoppers lose it."),
-           found("Checkout hides receipts", "Gain 4, Work 2, Harm 3", 5, " Buyers cannot find receipts."),
+           found("Checkout hides receipts", "Gain 4, Work 2, Harm 4", 5, " Buyers cannot find receipts."),
            found("The label is long", "Gain 2, Work 1, Harm 1", 6, " Readers squint."),
            found("Prices round down", "Gain 4, Work 1, Harm 2", 7, " Sellers lose cents."),
            found("Search skips accents", "Gain 3, Work 1, Harm 2", 8, " Shoppers abroad miss items."),
-           found("Coupons stack", "Gain 3, Work 2, Harm 3", 9, " Shops lose money.")).stderr
+           found("Coupons stack", "Gain 5, Work 2, Harm 3", 9, " Shops lose money."),
+           _scored("P0", "Checkout never opens", "Gain 5, Work 1, Harm 5\nRaise: Functional. Buyers cannot pay.",
+                   "app.py"))
+    _round(env, item, where, 1, *findings)
+    _round(env, item, where, 2, *findings)
     rows = [*HEAD,
-            "| 3 | Checkout hides receipts: buyers cannot find receipts. | 4 | 2 | 3 | fix this round |",
-            "| 7 | Coupons stack: shops lose money. | 3 | 2 | 3 | fix this round |",
-            "| 5 | Prices round down: sellers lose cents. | 4 | 1 | 2 | fix this round |",
-            "| 1 | Other shells: fish users get no prompt. | 3 | 4 | 3 | follow-up fix |",
-            "| 6 | Search skips accents: shoppers abroad miss items. | 3 | 1 | 2 | follow-up fix |",
-            "| 2 | Saving drops the basket: returning shoppers lose it. | 3 | 2 | 2 | follow-up fix |",
-            "| 4 | The label is long: readers squint. | 2 | 1 | 1 | live with |"]
+            "| 8 | Checkout never opens: buyers cannot pay. | 5 | 1 | 5 | fix now |",
+            "| 3 | Checkout hides receipts: buyers cannot find receipts. | 4 | 2 | 4 | fix now |",
+            "| 7 | Coupons stack: shops lose money. | 5 | 2 | 3 | fix now |"]
     # Repeating close holds the same owner question without another review round.
     stop = env.close(item).stderr
     assert _table(stop) == rows, stop
     assert "One more round, split or accept?" in stop.split(rows[-1], 1)[1]
-    # The P1s still open after the fix's review need the owner's choice.
     assert ("Ask the human to choose one more round, split or accept the remaining findings, in these words:"
             in stop and "settle it yourself" not in stop)
     assert "\n".join(rows) in repo.forge("next").stdout

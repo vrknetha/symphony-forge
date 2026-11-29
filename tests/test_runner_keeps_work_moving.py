@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from conftest import ROOT
+from test_close import env, finding, report  # noqa: F401
+from test_land import _agent, land  # noqa: F401
+from test_runner_moves_approved_work_to_merge import (  # noqa: F401
+    TWO_PART_PLAN, _approve, _human_merge, _install_multi_gh, _lock_is_free,
+    _runner_exited, _runner_lock, _runner_log, _setup_two_part_story, _wait_for, runner_cleanup,
+)
+from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+
+STORY = "FORGE-RUNNER-2"
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
+def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
+    _install_multi_gh(land, tmp_path)
+    _agent(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    now = datetime.now(timezone.utc)
+    # Give each case its own remote because the GitHub stub shares a PR number.
+    if case == "recent_fix":
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=3)).isoformat())
+        assert land.repo.forge("fix", "start", "Recent fix", "--done", "Build recent fix",
+                               "--slug", "recent-fix").returncode == 0
+        merged = "merged-fix-recent-fix"
+    else:
+        folder = _setup_two_part_story(land, key=STORY)
+        approval_days = 8 if case == "older_active_story" else 3
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
+        _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+        if case == "older_active_story":
+            monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=1)).isoformat())
+            assert land.repo.forge("task", "start", f"{STORY}/ONE").returncode == 0
+            assert land.repo.forge("land", f"{STORY}/ONE").returncode == 0
+        merged = f"merged-task-{STORY}-TWO"
+    monkeypatch.delenv("FORGE_NOW")
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert (land.repo.bin / merged).exists(), _runner_log(land)
+
+
+def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
+    source = tmp_path / "source"
+    shutil.copytree(ROOT / "src" / "forge", source / "forge", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / ".codex" / "skills" / "test-audit",
+                    tmp_path / ".codex" / "skills" / "test-audit")
+    _install_multi_gh(land, tmp_path, source=source)
+    _agent(land, 'merge = "human"\n')
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    assert land.repo.forge("fix", "start", "Owner stop", "--done", "Owner resumes",
+                           "--slug", "owner-stop").returncode == 0
+    assert land.repo.forge("stop", "owner-stop").returncode == 0
+    # Simulate an existing install so the old runner reaches the polling gap.
+    legacy = tmp_path / "config" / "forge" / "runner-installed-at"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    stamp = "2020-01-01T00:00:00+00:00\n"
+    legacy.write_text(stamp, encoding="utf-8")
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    code = (f"import sys; sys.path.insert(0, {source.as_posix()!r}); "
+            "from forge.cli import main; raise SystemExit(main())")
+    command = subprocess.run([sys.executable, "-c", code, "lanes"], cwd=land.repo.path,
+                             capture_output=True, text=True, timeout=30)
+    assert command.returncode == 0, command.stderr
+
+    def log():
+        return _runner_log(land)
+
+    _wait_for(lambda: f"{STORY}/ONE is ready; a human merges" in log(), detail=log)
+    _human_merge(land, tmp_path, f"task/{STORY}-ONE")
+    _wait_for(lambda: f"{STORY}/TWO is ready; a human merges" in log(), timeout=20, detail=log)
+
+    info = tmp_path / "config" / "forge" / "runner.json"
+    old_pid = json.loads(info.read_text("utf-8"))["pid"]
+    code_file = source / "forge" / "runner.py"
+    modified = max(path.stat().st_mtime for path in (source / "forge").rglob("*.py")) + 5
+    os.utime(code_file, (modified, modified))
+
+    def replaced():
+        try:
+            pid = json.loads(info.read_text("utf-8"))["pid"]
+        except (OSError, ValueError):
+            return False
+        return pid != old_pid and not _lock_is_free(_runner_lock(tmp_path))
+
+    _wait_for(replaced, timeout=15, detail=log)
+    _human_merge(land, tmp_path, f"task/{STORY}-TWO")
+    _wait_for(lambda: _runner_exited(tmp_path))
+    assert (tmp_path / "repo-fix-owner-stop").exists()
+    assert legacy.read_text("utf-8") == stamp
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused"])
+def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
+    if wait == "reload":
+        _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
+        return
+    if wait == "merge_deadline":
+        request.getfixturevalue("fake_clock")
+        monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
+        monkeypatch.setenv("FORGE_RUNNER_TICK", "7200")
+    else:
+        monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+        monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, 'merge = "human"\ntask_review_rounds = 1\n')
+    notices = _install_notifier(land)
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    if wait == "owner":
+        # The owner decides only if a serious issue stays open after repair.
+        p0 = finding("P0", "Saving a change deletes existing records", file="work-1.txt")
+        land.reviews({"exit": 0, "report": report(p0)})
+    elif wait == "start_refused":
+        path = tmp_path / f"repo-{STORY}-ONE"
+        path.mkdir()
+        (path / "keep.txt").write_text("Owner's file\n", encoding="utf-8")
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+
+    if wait == "merge_deadline":
+        poll = land.repo.bin / "poll-reads.jsonl"
+        _wait_for(lambda: poll.exists(), timeout=60, detail=lambda: _runner_log(land))
+        calls = land.repo.bin / "gh-calls.jsonl"
+
+        def inventory_reads():
+            return sum((args[:2] == ["pr", "list"] and "--head" not in args)
+                       or args[:2] == ["api", "graphql"]
+                       for args in map(json.loads, calls.read_text("utf-8").splitlines()))
+
+        reads_before = inventory_reads()
+        _wait_for(lambda: len(poll.read_text("utf-8").splitlines()) >= 4)
+        assert inventory_reads() == reads_before
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
+        polls = [json.loads(line)["elapsed"] for line in poll.read_text("utf-8").splitlines()]
+        assert polls[-1] - polls[0] >= 12 * 3600, polls
+        assert inventory_reads() == reads_before
+    else:
+        if wait == "owner_stops_merge":
+            _wait_for(lambda: f"{STORY}/ONE is ready; a human merges" in _runner_log(land),
+                      timeout=45, detail=lambda: _runner_log(land))
+            stopped = land.repo.forge("stop", f"{STORY}/ONE")
+            assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=45 if wait == "owner" else 15,
+                  detail=lambda: _runner_log(land))
+    assert not (tmp_path / f"repo-{STORY}-TWO").exists()
+    if wait == "owner":
+        assert f"Stopped: {STORY}/ONE needs you." in _runner_log(land)
+        if os.name != "nt":
+            summary = [" ".join(args) for args in _notices(notices) if any("Forge runner done" in x for x in args)]
+            assert len(summary) == 1 and f"Waiting for you: {STORY}/ONE." in summary[0], summary
+    if wait == "start_refused":
+        log = _runner_log(land)
+        assert log.count(f"[task start {STORY}/ONE]") == 1 and "already exists" in log, log

@@ -31,7 +31,7 @@ test still passes keeps its normal blocking score.
 
 From the second review round, close checks the previous round's findings and new P0s that
 happen in normal use. A round-one fix that breaks the main path counts as a P0.
-`task_review_rounds` sets the task and fix review limit. For a fix, only blocked reviews count toward this limit. At that limit (the repo's setting, two by default), open findings below P0 need the owner's choice before they become follow-ups.
+`task_review_rounds` sets the story part's review limit, two by default. A fix gets one full review. At those limits, ordinary open findings become named follow-ups. After two reviews (two blocked reviews for a fix), an open P0 or required finding needs the owner's choice unless the standing policy grants another round for a lower required finding.
 Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, `Not done` blocks only against a covered owner-approved Done-when item,
 including a title that starts with that item and adds words after it. Builder details

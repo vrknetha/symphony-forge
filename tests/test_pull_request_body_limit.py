@@ -86,9 +86,9 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
         message_file = env.tmp / "proof-message.txt"
         message_file.write_text(message, "utf-8")
         env.repo.git("commit", "-q", "--amend", "--file", str(message_file), cwd=where)
-    # A P1 at the bar preserves the blocked-to-repaired publication lifecycle.
-    blocker = {**finding("P1", "Basket quantities disappear"),
-               "body": "Gain 4, Work 1, Harm 2\nBasket quantities disappear during saving."}
+    # A P0 preserves the blocked-to-repaired publication lifecycle.
+    blocker = {**finding("P0", "Basket quantities disappear"),
+               "body": "Gain 5, Work 1, Harm 5\nBasket quantities disappear during saving."}
     diagnostics = []
     if oversized == "diagnostics-and-history":
         diagnostics = [finding("P2", f"Basket diagnostic {n}: " + "Recorded quantity detail. " * 80)

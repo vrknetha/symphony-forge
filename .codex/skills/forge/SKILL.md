@@ -236,9 +236,19 @@ A background runner starts automatically when you use Forge, approve a plan, or 
 Forge repo. With no chat open, it writes plans for local stories that need approval, has each plan
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
-The runner also starts approved parts that nothing blocks (without stacking), runs `forge land` on
-started parts and fixes with no chat, polls pull requests waiting for a human merge, removes
-finished folders, and ends when nothing is left to do. Check progress with `forge board` and
+The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
+It takes work with recorded activity in the last seven days. Approving or restoring a story, or
+taking a step on any of its parts, counts as activity. While work remains, the runner checks
+about every 30 seconds for parts that can start. It polls pull requests waiting for a human
+merge and removes finished folders.
+It ends when the remaining items need an owner answer or there is no work left. A Forge command
+wakes it again. If Forge's source files change, the runner starts a fresh copy between runs.
+The runner can answer up to two builder questions per item. It uses the repository, the approved
+plan, or recorded decisions. It checks the cited file and sends the answer with
+`forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
+the builder still needs a choice. Questions about plan approval, wider scope, known defects,
+another review round, or a split go to the owner unless a recorded standing choice covers them.
+Check progress with `forge board` and
 `forge next`. The runner never approves a plan. The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a cold read at its round limit stops
 that story while other stories continue. When a writer asks a question, add your answer under the
@@ -292,7 +302,7 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), Forge stops that story and the owner chooses: accept, read again, or split. A plan writer's question also stops only that story. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
 
-**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. Tasks and fixes get review rounds up to the repo's setting, two by default. At the round limit (the repo's setting, two by default), Forge stops and asks the owner, but a P0 problem keeps the loop going. It exists because a reviewer sees problems that the worker cannot see in its own work.
+**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
 **The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. New and existing repos get this behaviour on upgrade. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
 On GitHub Actions, `forge test` streams the test output into the job log.
@@ -1301,7 +1311,7 @@ codes or data in a prototype with no back end, belong to build stories and Known
 not P0 findings.
 Only Harm 4 or higher, Gain 5, or a P0 holds the product review; every other finding goes straight
 to Known issues without a repair round or an owner question. For an unmarked prototype, a held
-finding below P0 still needs the owner's choice at the review's round limit.
+P0 or required finding still needs the owner's choice after two reviews.
 If the review engine fails, fix the engine problem and run the accept command again.
 A canvas-only sign-off needs no working build. An unmarked working prototype gets a full first
 product review. Each later attempt reviews only product files changed since the previous review and
@@ -1697,17 +1707,14 @@ An open upgrade or local work still refuses and stays in place. Ignored configur
 also stay in place; only recognized cache directories may be discarded.
 
 1. Ask which release to move to, recommending the newest.
-2. If the target release differs from the release on PATH, wait for work rounds, reviews and
-   local tests anywhere on the machine. A close, merge or merge train that only waits for CI
-   does not block an upgrade. Upgrade ends its verified process tree before the install.
-   It names the command it ends and the command to resume it. CI continues on GitHub.
-   A run whose recorded process ended
-   no longer blocks the install, even without an end record. A reused process number does
-   not keep that run alive. New and existing repos get this check on upgrade.
-   `forge upgrade` lists each blocking lane run's id, kind, item and repo, with its exact
-   `forge stop --id <id>` command. Only a person can stop a run, after confirmation in the host.
-   Wait for the runs to finish or let the person stop them. If the target release is already on
-   PATH, upgrade skips the install and continues while other runs remain in progress.
+2. If Forge on PATH is v1.2.50, wait for active rounds and stop the background runner by hand
+   before this first upgrade. Only a person can stop a run.
+   With the release that includes this repair, new and existing repos can run an upgrade
+   while rounds are active. Forge names the rounds and waits for them to finish. The background
+   runner holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait
+   and let the runner resume. If the target release is already on PATH, upgrade skips the install.
+   Upgrade ends standalone close, merge or merge train commands that only wait for CI.
+   It prints the command to resume them. CI continues on GitHub.
 3. Run `forge upgrade <release>` in the main checkout, on the default branch. It installs the
    release, has that release refresh Forge's files in the fix, commits them and closes the fix.
    Its commit includes the upgrade's proof list; close reports tests and review results together.
@@ -2058,9 +2065,11 @@ to a change without a migration addition or edit.
 **Settled findings stay settled.** Readers and reviewers receive all earlier rounds' notes,
 answers and fixed or dismissed findings, including the coordinator's recorded work notes.
 Forge ignores repeats of disposed cold-read text or a fixed review title and file; they cannot
-block or start another round. A dismissed finding stays dismissed while the line its `file:line`
-cites is unchanged, even when it moves; once that line changes, a repeat of it blocks again and
-needs a fix or a new dismissal. A new defect needs distinct text and new evidence.
+block or start another round. A new title keeps the dismissal when the finding is in the
+same file and area on the original finding's line or the proof line named in the dismissal.
+Both lines must stay unchanged. Edits elsewhere can move them. A more serious finding stays
+open, and a P0 must match the original file and line number. Changed or different evidence can
+reopen the finding.
 Human acceptance still expires when the accepted version changes. New repos get this on init;
 existing repos, including earlier adopted ones, get it on upgrade and sync.
 
@@ -2335,12 +2344,12 @@ restore after they fetch.
 
 ## Closing
 
-In `forge.toml`, `cold_read_rounds` sets the cold-read limit and `task_review_rounds` sets the task and fix review limit. Each accepts 1 or 2 and defaults to 2. For a fix, only blocked reviews count toward this limit.
+In `forge.toml`, `cold_read_rounds` sets the cold-read limit and `task_review_rounds` sets the story part review limit. Each accepts 1 or 2 and defaults to 2. A fix gets one full review.
 
 The owner can set `auto_more_round = true` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`) to permit one more review round per item.
-At the review limit, close applies this policy only when all open blocking findings are P0 or P1
-with `Raise: Functional`. Close reports the policy when it applies it. The setting is off by default.
-P0 findings already return to the worker and do not use this permission. The next worker turn
+Close applies this policy only when all remaining blockers are lower required findings scored P1
+with `Raise: Functional`. An open P0 always needs the owner at the stop. The setting is off by default.
+Close reports when it applies the policy. The next worker turn
 uses the permission even if it changes no reviewed file. Land starts the authorized round even
 if local tests also fail, so the worker can address both problems.
 All other choices still wait for the owner. New and existing repos can use this setting after upgrade.
@@ -2349,12 +2358,11 @@ For a fix, close also runs its new or changed pytest Done-when tests on the code
 
 A person can ask you to skip the model review for a task or fix. Run `forge close <item> --no-review --by "<name>" --reason "<why>"` only when a person asks. Close adds the name and reason to the pull request. Close refuses if an earlier review blocked the item. Tests, CI, design checks and merge still run.
 
-At the round limit (the repo's setting, two by default), open findings below P0
-stop the item only when no P0 remains open and close does not apply the policy above.
-Forge asks the owner: one more round, split or accept.
+Ordinary open findings become named follow-ups at the round limit. After two reviews (two blocked
+reviews for a fix), an open P0 or unmet approved requirement needs the owner's choice unless close
+applies the policy above. Forge asks the owner to choose one more round, split or accept.
 Accept makes the open findings follow-ups in Known issues with the owner's reason.
-An open P0 returns to the worker. When the same P0 stays open in two worker rounds in a row,
-Forge stops and asks the owner.
+A coordinator cannot dismiss a P0 or required finding.
 
 From the second review round, close checks the previous round's findings and new P0s that
 happen in normal use. The reviewer says fixed or not fixed for each previous finding.
@@ -2362,8 +2370,7 @@ Forge records each new finding below P0 as a follow-up in the item's advice.
 This rule applies only after a real blocked model review, never after a skipped review.
 Fixes and story parts keep these follow-ups as advice in every later round.
 It matches earlier findings by title and file. Must and Gate findings keep their usual rules.
-A round-one fix that breaks the main path counts as a P0 (Harm 4 or more). Open findings below
-P0 need the owner's choice at the limit only when no P0 is open, whether their lines changed or not.
+A round-one fix that breaks the main path counts as a P0 (Harm 4 or more).
 A `Case: rare` finding does not block unless it names a kind the owner requires.
 A security hole or data loss that any user can reach is normal use. Reviewers and readers do not
 raise questions that Review rules or recorded owner
@@ -2909,9 +2916,9 @@ For the full test run Forge knows (`full_suite_workflow`, or `forge.yml` in a CI
 line starts with `Needs you:`, and the board lists the run under Needs you until a later scheduled or
 manual full run passes. The mark is for the owner; still start the fix without asking.
 
-Close stops at the round limit (the repo's setting, two by default) for a story part or fix when findings below P0
-remain open and no P0 is open. It asks the owner: "One more round, split or accept?" Close, land and work show
-the same question until the owner records a choice. An open P0 returns to the worker.
+After two reviews (two blocked reviews for a fix), close stops for an open P0 or unmet approved
+requirement unless the standing policy covers the lower required finding. Close, land and work show
+the same question until the owner records a choice.
 An older release's unanswered stop also waits for the owner.
 Land prints the owner's question, open findings and failing checks, then exits with status 3
 (needs a choice). It does not wait or send the worker back while the stop is unanswered.
@@ -2919,8 +2926,7 @@ Record the choice with
 `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
 Then run `forge land <item>` again. Land also prints open findings and failing checks when it
 stops for another reason or hands a round to a session subagent.
-More gives the worker one more round. After that review, close asks again if findings below P0
-remain open and no P0 is open.
+More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
 Split creates one follow-up fix with
 every open finding's title and file:line in its why and Done-when. Close records the fix on the
 item, prints its name, and lets this item continue without those findings.
@@ -3028,3 +3034,4 @@ Open known issues in this Forge release, from its release notes. When one affect
 - **A work branch started on v1.2.48 can still use the old GitHub address.** After the default branch upgrades, an existing work branch that pins v1.2.48 can try the disabled GitHub source when close merges the default branch. Workaround: merge the default branch into that work branch with v1.2.49 installed, or start the item again. (Since v1.2.49.)
 - **The half-window line can be missed on older Claude models.** A coordinator on an older Claude model with a 200K window (for example Opus 4.1) is measured against a 1M window, so it gets no line before the chat is shortened automatically. Workaround: use a current Claude model, or hand over by hand when the chat feels long. (Since v1.2.50.)
 - **Sandboxes and AWS runners are off.** This release cannot launch sandbox runs or provision usable AWS Actions runners. The AWS setup command checks prerequisites only. Workaround: keep the existing test runner and leave sandbox and AWS runner settings off. (Since v1.2.51.)
+- **The first upgrade needs a manual drain.** The installed older runner can start new rounds while the upgrade waits. Workaround: set `FORGE_NO_RUNNER=1`, stop the runner, and wait for `forge lanes` to show no active work before upgrading. (Since v1.2.52.)

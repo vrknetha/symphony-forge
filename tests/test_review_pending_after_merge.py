@@ -4,13 +4,6 @@ from test_close import blocked, body, env, finding  # noqa: F401
 STORY = "FORGE-REVIEWPROOF-1"
 
 
-def _set_one_review_round(env):
-    config = (env.repo.path / "forge.toml").read_text("utf-8")
-    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config,
-               "Set one review round for this test")
-    env.repo.git("push", "-q", "origin", "main")
-
-
 def _pending_finding(title="After merge: Main's full CI run passes",
                      check="Run the full CI workflow on main",
                      owner="Release owner"):
@@ -75,17 +68,21 @@ def test_1_pending_after_merge_does_not_block_and_lists_check_and_owner(env):
 
 
 def test_2_pending_after_merge_carries_across_rounds_and_stays_out_of_stop_accept_and_spotted(env):
-    _set_one_review_round(env)
     item, where = env.start_fix()
-    blocker = finding("P1", "Greeting is missing")
+    blocker = finding("P1", "Not done: The readme opens with a greeting")
     pending = _pending_finding()
     env.reviews(blocked(blocker, pending))
 
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    assert "Greeting is missing" in first.stdout + first.stderr
+    assert "Pending after merge:" in first.stdout
+    env.commit(where, "app.py", "print('repair')\n", "Try to fix the greeting")
+    stopped = env.close(item)
+    assert stopped.returncode == 1, stopped.stdout + stopped.stderr
     # Stop question lists only the blocking finding, never the pending check.
-    stop_section = first.stderr.split("Question:", 1)[-1] if "Question:" in first.stderr else first.stderr
+    stop_section = stopped.stderr.split("Question:", 1)[-1]
+    assert "Ask the human" in stop_section
+    assert blocker["title"].removeprefix("Not done: ") in stop_section
     assert "After merge:" not in stop_section
 
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
@@ -99,20 +96,20 @@ def test_2_pending_after_merge_carries_across_rounds_and_stays_out_of_stop_accep
     assert "Pending after merge:" in before_fold
     assert "Run the full CI workflow on main" in before_fold
     assert "dismissed because" not in before_fold
-    assert "Greeting is missing" in folded and "dismissed because" in folded
+    assert blocker["title"] in folded and "dismissed because" in folded
     assert "After merge:" not in folded
 
     # A close on an unchanged commit reuses the saved review and makes no second review call.
     reused = env.close(item)
     assert reused.returncode == 0, reused.stdout + reused.stderr
-    assert len(env.review_calls()) == 1
+    assert len(env.review_calls()) == 2
 
     # A repair commit whose review omits the pending check still carries it forward cleanly.
     env.reviews(blocked())
     env.commit(where, "app.py", "print('fixed')\n", "Fix greeting")
     second = env.close(item)
     assert second.returncode == 0, second.stdout + second.stderr
-    assert len(env.review_calls()) == 2
+    assert len(env.review_calls()) == 3
     published2 = body(env.gh_calls("pr", "edit")[-1])
     before_fold2 = published2.split("<details>", 1)[0]
     assert "Pending after merge:" in before_fold2

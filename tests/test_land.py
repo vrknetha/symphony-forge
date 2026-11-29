@@ -374,7 +374,8 @@ def _blocked_red_blocked_red(env):
 def _dismissed_before_land(env):
     _agent(env)
     ITEM, where = env.start_approved_task(STORY_DOC)
-    env.reviews(blocked(BLOCKER))
+    dismissible = finding("P1", "Saving drops the greeting")
+    env.reviews(blocked(dismissible))
     assert env.close(ITEM).returncode == 1
     dismissed = env.close(ITEM, "--dismiss", "1", "--because", "app.py:1 it greets here")
     assert dismissed.returncode == 0, dismissed.stderr

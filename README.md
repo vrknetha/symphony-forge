@@ -105,7 +105,7 @@ A note with `Case: rare` never stops the work, whatever its scores. A note that 
 must name a case in normal use. A security hole or data loss that any user can reach is normal use.
 
 From code review round two, the review checks each earlier finding and raises new findings only for P0s in normal use.
-A fix that breaks the main path is a P0. At the round limit, open findings below P0 need your choice.
+A fix that breaks the main path is a P0. At the round limit, ordinary findings become named follow-ups.
 Accept puts them in Known issues as follow-ups with your reason.
 
 A worker can decline a finding as "not worth the code" with a reason in a commit message.
@@ -136,7 +136,7 @@ Review rules and recorded owner decisions settle a question for later readers an
 
 ### When a loop stops
 
-Fixes and story parts use `task_review_rounds`, two by default. For a fix, only blocked reviews count toward this limit. At the limit, open findings below P0 stop the change.
+A fix gets one full review. A story part uses `task_review_rounds`, two by default. After two reviews, an open P0 or unmet approved requirement stops for your choice, unless your standing policy grants another round for a lower required finding. For a fix, only blocked reviews count toward this stop.
 Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
 
 One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
@@ -144,8 +144,6 @@ Accept puts them in Known issues as follow-ups with your reason.
 A merge of the default branch or a clean review does not clear an unanswered stop.
 
 An open P0 returns to the worker. A P0 is a security hole, data loss or a broken main path.
-If the same P0 stays open for two worker rounds in a row, Forge stops with the stuck question.
-Work waits for your recorded choice of switch, same, narrow or split.
 
 `forge land` runs at most one fix round, including across session handbacks. If findings, tests
 or checks still need a worker, land stops. A review stop exits with status 3 and prints the
@@ -190,7 +188,7 @@ developer can take over using the discovery notes and answers page. To start one
 
 **The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The agent fixes the plan, and the reader reads it again. After two rounds that still have open notes, Forge stops and you choose: accept, read again, or split. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
 
-**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. Tasks and fixes use the repo's review limit, two by default. For a fix, only blocked reviews count toward this limit. At the limit Forge stops and asks you, but a P0 problem keeps the loop going. It exists because a reviewer sees problems that the worker cannot see in its own work.
+**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. An open P0 or unmet requirement after two reviews can stop the change for your choice. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
 **The CI checks.** GitHub runs the repo's checks on the pull request. Close waits while they are queued or running, and a red check goes back to the worker. They exist because the checks run the tests on a clean machine, the same way for every change.
 
@@ -232,7 +230,7 @@ where things are in one sentence and gives the exact next step.
 ### Install
 
 ```sh
-uv tool install --python 3.11 "symphony-forge==1.2.51"
+uv tool install --python 3.11 "symphony-forge==1.2.52"
 ```
 
 Check it worked with `forge --version`. Each project pins the Forge version it uses, and Forge

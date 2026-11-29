@@ -27,12 +27,12 @@ def test_1_review_blocks_only_on_real_gaps_and_wishlists_are_p2(env):
 @pytest.mark.platform
 def test_2_close_lists_non_blocking_findings_under_their_own_heading(env):
     item, _ = env.start_task()
-    env.reviews(blocked(finding("P1", "Not done: A shopper can save a basket."),
+    env.reviews(blocked(finding("P1", "Saving a basket loses the items."),
                         finding("P2", "Add a test for an empty readme")))
     first = env.close(item)
     assert first.returncode == 1
     blocking, advice = first.stdout.split("Advice that does not block the merge:\n", 1)
-    assert "P1, blocks the merge. Not done: A shopper can save a basket." in blocking
+    assert "P1, blocks the merge. Saving a basket loses the items." in blocking
     assert "P1" not in advice
     assert "2. P2 Add a test for an empty readme (app.py:1)" in advice
 
@@ -42,4 +42,4 @@ def test_2_close_lists_non_blocking_findings_under_their_own_heading(env):
     advice = second.stdout.split(
         "Follow-ups that do not block the merge (recorded in the pull request):\n", 1)[1]
     assert "2. Add a test for an empty readme (app.py:1)" in advice
-    assert "Not done" not in advice
+    assert "Saving a basket loses the items." not in advice
