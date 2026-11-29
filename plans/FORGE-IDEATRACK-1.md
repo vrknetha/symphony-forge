@@ -1,29 +1,54 @@
 # Track every idea until it ships or the owner drops it
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none one-way; three accepted limits · New moving parts: none
 
 ## What changes for you
 
-- Owners and agents see one list of ideas from intake through release, including ideas awaiting an answer or held for later.
-- Fresh sessions and release cuts show what is still open, and the runner asks the owner about stalled work without blocking delivery.
+- Forge keeps one list of open ideas. It is made from records Forge already has: the roadmap, the story and fix records, and `plans/ideas.md`. A question that discovery asks and an idea you put off with "later" are both saved as lines on `plans/ideas.md`. A held story shows as held. An idea stays on the list until it ships or you drop it or answer it. Forge never removes one on its own. (Source: your decision of 28 Nov 2026)
+- Forge works out each state from git and does not store it by hand. An idea is merged when its work is on the default branch (usually `main`). It is shipped when a release tag contains all of its work. An idea with only some parts merged stays open. The roadmap's stored words "pending" and "active" are no longer written or read, so the 113 wrong "pending" entries stop mattering. (Source: your decision of 28 Nov 2026; the idea audit of 28 Nov 2026)
+- Each new chat session starts with one short block: how many ideas are open, which are held, which are merged and waiting for a release, and which have not moved for 3 days. `forge next` lists them in full and, for each stale item, asks you to start, hold or drop it. Forge changes none of them by itself. (Source: your decision of 28 Nov 2026)
+- Once a day, when the background runner makes a pass, Forge sends one notice for every approved or started item that has not moved for 3 days. It blocks no work. (Source: your decision of 28 Nov 2026)
+- When you tag a release, Forge prints every open idea and its state. The tag is refused only for the reasons it is refused today. (Source: your decision of 28 Nov 2026)
+- What each repo gets: a new repo gets all of this from its first idea, and its coordinator guide gets one short paragraph from `forge init`. An existing repo gets the list, the session block, the notice and the release list when it upgrades, and the guide paragraph when it runs `forge sync`. No setting, command or record format is added or converted. Old "pending" words in an existing roadmap are ignored and left in place. (Source: your decision of 28 Nov 2026)
+
+Design: none (no screen changes; the board stays as it is)
 
 ## Why
 
-Discovery can ask a question without saving the idea, held stories can disappear from the idea list, and the roadmap keeps pending entries after delivery while partly delivered stories can fall out of the runner’s queue.
+An audit on 28 Nov 2026 found that Forge cannot say where every idea is. Discovery prints a question and saves nothing. "Later" is a line in an uncommitted file on one machine. A story that you held can look the same as one you dropped. The roadmap shows 113 of 116 entries as "pending" and none as done, because nothing ever writes a shipped state. Six approved stories have unstarted parts that nobody has touched for 5 to 22 days. Eight stories that you set aside on 27 Nov 2026 were missing from the idea list. A fresh chat, an old checkout and a fresh clone give different answers.
+
+Forge already holds the facts in git: merges on the default branch, the story-done line in a squash message, release tags, held stories. It only lacks one place that reads them together and tells you when something sits still.
 
 ## Done when
 
-1. **Every intake path captures the idea, including discovery, and keeps it visible as open until it ships or the owner explicitly drops it. Held ideas stay visible.**
-2. **Forge shows an idea as merged when its delivery reaches the default branch and as shipped when a release tag contains the full delivery. Partly delivered ideas stay open.**
-3. **On upgrade, Forge corrects roadmap states from Git, restores missing held stories to the idea list, and shows unfinished approved work. New repos use the same list from their first idea.**
-4. **A daily runner check sends one combined notice when approved or started work has gone three days without progress, with start, hold, or drop choices. The tracking check adds no delivery gate.**
-5. **Each new Forge session shows the open ideas and marks stale work. Every release cut lists each open idea and its state.**
+1. **"Later" and a discovery question that waits for an answer are each saved as a line on `plans/ideas.md`, and a held story is listed as held. Each idea stays on the open list until it ships, or you drop it or answer it.**
+2. **Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it. An idea with only some parts merged stays open. The roadmap no longer stores or reads "pending" and "active".**
+3. **A new chat session in a new repo or an existing repo shows the open ideas and marks those that have not moved for 3 days. `forge next` asks you to start, hold or drop each stale item. Forge starts, holds and drops nothing by itself.**
+4. **Once a day, when the background runner makes a pass, Forge sends one notice for all approved or started items that have not moved for 3 days. The check blocks no work.**
+5. **A release tag push prints every open idea and its state, and is refused for no new reason.**
+
+## Cleanup you decide at approval
+
+Forge changes none of these by itself. After you approve, the new list shows each one with its age, and you answer start, hold or drop for each group. These are the findings of the 28 Nov 2026 audit; Forge recomputes them when the list is built.
+
+| Group | What the audit found | Your choice |
+|---|---|---|
+| Six approved stories with nothing started on the rest | Parts shipped, the remaining parts never started: CITIME-1 (parallel API tests and time-based test groups), FASTCI-1 (the Oxlint part), FULLCAP-1 (two parts), MERGEQ-1 (skip the extra CI run for unrelated files), REMOTE-1 (Codex build rounds on the remote machine), TESTQUAL-1 (the check for always-true test assertions). The audit found no owner decision that ended them. | For each: start the rest, hold it, or drop the rest |
+| Eight stories you held on 27 Nov 2026 | ASSIST-1, DASH-1, FASTPATH-1, JOBS-1, MODELS-1, VAPT-1, PANE-1 and RENDER-1. The audit also counts GHAPP-1 (waits for the weekly quota problems to return) and AFFECTED-1 (its chained-test part was reverted) as held. PANE-1 and RENDER-1 already shipped their written parts. | Keep all held. For PANE-1 and RENDER-1, say what future work is held, or mark them done |
+| The fix that restores the eight lines | The fix `the-idea-list-is-missing-the-eight-stori` adds eight lines to `plans/ideas.md`. The runner refuses it because it changes only records. The new list already shows held stories from their own records, so the lines would be copies. | Drop the fix (recommended), or merge it by hand |
+| One story stuck on a cold read | SEARCH-1: six blocking notes on 25 Oct 2026 and no answer since. | Start, hold or drop |
+| Stories whose roadmap state is wrong | RUNNER-1 shipped through a follow-up fix with no story-done line; SANDBOX-1, -2 and -3 were replaced by the provider stories; ASKFAMILY-1 is merged and waits for a release. | Confirm each one's true state |
+| Old fixes with no movement | Six stuck on merge conflicts or an old Forge version (one of them on the README). Six lost with only a start record: the failed-test rerun fix, the `forge ask` effort option, three BOARD-2 follow-ups and one TOOLS-1 follow-up. Two from September whose goals the audit could not confirm. Eight more waited on a question or a review in the last three days. | Per group: start, hold or drop |
+| Roadmap entries with no plan | COST-1, COST-2, NOTES-1 and PROVIDER-4 have a roadmap entry and no plan. | Keep as "not started" (recommended) |
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
+Risks: none one-way. The change reverts with its pull request, and no record is converted.
 
-Risks: none
+Accepted limits:
+- The runner ends when it has nothing to do, and Forge adds no always-on scheduler. The daily check therefore runs on any runner pass, and the session block and `forge next` always show the stale list. A repo nobody touches gets no notice until the next session or the next runner start.
+- "Not moved" counts commits on the item's branches, not merges of the default branch into them. An item that waits for your answer also shows as stale. That is the point of the notice.
+- A "later" line sits in the main checkout's file until the next fix or story carries it into a pull request. Another clone sees it only after that merges. The list on the machine where you said "later" is complete.
 
 ## For the builders
 
@@ -32,38 +57,40 @@ tightening it needs no new approval. -->
 
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+Line numbers are on this branch at `373821039` and approximate; search for the named symbol. Every module you touch stays under 1,200 lines: `src/forge/nextstep.py` is exactly 1,200 lines now, so edit lines there and add none (the imports line already lists modules; add `ideas` to it).
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. **Capture and the open list.** New `src/forge/ideas.py` holds the whole read side; it imports `intake`, `story`, `task` and `repo` and runs only git, never `gh`.
+   - Discovery: in `intake.act` the `if lane == "discovery":` branch prints two lines and returns. Before it returns, append one line to the main checkout's `plans/ideas.md` with the writer the `later` branch uses (make it one small function both branches call): `- <YYYY-MM-DD>: Waiting for an answer: <idea> (question: <Question>)`. The three printed lines stay exactly as now. When the owner's answer starts a fix or a plan, remove the waiting line whose idea text is contained in the new idea (the printed `Next:` line tells the coordinator to put the idea inside the answer). Do this at the top of the fix and plan branches, before `before = story.worktrees(top)`, so the carry code that copies waiting lines into the new branch does not carry it. Delete the file when it ends up empty and the default branch has none.
+   - Rows: `ideas.rows(top)` returns `{key, title, state, moved}` from four sources. (a) Lines of `plans/ideas.md`, read from the main checkout (`machine.main_checkout(top)`) and from the default branch (`story.show(top, story.landed_ref(top), "plans/ideas.md")`), joined by line text; a line that starts with a story key folds into that story's row, so the eight restored lines would not show twice. (b) Stories from `nextstep._stories(top)`: held means status `dropped` with `drop.later` (the test `intake.held_block` uses); a plain drop is hidden. (c) Open fixes: `fix/*` branches, local and `origin/`, whose state is not merged (`task._merged`) and not dropped, read as `intake._restore_parts` does. (d) Roadmap rows from `repo.roadmap(top)` that are not `superseded` and have no story record: state "on the roadmap, not started", counted but not listed one by one.
+   - States in plain words: waiting for your answer, saved for later, held, planned, approved, in progress, merged and waiting for a release. Shipped and dropped rows are not open.
+   - Test: new `tests/test_idea_list.py`, `STORY = "FORGE-IDEATRACK-1"`, `test_1_...` on a repo from `forge init`, using the fixtures of `tests/test_start_sorts_ideas.py` (`intake`, `_offer`, `_back`, `_started`). Say "later", give a discovery reply, then answer it with `forge start`. Hold a story with `forge story drop <KEY> --later` and drop another with `--because`. Assert from `forge next` and `forge hook context`: the later line, the waiting line (gone after the answer), the held story, no dropped story, and that nothing left the list on its own. Update `tests/test_start_sorts_ideas.py::test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list`: it asserts that discovery leaves `git status` unchanged and the carried `pending` text equals the later line; both now include the waiting line, and the answered case removes it.
+2. **States from git.** In `ideas.py`, read every finished story with one `git log --first-parent --grep=Forge-story-done --format=%H%x00%cI%x00%B%x00 origin/<default>`; the `Forge-story-done:` JSON line of `story.completed` names the key. Read merged fixes and parts the way `releases.collect` does (`git log --first-parent --diff-filter=A --name-only` over `.factory/stories` and `.factory/fixes`, lines ~45-60 of `src/forge/releases.py`). The newest tag matching `releases.VERSION` splits merged items: after it, "merged and waiting for a release"; at or before it, shipped (`git merge-base --is-ancestor <merge> <tag>`). A story is merged only when every part of its plan is; otherwise it is "in progress" with its merged parts counted. Do not call the board: it reads all history and the session block must stay fast.
+   - Roadmap: `story.add_to_roadmap` (about line 1096) stops writing `"status": "pending"`. `records.roadmap_retire` (about line 729) accepts a missing status as pending: `item.get("status") in (None, "pending")`. `board.py` reads only `status == "done"` and `superseded`; leave it. Do not rewrite existing roadmap files.
+   - Test: `tests/test_idea_list.py::test_2_...`. Build, with real commits: a story merged before a version tag, a story merged after it, a story with one of two parts merged, a fix merged after the tag, and a roadmap with one "pending" row. Assert shipped, merged and waiting, open, and merged and waiting, and that a new roadmap row (added by the real `forge` roadmap command used in `tests/test_spec_confirmation_text_and_roadmap.py`) has no `status` field. `tests/test_retire_a_replaced_roadmap_item.py` still passes.
+3. **Session block and `forge next`.**
+   - `nextstep.context_hook` (about line 198): add `ideas.session_lines(top)` to the list it already prints, before the closing "Run forge next" hint. At most 6 lines: one summary (`Ideas: 9 open (3 in progress, 2 held, 4 saved for later); 2 merged and waiting for a release.`), up to 3 stale names with their age in days, and `N more. Run forge next for the list.` Offline: no `gh`.
+   - `nextstep._report` (about line 393) calls `intake.held_block(top, history)`. Replace that call with `ideas.next_lines(top, history)`, which prints the held block unchanged (same two lines, so `tests/test_next_shows_held_stories.py` passes), the waiting and later lines, and the stale blocks. Remove `intake.held_block` if nothing else calls it.
+   - Stale: `STALE_DAYS = 3`. An item is a story approved with an unmerged part, a started task, or a started fix, not held and not merged. `moved` is the newest non-merge commit date over its refs (`git log -1 --no-merges --format=%cI <ref>` for `story/KEY`, `task/KEY-*` and `fix/<name>`, local and `origin/`); polling and runner retries make no commits, so they do not reset it. Print `<title> has not moved for N days.` then one line without the `Next:` prefix: `Ask the owner: start, hold or drop? Start: <command>. Hold: <command>. Drop: <command>.` Clients follow every `Next:` line, so three of them would run all three choices. Commands: start is `forge task start <KEY>/<TASK>` for an unstarted approved part or `forge land <item>` for a started item; hold is `forge story drop <KEY> --later`, or for a fix `forge fix drop <fix> --because "The owner wants it later"`; drop is `forge story drop <KEY> --because "<reason>"` or `forge fix drop <fix> --because "<reason>"`.
+   - Test: `tests/test_idea_list.py::test_3_...`. A repo with an approved story whose last commit is 4 days old (set `GIT_COMMITTER_DATE`) and another 1 day old, plus a held one. Run `forge hook context` with the stub `gh` counting calls: zero calls, the block is at most 6 lines, only the old story is marked stale, and it stays at most 3 names. `forge next` prints the ask line. `git status`, the refs and the state files are identical before and after both commands. A second case runs the same on a repo that went through `forge sync` from the shipped template. No upgrade test is added or extended: no record changes (rule in AGENTS.md).
+4. **Daily notice.** `runner._loop`, in the pass over remembered repos, right after the pin check and before the `if not plans and not started and not _has_approved_unstarted(...)` early `continue`: call `ideas.daily_notice(top)` inside `try/except Exception` and log a failure with `_log_append(top, f"[runner] idea notice failed: {exc}\n")`, as the neighbouring calls do. `ideas.daily_notice` (added to `ideas.py`; the plan check allows this because the task waits for LIST): read the date in `repo.forge_dir(top)/"idea-notice"`; return if it is today (`repo.now()[:10]`); write today's date first, then compute `ideas.stale(top)` (the same list as item 3); if it is not empty send one `stops._notify(f"{top.name}: Forge ideas", body)` with `<N> items have not moved for 3 days: A, B, C. Run forge next to start, hold or drop each.` (names capped at 3) and add the same text to `runner.log`. Use a separate file: `stops._read` rebuilds `runner.json` from two fields and would erase a third. The check adds no gate: no code path refuses, stops or delays an item. `_allowed_repo` already keeps tests inside their temp folder.
+   - Test: new `tests/test_idea_notices.py`, `test_4_...`, with the helpers of `tests/test_runner_moves_approved_work_to_merge.py` and a stub `osascript` and `notify-send` first on `PATH`, as `tests/test_runner_stops_one_item_and_tells_the_owner.py` does. Two stale items, one fresh. Start the runner: exactly one notice that names the two stale items, none for the fresh one. Wake it again the same day: no second notice. Rewind the stamp one day and wake: one notice. The stale approved item still lands (the check blocked nothing).
+5. **Release list.** `githooks.pre_push`, in the release-tag branch (about lines 193-209), after the notes check and before `continue`: print once per push `ideas.release_lines(top, tag)`: `Open ideas at <tag>:` then one line per open idea with its state, and `N merged ideas wait for the next release.` Wrap the call in `except (OSError, ValueError, repo.Refused): pass`, as `release_notes.upgrade_notice` does, because this list must never refuse a push. It runs for client repos too, because tags in a client repo are also release cuts.
+   - Test: `tests/test_idea_notices.py::test_5_...`, using the tag-push pattern of `tests/test_release_notes.py::test_1_...` in a client repo: one idea in progress, one held, one merged after the previous tag. Assert the printed list holds all three with their states, and that the same push is still refused for a tag that is not on the default branch's latest commit (the old reason, unchanged).
+   - Guide: `src/forge/templates/skill.md` gets one short paragraph next to the `plans/ideas.md` paragraph (about line 369): the session block and `forge next` list open ideas; a waiting-for-an-answer line stays until the owner answers; when a stale item shows, ask the owner with the three choices and never hold or drop by yourself. Run `forge sync` so `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md` match. `brief.md` is unchanged: workers never see the list. `tests/test_setup.py` keeps passing.
+   - Before each round ends run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| LIST | Keep one open list, computed from git | Saves discovery questions and "later" ideas, computes every state (merged, shipped, held, stale) from git, stops the roadmap's stored states, and prints the list at session start and in `forge next` | 1, 2, 3 | `src/forge/ideas.py` (new), `src/forge/intake.py`, `src/forge/nextstep.py`, `src/forge/story.py`, `src/forge/records.py` | `tests/test_idea_list.py` (new): 1 `test_1_...`, 2 `test_2_...`, 3 `test_3_...`; `tests/test_start_sorts_ideas.py::test_4_...` updated; `tests/test_next_shows_held_stories.py`, `tests/test_retire_a_replaced_roadmap_item.py` kept passing | | no | |
+| NOTICE | Tell the owner about stalled work and at each release | One runner notice a day for items stale for 3 days, the open list at each release tag, and the guide paragraph | 4, 5 | `src/forge/ideas.py`, `src/forge/runner.py`, `src/forge/githooks.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md` | `tests/test_idea_notices.py` (new): 4 `test_4_...`, 5 `test_5_...`; `tests/test_setup.py` kept passing | LIST | no | |
 
 New moving parts: none
 
 ## Notes
+
+- Why two parts: the list and its states are one read model that all three views (session start, `forge next`, release) share, so LIST builds and proves it first. The runner notice and the release print only call it, in different files, so NOTICE waits for LIST and owns those files and the guide.
+- Cost check (F x H >= 2 x C): F 3 (every session and every release reads it), H 2 (lost work and wrong status information), C 3 (about 200 lines in one new module, plus small changes in four files): 6 against 6, at the bar. Smaller choices taken on purpose: no new command, setting, table or scheduler; the stale limit is fixed at 3 days; the daily stamp is one date in a file under `.git/forge`, which Forge already uses; no conversion of old roadmap files; roadmap-only entries are counted, not listed one by one.
+- One home per fact: delivery stays in git (merge and tag); intent stays in `.factory` and `plans/ideas.md`; the roadmap no longer keeps a state that git already holds.
+- Out of scope: the board (it keeps its own view); bug 52 on worktree cleanup; the stalled fixes themselves (they appear on the cleanup list and wait for your answer); a PR flow that commits "later" lines on their own (the next fix or story already carries them).
