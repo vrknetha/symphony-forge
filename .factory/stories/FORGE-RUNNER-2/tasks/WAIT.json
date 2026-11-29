@@ -50,16 +50,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8354172d0a79ff58119195a4ea099ec59ca3de4548520a531fc2331570dd292e",
-    "changed": "3cbf9168dca4511a4ca5985bde7a416a9a18651dcff585818a7fdabc928a088e",
-    "commit": "ec5ca665bc8a18ee50ca62524efea5603c02ed91",
+    "branch_diff": "62d7d322dbc18642e2850c939a11c3681e5195d6117f46ebab7eaf25ea437398",
+    "changed": "dfd15b6920721db2c55403492faa977b7d379f147e58d05b6d9782b509f9caa2",
+    "commit": "13c2dde0df8efce17c2319c5fbf8fb201a88af3c",
     "dismissals": [],
     "findings": [],
-    "id": "39290f94-5ab6-4e28-bfbe-a7848ee8b0aa",
+    "id": "ab01aa68-dbc5-4c4e-984c-e39d64d5ea66",
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-29T15:43:10.177335+00:00",
@@ -105,6 +105,10 @@
       "at": "2026-11-29T19:02:50.218261+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T19:06:07.486355+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
