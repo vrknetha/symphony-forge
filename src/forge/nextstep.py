@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (__version__, approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
+from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
@@ -235,10 +235,6 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             facts: dict[str, Any] | None = None,
             story_lines_by_key: dict[str, list[str]] | None = None) -> list[str]:
     """The lines `forge next` prints."""
-    agents = machine.view()["agents"]
-    running = sum(run.get("version") == __version__ and run.get("kind") == "work"
-        and not run.get("free") and not run.get("suspended_by") and bool(
-            run.get("admitted") or run.get("started_at")) for run in agents["entries"])
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
     parts: list[tuple[str, dict[str, Any]]] = []
@@ -389,8 +385,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     item_states.update((f"The fix {state['branch'].partition('/')[2]}", state)
                        for state, _ in fixes if state.get("branch"))
     report = (build + _due(top, history) + pinned + [line for alert in alerts.values() for line in alert]
-            + _hotspots(top, trees) + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
-            + lines + intake.held_block(top, history) + [f"Builds running: {running} of {agents['size']}"])
+            + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
+            + lines + intake.held_block(top, history))
     ready = [(index, report[index - 1].split(" is ready to merge", 1)[0].removeprefix("The fix "), line)
              for index, line in enumerate(report) if line.startswith(("Next: forge merge ", "Next: merge "))
              and index and " is ready to merge" in report[index - 1]]
@@ -402,7 +398,9 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         commands = {line for _, _, line in ready}
         report = [line for line in report if line not in commands]
         report.insert(ready[0][0], "Next: forge land " + " ".join(item for _, item, _ in ready))
-    return report
+    from forge import runner
+
+    return report + machine.capacity_lines() + runner.next_action(report) + _hotspots(top, trees)
 
 
 def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
@@ -459,15 +457,14 @@ def _hotspots(top: Path, trees: dict[str, Path], cap: int | None = None) -> list
     except spotted.Unreadable as problem:
         return [f"{spotted.PATH} on the default branch can't be read, so no hotspots are "
                 f"listed: {problem}."]
-    hotspots = spotted.hotspots(items)
-    if not hotspots:
+    if not items:
         return []
     files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
     whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
             for branch, path in trees.items()
             if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
     lines: list[list[str]] = []
-    for hotspot in hotspots:
+    for hotspot in spotted.hotspots(items, files):
         path, count = hotspot["path"], hotspot["count"]
         why, done = spotted.fix_text(path, hotspot["texts"])
         if path not in files or why in whys:
