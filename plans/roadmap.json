@@ -819,6 +819,12 @@
       "title": "Move story plans to approval without reminders",
       "status": "pending",
       "order": 133
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
     }
   ],
   "epics": [
