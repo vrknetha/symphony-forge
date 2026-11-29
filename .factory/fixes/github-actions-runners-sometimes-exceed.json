@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T08:48:25.148311+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T08:48:42.775041+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "GitHub Actions runners sometimes exceed the 0.3-second limit even after repeated measurements, and the test setup clears the GitHub Actions flag before the test runs."
+  "stuck": {
+    "close": null,
+    "head": "4d681e76af8ac6db3c73a5c8f4eeaa61e4cedd54",
+    "keys": {},
+    "round": null
+  },
+  "why": "GitHub Actions runners sometimes exceed the 0.3-second limit even after repeated measurements, and the test setup clears the GitHub Actions flag before the test runs.",
+  "worker": "codex"
 }
