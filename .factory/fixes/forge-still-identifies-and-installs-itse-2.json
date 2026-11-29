@@ -1,0 +1,29 @@
+{
+  "base": "86ed668df0b302b1bd7b90d4c76c08b873f8bc5c",
+  "branch": "fix/forge-still-identifies-and-installs-itse-2",
+  "done_when": "All current release references, including forge.toml and uv.lock, say v1.2.52, older minimum-version references are preserved, the release notes cover each merged change and document known-issue workarounds and the first-upgrade drain (set FORGE_NO_RUNNER=1, stop the runner, then wait for forge lanes to show no active work), and the release notes checker and release tests pass with no unrelated changes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T03:05:24.873743+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-11-29T03:05:23.788245+00:00",
+    "predicted_files": [
+      ".claude-plugin/marketplace.json",
+      "forge.toml",
+      "scripts/install-mac.sh",
+      "scripts/install-windows.ps1",
+      "src/forge/__init__.py",
+      "src/forge/mod/.claude-plugin/plugin.json"
+    ],
+    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
+    "wait_id": "7ebba072-486f-40bd-8fef-57e5ce6c04a2"
+  },
+  "why": "Forge still identifies and installs itself as v1.2.51, and agents need v1.2.52 release notes that explain the merged changes and the manual drain required before the first upgrade."
+}
