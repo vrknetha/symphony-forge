@@ -32,6 +32,17 @@
       "item": "FORGE-THINREVIEW-1/READS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tTwo pane speed cases exceeded 300 ms on GitHub after a second measurement and both passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 95,
+      "text": "Two pane speed cases exceeded 300 ms on GitHub after a second measurement and both passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
