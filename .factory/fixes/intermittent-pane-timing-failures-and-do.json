@@ -1,6 +1,13 @@
 {
   "base": "0f4ce7b9b6a8c6a7ee71986b363d0d05de3f440a",
   "branch": "fix/intermittent-pane-timing-failures-and-do",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a227b3-109c-78a1-acd4-a25cadde42ee",
+    "head": null,
+    "start": "f2dfdf046e205ca400d4a2e72ee70c83bce866b1"
+  },
   "done_when": "When GITHUB_ACTIONS=true, both tests report a skip reason that says they run on the laptop and in local full runs. Elsewhere, existing test requirements still apply and the pane test uses a single 0.3-second limit.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
