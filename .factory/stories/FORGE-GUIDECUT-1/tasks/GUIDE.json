@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-GUIDECUT-1-GUIDE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T15:42:19.168613+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T15:42:35.904279+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "bc9e078947756651532b44a10861ed8c635a9a3f",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
