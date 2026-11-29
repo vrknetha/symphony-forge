@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-THINREVIEW-1-FAMILY",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-29T15:43:01.122560+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-29T15:43:19.784931+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "be820076394d17c697629b0317e5a11d4821fcce",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
