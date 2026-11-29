@@ -32,6 +32,17 @@
       "item": "land-tries-to-install-a-release-that-has",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe adoption guidance test still expects a sentence removed from the worker brief on main.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The adoption guidance test still expects a sentence removed from the worker brief on main.",
+      "from": "worker",
+      "item": "land-tries-to-install-a-release-that-has",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
