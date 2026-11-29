@@ -1,4 +1,5 @@
 {
+  "allow_large": "Owner, 29 Nov 2026: one problem (choosing the Forge code that matches the checkout) touching land, close, hooks and their shared helper",
   "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
   "branch": "fix/land-tries-to-install-a-release-that-has",
   "chat": {
