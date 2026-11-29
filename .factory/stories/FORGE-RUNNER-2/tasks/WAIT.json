@@ -7,8 +7,90 @@
     "head": null,
     "start": "d17fcc184749ecb60cd2f3dbd01acfcd2c3de615"
   },
+  "known": [
+    {
+      "area": "_print_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 181,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Adjacent runner.log runs for one item make _print_stop report stale merge or Next lines",
+      "work": 1
+    },
+    {
+      "area": "test_6_wait_keeps_saved_stops_on_a_new_repo() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 96,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 6. A new repo gets all of this at setup and an existing repo on upgrade, keeping stops you set before.",
+      "work": 1
+    },
+    {
+      "area": "test_5_wait_returns_on_first_new_stop() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 60,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_5_wait_returns_on_first_new_stop tests internal runner files and hash instead of real stops",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6b90c705aef1219b91127b5dea3d2cf6c4e5d0ea0fb38776fb9c0bc1f2b14a08",
+    "changed": "56ecf741ec6c219638c17a671f915f7d982af2fa3dfa55554eb0dd3a280512cc",
+    "commit": "75a073c2efbe1e668ba334847a6ea256cd9bfd6a",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an item in a merge = \"human\" repo stops once (for example on a question that is auto-answered or answered by the owner) and later reaches ready for human merge with no other item logging in between, or a ready item stops with a refusal on a subsequent run\n\n`runner._collect_output` (`src/forge/runner.py:326`) appends each finished run to `runner.log` as `[<item>] <line>` with no run boundary. `_print_stop` (`src/forge/stops.py:173-180`) scans `runner.log` backwards until a line lacks that prefix, merging consecutive runs of the same item into one `lines` list. That produces wrong output in two normal-use sequences:\n1. If run 1 logged a `Next: ` line (e.g., `Next: forge work <item> --note \"<answer>\"`) and run 2 reaches human-merge ready (`src/forge/land.py:290-291`, which prints `<item> is ready; a human merges its pull request: <url>` with no `Next: ` line), `src/forge/stops.py:185` matches run 1's stale `Next: ` line before `if ready:` (`:187-188`) and prints the old `Next:` command instead of `Next: merge <url>`.\n2. If run 1 logged `<item> is ready; a human merges...` and run 2 later stops with a refusal (`Stopped: <item> needs you.`), `src/forge/stops.py:181-182` still matches run 1's `ready` line and passes `code=0` to `_notice_body`, which returns run 1's stale ready-to-merge line (`src/forge/stops.py:214-217`) instead of run 2's refusal. Similarly, a story plan whose earlier run logged `The plan for <KEY> needs you.` and whose next run fails without that marker returns the old answered question plus the later log (`src/forge/stops.py:197-201`).\n\nFix `_print_stop` so `ready` only matches when it is the trailing line of the latest run (`land.py:290-291`), uses `Next: merge <url>` directly for a ready stop without scanning earlier `Next: ` lines, and scopes refusal/plan extraction to the latest run.",
+        "file": "src/forge/stops.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 181,
+        "priority": "P1",
+        "title": "Adjacent runner.log runs for one item make _print_stop report stale merge or Next lines",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a saved stop recorded before the upgrade is ignored or dropped by forge next --wait\n\n`tests/test_runner_wait_for_stop.py:96-103` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) does not prove that a saved stop in `runner.json` is kept open by `forge next --wait`. It starts `saved-fix` at the current time (`:96`), writes `{\"stopped\": [\"saved-fix\"], \"told\": {}}` to `runner.json` (`:97`), checks `--wait` stays silent, and then fast-forwards `origin/main` to `fix/saved-fix` (`:100`) to see `No work is left.` (`:102`). Because `saved-fix` was just started (within `runner.CURRENT_DAYS = 7`), the unmerged current-item branch in `src/forge/stops.py:153-156` (`runner._local_started(top)` with `runner._current(cutoff, state)`) keeps `wait_for_stop` open until line 100 merges it even if `open_stops` is empty and `runner.json` is ignored completely. Removing line 97 or breaking `stops.py` so pre-existing stops are ignored still passes this test.\n\nAge `saved-fix` past 7 days with `FORGE_NOW` (so only the saved stop in `runner.json` keeps `--wait` open until merge) and verify the saved stop survives `forge sync`.",
+        "file": "tests/test_runner_wait_for_stop.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 96,
+        "priority": "P1",
+        "title": "Test: 6. A new repo gets all of this at setup and an existing repo on upgrade, keeping stops you set before.",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - runner stop recording and wait_for_stop disagree on runner.json, runner.log, or stop signatures, or a behaviour-preserving refactor changes internal formats\n\n`tests/test_runner_wait_for_stop.py:57-77` (`test_5_wait_returns_on_first_new_stop`) violates the boundary-testing rule in the test audit by fabricating internal files and private hashes instead of driving real Forge stops. It writes `.git/forge/runner.json` directly (`:23-29`, `:60`, `:70`), reimplements the private `stops._sig` SHA-256 payload formula (`:64`, mirroring `src/forge/stops.py:56-72`), and hand-writes `.git/forge/runner.log` (`:67-69`). Any behaviour-preserving refactor of `_sig`, `runner.json`, or `runner.log` breaks `test_5`, while real integration defects between `runner.py`/`stops.ended` and `wait_for_stop` (such as the adjacent `runner.log` bug in `_print_stop`) pass undetected.\n\nProduce stops through the owning boundary (`forge stop` for an owner stop and the background runner with stubbed external edges for a runner stop, alongside an offline check that `forge next --wait` makes no `gh` calls).",
+        "file": "tests/test_runner_wait_for_stop.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 60,
+        "priority": "P1",
+        "title": "Gate: test_5_wait_returns_on_first_new_stop tests internal runner files and hash instead of real stops",
+        "work": 2
+      }
+    ],
+    "id": "b5307201-d666-4868-be58-653ab76622d5",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-29T15:43:10.177335+00:00",
@@ -18,6 +100,10 @@
       "at": "2026-11-29T15:43:29.761406+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-29T15:59:04.447101+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
