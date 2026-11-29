@@ -1560,7 +1560,7 @@
     "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_counts_open_advice_and_distinct_changes_per_kind-details8]": 0.43285158400067303,
     "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_counts_open_advice_and_distinct_changes_per_kind-details9]": 0.4748609159987609,
     "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_missing_deleted_and_unreadable_lists-details3]": 0.943058333999943,
-    "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_success_checks_then_sorted_hotspots_then_idle_lines-details2]": 0.4761775850001868,
+    "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_success_checks_and_idle_lines_before_sorted_hotspots-details2]": 0.4761775850001868,
     "tests/test_hotspots.py::test_3_hotspots_offer_ready_fixes[_unrelated_branches_do_not_block_hotspots-details4]": 0.5093632500002059,
     "tests/test_hotspots.py::test_4_only_a_fix_closes_its_named_files_entries[_closed_fix_resolves_only_named_paths_and_leaves_its_own_notes]": 1.488558667999314,
     "tests/test_hotspots.py::test_4_only_a_fix_closes_its_named_files_entries[_task_naming_a_path_closes_nothing]": 1.6917073760005223,
