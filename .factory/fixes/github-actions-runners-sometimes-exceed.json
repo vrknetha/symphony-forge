@@ -1,6 +1,13 @@
 {
   "base": "bf435b35f65fb2c63857185337f2d104ef4e6413",
   "branch": "fix/github-actions-runners-sometimes-exceed",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2267e-0e46-7750-97c3-b916bdc18ae5",
+    "head": null,
+    "start": "a25c68b7e373678781d97841a4a6fd82b141c1f5"
+  },
   "done_when": "The pane speed test captures the GitHub Actions flag before test setup clears it and allows 0.6 seconds when the flag is true and 0.3 seconds everywhere else.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
