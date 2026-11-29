@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\t.test_durations\tNine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 2301,
+      "text": "Nine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tOwner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop\tFORGE-THINREVIEW-1/LIMITS",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -83,6 +94,17 @@
       "path": "tests/test_pane_speed.py",
       "line": 91,
       "text": "The pane read exceeded 0.3 seconds on CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane speed check exceeded its limit for two earlier-adopted repositories in CI and passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane speed check exceeded its limit for two earlier-adopted repositories in CI and passed locally.",
       "from": "worker",
       "item": "FORGE-THINREVIEW-1/LIMITS",
       "status": "open",
