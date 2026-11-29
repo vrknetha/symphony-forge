@@ -1,0 +1,16 @@
+{
+  "base": "0f4ce7b9b6a8c6a7ee71986b363d0d05de3f440a",
+  "branch": "fix/intermittent-pane-timing-failures-and-do",
+  "done_when": "When GITHUB_ACTIONS=true, both tests report a skip reason that says they run on the laptop and in local full runs. Elsewhere, existing test requirements still apply and the pane test uses a single 0.3-second limit.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-29T14:25:53.020683+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Intermittent pane timing failures and Docker Hub rate limits on anonymous Postgres pulls send parts back to their builders."
+}
