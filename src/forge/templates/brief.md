@@ -124,10 +124,9 @@ $delegation
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
-- A worker edits `forge.toml` only when its fix's Done-when names `forge.toml` (never on a story part).
-  Close refuses settings changes in forge.toml unless this item's Done-when names forge.toml.
-  It leaves the settings change intact. A fix gets the forge fix amend step; a task part needs
-  forge.toml in its covered Done-when details in the task checkout. A version-pin-only difference
+- Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
+  covered by the task (including its Done-when details) names `forge.toml`.
+  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
   unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
@@ -351,7 +350,7 @@ During adoption review, name cheap whole-repo checks that read shared files with
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
 TypeScript `fast_test` beside changed-test selection, through the normal settings fix with the
-owner's agreement. A worker edits `forge.toml` only when its fix's Done-when names `forge.toml`; otherwise give the coordinator the list. New repos get
+owner's agreement. If your brief asks you to report settings changes, give the coordinator the list. New repos get
 this review at setup; earlier-adopted repos get this guidance on upgrade and sync, which keep
 their settings until that fix changes them. Keep `test` as the full suite.
 

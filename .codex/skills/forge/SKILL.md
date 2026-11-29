@@ -464,8 +464,10 @@ For a task part, name `forge.toml` in the plan's covered Done-when details in th
 and commit the plan there. These details do not change the approved numbered result.
 Then run `forge close <item>` again. A version-pin-only difference still passes.
 Initial migration and adoption keep their new settings until their first pull request merges.
-New and earlier-adopted repos get this check on upgrade. Workers edit `forge.toml` only when a
-fix's Done-when names `forge.toml` (never on a story part).
+The worker brief permits edits to `forge.toml` when the fix's Done-when or the story part's
+covered Done-when, including its details, names the file. Workers in repos set up at init or
+adoption get this brief from the installed release. Workers in existing repos get it after
+upgrading Forge.
 New and existing repos can choose Antigravity for builds and fixes after installing this release.
 Use `[models.build.antigravity]`, `[models.fix.antigravity]` or `[models.lite.antigravity]`
 (in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Forge uses the account's default model when the entry is absent.
@@ -476,6 +478,9 @@ a Gemini API key or Vertex AI.
 
 A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go in the git-ignored
 `forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
+When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
+the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
+for this clone in `forge.local.toml`. Follow the reviewer Forge names.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
@@ -526,7 +531,7 @@ Forge's planning, approval, build, review, CI and merge process stays the same.
 Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 
 Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
-Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native. Plan reads stay native on their coordinator.
+Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
 Without a coordinating session, a one-tool repo waits for it.
 Reviews run externally through Autoreview on the named tool; with both, Codex when installed,
 otherwise Claude. Normal, light and sign-off reviews use `[models.review]` or its per-tool entries.
@@ -539,7 +544,7 @@ If that chat is unreachable in the same session, start fresh with the whole brie
 Run `forge handback` with its last message and id and the printed `--round` when it finishes.
 Send the nudge when asked; never edit the brief. Only the coordinator hands back or starts a round.
 
-**Native plan reads.** With one tool, that tool reads every plan. With both, the first read
+**Native plan reads.** With `reviews` unset, one tool reads every plan. With both, the first read
 chooses the other installed tool, and later rounds keep their reader while it is available.
 When that reader is your session's tool, `forge read <target>` prints a JSON instruction for
 the `reader` role in the plan's checkout. Continue its named subagent with `prompt`, or start
@@ -1272,8 +1277,7 @@ without the setting keeps the current full-run and whole-source review rules, in
 earlier-adopted repo whose sign-off record says `sample_data: true`.
 
 Ask the person before turning on `sample_data = true` in `forge.toml`, then start a settings fix
-whose `--done` names `forge.toml` so its worker makes the edit (a worker never edits `forge.toml`
-without `forge.toml` in its fix's Done-when). Existing clients get the new sign-off behaviour after the setting is
+whose `--done` names `forge.toml` so its worker makes the edit. Existing clients get the new sign-off behaviour after the setting is
 written, and get the brief rules after upgrading and syncing. They do not need to add prototype
 design files for sign-off. A sample-data repo may approve its rules page and start stories with an
 open `Personal data` answer. A repo that never declared sample data keeps today's refusal at rules
@@ -1691,8 +1695,10 @@ After an upgrade, forge upgrade and then forge next (once on each computer) list
 release and the open known Forge issues. Tell the owner the changes that affect them in plain
 words, follow each line's instruction, and read the "Known Forge issues" part at the end of
 this guide.
-`forge next` gives `Next: forge upgrade <release>` when PyPI has a newer release
-than the repo pins. If upgrade refuses outside the default branch, move to the main checkout.
+New repos start on the installed Forge release at init or adoption. For existing repos, this
+release's `forge next` lists any required pre-install steps before the upgrade command on the
+`Next:` line when PyPI has a newer release than the repo pins.
+If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.
 If the upgrade's fix name belongs to a dropped or restored fix with no other work, upgrade
@@ -1707,10 +1713,8 @@ An open upgrade or local work still refuses and stays in place. Ignored configur
 also stay in place; only recognized cache directories may be discarded.
 
 1. Ask which release to move to, recommending the newest.
-2. If Forge on PATH is v1.2.50, wait for active rounds and stop the background runner by hand
-   before this first upgrade. Only a person can stop a run.
-   With the release that includes this repair, new and existing repos can run an upgrade
-   while rounds are active. Forge names the rounds and waits for them to finish. The background
+2. Follow the upgrade's `Next:` line for any steps required before installation.
+   Forge names active rounds and waits for them to finish. The background
    runner holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait
    and let the runner resume. If the target release is already on PATH, upgrade skips the install.
    Upgrade ends standalone close, merge or merge train commands that only wait for CI.
