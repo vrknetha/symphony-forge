@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tFull brief omits the API-types move-over recipe when a fix or task writes 'API types' with a space or only in covered Done when\tFORGE-GUIDECUT-1/BRIEF",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 756,
+      "text": "Full brief omits the API-types move-over recipe when a fix or task writes 'API types' with a space or only in covered Done when",
+      "from": "blocking",
+      "item": "FORGE-GUIDECUT-1/BRIEF",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
