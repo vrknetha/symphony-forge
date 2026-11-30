@@ -1,6 +1,13 @@
 {
   "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
   "branch": "fix/use-the-owner-s-chosen-symphony-forge-lo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22c55-d2a0-75b0-b94b-07fa568aa28b",
+    "head": null,
+    "start": "6b3bb0ac204c28892733b6d2bbf533fa8004c50b"
+  },
   "done_when": "docs/assets/logo/ holds the four Ember to Steel SVGs unchanged from the owner's files, and both hero banners show the matching Ember to Steel mark in place of the Forge Bar",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
