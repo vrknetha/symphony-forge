@@ -344,34 +344,26 @@ def test_5_effort_none_is_never_sent(
 
 @pytest.mark.parametrize("history,sdk_installed", [("new", True), ("new", False), ("adopted", True)],
                          ids=["installed", "missing", "adopted-installed"])
-def test_7_claude_rounds_use_the_sdk_in_a_claude_session(
+def test_7_claude_rounds_outside_a_chat_require_the_sdk(
         repo, gh, tmp_path, monkeypatch, sdk_data, history, sdk_installed):
     _, _, log = _round_client(repo, gh, tmp_path, monkeypatch, "claude",
                               sdk_data=sdk_data, history=history)
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     if not sdk_installed:
         missing_data = tmp_path / "without-sdk"
         missing_data.mkdir()
         monkeypatch.setenv("XDG_DATA_HOME", str(missing_data))
-    host = Session(repo, tmp_path / "claude-host", "claude-session")
-    try:
-        worked = host.forge("work", "BOARD/HELP")
+    # Chat routing is covered in test_tools_native_work. Here the SDK owns the turn.
+    worked = repo.forge("work", "BOARD/HELP")
+    if sdk_installed:
         assert worked.returncode == 0, worked.stdout + worked.stderr
-        if sdk_installed:
-            [call] = calls(log)
-            assert call["options"]["model"] == "claude-sonnet-5-5"
-            assert "Run this round as a background worker subagent" not in worked.stdout
-            assert "Start it on claude-sonnet-5-5" not in worked.stdout
-        else:
-            assert calls(log) == []
-            assert "Run this round as a background worker subagent" in worked.stdout
-            number = re.search(r"forge handback BOARD/HELP --round (\d+)", worked.stdout)[1]
-            handed_back = host.forge("handback", "BOARD/HELP", "--round", number,
-                                     "--subagent", "worker-session", "--text", "Built it.")
-            assert handed_back.returncode == 0, handed_back.stdout + handed_back.stderr
-    finally:
-        host.close()
+        [call] = calls(log)
+        assert call["options"]["model"] == "claude-sonnet-5-5"
+    else:
+        assert worked.returncode == 1
+        assert "Claude Agent SDK" in worked.stderr and "forge doctor --fix" in worked.stderr
+        assert calls(log) == []
 
 
 @pytest.mark.parametrize("family", ["codex", "claude"])
