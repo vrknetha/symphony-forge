@@ -1,6 +1,13 @@
 {
   "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
   "branch": "fix/record-two-finished-stories-as-done-owne",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d7c-62c6-78b1-8078-995aca966a51",
+    "head": null,
+    "start": "7af344c555db4476d1f10024b16a4f9e69663a99"
+  },
   "done_when": "FORGE-PANE-1 and FORGE-RENDER-1 are recorded as done with their outcomes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
