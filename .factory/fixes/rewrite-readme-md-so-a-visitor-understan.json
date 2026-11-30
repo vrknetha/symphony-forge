@@ -1,0 +1,17 @@
+{
+  "base": "b5fa083ed694278a8108bfe89187ff9eec2fd5a2",
+  "branch": "fix/rewrite-readme-md-so-a-visitor-understan",
+  "done_when": "README.md follows Astra's first screen and outline in about 1,150 words with three light/dark SVG images from Neon's spec under docs/assets, the moved README sections are in docs/guide.md, and every claim matches Forge today",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T08:11:52.525942+00:00",
+      "step": "start"
+    }
+  ],
+  "tool": "antigravity",
+  "why": "Rewrite README.md so a visitor understands Symphony Forge in seconds as a software factory for their repository, and make Symphony Forge a recognisable brand (owner, 30 Nov 2026). Follow Astra's positioning and outline in /Users/ravikiranvemula/Workdir/forge-handoff-files/ask-astra-readme.log (tagline \"A software factory for your repository.\", its first screen word for word including the line that Symphony Forge is an independent implementation of OpenAI's Symphony specification and OpenAI does not publish or endorse it, the worked CSV-export example, its section order, about 1,150 words). Follow Neon's visual spec in /Users/ravikiranvemula/Workdir/forge-handoff-files/ask-neon-readme.log for exactly three images, each a light and a dark SVG embedded with <picture> and prefers-color-scheme: docs/assets/hero-light.svg / hero-dark.svg (banner with the Forge Bar mark), docs/assets/factory-floor-light.svg / -dark.svg, docs/assets/family-pairing-light.svg / -dark.svg; good alt text; 3 shields.io badges (PyPI version, Python 3.11+, license). Easy to read: short sentences, plain words for a non-native reader, each technical term explained once, no hype, no emoji, no contrast slogans, at most one table. True: claim only what Forge does today (README.md, docs/guide.md, release notes v1.2.48-v1.2.54); say Codex-built work is reviewed by Codex by default. Move the scoring tables, round rules, command list and upgrade recovery from README.md into docs/guide.md (keep their text), and keep links to docs/guide.md, docs/start-a-prototype.md and the release notes. No client names."
+}
