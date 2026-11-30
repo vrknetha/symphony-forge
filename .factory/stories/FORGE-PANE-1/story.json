@@ -9,7 +9,16 @@
     "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
   },
   "doc": "plans/FORGE-PANE-1.md",
-  "status": "approved",
+  "finished": "2026-11-14T18:34:12+00:00",
+  "merged": {
+    "DATA": "2026-11-14T04:46:18+00:00",
+    "NEXTJSON": "2026-11-14T18:34:12+00:00",
+    "OLD-1": "2026-11-14T14:12:34+00:00",
+    "OLD-2": "2026-11-14T14:48:30+00:00",
+    "PANE": "2026-11-14T12:44:59+00:00"
+  },
+  "outcome": "/forge opens a small live pane of what is running on this laptop",
+  "status": "done",
   "steps": [
     {
       "at": "2026-11-13T05:38:17.364708+00:00",
@@ -38,6 +47,10 @@
     {
       "at": "2026-11-13T15:04:29.219699+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-11-30T16:32:10.716689+00:00",
+      "step": "done"
     }
   ],
   "title": "/forge opens a small live pane of what is running on this laptop",
