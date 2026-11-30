@@ -1002,7 +1002,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                    "effort": models[models.index("--effort") + 1] if "--effort" in models else None,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
         with repo.record_run(top, target, "read", family="claude", round=round_number,
-                             model=models[models.index("--model") + 1] if models else None,
+                             model=models[models.index("--model") + 1] if "--model" in models else None,
                              effort=models[models.index("--effort") + 1] if "--effort" in models else None) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(

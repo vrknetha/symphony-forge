@@ -96,6 +96,8 @@ Close the chat whenever you want. When you return, run `forge next` (or ask your
 
 Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress.
 
+Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
+
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
 ## Inspect a real change
