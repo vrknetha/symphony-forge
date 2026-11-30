@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 
 # <docs-only-rule>
 
+PYTEST_PICKER = r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}"
+
 
 def run(*args: str) -> str:
     # Resolve PATH first, including the .cmd shims used on Windows.
@@ -121,9 +123,7 @@ def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
 
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         # Direct fast commands and mixed runners do more work than related() counts.
-        if cfg.get("fast_test") and not re.fullmatch(
-                r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}",
-                cfg["fast_test"].strip()):
+        if cfg.get("fast_test") and not re.fullmatch(PYTEST_PICKER, cfg["fast_test"].strip()):
             return False
         parts = test_parts(Path.cwd(), cfg["test"])
         if len(parts) != 1 or parts[0][0] != "python" or not repo.pytest_split(Path.cwd(), cfg["test"]):
@@ -260,6 +260,7 @@ if sys.argv[1:2] == ["status"]:
 
 docs_only = False
 docs_tests = False
+plan_tests = False
 tests_only, platform_files = False, []
 one_group = False
 records_only = "--records-only" in sys.argv[1:]
@@ -276,20 +277,35 @@ try:
                                                 json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
         one_group = small_change(os.environ["BASE_SHA"],
                                  json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), tests_only)
-        docs_only = only_docs(Path.cwd(), os.environ["BASE_SHA"],
-                              json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
-        if docs_only and required_tests(Path.cwd()):
+        documentation = only_docs(Path.cwd(), os.environ["BASE_SHA"],
+                                   json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
+        plan_tests = documentation and names_plan_test(effective_proof(
+            os.environ["BASE_SHA"], os.environ["HEAD_SHA"]))
+        docs_only = documentation and not plan_tests
+        if plan_tests:
+            one_group = True
+        elif docs_only and required_tests(Path.cwd()):
             docs_tests = True
             docs_only, tests_only = False, True
             one_group = True
+        cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         if merged:
-            cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
             place = cfg.get("test_place", "ci" if any(
                 check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
             if place == "local":
                 tests_only, platform_files = False, []
-                one_group = False
-    parent_conclusion = "" if docs_only else reuse()
+                one_group = plan_tests
+        if cfg.get("test_select") == "small":
+            fast = cfg.get("fast_test", "").strip()
+            if not fast or re.fullmatch(PYTEST_PICKER, fast):
+                try:
+                    from forge.quicktest import test_parts
+
+                    one_group |= any(kind == "python" for kind, _, _ in test_parts(Path.cwd(), cfg["test"]))
+                except ImportError:
+                    pass  # The fallback classifier runs without Forge installed.
+    # An earlier docs-only run could have skipped the named test.
+    parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
         allowed_event = os.environ.get("GITHUB_EVENT_NAME") in {"push", "pull_request"}
         passed = allowed_event and parent_conclusion == "success"

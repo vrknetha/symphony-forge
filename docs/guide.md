@@ -10,14 +10,16 @@ inside Forge and goes into every worker's brief. How Forge behaves is set by its
 
 You need git, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv`, and the agent your
 repo uses: Claude Code, Codex, or both (new repos: Claude builds, and code reviews use Codex). Either agent can coordinate the work;
-with one tool selected, that tool reads plans. With both selected, the first read uses the other
+an explicit `reviews` choice takes priority for plan reviews. Set it in `forge.toml` or override
+it for this clone in `forge.local.toml`. When `reviews` is unset and one tool is selected, that
+tool reads plans. With both selected, the first read uses the other
 installed tool, or the coordinator's tool if the other is unavailable. Later reads keep that
 reader while available. A native read uses a separate `reader` subagent.
 `forge.toml` chooses which one builds tasks and fixes.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install git+https://github.com/knacklabs/symphony-forge@v1.2.48
+uv tool install symphony-forge==1.2.53
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -332,7 +334,13 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    refuses two tasks whose Scope paths share a prefix up to the first wildcard unless one waits
    for the other through After, directly or through another task. It names both tasks and says to
    put shared files, names and stubs in the first task, then make tasks that need them wait through
-   After and own only their files. Paths with a segment named `tests`, `test`, `__tests__` or `spec`
+   After and own only their files. Parts can share the exact paths of the coordinator guide
+   template, the Claude and Codex copies, and the generated `docs/commands.md` without a Scope
+   overlap or a `Shared file:` note. Keep any required After links.
+   New client repos use this rule when you initialize them or adopt an existing app. Existing client
+   repos use it after upgrading to this release. The upgrade runs `forge sync` to refresh their
+   coordinator guides. Forge generates `docs/commands.md` only in its own repo.
+   Paths with a segment named `tests`, `test`, `__tests__` or `spec`
    do not cause Scope overlaps. Parts can share these test paths without an After link. Explicit
    After links still apply. An in-flight story gets the same check at its next plan check;
    follow the refusal's step to amend the plan.
@@ -341,13 +349,15 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    file on purpose, give its change to one first part that the other parts wait for. Three or more
    parts that list the same file make the plan read print a `Shared file:` note. The `Shared file:` note
    is advice: it does not stop the read or the approval, and it looks only at the plan being read.
-3. `forge read <KEY>` runs an independent cold read. Answer every finding (cut, defer or keep),
-   amend the doc, then run `forge read <KEY>` again; the same reader reads the whole doc again,
-   and this repeats until a round finds nothing.
+3. `forge read <KEY>` runs an independent cold read. Answer blocking notes (cut, defer or keep),
+   amend the doc, then run `forge read <KEY>` again. The same reader reads the whole doc again.
+   At the round limit, Forge turns open story notes into checks the builders must prove and
+   sends the plan for approval.
 4. The human approves once, and sees only the top of the story doc: from its title down to
    `## For the builders`, or the whole doc when it has no such heading. In Claude Code, exit
-   Plan Mode with that part as the plan; in Codex, show it, then ask the approval question
-   `forge next` gives. The approval binds "What changes for you" and "Done when", so tightening
+   Plan Mode with that part as the plan. In Codex, show it and ask the owner to type the
+   `approve <KEY> <code>` line from `forge next`. In Codex Plan Mode, you can use the question
+   from `forge next`. The approval binds "What changes for you" and "Done when", so tightening
    the details, tasks or notes below needs no new approval. Do this from one main chat for
    stories in every Forge repo this machine has used, including its worktrees. Forge remembers
    those repos automatically. `forge hook approval` records the approval in the story's repo.
@@ -385,10 +395,10 @@ with one tool `workers` is ignored, including for design work. Upgrade Forge bef
 `tools` to an older repo. The planning, approval, build, review, CI and merge process is the same
 with any choice. Claude worker rounds use the Agent SDK whenever installed, including in
 a Claude coordinator. Without it, that coordinator uses its background subagent. Codex rounds
-in a Codex coordinator stay native; other Codex rounds use the app server. Plan reads on
-the coordinator's tool stay native. Code reviews use the selected tool and its `[models.review]`
-model and effort through Autoreview. With both selected, reviews use Codex when installed,
-otherwise Claude. Unset entries use Autoreview's defaults.
+in a Codex coordinator stay native; other Codex rounds use the app server. With both tools,
+the first cold read uses the other family from the session that runs it. Forge keeps that
+reader for repairs while it is installed. If the other tool is missing, run `forge doctor --fix`.
+An explicit `reviews` choice must differ from the plan author's family.
 
 For a native plan read, `forge read <target>` hands out the `reader` role, the plan's checkout
 and its prompt. Run that background subagent in your session, then record its final message
@@ -443,11 +453,12 @@ For plan reads, use this line:
 Move a single build, fix or lite entry to its family's table first. Run `forge sync` after
 changing settings to refresh subagent roles.
 
-Every normal, light and prototype sign-off review runs through the external Autoreview
-program on the repo's tool: Claude with `tools = "claude"`, Codex with `tools = "codex"`.
-With `tools = "both"`, reviews use Codex when installed and Claude otherwise.
-Forge passes the selected tool's `[models.review]` model and optional effort to Autoreview.
-An unset entry or effort uses Autoreview's default. Existing review entries stay unchanged.
+Normal, light and prototype sign-off reviews run through Autoreview. A one-tool repo uses its
+own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
+keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
+review. Prototype sign-off still uses Codex when installed and Claude otherwise.
+New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
+settings. Unset model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
@@ -572,8 +583,7 @@ and retries it once after a failure. The command runs the configured test comman
 shell as a local close on Windows. Use `pwsh -File "<path>"` to run a PowerShell script. A second
 failure fails the check; Linux and Mac run it once, and the trusted `forge-pr-check` gate keeps
 its command. New clients get this at init; existing clients get it after upgrading Forge and
-running `forge sync`. Forge's own Windows full-suite job instead reruns each failed pytest test
-once and gives the known slow tests longer timeouts on Windows.
+running `forge sync`.
 Close runs the full related-test selection, even when it covers more than a third of the Python
 test files. Shared test inputs select every test. Bare
 `forge test` keeps worker runs bounded: when the pytest selection would cover more than a third
@@ -648,7 +658,7 @@ run. The board and `forge next` read the outcome from git. Existing done records
 To correct an outcome later, run `forge story done <KEY> "<outcome>"` on an existing work branch;
 the correction ships with that branch's pull request, and the command opens no separate one.
 
-## Hand over
+## Hand over to another machine or person
 
 1. **Push everything.** In each worktree, commit and push. Through an ordinary fix, copy
    new decisions and lessons from `.git/forge/handoff.md` into `docs/handover.md`, and merge it.
@@ -668,7 +678,10 @@ with the Forge release. Neither gets `docs/handover.md` until its first hand ove
 
 You never edit `forge.toml` by hand. Ask your coding agent to upgrade Forge, or to change any
 other setting such as the workers or the test command; it asks you first, with options, then
-makes the change in a fix like any other.
+makes the change in a fix like any other. The worker brief permits settings edits when the
+fix's Done-when or the story part's covered Done-when, including its details, names `forge.toml`.
+Workers in repos set up at init or adoption get this brief from the installed release. Workers
+in existing repos get it after upgrading Forge.
 
 Before an upgrade, wait until no Forge runs are in progress anywhere on the machine.
 Let workers, plan reads, tests and close finish first. An install during a close can mix two releases.
@@ -679,17 +692,53 @@ nothing uncommitted. The command starts a fix, changes only `version` in `forge.
 that release, has it rewrite Forge's generated files for Claude Code and Codex, and closes the
 fix. Close's last line says who merges, as described in Merging a ready item. When the command
 refuses, follow its `Next:` line; running it again picks up where it stopped.
-If the machine's lanes still have runs, the command names them and asks you to wait.
+If rounds are active, upgrade names them and waits for them to finish. The background runner
+holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait and let the
+runner resume. New repos start on the installed release at init or adoption. For existing repos,
+this release's `forge next` lists any required pre-install steps before the upgrade command on
+the `Next:` line.
 
-A repo pinned to a release older than the command upgrades once with
-`uvx --from git+https://github.com/knacklabs/symphony-forge@vX.Y.Z forge upgrade vX.Y.Z`.
+If your installed Forge is too old to run `forge upgrade`, use the install and upgrade
+commands in [Recovering upgrades from the retired GitHub repository](#recovering-upgrades-from-the-retired-github-repository).
+
+### Recovering upgrades from the retired GitHub repository
+
+If the default branch's `.github/workflows/forge.yml` still installs Forge from the retired
+GitHub repository, the review check fails before it can review an upgrade pull request.
+GitHub runs this check using the workflow it already trusts on the default branch.
+
+1. Choose a published Forge release newer than the repo's pin that includes the switch to PyPI.
+   Install it first, then run the upgrade. Use the same version in both commands.
+
+   ```bash
+   uv tool install --force symphony-forge==X.Y.Z
+   forge upgrade vX.Y.Z
+   ```
+
+   The upgrade opens a pull request even if the old pin has no PyPI package. The installed Forge
+   stays on PATH after the upgrade command exits.
+2. The repository owner reviews the exact pull request commit. Check that only the pin,
+   Forge-generated files and Forge records changed, that the new workflow installs from
+   PyPI, and that all other required checks pass. Confirm the Forge review check failed
+   because the retired install source is unavailable. If the pull request is a draft,
+   mark it ready after review.
+3. Pause other merges. In GitHub, open **Settings → Branches** and edit the protection rule
+   for the default branch. Record the source configured for `forge-pr-check`, then temporarily
+   remove only that check from the required list. If it is the sole required status check,
+   turn off the status check requirement for this merge. Keep the pull request requirement,
+   approvals, any other required checks and administrator protection in place. Merge only
+   the reviewed upgrade pull request. Immediately restore `forge-pr-check` with its original
+   source and settings, even if the merge fails.
+4. Check that the next pull request gets a green `forge-pr-check` from the upgraded default
+   branch. If another work branch still pins an unpublished release, merge the upgraded
+   default branch into it.
 
 ## Releasing Forge
 
 For Forge's maintainers:
 
-Cut one release a day at 05:00 UTC from the newest main commit whose Linux full run
-and Windows run passed. Freeze the contents at the cut. Only a fix without which the
+Cut one release a day at 05:00 UTC from the newest main commit whose Linux full run passed.
+Freeze the contents at the cut. Only a fix without which the
 release is unsafe or its checks cannot pass may join; later work waits for the next day.
 Publish within 30 minutes of the cut, without a separate owner yes.
 Skip the day when nothing merged since the last release or main is red.
@@ -699,22 +748,22 @@ Hold merges from the cut until you push the tag and check the installed version.
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
    release. Merge it last: the cut commit is this fix's merge commit. A fix that must join the
    release after it (a fix without which the release is unsafe) also updates that notes file.
-2. Before the cut, reuse passed nightly runs on the bump's merge commit (or the last joining fix's).
-   If a run is missing, start it with `gh workflow run forge.yml --ref main` (Linux) or
-   `gh workflow run forge-next.yml --ref main` (Windows). Both must pass before the cut.
+2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
+   If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.
+   The Linux full run must pass before the cut.
    At 05:00 UTC, select the bump's merge commit (or the last joining fix's), once its Linux full
-   run and Windows run passed. Record its full SHA (commit identifier) as the cut commit. It must contain the new version.
+   run passes. Record its full SHA (commit identifier) as the cut commit. It must contain the new version.
    If current main is ahead of that commit, skip the day: the release gate requires current main.
-   Reuse the passed nightly runs on that exact commit. Do not start them again.
+   Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
-   If an essential fix must join, repeat both runs and record its tested commit before the tag.
+   If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
 3. Before you create the tag, run `uv run --frozen --python 3.11 python
    .github/release-notes-check.py vX.Y.Z <full cut SHA>`. When it fails, do not tag: add the
    missing change to the notes in a fix, merge it, and use its merge commit as the cut.
    Tag the exact cut commit with `git tag vX.Y.Z <full cut SHA>`, then `git push origin vX.Y.Z`.
    Use the recorded full SHA, never `origin/main`. Check the tag's tree against the cut with
    `git diff --quiet vX.Y.Z <full cut SHA>`.
-   The tag push runs the Windows checks again or reuses passed proof for the same tree.
+   The tag push runs the plugin checks or reuses passed proof for the same tree.
    Confirm that run is green too.
 4. Install from the tag and check that `forge --version` prints `vX.Y.Z`. Then allow merges again.
    Publish the GitHub release from the cut commit's notes file, not the local one:
@@ -726,7 +775,7 @@ Hold merges from the cut until you push the tag and check the installed version.
      remote, so in the scratch folder make the app as `app` and a local bare repo as its remote:
      `git init -b main app`, `git init --bare -b main origin.git`, `git -C app remote add origin ../origin.git`.
      Run `forge init` in `app` from the tag:
-     `uvx --from git+https://github.com/knacklabs/symphony-forge@vX.Y.Z forge init --starter react --actions no`.
+     `uvx --from symphony-forge==X.Y.Z forge init --starter react --actions no`.
      Init sets up the app and pushes its first commit to that remote, then stops with "Forge cannot identify
      a GitHub repository from origin". That is expected for this folder; the app is ready.
    - Start a `general-purpose` subagent, not the `worker` role. Set its model to the one in

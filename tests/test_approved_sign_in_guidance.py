@@ -10,6 +10,7 @@ import pytest
 
 from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_score_notes import _client_repo
+from guide_text import guide_with_references
 
 STORY = "FIX-APPROVED-SIGN-IN"
 
@@ -31,7 +32,7 @@ def test_1_basic_screens_follow_approved_sign_in(env, tmp_path, previous):
     for host in (".codex", ".claude"):
         skills = where / host / "skills"
         baseline = " ".join((skills / "app-baseline/SKILL.md").read_text("utf-8").split())
-        guide = " ".join((skills / "forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(skills / "forge/SKILL.md").split())
         assert "default for email and password" in baseline
         for text in (baseline, guide):
             assert "approved sign-in answer, spec or decision" in text

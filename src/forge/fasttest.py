@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from forge import docskip, init, machine, quicktest, repo
@@ -282,17 +283,18 @@ def own_version_only(path: Path, base: str) -> bool:
 def skip_browser(top: Path, command: str) -> str:
     """On Windows a builder's own run leaves out separate browser-test steps and says so once."""
     # FORGE_OS lets a test pick the platform; ponytail: no user-facing setting.
-    if os.environ.get("FORGE_OS", os.name) != "nt":
+    if (os.environ.get("FORGE_OS", os.name) != "nt" or command == init.NODE_TEST
+            or any(match["operator"] != "&&" for match in quicktest._operators(command))):
         return command
     parts = quicktest.test_parts(top, command)
-    skipped = [part for _, part, _ in parts if quicktest.browser_step(top, part)]
+    skipped = [part for kind, part, _ in parts if kind == "browser"]
     if not skipped:
         return command
     if not os.environ.get("FORGE_BROWSER_SKIPPED"):
         os.environ["FORGE_BROWSER_SKIPPED"] = "1"
         print(f"On Windows this run skips the browser tests ({', '.join(skipped)}). The pull request check, "
               "the final check and the full test run still run them.", flush=True)
-    return " && ".join(part for _, part, _ in parts if part not in skipped) or "exit 0"
+    return " && ".join(part for kind, part, _ in parts if kind != "browser") or "exit 0"
 
 
 def close_tests(base: str) -> int:
@@ -322,7 +324,7 @@ def close_tests(base: str) -> int:
         if kind == "python":
             status = pytest_tests(base, part)
         else:
-            if kind in ("vitest", "jest"):
+            if kind == "jest" or (kind == "vitest" and os.environ.get("FORGE_NOTE_PROOF_RESULTS") != "1"):
                 words = shlex.split(part)
                 if words[:2] == ["npm", "exec"] and "--" not in words:
                     tokens = list(re.finditer(r'''(?:[^\s"']+|"[^"]*"|'[^']*')+''', part))
@@ -378,9 +380,9 @@ def test(args) -> int:
 
     top = Path.cwd().resolve()
     command = repo.grouped(top, tomllib.loads(Path("forge.toml").read_text("utf-8"))["test"])
-    # A picker launched by close or bare forge test keeps that command's one place.
+    # The picker can start before its parent records the spawned process.
     parent = os.environ.get("FORGE_TEST_LANE")
-    if parent and any(run["id"] == parent and run["kind"] == "test" and run.get("started_at")
+    if parent and any(run["id"] == parent and run["kind"] == "test" and machine._admitted(run)
                       and run.get("checkout_root") == top.as_posix() for run in machine.entries()):
         return pytest_tests(args.base, command)
     item = review.branch_item(repo.current_branch(top), top)
@@ -391,7 +393,7 @@ def test(args) -> int:
         machine.leave(entry)
 
 
-def related(base: str) -> tuple[list[str], list[str], bool, list[str]]:
+def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bool, list[str]]:
     """The selected test files, all test files, whether shared inputs changed (all selected), and
     the changed sources no test file names."""
     changed = git_files("diff", "--no-renames", "--name-only", base)
@@ -410,6 +412,9 @@ def related(base: str) -> tuple[list[str], list[str], bool, list[str]]:
                         if Path(name) in tests or Path(name).name == "conftest.py"
                         or any(part in {"tests", "test", "__tests__", "spec"}
                                for part in Path(name).parts)]
+    if small:
+        everything = [path.as_posix() for path in tests]
+        return [path for path in everything if path in changed], everything, False, []
     fixtures = [Path(name).parent for name in changed if Path(name).name == "conftest.py"]
     shared_names = [name for name in changed
               if name == "conftest.py"
@@ -730,6 +735,26 @@ def vitest_failures(lines):
 
 
 def test_process(top, item, command, env, entry, ran, log):
+    """Capture supported JS runner reports for plan-note proof."""
+    if env.get("FORGE_NOTE_PROOF_RESULTS") != "1":
+        return _run_test_process(top, item, command, env, entry, ran, log)
+    with tempfile.TemporaryDirectory(prefix="forge-note-junit-") as folder:
+        env["FORGE_NOTE_JUNIT_DIR"] = folder
+        try:
+            done = _run_test_process(top, item, command, env, entry, ran, log)
+            if env.get("FORGE_TEST_RESULTS"):
+                result_path = Path(env["FORGE_TEST_RESULTS"])
+                result_path.parent.mkdir(parents=True, exist_ok=True)
+                with result_path.open("a", encoding="utf-8") as results:
+                    results.write("# forge junit results\n")
+                    for report in sorted(Path(folder).glob("*.xml")):
+                        results.write(_junit_results(top, report))
+            return done
+        finally:
+            env.pop("FORGE_NOTE_JUNIT_DIR", None)
+
+
+def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
     from forge import codex
 
@@ -787,6 +812,58 @@ def test_process(top, item, command, env, entry, ran, log):
     return done
 
 
+def _junit_results(top: Path, report: Path) -> str:
+    if not report.is_file():
+        return ""
+    try:
+        root = ET.parse(report).getroot()
+    except (ET.ParseError, OSError):
+        return ""
+    lines = []
+    root_path = top.resolve().as_posix().rstrip("/") + "/"
+    for case in root.iter("testcase"):
+        classname, name = case.get("classname", ""), case.get("name", "")
+        classname = classname.replace("\\", "/").replace(root_path, "")
+        name = name.replace("\\", "/").replace(root_path, "")
+        combined = f"{classname} {name}"
+        path_match = re.search(r"[^\s›>]+\.[cm]?[jt]sx?", combined)
+        if not path_match:
+            continue
+        path = Path(path_match.group()).as_posix().lstrip("/")
+        while path.startswith("../"):
+            path = path[3:]
+        in_class = path_match.end() <= len(classname)
+        if in_class:
+            start, end = path_match.start(), path_match.end()
+            class_before, class_after = classname[:start], classname[end:]
+            name_after = name
+        else:
+            start = path_match.start() - len(classname) - 1
+            end = path_match.end() - len(classname) - 1
+            class_before, class_after = classname, ""
+            name_after = name[end:]
+
+        def split_selectors(value: str) -> list[str]:
+            return [part.strip() for part in re.split(r"\s*(?:›|>|::)\s*", value.strip(" ›>")) if part.strip()]
+
+        names = split_selectors(class_before)
+        names += split_selectors(class_after)
+        names += split_selectors(name_after)
+        selected = list(dict.fromkeys(names))
+        if not selected:
+            continue
+        if case.find("error") is not None:
+            status = "error"
+        elif case.find("failure") is not None:
+            status = "failed"
+        elif case.find("skipped") is not None:
+            status = "skipped"
+        else:
+            status = "passed"
+        lines.append(f"{status} {path}::{'::'.join(selected)}\n")
+    return "".join(lines)
+
+
 def run_logged(command: str, environment: dict, entry: dict | None) -> int:
     """Run a command. A run in the lane also writes its output to its log, which the pane's Open output reads."""
     if entry is None:
@@ -812,12 +889,13 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
 def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
     if os.environ.get("FORGE_WORKER_TESTS") == "1":
         command = skip_browser(Path.cwd(), command)
-    parts = quicktest.test_parts(Path.cwd(), command)
+    # The picker still drops npm checks in mixed commands and retains direct browser steps.
+    parts = quicktest.test_parts(Path.cwd(), command, classify_browser=False)
     mixed = any(kind in ("vitest", "jest") for kind, _, _ in parts)
     if mixed:
         command = " && ".join(part for kind, part, _ in parts
                               if kind not in ("vitest", "jest", "node-install", "node-check"))
-        parts = quicktest.test_parts(Path.cwd(), command)
+        parts = quicktest.test_parts(Path.cwd(), command, classify_browser=False)
     environment = dict(os.environ)
     worker = environment.pop("FORGE_WORKER_TESTS", None) == "1"
     allocation = entry
@@ -831,10 +909,12 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         environment["FORGE_TEST_LANE"] = entry["id"]
     excluded = []
     # Read as forge test --pytest reads test: close has already checked forge.toml.
-    always = always_tests(Path.cwd(), tomllib.loads(Path("forge.toml").read_text("utf-8")))
+    cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
+    small = cfg.get("test_select") == "small"
+    always = always_tests(Path.cwd(), cfg)
     required = always[:]
     named = []
-    picked, tests, shared_changed, missed = related(base)
+    picked, tests, shared_changed, missed = related(base, small=small)
     # Tests that run the program from outside never name its files, so say what local runs miss.
     from forge import review  # imported late: review's imports lead back here
     if not worker:
@@ -847,9 +927,14 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
                                        for name in names if proof.TEST_NAME.fullmatch(name)))
     print("".join(f"{review.GAP}{source}. The nightly full run covers it.\n" for source in missed),
           end="", flush=True)
-    if worker and len(picked) * 3 > len(tests):
-        print("Broad selection: only the item's tests run locally. Other tests are skipped. "
-              "The nightly full run covers the rest.", flush=True)
+    if small:
+        print("Small selection (test_select = small): changed tests, "
+              + ("the part's named tests" if worker else "Proof list tests")
+              + " and the basic tests run. The nightly full run covers the rest.", flush=True)
+    if worker and (small or len(picked) * 3 > len(tests)):
+        if not small:
+            print("Broad selection: only the item's tests run locally. Other tests are skipped. "
+                  "The nightly full run covers the rest.", flush=True)
         item = review.branch_item(repo.current_branch(Path.cwd()), Path.cwd())
         if item and "/" in item[0]:
             notes = review.task(Path.cwd(), item[0])[2].get("tests", "")
@@ -865,8 +950,9 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
                     name = file + name
                 file = name.split("::", 1)[0]
                 named.append(name)
-            picked = []
-        else:
+            if not small:
+                picked = []
+        elif not small:
             changed = git_files("diff", "--no-renames", "--name-only", base)
             changed += git_files("ls-files", "--others", "--exclude-standard")
             picked = [path for path in tests if path in changed]

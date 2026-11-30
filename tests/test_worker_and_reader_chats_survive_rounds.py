@@ -24,7 +24,7 @@ from test_readloop_rounds import reader_sessions  # noqa: F401 (shared host clea
 from test_records import SPEC
 from test_setup import _fresh_client
 from test_story import worktree
-from test_worker import calls, install_claude
+from test_worker import calls, install_claude, referenced_standards
 
 STORY = "reuse-worker-chats"
 
@@ -201,7 +201,7 @@ def test_1_worker_keeps_its_chat_across_rounds(repo, monkeypatch, sdk_data, tmp_
         assert _sent(log, "thread/resume")[-1]["threadId"] == first
         if change == "model-and-effort":
             config = _sent(log, "thread/resume")[-1]["config"]
-            assert (config["model"], config["model_reasoning_effort"]) == ("gpt-6-nova", "low")
+            assert (config["model"], _sent(log, "turn/start")[-1]["effort"]) == ("gpt-6-nova", "low")
     else:
         legacy_rounds = (len(calls(repo.bin / "claude-calls.jsonl"))
                          if adopted == "previous-release-round" else 0)
@@ -285,7 +285,8 @@ def test_2_plan_reader_keeps_its_chat_across_rounds(repo, monkeypatch, tmp_path,
     if change == "model-and-effort":
         if app == "codex":
             settings = _sent(reader.log, "thread/resume")[-1]["config"]
-            assert (settings["model"], settings["model_reasoning_effort"]) == ("gpt-6-nova", "low")
+            assert (settings["model"], _sent(reader.log, "turn/start")[-1]["effort"]) == (
+                "gpt-6-nova", "low")
         else:
             options = calls(reader.log)[-1]["options"]
             assert (options["model"], options["effort"]) == ("sonnet", "low")
@@ -761,7 +762,8 @@ def test_15_previous_release_split_worker_follows_its_last_successful_tool(
         assert "The earlier brief in this conversation still applies." not in prompt
         assert "# Worker brief" in prompt
         assert "1. The board shows every story." in prompt
-        assert (ROOT / "src/forge/standards.md").read_text("utf-8").strip() in prompt
+        assert referenced_standards(prompt).read_text("utf-8") == (
+            ROOT / "src/forge/standards.md").read_text("utf-8")
         continued = _work(repo, item)
         assert "Starting a new" not in continued.stdout
         assert _chat(claude, "claude", resumed=True) == replacement
@@ -891,20 +893,23 @@ def test_20_returning_reader_tool_starts_fresh_then_resumes_its_replacement(
     reader.dispose(FIRST, "cut")
     claude = (repo.bin / "claude").read_text("utf-8")
     other = "claude" if app == "codex" else "codex"
+    config = reader.shop / "forge.toml"
+    both_tools = config.read_text("utf-8")
     for unavailable, selected in ((app, other), (other, app)):
         with monkeypatch.context() as availability:
             if unavailable == "codex":
                 _no_codex(availability, tmp_path)
             else:
                 _no_claude(repo, availability, tmp_path)
+            # Choose the tool that remains available after the previous reader disappears.
+            config.write_text(f'tools = "{selected}"\n' + both_tools, encoding="utf-8")
             reader.app = selected
             reader.log = repo.bin / ("codex-app-server.jsonl" if selected == "codex" else
                                     "claude-calls.jsonl")
             reader.coordinate(selected)
             before = reader.calls()
             native = _native_round(reader)
-            name = "Codex" if unavailable == "codex" else "Claude Code"
-            assert native["reason"] == f"its reader, {name}, is no longer installed"
+            assert native["reason"] == f"forge.toml's tools is now {selected}"
             assert native["subagent"] is None
             assert "You are doing the one cold read" in native["fresh_prompt"]
             assert reader.doc.read_text("utf-8") in native["fresh_prompt"]

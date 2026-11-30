@@ -5,6 +5,8 @@ import hashlib
 import json
 import subprocess
 
+import pytest
+
 STORY = "roadmap-items-a-new-spec-replaces-can-on"
 
 IDLE = 'No story or fix is in progress.\nNext: forge start "<idea>"\n'
@@ -54,8 +56,12 @@ def _board(repo) -> dict[str, str]:
     return {row["id"]: row["title"] for row in json.loads(out.read_text(encoding="utf-8"))["items"]}
 
 
-def test_1_retiring_a_pending_item_marks_it_superseded_by_the_new_spec(repo):
-    _on_main(repo, [_item("OLD-1", "pending", 1), _item("KEEP-1", "pending", 2)])
+@pytest.mark.parametrize("statusless", [False, True])
+def test_1_retiring_a_pending_item_marks_it_superseded_by_the_new_spec(repo, statusless):
+    old = _item("OLD-1", "pending", 1)
+    if statusless:
+        old.pop("status")
+    _on_main(repo, [old, _item("KEEP-1", "pending", 2)])
     _fix(repo)
     assert _board(repo)["OLD-1"] == "The OLD-1 story"
 

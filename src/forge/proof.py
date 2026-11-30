@@ -12,12 +12,13 @@ from typing import Any
 
 from forge import repo
 
-LINE = re.compile(r"^\s*(?:-\s*)?(?P<key>\d+(?:\s*,\s*\d+)*|Done when)\s*:\s*(?P<rest>.*)$",
+LINE = re.compile(r"^\s*(?:-\s*)?(?P<key>\d+(?:\s*,\s*\d+)*|Done when|note\s+\d+)\s*:\s*(?P<rest>.*)$",
                   re.I)
 TEST_NAME = re.compile(r"`?(?P<name>(?:[\w.-]+/)*(?:test_[\w-]*|[\w-]+_test)\.py"
                        r"(?:::(?:[^\s,;`\[]+|\[[^\]]*\])+)?)`?")
 JS_NAME = re.compile(r"`(?P<name>(?:[\w.-]+/)*[\w.-]+\.[cm]?[jt]sx?"
                      r"(?:::[^`]+| > [^`]+)*)`|(?P<plain>(?:[\w.-]+/)*[\w.-]+\.[cm]?[jt]sx?)")
+JS_PATH = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.[cm]?[jt]sx?$")
 RESULT_WORDS = ("passed", "failed", "error", "skipped", "xfail", "xpass")
 CI_DOCS_ONLY = ("CI treats this change as docs only and skips tests; "
                 "only test names on the branch are checked.")
@@ -40,7 +41,13 @@ def _line(line: str) -> tuple[list[str], str, tuple[str, int, int] | None] | Non
     if not match:
         return None
     raw = match["key"].strip()
-    keys = [str(int(value.strip())) for value in raw.split(",")] if raw.lower() != "done when" else ["Done when"]
+    if raw.lower() == "done when":
+        keys = ["Done when"]
+    elif re.match(r"note\s", raw, re.I):
+        number = re.fullmatch(r"note\s+(\d+)", raw, re.I)
+        keys = [f"note {number[1]}"]
+    else:
+        keys = [str(int(value.strip())) for value in raw.split(",")]
     rest = match["rest"]
     found = _test(rest.lstrip())
     if found:
@@ -87,21 +94,51 @@ def _parsed(proof: str) -> dict[str, list[str]]:
     return found
 
 
+def _note_entries(proof: str) -> dict[str, list[tuple[str, str]]]:
+    found: dict[str, list[tuple[str, str]]] = {}
+    for line in proof.splitlines():
+        parsed = _line(line)
+        if not parsed:
+            continue
+        keys, rest, test = parsed
+        for key in keys:
+            if key.startswith("note "):
+                found.setdefault(key, []).append((rest.strip(), test[0] if test else ""))
+    return found
+
+
 def entries(top: Path, item: str, commit: str, base: str | None = None) -> dict[str, list[str]]:
     """Each covered Done-when key to its named tests, or ["check:"]."""
     proof, _ = _proof(top, item, commit, base)
     return _parsed(proof)
 
 
-def _covered(top: Path, item: str, commit: str) -> list[str]:
+def _covered(top: Path, item: str, commit: str, note_head: str | None = None) -> list[str]:
     if "/" not in item:
         return ["Done when"]
-    from forge import review, story
+    from forge import read_notes, review, story
 
     text, _, row = review.task(top, item, commit)
     parsed = story.parse(text)
     covers = {int(number) for number in re.findall(r"\d+", row.get("covers", ""))}
-    return [str(number) for number in parsed["done"] if number in covers]
+    done = [str(number) for number in parsed["done"] if number in covers]
+    owed = [f"note {note.number}" for note in read_notes.owed(top, item, note_head) if not note.owner]
+    return list(dict.fromkeys([*done, *owed]))
+
+
+def js_note_tests(top: Path, item: str, head: str | None = None) -> list[str]:
+    """The assigned plan-check tests that need a Vitest or Playwright result."""
+    if "/" not in item:
+        return []
+    from forge import read_notes
+
+    commit = head or "HEAD"
+    proof, _ = _proof(top, item, commit)
+    mapped = _parsed(proof)
+    keys = {f"note {note.number}" for note in read_notes.owed(top, item, head) if not note.owner}
+    return list(dict.fromkeys(name for key in keys for name in mapped.get(key, [])
+                              if name != "check:" and JS_PATH.fullmatch(
+                                  re.split(r"::| > ", name, maxsplit=1)[0])))
 
 
 def _tree(top: Path, commit: str) -> set[str]:
@@ -130,8 +167,12 @@ def _on_branch(top: Path, commit: str, name: str) -> bool:
 
 
 def _matches(name: str, node: str, files: set[str]) -> bool:
-    path, _, selector = name.partition("::")
-    node_path, _, node_selector = node.partition("::")
+    def split(value: str) -> tuple[str, list[str]]:
+        path, *selectors = re.split(r"::| > ", value)
+        return path, selectors
+
+    path, selector = split(name)
+    node_path, node_selector = split(node)
     if path != node_path:
         # pytest can report paths relative to a nested project root. Permit that only when
         # the shorter path cannot name another test file in this checkout.
@@ -142,9 +183,11 @@ def _matches(name: str, node: str, files: set[str]) -> bool:
             return False
     if not selector:
         return True
-    expected, actual = selector.split("::"), node_selector.split("::")
+    expected, actual = selector, node_selector
     if len(expected) > len(actual):
         return False
+    # JS reporters can include suite names when the proof names only the case.
+    actual = actual[-len(expected):] if not path.endswith(".py") else actual[:len(expected)]
     return all(wanted == (got if "[" in wanted else re.sub(r"\[.*", "", got))
                for wanted, got in zip(expected, actual))
 
@@ -187,22 +230,72 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
 
 
 def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
-          head: str = "HEAD") -> tuple[bool, list[str]]:
-    """Check each covered proof name, then named pytest outcomes from this run."""
-    state = _state(top, item, head)
-    if not state or repo.sample_data(top, ref=head):
+          head: str | None = None, include_notes: bool = True,
+          sharded: bool = False) -> tuple[bool, list[str]]:
+    """Check each covered proof name, then named test outcomes from this run."""
+    commit = head or "HEAD"
+    state = _state(top, item, commit)
+    if not state:
         return True, []
-    if _generated_only(top, base, head):
+    from forge import read_notes
+
+    notes = [note for note in read_notes.owed(top, item, head) if not note.owner] if include_notes else []
+    note_keys = {f"note {note.number}" for note in notes}
+    proof, _ = _proof(top, item, commit, base)
+    mapped = _parsed(proof)
+    note_entries = _note_entries(proof)
+    covered = _covered(top, item, commit, head)
+    if not include_notes:
+        covered = [key for key in covered if not key.startswith("note ")]
+
+    messages: list[str] = []
+    note_python_names: list[str] = []
+    note_js_names: list[str] = []
+    for note in notes:
+        key = f"note {note.number}"
+        entries = note_entries.get(key, [])
+        for rest, name in entries:
+            if name == "check:":
+                detail = rest[len("check:"):].strip()
+                if not detail:
+                    messages.append(f"Done-when proof: Plan read note {note.number} has an empty check result.")
+                elif detail.lower().startswith("not reachable in this part"):
+                    unreachable = re.fullmatch(r"not reachable in this part\s*-\s*(.+)", detail, re.I)
+                    if not unreachable:
+                        messages.append(f"Done-when proof: Plan read note {note.number} needs a reason after "
+                                        '"not reachable in this part -".')
+                    elif not note.later:
+                        messages.append(f"Done-when proof: Plan read note {note.number} may say it is not reachable "
+                                        "only when a later part is named.")
+            elif name:
+                if not _on_branch(top, commit, name):
+                    messages.append(f"Done-when proof: {name} is not on this branch.")
+                if name.lower().endswith(".py") or ".py::" in name:
+                    note_python_names.append(name)
+                else:
+                    note_js_names.append(name)
+            else:
+                messages.append(f"Done-when proof: Plan read note {note.number} has no test or check result.")
+        if not entries:
+            messages.append(f"Done-when proof: Plan read note {note.number} has no proof line in the Proof list.")
+
+    generated_only = _generated_only(top, base, commit)
+    sample_data = repo.sample_data(top, ref=commit)
+    if generated_only or sample_data:
+        covered = [key for key in covered if key.startswith("note ")]
+    if sample_data and not notes:
+        return True, []
+    if generated_only and not notes:
         return True, ["Done-when proof: Forge's own settings or generated files only; no Done-when test needed."]
 
-    proof, _ = _proof(top, item, head, base)
-    mapped = _parsed(proof)
-    covered = _covered(top, item, head)
-    messages: list[str] = []
     names: list[str] = []
     for key in covered:
         tests = mapped.get(key, [])
+        if key in note_keys:
+            tests = [name for name in tests if name != "check:"]
         if not ran and not tests:
+            if key.startswith("note "):
+                continue  # Note lines, including check results, were checked above.
             if key == "Done when":
                 messages.append("Done-when proof: The fix's Done-when line names no test in the Proof list.")
             else:
@@ -211,7 +304,9 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
         for name in tests:
             if name == "check:":
                 continue
-            if not ran and not _on_branch(top, head, name):
+            if key in note_keys:
+                continue
+            if not ran and not _on_branch(top, commit, name):
                 messages.append(f"Done-when proof: {name} is not on this branch.")
             if name.lower().endswith(".py") or ".py::" in name:
                 names.append(name)
@@ -219,19 +314,27 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
         missing = [key for key in covered if not mapped.get(key)]
         if missing:
             wanted = "Done when" if missing == ["Done when"] else ", ".join(missing)
-            messages.append(f'Done-when proof: Add a line "{wanted}: <test>" to the Proof list in your last commit message.')
+            messages.append(f'Done-when proof: Add a line "- {wanted}: `<test>`" to the Proof list '
+                            'in a commit message.')
     if ran:
-        files = _tree(top, head)
+        files = _tree(top, commit)
         outcomes = _results(results)
-        for name in names:
+        pytest_names = set([*names, *note_python_names])
+        js_names = set(note_js_names)
+        for name in pytest_names | js_names:
+            require = (name in pytest_names and int(os.environ.get("FORGE_GROUPS", "1")) == 1
+                       or name in js_names and not sharded)
             matches = _result_for(name, outcomes, files)
             failures = {outcome for outcome, _ in matches}
             if failures & {"failed", "error"}:
                 messages.append(f"Done-when proof: {name} failed in this test run.")
             elif failures & {"skipped", "xfail", "xpass"}:
                 messages.append(f"Done-when proof: {name} was skipped in this test run. Name the case that proves the line.")
-            elif not matches and int(os.environ.get("FORGE_GROUPS", "1")) == 1:
+            elif not matches and require:
                 messages.append(f"Done-when proof: {name} did not run in this test run.")
+    if messages:
+        messages.append("Done-when proof: Put each test name in backticks. "
+                        "Forge skips Proof lists on merge commits.")
     return not messages, messages
 
 

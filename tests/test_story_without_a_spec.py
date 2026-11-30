@@ -104,6 +104,10 @@ def test_1_story_without_a_spec_adds_its_roadmap_and_needs_only_its_read_loop_an
         {"key": "LATER", "title": "Later work", "order": 7, "status": "pending"}]}
     _land(repo, {"plans/roadmap.json": json.dumps(roadmap) if roadmap_exists else None})
     default = repo.git("rev-parse", "main")
+    # Clear the merged fixture fix so the branch snapshot detects only branches
+    # that story creation might add.
+    swept = repo.forge("board", "--json")
+    assert swept.returncode == 0, swept.stdout + swept.stderr
     branches = repo.git("branch", "--list", "fix/*")
     title = "Shoppers lose their baskets when they leave"
     story = new_story(repo, "BASKET", title)
@@ -219,7 +223,7 @@ def test_4_a_dependent_story_delivers_its_roadmap_entry_with_its_first_task(
     assert delivered["owner_note"] == roadmap["owner_note"]
     assert delivered["items"][:-1] == roadmap["items"]
     assert delivered["items"][-1] == {"key": "BASKET", "title": "Shoppers can save a basket",
-                                       "status": "pending", "order": 10}
+                                       "order": 10}
     assert repo.git("status", "--porcelain", cwd=basket) == ""
     _merge_fixture(repo, basket, "task/BASKET-SAVE")
     assert json.loads((repo.path / "plans/roadmap.json").read_text("utf-8")) == delivered

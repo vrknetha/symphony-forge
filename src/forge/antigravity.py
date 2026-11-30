@@ -1,6 +1,7 @@
 """Antigravity's newline-delimited Agent Client Protocol."""
 from __future__ import annotations
 
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -11,7 +12,8 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from typing import Any
+from threading import Timer
+from typing import Any, Callable
 
 from forge import __version__, codex, deny, machine, repo
 
@@ -19,6 +21,13 @@ MINIMUM = (1, 5, 12)
 PROGRAM = os.environ.get("AGY_BIN") or "agy"
 INSTALL = "install Antigravity CLI 1.5.12 or newer (https://antigravity.google/docs/getting-started), then run agy and sign in"
 OLD = "Antigravity {version} is installed, and Forge needs 1.5.12 or newer."
+SIGNED_OUT = "Antigravity is not signed in."
+REVIEW_TOOL_REFUSED = "Antigravity could not finish the review after this tool was refused"
+# Keep evidence preparation on the pinned review helper's Git settings.
+SAFE_GIT_CONFIG_ARGS = (
+    "core.fsmonitor=false", "core.pager=cat", "diff.external=", "diff.renames=false",
+    "pager.diff=cat", "pager.log=cat", "pager.show=cat", "diff.suppressBlankEmpty=false",
+)
 
 
 class NoSession(Exception):
@@ -36,6 +45,9 @@ def home(top: Path) -> Path:
     for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
         folder = (data / "forge" / "antigravity" / _key(main)).resolve()
         if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if os.name != "nt":
+                folder.chmod(0o700)  # Also protect copies made by earlier releases.
             return folder
     raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
 
@@ -90,14 +102,224 @@ def _version(text: str) -> tuple[int, ...]:
     return tuple(map(int, match.groups())) if match else ()
 
 
-def problem() -> str:
+def version() -> str:
     try:
         result = subprocess.run([PROGRAM, "--version"], capture_output=True,
                                 text=True, check=True, timeout=15)
     except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip()
+
+
+def problem(installed: str | None = None) -> str:
+    installed = version() if installed is None else installed
+    if not installed:
         return "Forge cannot run the Antigravity CLI (agy)."
-    version = result.stdout.strip()
-    return OLD.format(version=version) if _version(version) < MINIMUM else ""
+    return OLD.format(version=installed) if _version(installed) < MINIMUM else ""
+
+
+@contextmanager
+def clean_git(tmp: Path, *, checkout: Path | None = None):
+    """Keep personal Git configuration from running code while preparing evidence."""
+    config, hooks = tmp / "gitconfig", tmp / "hooks"
+    config.touch()
+    hooks.mkdir()
+    overrides = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(config)}
+    for field in ("name", "email"):
+        value = repo.run("git", "config", "--get", f"user.{field}", cwd=checkout).stdout.strip()
+        if value:
+            for role in ("AUTHOR", "COMMITTER"):
+                key = f"GIT_{role}_{field.upper()}"
+                overrides[key] = os.environ.get(key) or value
+    options = [*SAFE_GIT_CONFIG_ARGS, f"core.hooksPath={hooks}"]
+    if checkout is not None:
+        # Keep declarative ignore and attribute rules, and disable executable filters.
+        for key in ("core.excludesFile", "core.attributesFile"):
+            setting = repo.run("git", "config", "--null", "--path", "--get", key, cwd=checkout)
+            if setting.returncode == 0:
+                options.append(f"{key}=" + setting.stdout.removesuffix("\0"))
+        filters = repo.run("git", "config", "--null", "--name-only", "--get-regexp",
+                           r"^filter\..*\.(clean|smudge|process|required)$", cwd=checkout)
+        if filters.returncode not in (0, 1):
+            filters.check_returncode()
+        for key in filter(None, filters.stdout.split("\0")):
+            options.append(f"{key}=" + ("false" if key.endswith(".required") else ""))
+        options.append("commit.gpgSign=false")
+    count = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    for index, option in enumerate(options, count):
+        key, value = option.split("=", 1)
+        overrides.update({f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": value})
+    overrides["GIT_CONFIG_COUNT"] = str(count + len(options))
+    previous = {key: os.environ.get(key) for key in overrides}
+    os.environ.update(overrides)
+    try:
+        yield hooks
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def copy_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]) -> None:
+    source = source.resolve()
+    drop = {os.path.normcase(name) for name in drop}
+    listed = {os.path.normcase(name) for name in paths}
+
+    def allowed(path: Path) -> bool:
+        name = os.path.normcase(path.as_posix())
+        return (name in listed and name not in drop
+                and not {part.lower() for part in path.parts} &
+                {".git", ".agents", ".agent", "_agents", "_agent", ".gemini"}
+                and path.name.lower() not in {"agents.md", "gemini.md", "claude.md"})
+
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(mode=0o700, parents=True)
+    for name in paths:
+        path = Path(name)
+        if path.anchor or ".." in path.parts or not allowed(path):
+            continue
+        try:
+            resolved = (source / path).resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if not resolved.is_relative_to(source) or not allowed(resolved.relative_to(source)) or not resolved.is_file():
+            continue
+        target = dest / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(resolved, target, follow_symlinks=False)
+
+
+def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool) -> tuple[str, str]:
+    """Point reviewers to design files only after the review copy has been filtered."""
+    from forge import roles, story, sync
+
+    owned = ""
+    if named := re.search(r"^Design: (docs/design/[^/\s]+/) \(", changes, re.M):
+        owned = named[1]
+    elif not changes and repo.is_prototype(top, cfg, ("HEAD", story.landed_ref(top))):
+        owned = "docs/design/prototype/"
+    parts = ["## Design context",
+             "Read `PRODUCT.md` and `DESIGN.md` in the review copy if present."]
+    if owned:
+        parts.append(f"Approved design: read the screens and images in `{owned}` in the review copy.")
+    elif re.search(r"^Design: none \(", changes, re.M):
+        parts.append("Use `docs/design/prototype/` for context if present. Its components add no requirement.")
+    if user_facing:
+        parts.append("### Frontend\n\nUse impeccable for layout and copy and emil-design-eng for motion "
+                     "and interactions. " + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
+    audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
+    parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
+    return "\n\n".join(parts), owned
+
+
+def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
+                  sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
+                  spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
+    paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
+    copy_for_reading(checkout, copy, paths, sensitive(paths))
+    ran = {"model_kind": "review"}
+    try:
+        result = turn(top, item, prompt, cwd=copy, mode="read", model=model, effort=effort,
+                      again=f"forge close {item}", ran=ran, group=False, extract_json=extract_json)
+    except repo.Refused as error:
+        problem, _, next_step = str(error).partition("\n")
+        if next_step:
+            print(next_step, file=sys.stderr, flush=True)
+        raise SystemExit(problem) from None
+    finally:
+        if ran.get("model"):
+            print(f"model: {ran['model']}", flush=True)
+            if ran["effort"]:
+                print(f"thinking: {ran['effort']}", flush=True)
+        if chat := ran.get("chat"):
+            usage = {}
+            if (total := ran.get("input_tokens")) is not None:
+                cached = ran["cached_input_tokens"] or 0
+                usage = {"input_tokens": total - cached, "cache_read_input_tokens": cached,
+                         "output_tokens": ran["output_tokens"]}
+            spent.mkdir(exist_ok=True)
+            (spent / f"{copy.name}.jsonl").write_text(json.dumps({
+                "type": "result", "session_id": chat, "usage": usage,
+            }) + "\n", encoding="utf-8")
+    if tool := result.get("refused_tool"):
+        refusal = f'{REVIEW_TOOL_REFUSED} "{tool}"'
+        if result.get("report"):
+            return result["report"], refusal
+        raise SystemExit(f"{refusal}.")
+    return result["text"], ""
+
+
+def require_unfiltered(top: Path, paths: list[str]) -> None:
+    """Do not publish a file whose filter might change what Git is allowed to store."""
+    names = [name for name in paths if not (top / name).is_dir()]
+    folders = [name for name in paths if (top / name).is_dir()]
+    if folders:
+        listing = repo.run("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                           "--", *folders, cwd=top)
+        listing.check_returncode()
+        names.extend(name for name in listing.stdout.split("\0") if name)
+    if not names:
+        return
+    attrs = repo.run("git", "check-attr", "-z", "filter", "--", *names, cwd=top)
+    attrs.check_returncode()
+    fields = attrs.stdout.split("\0")
+    for name, value in zip(fields[::3], fields[2::3]):
+        if value not in ("unspecified", "unset", "set"):
+            repo.refuse(("Forge cannot safely record an Antigravity read with a Git filter on {path}.",
+                         "use a plan and read records that Git can store as written"), path=name)
+
+
+def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
+         kind: str = "grill", again: str | None = None) -> subprocess.CompletedProcess[str]:
+    """Run a read-only turn against a filtered copy of the checkout."""
+    from forge import review, story
+    helper = Path(__file__).with_name("review_process.py")
+    pinned = review.helper().resolve()
+    listed = repo.run("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=top)
+    listed.check_returncode()
+    paths = sorted(set(listed.stdout.split("\0")) - {""})
+    sensitive = subprocess.run([sys.executable, str(helper), "sensitive", str(pinned)],
+                               input=json.dumps(paths), encoding="utf-8",
+                               capture_output=True, check=True)
+    folder = home(top)
+    rules = story.agents_section(top, "Review rules")
+    suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
+    path = codex._item_file(top, target, ".json", "Grill")
+    saved = codex.record(top, target, "Grill") if kind == "grill" else {}
+    resume = (saved.get("antigravity") or {}).get("id")
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind == "explore" else nullcontext()) as scratch, \
+            repo.record_run(top, target, "read", family="antigravity", **models) as ran:
+        cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
+        copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
+        ran["model_kind"] = kind
+        kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
+                      again=again or f"forge read {target}", ran=ran)
+        try:
+            result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
+        except NoSession:
+            result = turn(top, target, fresh + suffix, **kwargs)
+        finally:
+            if kind == "grill" and ran.get("chat"):
+                codex._record(path, antigravity={"id": ran["chat"]})
+        ran["outcome"] = "completed"
+    said = result["text"].replace(str(cwd), str(top)).replace(cwd.as_posix(), top.as_posix())
+    return subprocess.CompletedProcess([PROGRAM], 0, said, "")
+
+
+def signed_in(top: Path, *, mode: str = "read",
+              again: str = "forge doctor") -> tuple[bool | None, str]:
+    try:
+        with TemporaryDirectory() as temp:
+            turn(top, "doctor", "", cwd=Path(temp), mode=mode, model="default", effort="",
+                 again=again, ran={}, probe=True)
+    except (OSError, NoSession, repo.Refused) as error:
+        if isinstance(error, repo.Refused) and error.entry and error.entry[0] == SIGNED_OUT:
+            return False, str(error).partition("\nNext: ")[2]
+        return None, str(error).partition("\n")[0].rstrip(".") or "Antigravity gave no reason"
+    return True, ""
 
 
 def ready(cfg: dict, kind: str, design: bool) -> dict:
@@ -134,14 +356,21 @@ def _permission(params: dict, cwd: Path, mode: str, questions: list[str]) -> dic
 
 
 def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
-         effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True) -> dict:
-    log = repo.work_log(top, item)
+         effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
+         probe: bool = False, extract_json: Callable[[str], dict] | None = None) -> dict:
+    log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
-    unfinished = ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}")
+    refused_tool, message_id = "", None
+    message_starts = [0]
+    tool_names: dict[str, str] = {}
+    shell_calls: set[str] = set()
+    shell_refusal = "Shell commands are unavailable in read-only mode."
+    unfinished = (("{detail}", "") if probe else
+                  ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
         cwd = cwd.resolve()
-        folder = profile(top, mode, cwd)
+        folder = profile(top, mode, top if probe else cwd)
         program = shutil.which(PROGRAM)
         if not program:
             raise FileNotFoundError(PROGRAM)
@@ -152,7 +381,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
             command, cwd=cwd, env=machine.worker_env(), stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=out, text=True, encoding="utf-8",
             **(codex.GROUP if group else {}),
-        ) as process, machine.agent_process(process, log):
+        ) as process, machine.agent_process(process, log), _probe_deadline(process, probe):
             assert process.stdin is not None and process.stdout is not None
             serial = 0
 
@@ -161,7 +390,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 process.stdin.flush()
 
             def call(method: str, params: dict) -> dict:
-                nonlocal serial
+                nonlocal serial, refused_tool, message_id
                 serial += 1
                 send({"id": serial, "method": method, "params": params})
                 for line in process.stdout:
@@ -171,22 +400,53 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                     if name and "id" in message:
                         answer: dict[str, Any]
                         if name == "session/request_permission":
-                            answer = {"result": {"outcome": _permission(data, cwd.resolve(), mode, questions)}}
+                            outcome = _permission(data, cwd, mode, questions)
+                            tool = data["toolCall"]
+                            tool_id = tool.get("toolCallId")
+                            if (kind == "review" or tool_id in shell_calls
+                                    or mode == "read" and tool.get("kind") == "execute") and (
+                                outcome["outcome"] == "cancelled" or any(
+                                option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
+                                for option in data["options"]
+                            )):
+                                refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
+                                                or tool.get("name") or tool.get("kind") or "unknown tool")
+                                message_starts.append(len(chunks))
+                            answer = {"result": {"outcome": outcome}}
                         else:
                             answer = {"error": {"code": -32601, "message": "Method not found"}}
                         send({"id": message["id"], **answer})
                     elif name == "session/update":
                         update = data.get("update", {})
-                        if update.get("sessionUpdate") == "agent_message_chunk":
+                        event = update.get("sessionUpdate")
+                        if event == "agent_message_chunk":
+                            if kind == "review" and (current_id := update.get("messageId")) != message_id:
+                                message_starts.append(len(chunks))
+                                message_id = current_id
                             chunks.append(update.get("content", {}).get("text", ""))
-                        if update.get("sessionUpdate") == "tool_call":
+                        if mode == "read" and event in ("tool_call", "tool_call_update"):
+                            tool_id = update.get("toolCallId")
+                            if tool_id and (update.get("kind") == "execute" or update.get("name") == "run_command"):
+                                shell_calls.add(tool_id)
+                            if event == "tool_call":
+                                message_starts.append(len(chunks))
+                                if tool_id and (title := update.get("title") or update.get("name")):
+                                    tool_names[tool_id] = title
+                            raw_output = update.get("rawOutput")
+                            if ((kind == "review" or tool_id in shell_calls)
+                                    and update.get("status") == "failed" and isinstance(raw_output, str)
+                                    and "permission check failed" in raw_output.lower()):
+                                refused_tool = (update.get("title") or tool_names.get(tool_id)
+                                                or update.get("name") or update.get("kind") or "unknown tool")
+                                message_starts.append(len(chunks))
+                        if event == "tool_call":
                             raw = update.get("rawInput") or {}
                             action = update.get("kind")
-                            if action in ("execute", "edit", "read"):
+                            if not probe and (run_id := ran.get("run_id")) and action in ("execute", "edit", "read"):
                                 step = repo.worker_step("Edit" if action == "edit" else action,
                                     {"command": raw.get("CommandLine"), "path": raw.get("Path") or
                                      next(iter(update.get("locations", [])), {}).get("path")})
-                                repo.record_progress(top, item, ran["run_id"], step=step)
+                                repo.record_progress(top, item, run_id, step=step)
                     elif message.get("id") == serial:
                         if "error" not in message:
                             return message.get("result") or {}
@@ -204,7 +464,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                             step = "run agy and sign in with Google, or with a Gemini API key or Vertex AI"
                             if os.environ.get("SSH_CONNECTION"):
                                 step += f" (over ssh, sign in for Forge's profile: agy acp --gemini-dir {repo.quote(folder)} --login)"
-                            repo.refuse(("Antigravity is not signed in.", f"{step}, then {{again}}"), again=again)
+                            repo.refuse((SIGNED_OUT, f"{step}, then {{again}}"), again=again)
                         repo.refuse(unfinished, detail=detail, log=log, again=again)
                 repo.refuse(unfinished, detail="no answer", log=log, again=again)
 
@@ -218,6 +478,14 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
             context = {"cwd": str(cwd), "mcpServers": []}
             session = (call("session/resume", {**context, "sessionId": resume}) if resume
                        else call("session/new", context))
+            if probe:
+                if not session.get("sessionId"):
+                    repo.refuse(unfinished, detail="Antigravity did not start a session")
+                process.stdin.close()
+                process.wait()
+                if process.returncode:
+                    repo.refuse(unfinished, detail="Antigravity did not finish the sign-in check")
+                return session
             chat = resume or session["sessionId"]
             ran["chat"] = chat
             options = {option["id"]: option for option in session.get("configOptions", [])}
@@ -238,27 +506,88 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 model=model, values=", ".join(offered("model")), kind=kind, again=again)
                 select("model", model)
             current = options["model"]["currentValue"]
-            if effort in offered("thought_level"):
+            if effort and effort in offered("thought_level"):
                 select("thought_level", effort)
-            else:
+            elif effort:
                 print(f"Antigravity's {current} has no thinking level {effort}; it runs at its own level.")
             level = options.get("thought_level", {}).get("currentValue")
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
-            result = call("session/prompt", {
-                "sessionId": chat, "prompt": [{"type": "text", "text": prompt}],
-            })
-            usage = result.get("usage") or {}
-            cached = (usage.get("cachedReadTokens") or 0) if usage else None
-            tokens = dict(input_tokens=(usage["inputTokens"] + cached) if "inputTokens" in usage else None,
-                          cached_input_tokens=cached, output_tokens=usage.get("outputTokens"),
-                          reasoning_output_tokens=usage.get("thoughtTokens"))
-            ran.update(tokens)
+            usage: dict[str, int] = {}
+            tokens: dict[str, int | None] = {}
+
+            def ask(text: str) -> dict:
+                result = call("session/prompt", {
+                    "sessionId": chat, "prompt": [{"type": "text", "text": text}],
+                })
+                for key, value in (result.get("usage") or {}).items():
+                    if isinstance(value, int):
+                        usage[key] = usage.get(key, 0) + value
+                cached = usage.get("cachedReadTokens", 0)
+                tokens.update(input_tokens=usage["inputTokens"] + cached if "inputTokens" in usage else None,
+                              cached_input_tokens=cached if usage else None, output_tokens=usage.get("outputTokens"),
+                              reasoning_output_tokens=usage.get("thoughtTokens"))
+                ran.update(tokens)
+                return result
+
+            def review_report(result: dict) -> str:
+                if not (extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled")):
+                    return ""
+                # Tool calls can interrupt the text stream. Autoreview validates the report.
+                messages = ["".join(chunks[start:end]) for start, end in
+                            zip(message_starts, message_starts[1:] + [len(chunks)]) if start < end]
+                for text in (*reversed(messages), "".join(chunks + questions)):
+                    try:
+                        completion = extract_json(text).get("review_completion")
+                    except (SystemExit, ValueError, RecursionError):
+                        continue
+                    if completion in ("complete", "incomplete"):
+                        return text
+                return ""
+
+            if mode == "read":
+                prompt = shell_refusal + "\n\n" + prompt
+            result = ask(prompt)
+            report = review_report(result)
+            # ACP permission requests can omit the tool kind.
             stop = result.get("stopReason")
-            if stop != "end_turn":
+            retry = (not report if extract_json else stop == "cancelled"
+                     or not "".join(chunks[message_starts[-1]:]).strip())
+            if refused_tool and stop in ("end_turn", "cancelled") and retry:
+                chunks.clear()
+                questions.clear()
+                message_starts[:] = [0]
+                message_id = None
+                result = ask(shell_refusal + " Continue the original request using the supplied evidence "
+                             "and the read-only file tools in the review copy."
+                             + (" Return the JSON review report specified in the original request." if extract_json else ""))
+                report = review_report(result)
+            stop = result.get("stopReason")
+            if stop != "end_turn" and not (extract_json and refused_tool):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
-            return {"session": chat, "text": "".join(chunks + questions), "stop": stop,
-                    "model": current, "tokens": tokens}
+            response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
+                        "model": current, "tokens": tokens}
+            if refused_tool:
+                response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
+                response["report"] = report
+            return response
     except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)
+
+
+@contextmanager
+def _probe_deadline(process: subprocess.Popen[str], probe: bool):
+    if not probe:
+        yield
+        return
+    def stop() -> None:
+        if process.poll() is None:
+            codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
+    timer = Timer(30, stop)
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+        timer.join()

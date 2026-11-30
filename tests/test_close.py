@@ -447,6 +447,25 @@ def _merge_conflict(env):
             "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
 
 
+def _antigravity_skills_conflict(env):
+    repo = env.repo
+    manifest = ".agents/skills.json"
+    settings = (repo.path / "forge.toml").read_text("utf-8")
+    env.commit(repo.path, "forge.toml",
+               settings.replace('workers = "claude"', 'workers = "antigravity"'))
+    entries = [{"path": ".codex/skills"}]
+    env.commit(repo.path, manifest, json.dumps({"entries": entries}))
+    task_skills = {"entries": [*entries, {"path": "tools/task-skills"}]}
+    main_skills = {"entries": [*entries, {"path": "tools/main-skills"}]}
+    item, where = env.start_fix({manifest: json.dumps(task_skills)})
+    env.commit(repo.path, manifest, json.dumps(main_skills))
+    repo.git("push", "-q", "origin", "main")
+    return {"item": item, "clean": where,
+            "kept": {(where, manifest): task_skills, (repo.path, manifest): main_skills},
+            "problem": f"Merging main into fix/tidy-readme conflicts in {manifest}.",
+            "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
+
+
 def _bad_dismissal(env):
     env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")))
     item = env.start_fix()[0]
@@ -458,8 +477,8 @@ def _bad_dismissal(env):
 
 
 def _dismissal_of_replaced_finding(env):
-    # The earlier dismissal remains valid; the distinct new defect still blocks.
-    env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")),
+    # A dismissal request for the earlier finding leaves the distinct new defect open.
+    env.reviews(blocked(finding("P1", "The greeting is missing")),
                 blocked(finding("P0", "A different defect")))
     item, where = env.start_fix()
     env.close(item)
@@ -471,7 +490,7 @@ def _dismissal_of_replaced_finding(env):
 
 
 def _dismissal_cites_no_such_line(env):
-    env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")))
+    env.reviews(blocked(finding("P1", "The greeting is missing")))
     item = env.start_fix()[0]  # app.py has one line
     env.close(item)
     return {"item": item, "args": ["--dismiss", "1", "--because", "app.py:3 it greets here"],
@@ -481,7 +500,7 @@ def _dismissal_cites_no_such_line(env):
 
 
 def _dismissal_cites_no_such_file(env):
-    env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")))
+    env.reviews(blocked(finding("P1", "The greeting is missing")))
     item = env.start_fix()[0]
     env.close(item)
     return {"item": item, "args": ["--dismiss", "1", "--because", "greet.py:1 it greets here"],
@@ -510,7 +529,7 @@ GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _
          _missing_required_check, _github_api_error,
          pytest.param(_unnamed_check_run, marks=pytest.mark.platform),
          pytest.param(_unnamed_commit_status, marks=pytest.mark.platform), _no_checks_named,
-         _not_started, _merge_conflict, _bad_dismissal, _dismissal_of_replaced_finding,
+         _not_started, _merge_conflict, _antigravity_skills_conflict, _bad_dismissal, _dismissal_of_replaced_finding,
          _dismissal_cites_no_such_line, _dismissal_cites_no_such_file, _helper_not_pinned,
          _task_row_missing]
 
@@ -523,6 +542,8 @@ def test_2_gates_check_outcomes(env, case, request):
     if want.get("draft"):  # a draft left by an earlier blocked review
         env.open_pr("", draft=True)
     done = env.close(want["item"], *want.get("args", []))
+    for (where, path), manifest in want.get("kept", {}).items():
+        assert json.loads(env.repo.git("show", f"HEAD:{path}", cwd=where)) == manifest
     assert done.returncode == 1, done.stdout + done.stderr
     problem, next_line = done.stderr.splitlines()[-2:]
     assert problem == want["problem"]
@@ -559,11 +580,11 @@ def test_18_close(env, kind):
     env.commit(env.repo.path, "forge.toml", toml.read_text("utf-8")
                + '\n[models.review]\nmodel = "gpt-6-astra"\neffort = "high"\n')
     item, where = env.start_task() if kind == "task" else env.start_fix()
-    owner_item = "A shopper can save a basket" if kind == "task" else "The readme opens with a greeting"
+    title = "Saving loses the basket" if kind == "task" else "Not done: The readme opens with a greeting"
     branch = "task/SHOP-T1" if kind == "task" else "fix/tidy-readme"
     moved = env.commit(env.repo.path, "NEWS.md", "The shop opens.\n")  # main moves on meanwhile
     env.repo.git("push", "-q", "origin", "main")
-    env.reviews(blocked(finding("P1", "Not done: " + owner_item),
+    env.reviews(blocked(finding("P1", title),
                         finding("P2", "Simpler: drop the cache → a dict")))
 
     first = env.close(item)
@@ -599,10 +620,13 @@ def test_18_close(env, kind):
                      "`Not done: The readme opens with a greeting`"):
             assert line in prompt
     assert "## Test audit" in prompt and "`Simpler: <what to cut> → <what replaces it>`" in prompt
-    # The owner accepts a fix at its configured one-round limit.
+    # A required fix finding gets a repair even when the ordinary limit is one review.
     if kind == "fix":
-        assert "reached the round limit with open findings" in first.stderr
+        assert title in first.stderr and "Ask the human" not in first.stderr
         env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
+        env.commit(where, "app.py", "print('hello again')\n")
+        stopped = env.close(item)
+        assert stopped.returncode == 1 and "reached the round limit with open findings" in stopped.stderr
         accepted = env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now")
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         [create] = env.gh_calls("pr", "create")
@@ -611,7 +635,7 @@ def test_18_close(env, kind):
         assert "--draft" in create
         assert env.gh_calls("pr", "ready")
         assert "dismissed because Human accepted the remaining finding: Keep this greeting for now" in published
-        assert f"Finding 1 (P1): Not done: {owner_item} (app.py:1)" in published
+        assert f"Finding 1 (P1): {title} (app.py:1)" in published
         assert "Simpler: drop the cache → a dict" in published
         assert "blocks the merge" not in published
         assert accepted.stdout.splitlines()[-1] == (
@@ -624,7 +648,7 @@ def test_18_close(env, kind):
     # the result is committed and pushed.
     [create] = env.gh_calls("pr", "create")
     assert create[2] == "--draft" and not env.gh_calls("pr", "ready")
-    assert f"- Finding 1 (P1): Not done: {owner_item} (app.py:1): blocks the merge" in body(create)
+    assert f"- Finding 1 (P1): {title} (app.py:1): blocks the merge" in body(create)
     assert "- Finding 2 (P2): Simpler: drop the cache → a dict (app.py:1): Gain 2, Work 1, Harm 1" in body(create)
     assert env.repo.git("status", "--porcelain", cwd=where) == ""
     assert env.repo.git("ls-remote", "origin", branch).split()[0] == env.repo.git(
@@ -643,7 +667,7 @@ def test_18_close(env, kind):
     second = env.close(item, "--dismiss", "1", "--because", "app.py:1 the basket is saved here")
     assert second.returncode == 0, second.stderr
     assert len(env.review_calls()) == 1
-    assert (f"- Finding 1 (P1): Not done: {owner_item} (app.py:1): dismissed because app.py:1 "
+    assert (f"- Finding 1 (P1): {title} (app.py:1): dismissed because app.py:1 "
             "the basket is saved here") in body(env.gh_calls("pr", "edit")[-1])
     assert second.stdout.splitlines()[-1] == (
         f"Ready: {item} has a clean review and green checks. A human merges its pull request.")
@@ -670,10 +694,10 @@ def test_18_close(env, kind):
     assert "waiting for the owner (ongoing)" in published
 
     # A new commit needs a new round. The old contract dropped every dismissal; now a matching
-    # file and title keeps it. A new P1 at the bar stops in round two and returns the PR to a draft.
+    # file and title keeps it. A new P0 in normal use stops in round two and returns the PR to a draft.
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
-    env.reviews(blocked({**finding("P1", "Saving loses the basket"),
-                         "body": "Gain 4, Work 1, Harm 2\nSaving loses the basket."},
+    env.reviews(blocked({**finding("P0", "Saving deletes the basket"),
+                         "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving deletes the basket."},
                         finding("P2", "Simpler: drop the cache → a dict")))
     env.commit(where, "app.py", "print('saved twice')\n")
     third = env.close(item)
@@ -686,7 +710,7 @@ def test_18_close(env, kind):
         "below the bar (live with); Gain 2, Work 1, Harm 1"]
     assert env.gh_calls("pr", "ready") == [["pr", "ready", "7"], ["pr", "ready", "7", "--undo"]]
 
-    # Round two holds the P1 for the owner before another close can publish it.
+    # Round two holds the P0 for the owner before another close can publish it.
     assert f"Review round 2 of {item} reached the round limit with open findings, so Forge stopped." in third.stderr
     chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
     assert chosen.returncode == 0, chosen.stdout + chosen.stderr

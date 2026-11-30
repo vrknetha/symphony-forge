@@ -1,11 +1,58 @@
-"""Ask before a large fix starts; keep unanswered choices above routine advice."""
+"""Handle owner choices and show unanswered choices before routine advice."""
 import json
 import re
 import shlex
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from forge import repo, time_records
+from forge import repo, score, time_records
+
+
+def policy_pending(state: dict, result: dict | None = None) -> bool:
+    """The grant covers this review only until the next worker turn starts."""
+    return state.get("auto_more_round") == {
+        "review": (result or state.get("review") or {}).get("id"), "round": state.get("round", 0)}
+
+
+def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
+                 base: str, rounds: int, *, fresh: bool) -> tuple[list[tuple[int, dict]], dict | None, bool]:
+    """Name ordinary follow-ups and stop only for findings that still need a choice."""
+    from forge import review
+    from forge.review_history import _history  # pyright: ignore[reportPrivateUsage]
+
+    serious = review.blocking(result)
+    if not serious:
+        return serious, None, False
+    fix = "/" not in item
+    if fix:
+        rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state))
+    changed = False
+    if rounds >= (1 if fix else cfg["task_review_rounds"]):
+        for _, finding in serious:
+            if not finding.get("required_done_when") and not score.holds(finding, "P0"):
+                finding["follow_up"] = score.ROUND_LIMIT_FOLLOW_UP
+                changed = True
+        serious = review.blocking(result)
+    if rounds < 2 or not serious:
+        return serious, None, changed
+    if cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
+                         re.search(r"^[ \t]*Raise:[ \t]*Functional\b", f["body"], re.I | re.M)
+                         for _, f in serious):
+        if not state.get("auto_more_round"):
+            state["auto_more_round"] = {"review": result["id"], "round": state.get("round", 0)}
+            if (state.get("stop") or {}).get("choice"):
+                state.pop("stop")  # An answer to the old stop cannot release the next one.
+            print("Applied the owner's policy: one more round for functional findings.", flush=True)
+            return serious, None, True
+        if policy_pending(state, result):
+            return serious, None, changed
+    if fresh and state.get("stop"):
+        return serious, None, changed
+    at = repo.now()
+    stopped = {"file": serious[0][1]["file"], "at": at,
+               "wait_id": repo.record_event(top, item, "owner wait start", reason="review loop", at=at)}
+    state["stop"] = stopped
+    return serious, stopped, changed
 
 
 def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
