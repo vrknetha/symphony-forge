@@ -227,6 +227,7 @@ The agent's guide explains how features add and clear each person's waiting reco
 
 ## Commands
 
+Your agent runs Forge commands for you. You'll see them in its messages.
 See the [command list](commands.md) for every Forge command.
 
 You never run the hook commands yourself: git, the host hooks and CI call them.
@@ -235,25 +236,6 @@ You never run the hook commands yourself: git, the host hooks and CI call them.
 with a per-run token in the address, so only this computer can open it, and the page refreshes by
 itself when the work changes. Press Ctrl-C to stop it. `forge board --json` prints the current
 work as JSON, and `--out <path>` writes every item's facts, finished ones included, as JSON.
-
-### Commands you'll see
-
-Your agent runs these for you. You'll see them in its messages.
-
-| Command | What it does |
-|---|---|
-| `forge start "<idea>"` | Chooses a fix, a plan, discovery or the idea list |
-| `forge next` | Says where things stand and gives the exact next step |
-| `forge board` | Opens a plain-English page showing the work and its progress |
-| `forge story new` | Starts a new story and its plan |
-| `forge read` | Runs the one independent read of a plan |
-| `forge task start` | Starts one task of an approved story in its own branch and folder |
-| `forge fix start` | Starts a small fix in its own branch and folder |
-| `forge work` | Has the worker build a task or fix, or fix what the review found |
-| `forge close` | Runs the review, waits for the tests, and marks the pull request ready |
-| `forge merge` | Merges a ready pull request, when the project allows the agent to merge |
-| `forge ask "<question>" [--model <model>]` | Asks Codex, Claude or Gemini a quick read-only question about the code |
-| `forge doctor` | Checks your setup and says how to fix each problem |
 
 ## How Forge weighs a note
 
