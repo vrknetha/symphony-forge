@@ -1049,11 +1049,9 @@ def fix_drop(args: argparse.Namespace) -> None:
         raise repo.Refused(f"Fix {item} has not started.", "forge next")
     if path and (dirty := git("status", "--porcelain", "--untracked-files=all", cwd=path)):
         # The drop commit will replace an unstaged rewrite of this record.
-        rewritten = (not args.undo and state.get("status") != "dropped" and local
-                     and dirty == f"M {rel}" and not git("diff", "--summary", "--", rel, cwd=path)
-                     and (path / rel).read_bytes() ==
-                     (json.dumps(repo.without_size_stop(state), indent=2, sort_keys=True) + "\n").encode("utf-8"))
-        if not rewritten:
+        expected = (json.dumps(repo.without_size_stop(state), indent=2, sort_keys=True) + "\n").encode()
+        if (args.undo or state.get("status") == "dropped" or dirty != f"M {rel}"
+                or git("diff", "--summary", "--", rel, cwd=path) or (path / rel).read_bytes() != expected):
             raise repo.Refused(f"Fix {item} has uncommitted changes. Commit or set them aside first.", command)
     root = machine.main_checkout(top)
     held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
