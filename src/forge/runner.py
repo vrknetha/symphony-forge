@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, land, machine, nextstep, repo, stops, story, task
+from forge import ideas
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
 CURRENT_DAYS = 7
@@ -590,6 +591,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         continue
                 except OSError:
                     continue
+                try:
+                    ideas.daily_notice(top)
+                except Exception as exc:
+                    _log_append(top, f"[runner] idea notice failed: {exc}\n")
                 current, unstarted = _current_parts(top, cutoff)
                 local_items = _local_started(top)
                 local_names = {item for item, *_ in local_items}

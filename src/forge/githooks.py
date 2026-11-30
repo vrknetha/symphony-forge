@@ -196,13 +196,14 @@ def pre_push(args: argparse.Namespace) -> None:
     top = repo.root()
     default = repo.default_branch(top)
     release_main: str | None = None
+    shown_ideas = False
     for line in sys.stdin.read().splitlines():
         _, sha, remote_ref = (line.split() + ["", "", ""])[:3]
         if remote_ref == f"refs/heads/{default}":
             refuse(REFUSALS["push_default"], branch=default)
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
-            from forge import fullrun, releases
+            from forge import fullrun, ideas, releases
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:
@@ -219,6 +220,13 @@ def pre_push(args: argparse.Namespace) -> None:
 
                     if reason := release_notes.check(top, tag, tagged):
                         refuse(REFUSALS["release_notes"], reason=reason)
+                if not shown_ideas:
+                    shown_ideas = True
+                    try:
+                        print("\n".join(ideas.release_lines(top, tag, tagged)), file=sys.stderr)
+                    except Exception as exc:
+                        print(f"Warning: the open idea list could not be read ({exc}). "
+                              "The release goes ahead.", file=sys.stderr)
                 continue
 
 
