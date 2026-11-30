@@ -851,8 +851,8 @@
       "order": 134
     },
     {
-      "key": "FORGE-RELEASEBRANCH-1",
-      "title": "Release from a separate production branch",
+      "key": "FORGE-ASKEFFORT-1",
+      "title": "Choose a thinking level for each Forge question",
       "order": 135
     },
     {
@@ -865,6 +865,11 @@
       "title": "Land is the default way to run each change",
       "status": "pending",
       "order": 129
+    },
+    {
+      "key": "FORGE-RELEASEBRANCH-1",
+      "title": "Release from a separate production branch",
+      "order": 135
     }
   ],
   "epics": [
