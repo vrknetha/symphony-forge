@@ -1,6 +1,13 @@
 {
   "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
   "branch": "fix/forge-treats-story-outcomes-hold-and-dro",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d50-9f40-76b0-9f12-4bda8d8104eb",
+    "head": null,
+    "start": "77f64b6faade33a5a06503ab4239983b3d989a3a"
+  },
   "done_when": "New client repos and existing client repos after upgrade can merge records-only fixes for story outcomes, story holds or drops, and edits to plans/ideas.md when the Done-when names the intended change and normal review and checks pass. Forge still refuses every other records-only fix. One command-level test proves each outcome.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
