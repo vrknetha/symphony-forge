@@ -2,15 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { apiBaseUrl, credentials, csrfToken, logEvents, productionApiBaseUrl, type LogEvent } from './helpers';
-
-function latestResetToken(service: 'api' | 'production-api'): string {
-  const event = logEvents(service).reverse().find(({ context }) => typeof context?.resetUrl === 'string');
-  if (!event) throw new Error(`The ${service} service did not log a test reset link.`);
-  const token = new URL(String(event.context?.resetUrl)).searchParams.get('token');
-  if (!token) throw new Error('The reset mail log has no reset token.');
-  return token;
-}
+import { apiBaseUrl, credentials, csrfToken, logEvents, productionApiBaseUrl, resetTokenFromLog, type LogEvent } from './helpers';
 
 function apiRequestLog(correlationId: string): LogEvent {
   const matches = logEvents('api').filter(
@@ -174,8 +166,13 @@ describe('starter API', () => {
     const account = credentials();
     const client = request.agent(apiBaseUrl);
     await client.post('/api/v1/auth/sign-up').send(account).expect(201);
-    await request(apiBaseUrl).post('/api/v1/auth/forgot-password').send({ email: account.email }).expect(200);
-    const token = latestResetToken('api');
+    const correlationId = randomUUID();
+    await request(apiBaseUrl)
+      .post('/api/v1/auth/forgot-password')
+      .set('x-correlation-id', correlationId)
+      .send({ email: account.email })
+      .expect(200);
+    const token = resetTokenFromLog(correlationId);
     const newPassword = 'different-correct-horse-password';
 
     await request(apiBaseUrl).post('/api/v1/auth/reset-password').send({ token, password: newPassword }).expect(200);

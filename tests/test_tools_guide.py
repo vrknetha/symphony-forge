@@ -47,9 +47,11 @@ def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
                              "--round", "forge stop", "unreachable", "Stale rounds record nothing",
                              "nudge", "never edit the brief", "Upgrade Forge", "before adding"):
                 assert contract in tools, contract
-            # The approved effort story gives the SDK priority even in Claude's
-            # own coordinator. Token presence alone cannot protect that instruction.
-            assert "Claude workers use the Claude Agent SDK kit when installed" in tools
-            assert "otherwise their coordinator uses a background subagent" in tools
+            # The synced guide has to tell Claude chats and the runner which path to use.
+            assert "Claude work in a Claude Code chat runs as a background subagent." in tools
+            assert ("Work outside its own chat, including background runs, uses a separate process "
+                    "(the kit): the Claude Agent SDK or Codex app server.") in tools
+            assert ("Antigravity work uses `agy acp` until a live check on 1.5.17 verifies "
+                    "that the chat receives a helper's final message.") in tools
     brief = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     assert "A subagent never runs `forge handback`, `forge work` or `forge stop` itself." in brief

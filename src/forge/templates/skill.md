@@ -474,44 +474,43 @@ next, and status, numbers and uncertainty kept exact.
 ## Tools
 
 **Who does what.** The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.
-`tools` in `forge.toml` says which tools run Forge's work: `"claude"`, `"codex"`, or
-`"both"` (the default when absent). One tool puts every item on it, including design work
-with its own design model; `workers` is ignored. With both, `workers` keeps its usual meaning.
-Doctor's SDK, project trust and UI skill checks follow the selected tool too.
+`tools` in `forge.toml` can be `"claude"`, `"codex"`, or `"both"` (the default).
+One tool takes all work, including design with its own model. With both, `workers` chooses who builds.
 
-Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
-Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
-Without a coordinating session, a one-tool repo waits for it.
-Autoreview uses Codex for builds by Claude or Antigravity when both tools are set.
-Codex builds keep Codex review until Claude passes the recorded cases.
-A missing review tool stops the review. New repos set Codex reviews to Terra at max effort.
-Existing repos keep their settings. Unset entries use Autoreview's default model and effort.
+Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
+Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
+a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
+server when `codex_fast` is off or absent. A one-tool repo waits for a coordinating session.
+Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the chat receives
+a helper's final message.
+With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
+Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
+stops the review. New repos set Codex reviews to Terra at max effort. Existing repos keep
+their settings. Unset entries use Autoreview's default model and effort.
 
-**Running a handed-out round.** When Forge prints a subagent instruction, run that instruction
-as a background subagent of the named role. Keep the item's chat while the session is open;
-continue the named subagent when told to, or start fresh with the whole brief in a new session.
-If that chat is unreachable in the same session, start fresh with the whole brief too.
-Run `forge handback` with its last message and id and the printed `--round` when it finishes.
-Send the nudge when asked; never edit the brief. Only the coordinator hands back or starts a round.
+**Running a handed-out round.** Start the named role in the background. Keep the item's chat
+and continue the named subagent when told to. In a new session or if the chat is unreachable,
+start fresh with the whole brief. Run `forge handback` with its last message and id and the
+printed `--round`. Send the nudge when asked and never edit the brief. Only the coordinator
+starts or hands back a round. Antigravity returns its result directly.
 
-**Native plan reads.** With both tools and no `reviews` setting, the first read chooses the other
-tool from the session that runs `forge read`. Later rounds keep that reader while it is installed.
-If the other tool is missing, run `forge doctor --fix`.
-When that reader is your session's tool, `forge read <target>` prints a JSON instruction for
-the `reader` role in the plan's checkout. Continue its named subagent with `prompt`, or start
-one with `fresh_prompt` when no subagent is named. Run it in the background, read only, then
-give its message and id to `forge handback <target> --round <round> --subagent <id> --text "<message>"`.
-The session holds the item's lock and machine place until handback or the session ends.
-`forge stop` frees Forge's hold; stop the subagent in your session too. Stale rounds record nothing.
-Forge checks for changed files, numbers and records findings. Init and upgrade deliver the reader role.
+**Native plan reads.** With both tools and no `reviews` setting, the first read uses the other tool
+and later reads keep it while installed. If it is missing, run `forge doctor --fix`. An Antigravity
+chat with neither other tool installed reads through `agy acp` when `reviews` is unset.
+For its own tool, `forge read <target>` prints a JSON instruction for the `reader` role in that
+checkout. Run it in the background, read only. Continue with `prompt` or start with `fresh_prompt`.
+Forge checks for changed files, numbers and records findings. Init and upgrade deliver the role.
+The session holds the lock and machine place until handback or exit. `forge stop` frees Forge's
+hold. Stop the subagent in your session too. Stale rounds record nothing.
 
-**Native build rounds.** `forge work` and `forge land` print the role (`worker`, `fixer` for a fix,
-`frontend` for design work), the model (over the role's own), checkout and brief. Use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"` or stdin.
-With no message, repeat handback; the round stays open. Send any printed nudge, then hand back again.
-Hand-back restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
+**Native build rounds.** `forge work` and `forge land` print the role (`worker`, `fixer` or
+`frontend`), model, checkout and brief.
+For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
+or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
+handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
+Antigravity builds return from `agy acp`.
 
-**Upgrade first.** Older Forge refuses the `tools` key. Follow Upgrade Forge before adding it.
-Forge syncs this guide on init and upgrade.
+**Upgrade first.** Follow Upgrade Forge before adding `tools`. Init and upgrade sync this guide.
 
 ## Reporting a Forge bug
 
@@ -554,6 +553,7 @@ Otherwise it sets `workers = "claude"`. Claude builds, Codex reviews, and the fi
 the other tool from the session that runs it.
 If neither tool is signed in, it asks you to sign in. Existing repos keep their settings.
 `forge doctor` says when the repo needs Codex but Codex is not signed in, and gives `codex login`.
+Doctor's SDK, project trust and UI skill checks follow the selected tool.
 
 If you use Claude, open Claude Code in the repo once and accept the trust question before running headless Claude commands.
 
@@ -1590,7 +1590,8 @@ xhigh on Claude, keeping a higher configured effort. Optional failed checks and
 owner notes do not raise it. The same worker thread continues with the same model;
 only that turn's effort changes. Design, cold reads, reviews and sign-off keep
 their fixed effort. Forge's defaults and ladder never choose none.
-Claude rounds use the Agent SDK when installed. Native rounds request effort in
+Claude Code chats hand their own work to background helpers. Separate Claude rounds
+use the Agent SDK. Native rounds record no token counts and request effort in
 their instructions, and their records and round lines label it requested because
 Forge cannot check that the host applied it. A continued native Codex helper can
 retain its first effort. Each run records its round number and effort. The board
@@ -1888,6 +1889,11 @@ command where the runner expects its shard number and total, for example
 `vitest run --shard={group}/{groups}`. Forge fills these values for each job and uses `1` for both
 outside CI. For a direct pytest command with pytest-split, Forge adds the split options automatically.
 The PR job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
+New TypeScript and Python starter apps run browser tests and install the browser only in the
+full run. The TypeScript starter runs API test files in parallel. Upgrades keep existing apps'
+test scripts. To adopt the change in an existing app, get the owner's agreement and copy the
+matching starter's `scripts/test.mjs` in a fix. For TypeScript, also copy the API Vitest config
+and adapt the API test fixtures to keep their data independent.
 Forge chooses each job's groups from its own command. The `forge test --pytest` picker
 splits the underlying `test` command.
 When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,
