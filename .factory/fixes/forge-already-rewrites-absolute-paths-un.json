@@ -1,6 +1,13 @@
 {
   "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
   "branch": "fix/forge-already-rewrites-absolute-paths-un",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d5c-b82d-7721-a925-856aee7ad181",
+    "head": null,
+    "start": "50f87abcb7eb7579effd481cbba1b57ae9e743c8"
+  },
   "done_when": "Two tests verify that an absolute path inside the review checkout is kept as a repository-relative path and that an outside path drops only its finding, with a note, while the review completes without a rerun.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
