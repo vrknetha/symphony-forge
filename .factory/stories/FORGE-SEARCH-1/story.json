@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d54-c742-7f90-bfca-8cc86b28591d",
+    "head": null,
+    "start": "6b3f1f732ba62304413b76dd8891e9dab3af9438"
+  },
   "doc": "plans/FORGE-SEARCH-1.md",
   "drop": {
     "at": "2026-11-30T16:40:51.899889+00:00",
