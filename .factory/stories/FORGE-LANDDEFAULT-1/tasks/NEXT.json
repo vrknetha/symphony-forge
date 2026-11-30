@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 53,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 1,
       "line": 48,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,47 +50,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "efed0cb73973ceb5975d6ca68a9590673d9c2dfd7380ff394ccc40590ee15dca",
-    "changed": "2dc609f9cc179c666cd0bd3c4f937fa684a0c7d03bf6f0cfb67c37f03bca3b2c",
-    "commit": "c31c44c6754ace7daae614d2973a0b50098c570d",
+    "branch_diff": "2a380594a35df735fef6db3f09d0b23601bcb48de97aab890a1ad30a0ab00011",
+    "changed": "9dba93020becde658d92af085327416cfe73aa47f782082282d51d181f46b47e",
+    "commit": "e3fc7feb11ff15a648ee9501e31225d11a215e1d",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional. Case: normal use - a person or coordinator runs `forge next` after starting a task or fix whose builder has not run yet.\n`src/forge/nextstep.py:53` changes `STATUS[\"started\"]` to print `Next: forge land <item>`, and `src/forge/nextstep.py:406` passes those lines to `runner.next_action(report)`. `src/forge/runner.py:50-56` maps every `Next: forge land ` line to `\"check and merge\"`, so `forge next` prints `Runner's next action: check and merge <item>.` immediately after `<item> is started; its worker hasn't run yet.` instead of `build`.\nThis also breaks `tests/test_next_work_before_problem_files.py:25`, where the branch updated line 23 to `Next: forge land give-readers-a-title` while keeping `assert \"Runner's next action: build give-readers-a-title.\" in report`.",
-        "file": "src/forge/nextstep.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 53,
-        "priority": "P1",
-        "title": "forge next reports \"check and merge\" instead of \"build\" as the runner's next action for started items",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 1\nRaise: Test. Case: normal use - CI runs `tests/test_fix_pr_title_whole_sentence.py::test_1_fix_title_is_the_whole_first_sentence` for the `adopted on an earlier release` cases.\nLines 35-46 execute `old-forge` from `tests/fixtures/forge-v1.2.2`, whose `fix_start` (`tests/fixtures/forge-v1.2.2/src/forge/task.py:243`) still prints `Next: forge work {name}`. Changing line 48 to `started.stdout.strip().rsplit(\"Next: forge land \", 1)[1]` causes `IndexError: list index out of range` on those cases.",
-        "file": "tests/test_fix_pr_title_whole_sentence.py",
-        "gain": 4,
-        "harm": 1,
-        "line": 48,
-        "priority": "P1",
-        "title": "Earlier-release fix test expects forge land from the v1.2.2 fixture and raises IndexError",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 1\nRaise: Test. Case: normal use - a change reverts or omits the `forge work` / `forge close` instructions in `src/forge/templates/skill.md` or `src/forge/templates/adapters/AGENTS.md`.\n`tests/test_next_step_names_land.py:31-36` asserts only the first half of Done-when 2 (`forge land <item>` in the background) and checks nothing for the second clause (\"and to run `forge work` or `forge close` when land prints it or a person asks for one round or one close\"), so the test still passes if those lines are missing. In addition, Proof list line 2 prefixes this new pytest function with `check:` and omits the `(new; closest ...; proves ...)` choice, so close skips verifying that the test ran.",
-        "file": "tests/test_next_step_names_land.py",
-        "gain": 3,
-        "harm": 1,
-        "line": 31,
-        "priority": "P1",
-        "title": "Test: 2: shipped guide and repo instructions for forge work and forge close are untested",
-        "work": 1
-      }
-    ],
-    "id": "ba705441-c15c-41c0-94b1-2fa2c8171413",
-    "status": "blocked"
+    "findings": [],
+    "id": "04368eab-fec4-4f3d-a5c3-4b183b830c93",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T06:46:49.580925+00:00",
@@ -109,6 +78,10 @@
       "at": "2026-11-30T07:03:17.415122+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T07:09:46.702100+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
