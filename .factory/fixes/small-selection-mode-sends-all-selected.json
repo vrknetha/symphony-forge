@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-30T14:43:34.008252+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T14:43:52.316891+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Small selection mode sends all selected tests to one group even when their combined runtime is long enough to hit the CI timeout."
+  "stuck": {
+    "close": null,
+    "head": "424daed3c8c38070f07873f10ea4341afde314ef",
+    "keys": {},
+    "round": null
+  },
+  "why": "Small selection mode sends all selected tests to one group even when their combined runtime is long enough to hit the CI timeout.",
+  "worker": "codex"
 }
