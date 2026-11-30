@@ -18,6 +18,9 @@ from typing import Any
 from forge import __version__, design, machine, repo, story
 
 REFUSALS = {
+    "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. Please "
+                     "approve this plan in Claude Code or Codex.",
+                     "open the same repo in Claude Code or Codex and run forge next"),
     "dropped": ("{key} is dropped. Bring it back before approving it.", "forge story drop {key} --undo"),
     "bad_payload": ("The hook input is not a JSON object.", "forge doctor"),
     "bad_line": ("The approval line must read approve <KEY> <6-character code>.", "forge next"),
@@ -69,6 +72,11 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                               "skills/remote-approval/SKILL.md")}
 
 
+def _antigravity_input(payload: dict[str, Any]) -> bool:
+    return bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or "conversationId" in payload
+                or "hookEventName" in payload)
+
+
 def hook(args: Any) -> int:
     try:
         payload = json.loads(sys.stdin.read() or "null")
@@ -88,12 +96,12 @@ def hook(args: Any) -> int:
         try:
             _approve(top, payload, tool)
         except repo.Refused as refusal:
-            if answered and refusal.entry is not REFUSALS["dropped"]:
+            if answered and refusal.entry is not REFUSALS["dropped"] and not _antigravity_input(payload):
                 _touch(top)
             last_refusal(top).write_text(str(refusal).partition("\nNext: ")[0], encoding="utf-8")
             raise
         last_refusal(top).unlink(missing_ok=True)
-    else:
+    elif not _antigravity_input(payload):
         _touch(top)
     return 0
 
@@ -169,6 +177,8 @@ def _checkouts(top: Path) -> dict[Path, None]:
 
 def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str, event_field: str,
                      named_key: str | None = None) -> None:
+    if _antigravity_input(payload):
+        repo.refuse(REFUSALS["agy_unproven"])
     session, event = _text(payload.get("session_id")), _text(payload.get(event_field))
     if not session or not event:
         repo.refuse(REFUSALS["no_identity"])
