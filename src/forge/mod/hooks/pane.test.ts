@@ -155,7 +155,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await clock.advance(3000)
     drawn = JSON.stringify(await ui.drawn())
     expect(drawn).toContain('Polish the guide')
-    expect(drawn).toContain('Last update 3 s ago. Forge did not answer.')
+    expect(drawn).toContain('Last update 3 s ago. Forge command failed.')
     mode = 'empty'
     await clock.advance(3000)
     mode = 'throw'

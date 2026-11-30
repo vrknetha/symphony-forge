@@ -9,6 +9,7 @@ on:
       - 'src/forge/mod/**'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
+      - 'tests/test_desktop_pane_finds_installed_forge.py'
   push:
     tags: ['v*']
   schedule:
@@ -56,3 +57,37 @@ jobs:
       - name: Check that the pane draws real Forge data, including a large test log
         if: steps.parent-tests.outputs.reuse != 'true'
         run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+
+  installed-forge:
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install real Claude Code
+        shell: pwsh
+        run: |
+          $target = node -p 'process.platform + "-" + process.arch'
+          $package = "@anthropic-ai/claude-code-$target"
+          npm install --prefix "$env:RUNNER_TEMP/pane-claude" --no-save "$package@2.1.322"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = if ($IsWindows) { 'claude.exe' } else { 'claude' }
+          $claude = Join-Path $env:RUNNER_TEMP "pane-claude/node_modules/$package/$exe"
+          if (!(Test-Path $claude)) { throw "Claude Code executable missing at $claude" }
+          "FORGE_PANE_CLAUDE=$claude" >> $env:GITHUB_ENV
+          if ($IsWindows) {
+            "CLAUDE_CODE_GIT_BASH_PATH=$env:ProgramFiles\Git\bin\bash.exe" >> $env:GITHUB_ENV
+          }
+      - name: Open /forge with only system folders on PATH
+        run: uv run --frozen --python 3.11 pytest -q tests/test_desktop_pane_finds_installed_forge.py
