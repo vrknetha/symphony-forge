@@ -5,11 +5,15 @@
     "because": "The owner wants it later (27 Nov cleanup); kept in the idea list",
     "by": "vrknetha <vrknetha@gmail.com> 1795798192 +0530"
   },
-  "status": "dropped",
+  "status": "planning",
   "steps": [
     {
       "at": "2026-10-25T17:43:31.960064+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T16:29:33.325361+00:00",
+      "step": "restore"
     }
   ],
   "title": "Client apps get fast dashboards without hand-written queries",
