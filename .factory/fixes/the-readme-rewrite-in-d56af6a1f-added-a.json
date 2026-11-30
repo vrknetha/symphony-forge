@@ -1,6 +1,13 @@
 {
   "base": "845ddd552ea9ce7e666d035accc063110bafd685",
   "branch": "fix/the-readme-rewrite-in-d56af6a1f-added-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22be8-f15f-75d0-80de-c9d1a089bdf6",
+    "head": null,
+    "start": "97282caa9da3d8b6a322ce55e8d0474f5a159514"
+  },
   "done_when": "The local command-page test passes and verifies that the guide links to docs/commands.md, where the command table appears after sync.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
