@@ -175,7 +175,9 @@ if args[:1] == ["api"] and "/rules/branches/" in endpoint or "/protection/requir
     if cfg.get("rules") == "unreadable":
         sys.stderr.write("HTTP 403: Resource not accessible\n")
         answer("", 1)
-    strict = cfg.get("rules") == "strict"
+    # Exercise new-head check ordering when GitHub requires a refresh after the train check.
+    strict = cfg.get("rules") == "strict" or bool(
+        cfg.get("fresh") and (cfg.get("moved") or cfg.get("changed")) and (here / "acted").exists())
     rule = [{"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": strict}}]
     answer(json.dumps(rule if "/rules/" in endpoint else {"strict": strict}))
 if args[:2] == ["pr", "create"] and args[args.index("--head") + 1].startswith("forge-merge-train/"):
@@ -360,7 +362,7 @@ def test_1_ready_changes_merge_after_one_combined_check(train, monkeypatch, requ
         assert "- bb: Checks failed on the pull request: lint." in lines, out
         assert not env.gh_calls("pr", "merge", _number("fix/bb")), out
         assert not any(line.startswith("aa: ") and RERUN in line for line in lines), out
-        assert any(line.startswith("cc: ") and RERUN in line for line in lines), out
+        assert (_number("fix/cc"), heads["cc"]) in _merge_heads(env), out
         summary = next(line for line in lines if line.startswith("Merged ("))
         assert summary.startswith("Merged (3): aa, ") and summary.endswith(
             " · Ready to merge (0): none · Needs you (1): bb"), out
@@ -379,10 +381,10 @@ def test_1_ready_changes_merge_after_one_combined_check(train, monkeypatch, requ
     assert [number for number, _ in merges[:3]] == [_number(f"fix/{slug}") for slug in ("aa", "bb", "cc")], out
     assert [head for _, head in merges[:3]] == [heads[slug] for slug in ("aa", "bb", "cc")], out
     assert merges[3][0] == _number("fix/dd"), out
-    # dd stayed out of the train, so it merges after it with today's re-run line; the members do not.
+    # dd stayed out of the train and its files do not overlap the train's.
     assert not any(line.startswith(("aa: ", "bb: ", "cc: ")) and "moved; Forge will merge it into this branch"
                    in line for line in lines), out
-    assert any(line.startswith("dd: ") and RERUN in line for line in lines), out
+    assert not any(line.startswith("dd: ") and RERUN in line for line in lines), out
     assert not _restarted(env), out  # no member's own workflow starts again; each head is the closed one
     if variant == "no-create-output":
         assert len(env.gh_calls("pr", "list", "--head", branch)) == 1, out
@@ -520,8 +522,8 @@ def test_2_changes_that_cannot_join_stay_out(train, monkeypatch, request, varian
             assert lines.index("hh: Closing hh.") < lines.index("aa merged."), text
             assert [number for number, _ in _merge_heads(env)][1:6] == [  # jb merged before the run
                 _number(f"fix/{slug}") for slug in ("aa", "bb", "jj", "ff", "gg")], text
-            for slug in ("dd", "kk", "hh"):  # cc and ee really clash: they stop for the worker
-                assert any(line.startswith(f"{slug}: ") and RERUN in line for line in lines), text
+            assert any(line.startswith("kk: ") and RERUN in line for line in lines), text
+            assert not any(line.startswith("hh: ") and RERUN in line for line in lines), text
             assert "Needs you (2): cc, ee" in done.stdout, text
     elif variant == "stacked":
         assert "jj stays out of the train: it builds on jb, which has not merged." in lines, text
@@ -599,9 +601,12 @@ def test_3_a_failure_in_one_change_takes_it_out(train, monkeypatch, request, var
     env = train
     if variant != "one" and request.node.callspec.params["client"] == "adopted":
         pytest.skip("new repos only")
-    _on_main(env, "src/base.py", "x = 0\n")
     slugs, broken = (("aa", "bb"), "aa") if variant == "two" else (("aa", "bb", "cc"), "bb")
-    heads = _ready(env, monkeypatch, slugs, files={broken: {f"src/{broken}.py": f"print('{broken}')\n"}})
+    path = f"src/{broken}.py"
+    baseline = "x = 0\n\n\ny = 0\n"
+    _on_main(env, path, baseline)
+    heads = _ready(env, monkeypatch, slugs, files={broken: {path: baseline.replace("x = 0", "x = 1")}})
+    _rival(env, {path: baseline.replace("y = 0", "y = 1")})
     # passes: the change that left has a green check of its own. behind: GitHub's up-to-date rule could not
     # be read, so once the others merged, close finds the change that left behind and brings main in.
     _stub(env, red_train={"in": f"src/{broken}.py", "settle": variant != "two"},
@@ -775,7 +780,7 @@ def test_5_the_default_branch_must_hold_what_the_train_tested(train, monkeypatch
                 "time, each with its own check.") in lines, text
         # Main moved before every member's merge, so each one finds it moved and runs its own check.
         if variant == "late-main":
-            _everyone_merges_alone(env, done, ("aa", "bb", "cc"), moved=("aa", "bb", "cc"))
+            _everyone_merges_alone(env, done, ("aa", "bb", "cc"))
         else:  # bb's new head has a red check, so bb stops on it while aa and cc merge
             _everyone_merges_alone(env, done, ("aa", "cc"), moved=("aa", "cc"), held=True)
             assert "- bb: Checks failed on the pull request: lint." in lines, text
