@@ -18,15 +18,15 @@ Nx builds and type-checks `apps/web` and `apps/api`. The API tests use a real Po
 The browser tests use Playwright against the running web app.
 
 Run `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm test` for lint, type checks and the API, hook
-and browser tests. Set forge.toml's `test` to `node scripts/test.mjs`. This script installs
+and browser tests. Set forge.toml's `test` to `node scripts/test.mjs --group {group}/{groups}`. This script installs
 dependencies and builds the apps. It runs
 `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec playwright install --with-deps chromium`.
 It starts a fresh test database and app, then runs the root test script. Run `forge sync` to write
 this into the one `tests` check. Set a separate change command that excludes browser steps:
 
 ```toml
-test = "node scripts/test.mjs"
-fast_test = "node scripts/test.mjs {base}"
+test = "node scripts/test.mjs --group {group}/{groups}"
+fast_test = "node scripts/test.mjs {base} --group {group}/{groups}"
 ```
 
 The script's base-argument mode must omit browser tests and their installation, even when shared

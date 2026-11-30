@@ -241,6 +241,9 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
             next((command for marker, command in STACKS if (top / marker).is_file()), NODE_TEST))
     fast_test = ("node scripts/test.mjs {base}"
                  if starter and "scripts/affected.mjs" in _starter_files(starter) else "")
+    if starter == "react":
+        test += " --group {group}/{groups}"
+        fast_test += " --group {group}/{groups}"
     return {
         "forge.toml": (sync.read(top / "forge.toml") if (top / "forge.toml").exists() else
                        _settings("prototype", "ci" if actions == "yes" else "local", test,
