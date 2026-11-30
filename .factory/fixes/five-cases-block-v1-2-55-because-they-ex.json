@@ -1,0 +1,16 @@
+{
+  "base": "1f3b78898da4f116694b508391385f679b2609bb",
+  "branch": "fix/five-cases-block-v1-2-55-because-they-ex",
+  "done_when": "All six cases pass locally, with the CI cases exercising overlapping changes and proving that Forge waits for the combined run, blocks on failure, and leaves laptop retesting intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T23:43:06.637874+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Five cases block v1.2.55 because they expect a new CI run after disjoint changes, which the approved merge rules now allow to reuse the checked pull request."
+}
