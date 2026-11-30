@@ -1,6 +1,13 @@
 {
   "base": "a3397b14af9e0b684eaf0f2f2f6f54f2b9fd907b",
   "branch": "fix/turn-on-small-pull-request-test-sets-in",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22ab1-0d3b-7de3-96a1-ee1edb534d1d",
+    "head": null,
+    "start": "f340d1dee9d440938cd1b8d390658f5d21732068"
+  },
   "done_when": "forge.toml sets test_select = \"small\" and nothing else in forge.toml changes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
