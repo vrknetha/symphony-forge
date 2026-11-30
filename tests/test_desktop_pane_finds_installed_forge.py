@@ -44,6 +44,8 @@ def test_1_first_forge_command_shows_a_live_row_with_only_system_paths(env, tmp_
     if os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"):
         system["CLAUDE_CODE_GIT_BASH_PATH"] = os.environ["CLAUDE_CODE_GIT_BASH_PATH"]
     assert shutil.which("forge", path=shell_path) is None
+    if os.name == "nt":
+        assert shutil.which("git", path=shell_path) is None
 
     uv = shutil.which("uv")
     assert uv
@@ -54,7 +56,7 @@ def test_1_first_forge_command_shows_a_live_row_with_only_system_paths(env, tmp_
     assert (home / ".local" / "bin" / ("forge.exe" if os.name == "nt" else "forge")).is_file()
 
     # Delay the installed interpreter before Forge imports. Release it after the
-    # old deadline, once the process has proved it started.
+    # previous five-second deadline, once the process has proved it started.
     startup = tmp_path / "startup"
     patient(lambda: startup.mkdir())
     reached, release = startup / "reached", startup / "release"
@@ -62,7 +64,7 @@ def test_1_first_forge_command_shows_a_live_row_with_only_system_paths(env, tmp_
         "import os, pathlib, time\n"
         "if os.environ.get('PANE_STARTUP') == 'fail': os._exit(7)\n"
         f"pathlib.Path({json.dumps(reached.as_posix())}).touch()\n"
-        "end = time.monotonic() + 12\n"
+        "end = time.monotonic() + 25\n"
         f"while not pathlib.Path({json.dumps(release.as_posix())}).exists() and time.monotonic() < end:\n"
         "    time.sleep(0.02)\n", "utf-8"))
     slow = {**system, "PYTHONPATH": str(startup)}
@@ -81,9 +83,9 @@ def test_1_first_forge_command_shows_a_live_row_with_only_system_paths(env, tmp_
                 _until(lambda: reached.exists() or claude.poll() is not None, "Forge to start")
                 assert reached.exists(), claude.communicate(timeout=1)
                 with pytest.raises(subprocess.TimeoutExpired):
-                    claude.wait(timeout=0.75)
+                    claude.wait(timeout=6)
                 patient(release.touch)
-                shown, errors = claude.communicate(timeout=20)
+                shown, errors = claude.communicate(timeout=35)
                 assert claude.returncode == 0 and "A test run" in shown, shown + errors
             finally:
                 patient(release.touch)
@@ -109,7 +111,7 @@ def test_1_first_forge_command_shows_a_live_row_with_only_system_paths(env, tmp_
             (slow, "Forge took too long to answer."),
         ]:
             shown = subprocess.run(command, cwd=home, env=launch_env, capture_output=True,
-                                   encoding="utf-8", timeout=20)
+                                   encoding="utf-8", timeout=35)
             assert shown.returncode == 0 and message in shown.stdout, shown.stdout + shown.stderr
     finally:
         patient(release.touch)

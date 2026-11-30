@@ -7,6 +7,7 @@ import type { CoreEngineInterface, Register, RenderNode, Timer } from 'claude-co
 const PANE = 'forge'
 const OUTPUT = 'forge-output'
 const READ_EVERY_MS = 3000
+const FORGE_TIMEOUT_MS = 20000
 // $.fs.read rejects a file over 4 MiB (the API has no range read): such a log is named by its path instead of read.
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 const TAIL_CHARS = 64 * 1024
@@ -151,16 +152,34 @@ async function isDesktop(c: Ctx, $: CoreEngineInterface) {
   return c.rich
 }
 
-async function runForge($: CoreEngineInterface, args: string[], timeoutMs: number) {
+async function runForge($: CoreEngineInterface, args: string[]) {
   let cwd: string | undefined
   try { cwd = await $.session.root() } catch { /* any folder will do: the answer is for the whole laptop */ }
   try {
+    const windows = (await $.env.get('OS')) === 'Windows_NT'
+    const options: { cwd?: string; timeoutMs: number; env?: Record<string, string> } = { cwd, timeoutMs: FORGE_TIMEOUT_MS }
+    if (windows) {
+      // Forge calls Git even when the pane opens outside a repository.
+      const bash = await $.env.get('CLAUDE_CODE_GIT_BASH_PATH')
+      const programFiles = await $.env.get('ProgramFiles')
+      const localAppData = await $.env.get('LOCALAPPDATA')
+      const folders = [bash && `${up(up(norm(bash)))}/cmd`, programFiles && `${programFiles}/Git/cmd`,
+        localAppData && `${localAppData}/Programs/Git/cmd`]
+      for (const folder of folders) {
+        const path = folder && norm(folder)
+        if (!path || !/^(?:[a-z]:\/|\/\/)/i.test(path) || !await $.fs.exists(`${path}/git.exe`)) continue
+        const inherited = await $.env.get('PATH') ?? await $.env.get('Path')
+        const searchPath = inherited ? `${inherited};${path}` : path
+        // The host merges variables by spelling. Windows can supply either name.
+        options.env = { PATH: searchPath, Path: searchPath }
+        break
+      }
+    }
     try {
-      return await $.process.run(['forge', ...args], { cwd, timeoutMs })
+      return await $.process.run(['forge', ...args], options)
     } catch (error) {
       if (!String(error).includes('failed to start: ENOENT')) throw error
     }
-    const windows = (await $.env.get('OS')) === 'Windows_NT'
     const home = windows ? await $.env.get('USERPROFILE') : await $.env.get('HOME')
     const data = await $.env.get('XDG_DATA_HOME')
     const folders = [await $.env.get('UV_TOOL_BIN_DIR'), await $.env.get('XDG_BIN_HOME'),
@@ -169,7 +188,7 @@ async function runForge($: CoreEngineInterface, args: string[], timeoutMs: numbe
       const path = folder && norm(folder)
       if (!path || !(windows ? /^(?:[a-z]:\/|\/\/)/i : /^\//).test(path)) continue
       const executable = `${path}/forge${windows ? '.exe' : ''}`
-      if (await $.fs.exists(executable)) return await $.process.run([executable, ...args], { cwd, timeoutMs })
+      if (await $.fs.exists(executable)) return await $.process.run([executable, ...args], options)
     }
     throw new Error(MISSING)
   } catch (error) {
@@ -179,7 +198,7 @@ async function runForge($: CoreEngineInterface, args: string[], timeoutMs: numbe
 }
 
 async function read($: CoreEngineInterface): Promise<Lanes> {
-  const done = await runForge($, ['lanes', '--json'], 5000)
+  const done = await runForge($, ['lanes', '--json'])
   if (done.exitCode !== 0) throw new Error(COMMAND_FAILED)
   return parse(done.stdout)
 }
@@ -352,7 +371,7 @@ export const register: Register = (on, options) => {
           take(c, fresh, await $.clock.now())
           return
         }
-        const done = await runForge($, ['stop', '--id', target.id], 20000)
+        const done = await runForge($, ['stop', '--id', target.id])
         if (done.exitCode !== 0) c.note = 'Forge could not stop the run.'
         // Forge's own words stay visible: the first line of the stop result, else of stderr. The plain result needs no note.
         else {
