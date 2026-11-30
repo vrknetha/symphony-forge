@@ -347,16 +347,16 @@ def preserve_chats(top: Path) -> None:
                         return  # A renamed or deleted spec no longer owns this reader record.
                     checkout, _, notes, _ = story._paths(item, owner)
                     rel = notes.relative_to(checkout).as_posix()
-                    if not notes.resolve().is_relative_to(owner.resolve()):
-                        repo.refuse(sync.REFUSALS["outside"], path=rel)
+                else:
+                    rel = repo.state_path(item)
+                if not (owner / rel).resolve().is_relative_to(owner.resolve()):
+                    repo.refuse(sync.REFUSALS["outside"], path=rel)
+                if folder == "read":
                     fields, _ = story._record(sync.read(notes))
                     if not recovered and (fields.get("conversation") or fields.get("session")):
                         return
-                else:
-                    state = repo.read_state(item, owner)
-                    if not state or state.get("chat"):
-                        return
-                    rel = repo.state_path(item)
+                elif not (state := repo.read_state(item, owner)) or state.get("chat"):
+                    return
                 running = _json(_item_file(owner, item, ".lock", kind))
                 if running and _alive(running) is not False:
                     command = "read" if kind == "Grill" else "work"

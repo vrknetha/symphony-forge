@@ -1,7 +1,7 @@
 """Sync recovers earlier reader chats through a symlinked temporary folder.
 
 The closest sync test covers a missing checkout, not a temporary worktree
-whose path has two spellings or a notes file that points outside it.
+whose path has two spellings or reader and worker chat files outside it.
 This test uses real Git worktrees and the sync command with no production seam.
 """
 
@@ -45,6 +45,29 @@ def test_1_sync_recovers_reader_chats_and_skips_notes_outside_the_worktree(
             notes.unlink(missing_ok=True)
             notes.symlink_to(outside)
 
+    worker_states = {
+        "fix/worker": ".factory/fixes/worker.json",
+        "task/LOCAL-WORK": ".factory/stories/LOCAL/tasks/WORK.json",
+    }
+    outside_tasks = tmp_path / "other tasks"
+    outside_tasks.mkdir()
+    outside_task = outside_tasks / "WORK.json"
+    outside_task.write_bytes(outside.read_bytes())
+    for branch, rel in worker_states.items():
+        owner = tmp_path / branch.replace("/", "-")
+        repo.git("worktree", "add", "-qb", branch, owner.as_posix())
+        state = owner / rel
+        if branch.startswith("fix/"):
+            state.parent.mkdir(parents=True)
+            state.symlink_to(outside)
+            legacy = records.parent / "fix/worker.json"
+        else:
+            state.parent.parent.mkdir(parents=True)
+            state.parent.symlink_to(outside_tasks, target_is_directory=True)
+            legacy = records.parent / "task/LOCAL/WORK.json"
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        legacy.write_text(json.dumps({"checkout": owner.as_posix()}), encoding="utf-8")
+
     _on_a_branch_with_forge_toml(repo)
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -54,4 +77,7 @@ def test_1_sync_recovers_reader_chats_and_skips_notes_outside_the_worktree(
     for key in ("ALIEN", "REMOTE"):
         assert sum(f"plans/{key}.read.md leads outside this repo" in line for line in warnings) == 1
         assert (records / f"{key}.json").is_file()
+    for rel in worker_states.values():
+        assert sum(f"{rel} leads outside this repo" in line for line in warnings) == 1
     assert outside.read_text(encoding="utf-8") == "Keep these notes.\n"
+    assert outside_task.read_text(encoding="utf-8") == "Keep these notes.\n"
