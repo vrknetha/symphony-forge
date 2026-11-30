@@ -1,4 +1,5 @@
 {
+  "allow_large": "Owner chose the logo: four logo SVGs plus the two hero banners",
   "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
   "branch": "fix/use-the-owner-s-chosen-symphony-forge-lo",
   "done_when": "docs/assets/logo/ holds the four Ember to Steel SVGs unchanged from the owner's files, and both hero banners show the matching Ember to Steel mark in place of the Forge Bar",
