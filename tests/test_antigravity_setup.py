@@ -197,7 +197,7 @@ def test_6_new_repo_says_antigravity_is_installed_and_other_repos_are_unchanged(
 
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert not (client / ".agents").exists()
+    assert {path.name for path in (client / ".agents").iterdir()} == {"skills.json", "hooks.json"}
 
     if installed:
         _install_autoreview(tmp_path, monkeypatch)

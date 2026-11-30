@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
+from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
@@ -198,6 +198,7 @@ def startable(top: Path) -> list[str]:
             if line.startswith("Next: forge task start ")]
 
 
+@agychat.context
 def context_hook(args: Any) -> int:
     if native.coordinator_hook():
         return 0

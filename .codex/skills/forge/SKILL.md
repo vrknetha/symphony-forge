@@ -10,6 +10,8 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 Start with `forge next`. It says where things stand and gives the exact next command.
 If it names another coordinator session, use one chat to coordinate the repo.
+All new and adopted repos get the shared guide and workspace hooks for Antigravity.
+Existing repos get them when they upgrade and run `forge sync`. Use Claude Code or Codex to start ideas.
 
 Forge commands remove finished work folders and say how many they removed.
 This includes folders whose branch adds no changes to the default branch,
