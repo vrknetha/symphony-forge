@@ -569,9 +569,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
                 entry.update(output_path=log.as_posix())
                 history, flaky = [], []
-                grouped_pytest = (int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                                  and any(repo.pytest_split(top, candidate) for candidate in
-                                          (command, repo.config(top)["test"])))
+                grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
                 for attempt in range(2):
                     workers = machine.test_cpus(entry)
                     cap = f" --maxprocesses={workers}" if fasttest.XDIST.search(command) else ""
@@ -582,17 +580,17 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                         capped = fasttest.narrow_command(command, [], workers, [], launchers=False)
                     done = fasttest.test_process(top, item, capped, env, entry, ran, log)
                     evidence = results.read_text("utf-8") if results.is_file() else ""
-                    if (not attempt and done.returncode == 5 and grouped_pytest
-                            and any(json.loads(line[len(fasttest.INVOCATION_HEADER):])["exit"] == 5
-                                    for line in evidence.splitlines()
-                                    if line.startswith(fasttest.INVOCATION_HEADER))):
+                    invocations = [json.loads(line[len(fasttest.INVOCATION_HEADER):])
+                                   for line in evidence.splitlines()
+                                   if line.startswith(fasttest.INVOCATION_HEADER)]
+                    if (not attempt and done.returncode == 5 and grouped
+                            and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
                         done = subprocess.CompletedProcess(command, 0, done.stdout +
                                                            "\nThis group got no tests to run.\n")
                     history.append(done.stdout)
                     if not closing or attempt or done.returncode == 0:
                         break
-                    if any(json.loads(line[len(fasttest.INVOCATION_HEADER):]).get("product_failure")
-                           for line in evidence.splitlines() if line.startswith(fasttest.INVOCATION_HEADER)):
+                    if any(run.get("product_failure") for run in invocations):
                         break  # A failed assertion, setup or collection needs a repair, not a retry.
                     failed = sorted({node.split("::", 1)[0] for status, node in
                                      re.findall(r"^(failed|error) (.+)$", evidence, re.M)})
