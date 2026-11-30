@@ -365,7 +365,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
 def _enable(top: Path) -> int:
     """Open, or continue after an interruption, the fix that sets merge = "agent", and close it."""
     default = repo.default_branch(top)
-    if any(os.environ.get(name) for name in ("CLAUDECODE", "CODEX_THREAD_ID")) or repo.current_branch(top) != default:
+    if (any(os.environ.get(name) for name in ("CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"))
+            or "FORGE_WORKER" in os.environ or "FORGE_RUNNER" in os.environ
+            or repo.current_branch(top) != default):
         repo.refuse(REFUSALS["owner_only"], default=default)
     if repo.default_config(top)["merge"] == "agent":
         repo.refuse(REFUSALS["enabled"])
