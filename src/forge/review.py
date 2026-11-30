@@ -112,6 +112,39 @@ def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str
 # --- what a review covers --------------------------------------------------------------
 
 
+OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
+OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
+
+
+def owner_records(state: dict[str, Any]) -> set[str]:
+    """A fix names the exact owner record so older and current checkers hash the same file."""
+    if state.get("kind") != "fix":
+        return set()
+    return set(OWNER_RECORD_MENTION.findall(str(state.get("done_when", ""))))
+
+
+def owner_decisions(top: Path, base: str, files: list[str], state: dict[str, Any]) -> set[str]:
+    from forge import story
+
+    named = owner_records(state).intersection(files)
+    decisions = named & {"plans/ideas.md"}
+    intent = OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
+    words = set(re.findall(r"\b\w+\b", intent.lower()))
+    for path in named - decisions:
+        old = story.json_of(repo.read_blob(top, f"{base}:{path}"))
+        new = story.json_of(repo.read_blob(top, f"HEAD:{path}"))
+        if (new.get("status") == "done" and "outcome" in words
+                and isinstance(new.get("outcome"), str) and new["outcome"].strip()
+                and new["outcome"] != old.get("outcome")):
+            decisions.add(path)
+        drop = new.get("drop")
+        if (new.get("status") == "dropped" and isinstance(drop, dict) and drop.get("because")
+                and ("hold" if drop.get("later") is True else "drop") in words
+                and (old.get("status"), old.get("drop")) != ("dropped", drop)):
+            decisions.add(path)
+    return decisions
+
+
 def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: str,
                 reviewed_level: str | None = None, findings: list[Any] | None = None, *,
                 branch_diff: bool = False, diff_base: str | None = None) -> str:
@@ -704,8 +737,9 @@ def commit_paragraph(top: Path, base: str, label: str, head: str = "HEAD") -> st
         # Any words between the label and its colon on that line still name the paragraph.
         found = re.search(r"^" + re.escape(label.removesuffix(":")) + r"\b[^\n]*?:.*",
                           message, re.M | re.S)
-        if not (files and all(f.startswith(BOOKKEEPING) for f in files)) and (
-                found or label != "Proof list:"):
+        owner_proof = label == "Proof list:" and found and any(re.fullmatch(OWNER_RECORD, f) for f in files)
+        if owner_proof or (not (files and all(f.startswith(BOOKKEEPING) for f in files))
+                           and (found or label != "Proof list:")):
             return found[0].strip() if found else ""
     return ""
 
