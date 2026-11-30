@@ -50,7 +50,7 @@ GROUP_HELP = {
 
 # A task's or fix's status, as WORK and CLOSE write it: what it means and what to run next.
 STATUS = {
-    "started": ("{label} is started; its worker hasn't run yet.", "forge work {item}"),
+    "started": ("{label} is started; its worker hasn't run yet.", "forge land {item}"),
     "working": ("A worker is building {label}.", "wait for it to finish, then forge close {item}"),
     "reviewing": ("{label} is being reviewed.", "wait for the review, then forge close {item}"),
     "fixing": ("Close stopped on {label}: {reason}.", "forge work {item}"),
@@ -1141,9 +1141,11 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         next_step = (step.format(**values) if step == "forge merge {item}"
                      else f"merge {url}, then forge next")
         return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
-    built = _builder(item, state, path or top, refusals) if step == "forge work {item}" else ""
-    if step == "forge work {item}" and not built and state.get("tool"):
-        built = f"  # {state['tool'].title()} builds it"
+    built = ""
+    if step in ("forge work {item}", "forge land {item}"):
+        built = _builder(item, state, path or top, refusals)
+        if not built and state.get("tool"):
+            built = f"  # {state['tool'].title()} builds it"
     wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
                              pr, checks, "build")
     return answered + [sentence.format(**values), *([wait] if wait else []),
@@ -1161,7 +1163,7 @@ def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) ->
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """The worker beside a forge work line, chosen as forge work chooses it, with where its
+    """The worker beside a build step, chosen as forge work chooses it, with where its
     settings came from, when a forge.local.toml sets any; "" otherwise."""
     cfg = _report_config(folder, refusals)
     if "local" not in cfg:

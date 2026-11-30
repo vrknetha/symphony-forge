@@ -20,9 +20,10 @@ the work.
    and checks it through `forge land`, merges it when `merge = "agent"` (or polls until a person
    merges), removes finished folders, and ends when nothing is left to do. Run `forge next` to see
    ready work and the runner's next action. Let the runner handle routine work. Act when Forge
-   asks for an owner decision.
-4. `forge close <item>` closes an item by hand when needed, when tests pass and review finds no
-   serious problem.
+   asks for an owner decision. For a newly started item, run `forge land <item>` in the background
+   if the runner has not picked it up.
+4. Run `forge work <item>` or `forge close <item>` when land gives that next step or a person asks
+   for one build round or one close.
 5. The human merges unless the default branch's `forge.toml` has `merge = "agent"`.
    Then, once close says Ready, the agent or runner runs `forge merge <item>`. The story's last task
    merge records it done, using `--outcome "<outcome>"` or its title. Use `forge story done` on an

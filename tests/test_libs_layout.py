@@ -322,7 +322,7 @@ def test_6_existing_apps_keep_their_layout(repo, gh, tmp_path, case):
     _fixture_git(repo, tmp_path, "add", "-A", cwd=top)
     _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Sync the app guide", cwd=top)
     log = install_claude(repo)
-    item = re.search(r"Next: forge work ([^\s]+)", started.stdout)[1]
+    item = re.search(r"Next: forge land ([^\s]+)", started.stdout)[1]
     worked = repo.forge("work", item, cwd=top)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]

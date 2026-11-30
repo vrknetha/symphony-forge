@@ -122,14 +122,15 @@ the next merge.
 | "Do it now" (an idea-list entry) | `forge start "<the owner's new words>: <the entry's idea without its deferral words>"`, for example `forge start "Do it now: add dark mode"`. Then remove the entry from the main checkout's file while it is waiting, or else in the new item's branch |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |
-| "Build it" | `forge work <item>` |
+| "Build it" | Run `forge land <item>` in the background after the item starts. Let the runner handle it if it is already running |
+| "Run one build round" | `forge work <item>` when land prints it as the next step or a person asks for one round |
 | "Choose a builder for one item" | Add `--tool claude`, `--tool codex` or `--tool antigravity` to `forge work <item>`, `forge land <item>`, `forge task start <KEY>/<TASK>` or `forge fix start` |
-| "Tell the worker this round" | `forge work <item> --note "<text>"` |
+| "Tell the worker this round" | `forge land <item> --note "<text>"` to resume a stopped land run, or `forge work <item> --note "<text>"` for a single requested round |
 | "Ask about this code" | Hand the question to the session's `explorer` subagent role |
-| "Close it" or "Is it ready?" | `forge close <item>` |
+| "Close it" or "Is it ready?" | `forge close <item>` when land prints it as the next step or a person asks for one close |
 | "What were the review findings?" after a close | `forge close <item> --show` in the item's checkout prints the latest saved review in full, with each finding's state; never close again just to read it |
 | "A person asks to skip the model review" | For a task or fix, run `forge close <item> --no-review --by "<name>" --reason "<why>"` only when a person asks |
-| "Land it" | `forge land <item>` (the background runner already runs it automatically; run by hand only to continue a stopped item or when a notice asks) |
+| "Land it" | Run `forge land <item>` in the background if the runner has not picked it up, or to continue a stopped run |
 | "Land everything that's ready" | `forge land --all`, run in the background; never a hand-made merge lane |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
 | "Let the agent merge" | The owner runs `forge merge enable` in a terminal outside Claude Code or Codex; never you |
@@ -196,8 +197,9 @@ choices made while answering notes when asking for approval, and asks the owner 
 says a plan needs an answer. A coordinator no longer starts each approved part, starts each fix build, watches
 background runs, checks `forge next` after every merge, or copies the queue into the handoff note;
 answer notices and builders' questions instead. Each notice names the repo, the item, and its
-question, refusal with next step, or pull request link; run `forge land <item>` by hand only when
-a notice says the runner cannot, or to continue an item the owner stopped. Start a settings fix
+question, refusal with next step, or pull request link. When a start command or `forge next`
+gives `forge land <item>` as the next step, run it in the background if the runner has not
+picked up the item. Start a settings fix
 with `--done` naming `forge.toml` so its worker can edit the named settings with no chat. New and
 existing repos get this on upgrade.
 
@@ -1393,9 +1395,9 @@ when linked to a spec, it must also serve that spec's behaviour.
 It counts this release's active builder rounds in `Builds running: N of M`.
 New repos get this guidance at setup. Existing repos get it on upgrade and sync.
 Forge's background runner starts each ready part after approval and builds, closes and merges
-started parts and fixes through `forge land`. Check `forge board` and `forge next` to see progress;
-start or land an item by hand only when a notice says the runner cannot, or run `forge land <item>`
-to continue an item the owner stopped. One machine runs work rounds on half its available cores (at least one place),
+started parts and fixes through `forge land`. Check `forge board` and `forge next` to see progress.
+If you start an item by hand, run `forge land <item>` in the background as its first build step.
+One machine runs work rounds on half its available cores (at least one place),
 across all its repos; the rest wait in line. Reads and reviews take no agent place.
 On GitHub Actions (`GITHUB_ACTIONS=true`), tests use all available runner cores,
 without reserving cores for agents or other runner jobs. Laptops keep their existing share.
@@ -1509,8 +1511,9 @@ and any question. Forge sets these for each thread, including resumed threads; n
 `forge.toml` nor user or project Codex settings can turn them up. New and upgraded repos get
 this automatically, with no setting to change.
 
-When one sentence would help a worker finish its next round, give it with
-`forge work <item> --note "<text>"`. The note appears under "From the coordinator" in that
+When a land run stops for a person and the next round needs a note, resume with
+`forge land <item> --note "<text>"`. Use `forge work <item> --note "<text>"` when a person
+asks for a single round. The note appears under "From the coordinator" in that
 round's brief and is recorded with the turn. Give it again if a later round needs it; a note
 does not change the item's Scope. One round with a note clears every answered question. `forge fix allow-large` or `forge fix amend`
 clears every question in a paragraph that names that command, even a second question there that it
@@ -1520,9 +1523,8 @@ the worker to repeat the question shorter. A question that asks for other comman
 a `--note` round. Read a close finding and the code it cites before deciding
 whether the worker needs a note or the finding should be dismissed with evidence.
 
-If a worker ends with a `Question:` paragraph, answer with
-`forge work <item> --note "<answer>"`. The worker waits for that answer: another work round
-without a note and `forge close <item>` both refuse until the answering round completes, and
+If a worker ends with a `Question:` paragraph, give the answer as the note. Until the answering
+round completes, another work round without a note and `forge close <item>` both refuse, and
 `forge next` shows the question with that answer step. The
 answer returns to the same conversation when it can resume; a fresh brief carries both the
 question and answer. Workers change files outside Scope that the change needs and name them in
