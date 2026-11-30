@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 182,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 137,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,47 +50,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "29c2794ffd7665c3c61a56408b122ce010fdcfa201eac01022382620279b5198",
-    "changed": "bc46782b677ffcc8ebc7a222c604f2a206f89a9ba7fa864d391196e8a623fc14",
-    "commit": "74820089c211a02ee07d2a81665d78f701dbdb33",
+    "branch_diff": "0014f9dc697f247f801bf20e1ba352ed657e3020997bb3f112ec48e3826f1acc",
+    "changed": "5b5ba8b5ac330413c202cea6c12aaefdd337bc91c2aa918357c12c7cdd139dcc",
+    "commit": "8f606be9b322b123dba548f04d7a19876e73343c",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the @pytest.mark.platform test suite on Windows CI fails test_1 when forge test --full executes \"true\" under cmd.exe\n\n`tests/test_release_branch.py:127` marks `test_1_daily_work_follows_the_default_branch_and_the_setting_is_checked` with `@pytest.mark.platform`, and `tests/test_release_branch.py:182,188-189` configures `test = \"true\"` in `forge.toml` and asserts `repo.forge(\"test\", \"--full\").returncode == 0`. `forge test --full` runs the command via `subprocess.Popen(command, shell=True, ...)` (`src/forge/fasttest.py:798-801`). On Windows, `shell=True` invokes `cmd.exe`, which has no `true` builtin or command, so the test exits non-zero. Use a cross-platform command with `sys.executable` (for example `f'\"{Path(sys.executable).as_posix()}\" -c \"pass\"'`, matching `tests/test_testplace_fullrun.py:378`).",
-        "file": "tests/test_release_branch.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 182,
-        "priority": "P1",
-        "title": "test_1 runs Unix-only test = \"true\" in a @pytest.mark.platform test, failing on Windows",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - removing the work_refs skip in githooks.pre_push so every task push reads origin/main:forge.toml still passes test_21_pre_push\n\n`tests/test_githooks.py:130-137` claims to prove that pushing `task/no-settings` skips reading `forge.toml` by asserting `task_push.returncode == 0` and `\"forge.toml\" not in trace.read_text(\"utf-8\")` from `GIT_TRACE2_EVENT`. However, `release.setting(top)` (`src/forge/release.py:19`) reads `forge.toml` via `story.show(top, \"origin/main\", \"forge.toml\")` -> `repo.read_blob` (`src/forge/repo.py:161-162`) -> `blob_bytes` (`src/forge/repo.py:183-185,206`), which spawns `git cat-file --batch` and sends `origin/main:forge.toml` over stdin (never in argv, and with no fallback to `git show` when missing). Because `GIT_TRACE2_EVENT` does not log stdin sent to `git cat-file --batch` and `release.setting` treats a missing file as `None`, both assertions still pass if the `work_refs` guard at `src/forge/githooks.py:238-239` is removed. Assert that no `cat-file` invocation runs in the trace (or also push a `task/` branch while `origin/main:forge.toml` contains an invalid/same-branch `release_branch` that `release.setting` would refuse if called).",
-        "file": "tests/test_githooks.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 137,
-        "priority": "P1",
-        "title": "Gate: tests/test_githooks.py::test_21_pre_push",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a transient network failure interrupts git push and the immediate ls-remote check in forge release, leaving the temporary local tag so retrying forge release fails\n\n`src/forge/release.py:186` creates the local annotated tag `refs/tags/<tag>`, sets `uncertain = True` at line 200, and runs `git push --atomic` at lines 202-205. When the push fails because origin is temporarily unreachable, `_refs(top, origin, *names)` at line 211 also fails, hitting `except repo.Refused:` at lines 212-214 while `uncertain` is still `True`. The `finally` block (`src/forge/release.py:221-222`) therefore skips `git update-ref -d tag_ref tag_object` and leaves the temporary local tag behind. Once connectivity returns and the user follows `TRY_AGAIN` (`then run forge release again`), origin has no `tag_ref` (line 172 is false) and `git tag -a` at line 186 fails because the leftover local tag already exists. Deleting the invocation's own `tag_object` whenever `not published` is safe even if origin did receive the push, because retrying `forge release` checks `origin` via `_refs` and reports it as already released.",
-        "file": "src/forge/release.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 221,
-        "priority": "P1",
-        "title": "Uncertain push failure in forge release leaves the temporary local tag behind and breaks retry",
-        "work": 1
-      }
-    ],
-    "id": "9360c3ca-33cd-4263-a0c1-49619d0aa164",
-    "status": "blocked"
+    "findings": [],
+    "id": "29e65558-719b-47fb-9b1a-7fdb2cbec837",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T17:42:22.473714+00:00",
@@ -109,6 +78,10 @@
       "at": "2026-11-30T18:45:14.914978+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:50:37.479815+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
