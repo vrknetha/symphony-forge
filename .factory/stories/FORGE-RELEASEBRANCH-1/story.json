@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-11-30T15:52:45.923091+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01FdrEREJtUxviMqypAvM6re",
+    "hash": "5b1b7051f0fdfe4320853bd598f6a645bf8cac7fd5302660b5f07227a46cb175",
+    "round": 2,
+    "runtime": "claude",
+    "session": "26518c53-7541-418c-a81e-9f4aa1925767"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d0b-3f51-74c0-8919-e245cc239ce8",
+    "head": null,
+    "start": "5d2fb4e8434b4584aeabe721370039709b37f17e"
+  },
+  "doc": "plans/FORGE-RELEASEBRANCH-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-30T15:15:01.437757+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T15:37:07.174708+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-30T15:44:15.394128+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-30T15:52:45.923359+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Release from a separate production branch",
+  "touches": 1
+}
