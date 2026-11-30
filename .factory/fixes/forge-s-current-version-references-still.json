@@ -1,4 +1,5 @@
 {
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "5f82eccdad3bc297b5856e624602f3a46ea5bb8c",
   "branch": "fix/forge-s-current-version-references-still",
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.55, older minimum-version references are preserved, and src/forge/release-notes/v1.2.55.md gives agents one actionable line per merged change and records the unconfirmed live Antigravity chat check with a Workaround line. The release notes check, release version tests, and release notes tests pass, with changes limited to those needed for the release.",
@@ -12,18 +13,5 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-11-30T20:44:09.813449+00:00",
-    "predicted_files": [
-      ".claude-plugin/marketplace.json",
-      "forge.toml",
-      "scripts/install-mac.sh",
-      "scripts/install-windows.ps1",
-      "src/forge/__init__.py",
-      "src/forge/mod/.claude-plugin/plugin.json"
-    ],
-    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
-    "wait_id": "a8262a1e-7626-415b-9134-5cb4bb97f1d0"
-  },
   "why": "Forge\u2019s current version references still point to the previous release, and agents need release notes explaining what merged since v1.2.54 and what remains unverified."
 }
