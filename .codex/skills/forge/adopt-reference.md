@@ -76,8 +76,8 @@ keep existing settings until that fix changes them. An explicit `test_place` kee
 
    New repos leave `fast_test` unset, except a new starter, whose init writes one for its own script
    when it ships `scripts/affected.mjs`.
-   Its init keeps `test = "node scripts/test.mjs"` for full runs and writes
-   `fast_test = "node scripts/test.mjs {base}"`.
+   Init uses `node scripts/test.mjs` for full runs and `node scripts/test.mjs {base}`
+   for changes. In a new TypeScript starter, both commands also include `--group {group}/{groups}`.
    The Python starter accepts a base in `node scripts/test.mjs <base>`; `--list` prints commands
    without running them. API changes select API types, ruff, mypy, import checks and all API
    tests, since HTTP tests have no import graph. Web and library changes select ESLint, the
