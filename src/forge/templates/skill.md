@@ -330,6 +330,30 @@ recommendation first. Save the answer before moving to the next question.
   with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
   notice gives the same choices.
 
+## Switch a live repo to a separate production branch
+
+New and newly adopted repos use one branch. Existing repos get these instructions on upgrade
+and `forge sync`. Forge leaves the setting unset until the owner asks to switch.
+
+1. Pause the runner and routine merges. Have the owner identify and point production automation
+   at `main` before changing the default branch.
+2. Create `develop` at the current production commit on `main` and push it to GitHub. Then
+   change the default branch on GitHub to `develop`.
+3. In each coordinator and worker clone, run `git fetch origin` and then
+   `git remote set-head origin --auto`.
+4. Retarget open pull requests from `main` to `develop` in place. Keep stacked pull requests
+   on their parent branches.
+5. Configure the checks on `develop`, including the pull request check and the nightly full run.
+   Use a settings fix to add `release_branch = "main"` to `forge.toml` and run `forge sync` on
+   that fix. Review and merge the setting and the synced workflow through the normal checked path
+   into `develop`. Then resume the runner and routine merges.
+
+Run `forge release <tag>` only on the owner's explicit release instruction. The newest
+`develop` commit needs a passing full test run. Work merged into `develop` waits for a release
+until a version tag on `main` includes it. Anyone with write access can push directly to an
+unprotected release branch by skipping local Git hooks. A refusal from GitHub's branch
+protection API gives no release proof.
+
 ## Merges and settings
 
 The default branch starts no test run automatically after a merge. Pull requests keep their tests,
