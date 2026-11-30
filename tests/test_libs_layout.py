@@ -231,8 +231,10 @@ def test_3_the_python_web_app_uses_the_same_libraries(repo, gh, tmp_path, tmp_pa
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
+    web_config = Path("apps/web/vitest.config.ts")
     for relative in PYTHON_REACT_PATHS:
-        _assert_first_commit_has(client, STARTER / relative, relative)
+        _assert_first_commit_has(client, STARTER / relative, relative, excluded=(web_config,))
+    _assert_first_commit_has(client, PYTHON_STARTER / web_config, web_config)
 
     for module in ("auth", "history", "organisations", "projects"):
         relative = Path("libs") / module / "contracts"
