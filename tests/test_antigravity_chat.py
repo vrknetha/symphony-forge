@@ -13,6 +13,7 @@ from test_worker import calls, install_claude
 STORY = "FORGE-AGYCHAT-1"
 
 
+@pytest.mark.platform
 def test_1_init_adopt_and_sync_install_antigravity_chat(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr

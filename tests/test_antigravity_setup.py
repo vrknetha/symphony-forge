@@ -126,16 +126,10 @@ def test_5_doctor_reports_antigravity(repo, gh, tmp_path, monkeypatch):
     assert "Antigravity" not in checked.stdout + checked.stderr
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
 
-    # Sync the opt-in on the approved story branch, then fast-forward the initialized checkout.
+    # Init already installed the workspace files. Bring the story and its worker settings to main.
     client_repo = type(repo)(client, repo.bin)
     _doctor_settings(repo, client, workers="antigravity", reviews="antigravity")
     seed_story(client_repo)
-    client_repo.git("checkout", "story/BOARD")
-    synced = repo.forge("sync", cwd=client)
-    assert synced.returncode == 0, synced.stdout + synced.stderr
-    client_repo.git("add", "-A")
-    client_repo.git("commit", "-qm", "Sync Antigravity setup")
-    client_repo.git("checkout", "main")
     client_repo.git("merge", "--ff-only", "story/BOARD")
     monkeypatch.delenv("STUB_AGY_SIGNED_OUT", raising=False)
     monkeypatch.setenv("SSH_CONNECTION", "127.0.0.1 1234 127.0.0.1 22")
