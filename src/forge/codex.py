@@ -77,7 +77,6 @@ FORGE_HOOKS = [{"eventName": event[0].lower() + event[1:], "matcher": matcher, "
                for command in (sync.command(hook), *(old.format(hook=hook) for old in EARLIER_COMMANDS))]
 
 REFUSALS = {
-    # Sync turns these three into warnings after it writes its files: see preserve_chats.
     "chat_owner": ("More than one worktree holds docs/specs/{item}.md, so sync can't tell which "
                    "branch owns its earlier reader chat.", ""),
     "chat_origin": ("Codex has no starting commit for the earlier reader chat of "
@@ -264,8 +263,7 @@ def preserve_chats(top: Path) -> None:
              if branch != repo.default_branch(top)}
     refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
     with tempfile.TemporaryDirectory(prefix="forge-chats-") as temporary:
-        def keep(path: Path) -> None:
-            folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
+        def keep(path: Path, folder: str, item: str) -> None:
             if folder not in ("fix", "task", "read"):
                 return
             saved = _json(path)
@@ -347,11 +345,13 @@ def preserve_chats(top: Path) -> None:
                 if folder == "read":
                     if not branch and not (owner / "docs/specs" / f"{item}.md").is_file():
                         return  # A renamed or deleted spec no longer owns this reader record.
-                    _, _, notes, _ = story._paths(item, owner)
+                    checkout, _, notes, _ = story._paths(item, owner)
+                    rel = notes.relative_to(checkout).as_posix()
+                    if not notes.resolve().is_relative_to(owner.resolve()):
+                        repo.refuse(sync.REFUSALS["outside"], path=rel)
                     fields, _ = story._record(sync.read(notes))
                     if not recovered and (fields.get("conversation") or fields.get("session")):
                         return
-                    rel = notes.relative_to(owner).as_posix()
                 else:
                     state = repo.read_state(item, owner)
                     if not state or state.get("chat"):
@@ -386,11 +386,11 @@ def preserve_chats(top: Path) -> None:
                     repo.git("worktree", "remove", str(owner), cwd=top)
 
         for path in paths:
+            folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
             try:
-                keep(path)
+                keep(path, folder, item)
             except repo.Refused as refused:
                 # Generated files are already written; the record stays in .git/forge untouched.
-                folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
                 what, command = ("reader", "read") if folder == "read" else ("worker", "work")
                 print(f"Warning: {refused}\nThe earlier {what} conversation for {item} stays on "
                       f"this machine only; run forge {command} {item} on its own branch before "
