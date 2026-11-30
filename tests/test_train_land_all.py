@@ -522,7 +522,8 @@ def test_2_changes_that_cannot_join_stay_out(train, monkeypatch, request, varian
             assert lines.index("hh: Closing hh.") < lines.index("aa merged."), text
             assert [number for number, _ in _merge_heads(env)][1:6] == [  # jb merged before the run
                 _number(f"fix/{slug}") for slug in ("aa", "bb", "jj", "ff", "gg")], text
-            assert any(line.startswith("kk: ") and RERUN in line for line in lines), text
+            assert "kk merged." in lines, text
+            assert not any(line.startswith("kk: ") and RERUN in line for line in lines), text
             assert not any(line.startswith("hh: ") and RERUN in line for line in lines), text
             assert "Needs you (2): cc, ee" in done.stdout, text
     elif variant == "stacked":
@@ -604,9 +605,12 @@ def test_3_a_failure_in_one_change_takes_it_out(train, monkeypatch, request, var
     slugs, broken = (("aa", "bb"), "aa") if variant == "two" else (("aa", "bb", "cc"), "bb")
     path = f"src/{broken}.py"
     baseline = "x = 0\n\n\ny = 0\n"
-    _on_main(env, path, baseline)
-    heads = _ready(env, monkeypatch, slugs, files={broken: {path: baseline.replace("x = 0", "x = 1")}})
-    _rival(env, {path: baseline.replace("y = 0", "y = 1")})
+    shared = "src/shared.py"
+    _on_main(env, shared, baseline)
+    heads = _ready(env, monkeypatch, slugs, files={
+        broken: {path: f"print('{broken}')\n", shared: baseline.replace("x = 0", "x = 1")},
+    })
+    _rival(env, {shared: baseline.replace("y = 0", "y = 1")})
     # passes: the change that left has a green check of its own. behind: GitHub's up-to-date rule could not
     # be read, so once the others merged, close finds the change that left behind and brings main in.
     _stub(env, red_train={"in": f"src/{broken}.py", "settle": variant != "two"},
