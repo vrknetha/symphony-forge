@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-30T17:20:57.406661+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T17:25:39.190938+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Claude Code desktop can start without Forge\u2019s install folder in its command search path, and the pane\u2019s short deadline can also cut off a slow first launch."
+  "stuck": {
+    "close": null,
+    "head": "52c23db73c8b6bace7e0ac4930db8775ca719a83",
+    "keys": {},
+    "round": null
+  },
+  "why": "Claude Code desktop can start without Forge\u2019s install folder in its command search path, and the pane\u2019s short deadline can also cut off a slow first launch.",
+  "worker": "codex"
 }
