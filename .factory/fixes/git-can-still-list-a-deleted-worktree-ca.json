@@ -1,6 +1,13 @@
 {
   "base": "44fbd33e6c89931c01eae7bab47a675d1e317110",
   "branch": "fix/git-can-still-list-a-deleted-worktree-ca",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22b33-c61f-7732-bee6-95c9cdde782c",
+    "head": null,
+    "start": "a364d79af3a9ce410191e324245e62de8dd0aea0"
+  },
   "done_when": "Board, cleanup, and runner scans skip worktrees Git marks as prunable or whose folders are missing, and one regression test confirms that forge next prints its normal output with a prunable entry.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
