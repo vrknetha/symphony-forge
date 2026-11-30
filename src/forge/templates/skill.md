@@ -1884,6 +1884,11 @@ command where the runner expects its shard number and total, for example
 `vitest run --shard={group}/{groups}`. Forge fills these values for each job and uses `1` for both
 outside CI. For a direct pytest command with pytest-split, Forge adds the split options automatically.
 The PR job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
+New TypeScript and Python starter apps run browser tests and install the browser only in the
+full run. The TypeScript starter runs API test files in parallel. Upgrades keep existing apps'
+test scripts. To adopt the change in an existing app, get the owner's agreement and copy the
+matching starter's `scripts/test.mjs` in a fix. For TypeScript, also copy the API Vitest config
+and adapt the API test fixtures to keep their data independent.
 Forge chooses each job's groups from its own command. The `forge test --pytest` picker
 splits the underlying `test` command.
 When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,

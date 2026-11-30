@@ -31,19 +31,26 @@ export function csrfToken(response: request.Response): string {
   return cookie.slice('starter_csrf='.length).split(';', 1)[0];
 }
 
-export async function invite(client: ApiClient, csrf: string, email: string, service: LogService = 'api'): Promise<string> {
-  const previousLogCount = logEvents(service).length;
-  await client
+export async function invite(client: ApiClient, csrf: string, email: string): Promise<string> {
+  const response = await client
     .post('/api/v1/invites')
     .set('x-csrf-token', csrf)
     .send({ email })
     .expect(201);
 
-  const event = logEvents(service).slice(previousLogCount).reverse()
-    .find(({ context }) => typeof context?.inviteUrl === 'string');
-  if (!event) throw new Error('The API did not log a test invite link.');
-  const token = new URL(String(event.context?.inviteUrl)).searchParams.get('token');
+  const inviteUrl = response.body.data?.inviteUrl;
+  if (typeof inviteUrl !== 'string') throw new Error('The API did not return a test invite link.');
+  const token = new URL(inviteUrl).searchParams.get('token');
   if (!token) throw new Error('The invite link has no token.');
+  return token;
+}
+
+export function resetTokenFromLog(correlationId: string): string {
+  const event = logEvents('api').reverse().find(({ context, correlationId: eventCorrelationId }) =>
+    eventCorrelationId === correlationId && typeof context?.resetUrl === 'string');
+  if (!event) throw new Error('The API did not log a reset link for this request.');
+  const token = new URL(String(event.context?.resetUrl)).searchParams.get('token');
+  if (!token) throw new Error('The reset mail log has no reset token.');
   return token;
 }
 

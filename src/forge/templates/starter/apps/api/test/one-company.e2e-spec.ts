@@ -92,7 +92,7 @@ describe('one-company API', () => {
       .expect(201);
 
     const member = credentials();
-    const token = await invite(adminClient, csrf, member.email, 'one-company-api');
+    const token = await invite(adminClient, csrf, member.email);
     const memberClient = request.agent(oneCompanyApiBaseUrl);
     const joined = await memberClient
       .post('/api/v1/auth/accept-invite')
@@ -121,7 +121,7 @@ describe('one-company API', () => {
       .expect(201);
 
     const member = credentials();
-    const token = await invite(adminClient, csrf, member.email, 'one-company-api');
+    const token = await invite(adminClient, csrf, member.email);
     const memberJoin = await request(oneCompanyApiBaseUrl)
       .post('/api/v1/auth/accept-invite')
       .send({ email: member.email, password: member.password, token })
