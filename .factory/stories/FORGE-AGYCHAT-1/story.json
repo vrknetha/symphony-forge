@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22bad-9797-7cf2-a4fa-b6952434381b",
+    "head": null,
+    "start": "c7ed6f5a9fee996bb22f7370c2f9adb122a5bfcf"
+  },
   "doc": "plans/FORGE-AGYCHAT-1.md",
   "status": "planning",
   "steps": [
