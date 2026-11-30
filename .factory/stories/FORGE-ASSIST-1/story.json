@@ -10,7 +10,15 @@
     "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
   },
   "doc": "plans/FORGE-ASSIST-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-11-30T16:28:16.916495+00:00",
+    "because": "Owner, 30 Nov 2026: held; 5 parts shipped, the half-built parts stop until a client wants an in-app assistant (--undo brings it back)",
+    "by": "vrknetha <vrknetha@gmail.com> 1796056096 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-10-28T14:12:39.033253+00:00",
