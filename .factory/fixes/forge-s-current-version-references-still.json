@@ -2,6 +2,13 @@
   "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "5f82eccdad3bc297b5856e624602f3a46ea5bb8c",
   "branch": "fix/forge-s-current-version-references-still",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22e33-e146-7ba0-94df-1d8eee331d3d",
+    "head": null,
+    "start": "5cb1d08d7851c1cbbdb478cee65e86f8673e48ac"
+  },
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.55, older minimum-version references are preserved, and src/forge/release-notes/v1.2.55.md gives agents one actionable line per merged change and records the unconfirmed live Antigravity chat check with a Workaround line. The release notes check, release version tests, and release notes tests pass, with changes limited to those needed for the release.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
