@@ -1,4 +1,5 @@
 {
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "ea468e8b07412c98b8a98663729673a168abff44",
   "branch": "fix/forge-still-identifies-and-installs-itse-4",
   "done_when": "The release diff contains only the v1.2.54 version updates and release notes, preserves older minimum-version references, and passes the release notes checker and release tests. The current references include the forge.toml pin and uv.lock, and the notes cover every merge since v1.2.53 with actionable entries and Workaround lines for known issues, including the prerelease tag sort follow-up in release_lines.",
@@ -12,18 +13,5 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-11-30T07:23:36.033973+00:00",
-    "predicted_files": [
-      ".claude-plugin/marketplace.json",
-      "forge.toml",
-      "scripts/install-mac.sh",
-      "scripts/install-windows.ps1",
-      "src/forge/__init__.py",
-      "src/forge/mod/.claude-plugin/plugin.json"
-    ],
-    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
-    "wait_id": "77391ce0-a668-41bf-82ef-3b9a98624275"
-  },
   "why": "Forge still identifies and installs itself as v1.2.53, and the changes merged since that release need release notes that tell agents and owners what to do."
 }
