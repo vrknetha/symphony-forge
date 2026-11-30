@@ -139,24 +139,6 @@ importers:
         specifier: workspace:*
         version: link:../../shared/api-types
 
-  libs/auth/server:
-    dependencies:
-      '@app/auth-contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/organisations-contracts':
-        specifier: workspace:*
-        version: link:../../organisations/contracts
-
-  libs/core/server:
-    dependencies:
-      '@app/shared-util':
-        specifier: workspace:*
-        version: link:../../shared/util
-
   libs/core/web:
     dependencies:
       '@app/shared-ui':
@@ -172,82 +154,17 @@ importers:
         specifier: workspace:*
         version: link:../../shared/api-types
 
-  libs/history/server:
-    dependencies:
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/history-contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@app/shared-util':
-        specifier: workspace:*
-        version: link:../../shared/util
-
-  libs/mcp/server:
-    dependencies:
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/organisations-contracts':
-        specifier: workspace:*
-        version: link:../../organisations/contracts
-
-  libs/notifications/contracts: {}
-
-  libs/notifications/server:
-    dependencies:
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/notifications-contracts':
-        specifier: workspace:*
-        version: link:../contracts
-
   libs/organisations/contracts:
     dependencies:
       '@app/shared-api-types':
         specifier: workspace:*
         version: link:../../shared/api-types
 
-  libs/organisations/server:
-    dependencies:
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/history-contracts':
-        specifier: workspace:*
-        version: link:../../history/contracts
-      '@app/organisations-contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@app/shared-util':
-        specifier: workspace:*
-        version: link:../../shared/util
-
   libs/projects/contracts:
     dependencies:
       '@app/shared-api-types':
         specifier: workspace:*
         version: link:../../shared/api-types
-
-  libs/projects/server:
-    dependencies:
-      '@app/auth-contracts':
-        specifier: workspace:*
-        version: link:../../auth/contracts
-      '@app/core-server':
-        specifier: workspace:*
-        version: link:../../core/server
-      '@app/history-contracts':
-        specifier: workspace:*
-        version: link:../../history/contracts
-      '@app/projects-contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@app/shared-util':
-        specifier: workspace:*
-        version: link:../../shared/util
 
   libs/shared/api-types: {}
 

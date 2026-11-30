@@ -104,6 +104,11 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
     assert project["tags"] == ["type:contracts", f"scope:{plural}"]
     server_project = json.loads((client / f"libs/{plural}/server/project.json").read_text("utf-8"))
     assert server_project["tags"] == ["type:server", f"scope:{plural}"]
+    linter = "oxlint" if lint_config == ".oxlintrc.json" else "eslint"
+    for kind, project in (("contracts", project), ("server", server_project)):
+        assert project["targets"]["lint"]["options"]["command"] == (
+            f"{linter} libs/{plural}/{kind}"
+        )
     base = (client / "apps/api/prisma/schema/base.prisma").read_text("utf-8")
     assert re.search(r'schemas\s*=\s*\[[^\]]*"' + re.escape(plural) + r'"', base)
     auth = (client / "apps/api/prisma/schema/auth.prisma").read_text("utf-8")
@@ -989,7 +994,15 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                 rel: (client / rel).read_bytes() for rel in written
             }
             if starter == "typescript":
+                # Each app uses its own linter; compare the rest of the generated project
+                # settings after checking each exact lint command in _assert_api_output.
+                for kind in ("contracts", "server"):
+                    rel = f"libs/{plural}/{kind}/project.json"
+                    project = json.loads(outputs[label][plural][rel])
+                    project["targets"]["lint"]["options"]["command"] = "<lint command>"
+                    outputs[label][plural][rel] = json.dumps(project).encode("utf-8")
                 model = one.capitalize()
+                lint_config = _lint_config(client)
                 additions = {
                     "apps/api/prisma/schema/auth.prisma": "\n" + "\n".join(
                         f'  {verb}{plural.capitalize()} {model}[] @relation("{model}{relation}By")'
@@ -1003,11 +1016,11 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                         f"\nimport {{ {plural.capitalize()}Module }} from '@app/{plural}-server';",
                         f"\n    {plural.capitalize()}Module,",
                     ),
-                    _lint_config(client): (
-                        f'\n          {{ "sourceTag": "scope:{plural}", '
+                    lint_config: (
+                        f'\n              {{ "sourceTag": "scope:{plural}", '
                         f'"onlyDependOnLibsWithTags": ["scope:{plural}", "scope:core", '
                         '"scope:shared", "type:contracts"] },'
-                        if _lint_config(client) == ".oxlintrc.json" else
+                        if lint_config == ".oxlintrc.json" else
                         f"\n          {{ sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
                         f"['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'] }},"
                     ),
@@ -1020,16 +1033,11 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                         assert after.count(part) == 1, rel
                         after = after.replace(part, "", 1)
                     assert after == shared_before[rel], rel
-                    # Compare only this feature's addition across releases. The preservation
-                    # assertion above checks every other character, with native newlines read as LF.
-                    outputs[label][plural].pop(rel, None)
-                    output_name = ("lint-config" if rel in (".oxlintrc.json", "eslint.config.mjs")
-                                   else rel)
-                    outputs[label][plural][output_name] = (
-                        f"scope constraint for {plural}".encode("utf-8")
-                        if rel in (".oxlintrc.json", "eslint.config.mjs") else
-                        "".join(parts).encode("utf-8")
-                    )
+                    # Each app's lint addition is checked above. Compare shared additions as well.
+                    if rel == lint_config:
+                        outputs[label][plural].pop(rel, None)
+                    else:
+                        outputs[label][plural][rel] = "".join(parts).encode("utf-8")
                 for rel, key, addition in (
                     ("apps/api/package.json", "dependencies", {f"@app/{plural}-server": "workspace:*"}),
                     ("apps/api/tsconfig.json", "references", [{"path": f"../../libs/{plural}/server"}]),

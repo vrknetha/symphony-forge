@@ -11,17 +11,29 @@ STORY = "FORGE-FASTCI-1"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
 
 
-@pytest.mark.parametrize("linter,expected", [
-    ("eslint", "Faster lint: Oxlint can replace ESLint here."),
-    ("oxlint", "Honest tests: the landmines testing rules can stop mocks, fixed sleeps and retries in tests here."),
-])
+@pytest.mark.parametrize("init_args,linter,expected", [
+    ((), "eslint", "Faster lint: Oxlint can replace ESLint here."),
+    ((), "oxlint", "Honest tests: the landmines testing rules can stop mocks, fixed sleeps and retries in tests here."),
+    (("--starter",), None, None),
+    (("--starter", "python"), None, None),
+], ids=("plain-eslint", "plain-oxlint", "typescript-starter", "python-starter"))
 def test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks(repo, gh, tmp_path, doctor_sdks,
-                                                                   isolated_codex_home, linter, expected):
-    client, initialized = _fresh_client(repo, gh, tmp_path)
+                                                                   isolated_codex_home, init_args,
+                                                                   linter, expected):
+    client, initialized = _fresh_client(repo, gh, tmp_path, *init_args)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     gh.respond("auth", "status")
     (isolated_codex_home / "config.toml").write_text(
         f'[projects.{json.dumps(str(client))}]\ntrust_level = "trusted"\n', encoding="utf-8")
+
+    if linter is None:
+        checked = repo.forge("doctor", cwd=client)
+        output = checked.stdout + checked.stderr
+        assert checked.returncode == 0, output
+        for line in ("Faster type checks:", "Faster lint:", "Honest tests:"):
+            assert line not in output, output
+        return
+
     package = {
         "name": "client",
         "private": True,
@@ -50,6 +62,7 @@ def test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks(repo, gh, tmp_
     for command in ("doctor", "sync"):
         done = repo.forge(command, cwd=client)
         output = done.stdout + done.stderr
+        assert done.returncode == 0, output
         for line in expected_lines:
             assert line in output, output
         for line in absent_lines:
@@ -58,10 +71,21 @@ def test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks(repo, gh, tmp_
         assert settings.read_bytes() == settings_before
         assert repo.git("status", "--porcelain", cwd=client) == ""
 
-    starter_root = tmp_path / "starter"
-    starter_root.mkdir()
-    starter, made = _fresh_client(repo, gh, starter_root, "--starter")
-    assert made.returncode == 0, made.stdout + made.stderr
-    checked = repo.forge("doctor", cwd=starter)
-    for line in ("Faster type checks:", "Faster lint:", "Honest tests:"):
-        assert line not in checked.stdout + checked.stderr
+
+def test_4_sync_ships_owner_approval_and_fix_guidance(repo, gh, tmp_path):
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.git("checkout", "-b", "fix/suggestions-guide", cwd=client)
+
+    guide_paths = [client / host / "skills/forge/SKILL.md" for host in (".claude", ".codex")]
+    for guide_path in guide_paths:
+        guide_path.unlink()
+
+    synced = repo.forge("sync", cwd=client)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    for guide_path in guide_paths:
+        assert guide_path.is_file(), guide_path
+        guide = " ".join(guide_path.read_text("utf-8").split())
+        assert "## Faster checks for an existing app" in guide, guide_path
+        assert ("These lines are advice only. Ask the owner before changing the app, then apply each "
+                "agreed change in one fix.") in guide, guide_path

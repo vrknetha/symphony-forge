@@ -128,6 +128,21 @@ def _assert_python_tree(client: Path):
                    for name in all_dependencies)
     lock_text = (client / "pnpm-lock.yaml").read_text(encoding="utf-8")
     assert "prettier@" not in lock_text
+    workspace_text = (client / "pnpm-workspace.yaml").read_text(encoding="utf-8")
+    workspace_patterns = re.findall(r"^  - (.+)$", workspace_text, re.MULTILINE)
+    expected_importers = {"."}
+    for pattern in workspace_patterns:
+        expected_importers.update(
+            package.parent.relative_to(client).as_posix()
+            for package in client.glob(f"{pattern}/package.json")
+        )
+    importers_text = lock_text.partition("\nimporters:\n")[2].partition("\npackages:\n")[0]
+    lock_importers = set(re.findall(r"^  (\S[^:\n]*):(?: \{\})?$", importers_text, re.MULTILINE))
+    assert lock_importers == expected_importers, (
+        f"pnpm lock importers do not match workspace packages: "
+        f"stale={sorted(lock_importers - expected_importers)}, "
+        f"missing={sorted(expected_importers - lock_importers)}"
+    )
     lock_importer = _pnpm_root_importer(lock_text)
     for group in ("dependencies", "devDependencies", "optionalDependencies"):
         assert set(lock_importer.get(group, {})) == set(package.get(group, {})), group
@@ -207,7 +222,8 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
     # Regressions include a missing init option, omitted wheel data, or missing sync guidance.
     # Existing starter tests cover the React default and its own sync text, not Python selection.
     # The real Forge command, installed wheel, and existing adoption fixture are the boundaries.
-    # New apps must now omit Prettier, install as app, and include recovery steps.
+    # New apps must now omit Prettier, install as app, include recovery steps, and keep only
+    # workspace packages in the pnpm lock so a frozen install does not name missing packages.
     # These generated-file contracts catch stale starter copies; the live uid case
     # separately catches a root runtime user. Neither needs a production seam.
     if case == "wheel":

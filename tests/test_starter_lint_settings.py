@@ -1,6 +1,7 @@
 """New starter clients ship strict lint settings and reject test doubles."""
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,9 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
     package = json.loads((lint_client / "package.json").read_text(encoding="utf-8"))
     assert not any("eslint" in name for section in ("dependencies", "devDependencies")
                    for name in package.get(section, {}))
+    lint_commands = [shlex.split(step) for step in package["scripts"]["lint"].split("&&")]
+    assert any(command[:1] == ["oxlint"] or command[:4] == ["corepack", "pnpm", "exec", "oxlint"]
+               for command in lint_commands)
     assert config["categories"] == dict.fromkeys(
         ("correctness", "suspicious", "pedantic", "perf", "style", "restriction", "nursery"),
         "error",
@@ -41,6 +45,15 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
     for rule in ("no-test-doubles", "strict-msw", "no-fixed-sleep", "no-unsignaled-poll", "no-flake-masking"):
         setting = config["rules"][f"landmines-testing/{rule}"]
         assert setting == "error" or setting[0] == "error"
+    formatting = next(override["rules"] for override in config["overrides"]
+                      if {"apps/*/src/**", "libs/*/*/src/**"} <= set(override["files"])
+                      and "no-restricted-globals" in override.get("rules", {}))
+    severity, *restricted_globals = formatting["no-restricted-globals"]
+    assert severity == "error" and "Intl" in {rule["name"] for rule in restricted_globals}
+    severity, *properties = formatting["no-restricted-properties"]
+    assert severity == "error"
+    assert {"toLocaleString", "toLocaleDateString", "toLocaleTimeString", "toFixed"} <= {
+        rule["property"] for rule in properties}
     if (lint_client / "apps/api/project.json").is_file():
         assert "@nx/oxlint/boundaries-plugin" in config["jsPlugins"]
         boundary = next(override["rules"]["@nx/enforce-module-boundaries"]
@@ -51,6 +64,14 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
             "type:app-web", "scope:shared", "scope:core", "scope:auth", "scope:projects",
             "scope:organisations", "scope:history", "scope:notifications", "scope:mcp", "scope:app",
         }
+    else:
+        boundary = next(override["rules"]["eslint/no-restricted-imports"]
+                        for override in config["overrides"]
+                        if "libs/*/web/src/**" in override["files"]
+                        and "eslint/no-restricted-imports" in override.get("rules", {}))
+        assert boundary[0] == "error"
+        assert any({"@app/*-web", "!@app/core-web", "@app/*-server"} <= set(pattern.get("group", []))
+                   for pattern in boundary[1]["patterns"])
 
 
 @pytest.mark.skipif(os.environ.get("FORGE_STARTER_LIVE") != "1", reason="requires the live starter")
@@ -79,6 +100,6 @@ def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
     (lint_client / "mock-probe.test.ts").write_text(
         "import { vi } from 'vitest';\nvi.mock('./anything');\n", encoding="utf-8",
     )
-    blocked = pnpm("exec", "oxlint", "mock-probe.test.ts")
+    blocked = pnpm("run", "lint")
     assert blocked.returncode != 0
     assert "landmines-testing(no-test-doubles)" in blocked.stdout + blocked.stderr
