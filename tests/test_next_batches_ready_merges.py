@@ -71,6 +71,7 @@ def test_1_next_suggests_one_land_command_for_ready_tasks_and_fixes(env, merge, 
         assert fix_step in lines, batch.stdout
     else:
         assert lines.count(f"Next: forge land {item} {fix}") == 1, batch.stdout
+        assert f"Runner's next action: check and merge {item}, {fix}." in lines, batch.stdout
         assert not any(line.startswith(("Next: forge merge ", "Next: merge "))
                        for line in lines), batch.stdout
     assert "Next: forge land footer" in lines, batch.stdout

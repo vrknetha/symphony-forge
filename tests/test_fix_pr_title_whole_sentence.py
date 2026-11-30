@@ -45,7 +45,7 @@ def test_1_fix_title_is_the_whole_first_sentence(env, client, why, title):
                                   why, "--done", "The readme is tidy; forge.toml is upgraded"],
                                  cwd=env.repo.path, capture_output=True, text=True, timeout=60)
         assert started.returncode == 0, started.stdout + started.stderr
-        item = started.stdout.strip().rsplit("Next: forge land ", 1)[1].split()[0]
+        item = started.stdout.strip().rsplit("Next: forge work ", 1)[1].split()[0]
         where = env.repo.path.parent / f"{env.repo.path.name}-fix-{item}"
         env.commit(where, "forge.toml", current, "Upgrade Forge")
         # This adoption upgrade also replaces the older release's generated files.

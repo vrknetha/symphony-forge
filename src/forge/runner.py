@@ -53,6 +53,9 @@ def next_action(lines: list[str]) -> list[str]:
             if line.startswith(command):
                 items = line.removeprefix(command).split("  #", 1)[0].split()
                 if items and all(repo.ITEM.fullmatch(item) for item in items):
+                    # Next only groups items into a land command when they are ready to merge.
+                    if prefix == "land" and len(items) == 1:
+                        action = "build"
                     return [f"Runner's next action: {action} {', '.join(items)}."]
     return []
 
