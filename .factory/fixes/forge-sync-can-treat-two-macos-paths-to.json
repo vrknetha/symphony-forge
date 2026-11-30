@@ -48,7 +48,7 @@
     "id": "d0f2af38-28be-476f-9990-3d38b76b210f",
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -63,13 +63,20 @@
     {
       "at": "2026-11-30T18:55:59.481321+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-11-30T18:56:22.987780+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "7f4465fd0cec7c3f1c2079cbb3268ce46e0f350e",
-    "keys": {},
-    "round": null
+    "close": "f3ee0e7a-3709-411c-99c5-f4891b28661b",
+    "head": "e210f9ee2c375a12c5e504584554c24b13b9ddd1",
+    "keys": {
+      "the open P0 worker chat recovery follows symlinks outside the worktree in src/forge/codex.py": 1
+    },
+    "round": 1
   },
   "why": "Forge sync can treat two macOS paths to the same temporary worktree as different and stop after writing the guides.",
   "worker": "codex"
