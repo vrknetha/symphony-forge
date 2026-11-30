@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-30T18:44:20.106208+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T18:44:38.894804+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Forge sync can treat two macOS paths to the same temporary worktree as different and stop after writing the guides."
+  "stuck": {
+    "close": null,
+    "head": "7f4465fd0cec7c3f1c2079cbb3268ce46e0f350e",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge sync can treat two macOS paths to the same temporary worktree as different and stop after writing the guides.",
+  "worker": "codex"
 }
