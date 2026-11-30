@@ -1264,6 +1264,10 @@ exit Plan Mode with that text as the plan. In Codex, ask the owner to type the
 `approve <KEY> <code>` line from `forge next`. Only the owner's own reply counts. If Codex is
 already in Plan Mode, you can ask the question from `forge next` instead.
 
+Forge cannot verify who submitted an approval in Antigravity. Open the same repo in Claude Code
+or Codex and run `forge next` there to approve the plan. This applies to new repos and existing
+repos after upgrade and sync.
+
 After the owner types the line, run `forge next`. If the code no longer matches, show the current
 text and give the owner its new line. If the story still waits and Forge gives no reason, ask the
 owner to review and trust the new hook with `/hooks` in Codex. Codex skips a new hook until the

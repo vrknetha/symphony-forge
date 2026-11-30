@@ -1,0 +1,70 @@
+{
+  "branch": "task/FORGE-AGYCHAT-1-APPROVE",
+  "chat": {
+    "approval": "b26968500c8a5c5db012f7efa7e14e377e82e6901b2ed180a125bb68a18e8fb9",
+    "claude": null,
+    "conversation": "01a22e31-e169-7422-8bec-70708fde9135",
+    "head": null,
+    "start": "d7b8dc1ddaa20262969dc835e4a4ba419ae68fa3"
+  },
+  "known": [
+    {
+      "area": "_approval() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 807,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Antigravity approval fallback prints \"Wait time is not recorded.\" in forge next",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cf432e2633615bdee43aed502b23e40ce70b149cffceb274746a0ac6a9328e01",
+    "changed": "93a9a1b5ab33097e51d9444c7c5ad1963c291872626f485221a431ad3e8b3683",
+    "commit": "edd4a4629729e8371df2de7a62409c671676a719",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`nextstep._approval` (`src/forge/nextstep.py:806-807`) returns `\"Next: Open the same repo in Claude Code or Codex. Run forge next there to approve the plan.\"` without naming `plans/{key}.md`. When `forge next` reorders pending choices through `owner_choices.first` (`src/forge/owner_choices.py:183,201-205,226-238`), it matches `\" is waiting for approval\"` but `re.search(r\"plans/([A-Z0-9-]+)\\.md\", command)` finds no plan path, leaves `item` empty, and prints `\"Wait time is not recorded.\"` above the waiting story even though `plans/<KEY>.read.md` has `read_at`. Including `plans/{key}.md` in the fallback `Next:` line (or extracting the story key without relying on that regex) would keep the wait time accurate in Antigravity chats.",
+        "file": "src/forge/nextstep.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 807,
+        "priority": "P2",
+        "title": "Follow-up: Antigravity approval fallback prints \"Wait time is not recorded.\" in forge next",
+        "work": 1
+      }
+    ],
+    "id": "d74f88c2-ecbc-4437-9a23-441683ce9844",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T20:42:12.610752+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T20:42:28.174421+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T20:57:48.999372+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "acd433470d92d127e0ddc3d08b3c58875983da2e",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}
