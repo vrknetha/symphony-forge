@@ -1,0 +1,16 @@
+{
+  "base": "e3ba0fcfc39a1d92a40584c6485d2710edd4aea0",
+  "branch": "fix/the-v1-2-54-release-notes-omit-a-fix-tha",
+  "done_when": "The v1.2.54 release-notes check passes on main after adding one line to src/forge/release-notes/v1.2.54.md.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T09:09:04.407130+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.54 release notes omit a fix that lets Forge warn about a missing checkout, keep its saved chat, and continue moving other chats during sync."
+}
