@@ -1,6 +1,13 @@
 {
   "base": "b5fa083ed694278a8108bfe89187ff9eec2fd5a2",
   "branch": "fix/tests-that-expect-forge-to-select-relate",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22b80-04de-7c92-bb1e-2e5fa9e3d90f",
+    "head": null,
+    "start": "41a4691e5c4f4c7f2d038175e46385db3566d159"
+  },
   "done_when": "All six failures from run 46375192468 pass with related test selection set explicitly in their fixtures while the repository keeps small test selection and Forge source stays unchanged.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
