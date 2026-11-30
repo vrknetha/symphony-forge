@@ -185,6 +185,10 @@ $delegation
   run the tests again. If you need CI evidence,
   commit and stop instead of asking the coordinator to push or run CI. CI is the merge gate. Commit
   your local proof in the `Proof list:` without waiting for CI results or timings.
+- To merge only an owner decision, put the exact record path and the intended change in Done when.
+  For `.factory/stories/<KEY>/story.json`, use the word `outcome`, `hold` or `drop` for that decision.
+  For an idea list edit, name `plans/ideas.md` and describe the edit. Use the usual review and checks.
+  New repos and existing repos after upgrade use the same rule.
 - Close and doctor cancel only this pull request's older forge.yml runs when they block its newest queued run. Client workflows stay untouched. If a run stays active after cancellation, Forge prints GitHub's force-cancel command for the operator. It never calls that command automatically. Close keeps waiting for the new run.
 - When the Forge review is the only required check that failed, close retries its job once and waits for it to finish. Close still needs a passing review on the current commit. New repos get this at init. Existing repos get it on upgrade.
 - On new and upgraded repos, close and merge retry failed CI test jobs once only after runner

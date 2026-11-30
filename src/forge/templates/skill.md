@@ -10,6 +10,9 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 Start with `forge next`. It says where things stand and gives the exact next command.
 If it names another coordinator session, use one chat to coordinate the repo.
+All new and adopted repos get the shared guide and workspace hooks for Antigravity.
+Existing repos get them when they upgrade and run `forge sync`.
+You can start ideas and continue work in Claude Code, Codex or Antigravity.
 
 Forge commands remove finished work folders and say how many they removed.
 This includes folders whose branch adds no changes to the default branch,
@@ -469,7 +472,7 @@ next, and status, numbers and uncertainty kept exact.
 
 ## Tools
 
-**Who does what.** The coordinator is the app the developer opens: Claude Code or Codex.
+**Who does what.** The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.
 `tools` in `forge.toml` says which tools run Forge's work: `"claude"`, `"codex"`, or
 `"both"` (the default when absent). One tool puts every item on it, including design work
 with its own design model; `workers` is ignored. With both, `workers` keeps its usual meaning.
