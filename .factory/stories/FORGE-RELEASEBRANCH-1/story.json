@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d0b-3f51-74c0-8919-e245cc239ce8",
+    "head": null,
+    "start": "5d2fb4e8434b4584aeabe721370039709b37f17e"
+  },
   "doc": "plans/FORGE-RELEASEBRANCH-1.md",
   "status": "planning",
   "steps": [
