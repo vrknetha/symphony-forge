@@ -59,10 +59,10 @@ Small changes take a shorter path called a **fix** (at most five code files and 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/family-pairing-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/family-pairing-light.svg">
-  <img alt="Who builds vs. who reviews: Claude and Antigravity builds are reviewed by Codex through the Gain, Work, and Harm Forge Gate; Codex builds default to Codex review or another family configured in forge.local.toml" src="docs/assets/family-pairing-light.svg" width="100%">
+  <img alt="Builder and reviewer grid: Codex, Claude, and Antigravity as builder rows and reviewer columns, with the three same-family cells crossed out. Caption: You choose the reviewer. It is always a different family than the builder." src="docs/assets/family-pairing-light.svg" width="100%">
 </picture>
 
-When a builder finishes, Forge runs an automatic code review and the repository's tests (in GitHub **CI** — continuous integration — or locally, depending on the repo). Documentation-only changes skip tests, and sample-data prototypes can skip tests and CI. With both tools enabled and `reviews` unset, Codex reviews work built by Claude or Antigravity. Codex-built work is reviewed by Codex by default until Claude matches it on Forge's recorded review cases; if you want a different family to review Codex builds on your machine, you can set `reviews` in `forge.local.toml`.
+When a builder finishes, Forge runs an automatic code review and the repository's tests (in GitHub **CI** — continuous integration — or locally, depending on the repo). Documentation-only changes skip tests, and sample-data prototypes can skip tests and CI. With `reviews` unset, Codex reviews Claude and Antigravity work; Codex-built work is reviewed by Codex until Claude passes Forge's recorded review cases; set `reviews` in `forge.local.toml` to choose.
 
 Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor findings stay recorded (and some become follow-ups). Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
 
