@@ -1,0 +1,16 @@
+{
+  "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
+  "branch": "fix/use-the-owner-s-chosen-symphony-forge-lo",
+  "done_when": "docs/assets/logo/ holds the four Ember to Steel SVGs unchanged from the owner's files, and both hero banners show the matching Ember to Steel mark in place of the Forge Bar",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T12:01:37.888478+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Use the owner's chosen Symphony Forge logo, Ember to Steel (owner, 30 Nov 2026): copy the four finished SVGs from /Users/ravikiranvemula/Workdir/forge-handoff-files/logo-final/ (ember-mark-light.svg, ember-mark-dark.svg, ember-wordmark-light.svg, ember-wordmark-dark.svg) unchanged into docs/assets/logo/ as mark-light.svg, mark-dark.svg, wordmark-light.svg, wordmark-dark.svg; in docs/assets/hero-light.svg and hero-dark.svg replace the old Forge Bar mark with the matching Ember to Steel mark at the same place and size (keep everything else in the banner); change no README text."
+}
