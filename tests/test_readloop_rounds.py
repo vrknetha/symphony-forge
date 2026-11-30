@@ -319,11 +319,13 @@ def _continues(repo, monkeypatch, tmp_path, sdk_data, app):  # noqa: F811
 
     # forge next names the round before the capacity summary; the round waits for every disposition.
     report = repo.forge("next").stdout.partition("\nFree places: ")[0]
-    assert report.splitlines()[-3:] == [
+    assert report.splitlines()[-4:] == [
         "Planning Shoppers can save a basket: round 1 of its cold read had findings, so round 2 is "
         "next.",
         "Cold read round 1 of 2: 2 notes to answer.",
-        "Next: give finding 1 in plans/SHOP.read.md a disposition, then forge read SHOP"]
+        "Next: give finding 1 in plans/SHOP.read.md a disposition, then forge read SHOP",
+        "Shoppers can save a basket is planned.",
+    ]
     calls = reader.calls()
     refused = reader.read()
     assert (refused.returncode, refused.stderr) == (1, (
