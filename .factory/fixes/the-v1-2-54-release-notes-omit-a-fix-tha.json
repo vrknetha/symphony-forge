@@ -1,0 +1,63 @@
+{
+  "base": "e3ba0fcfc39a1d92a40584c6485d2710edd4aea0",
+  "branch": "fix/the-v1-2-54-release-notes-omit-a-fix-tha",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22bb7-75f8-7091-b6d9-caef6e6eef44",
+    "head": null,
+    "start": "0faaab3a83a6d99e22a98b01362aef62eb7d52f6"
+  },
+  "done_when": "The v1.2.54 release-notes check passes on main after adding one line to src/forge/release-notes/v1.2.54.md.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f09afe6890414c6b89682a1bf6dd50f91bfe0ffda22a13359f3fac4913f9e869",
+    "changed": "e56a6ddcf23e346209cad2cd66669ece3d2c6c290e004364988ef665830957bc",
+    "commit": "95b705f15b5d67531da3eb8935d66bc2375bcd2c",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe Done-when condition requires the v1.2.54 release-notes check to pass on `main` after merging this one-line update to `src/forge/release-notes/v1.2.54.md` (line 9). Because `src/forge/release_notes.py:60-75` inspects the commit history at the target ref, verification against `main` can only happen once this branch merges.\nCheck: uv run --frozen --python 3.11 python .github/release-notes-check.py v1.2.54 main\nOwner: Maintainer merging this pull request / cutting v1.2.54",
+        "file": "src/forge/release-notes/v1.2.54.md",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 9,
+        "priority": "P2",
+        "title": "After merge: The v1.2.54 release-notes check passes on main after adding one line to src/forge/release-notes/v1.2.54.md.",
+        "work": 1
+      }
+    ],
+    "id": "2cb91d27-3152-4f24-a38c-4db9913e3eb6",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T09:09:04.407130+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T09:09:30.303775+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T09:13:19.177916+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "67f2b2516a9eee656b415e9c6636722f986cc6db",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.54 release notes omit a fix that lets Forge warn about a missing checkout, keep its saved chat, and continue moving other chats during sync.",
+  "worker": "codex"
+}
