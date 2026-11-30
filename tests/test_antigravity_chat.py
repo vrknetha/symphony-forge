@@ -76,10 +76,20 @@ def test_2_start_from_antigravity_hooks_and_merge_enable(repo, gh, tmp_path, mon
     plain = repo.forge("hook", "context", cwd=client)
     assert plain.returncode == 0, plain.stderr
     assert plain.stdout.rstrip().endswith("Run forge next for the full picture.")
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    wrapped = {"injectSteps": [{"systemMessage": {"systemMessage": plain.stdout}}]}
+    assert json.loads(run(start, payload)) == wrapped
     monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", payload["conversationId"])
-    assert json.loads(run(start, payload)) == {
-        "injectSteps": [{"systemMessage": {"systemMessage": plain.stdout}}],
-    }
+    assert json.loads(run(start, {})) == wrapped
+    native_payload = {"hook_event_name": "SessionStart", "session_id": "native-chat"}
+    for host in ("CLAUDECODE", "CODEX_THREAD_ID"):
+        with monkeypatch.context() as native:
+            native.setenv(host, "native-chat")
+            assert run(start, native_payload) == plain.stdout
+            assert run(start, {}) == plain.stdout
+    assert run(start, native_payload) == plain.stdout
+    assert run(start, {**native_payload, "hook_event_name": "SessionEnd"}) == ""
     for entry in group["PreToolUse"]:
         tool = entry["matcher"]
         args = ({"CommandLine": "git reset --hard"} if tool == "run_command"
@@ -97,11 +107,11 @@ def test_2_start_from_antigravity_hooks_and_merge_enable(repo, gh, tmp_path, mon
             })) == {"decision": "allow"}
     monkeypatch.setenv("FORGE_WORKER", "1")
     assert run(start, payload) == ""
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID")
+    assert run(start, payload) == ""
 
     # The conversation marker admits the chat even though this command's parent is pytest's
     # Python process. Forge workers and the background runner must not inherit that admission.
-    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     monkeypatch.delenv("FORGE_RUNNER", raising=False)
     monkeypatch.delenv("FORGE_RUNNER_AS", raising=False)
@@ -113,6 +123,9 @@ def test_2_start_from_antigravity_hooks_and_merge_enable(repo, gh, tmp_path, mon
             assert refused.returncode == 1
             assert "coordinating" in refused.stderr
             assert not repo.git("branch", "--list", "fix/*", "story/*", cwd=client)
+            merge = repo.forge("merge", "enable", cwd=client)
+            assert merge.returncode == 1
+            assert "outside Claude Code or Codex" in merge.stderr
 
     monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "owner-chat")
     merge = repo.forge("merge", "enable", cwd=client)

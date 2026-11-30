@@ -4,6 +4,7 @@ from functools import wraps
 from io import StringIO
 import json
 import os
+import sys
 
 
 def here() -> str | None:
@@ -17,15 +18,27 @@ def here() -> str | None:
 def context(hook):
     @wraps(hook)
     def run(args):
-        if not os.environ.get("ANTIGRAVITY_CONVERSATION_ID"):
-            return hook(args)
+        payload = {}
+        if not sys.stdin.isatty():
+            try:
+                data = json.load(sys.stdin)
+            except ValueError:
+                data = None
+            if isinstance(data, dict):
+                payload = data
+        conversation = payload.get("conversationId")
+        antigravity = (os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+                       or (payload.get("hookEventName") == "SessionStart"
+                           and isinstance(conversation, str) and conversation))
+        if (not antigravity or "hook_event_name" in payload
+                or os.environ.get("CLAUDECODE") or os.environ.get("CODEX_THREAD_ID")):
+            return hook(args, payload)
         if "FORGE_WORKER" in os.environ:
             return 0
         with redirect_stdout(StringIO()) as output:
-            status = hook(args)
-        print(json.dumps({"injectSteps": [
-            {"systemMessage": {"systemMessage": output.getvalue()}}
-        ]}))
+            status = hook(args, payload)
+        if message := output.getvalue():
+            print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}))
         return status
 
     return run

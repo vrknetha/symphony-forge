@@ -75,16 +75,8 @@ def _coordinator_directory(chat: str) -> Path:
     return machine._repos_file().parent / "coordinators" / hashlib.sha256(chat.encode()).hexdigest()
 
 
-def coordinator_hook() -> bool:
+def coordinator_hook(payload: dict[str, Any]) -> bool:
     """Keep main-chat admission and exit separate from a shared host's lifetime."""
-    if sys.stdin.isatty():
-        return False
-    try:
-        payload = json.load(sys.stdin)
-    except ValueError:
-        return False
-    if not isinstance(payload, dict):
-        return False
     event, chat = payload.get("hook_event_name"), payload.get("session_id")
     if isinstance(chat, str) and chat and not os.environ.get("FORGE_WORKER"):
         directory = _coordinator_directory(chat)

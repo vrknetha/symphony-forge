@@ -199,8 +199,8 @@ def startable(top: Path) -> list[str]:
 
 
 @agychat.context
-def context_hook(args: Any) -> int:
-    if native.coordinator_hook():
+def context_hook(args: Any, payload: dict[str, Any]) -> int:
+    if native.coordinator_hook(payload):
         return 0
     top = repo.root()
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
