@@ -416,7 +416,7 @@ def _files_under(path: Path):
     return sorted(candidate for candidate in path.rglob("*") if candidate.is_file())
 
 
-def _assert_first_commit_has(client: Path, source: Path, target: Path):
+def _assert_first_commit_has(client: Path, source: Path, target: Path, excluded=()):
     files = _files_under(source)
     assert files, f"missing starter files under {source}"
     [first_commit] = subprocess.run(
@@ -425,6 +425,8 @@ def _assert_first_commit_has(client: Path, source: Path, target: Path):
     for source_file in files:
         relative = source_file.relative_to(source) if source.is_dir() else Path(source.name)
         destination = target / relative if source.is_dir() else target
+        if destination in excluded:
+            continue
         copied = subprocess.run(
             ["git", "show", f"{first_commit}:{destination.as_posix()}"],
             cwd=client, capture_output=True, check=True,

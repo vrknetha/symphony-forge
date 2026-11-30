@@ -190,8 +190,8 @@ def test_5_typescript_starter_selects_its_affected_parts(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     settings = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
-    assert settings["test"] == "node scripts/test.mjs"
-    assert settings.get("fast_test") == "node scripts/test.mjs {base}"
+    assert settings["test"] == "node scripts/test.mjs --group {group}/{groups}"
+    assert settings.get("fast_test") == "node scripts/test.mjs {base} --group {group}/{groups}"
     assert (client / "scripts/affected.mjs").is_file()
 
     phrase = ("New repos leave `fast_test` unset, except a new starter, whose init writes one for "
