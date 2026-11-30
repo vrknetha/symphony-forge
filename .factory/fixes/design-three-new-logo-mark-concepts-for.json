@@ -1,0 +1,17 @@
+{
+  "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
+  "branch": "fix/design-three-new-logo-mark-concepts-for",
+  "done_when": "docs/assets/logo-concepts/ holds three concepts, each a light and dark mark SVG and a light and dark wordmark SVG, plus a one-line note per concept",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T11:12:26.867398+00:00",
+      "step": "start"
+    }
+  ],
+  "tool": "antigravity",
+  "why": "Design three new logo mark concepts for Symphony Forge (owner, 30 Nov 2026: the current Forge Bar mark does not look good; 'Symphony is a rhythm, and Forge is its process, like a factory'). Each concept joins a rhythm (evenly timed beats, a pulse, bars of a beat pattern, a metronome-like cadence) with a factory process (a line or conveyor where steps move in order and come out as a finished piece), as one simple, distinctive mark that reads at 24px and at 200px and does not resemble OpenAI's branding. Make each concept a light and a dark SVG under docs/assets/logo-concepts/ (concept-a, concept-b, concept-c; mark alone, about 160x160, plus a wordmark version with 'Symphony Forge' beside the mark, about 640x160), using Neon's palette from the README hero (steel blue, brass accent, slate teal), flat shapes, no gradients, no emoji, no circles-and-petals music clich\u00e9s. Add docs/assets/logo-concepts/README.md with one line per concept explaining the idea. Change nothing else."
+}
