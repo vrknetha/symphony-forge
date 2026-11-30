@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tREADME.md\tNot done: Forge's own CI splits its test groups by recorded test time (a committed .test_durations file that pytest-split reads, with a save\tforge-s-ci-splits-tests-into-groups-by-c",
+      "kind": "bug",
+      "path": "README.md",
+      "line": 165,
+      "text": "Not done: Forge's own CI splits its test groups by recorded test time (a committed .test_durations file that pytest-split reads, with a save",
+      "from": "blocking",
+      "item": "forge-s-ci-splits-tests-into-groups-by-c",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "bug\tREADME.md\tNot done: Verify every CI group finishes within 70% of its time limit\tforge-s-ci-splits-tests-into-groups-by-c",
+      "kind": "bug",
+      "path": "README.md",
+      "line": 165,
+      "text": "Not done: Verify every CI group finishes within 70% of its time limit",
+      "from": "blocking",
+      "item": "forge-s-ci-splits-tests-into-groups-by-c",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "bug\tREADME.md\tNot done: forge.toml, the package and every pinned reference say v1.2.19\trelease-1219",
+      "kind": "bug",
+      "path": "README.md",
+      "line": 232,
+      "text": "Not done: forge.toml, the package and every pinned reference say v1.2.19",
+      "from": "blocking",
+      "item": "release-1219",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "bug\tREADME.md\tThe command table lists forge ask, but that command does not exist.",
+      "kind": "bug",
+      "path": "README.md",
+      "line": 292,
+      "text": "The command table lists forge ask, but that command does not exist.",
+      "from": "worker",
+      "item": "FORGE-INTAKE-1/MOVE",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "bug\tdocs/guide.md\tPersist the recovery release before merging the upgrade\tforge-installs-from-pypi",
+      "kind": "bug",
+      "path": "docs/guide.md",
+      "line": 696,
+      "text": "Persist the recovery release before merging the upgrade",
+      "from": "blocking",
+      "item": "forge-installs-from-pypi",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "bug\tdocs/guide.md\tPublish the release notes from the cut commit\tFORGE-RELNOTES-1/NOTES",
+      "kind": "bug",
+      "path": "docs/guide.md",
+      "line": 720,
+      "text": "Publish the release notes from the cut commit",
+      "from": "blocking",
+      "item": "FORGE-RELNOTES-1/NOTES",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "edge\tREADME.md\tFollow-up: the three README images will be broken on the PyPI project page",
+      "kind": "edge",
+      "path": "README.md",
+      "line": 4,
+      "text": "Follow-up: the three README images will be broken on the PyPI project page",
+      "from": "review",
+      "item": "rewrite-readme-md-so-a-visitor-understan",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tREADME.md\tPython badge will read \"missing\" in red because the package publishes no Python version classifiers",
+      "kind": "edge",
+      "path": "README.md",
+      "line": 8,
+      "text": "Python badge will read \"missing\" in red because the package publishes no Python version classifiers",
+      "from": "review",
+      "item": "rewrite-readme-md-so-a-visitor-understan",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/guide.md\tPublish each new release to PyPI before using its pin",
+      "kind": "edge",
+      "path": "docs/guide.md",
+      "line": 761,
+      "text": "Publish each new release to PyPI before using its pin",
+      "from": "review",
+      "item": "forge-installs-from-pypi",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    },
+    {
+      "key": "edge\tdocs/guide.md\tWait for active Forge runs before the recovery install",
+      "kind": "edge",
+      "path": "docs/guide.md",
+      "line": 697,
+      "text": "Wait for active Forge runs before the recovery install",
+      "from": "review",
+      "item": "forge-installs-from-pypi",
+      "status": "done",
+      "closed_by": "rewrite-readme-md-so-a-visitor-understan"
+    }
+  ]
+}

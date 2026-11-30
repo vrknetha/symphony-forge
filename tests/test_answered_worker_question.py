@@ -79,7 +79,7 @@ def test_1_answered_question_no_longer_blocks_close_or_next(env, monkeypatch, sd
         return
     assert question not in shown.stdout
     if answer == "prebuild allowance":
-        assert f"Next: forge work {item}" in shown.stdout, shown.stdout
+        assert f"Next: forge land {item}" in shown.stdout, shown.stdout
         assert f"forge work {item}" in answered.stdout
         resumed = repo.forge("work", item)
         assert resumed.returncode == 0, resumed.stderr

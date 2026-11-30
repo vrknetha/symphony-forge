@@ -72,7 +72,7 @@ def test_1_each_clone_chooses_its_own_worker_with_no_tracked_change(repo, monkey
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
     name = fixed.stdout.split()[2]
     shown = repo.forge("next").stdout
-    assert (f"Next: forge work {name}  # Claude builds it (forge.local.toml: tools = claude; "
+    assert (f"Next: forge land {name}  # Claude builds it (forge.local.toml: tools = claude; "
             "forge.toml: workers = codex; built-in default: models.lite)") in shown, shown
     # An explicit UI fix is design work; forge next previews the worker forge work picks for it.
     # Design approval is a prerequisite; this test owns the local worker choice after approval.
@@ -88,7 +88,7 @@ def test_1_each_clone_chooses_its_own_worker_with_no_tracked_change(repo, monkey
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
     name = fixed.stdout.split()[2]
     shown = repo.forge("next").stdout
-    assert (f"Next: forge work {name}  # Claude builds it (forge.local.toml: workers = split; "
+    assert (f"Next: forge land {name}  # Claude builds it (forge.local.toml: workers = split; "
             "forge.toml: tools = both; built-in default: models.design)") in shown, shown
     for folder in (repo.path, page, other):
         assert repo.git("status", "--porcelain", "--untracked-files=no", cwd=folder) == ""

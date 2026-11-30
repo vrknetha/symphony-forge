@@ -289,21 +289,27 @@ try:
             docs_only, tests_only = False, True
             one_group = True
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
-        if merged:
-            place = cfg.get("test_place", "ci" if any(
-                check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
-            if place == "local":
-                tests_only, platform_files = False, []
-                one_group = plan_tests
+        place = cfg.get("test_place", "ci" if any(
+            check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
+        if merged and place == "local":
+            tests_only, platform_files = False, []
+            one_group = plan_tests
         if cfg.get("test_select") == "small":
             fast = cfg.get("fast_test", "").strip()
             if not fast or re.fullmatch(PYTEST_PICKER, fast):
                 try:
+                    from forge.fasttest import short_pytest_selection
                     from forge.quicktest import test_parts
 
-                    one_group |= any(kind == "python" for kind, _, _ in test_parts(Path.cwd(), cfg["test"]))
-                except ImportError:
-                    pass  # The fallback classifier runs without Forge installed.
+                    parts = test_parts(Path.cwd(), cfg["test"])
+                    if any(kind == "python" for kind, _, _ in parts):
+                        one_group = False
+                        if (len(parts) == 1 and not re.search(r"[;|]", cfg["test"])
+                                and not (merged and place == "local")
+                                and not (plan_tests and fast)):
+                            one_group = short_pytest_selection(os.environ["BASE_SHA"], cfg)
+                except (ImportError, subprocess.CalledProcessError, ValueError, OSError):
+                    one_group = False  # Unavailable estimates keep the normal groups.
     # An earlier docs-only run could have skipped the named test.
     parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
