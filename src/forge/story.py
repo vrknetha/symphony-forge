@@ -825,6 +825,15 @@ def live_worktree_entries(top: Path) -> list[dict[str, str]]:
             if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
 
 
+def missing_worktree(top: Path, branch: str) -> Path | None:
+    for entry in worktree_entries(top):
+        if entry.get("branch") == f"refs/heads/{branch}":
+            path = Path(entry["worktree"])
+            if not path.is_dir():
+                return path
+    return None
+
+
 def worktrees(top: Path) -> dict[str, Path]:
     """Every available checked-out branch and its worktree folder."""
     def read() -> dict[str, Path]:
