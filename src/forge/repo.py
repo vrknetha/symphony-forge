@@ -267,7 +267,7 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return done
     if args == ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"):
         return command_fact("common directory", cwd, execute)
-    if args == ("git", "worktree", "list", "--porcelain") and env is None and input is None:
+    if args == ("git", "worktree", "list", "--porcelain", "-z") and env is None and input is None:
         return command_fact("worktree listing", cwd, execute)
     if args == ("git", "rev-parse", "--show-toplevel") and env is None and _command_cache is not None:
         # A linked worktree has its own root, even though command_fact shares its git directory.
