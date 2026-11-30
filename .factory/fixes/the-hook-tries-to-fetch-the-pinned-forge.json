@@ -1,6 +1,13 @@
 {
   "base": "64f97e8b689616f668cc46f3f567d394f3518f83",
   "branch": "fix/the-hook-tries-to-fetch-the-pinned-forge",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22a53-bf86-7950-ba25-e4fe1e328f1d",
+    "head": null,
+    "start": "eb304dc26820127139abdf709bada70aec915ebc"
+  },
   "done_when": "All three upgrade tests pass on a branch that pins an unpublished version because the hooks use Forge from the source checkout or the installed copy, while other installation errors still block the commit and report the cause.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
