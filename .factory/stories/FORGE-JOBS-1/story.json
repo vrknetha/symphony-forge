@@ -5,11 +5,15 @@
     "because": "The owner wants it later (27 Nov cleanup); kept in the idea list",
     "by": "vrknetha <vrknetha@gmail.com> 1795798196 +0530"
   },
-  "status": "dropped",
+  "status": "planning",
   "steps": [
     {
       "at": "2026-10-25T17:43:14.862058+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T16:30:18.264509+00:00",
+      "step": "restore"
     }
   ],
   "title": "Background jobs for client apps, with no Redis",
