@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\t.github/workflows/forge.yml\tThe single pull request test group hit its 45-minute limit twice at 71 percent, so the required tests check failed without a completed test result.",
+      "kind": "bug",
+      "path": ".github/workflows/forge.yml",
+      "line": 69,
+      "text": "The single pull request test group hit its 45-minute limit twice at 71 percent, so the required tests check failed without a completed test result.",
+      "from": "worker",
+      "item": "FORGE-LANDDEFAULT-1/NEXT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tforge next reports \"check and merge\" instead of \"build\" as the runner's next action for started items\tFORGE-LANDDEFAULT-1/NEXT",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
