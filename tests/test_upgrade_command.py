@@ -438,7 +438,17 @@ def _hooks_inside_the_checkout(up):
 def _stale_forge_shadows_the_install(up, monkeypatch):
     stale = up.tmp / "stale"
     stale.mkdir()
-    conftest._install(stale, "forge", f"#!{sys.executable}\nprint('forge v1.0.0')\n")
+    # The adoption commit runs before the install. Keep real Forge available until
+    # the installer has put the new release behind the stale executable.
+    conftest._install(stale, "forge", f"""#!{sys.executable}
+import subprocess, sys
+from pathlib import Path
+
+if Path({str(up.tmp / 'uvbin' / 'forge')!r}).exists():
+    print("forge v1.0.0")
+else:
+    sys.exit(subprocess.call([sys.executable, {str(up.repo.bin / 'forge')!r}, *sys.argv[1:]]))
+""")
     monkeypatch.setenv("PATH", f"{stale}{os.pathsep}{os.environ['PATH']}")
 
     done = up.run(RELEASE)
