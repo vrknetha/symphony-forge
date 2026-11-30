@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -109,6 +110,34 @@ def test_21_pre_push(repo, synced):
     for refspec in (f"fix/{fix}", f"{sha}:refs/heads/fix/{fix}", f"side:fix/{fix}"):
         over = push(folder, refspec)
         assert over.returncode == 0, over.stderr
+
+    # A task push on a pre-adoption default branch reads no release setting. Keep forge.toml
+    # absent on main and trace Git's child calls during the real push.
+    no_hooks = repo.path.parent / "no-hooks"
+    no_hooks.mkdir(exist_ok=True)
+    (repo.path / "forge.toml").unlink()
+    repo.git("add", "forge.toml")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "commit", "-q", "-m",
+             "Remove the optional Forge settings")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "push", "-q", "origin",
+             "HEAD:refs/heads/main")
+    repo.git("fetch", "-q", "origin")
+    repo.git("remote", "set-head", "origin", "main")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "switch", "-q", "-c", "task/no-settings")
+    (repo.path / "task.txt").write_text("task work\n", encoding="utf-8")
+    repo.git("add", "task.txt")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "commit", "-q", "-m", "Start the task")
+    trace = repo.path.parent / "task-push-trace.jsonl"
+    push_env = os.environ.copy()
+    push_env["GIT_TRACE2_EVENT"] = str(trace)
+    task_push = subprocess.run(["git", "push", "origin", "HEAD:refs/heads/task/no-settings"],
+                               cwd=repo.path, env=push_env, capture_output=True, text=True,
+                               encoding="utf-8")
+    assert task_push.returncode == 0, task_push.stderr
+    # Git logs the cat-file command, but the path it reads arrives over stdin.
+    events = map(json.loads, trace.read_text("utf-8").splitlines())
+    assert not any("cat-file" in event.get("argv", []) for event in events)
+    assert repo.git("ls-remote", "--heads", "origin", "task/no-settings")
 
 
 def test_39_fix_lines_and_permission(repo):

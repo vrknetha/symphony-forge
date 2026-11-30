@@ -34,6 +34,7 @@
 | `forge merge <item>` | Merges a ready item when the default branch allows agent merges; the story's last task records it done (`--outcome <sentence>` overrides its title) |
 | `forge merge enable` | Run by the repo owner in their own terminal: opens the change that lets the agent merge ready pull requests, for the owner to merge |
 | `forge land <item>` / `forge land <item> <item> ...` / `forge land --all` | Builds, closes, runs at most one fix round and merges a task or fix where the repo allows agent merges; `--all` closes and merges every change in close, and several named items only those, oldest first, several at a time, and tests two to five ready changes together once where the agent merges and CI runs the tests; `--note "<text>"` guides one item's first round and `--tool <family>` chooses one item's builder; run it in the background |
+| `forge release <tag>` | On the owner's instruction, atomically advances the release branch to the latest tested default commit and pushes the version tag |
 | `forge spec save <slug>` | Saves a spec as a draft |
 | `forge spec confirm <slug> --by "<name>"` | Marks a spec confirmed after the human confirms it in chat |
 | `forge spec measure <slug> --result "<text>"` | Records the measured result in a confirmed spec's Success measure, dated today; the spec stays confirmed. `forge next` lists the check once every story from the spec is done and its check date has passed |

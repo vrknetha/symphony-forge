@@ -922,9 +922,13 @@ def _draft(top: Path, *args: str) -> str:
 
 def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
     """The branch's open pull request, else its merged one, else None."""
+    from forge import release
+
+    production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
                          "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt"))
-    return next((pr for state in ("OPEN", "MERGED") for pr in prs if pr.get("state") == state),
+    return next((pr for state in ("OPEN", "MERGED") for pr in prs
+                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 
