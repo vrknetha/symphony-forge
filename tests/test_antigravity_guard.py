@@ -105,7 +105,7 @@ def test_4_antigravity_runs_share_lanes_stop_and_always_run_with_the_guard(
     rel = ".agents/skills.json"
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert not (repo.path / rel).exists()
+    assert json.loads((repo.path / rel).read_text("utf-8")) == {"entries": [{"path": ".codex/skills"}]}
 
     original = {"entries": [{"path": "tools/skills", "enabled": True}], "custom": {"keep": True}}
     skills = repo.path / rel

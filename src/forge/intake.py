@@ -37,14 +37,18 @@ def start(args: Any) -> int:
     top = repo.root()
     if removed := doctor.tidy_finished(top):
         print(f"Removed {removed} finished folders.", file=sys.stderr)
-    here = native.session()["id"].split(":", 1)[0]
+    here = repo.coordinator()
+    if here != "antigravity":
+        here = native.session()["id"].split(":", 1)[0]
     cfg = routing.routed(top, repo.config(top))
     family = repo.worker_family(cfg, design=False)
     models = repo.worker_models(cfg, "explore", family)
     prototype = repo.is_prototype(top, cfg)
     prompt = _prompt(top, args.idea, prototype)
     target = "intake-" + hashlib.sha256(args.idea.encode("utf-8")).hexdigest()
-    if family == here or native.pending_offer(top, args.idea):
+    if here == "antigravity" and native.pending_offer(top, args.idea):
+        repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
+    if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
         return native.offer(top, target, {"intake": args.idea, "prototype": prototype,
                                          "reader": family, "round": 1}, prompt, prompt,
                             "sort this idea", models)
@@ -108,6 +112,8 @@ def offer_lines(top: Path) -> list[str]:
     if not (kept := native.pending_offer(top)):
         return []
     pending, offer = kept
+    if repo.coordinator() == "antigravity":
+        return ["Another chat is sorting an idea. Return to the chat that started it."]
     if native.session_id() not in (None, pending["session"]):
         return [f"Another session ({pending['session']}) holds an idea waiting for its explorer's handback."]
     return ["An idea is waiting for its explorer's handback. Start the explorer with this prompt:",
