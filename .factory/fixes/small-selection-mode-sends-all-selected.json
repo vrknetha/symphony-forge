@@ -1,6 +1,13 @@
 {
   "base": "97cd6755ba433085248109556d94fe71ce0aac34",
   "branch": "fix/small-selection-mode-sends-all-selected",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22ce9-9348-7b81-886a-6c3b85be39d4",
+    "head": null,
+    "start": "0954c597a4f95e9241b378df5a5a204b5756f437"
+  },
   "done_when": "One regression shows that in new and upgraded repos using small selection mode, the pull request check runs a selection estimated under eight minutes in one group and uses the normal groups when the estimate reaches eight minutes or is unavailable.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
