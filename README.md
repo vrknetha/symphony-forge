@@ -66,6 +66,8 @@ When a builder finishes, Forge runs an automatic code review and the repository'
 
 Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor findings stay recorded (and some become follow-ups). Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
 
+For a stage-by-stage walkthrough from idea to release, see [How Forge works](docs/how-forge-works.md).
+
 ## Where you decide
 
 Agents do the routine work. You step in at three points:
