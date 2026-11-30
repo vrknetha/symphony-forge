@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 16,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,37 +37,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1a0c027c0fbbed3f6360756db893326f6000b805cd9d2d9696010e6e5d12e3d4",
-    "changed": "5b9f739cae7f5327c5905e6a0a79eed519858700f2f5da76b95543ea24903138",
-    "commit": "d6577520bf45cfef261ff7d932fdbf9a854aaf2d",
+    "branch_diff": "6771de84b53df59cbe8380df1580f1de90881b2cd772c1ce927404883865366f",
+    "changed": "78ab8751df815aa85f0cf7431c7ca68c16bd29fb0d7f490f5e216112ea49f5c4",
+    "commit": "dea2534621cb7c225f05de6275fd0715f998edfc",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the existing Python starter test suite after adding src/forge/templates/starter-python/apps/web/vitest.config.ts fails both the new and wheel cases.\n\nThis branch updates src/forge/templates/starter/apps/web/vitest.config.ts (lines 4-5, 17) to import and register TimedSequencer, and adds src/forge/templates/starter-python/apps/web/vitest.config.ts (lines 1-23) without TimedSequencer so forge init --starter python overrides apps/web/vitest.config.ts (src/forge/init.py:216-230). However, tests/test_python_starter.py:69-73 was not updated: _assert_python_tree asserts that the first commit matches every file under PYTHON_STARTER and then calls _assert_first_commit_has(client, REACT_STARTER / rel, rel) for every path in PYTHON_REACT_PATHS (tests/test_starter_tree.py:403-410), which includes Path(\"apps/web\"). Because _assert_first_commit_has (tests/test_starter_tree.py:419-432) compares every file in starter/apps/web byte-for-byte against the Python client's first commit without skipping files overridden by starter-python, apps/web/vitest.config.ts fails the byte equality check in test_1_a_python_backend_app_starts_from_the_fastapi_starter (new and wheel cases). Update _assert_python_tree to skip REACT_STARTER files that PYTHON_STARTER overrides.",
-        "file": "src/forge/templates/starter-python/apps/web/vitest.config.ts",
-        "gain": 4,
-        "harm": 3,
-        "line": 1,
-        "priority": "P1",
-        "title": "Python starter copy test fails on the new apps/web/vitest.config.ts override",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Removing or breaking --timings in scripts/test.mjs, omitting its documentation in SKILL.md, or removing TimedSequencer from apps/api/vitest.config.ts and apps/web/vitest.config.ts all leave test_1_vitest_files_split_by_recorded_time passing.\n\nDone-when item 5 requires that in a new TypeScript starter app with more than one test group, each group gets its test files by their recorded times, a file with no recorded time still runs, each group prints its test time, and one documented command refreshes the recorded times. Its sole automated proof (tests/test_starter_timed_groups.py:16-104) unit-tests place/readTimings in scripts/test-groups.mjs (lines 22-53), runs scripts/test.mjs --list <base> --group <g>/3 with stubbed corepack (lines 56-98), and runs forge doctor (lines 100-104). It never exercises node scripts/test.mjs --timings (so scripts/test.mjs:25-30,58-68,161-167 can be broken or deleted without failing the test), never checks that the generated guides document node scripts/test.mjs --timings (src/forge/templates/skill.md:1895-1906), and never checks that apps/api/vitest.config.ts, apps/web/vitest.config.ts, scripts/timed-sequencer.mjs, and test-timings.json wire TimedSequencer and ship valid timings. Extend test_1_vitest_files_split_by_recorded_time to verify the --timings refresh path writes sorted timings to test-timings.json, verify the documented refresh command in the generated guides, and verify both Vitest configs wire TimedSequencer with test-timings.json.",
-        "file": "tests/test_starter_timed_groups.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 16,
-        "priority": "P1",
-        "title": "Test: 5 \u2014 tests/test_starter_timed_groups.py::test_1_vitest_files_split_by_recorded_time",
-        "work": 2
-      }
-    ],
-    "id": "71ee44b6-7056-4e8c-ade1-b8be0b99a7df",
-    "status": "blocked"
+    "findings": [],
+    "id": "b45dfa54-38f1-4c2f-ac89-8bb5af285059",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T18:02:19.470111+00:00",
@@ -86,6 +65,10 @@
       "at": "2026-11-30T18:51:42.485650+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:01:18.285650+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
