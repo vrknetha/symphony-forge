@@ -15,7 +15,7 @@ from test_worker import calls, install_claude
 STORY = "FORGE-STARTER-1"
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / "src/forge/templates/starter"
-COMMAND = "node scripts/test.mjs"
+COMMAND = "node scripts/test.mjs --group {group}/{groups}"
 
 
 @pytest.mark.platform

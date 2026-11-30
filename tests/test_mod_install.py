@@ -115,7 +115,7 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
     patient(lambda: old_repo.mkdir())
     repo.git("init", "-q", "-b", "main", str(old_repo))
     monkeypatch.setenv("PATH", f"{old_bin}{os.pathsep}{current_path}")
-    _reload_and_open_installed_mod(old_repo, home, "Forge did not answer.", install)
+    _reload_and_open_installed_mod(old_repo, home, "Forge command failed.", install)
 
 
 def _reload_and_open_installed_mod(folder, home, expected, install):
@@ -168,7 +168,7 @@ def _reload_and_open_installed_mod(folder, home, expected, install):
         until("Notloggedin|APIUsageBilling")
         until("effort:medium.*?/effort")
         until("Watching for changes in setting files.*" + re.escape(str(home / ".claude/settings.json")))
-        assert "Nothing is running." not in output and "Forge did not answer." not in output
+        assert all(text not in output for text in ("Nothing is running.", "Forge did not answer.", "Forge command failed."))
         output = ""
         install()
         # Claude debounces its settings watcher. Wait for the real running

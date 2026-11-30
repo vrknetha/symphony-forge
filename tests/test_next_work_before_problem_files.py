@@ -20,7 +20,7 @@ def test_1_next_shows_capacity_and_ready_work_before_problem_files(env):
     assert shown.returncode == 0, shown.stderr
     report, _, _ = shown.stdout.partition("app.py keeps breaking")
     assert report != shown.stdout
-    assert "Next: forge work give-readers-a-title" in report
+    assert "Next: forge land give-readers-a-title" in report
     assert re.search(r"Free places: [1-9]\d* for builders, [1-9]\d* for tests\.", report)
     assert "Runner's next action: build give-readers-a-title." in report
 

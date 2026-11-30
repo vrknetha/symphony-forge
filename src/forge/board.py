@@ -85,8 +85,7 @@ def board(args: Any) -> int:
 
 def repo_root(top: Path) -> str:
     """The main worktree identifies a repo across all of its worktrees."""
-    listing = repo.git("worktree", "list", "--porcelain", cwd=top)
-    return str(Path(listing.splitlines()[0].removeprefix("worktree ")).resolve())
+    return str(Path(story.worktree_entries(top)[0]["worktree"]).resolve())
 
 
 def _machine_prs(top: Path) -> list[Item]:

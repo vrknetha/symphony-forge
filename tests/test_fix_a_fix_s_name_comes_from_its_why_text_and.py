@@ -18,7 +18,7 @@ def test_1_fix_start_takes_a_slug_to_name_the_fix(env):
     result, where = _start(env, "--slug", "greet-readers")
 
     assert result.stdout.splitlines()[0].startswith("Started fix greet-readers on fix/greet-readers")
-    assert "Next: forge work greet-readers" in result.stdout
+    assert "Next: forge land greet-readers" in result.stdout
     assert env.repo.git("branch", "--show-current", cwd=where) == "fix/greet-readers"
     assert (where / ".factory/fixes/greet-readers.json").is_file()
 

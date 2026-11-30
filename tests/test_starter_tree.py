@@ -238,6 +238,12 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
             shutil.copyfile(source, destination)
     project = "starter-smoke-" + uuid.uuid4().hex[:12]
     env.update({"PWD": str(copy), "FORGE_STARTER_LIVE": "1", "COMPOSE_PROJECT_NAME": project})
+    if (copy / "nx.json").is_file():
+        package = copy / "package.json"
+        manifest = _json(package)
+        manifest["scripts"]["test:api"] += " --maxWorkers=2"
+        package.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        env["FORGE_TEST_CPUS"] = "2"
     process = None
     started = []  # processes that `after` starts: the finally below stops them with the full run's
     try:
@@ -257,6 +263,12 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
         assert checker.stdout.strip() == "Version 7.0.2", checker.stdout + checker.stderr
 
         if (copy / "nx.json").is_file():
+            api_output = output.split("vitest run --config apps/api/vitest.config.ts --maxWorkers=2", 1)[-1]
+            api_output = api_output.split("vitest run --config apps/web/vitest.config.ts", 1)[0]
+            duration = re.search(r"^\s*Duration\s+(\S+)", api_output, re.M)
+            if duration:
+                total = ET.parse(copy / "test-results" / "api.xml").getroot().attrib["time"]
+                print(f"Starter API suite: {duration[1]} wall time, {float(total):.2f}s summed file time")
             projects = (
                 ("web", copy / "apps/web/project.json", copy / "apps/web/src"),
                 ("core-server", copy / "libs/core/server/project.json",
@@ -305,48 +317,36 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
                 if web_sentinel is not None:
                     web_sentinel.unlink()
 
-            subprocess.run(["git", "init", "-q"], cwd=copy, env=env, check=True,
-                           capture_output=True, text=True, timeout=30)
-            subprocess.run(["git", "config", "user.name", "Forge starter test"], cwd=copy, env=env,
-                           check=True, capture_output=True, text=True, timeout=30)
-            subprocess.run(["git", "config", "user.email", "forge-starter@example.test"], cwd=copy, env=env,
-                           check=True, capture_output=True, text=True, timeout=30)
-            subprocess.run(["git", "add", "-A"], cwd=copy, env=env, check=True,
-                           capture_output=True, text=True, timeout=120)
-            subprocess.run(["git", "commit", "-q", "-m", "Starter smoke baseline"], cwd=copy, env=env,
-                           check=True, capture_output=True, text=True, timeout=120)
-            base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=copy, env=env, check=True,
-                                  capture_output=True, text=True, timeout=30).stdout.strip()
-            changed = copy / "apps/web/src/index.css"
-            changed.write_text(changed.read_text(encoding="utf-8")
-                               + "\n/* affected selection live check */\n", encoding="utf-8")
-            subprocess.run(["git", "add", Path("apps/web/src/index.css").as_posix()], cwd=copy, env=env,
-                           check=True, capture_output=True, text=True, timeout=30)
-            subprocess.run(["git", "commit", "-q", "-m", "Change one web file"], cwd=copy, env=env,
-                           check=True, capture_output=True, text=True, timeout=120)
-            changed_files = subprocess.run(
-                ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"], cwd=copy, env=env,
-                check=True, capture_output=True, text=True, timeout=30,
-            ).stdout.splitlines()
-            assert changed_files == [Path("apps/web/src/index.css").as_posix()], changed_files
+            from test_affected_ts_starter import _starter_change_gate
 
-            process = subprocess.Popen(
-                ["node", Path("scripts") / "test.mjs", "--list", base], cwd=copy, env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+            for name in (".forge/review-tests.py", ".github/workflows/forge.yml"):
+                destination = copy / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, destination)
+            (copy / "forge.toml").write_text(
+                'test = "node scripts/test.mjs"\nfast_test = "node scripts/test.mjs {base}"\n',
+                encoding="utf-8",
             )
-            try:
-                selected, _ = process.communicate(timeout=120)
-            except subprocess.TimeoutExpired:
-                selected, _ = _stop_process_group(process)
-                pytest.fail(f"affected starter command listing timed out after 120 seconds\n{selected}")
-            assert process.returncode == 0, selected
-            assert "Affected parts: web" in selected, selected
-            for target in ("lint", "typecheck", "test", "e2e"):
-                assert f"nx run web:{target}\n" in selected, selected
-            assert "docker compose -f compose.test.yml up" in selected, selected
-            assert "playwright test --config apps/web/playwright.config.ts" in selected, selected
-            assert "apps/api/vitest.config.ts" not in selected, selected
-            assert "test:api" not in selected, selected
+            for args in (("init", "-q"), ("config", "user.name", "Forge starter test"),
+                         ("config", "user.email", "forge-starter@example.test"), ("add", "-A"),
+                         ("commit", "-q", "-m", "Starter smoke baseline")):
+                _git(copy, env, *args)
+            for name, comment in (("apps/web/src/index.css", "/* affected selection live check */"),
+                                  ("apps/web/index.html", "<!-- affected selection live check -->")):
+                base = _git(copy, env, "rev-parse", "HEAD").strip()
+                changed = copy / name
+                with changed.open("a", encoding="utf-8") as source:
+                    source.write(f"\n{comment}\n")
+                _git(copy, env, "add", name)
+                _git(copy, env, "commit", "-q", "-m", "Change one web file")
+                assert _git(copy, env, "diff", "--name-only", base, "HEAD").splitlines() == [name]
+                selected = _starter_change_gate(copy, env, base)
+                assert "Affected parts: web" in selected, selected
+                for target in ("lint", "typecheck", "test"):
+                    assert f"nx run web:{target}\n" in selected, selected
+                assert "docker compose -f compose.test.yml up" in selected, selected
+                for command in ("playwright", "web:e2e", "apps/api/vitest.config.ts", "test:api"):
+                    assert command not in selected, selected
         result = {
             "folder": copy,
             "api": _junit_cases(copy / "test-results" / "api.xml"),
@@ -416,7 +416,7 @@ def _files_under(path: Path):
     return sorted(candidate for candidate in path.rglob("*") if candidate.is_file())
 
 
-def _assert_first_commit_has(client: Path, source: Path, target: Path):
+def _assert_first_commit_has(client: Path, source: Path, target: Path, excluded=()):
     files = _files_under(source)
     assert files, f"missing starter files under {source}"
     [first_commit] = subprocess.run(
@@ -425,6 +425,8 @@ def _assert_first_commit_has(client: Path, source: Path, target: Path):
     for source_file in files:
         relative = source_file.relative_to(source) if source.is_dir() else Path(source.name)
         destination = target / relative if source.is_dir() else target
+        if destination in excluded:
+            continue
         copied = subprocess.run(
             ["git", "show", f"{first_commit}:{destination.as_posix()}"],
             cwd=client, capture_output=True, check=True,
@@ -503,6 +505,8 @@ def test_1_the_starter_is_a_runnable_stack(request):
     )
     for rel in required_files:
         assert (STARTER / rel).is_file(), rel
+    api_config = (STARTER / "apps" / "api" / "vitest.config.ts").read_text(encoding="utf-8")
+    assert not re.search(r"\bfileParallelism\s*:\s*false\b", api_config), api_config
     assert not (STARTER / "package-lock.json").exists(), "the starter still uses npm's lockfile"
     for rel in (Path("apps") / "web", Path("apps") / "api", *(Path("libs") / name for name in
                                                                ("auth", "core", "history", "mcp", "notifications", "organisations", "projects", "shared"))):
