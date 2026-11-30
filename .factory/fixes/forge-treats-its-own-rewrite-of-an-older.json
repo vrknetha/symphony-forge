@@ -1,0 +1,16 @@
+{
+  "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
+  "branch": "fix/forge-treats-its-own-rewrite-of-an-older",
+  "done_when": "One command-level regression test shows that Forge drops an older fix and commits the drop record when its own rewrite is the only change, and refuses when another uncommitted change is present.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T16:45:15.758004+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge treats its own rewrite of an older fix\u2019s record as uncommitted user work, so the fix can still be blocked after the coordinator sets every change aside."
+}
