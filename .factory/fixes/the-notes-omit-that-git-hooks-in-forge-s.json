@@ -1,6 +1,13 @@
 {
   "base": "1ef3fe599714e7c349fe4de8ff9062055d390e92",
   "branch": "fix/the-notes-omit-that-git-hooks-in-forge-s",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22a7e-7ce0-7b21-bd31-3e6f09287bcf",
+    "head": null,
+    "start": "690eebd0bd480951168cc5cb0811277789d891f6"
+  },
   "done_when": "Only src/forge/release-notes/v1.2.53.md changes, adding one line that tells agents they can commit normally before publication, and .github/release-notes-check.py passes on the new release commit.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
