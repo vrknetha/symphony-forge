@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="380" viewBox="0 0 1280 380" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">Symphony Forge — A software factory for your repository</title>
-  <desc id="hero-desc">Banner with the Forge Bar mark, tagline Turn ideas into merged PRs, and a five-step conveyor from Idea through Plan, Approve, Build and Review, to Merge.</desc>
+  <desc id="hero-desc">Banner with the Ember to Steel mark, tagline Turn ideas into merged PRs, and a five-step conveyor from Idea through Plan, Approve, Build and Review, to Merge.</desc>
   <defs>
     <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
       <circle cx="16" cy="16" r="1.2" fill="#30363D" opacity="0.35"/>
@@ -17,14 +17,9 @@
   <rect x="0.5" y="0.5" width="1279" height="379" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
   <rect x="1" y="1" width="1278" height="378" rx="12" fill="url(#dots)"/>
 
-  <!-- Left zone: Forge Bar mark (36x36) + eyebrow -->
+  <!-- Left zone: Ember to Steel mark (36x36) + eyebrow -->
   <g transform="translate(64, 52)">
-    <g transform="scale(0.9)">
-      <rect x="2" y="2" width="6" height="6" rx="1" fill="#E3B341"/>
-      <rect x="10" y="6" width="28" height="6" rx="2" fill="#58A6FF"/>
-      <rect x="2" y="28" width="28" height="6" rx="2" fill="#58A6FF"/>
-      <polygon points="14,12 21,12 26,28 19,28" fill="#58A6FF"/>
-    </g>
+    <g transform="scale(0.24)"><rect x="12" y="70.0" width="11" height="20" rx="2" fill="#FF5A14"/><rect x="28" y="58.0" width="11" height="44" rx="2" fill="#FF7417"/><rect x="44" y="44.0" width="11" height="72" rx="2" fill="#FF9A24"/><rect x="60" y="32.0" width="11" height="96" rx="2" fill="#FFB838"/><rect x="76" y="44.0" width="11" height="72" rx="2" fill="#F0A043"/><rect x="92" y="58.0" width="11" height="44" rx="2" fill="#C99350"/><rect x="108" y="60.0" width="11" height="40" rx="2" fill="#3A72B0"/><rect x="124" y="60.0" width="11" height="40" rx="2" fill="#336AA5"/><rect x="140" y="60.0" width="11" height="40" rx="2" fill="#2D6199"/></g>
     <text x="50" y="23" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#E3B341">SYMPHONY FORGE · SOFTWARE FACTORY</text>
   </g>
 
