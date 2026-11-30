@@ -1,0 +1,16 @@
+{
+  "base": "64f97e8b689616f668cc46f3f567d394f3518f83",
+  "branch": "fix/the-default-branch-fails-these-tests-tes",
+  "done_when": "These tests pass on the default branch: tests/test_merge_enable_rebuilds_after_upgrade.py::test_1_merge_enable_rebuilds_same_fix_on_upgraded_default[new-client-after-push], tests/test_merge_enable_rebuilds_after_upgrade.py::test_1_merge_enable_rebuilds_same_fix_on_upgraded_default[new-client-before-commit], tests/test_upgrade_command.py::test_1_one_command_upgrades_forge_and_opens_its_pull_request[_stale_forge_shadows_the_install]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T03:21:01.553822+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_merge_enable_rebuilds_after_upgrade.py::test_1_merge_enable_rebuilds_same_fix_on_upgraded_default[new-client-after-push], tests/test_merge_enable_rebuilds_after_upgrade.py::test_1_merge_enable_rebuilds_same_fix_on_upgraded_default[new-client-before-commit], tests/test_upgrade_command.py::test_1_one_command_upgrades_forge_and_opens_its_pull_request[_stale_forge_shadows_the_install]"
+}
