@@ -22,7 +22,6 @@
       "work": 1
     }
   ],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-3",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "8b1ca1ec798bee5ecda26c2380fb51ec3f3d99804d967018b9aba497ffb1cf20",
