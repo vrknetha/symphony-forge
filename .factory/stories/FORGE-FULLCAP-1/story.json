@@ -10,7 +10,15 @@
     "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
   },
   "doc": "plans/FORGE-FULLCAP-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-11-30T16:24:39.526908+00:00",
+    "because": "Owner, 30 Nov 2026: held; the keep-full runner (v1.2.52/53) now starts ready parts and gives forge next --wait. Revisit only if stacked parts still wait after a merge.",
+    "by": "vrknetha <vrknetha@gmail.com> 1796055879 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-06T09:56:06.660042+00:00",
