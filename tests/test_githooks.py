@@ -134,7 +134,9 @@ def test_21_pre_push(repo, synced):
                                cwd=repo.path, env=push_env, capture_output=True, text=True,
                                encoding="utf-8")
     assert task_push.returncode == 0, task_push.stderr
-    assert "forge.toml" not in trace.read_text("utf-8")
+    # Git logs the cat-file command, but the path it reads arrives over stdin.
+    events = map(json.loads, trace.read_text("utf-8").splitlines())
+    assert not any("cat-file" in event.get("argv", []) for event in events)
     assert repo.git("ls-remote", "--heads", "origin", "task/no-settings")
 
 

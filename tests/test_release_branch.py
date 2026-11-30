@@ -179,7 +179,8 @@ def test_1_daily_work_follows_the_default_branch_and_the_setting_is_checked(clos
 
     # A full run and the nightly merge hold follow develop, the real bare-remote default branch.
     current = (repo.path / "forge.toml").read_text("utf-8")
-    repo.write("forge.toml", current + 'test = "true"\n')
+    command = f'"{Path(sys.executable).as_posix()}" -c "pass"'
+    repo.write("forge.toml", current + f"test = {json.dumps(command)}\n")
     repo.git("add", "forge.toml")
     repo.git("commit", "-q", "-m", "Set the full test command")
     repo.git("push", "-q", "origin", "develop")
