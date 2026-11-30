@@ -12,8 +12,68 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "fix_drop() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 1046,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Change does not say what new and existing client repos each get",
+      "work": 1
+    },
+    {
+      "area": "fix_drop() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 1048,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Fast-forward merge fails when origin updated the fix record while a local rewrite is unstaged",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3057a350b238a864e836a3c64b9956b86624d6bc1b7c26b9f8a4f69181b9231f",
+    "changed": "abb3f6d3919051f6c1f7370750e548cd220fc8f5f3de528182984c4f24a859e5",
+    "commit": "991793d6e3e78f0e29aeb5d2bc25dedc007f3ff6",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - adopting or initialising a new client repo or upgrading an existing client repo to this Forge release.\n\nThis repository's review rules require every change to Forge to state what a new client repo (init or adoption of a live app) and an existing client repo (on upgrade to the new release) each get, and to report a missing statement as P1. Neither the diff (`src/forge/task.py:1046-1053`, `tests/test_drop_rewritten_fix_record.py:1-47`) nor the `Before coding:` and `Proof list:` paragraphs say what new client repos and upgraded existing client repos each get from this `forge fix drop` change (for example, that new and upgraded client repos both get the updated `forge fix drop` behaviour from the installed Forge command with no record migration).",
+        "file": "src/forge/task.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 1046,
+        "priority": "P1",
+        "title": "Gate: Change does not say what new and existing client repos each get",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nAdds work: restore the unstaged record rewrite before fast-forwarding `origin/fix/<item>` in `fix_drop`; F 1 x H 2 = 2; 2 x C = 2.\n\nWhen `rewritten` is `True` at `src/forge/task.py:1048-1051`, the unstaged modification to `.factory/fixes/<item>.json` remains in the worktree when `fix_drop` reaches `git(\"merge\", \"--ff-only\", \"--no-overwrite-ignore\", remote, cwd=path)` at `src/forge/task.py:1092-1093`. If `origin/fix/<item>` is ahead of the local branch with a commit that also modified `.factory/fixes/<item>.json` (for example, a review, work, or drop commit pushed from another machine), `git merge --ff-only` fails with `Your local changes to the following files would be overwritten by merge` and exits via `cli.py:181-184` with `Next: forge doctor`. Restoring `rel` once `rewritten` is verified and all refusal checks (lines 1054-1085) have passed avoids that failure while keeping user edits protected.",
+        "file": "src/forge/task.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 1048,
+        "priority": "P2",
+        "title": "Follow-up: Fast-forward merge fails when origin updated the fix record while a local rewrite is unstaged",
+        "work": 1
+      }
+    ],
+    "id": "f457240b-47f2-46cc-a35a-558c80c9866d",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T16:45:15.758004+00:00",
@@ -23,6 +83,10 @@
       "at": "2026-11-30T16:45:35.971435+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T16:59:32.434317+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
