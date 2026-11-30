@@ -1,0 +1,16 @@
+{
+  "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
+  "branch": "fix/record-two-finished-stories-as-done-owne",
+  "done_when": "FORGE-PANE-1 and FORGE-RENDER-1 are recorded as done with their outcomes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T16:32:00.754788+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Record two finished stories as done (owner, 30 Nov 2026): FORGE-PANE-1 and FORGE-RENDER-1 shipped every part in their plans but are still recorded as open and approved, so the idea list shows them as unfinished. Run forge story done for each with its plan title as the outcome; change nothing else."
+}
