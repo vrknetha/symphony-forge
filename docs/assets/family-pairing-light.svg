@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="pair-title pair-desc">
+  <title id="pair-title">Who builds vs. who reviews in Symphony Forge</title>
+  <desc id="pair-desc">Claude, Antigravity, and Codex builders pass through the Gain, Work, and Harm Forge Gate to reviewers: Codex reviews Claude and Antigravity builds, while Codex builds default to Codex review or another family set in forge.local.toml.</desc>
+  <defs>
+    <marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="pb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="959" height="299" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1"/>
+
+  <!-- Column headers -->
+  <text x="150" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#59636E">BUILDER</text>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#B45309">FORGE GATE</text>
+  <text x="800" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#59636E">REVIEWER</text>
+
+  <!-- Left column: Builders -->
+  <rect x="44" y="50" width="212" height="52" rx="8" fill="#F6F8FA" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="150" y="81" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1F2328">Claude</text>
+
+  <rect x="44" y="116" width="212" height="52" rx="8" fill="#F6F8FA" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="150" y="147" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1F2328">Antigravity</text>
+
+  <rect x="44" y="182" width="212" height="52" rx="8" fill="#F6F8FA" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="150" y="213" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1F2328">Codex</text>
+
+  <!-- Center: Vertical Forge Gate bar -->
+  <rect x="386" y="50" width="188" height="184" rx="10" fill="#F6F8FA" stroke="#B45309" stroke-width="2"/>
+  <text x="480" y="96" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328">3-Score Bar</text>
+  <text x="480" y="128" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#B45309">Gain · Work · Harm</text>
+  <text x="480" y="162" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Blocks high harm,</text>
+  <text x="480" y="182" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">records minor notes,</text>
+  <text x="480" y="202" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">never reopens settled</text>
+
+  <!-- Orthogonal connectors left -> gate -->
+  <line x1="256" y1="76" x2="378" y2="76" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#pa)"/>
+  <line x1="256" y1="142" x2="378" y2="142" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#pa)"/>
+  <line x1="256" y1="208" x2="378" y2="208" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#pa)"/>
+
+  <!-- Orthogonal connectors gate -> right -->
+  <path d="M 574 98 L 626 98 L 626 98 L 676 98" fill="none" stroke="#0F766E" stroke-width="1.5" marker-end="url(#pb)"/>
+  <path d="M 574 202 L 626 202 L 626 202 L 676 202" fill="none" stroke="#0F766E" stroke-width="1.5" marker-end="url(#pb)"/>
+
+  <!-- Right column: Reviewers -->
+  <rect x="684" y="56" width="232" height="84" rx="8" fill="#F6F8FA" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="800" y="88" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F766E">Codex</text>
+  <text x="800" y="112" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Reviews Claude &amp; Antigravity</text>
+
+  <rect x="684" y="156" width="232" height="84" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="800" y="186" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328">Codex (default)</text>
+  <text x="800" y="208" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Or set another family in</text>
+  <text x="800" y="226" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#59636E">forge.local.toml</text>
+
+  <!-- Footer caption -->
+  <text x="480" y="276" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">A reviewer from another model family catches what the builder missed.</text>
+</svg>
