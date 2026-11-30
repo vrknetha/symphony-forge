@@ -1,0 +1,16 @@
+{
+  "base": "0ee63cc25d40a81f31b124adc0539387a4bb0aaf",
+  "branch": "fix/claude-code-desktop-can-start-without-fo",
+  "done_when": "On macOS, Linux and Windows, the first /forge call shows a known Forge row without a retry when Forge is installed only in the user\u2019s tool folder and Claude starts with only system folders in its search path, with the real Windows case covered nightly. The stop action uses the same lookup, and the pane distinguishes a missing executable, a timeout and a failed command. New repos get the corrected plugin at setup, and existing repos get it after syncing and reloading the plugin or restarting Claude Code.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T17:20:57.406661+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Claude Code desktop can start without Forge\u2019s install folder in its command search path, and the pane\u2019s short deadline can also cut off a slow first launch."
+}
