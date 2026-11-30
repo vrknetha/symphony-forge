@@ -35,7 +35,7 @@
   <g transform="translate(372, 56)">
     <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
     <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#0F766E"/>
-    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">OTHER FAMILY</text>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">SECOND READER</text>
     <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">3. Cold Read</text>
     <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Independent model</text>
     <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">checks for gaps</text>
@@ -79,7 +79,7 @@
   <g transform="translate(1068, 86)">
     <rect x="0" y="0" width="108" height="72" rx="8" fill="#F6F8FA" stroke="#15803D" stroke-width="2"/>
     <text x="54" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#15803D">Merged</text>
-    <text x="54" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Ready PR</text>
+    <text x="54" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Merged PR</text>
   </g>
 
   <!-- Vertical dashed ties to runner rail -->

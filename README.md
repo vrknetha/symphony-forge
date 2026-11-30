@@ -24,13 +24,13 @@ Open your agent in a GitHub repo and say:
 
 **“Set up Forge in this repo. My first idea is to let users export their search results as a CSV. Show me the plan.”**
 
-Symphony Forge is an independent implementation of OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
+Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
 ## Follow one change
 
 Here is a worked example of that CSV export request.
 
-You describe the feature in chat. Because it adds a new endpoint and a button, Forge starts a **story** (a planned change that touches an interface or more than five code files) and drafts a short plan in plain English.
+In a live app (or after prototype sign-off in a new project), you describe the feature in chat. Because it adds a new endpoint and a button, Forge starts a **story** (a planned change that touches an interface or more than five code files) and drafts a short plan in plain English.
 
 Before you see the plan, Forge runs a **cold read**: a second agent that did not write the plan checks it for gaps. On this request, the cold reader asks: *Does the CSV export include every matching row from the search, or only the current page?*
 
@@ -38,7 +38,7 @@ The planner updates the plan to answer that question and adds a clear finish lin
 
 > Clicking Export CSV downloads all rows matching the active search filter, up to 10,000 rows, with the same columns shown in the table.
 
-Now Forge asks you to approve the plan once. You read the short summary and Done-when list, not the internal code steps, and say yes.
+Now Forge asks you to approve the plan once. You read the short summary and Done-when list, not the internal code steps, and approve it (in Claude Code you approve in Plan Mode; in a regular Codex chat you type the approval line Forge shows).
 
 After approval, a builder writes the code and an end-to-end test that runs a filtered search across multiple pages, clicks Export CSV, and checks every returned row. That test and the code review appear on the **pull request** (the proposed change waiting to join the main branch).
 
@@ -62,30 +62,31 @@ Small changes take a shorter path called a **fix** (at most five code files and 
   <img alt="Who builds vs. who reviews: Claude and Antigravity builds are reviewed by Codex through the Gain, Work, and Harm Forge Gate; Codex builds default to Codex review or another family configured in forge.local.toml" src="docs/assets/family-pairing-light.svg" width="100%">
 </picture>
 
-When a builder finishes, Forge runs an automatic code review and the repository's **CI** (continuous integration, the automated tests that run on GitHub). With both tools enabled, Codex reviews work built by Claude or Antigravity. Codex-built work is reviewed by Codex by default until Claude matches it on Forge's recorded review cases; if you want a different family to review Codex builds on your machine, you can set `reviews` in `forge.local.toml`.
+When a builder finishes, Forge runs an automatic code review and the repository's tests (in GitHub **CI** — continuous integration — or locally, depending on the repo). Documentation-only changes skip tests, and sample-data prototypes can skip tests and CI. With both tools enabled and `reviews` unset, Codex reviews work built by Claude or Antigravity. Codex-built work is reviewed by Codex by default until Claude matches it on Forge's recorded review cases; if you want a different family to review Codex builds on your machine, you can set `reviews` in `forge.local.toml`.
 
-Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor notes stay recorded as follow-ups. Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
+Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor findings stay recorded (and some become follow-ups). Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
 
 ## Where you decide
 
 Agents do the routine work. You step in at three points:
 
 - **Plan approval:** Nothing in a story is built until you approve its summary and Done-when list once.
-- **Questions that change scope:** If a builder or reviewer hits a choice that changes what users get, or a required check cannot pass within the review limit, Forge stops that item and asks you. Other ready work keeps moving.
+- **Questions that change scope:** If a builder or reviewer hits a choice that changes what users get, or a required check cannot pass within the review limit, Forge stops that item and asks you. Other unrelated ready work keeps moving (a shared test failure on the main branch can hold several affected items until one fix repairs it).
 - **Merging:** By default (`merge = "human"`), Forge marks the pull request ready only after review and tests pass, and you click merge. Set `merge = "agent"` in `forge.toml` if you want Forge to merge ready pull requests for you.
 
 Early prototypes have one exception: before client sign-off, Forge lets prototype work run as fixes and lets the agent merge ready prototype changes so you can reach a live demo faster (see [Start a prototype](docs/start-a-prototype.md) and [decision 0095](docs/decisions/0095-prototype-before-stories.md)).
 
 ## Try it in your repo
 
-You need `git`, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv`, Python 3.11 or later, and Claude Code or Codex (or both).
+You need `git`, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv` (from [docs.astral.sh/uv](https://docs.astral.sh/uv/)), Python 3.11 or later, and Claude Code or Codex (or both). Check your installation with `forge --version`.
 
 Choose the entrance that matches your repository:
 
-- **Empty GitHub repo:** Clone the empty repo and run `forge init`. Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch.
+- **Empty GitHub repo:** Clone the empty repo and run `forge init --actions yes` or `forge init --actions no` (according to whether the repo uses GitHub Actions). Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch where the GitHub plan offers it.
 - **Live app repo:** Ask your agent to adopt Forge. Forge opens a setup pull request so you can inspect the proposed rules, hooks, and checks before merging, while keeping your app code intact (see the [live-app adoption guide](src/forge/templates/adopt-reference.md)).
+- **Older copied-in Forge:** Run `forge migrate` to move over in one pull request.
 
-Every Forge repository pins its exact version in `forge.toml`. When you clone an existing Forge repo, install its pinned version (for example, `uv tool install --python 3.11 "symphony-forge==1.2.54"`), then run `forge sync` and `forge doctor` to install Git hooks and check your setup.
+Every Forge repository pins its exact version in `forge.toml`, and Forge prints the matching install command if your installed version differs. On each new clone, run `forge sync` and `forge doctor` to install Git hooks and check your setup.
 
 ## When you come back
 
@@ -93,11 +94,11 @@ Close the chat whenever you want. When you return, run `forge next` (or ask your
 
 Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress.
 
-Forge computes open work directly from Git history, so an idea stays visible from the moment you describe it until it ships in a release or you drop it — including the gap between a merged pull request and the release tag that publishes it.
+Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
 ## Inspect a real change
 
-Forge builds itself with this same process. To see a real pull request with its story link, proof list, automatic code review, and CI checks, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) (*Track every idea until it ships or the owner drops it*).
+Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
 
 ### Learn more
 

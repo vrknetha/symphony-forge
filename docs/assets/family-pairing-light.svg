@@ -33,7 +33,7 @@
   <text x="480" y="128" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#B45309">Gain · Work · Harm</text>
   <text x="480" y="162" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Blocks high harm,</text>
   <text x="480" y="182" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">records minor notes,</text>
-  <text x="480" y="202" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">never reopens settled</text>
+  <text x="480" y="202" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">tracks follow-ups</text>
 
   <!-- Orthogonal connectors left -> gate -->
   <line x1="256" y1="76" x2="378" y2="76" stroke="#1D4ED8" stroke-width="1.5" marker-end="url(#pa)"/>
