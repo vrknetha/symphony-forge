@@ -1,4 +1,5 @@
 {
+  "allow_large": "Owner chose three README images, each a light and a dark SVG: six SVG files under docs/assets",
   "base": "b5fa083ed694278a8108bfe89187ff9eec2fd5a2",
   "branch": "fix/rewrite-readme-md-so-a-visitor-understan",
   "done_when": "README.md follows Astra's first screen and outline in about 1,150 words with three light/dark SVG images from Neon's spec under docs/assets, the moved README sections are in docs/guide.md, and every claim matches Forge today",
