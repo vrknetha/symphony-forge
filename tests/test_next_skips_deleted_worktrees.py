@@ -1,11 +1,14 @@
 """The next command still reports live work when Git lists a deleted checkout."""
 import shutil
 
+import pytest
+
 from test_doctor_fix import _client
 
 STORY = "FIX-NEXT-DELETED-WORKTREE-1"
 
 
+@pytest.mark.platform
 def test_1_next_skips_deleted_worktree(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
