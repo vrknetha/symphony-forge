@@ -1,0 +1,16 @@
+{
+  "base": "845ddd552ea9ce7e666d035accc063110bafd685",
+  "branch": "fix/the-readme-rewrite-in-d56af6a1f-added-a",
+  "done_when": "The local command-page test passes and verifies that the guide links to docs/commands.md, where the command table appears after sync.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T10:03:04.853330+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The README rewrite in d56af6a1f added a second command table to docs/guide.md, which fails the release test that checks the guide."
+}
