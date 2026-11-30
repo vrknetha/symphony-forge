@@ -32,6 +32,17 @@
       "item": "FORGE-AGYCHAT-1/CHAT",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/agychat.py\tagychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "kind": "edge",
+      "path": "src/forge/agychat.py",
+      "line": 33,
+      "text": "agychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "from": "review",
+      "item": "FORGE-AGYCHAT-1/CHAT",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
