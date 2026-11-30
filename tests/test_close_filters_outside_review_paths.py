@@ -16,6 +16,7 @@ from conftest import _install
 from test_close import PIN, ROOT, env  # noqa: F401
 
 STORY = "review-filters-outside-paths"
+pytestmark = pytest.mark.platform
 
 
 @pytest.fixture
