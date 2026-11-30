@@ -1,0 +1,16 @@
+{
+  "base": "1ef3fe599714e7c349fe4de8ff9062055d390e92",
+  "branch": "fix/the-notes-omit-that-git-hooks-in-forge-s",
+  "done_when": "Only src/forge/release-notes/v1.2.53.md changes, adding one line that tells agents they can commit normally before publication, and .github/release-notes-check.py passes on the new release commit.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T03:27:02.883388+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The notes omit that Git hooks in Forge\u2019s own repository use Forge from the checkout, so agents can commit before the pinned version is published."
+}
