@@ -1,309 +1,113 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
+  <img alt="Symphony Forge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
+</picture>
+
+[![PyPI version](https://img.shields.io/pypi/v/symphony-forge?style=flat-square&color=1D4ED8)](https://pypi.org/project/symphony-forge/)
+[![Python 3.11+](https://img.shields.io/pypi/pyversions/symphony-forge?style=flat-square&color=0F766E)](https://pypi.org/project/symphony-forge/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-59636E?style=flat-square)](LICENSE)
+
 # Symphony Forge
 
-Forge takes a change from an idea to a merged pull request. An AI coding agent, Claude Code or
-Codex, does the work: it plans, writes the code, runs the tests and gets it reviewed. You stay in
-charge of the decisions: what gets built, which option to pick, and when it goes in.
+**A software factory for your repository.**
 
-A *pull request* is a proposed change to the code that gets checked before it is added.
-*Merging* it is the moment the change becomes part of the real project.
+Describe a change in Claude Code or Codex. For a feature, Forge drafts a plan, has a second agent read it, and asks you to approve it once. Its background runner then gives each ready part to a builder and takes it through review and tests to a pull request you can merge.
 
-[![Highlights from the explainer; tap to watch it with sound](https://github.com/knacklabs/symphony-forge/releases/download/v1.1.0/forge-explainer-preview.webp)](https://github.com/user-attachments/assets/1a7ec040-190e-4c14-9671-c2271ecedbf7)
-
-## Where it comes from
-
-In April 2026 OpenAI published
-[*An open-source spec for Codex orchestration: Symphony*](https://openai.com/index/open-source-codex-orchestration-symphony/)
-([openai/symphony](https://github.com/openai/symphony)). Its idea: the slow part of building with
-AI agents was never the agents, it was people watching them. So stop supervising agent sessions
-one by one and hand them whole pieces of work instead. The spec is a description of the idea, not
-a tool.
-
-Symphony Forge is that idea made into a working tool. It keeps the core (you assign work, agents
-do it) and differs in three ways:
-
-| | Symphony (the spec) | Symphony Forge |
-|---|---|---|
-| **Who runs it** | Codex only | Claude Code or Codex plans with you; Codex workers build |
-| **Where the truth lives** | The issue tracker | The repo: plans, specs, decisions and each change's state |
-| **Checks before a change goes in** | Left open on purpose | One approval of the plan, an automatic review and green tests on every change |
-
-## Who it's for
-
-- **Developers:** every change runs in its own branch, and it isn't ready until the tests pass
-  and an automatic code review finds no serious problem. Nothing is committed straight to the
-  main branch.
-- **Product people who don't code:** you approve a short plan written in plain English, and
-  follow progress on a simple board page instead of in code.
-- **Vibe coders who build with AI:** you don't need to know git. Forge handles branches, commits
-  and pull requests for your agent, and tells you the next step whenever you're unsure.
-- **Salespeople starting a prototype:** follow the [Start a prototype](docs/start-a-prototype.md)
-  checklist from an empty repo to a live customer demo.
-
-## How it works
-
-After a new client's prototype is signed off, each story follows this loop:
-
-1. **A short story doc.** The agent writes one short page: what changes for you, why, when it's
-   done, and the tasks.
-2. **One independent read.** A second AI agent, not the one that wrote the plan, reads it cold
-   and points out problems. The plan is fixed once.
-3. **You approve once.** Nothing is built until you say yes.
-4. **The work runs on its own.** Each task gets its own branch (a separate line of work) and its
-   own folder, so tasks don't get in each other's way. A Codex or Claude worker writes the code.
-5. **Tests and review must pass.** An automatic code review runs, and the tests must be green.
-   Only then is the pull request marked ready.
-6. **It merges.** Before client sign-off, the agent merges ready prototype changes. After
-   sign-off, you click merge by default. Set `merge = "agent"` in the project's `forge.toml`
-   if you want the agent to run `forge merge` for each ready change instead.
-
-There are two sizes of change:
-
-- **Story:** a bigger change, one that touches an interface or more than five code files. It gets
-  the plan, the independent read and your approval.
-- **Fix:** a small change. It needs only a one-line reason and a "done when", but still gets its
-  own branch, the tests and the review.
-
-## How Forge weighs a note
-
-Two checks read your work before Forge ships it. The **cold read** reads the plan of a story
-before you approve it. The **code review** reads each change before it merges. Both checks use
-the same three scores and the same bar. Thus Forge judges a plan note and a code review note in the
-same way.
-
-### Three scores
-
-The reader gives each note three scores from 1 to 5. The scores are a judgement. They are not a
-measurement.
-
-| Score | 1 | 3 | 5 |
-|---|---|---|---|
-| **Gain**: how much the fix helps | the words of a sentence, or a rare case that no one named | one case that the "Done when" names does not work | security, data loss, or the main case of a "Done when" does not work |
-| **Work**: how much the fix costs | one line, no new test | one file and one test, less than one hour | a new module, a different platform, or a migration |
-| **Harm**: what breaks if the problem stays | no part breaks, and a revert removes the change | a change that people can see, and a revert removes it | a change that you cannot reverse: data, a migration, or a release that clients install |
-
-A note about security, data loss or a migration always gets Harm 4 or more. Forge sets this
-floor if the reader gave a lower Harm. Forge shows the reason, for example
-`Harm 4 (floor: security)`.
-
-### The bar
-
-| When | What occurs |
-|---|---|
-| Harm 4 or 5, or Gain 5 | The note stops the work. The worker fixes it now. |
-| Gain 4, or Gain 3 with Harm 3, and Work 1 or 2 | The worker fixes it in this round. |
-| Gain 4, or Gain 3 with Harm 3, and Work 3 or more | The note becomes a follow-up fix. The work continues. |
-| Other Gain 3 notes | The note becomes a follow-up fix, even at Work 1 or 2. The work continues. |
-| Gain 1 or 2 | Forge keeps the note in its record and does not fix it. |
-| Harm 3, and the note adds new scope or reverses your decision | The agent asks you. |
-
-A Gain 1 or 2 note never stops the work. This is true also when the reader calls the note
-serious. Only Harm 4 or more can stop the work for such a note.
-The Harm 4 or 5 and Gain 5 stop rule comes first. Below that rule, Gain 3 holds work only at
-Harm 3 with Work 1 or 2.
-
-A note with `Case: rare` never stops the work, whatever its scores. A note that stops work
-must name a case in normal use. A security hole or data loss that any user can reach is normal use.
-
-From code review round two, the review checks each earlier finding and raises new findings only for P0s in normal use.
-A fix that breaks the main path is a P0. At the round limit, open findings below P0 need your choice.
-Accept puts them in Known issues as follow-ups with your reason.
-
-A worker can decline a finding as "not worth the code" with a reason in a commit message.
-Forge records it as a follow-up, even if no code changed. A P0 stays open.
-Review rules and recorded owner decisions settle a question for later readers and reviewers.
-
-### Who decides
-
-- **The reader gives the scores.** The worker and the agent do not change a score.
-- **Forge applies the bar.** A plan passes its read, and a change is ready to merge, when no
-  note is at the bar.
-- **The agent decides small items.** The agent decides each note with Harm 1 or 2 that a revert
-  can remove. Then the agent tells you.
-- **You decide the other items.** The agent asks you about Harm 3 or more, about new scope
-  outside the approved "Done when", about your approval and merge steps, and about a change to a
-  decision that you made.
-
-### Forge keeps each note, and a settled note does not come back
-
-- **Forge keeps each note below the bar.** The read notes, the pull request and the record of
-  the item on the default branch show each note with its scores. Thus you can find a known
-  problem when a bug occurs later.
-- **A settled note stays settled.** You, the agent or Forge can settle a note. Each later read
-  and review gets the settled note as known and accepted. A reader can show the note again only
-  with new evidence of harm.
-- **The cold read gives its decisions to the code review.** If you accepted a plan note, the
-  code review does not show that note again.
-
-### When a loop stops
-
-A fix gets one review round. A story part gets two. At the limit, open findings below P0 stop the change.
-Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
-
-One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
-Accept puts them in Known issues as follow-ups with your reason.
-A merge of the default branch or a clean review does not clear an unanswered stop.
-
-An open P0 returns to the worker. A P0 is a security hole, data loss or a broken main path.
-If the same P0 stays open for two worker rounds in a row, Forge stops with the stuck question.
-Work waits for your recorded choice of switch, same, narrow or split.
-
-`forge land` runs at most one fix round, including across session handbacks. If findings, tests
-or checks still need a worker, land stops. A review stop exits with status 3 and prints the
-question. Record the choice with `forge close <item> --resolve <more|split|accept> --reason
-"<human's choice>"`, then run land again.
-
-A cold read stops after round two when notes below P0 are still open, or when P0 notes are open
-in two rounds in a row. Forge asks: "One more round, split or accept?"
-Forge waits for your choice and never starts a third round by itself. Record your choice with
-`forge read <KEY or spec or decision> --resolve <accept|more|split> --reason "<human's choice>"`.
-
-A note from an earlier release of Forge has no scores. Forge judges that note as before, until
-the next read or review gives new scores.
-
-### Three examples
-
-1. **"The default test selection of close breaks Go repos."** Gain 3, Work 4, Harm 2. The fix
-   helps, but it needs the tools of a different language. The note becomes a follow-up fix, and
-   the change merges.
-
-2. **"The migration removes a column that contains data."** The reader gave Harm 2. Forge sets
-   Harm 4 (floor: migration). The note stops the merge until the worker fixes it.
-
-3. **"This sentence in the plan is not clear."** Gain 1, Work 1, Harm 1. Forge keeps the note in
-   the read notes and does not fix it. The plan goes to you for approval.
-
-## From idea to production
-
-This is the path for a new client project, from the first conversation to running in production.
-The agent starts as a forward deployed engineer (FDE): it learns the customer's problem and
-builds the smallest working prototype that tests it. A salesperson can start this work; a
-developer can take over using the discovery notes and answers page. To start one, follow the
-[prototype checklist](docs/start-a-prototype.md).
-
-1. **Ideas and client notes.** You give the agent the client notes or an idea, and it saves each note in `docs/context/` and reads them all before it asks anything. You can say: "Here are the client notes" or "I have an idea: <idea>".
-2. **Brief.** The agent writes `docs/product/BRIEF.md` from your notes and asks only about a point that changes a screen, a field or a flow. You can say: "The brief looks right" or "Change this in the brief: <change>".
-3. **Canvas design.** The agent makes the screens on a design canvas for the client to click through in Play mode, and you or the FDE approve the canvas. You can say: "Show me the screens" or "Change this screen: <change>".
-4. **Sign-off.** The agent runs the sign-off checks, then the client's named person approves the canvas and answers. A Build now or Later command is planned, not available. Tell the agent what work to start or defer. You can say: "Record the client approval, then plan the first change".
-5. **Build.** The agent plans stories and fixes, builds each one with its tests and a review, and merges it. You can say: "Build this next: <idea>" or "What is ready to merge?".
-6. **Deploy on Mainline.** When you ask, the agent sets up Mainline and deploys dev, and a person presses Promote in Mainline for production. You can say: "Deploy this on Mainline".
-7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. You can say: "Users asked for <request>" or "This is broken: <problem>".
-
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The agent fixes the plan, and the reader reads it again. After two rounds that still have open notes, Forge stops and you choose: accept, read again, or split. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
-
-**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. A task gets two review rounds and a fix gets one. At the limit Forge stops and asks you, but a P0 problem keeps the loop going. It exists because a reviewer sees problems that the worker cannot see in its own work.
-
-**The CI checks.** GitHub runs the repo's checks on the pull request. Close waits while they are queued or running, and a red check goes back to the worker. They exist because the checks run the tests on a clean machine, the same way for every change.
-
-Before sign-off, the prototype uses fixes even when the work is larger than an ordinary fix.
-Each still goes through tests, review and a pull request. The agent confirms specs during this
-work, then adds them to the roadmap after sign-off.
-See [decision 0095](docs/decisions/0095-prototype-before-stories.md) for why this order replaces
-the earlier roadmap-before-sign-off order.
-
-## What you do vs what the agent does
-
-You do three things:
-
-- **Approve** a story's plan.
-- **Choose** between options when the agent asks.
-- **Merge** the finished pull request after client sign-off, unless you let the agent do it
-  (`merge = "agent"`). The agent merges ready prototype changes before sign-off.
-
-The agent does everything else: the plan, the code, the tests, fixing what the review finds, and
-keeping Forge's settings file up to date.
-
-Not sure where things stand? Run `forge next`, or just ask your agent "what's next?". It says
-where things are in one sentence and gives the exact next step.
-
-## Get started
-
-### What you need
-
-- **git**, which keeps track of changes.
-- **GitHub CLI** (`gh`), signed in with `gh auth login`.
-- **uv**, a tool that installs Python programs. Get it from
-  [docs.astral.sh/uv](https://docs.astral.sh/uv/).
-- **Python 3.11** or later. uv can install it for you.
-- **Claude Code and Codex.** With one tool selected, a separate reader on that tool reads plans.
-  With both selected, the first read uses the other installed tool, or your tool if the other
-  is unavailable. Later reads keep that reader while available. Canvas sign-off always needs
-  Codex, even in a Claude-only project.
-
-### Install
+Install from PyPI with `uv`:
 
 ```sh
-uv tool install --python 3.11 "git+https://github.com/knacklabs/symphony-forge@v1.2.41"
+uv tool install --python 3.11 symphony-forge
 ```
 
-Check it worked with `forge --version`. Each project pins the Forge version it uses, and Forge
-prints the exact install line if yours doesn't match.
+Open your agent in a GitHub repo and say:
 
-### Set up a project
+**“Set up Forge in this repo. My first idea is to let users export their search results as a CSV. Show me the plan.”**
 
-- **A new project:** create an empty repository on GitHub (no files yet), clone it, and run
-  `forge init` inside it. It writes Forge's settings, a starter docs folder and the agent
-  instructions, makes the first commit and protects the main branch.
-- **A project with an older, copied-in Forge:** run `forge migrate`. It moves you over in one
-  pull request.
-- **Every new copy of a project on your machine:** run `forge sync` once, then `forge doctor` to
-  check your setup. Doctor prints a fix for each problem it finds.
+Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
-### Upgrade a project
+## Follow one change
 
-Tell your agent "upgrade Forge". It asks which release, recommending the newest, then runs
-`forge upgrade <release>` from the main branch with nothing uncommitted. That one command
-installs the release, has it refresh Forge's files for Claude Code and Codex (your own text and
-settings stay), and opens the upgrade's pull request, which merges like any other change. If it
-stops, its `Next:` line says what to do; running it again picks up where it stopped.
+Here is a worked example of that CSV export request.
 
-### Start working
+In a live app (or after prototype sign-off in a new project), you describe the feature in chat. Because it adds a new endpoint and a button, Forge starts a **story** (a planned change that touches an interface or more than five code files) and drafts a short plan in plain English.
 
-Open Claude Code or Codex in the project and ask "what's next?", or run `forge next` yourself.
-Then describe the change you want.
+Before you see the plan, Forge runs a **cold read**: a second agent that did not write the plan checks it for gaps. On this request, the cold reader asks: *Does the CSV export include every matching row from the search, or only the current page?*
 
-## Contributing
+The planner updates the plan to answer that question and adds a clear finish line (called a **Done-when** item):
 
-Clone this repository, then run `uv sync` and `uv run pytest` to run the tests. The Codex SDK is
-not needed for the tests. Start fixes with `forge fix start "<why>" --done "<done when>"` so the
-pull request uses a Forge branch; the pull-request check accepts only Forge branches.
+> Clicking Export CSV downloads all rows matching the active search filter, up to 10,000 rows, with the same columns shown in the table.
 
-Forge's own CI balances its test groups using the committed `.test_durations` file.
-Refresh it from the repository root after changes to slow tests:
+Now Forge asks you to approve the plan once. You read the short summary and Done-when list, not the internal code steps, and approve it (in Claude Code you approve in Plan Mode; in a regular Codex chat you type the approval line Forge shows).
 
-```sh
-uv run --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread --store-durations --clean-durations
-```
+After approval, a builder writes the code and an end-to-end test that runs a filtered search across multiple pages, clicks Export CSV, and checks every returned row. That test and the code review appear on the **pull request** (the proposed change waiting to join the main branch).
 
-Commit the refreshed file after the full run passes. Check the latest CI run on all three
-platforms: each group, including setup, must finish within seven minutes on Ubuntu and macOS,
-and fourteen minutes on Windows (70% of its job limit). These settings affect only Forge's
-own repository; new and existing client repositories get no change.
+## On the factory floor
 
-## Commands you'll see
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/factory-floor-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/factory-floor-light.svg">
+  <img alt="The Symphony Forge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
+</picture>
 
-Your agent runs these for you. You'll see them in its messages.
+Once you approve a story, Forge's background runner takes over. You can close the chat.
 
-| Command | What it does |
-|---|---|
-| `forge start "<idea>"` | Chooses a fix, a plan, discovery or the idea list |
-| `forge next` | Says where things stand and gives the exact next step |
-| `forge board` | Opens a plain-English page showing the work and its progress |
-| `forge story new` | Starts a new story and its plan |
-| `forge read` | Runs the one independent read of a plan |
-| `forge task start` | Starts one task of an approved story in its own branch and folder |
-| `forge fix start` | Starts a small fix in its own branch and folder |
-| `forge work` | Has the worker build a task or fix, or fix what the review found |
-| `forge close` | Runs the review, waits for the tests, and marks the pull request ready |
-| `forge merge` | Merges a ready pull request, when the project allows the agent to merge |
-| `forge ask` | Asks Codex a quick read-only question about the code |
-| `forge doctor` | Checks your setup and says how to fix each problem |
+Each ready part of the plan runs in its own Git **branch** (a separate line of work) and its own folder, so builders do not overwrite each other. Depending on your repository settings, a builder on Codex, Claude, or Antigravity picks up the part. As one part finishes and its dependencies clear, the runner fills free builder and test slots with the next ready part.
 
-The full command list is in the [Forge guide](docs/guide.md#commands).
+Small changes take a shorter path called a **fix** (at most five code files and no interface change). A fix skips the story plan and approval, but still runs in its own branch with tests and a code review.
 
-## Learn more
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/family-pairing-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/family-pairing-light.svg">
+  <img alt="Builder and reviewer grid: Codex, Claude, and Antigravity as builder rows and reviewer columns, with the three same-family cells crossed out. Caption: You choose the reviewer. It is always a different family than the builder." src="docs/assets/family-pairing-light.svg" width="100%">
+</picture>
 
-- [Forge guide](docs/guide.md): installing, every command, the two sizes of change, closing,
-  upgrading and releasing.
-- [Standards](src/forge/standards.md): the engineering rules every worker follows.
-- [Specs](docs/specs/): the detailed designs behind how Forge behaves, starting with
-  [Forge v1](docs/specs/lean-forge-v1.md).
+When a builder finishes, Forge runs an automatic code review and the repository's tests (in GitHub **CI** — continuous integration — or locally, depending on the repo). Documentation-only changes skip tests, and sample-data prototypes can skip tests and CI. With `reviews` unset, Codex reviews Claude and Antigravity work; Codex-built work is reviewed by Codex until Claude passes Forge's recorded review cases; set `reviews` in `forge.local.toml` to choose.
+
+Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor findings stay recorded (and some become follow-ups). Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
+
+For a stage-by-stage walkthrough from idea to release, see [How Forge works](docs/how-forge-works.md).
+
+## Where you decide
+
+Agents do the routine work. You step in at three points:
+
+- **Plan approval:** Nothing in a story is built until you approve its summary and Done-when list once.
+- **Questions that change scope:** If a builder or reviewer hits a choice that changes what users get, or a required check cannot pass within the review limit, Forge stops that item and asks you. Other unrelated ready work keeps moving (a shared test failure on the main branch can hold several affected items until one fix repairs it).
+- **Merging:** By default (`merge = "human"`), Forge marks the pull request ready only after review and tests pass, and you click merge. Set `merge = "agent"` in `forge.toml` if you want Forge to merge ready pull requests for you.
+
+Early prototypes have one exception: before client sign-off, Forge lets prototype work run as fixes and lets the agent merge ready prototype changes so you can reach a live demo faster (see [Start a prototype](docs/start-a-prototype.md) and [decision 0095](docs/decisions/0095-prototype-before-stories.md)).
+
+## Try it in your repo
+
+You need `git`, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv` (from [docs.astral.sh/uv](https://docs.astral.sh/uv/)), Python 3.11 or later, and Claude Code or Codex (or both). Check your installation with `forge --version`.
+
+Choose the entrance that matches your repository:
+
+- **Empty GitHub repo:** Clone the empty repo and run `forge init --actions yes` or `forge init --actions no` (according to whether the repo uses GitHub Actions). Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch where the GitHub plan offers it.
+- **Live app repo:** Ask your agent to adopt Forge. Forge opens a setup pull request so you can inspect the proposed rules, hooks, and checks before merging, while keeping your app code intact (see the [live-app adoption guide](src/forge/templates/adopt-reference.md)).
+- **Older copied-in Forge:** Run `forge migrate` to move over in one pull request.
+
+Every Forge repository pins its exact version in `forge.toml`, and Forge prints the matching install command if your installed version differs. On each new clone, run `forge sync` and `forge doctor` to install Git hooks and check your setup.
+
+## When you come back
+
+Close the chat whenever you want. When you return, run `forge next` (or ask your agent "what's next?"). It answers "What needs me?" in plain English: free builder and test slots, ready pull requests, any item waiting for your decision, and the exact next command.
+
+Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress.
+
+Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
+
+Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
+
+## Inspect a real change
+
+Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
+
+### Learn more
+
+- [Forge guide](docs/guide.md): commands, scoring tables, review round rules, upgrading, and releasing.
+- [Start a prototype](docs/start-a-prototype.md): checklist from an empty repo to a live demo.
+- [Release notes](src/forge/release-notes/): what changed in each Forge release.
+- [Standards](src/forge/standards.md): engineering rules every worker follows.
+- **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.

@@ -65,7 +65,7 @@ def test_1_the_constitution_asks_one_or_many_companies_once(repo, gh, tmp_path, 
     )
     for host in (".claude", ".codex"):
         guide = (top / host / "skills/forge/SKILL.md").read_text("utf-8")
-        constitution = guide.split("\n## App constitution\n")[1].split("\n## Adopt a live app\n")[0]
+        constitution = guide.split("\n## App constitution\n")[1].split("\n## Upgrade Forge\n")[0]
         # This is the prompt delivered by init/sync, before the post-prototype interview.
         first_half = " ".join(constitution.split("After the customer's sign-off", 1)[0].split())
         assert question in first_half

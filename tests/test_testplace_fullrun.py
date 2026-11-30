@@ -24,11 +24,10 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import Repo
-from test_close import env  # noqa: F401
 from test_githooks import hooked
-from test_merge_command import _merge_at_github
 from test_proto_signoff import SOL_HIGH, _client, _decision
 from test_setup import _fresh_client
+from test_story import worktree
 from test_testplace_upgrade import prepare_adopted_client
 from test_testplace_workflow import _jobs
 
@@ -51,8 +50,11 @@ def _status_post_endpoint(sha: str) -> str:
 
 
 def _set_status(gh, sha: str, state: str | None) -> None:
-    statuses = [] if state is None else [{"context": "forge-full-suite", "state": state}]
+    statuses = [] if state is None else [{"context": "forge-full-suite", "state": state,
+                                         "created_at": "2026-11-18T10:00:00Z"}]
     gh.respond("api", _status_endpoint(sha), stdout=json.dumps(statuses))
+    gh.respond("api", "--paginate", "--jq", ".[]", _status_endpoint(sha) + "?per_page=100",
+               stdout=json.dumps(statuses))
 
 
 def _status_posts(gh) -> list[list[str]]:
@@ -214,11 +216,19 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert "schedule:" in ci_workflow and "workflow_dispatch:" in ci_workflow
     assert "full-suite:" in ci_workflow and "forge test --full" in ci_workflow
     full_job = _jobs(ci_workflow)["full-suite"]
-    assert "statuses: write" in full_job and "GH_TOKEN:" in full_job
+    # Generated full runs use a matrix even for one group. The separate result job
+    # posts the status, keeping status-write tokens off machines that run tests.
+    assert "statuses: write" not in full_job and "GH_TOKEN:" in full_job
+    assert "FORGE_GROUP: ${{ matrix.group }}" in full_job
+    result_job = _jobs(ci_workflow)["full-suite-result"]
+    assert "needs: full-suite" in result_job
+    assert 'runs-on: "ubuntu-24.04"' in result_job
+    assert "statuses: write" in result_job
+    assert "context=forge-full-suite" in result_job
     assert "fetch-depth: 0" in full_job
     assert "actions/setup-python@" in full_job and "astral-sh/setup-uv@" in full_job
     version = repo.forge("--version").stdout.split()[-1]
-    assert f"uv tool install git+https://github.com/knacklabs/symphony-forge@{version}" in full_job
+    assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in full_job
     assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in full_job
     for name, body in _jobs(ci_workflow.split("\njobs:\n", 1)[1]).items():
         if name not in {"full-suite", "full-suite-result"}:
@@ -242,25 +252,26 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert (adopted_repo.path / "test-count").read_text("utf-8") == "run\n"
     assert _status_post_endpoint(adopted_sha) in _status_posts(gh)[-1]
     assert "state=success" in _status_posts(gh)[-1]
-    worktrees = adopted_repo.git("worktree", "list", "--porcelain").splitlines()
-    upgrade_tree = Path(next(worktrees[index - 2].removeprefix("worktree ")
-                             for index, line in enumerate(worktrees)
-                             if line == "branch refs/heads/fix/upgrade-the-test-place"))
-    adopted_config = (upgrade_tree / "forge.toml").read_text("utf-8")
-    (upgrade_tree / "forge.toml").write_text(adopted_config.replace(
+    started = adopted_repo.forge("fix", "start", "Enable nightly CI",
+                                 "--done", "forge.toml enables CI checks")
+    assert started.returncode == 0, started.stdout + started.stderr
+    ci_branch = "fix/enable-nightly-ci"
+    ci_tree = worktree(adopted_repo, ci_branch)
+    adopted_config = (ci_tree / "forge.toml").read_text("utf-8")
+    (ci_tree / "forge.toml").write_text(adopted_config.replace(
         "checks = []", 'checks = ["tests", "forge-pr-check"]'))
-    synced = adopted_repo.forge("sync", cwd=upgrade_tree)
+    synced = adopted_repo.forge("sync", cwd=ci_tree)
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    adopted_workflow = (upgrade_tree / ".github/workflows/forge.yml").read_text("utf-8")
+    adopted_workflow = (ci_tree / ".github/workflows/forge.yml").read_text("utf-8")
     assert "full-suite:" in adopted_workflow and "forge test --full" in adopted_workflow
 
     # Actions fetches explicit refspecs, which leave origin/HEAD unset. An upgraded client
     # whose default branch is master must run the generated preparation before the full run.
-    adopted_repo.git("add", "-A", cwd=upgrade_tree)
-    adopted_repo.git("commit", "-q", "-m", "Use the upgraded CI workflow", cwd=upgrade_tree)
-    adopted_repo.git("push", "-q", "origin", "HEAD", cwd=upgrade_tree)
+    adopted_repo.git("add", "-A", cwd=ci_tree)
+    adopted_repo.git("commit", "-q", "-m", "Use the upgraded CI workflow", cwd=ci_tree)
+    adopted_repo.git("push", "-q", "origin", "HEAD", cwd=ci_tree)
     remote = Path(adopted_repo.git("remote", "get-url", "origin"))
-    adopted_repo.git("update-ref", "refs/heads/main", "refs/heads/fix/upgrade-the-test-place", cwd=remote)
+    adopted_repo.git("update-ref", "refs/heads/main", f"refs/heads/{ci_branch}", cwd=remote)
     adopted_repo.git("branch", "-m", "main", "master", cwd=remote)
     adopted_repo.git("symbolic-ref", "HEAD", "refs/heads/master", cwd=remote)
     actions = tmp_path / "actions-checkout"
@@ -434,10 +445,16 @@ def test_4_failed_full_run_opens_a_fix(repo, gh, tmp_path, monkeypatch):
 
 
 @pytest.mark.platform
-def test_5_release_and_signoff_wait_for_a_green_full_run(repo, gh, tmp_path, monkeypatch, env):
+def test_5_release_and_signoff_wait_for_a_green_full_run(repo, gh, tmp_path, monkeypatch):
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    # Each flow owns its repository; GitHub alone supplies the external status and merge result.
+    # Full-suite statuses still gate releases and sign-off. Task merges now use the
+    # nightly result; test_nightly_result_controls_merges.py owns that separate rule.
+    # Each flow owns its repository; GitHub alone supplies the external status.
     tagged_repo = _adopted_repo(repo, tmp_path / "release-client")
+    # Forge's own repo needs the release's notes file before a tag can be pushed.
+    tagged_repo.write("src/forge/release-notes/v1.0.0.md", "# Forge v1.0.0\n")
+    tagged_repo.git("add", "-A")
+    tagged_repo.git("commit", "-q", "-m", "Add the release notes")
     hooked(tagged_repo)
     main = tagged_repo.git("rev-parse", "origin/main")
     older = tagged_repo.git("rev-parse", f"{main}^")
@@ -507,23 +524,3 @@ def test_5_release_and_signoff_wait_for_a_green_full_run(repo, gh, tmp_path, mon
     assert refused.returncode != 0
     assert "has no green full test run" in refused.stderr
     assert "forge test --full" in refused.stderr
-
-    settings = (repo.path / "forge.toml").read_text("utf-8")
-    settings = settings.replace('checks = ["tests", "forge-pr-check"]', "checks = []")
-    repo.write("forge.toml", settings + '\ntest_place = "local"\nmerge = "agent"\n')
-    _commit(repo, "Use local change tests", "forge.toml")
-    item, _ = env.start_fix()
-    env.open_pr("")
-    closed = env.close(item)
-    assert closed.returncode == 0, closed.stdout + closed.stderr
-    _set_status(gh, repo.git("rev-parse", "origin/main"), "failure")
-    gh.respond("pr", "view", stdout=json.dumps({
-        "number": 7, "state": "OPEN", "baseRefName": "main", "headRefName": "fix/tidy-readme",
-        "headRefOid": repo.git("rev-parse", "fix/tidy-readme"), "title": "Tidy readme",
-        "isDraft": False, "body": ""}))
-    _merge_at_github(env)
-    before = len(status_reads())
-    merged = repo.forge("merge", item)
-    assert merged.returncode == 0, merged.stdout + merged.stderr
-    assert env.gh_calls("pr", "merge")
-    assert len(status_reads()) == before

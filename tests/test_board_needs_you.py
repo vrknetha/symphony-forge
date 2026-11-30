@@ -72,7 +72,9 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
         blocking_problems(env)
         return
     toml = env.repo.path / "forge.toml"
-    env.commit(env.repo.path, "forge.toml", toml.read_text("utf-8")
+    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "",
+                    toml.read_text("utf-8"))
+    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config
                + 'models.lite = { model = "sonnet", effort = "medium" }\n')
     env.repo.git("push", "-q", "origin", "main")
     if case == "size-warning":
@@ -87,10 +89,10 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
     clock(monkeypatch, now)
     read_story(env.repo, "WAIT", ONE_PART)
     env.repo.git("push", "-q", "origin", "story/WAIT")
-    # A fix's first P1 at the bar stops the review loop for a person's choice.
+    # Two reviews with an open P0 stop the review loop for a person's choice.
     clock(monkeypatch, now + timedelta(minutes=1))
     _, loop = env.start("loop", "fix/loop", ".factory/fixes/loop.json", {**FIX, "why": "Loop"}, {"loop.py": "x\n"})
-    rounds(env, "loop", loop, ["src/a.py"])
+    rounds(env, "loop", loop, ["src/a.py", "src/a.py"])
     share(env, prs, "loop", 1)
     # A close ending ready in a repo where a human merges.
     clock(monkeypatch, now + timedelta(minutes=2))
@@ -167,7 +169,7 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
     share(env, prs, "clash", 4)
     env.repo.path = machine_b
     env.repo.git("worktree", "add", "-q", "-b", "fix/loop", str(env.tmp / "needs-loop-b"), "origin/fix/loop")
-    chosen = env.repo.forge("close", "loop", "--resolve", "more", "--reason", "Repair the open P1")
+    chosen = env.repo.forge("close", "loop", "--resolve", "more", "--reason", "Repair the open P0")
     assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     share(env, prs, "loop", 1)
     # B, who did not open the pull request, answers the question.

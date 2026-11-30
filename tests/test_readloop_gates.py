@@ -64,8 +64,6 @@ def _exact_pass_is_committed(repo, claude_payload, monkeypatch, tmp_path,
     shop = new_story(repo, "SHOP")
     doc, notes = shop / "plans" / "SHOP.md", shop / "plans" / "SHOP.read.md"
     doc.write_text(DOC, encoding="utf-8")
-    # Consecutive P0 rounds stop for the owner's choice. Keep formatting and gate
-    # proof here; test_owner_decides_at_the_round_limit owns the read-stop outcomes.
     for number, near in enumerate(["No findings, except missing recovery.",
                                    "No issues? The time has no time zone.",
                                    "**Finding:** required proof is missing.",
@@ -76,33 +74,21 @@ def _exact_pass_is_committed(repo, claude_payload, monkeypatch, tmp_path,
         say(repo, before_heading +
             "\n   Case: normal use - Reopening a saved basket loses its contents.\n"
             "   Gain 4, Work 1, Harm 5\n" + heading + after_heading)
-        if number >= 2:
-            held = repo.forge("read", "SHOP")
-            assert held.returncode == 1 and "One more round, split or accept?" in held.stderr
-        else:
-            assert "Next: give every blocking finding a disposition" in read(repo)
+        out = read(repo)
         text = notes.read_text("utf-8")
-        assert f"round: {number}\n" in text and "passed: no\n" in text
+        assert f"round: {number}\n" in text
         assert f"## Round {number}\n\n" in text and re.search(rf"^{number}\. ", text, re.M), text
-        dispose_all(notes)
-        if 2 <= number < 6:
-            # Only an owner's more choice permits the next P0 formatting case.
-            chosen = repo.forge("read", "SHOP", "--resolve", "more", "--reason", "Keep testing this slice")
-            assert chosen.returncode == 0, chosen.stderr
-    # A heading inside the reply is text: round 6 is everything after its own heading.
-    assert ("## Round 6\n\n6. A gap.\n   Disposition: cut\n"
-            "   Case: normal use - Reopening a saved basket loses its contents.\n"
-            "   Gain 4, Work 1, Harm 5\n\n\n## Round 99\n\nNo findings.") in (
-        notes.read_text("utf-8"))
-    refused = hook(repo, claude_plan(claude_payload, DOC))
-    assert (refused.returncode, refused.stderr) == (1, (
-        "Round 6 of the cold read of plans/SHOP.md hasn't passed, so it needs another round.\n"
-        "Next: forge read SHOP\n"))
-    assert "forge read SHOP --resolve" in repo.forge("next").stdout
-    # A failed round still commits nothing.
-    assert repo.git("status", "--porcelain", "--", "plans", cwd=shop) != ""
-    chosen = repo.forge("read", "SHOP", "--resolve", "more", "--reason", "Keep testing this slice")
-    assert chosen.returncode == 0, chosen.stderr
+        if number == 1:
+            assert "Next: give every blocking finding a disposition" in out
+            assert "passed: no\n" in text
+            assert repo.git("status", "--porcelain", "--", "plans", cwd=shop)
+            dispose_all(notes)
+        else:
+            assert "Next: forge next" in out
+            assert "passed: yes\n" in text
+    # The heading inside the reply remains reader text under round 6.
+    latest = notes.read_text("utf-8").split("## Round 6", 1)[1]
+    assert "6. A gap." in latest and "## Round 99\n\nNo findings." in latest
     tip = repo.git("rev-parse", "story/SHOP")
     # Exactly "No findings.", trimmed, passes, and the doc and notes are committed on its branch.
     say(repo, "\n  No findings.  \n\n")
@@ -110,7 +96,7 @@ def _exact_pass_is_committed(repo, claude_payload, monkeypatch, tmp_path,
     assert "Round 7 of the cold read of plans/SHOP.md found nothing." in read(repo).splitlines()
     assert "passed: yes\n" in notes.read_text("utf-8")
     assert repo.git("rev-parse", "story/SHOP~1") == tip
-    # The choice already committed the document; the passing round commits its new notes.
+    # The passing round commits the document and its notes.
     assert repo.git("show", "story/SHOP:plans/SHOP.md") == DOC.strip()
     assert "plans/SHOP.read.md" in last_files(repo, "story/SHOP")
     assert repo.git("status", "--porcelain", cwd=shop) == ""
@@ -191,7 +177,7 @@ def _gates_wait_for_a_pass(repo, claude_payload, monkeypatch, tmp_path,
     repo.git("checkout", "-q", "HEAD~1", "--", "plans/SHOP.md", cwd=task)
     task_notes = task / "plans" / "SHOP.read.md"
     task_notes.write_text(task_notes.read_text("utf-8").replace("passed: yes", "passed: no").replace(
-        "## Round 2\n\nNo findings.", "## Round 2\n\n3. A gap.\n   Disposition: cut"), encoding="utf-8")
+        "## Round 2\n\nNo findings.", "## Round 2\n\n3. A gap.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut"), encoding="utf-8")
     repo.git("commit", "-q", "-am", "Undo the rename", cwd=task)
     done = pr_check(repo, "task/SHOP-SAVE")
     assert done.stderr.splitlines()[-2] == ("Round 2 of the cold read of plans/SHOP.md hasn't "
@@ -203,7 +189,7 @@ def _gates_wait_for_a_pass(repo, claude_payload, monkeypatch, tmp_path,
     assert done.stderr.splitlines()[-2] == "The committed review at the head of task/SHOP-SAVE is missing."
     # The latest round's text decides, not its passed flag.
     task_notes.write_text(task_notes.read_text("utf-8").replace(
-        "## Round 2\n\nNo findings.", "## Round 2\n\n3. A gap.\n   Disposition: cut"), encoding="utf-8")
+        "## Round 2\n\nNo findings.", "## Round 2\n\n3. A gap.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut"), encoding="utf-8")
     assert "passed: yes" in task_notes.read_text("utf-8")
     repo.git("commit", "-q", "-am", "Mark a finding passed", cwd=task)
     assert pr_check(repo, "task/SHOP-SAVE").stderr.splitlines()[-2] == (
@@ -445,26 +431,24 @@ def _passing_reader_keeps_its_chat(repo, claude_payload, monkeypatch, tmp_path,
     conversation = _sent(reader.log, "turn/start")[-1]["threadId"]
     monkeypatch.delenv("STUB_CODEX_NO_ARCHIVE")
 
-    # A stopped round keeps its conversation for the owner's next read round.
+    # A high-harm round keeps its conversation for the next read round.
     reader.doc.write_text(TASKS, encoding="utf-8")
     archived = len(_sent(reader.log, "thread/archive"))
-    reader.say(f"1. {FIRST}\n")
-    stopped = reader.read()
-    assert stopped.returncode == 1 and "One more round, split or accept?" in stopped.stderr
-    chosen = reader.resolve("more", "The owner wants to repair the sign-in note")
-    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+    assert "Wrote round 2" in reader.ok(f"1. {FIRST}\n   Gain 4, Work 1, Harm 4\n")
     assert len(_sent(reader.log, "thread/archive")) == archived
     assert reader.continued()
     assert _sent(reader.log, "thread/resume")[-1]["threadId"] == conversation
     reader.dispose(FIRST, "cut")
 
-    # Codex is uninstalled: this Claude session hands out the replacement, then records its pass.
+    # After uninstalling Codex, choose Claude-only routing to resume the read.
     _no_codex(monkeypatch, tmp_path)
+    config = reader.shop / "forge.toml"
+    config.write_text('tools = "claude"\n' + config.read_text("utf-8"), encoding="utf-8")
     out = reader.native("read", "SHOP")
     assert out.returncode == 0, out.stderr
     offered = json.loads(out.stdout)
     assert (offered["role"], offered["tool"]) == ("reader", "claude")
-    assert offered["reason"] == "its reader, Codex, is no longer installed"
+    assert offered["reason"] == "forge.toml's tools is now claude"
     out = reader.native("handback", "SHOP", "--round", str(offered["round"]),
                      "--subagent", "replacement-reader",
                      "--text", "No findings.")

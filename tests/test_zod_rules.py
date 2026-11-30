@@ -118,10 +118,10 @@ def test_5_review_flags_new_request_input_that_zod_does_not_check(env, tmp_path,
     env.reviews(blocked(issue))
     closed = env.close(item)
     output = closed.stdout + closed.stderr
-    assert closed.returncode == 1, output
-    # Fixes now ask the owner at round one rather than start another worker round.
-    assert "reached the round limit with open findings" in output
-    assert "One more round, split or accept?" in output
+    assert closed.returncode == 0, output
+    # A fix's first full review keeps the ordinary P1 as a named follow-up.
+    assert "Ready:" in output
+    assert "Does not block: Named follow-up at the round limit." in output
     assert title in output
     assert "Gain 4, Work 1, Harm 1" in output
     assert REVIEW_RULE in " ".join(env.prompt().split())

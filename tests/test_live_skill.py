@@ -1,5 +1,6 @@
 STORY = "FORGE-LIVE-1"
 
+from guide_text import guide_with_references
 from test_worker import calls, install_claude
 
 
@@ -13,8 +14,8 @@ def synced(repo):
     repo.git("checkout", "-q", "-b", "fix/live-skill")
     done = repo.forge("sync")
     assert done.returncode == 0, done.stderr
-    copies = {host: {name: (repo.path / host / "skills/forge" / name).read_text(encoding="utf-8")
-                     for name in ("SKILL.md", "standards.md")}
+    copies = {host: {"SKILL.md": guide_with_references(repo.path / host / "skills/forge/SKILL.md"),
+                     "standards.md": (repo.path / host / "skills/forge/standards.md").read_text("utf-8")}
               for host in (".claude", ".codex")}
     assert copies[".claude"] == copies[".codex"]
     return copies[".claude"]
@@ -28,7 +29,7 @@ def test_6_skill_adopts_a_live_app_and_repo_rules_win(repo):
     log = install_claude(repo)
     pin(repo)
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Pin Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("push", "-q", "origin", "main")
     started = repo.forge("fix", "start", "Try the brief", "--done", "The brief carries the rule")
     assert started.returncode == 0, started.stderr

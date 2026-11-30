@@ -365,23 +365,22 @@ def test_3_reviews_and_reads_hold_work_against_the_constitution(env, tmp_path, m
             f"{number + 1}. Advisory: Constitution: A rare storage path adds MySQL\n"
             "   Case: rare\n   Gain 2, Work 1, Harm 1\n", encoding="utf-8")
         read = repo.forge("read", "SHOP")
-        assert read.returncode == (1 if case == "read later" else 0), read.stdout + read.stderr
-        if case == "read later":
-            assert "Round 2 of the cold read of SHOP stopped with open notes" in read.stderr
+        assert read.returncode == 0, read.stdout + read.stderr
         prompt = json.loads((repo.bin / "claude-calls.jsonl").read_text("utf-8").splitlines()[-1])["prompt"]
         assert ("This app's approved constitution, from the default branch, follows. In any round, "
                 "report a plan that goes against it as a note titled "
-                "`Constitution: <the line it breaks>`; this is not limited to P0.") in prompt
+                "`Constitution: <the line it breaks>` and apply this round\'s bar.") in prompt
         assert constitution in prompt
         notes = (shop / "plans/SHOP.read.md").read_text("utf-8")
-        assert "passed: no\n" in notes
+        assert f"passed: {'yes' if case == 'read later' else 'no'}\n" in notes
         held = notes.split(f"{number}. {label}: Constitution:", 1)[1].split(f"{number + 1}.", 1)[0]
         assert "Gain 4, Work 1, Harm 1 (floor: constitution)" in held
         assert "below the bar" not in held
-        assert "Disposition: keep - below the bar (follow-up)" in notes
-        next_step = repo.forge("next").stdout
-        assert ("Constitution: The plan adds MySQL" if case == "read later"
-                else f"give finding {number}") in next_step
+        assert "Disposition: keep - below the bar (follow-up)" not in notes
+        if case == "read later":
+            assert "Next: forge next" in read.stdout
+        else:
+            assert f"give finding {number}" in repo.forge("next").stdout
         return
 
     if case in {"proposed", "absent"}:
@@ -434,6 +433,10 @@ def test_3_reviews_and_reads_hold_work_against_the_constitution(env, tmp_path, m
         assert closed.returncode == 1, closed.stdout + closed.stderr
         if case == "part":
             assert "The review left serious findings open" in closed.stderr
+        elif case == "fix":
+            assert "The review left serious findings open" in closed.stderr
+            assert "reached the round limit with open findings" not in closed.stderr
+            assert "Constitution: The app uses Postgres" in closed.stderr
         else:
             assert "reached the round limit with open findings" in closed.stderr
             assert "Constitution: The app uses Postgres" in closed.stderr

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tSync can fail when macOS gives the temporary folder paths with and without /private.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 266,
+      "text": "Sync can fail when macOS gives the temporary folder paths with and without /private.",
+      "from": "worker",
+      "item": "FORGE-RELEASEBRANCH-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_githooks.py\tGate: tests/test_githooks.py::test_21_pre_push\tFORGE-RELEASEBRANCH-1/RELEASE",
+      "kind": "bug",
+      "path": "tests/test_githooks.py",
+      "line": 137,
+      "text": "Gate: tests/test_githooks.py::test_21_pre_push",
+      "from": "blocking",
+      "item": "FORGE-RELEASEBRANCH-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_release_branch.py\ttest_1 runs Unix-only test = \"true\" in a @pytest.mark.platform test, failing on Windows\tFORGE-RELEASEBRANCH-1/RELEASE",
+      "kind": "bug",
+      "path": "tests/test_release_branch.py",
+      "line": 182,
+      "text": "test_1 runs Unix-only test = \"true\" in a @pytest.mark.platform test, failing on Windows",
+      "from": "blocking",
+      "item": "FORGE-RELEASEBRANCH-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

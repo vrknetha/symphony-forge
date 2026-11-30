@@ -25,9 +25,9 @@ REFUSALS = {
 ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
     "migrate": "migrate", "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
-    "start": "intake", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
+    "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
     "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
-    "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land",
+    "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
     "decision open": "open_decisions", "decision answer": "open_decisions",
@@ -147,8 +147,10 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
         from forge import review_skip
         return review_skip.show(args)
-    if args.changes and not args.words.startswith("hook "):
-        repo.check_pin(item=getattr(args, "item", None) or "", words=args.words)
+    if args.changes and not args.words.startswith("hook ") and args.words != "release":
+        named = getattr(args, "item", None) or ""
+        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                       words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
@@ -158,10 +160,23 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         function = None
     if function is None:
         repo.refuse(REFUSALS["not_built"], command=args.words)
+    wake_runner = args.words not in ("test", "release") and (
+        not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         result = function(args) or 0
+        # Give the command first use of its checkout. These commands and hooks own their cleanup.
+        if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+                and args.words not in ("doctor", "land", "next", "start", "release")):
+            from forge import doctor
+
+            requested = (args.item,) if args.words in ("close", "merge") else ()
+            if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
+                print(f"Removed {removed} finished folders.", file=sys.stderr)
         if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
             machine.remember(Path.cwd())
+        if result == 0 and wake_runner:
+            from forge import runner
+            runner.wake(Path.cwd())
         return result
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.

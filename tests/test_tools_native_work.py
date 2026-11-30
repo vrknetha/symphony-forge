@@ -15,6 +15,39 @@ from test_task import story
 from test_tools_session_hold import Session
 from test_worker import calls, install_claude
 
+
+@pytest.mark.platform
+def test_11_claude_chat_with_the_sdk_installed_still_builds_as_a_helper(
+        repo, gh, tmp_path, monkeypatch, claude_session):
+    # Installed SDKs used to override a Claude Code chat's own worker.
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
+    log = install_claude(repo)
+    repo.write("forge.local.toml", 'workers = "claude"\n')
+    started = repo.forge("fix", "start", "Tidy the words", "--done", "The words read well",
+                         "--kind", "mechanical")
+    assert started.returncode == 0, started.stdout + started.stderr
+    host = Session(repo, tmp_path / "host", "claude-session")
+    try:
+        item = "tidy-the-words"
+        offered = host.forge("work", item)
+        assert offered.returncode == 0, offered.stdout + offered.stderr
+        assert "Run this round as a background fixer subagent" in offered.stdout
+        assert calls(log) == []
+        number = re.search(r"--round (\d+)", offered.stdout)[1]
+        returned = host.forge("handback", item, "--round", number,
+                              "--subagent", "worker", "--text", "Tidied the words.")
+        assert returned.returncode == 0, returned.stdout + returned.stderr
+
+        monkeypatch.setenv("FORGE_RUNNER", "1")
+        monkeypatch.setenv("FORGE_RUNNER_AS", "claude")
+        worked = host.forge("work", item)
+        assert worked.returncode == 0, worked.stdout + worked.stderr
+        assert len(calls(log)) == 1
+    finally:
+        host.close()
+
 STORY = "FORGE-TOOLS-1"
 MODELS = {"claude": ('[models.build]\nmodel = "sonnet"\neffort = "medium"\n'
                      '[models.fix]\nmodel = "haiku"\neffort = "low"\n'
@@ -41,7 +74,6 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
     # Claude's native fallback needs no SDK; Codex keeps Claude's SDK for the design fallback below.
     data = tmp_path / ("without-claude-sdk" if tool == "claude" else "data")
     data.mkdir(exist_ok=True)
-    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     if tool == "claude":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
         monkeypatch.setenv("CLAUDECODE", "1")
@@ -64,8 +96,11 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         "why": "Choose the tools", "done_when": "forge.toml names the tools"}))
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
+    # Sync prepares SDKs; select the missing-SDK machine only afterward so
+    # Claude's worker still uses the native fallback this test owns.
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     repo.git("add", "-A")
-    repo.git("commit", "-q", "-m", "Pin Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("switch", "-q", "main")
     repo.git("merge", "-q", "--ff-only", "fix/settings")
     _publish_default(repo, Path(repo.git("remote", "get-url", "origin")).as_posix())
@@ -154,7 +189,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         assert "web/help.py" in done.stdout
         assert lane("BOARD/HELP") == []
         repo.git("add", "-A", cwd=folder)
-        repo.git("commit", "-q", "-m", "Add the words", cwd=folder)
+        repo.git("commit", "--allow-empty", "-q", "-m", "Add the words", cwd=folder)
         assert "Next: forge close BOARD/HELP" in repo.forge("next").stdout  # the round is finished
         timings = (repo.path / ".git/forge/timings.jsonl").read_text("utf-8")
         assert '"item": "BOARD/HELP", "round": 1, "step": "worker round"' in timings
@@ -171,7 +206,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         given, _, number = handout("BOARD/HELP", "worker")
         model = {("claude", "new"): "sonnet, medium", ("codex", "new"): "gpt-6-sol, high",
                  ("claude", "adopted"): "claude-sonnet-5-5, low",
-                 ("codex", "adopted"): "gpt-6.1-sol, low"}[tool, history]
+                 ("codex", "adopted"): "gpt-6.2-sol, low"}[tool, history]
         assert f"({model} requested)" in given.stdout
         short = Path(re.search(r"Continue subagent w1 with: Read (.+) and follow it", given.stdout)[1])
         assert "The earlier brief in this conversation still applies." in short.read_text("utf-8")
@@ -210,7 +245,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         handed = repo.git("rev-parse", "HEAD", cwd=folder)
         (folder / "web/help.py").write_text("WORDS = {'done': 'Done'}\n", "utf-8")
         (folder / "forge.toml").write_text(settings.replace(version, "v9.9.9"), "utf-8")
-        repo.git("commit", "-q", "-am", "Finish the words and try another release", cwd=folder)
+        repo.git("commit", "--allow-empty", "-q", "-am", "Finish the words and try another release", cwd=folder)
         finished = handback("BOARD/HELP", number, "Committed everything.", cwd=folder)
         assert finished.returncode == 0, finished.stdout + finished.stderr
         assert "Send this to subagent" not in finished.stdout and "Warning" not in finished.stdout
@@ -284,7 +319,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             page = repo.path.parent / f"{repo.path.name}-BOARD-PAGE"
             (page / "forge.toml").write_text((page / "forge.toml").read_text("utf-8").replace(
                 'tools = "codex"\nworkers = "claude"', 'tools = "both"\nworkers = "split"'), "utf-8")
-            repo.git("commit", "-q", "-am", "Both tools, split workers", cwd=page)
+            repo.git("commit", "--allow-empty", "-q", "-am", "Both tools, split workers", cwd=page)
             monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
             fell = handout("BOARD/PAGE", "frontend")[0]
             monkeypatch.delenv("STUB_CLAUDE_EXIT")
@@ -306,7 +341,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         page = repo.path.parent / f"{repo.path.name}-BOARD-PAGE"
         (page / "forge.toml").write_text((page / "forge.toml").read_text("utf-8").replace(
             'workers = "claude"', 'workers = "split"'), "utf-8")
-        repo.git("commit", "-q", "-am", "Split workers", cwd=page)
+        repo.git("commit", "--allow-empty", "-q", "-am", "Split workers", cwd=page)
         handout("BOARD/PAGE", "frontend")
         assert calls(claude_log) == []
     finally:

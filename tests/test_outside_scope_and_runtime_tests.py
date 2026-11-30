@@ -20,7 +20,7 @@ def brief_of(repo) -> str:
     repo.write("forge.toml", f'version = "{version}"\nworkers = "claude"\n'
                'models.lite = { model = "sonnet", effort = "medium" }\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Pin Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("push", "-q", "origin", "main")
     started = repo.forge("fix", "start", "Greet readers", "--done", "The readme greets readers")
     assert started.returncode == 0, started.stderr
@@ -34,11 +34,15 @@ def test_1_worker_changes_needed_outside_scope_files_and_names_them(repo):
     # Design context is a subsection of the worker brief. Check its guidance before the
     # separate standards page, rather than treating the first subsection as the end.
     rules = flat(brief.split("# Worker brief", 1)[1].split("\n## Standards", 1)[0])
-    # Needed outside-Scope edits remain allowed unless another open task owns the file.
+    # Needed outside-Scope edits follow the same ownership rule as planned edits.
     assert ("You may change a file outside your Scope that the change needs, such as a caller, "
-            "a type or an existing test it breaks, unless another open task's Scope owns it; "
+            "a type or an existing test it breaks, subject to the file ownership rule above; "
             "name each such file and why in your handoff."
             ) in rules
+    assert "Do not change a file that another open task's Scope owns." in rules
+    assert ("Parts can also share these exact coordinator guide paths: "
+            ".claude/skills/forge/SKILL.md, .codex/skills/forge/SKILL.md, "
+            "docs/commands.md, src/forge/templates/skill.md.") in rules
     assert ("Stop only for a one-way step, a security question, a new moving part, or Done-when "
             "items that contradict each other") in rules
     assert "path outside" not in flat(brief.split("## Standards", 1)[0])
@@ -48,7 +52,7 @@ def test_1_worker_changes_needed_outside_scope_files_and_names_them(repo):
 def test_2_review_reports_only_outside_scope_files_the_work_does_not_need(env):
     env.repo.write("tests/test_old.py", "def test_old():\n    assert True\n")
     env.repo.git("add", "tests")
-    env.repo.git("commit", "-q", "-m", "Add an existing test")
+    env.repo.git("commit", "--allow-empty", "-q", "-m", "Add an existing test")
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_task(changes={"app.py": "print('saved')\n",
                                       "tests/test_old.py": "def test_old():\n    assert False\n"})

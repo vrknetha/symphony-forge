@@ -24,6 +24,7 @@ from test_codex_worker import sdk_data  # noqa: F401
 from test_design_context import run_design_flow
 from test_setup import _fresh_client
 from test_uistandards_words import _adopted, _apps
+from guide_text import guide_with_references
 
 STORY = "FORGE-THEME-1"
 FIXTURE = ROOT / "tests/fixtures/design-system"
@@ -155,7 +156,7 @@ def test_2_the_guide_tells_the_agent_to_build_the_design_system_and_copy_the_the
         client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
     for host in (".codex", ".claude"):
-        guide = _text(client / host / "skills/forge/SKILL.md")
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         section = guide.split("**Canvas and app design.**")[1].split("**Sign-off.**")[0]
         for sentence in GUIDE_SENTENCES:
             assert sentence in section, (host, sentence)

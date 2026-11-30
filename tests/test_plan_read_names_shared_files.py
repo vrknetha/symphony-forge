@@ -55,7 +55,7 @@ def start(repo, adopted):
         assert synced.returncode == 0, synced.stdout + synced.stderr
         repo.git("config", "core.hooksPath", (repo.path.parent / "fixture-no-hooks").as_posix())
     repo.git("add", "-A")
-    repo.git("commit", "-qm", "Sync the guides")
+    repo.git("commit", "--allow-empty", "-qm", "Sync the guides")
     if not adopted:
         repo.git("switch", "-q", "main")
         repo.git("merge", "-q", "--ff-only", "fix/sync-guides")
@@ -159,15 +159,16 @@ def once(done):
 @pytest.mark.parametrize("tool", ["codex", "claude"])
 def test_2_a_session_read_prints_the_note_with_each_result(repo, monkeypatch, tmp_path, tool, native_host):
     shop = native(repo, monkeypatch, tmp_path, tool, rounds=1)
-    # A result at the round limit with an open note stops the read; the note still shows, once.
-    stopped = back(repo, handed(repo), "1. Missing saved basket ownership.")
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-    once(stopped)
-    assert "Shared file" not in stopped.stderr
-    # The owner's choice shows it again before approval.
-    accepted = repo.forge("read", "SHOP", "--resolve", "accept", "--reason", "the owner accepts it")
-    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert once(accepted).index("Shared file:") < accepted.stdout.index("Recorded the human's choice")
+    # A result at the round limit carries the shared-file note and assigns the open note to builders.
+    limited = back(repo, handed(repo), "1. Missing saved basket ownership.")
+    assert limited.returncode == 0, limited.stdout + limited.stderr
+    out = once(limited)
+    assert "reached its round limit" in out
+    assert "Shared file:" in out and "Next: forge next" in out
+    assert "Shared file" not in limited.stderr
+    notes = (shop / "plans/SHOP.read.md").read_text("utf-8")
+    assert "passed: yes" in notes
+    assert "Disposition: keep - must prove all: add a test that proves it" in notes
     # A clean result prints it before the round line.
     doc = shop / "plans/SHOP.md"
     doc.write_text(doc.read_text("utf-8") + "\nSaved baskets belong to their shopper.\n", "utf-8")
@@ -184,7 +185,7 @@ def test_3_a_conflicting_other_story_cannot_stop_a_read_for_its_note(
     turn = new_story(repo, "TURN-1")
     (turn / "plans/TURN-1.md").write_text(OTHER, "utf-8")
     repo.git("add", "-A", cwd=turn)
-    repo.git("commit", "-qm", "Plan TURN-1", cwd=turn)
+    repo.git("commit", "--allow-empty", "-qm", "Plan TURN-1", cwd=turn)
     repo.git("push", "-q", "-u", "origin", "story/TURN-1", cwd=turn)
     number = handed(repo)  # SHOP's After names TURN-1/T4, which exists now
     # While the reader works, TURN-1's own and published plans get edits that git cannot merge.
@@ -193,7 +194,7 @@ def test_3_a_conflicting_other_story_cannot_stop_a_read_for_its_note(
     for where, branch, word in ((published, "published", "early"), (turn, "story/TURN-1", "a shop")):
         file = where / "plans/TURN-1.md"
         file.write_text(file.read_text("utf-8").replace("when they leave.", f"when they leave {word}."), "utf-8")
-        repo.git("commit", "-aqm", f"Change TURN-1 for {word}", cwd=where)
+        repo.git("commit", "--allow-empty", "-aqm", f"Change TURN-1 for {word}", cwd=where)
     repo.git("push", "-q", "origin", "published:story/TURN-1", cwd=published)
     repo.git("fetch", "-q", "origin")
     done = back(repo, number, "No findings.")

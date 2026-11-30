@@ -231,8 +231,10 @@ def test_3_the_python_web_app_uses_the_same_libraries(repo, gh, tmp_path, tmp_pa
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
+    web_config = Path("apps/web/vitest.config.ts")
     for relative in PYTHON_REACT_PATHS:
-        _assert_first_commit_has(client, STARTER / relative, relative)
+        _assert_first_commit_has(client, STARTER / relative, relative, excluded=(web_config,))
+    _assert_first_commit_has(client, PYTHON_STARTER / web_config, web_config)
 
     for module in ("auth", "history", "organisations", "projects"):
         relative = Path("libs") / module / "contracts"
@@ -300,7 +302,7 @@ def test_6_existing_apps_keep_their_layout(repo, gh, tmp_path, case):
     config.write_text(re.sub(r'^workers = ".*"$', 'workers = "claude"', settings, flags=re.M),
                       encoding="utf-8")
     _fixture_git(repo, tmp_path, "add", "-A", cwd=client)
-    _fixture_git(repo, tmp_path, "commit", "-q", "-m", "Prepare the earlier client", cwd=client)
+    _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Prepare the earlier client", cwd=client)
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main", cwd=client)
     started = repo.forge("fix", "start", "Keep existing app layout", "--done",
                          "The existing app keeps its code and schema after sync", "--kind",
@@ -320,9 +322,9 @@ def test_6_existing_apps_keep_their_layout(repo, gh, tmp_path, case):
     assert not (top / "libs/shared/util").exists()
     assert not (top / "libs/projects/contracts").exists()
     _fixture_git(repo, tmp_path, "add", "-A", cwd=top)
-    _fixture_git(repo, tmp_path, "commit", "-q", "-m", "Sync the app guide", cwd=top)
+    _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Sync the app guide", cwd=top)
     log = install_claude(repo)
-    item = re.search(r"Next: forge work ([^\s]+)", started.stdout)[1]
+    item = re.search(r"Next: forge land ([^\s]+)", started.stdout)[1]
     worked = repo.forge("work", item, cwd=top)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]

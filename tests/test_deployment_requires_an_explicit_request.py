@@ -53,7 +53,7 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
         synced = repo.forge("sync", cwd=client)
         assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("add", "-A", cwd=client)
-    repo.git("commit", "-q", "-m", "Use the current client guidance", cwd=client)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Use the current client guidance", cwd=client)
     worked = repo.forge("work", item, cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
 
@@ -83,7 +83,8 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
             "successful test or review, demo preparation, or Forge next step",
         ):
             assert instruction in text, (name, instruction)
-    for name in (".claude guide", ".codex guide"):
-        text = " ".join(delivered[name].split())
+    for host in (".claude", ".codex"):
+        reference = client / host / "skills/forge/prototype-reference.md"
+        text = " ".join(reference.read_text("utf-8").split())
         assert "Say a version is live only after the requested deployment is verified" in text
         assert 'the demo: "the next version is live"' not in text

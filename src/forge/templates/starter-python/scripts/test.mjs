@@ -48,7 +48,7 @@ const compose = ['compose', '-f', 'compose.test.yml'];
 try {
   if (stack) run(corepack, ['pnpm', 'install', '--frozen-lockfile']);
   if (stack) run('uv', ['--directory', 'apps/api', 'sync', '--frozen']);
-  if (web) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  if (!base) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
   if (stack) {
     run('docker', [...compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '180']);
     run('docker', [...compose, 'exec', '-T',
@@ -56,8 +56,11 @@ try {
       '-e', `ADMIN_PASSWORD=${environment.ONE_COMPANY_ADMIN_PASSWORD}`,
       'one-company-api', 'uv', 'run', '--no-sync', 'python', '-m', 'app.setup_company']);
   }
-  if (parts === null) run(corepack, ['pnpm', 'test']);
-  else {
+  if (parts === null) {
+    for (const suite of ['api-types', 'lint', 'typecheck', 'test:imports', 'test:api', 'test:hooks']) {
+      run(corepack, ['pnpm', 'run', suite]);
+    }
+  } else {
     if (api || web) run(corepack, ['pnpm', 'run', 'api-types']);
     if (api) {
       for (const args of [['ruff', 'check'], ['ruff', 'format', '--check'], ['mypy']]) {
@@ -69,9 +72,9 @@ try {
       run(corepack, ['pnpm', 'exec', 'eslint', 'apps/web', 'libs']);
       run(corepack, ['pnpm', 'exec', 'tsc', '--build', ...globSync('libs/*/*/tsconfig.json'), 'apps/web/tsconfig.json']);
       run(corepack, ['pnpm', 'exec', 'vitest', 'run', '--config', 'apps/web/vitest.config.ts', '--changed', base, '--passWithNoTests']);
-      run(corepack, ['pnpm', 'run', 'test:browser']);
     }
   }
+  if (!base) run(corepack, ['pnpm', 'run', 'test:browser']);
   if (stack && !list) {
     const response = await fetch(`${environment.API_TEST_URL}/health`);
     if (response.status !== 200) throw new Error('The built image did not answer GET /health with 200');
