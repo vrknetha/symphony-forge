@@ -8,7 +8,6 @@ line carries the reviewer's Gain, Work and Harm scores (see score.py).
 from __future__ import annotations
 
 import ast
-import collections
 import contextlib
 import hashlib
 import json
@@ -25,7 +24,11 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, repo, score, spotted
+from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, roles, score, spotted
+from forge.review_history import (
+    _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
+    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
+)
 from forge.task import branch_item, sections
 
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
@@ -126,7 +129,8 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                if path and (not path.startswith(BOOKKEEPING) or path in named)}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
-    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")}
+    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
+                and not f.get("plan_pending")}
     # Close writes the spotted list after the review, so it never makes that review stale.
     changed = {path for path in changed if path != spotted.PATH
                and not path.startswith("plans/spotted/")}
@@ -156,8 +160,10 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
         entry = next((value for value in items if value.get("key") == key), {})
         parts = [text, json.dumps(entry, sort_keys=True)]
         if branch_diff:
-            # Close's reuse key covers the same live story document as the review prompt.
+            # Close's reuse key covers the same live plan as the review prompt.
             parts.append(task(top, item)[0])
+        parts.extend(note.render() for note in read_notes.owed(top, item, None if branch_diff else commit)
+                     if not note.owner)
     else:
         parts = [str(state.get("why", "")), str(state.get("done_when", ""))]
     parts.append(commit_paragraph(top, ancestor, "Functional check:", commit))
@@ -186,13 +192,51 @@ def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
     return "P0" if repo.is_prototype(top, refs=(base, commit, story.landed_ref(top))) else "P1"
 
 
+_DISMISSAL_REFUSALS = {
+    "bad_dismiss": ("Each --dismiss needs an open finding number from the item's review and its own "
+                    "--because that starts with the file:line proving that finding wrong.",
+                    'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "no_such_line": ("{where} is not a line of the reviewed commit, so it can't prove a finding "
+                     "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "no_such_base_line": ("{where} is not a line of the base commit, so it can't prove a finding "
+                          "wrong.", 'forge close {item} --dismiss <n> --because "<file:line> <reason>"'),
+    "protected": ("A P0 or required finding needs a repair or the owner's choice.", "forge work {item}"),
+}
+
+
+def dismissals(numbers: list[int] | None, reasons: list[str] | None, item: str, previous: dict[str, Any]) -> list[tuple[int, str]]:
+    numbers, reasons = numbers or [], reasons or []
+    open_numbers = {n for n, f in enumerate(previous.get("findings", []), 1)
+                    if f in score.open_findings(previous) and not score.split(f)}
+    if (len(numbers) != len(reasons) or not set(numbers) <= open_numbers
+            or not all(re.match(r"\S+:\d+\s+\S", r) for r in reasons)):
+        repo.refuse(_DISMISSAL_REFUSALS["bad_dismiss"], item=item)
+    if any(f.get("required_done_when") or score.holds(f, "P0")
+           for n, f in enumerate(previous.get("findings", []), 1) if n in numbers):
+        repo.refuse(_DISMISSAL_REFUSALS["protected"], item=item)
+    return list(zip(numbers, reasons))
+
+
+def dismissal_line(top: Path, item: str, commit: str, base: str, where: str) -> bool:
+    """Use the base only when the branch deleted the cited file."""
+    base = repo.git("merge-base", base, commit, cwd=top)
+    path, _, line = where.rpartition(":")
+    from_base = path in repo.git("diff", "--name-only", "-z", "--diff-filter=D", "--no-renames",
+                                 base, commit, "--", path, cwd=top).split("\0")
+    shown = repo.run("git", "show", f"{base if from_base else commit}:{path}", cwd=top)
+    if shown.returncode or not 1 <= int(line) <= len(shown.stdout.splitlines()):
+        repo.refuse(_DISMISSAL_REFUSALS["no_such_base_line" if from_base else "no_such_line"],
+                    where=where, item=item)
+    return from_base
+
+
 def blocking(result: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
     """The numbered blocking findings of a review result that no one dismissed."""
     dismissed = {d.get("finding") for d in result.get("dismissals", []) if isinstance(d, dict)}
     return [(n, f) for n, f in enumerate(result.get("findings", []), 1)
             if not isinstance(f, dict) or
             ((f.get("required_done_when") or score.holds(f, result.get("blocking_level")))
-             and n not in dismissed)]
+             and n not in dismissed and not score.split(f))]
 
 
 def area(top: Path, commit: str, file: str, line: Any) -> str:
@@ -265,8 +309,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
         name = plain(row.get("Name") or item) + (f" (part of {plain(title[1])})" if title else "")
         delivers = plain(row.get("What it delivers", ""))
     result = state.get("review") or {}
-    # The table lists every open finding, the ones Accept dismisses, below the bar included.
-    opened = [id(finding) for finding in score.open_findings(result)]
+    opened = [id(finding) for finding in score.open_findings(result)
+              if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
     rows = [(n, plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
     return question(name, delivers, score.table(rows), score.who(rows, (
@@ -283,8 +327,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
 def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                  base: str, previous: dict[str, Any], tested: str, prototype: bool = False) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
-    from forge import story, worker  # story imports review indirectly
-    design_text = ""
+    from forge import antigravity, story, worker  # story imports review indirectly
+    doc_text = ""
     user_facing = state.get("fix_kind") == "ui"
     text = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
     parts = re.split(r"^<!-- ([a-z-]+) -->\r?\n", text, flags=re.M)
@@ -301,12 +345,24 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                               f"{title} ({file}): {reason}" for (file, title), reason in settled.items()),
               "rulings": _rulings(top, base, history),
               "accepted": _accepted(top, item, history),
+              "owed": _bullets(note.render() for note in read_notes.owed(top, item) if not prototype and not note.owner),
               "test_run": tested,
               "before_coding": before_coding(top, base) or "missing",
-              "proof_list": proof_list(top, base) or "missing"}
+              "proof_list": proof.proof_list(top, base) or "missing",
+              "proof_checked": (
+                  proof.CI_DOCS_ONLY + " No test result is claimed for these names."
+                  if repo.test_place(cfg) == "ci" and "tests" in cfg["checks"] and docs_only(top, base) else
+                  "When its test run finishes, close refuses a Done-when line with no test, a named "
+                  "test that is not on the branch, and a named pytest test that did not run, failed "
+                  "or was skipped; that run may still be going while you read. For Vitest and "
+                  "Playwright names under ordinary Done-when items, close checks only that the test is on the branch, so judge "
+                  "from the pull request's checks whether they ran and passed."
+                  if repo.test_place(cfg) == "local" or "tests" in cfg["checks"] else
+                  "Close checks only that each Done-when line names a test on the branch. Forge "
+                  "sees no test results here, so judge from the pull request's checks whether each "
+                  "named test ran and passed.")}
     if "/" in item:
         doc_text, doc, row = task(top, item)
-        design_text = doc_text
         user_facing = row.get("user-facing", "").lower() in ("yes", "true")
         parsed = story.parse(doc_text)
         covers = {int(n) for n in re.findall(r"\d+", row.get("covers", ""))}
@@ -332,9 +388,17 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         if not cfg["interfaces"] and not state.get("allow_large"):
             chosen.insert(1, "promote")
     has_web = any((top / path / "package.json").is_file() for path in ("apps/web", "web", "frontend"))
-    chosen += (["screens"] if cfg["repo"] == "client" and has_web else []) + ["app-rules"]
-    values["design_context"], owned_design = worker.design_context(top, design_text, user_facing)
-    chosen.append("design-context")
+    if cfg["repo"] == "client" and has_web:
+        chosen.append("screens")
+    if cfg["repo"] != "forge-source" or any(
+        path.startswith(("src/forge/templates/starter/", "src/forge/templates/starter-python/"))
+        for path in changed
+    ):
+        chosen.append("app-rules")
+    chosen += ["review-footer", "design-context"]
+    values["design_context"], owned_design = (antigravity.review_design_context(
+        top, cfg, values.get("changes", ""), user_facing) if cfg.get("reviews") == "antigravity"
+        else worker.design_context(top, doc_text, user_facing, review_base=previous.get("commit") or base))
     if owned_design:
         values["design_folder"] = owned_design
         chosen.append("design-screens")
@@ -366,6 +430,12 @@ def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD"
     from forge import quicktest
 
     cfg = repo.config(top)
+    # A changed-test command can select nothing when only documentation changed.
+    if (closing and cfg["fast_test"] and cfg["test"]
+            and docskip.only_docs(top, base, DOC_EXCLUDES, head=head, allow_required=True,
+                                  allow_settings=not cfg["always_test"])
+            and docskip.names_plan_test(commit_paragraph(top, base, "Proof list:", head))):
+        return cfg["test"].replace("{base}", repo.git("merge-base", base, head, cwd=top))
     command = cfg["fast_test"] or cfg["test"]
     select = (closing or
               any(kind == "python" for kind, _, _ in quicktest.test_parts(top, command)))
@@ -380,15 +450,31 @@ def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD"
 
 # Close shows these fasttest lines, which a later runner's output can push out of the tail.
 GAP = "No local test names "
-RENDERED = ("Rendered problem: ", "Rendered check: ")  # close never cuts these; the dot reporter's marks can come before one
+RENDERED = ("Rendered problem: ", "Rendered check: ", "Done-when proof:")  # close never cuts these
+
+
+def pull_request_branch(top: Path) -> str:
+    """The checked-out branch; a detached CI checkout has the pull request's own branch. A name only
+    the environment holds, as in a test that runs inside CI, names no item of this repo and is not used."""
+    ref = os.environ.get("GITHUB_HEAD_REF", "")
+    return repo.current_branch(top) or (ref if branch_item(ref, top) else "")
 
 
 def test_run(top: Path, command: str, base: str, *, always: bool = False,
              closing: bool = True) -> tuple[int, str]:
     """Run or skip tests; report a bounded tail, all failed tests and the full log path."""
     command = repo.grouped(top, command)
-    branch = repo.current_branch(top) or "HEAD"  # Pull-request CI checks out a detached HEAD.
+    branch = pull_request_branch(top) or "HEAD"
     item = (branch_item(branch, top) or (branch, {}))[0]
+    note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
+    js_note_proof = closing and proof.js_note_tests(top, item, note_head)
+    # Group 1 runs the complete selected JavaScript tests when a plan check names one.
+    sharded = bool(js_note_proof and int(os.environ.get("FORGE_GROUPS", "1")) > 1
+                   and os.environ.get("FORGE_GROUP", "1") != "1")
+    proof_base = base
+    if closing:
+        _, recorded_base = proof._proof(top, item, "HEAD")
+        proof_base = recorded_base or base
     start, clock = repo.now(), time.monotonic()
     outcome = "skipped"
     results = results_path(top)
@@ -399,25 +485,62 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
     # Close empties the results once, before the command; each pytest in it only appends.
     results.unlink(missing_ok=True)
     try:
+        if closing and repo.test_place(repo.config(top)) == "local":
+            passed, lines = proof.check(top, item, proof_base, "", ran=False, head=note_head, include_notes=False)
+            if not passed:
+                return 1, "\n".join(lines)
+            if lines:
+                print("\n".join(lines), flush=True)
         if not command:
-            return 0, ("Sample-data mode skips tests and CI." if repo.sample_data(top)
-                       else "forge.toml names no test command, so close ran none.")
-        # Worker tests always run; close skips documentation before it enters the test lane.
-        if not always and docs_only(top, base):
+            valid, lines = proof.check(top, item, proof_base, "", head=note_head) if closing else (True, [])
+            return int(not valid), "\n".join([
+                "Sample-data mode skips tests and CI." if repo.sample_data(top)
+                else "forge.toml names no test command, so close ran none.", *lines])
+        # Worker tests always run. Close skips untested documentation before entering the test lane.
+        if not always and docs_only(top, base, proof_base=proof_base):
             said = DOCS_ONLY.format(command=command)
-            return 0, said
+            valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
+                            if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
+            return int(not valid), "\n".join([said, *lines])
         from forge import records  # imports review indirectly
 
-        passed = None if always else passed_record(top, command)
+        dirty = (proof.uncommitted(top) if closing and branch_item(branch, top) and not repo.sample_data(top)
+                 and repo.test_place(repo.config(top)) == "local" else [])
+        if dirty:
+            return 1, "\n".join([
+                "Done-when proof: The checkout has uncommitted changes, so this run did not test the "
+                "committed code.", *(f"Done-when proof: {path} is not committed." for path in dirty),
+                "Done-when proof: Commit it, delete it, or add it to .gitignore if it is test output, "
+                "then close again."])
+        passed = None if always else passed_record(top, command, base=proof_base)
         skipped = SKIPPED.format(command=command)
-        if passed and passed.exists():
+        if (passed and passed.exists()
+                and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
             results.write_text(passed.read_text("utf-8"), "utf-8")
+            if closing:
+                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                           head=note_head, sharded=sharded)
+                if valid:
+                    valid, lines = proof.replay(top, item, proof_base)
+                if not valid:
+                    return 1, "\n".join(lines)
+                skipped = "\n".join([skipped, *lines])
             return 0, skipped
         entry = machine.join("test", top, item, None, None)
         preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
         try:
-            if passed and passed.exists():  # the close this one waited for passed the same files
+            if (passed and passed.exists()  # the close this one waited for passed the same files
+                    and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
                 results.write_text(passed.read_text("utf-8"), "utf-8")
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                               head=note_head, sharded=sharded)
+                    if valid:
+                        machine.leave(entry)  # the old-code run asks for a place of its own
+                        valid, lines = proof.replay(top, item, proof_base)
+                    if not valid:
+                        return 1, "\n".join(lines)
+                    skipped = "\n".join([skipped, *lines])
                 return 0, skipped
             from forge import fasttest
 
@@ -429,10 +552,14 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             hook.mkdir(exist_ok=True)
             (hook / "_forge_test_results.py").write_text(fasttest.RESULTS, "utf-8")
             env.update(FORGE_TEST_RESULTS=str(results),
+                       FORGE_TEST_REPO=str(top),
+                       PYTHONDONTWRITEBYTECODE="1",
                        PYTHONPATH=os.pathsep.join([str(hook), os.environ.get("PYTHONPATH", "")]),
                        PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
                                                              "_forge_test_results"])))
             env.pop("FORGE_WORKER_TESTS", None)
+            if js_note_proof:
+                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
             with repo.record_run(top, item, "test") as ran:
@@ -442,9 +569,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
                 entry.update(output_path=log.as_posix())
                 history, flaky = [], []
-                grouped_pytest = (int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                                  and any(repo.pytest_split(top, candidate) for candidate in
-                                          (command, repo.config(top)["test"])))
+                grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
                 for attempt in range(2):
                     workers = machine.test_cpus(entry)
                     cap = f" --maxprocesses={workers}" if fasttest.XDIST.search(command) else ""
@@ -455,18 +580,18 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                         capped = fasttest.narrow_command(command, [], workers, [], launchers=False)
                     done = fasttest.test_process(top, item, capped, env, entry, ran, log)
                     evidence = results.read_text("utf-8") if results.is_file() else ""
-                    if (not attempt and done.returncode == 5 and grouped_pytest
-                            and any(json.loads(line[len(fasttest.INVOCATION_HEADER):])["exit"] == 5
-                                    for line in evidence.splitlines()
-                                    if line.startswith(fasttest.INVOCATION_HEADER))):
+                    invocations = [json.loads(line[len(fasttest.INVOCATION_HEADER):])
+                                   for line in evidence.splitlines()
+                                   if line.startswith(fasttest.INVOCATION_HEADER)]
+                    if (not attempt and done.returncode == 5 and grouped
+                            and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
                         done = subprocess.CompletedProcess(command, 0, done.stdout +
                                                            "\nThis group got no tests to run.\n")
                     history.append(done.stdout)
                     if not closing or attempt or done.returncode == 0:
                         break
-                    if any(json.loads(line[len(fasttest.INVOCATION_HEADER):]).get("interrupted")
-                           for line in evidence.splitlines() if line.startswith(fasttest.INVOCATION_HEADER)):
-                        break  # Retrying only failed files would hide unfinished tests after a crash.
+                    if any(run.get("product_failure") for run in invocations):
+                        break  # A failed assertion, setup or collection needs a repair, not a retry.
                     failed = sorted({node.split("::", 1)[0] for status, node in
                                      re.findall(r"^(failed|error) (.+)$", evidence, re.M)})
                     if not failed or fasttest.INVOCATION_HEADER not in evidence:
@@ -483,6 +608,12 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                     history.append("Flaky test files: " + ", ".join(flaky) +
                                    ". They passed on the one retry.\n")
                 done = subprocess.CompletedProcess(command, done.returncode, "".join(history))
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base,
+                                              results.read_text("utf-8") if results.is_file() else "",
+                                              head=note_head, sharded=sharded)
+                    done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
+                                                       done.stdout + "\n" + "\n".join(lines))
                 outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
             if product and product == records.tested_product(top):
                 evidence = results.read_text("utf-8") if results.is_file() else done.stdout
@@ -495,11 +626,14 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         finally:
             preload_folder.cleanup()
             machine.leave(entry)
+        if closing and done.returncode == 0 and os.environ.get("FORGE_GROUP", "1") == "1":
+            valid, lines = proof.replay(top, item, proof_base)  # after this run's place is free
+            done = subprocess.CompletedProcess(command, int(not valid), done.stdout + "\n" + "\n".join(lines))
         out = [line.rstrip() for line in done.stdout.splitlines()]
         shown = {n for n, line in enumerate(out) if any(mark in line for mark in RENDERED)}
         picked = sorted(({i for n, line in enumerate(out) if "skip" in line.lower()
                           for i in (n - 1, n) if i >= 0} | set(range(max(0, len(out) - 30), len(out)))
-                         | {n for n, line in enumerate(out) if line.startswith(GAP)}) - shown)
+                         | {n for n, line in enumerate(out) if line.startswith((GAP, "Done-when proof:"))}) - shown)
         lines = [out[i] for i in picked]
         if len(lines) > 80:  # the tail is the last 30 picked; the earliest skip lines fill the rest
             lines = [*lines[:50], f"({len(lines) - 80} skip lines cut here)", *lines[-30:]]
@@ -522,10 +656,11 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         repo.record_timing(top, item, "test run", start, clock, outcome)
 
 
-def docs_only(top: Path, base: str) -> bool:
-    """Docs skip tests; settings alone retain the always_test contract."""
-    return docskip.only_docs(top, base, DOC_EXCLUDES,
+def docs_only(top: Path, base: str, *, proof_base: str | None = None) -> bool:
+    """Skip tests for docs unless a plan check names one."""
+    return (docskip.only_docs(top, base, DOC_EXCLUDES,
                              allow_settings=not repo.config(top)["always_test"])
+            and not docskip.names_plan_test(commit_paragraph(top, proof_base or base, "Proof list:")))
 
 
 DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "
@@ -534,153 +669,21 @@ SKIPPED = ("`{command}` already passed on this machine on these same committed f
            "not run it again.")
 
 
-def passed_record(top: Path, command: str) -> Path | None:
+def passed_record(top: Path, command: str, *, base: str | None = None) -> Path | None:
     """Where this machine records that `command` passed on HEAD's committed files, Forge's own
     records aside (a review commit changes nothing the tests read). None when an uncommitted edit or
     untracked file could change the result, so such a run is never recorded or skipped."""
-    if repo.git("status", "--porcelain", cwd=top):
+    if proof.uncommitted(top):
         return None
     listing = repo.git("ls-tree", "-r", "-z", "--full-tree", "HEAD", cwd=top).split("\0")
     files = [entry for entry in listing if not entry.partition("\t")[2].startswith(".factory/")]
+    if base is None:
+        base = repo.git("merge-base", "HEAD", f"origin/{repo.default_branch(top)}", cwd=top)
     key = hashlib.sha256("\0".join([command, os.environ.get("FORGE_GROUP", "1"),
-                                   os.environ.get("FORGE_GROUPS", "1"), *files]).encode("utf-8")).hexdigest()
+                                   os.environ.get("FORGE_GROUPS", "1"),
+                                   commit_paragraph(top, base, "Proof list:"),
+                                   *files]).encode("utf-8")).hexdigest()
     return machine._repos_file().parent / "passed-tests" / key
-
-
-def _previous(result: dict[str, Any]) -> str:
-    findings = result.get("findings", [])
-    dismissals = {d["finding"]: d["because"] for d in result.get("dismissals", [])
-                  if not d.get("accepted")}
-    return "\n".join(
-        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
-        f"{finding['body']}" + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
-        for n, finding in enumerate(findings, 1)) or "- none"
-
-
-def _accepted(top: Path, item: str, history: list[dict[str, Any]]) -> str:
-    """A task's kept or deferred plan read notes, then this item's below-bar and accepted findings."""
-    from forge import story  # story imports review indirectly
-
-    found = []
-    if "/" in item:
-        key = item.partition("/")[0]
-        notes = story.show(top, f"story/{key}", f"plans/{key}.read.md") or story._text(top / "plans" / f"{key}.read.md")  # pyright: ignore[reportPrivateUsage]
-        for number, block in story._findings(story._record(notes)[1]).items():  # pyright: ignore[reportPrivateUsage]
-            kept = story.DISPOSITION.search(block)
-            if kept and kept[1].lower() in ("keep", "defer"):
-                found.append(f"Plan read note {number}: {' '.join(block.split(None, 1)[1].split())}")
-    for (file, title), reason in _settled(history).items():
-        scores = next((f"; {line[0].strip()}" for result in history for f in result.get("findings", [])
-                       if (f["file"], f["title"]) == (file, title) and (line := score.LINE.search(f["body"]))), "")
-        found.append(f"{title} ({file}): {reason}{scores}")
-    return _bullets(found)
-
-
-def _rulings(top: Path, base: str, history: list[dict[str, Any]]) -> str:
-    """Every `Ruling:` line in the branch's commit messages, then evidence-based dismissals with
-    their reasons, oldest first. Git holds both; Forge copies them, never stores them."""
-    commits = list(reversed(repo.commit_log(top, base)))
-    found = [line.strip() for _, message, _ in commits
-             for line in message.splitlines() if line.startswith(("Ruling:", "Declined:"))]
-    found += [part.strip() for _, message, _ in commits
-              for part in re.findall(r"^Coordinator note:.*\Z", message, re.M | re.S)]
-    for result in history:
-        for dismissal in result.get("dismissals", []):
-            if dismissal.get("accepted"):
-                continue  # Human acceptance expires before a subsequent review.
-            finding = result["findings"][dismissal["finding"] - 1]
-            line = (f"{finding['title']} ({finding['file']}): dismissed because "
-                    f"{dismissal['because']}")
-            if line not in found:
-                found.append(line)
-    return _bullets(found)
-
-
-def _history(top: Path, item: str, base: str, previous: dict[str, Any],
-             ref: str = "HEAD", *, state: dict[str, Any] | None = None,
-             path: str = "", section: str = "", include_merged: bool = False) -> list[dict[str, Any]]:
-    """Git owns earlier reviews; later dismissals replace that round's original result."""
-    path = path or repo.state_path(item)
-    rounds = {}
-    traversal = "--full-history" if include_merged else "--first-parent"
-    for sha in repo.git("rev-list", "--reverse", traversal, f"{base}..{ref}" if base else ref, "--", path,
-                        cwd=top).split():
-        saved = json.loads(repo.git("show", f"{sha}:{path}", cwd=top))
-        result = (saved.get(section, {}) if section else saved).get("review") or {}
-        if result.get("commit"):  # one per round: two rounds at one commit differ in their findings
-            if state is not None:
-                bound_review(top, item, state, result)
-            rounds[result["commit"], str(result.get("findings"))] = result
-    if previous.get("commit"):
-        if state is not None:
-            bound_review(top, item, state, previous)
-        rounds[previous["commit"], str(previous.get("findings"))] = previous
-    return list(rounds.values())
-
-
-def _settled(history: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
-    """Earlier rounds' settled findings, one per identity under its first spelling."""
-    settled, earlier, names = {}, set(), {}
-    for result in history:
-        current = {score.identity(f["file"], f["title"]) for f in result.get("findings", [])}
-        names = {**{score.identity(f["file"], f["title"]): (f["file"], f["title"]) for f in result.get("findings", [])}, **names}
-        for key in earlier - current:
-            settled.setdefault(key, "fixed: absent from a later review")
-        for finding in score.open_findings(result):
-            if finding.get("required_done_when") and not str(finding.get("follow_up", "")).startswith("Split into"):
-                continue
-            if (outcome := score.bar(score.of(finding))) in ("follow-up", "live with"):
-                settled.setdefault(score.identity(finding["file"], finding["title"]), f"known: below the bar ({outcome})")
-            if finding.get("follow_up"):
-                settled.setdefault(score.identity(finding["file"], finding["title"]),
-                                   "known: " + finding["follow_up"])
-        accepted = set()
-        for dismissal in result.get("dismissals", []):
-            finding = result["findings"][dismissal["finding"] - 1]
-            key = score.identity(finding["file"], finding["title"])
-            if dismissal.get("accepted"):
-                accepted.add(key)
-                settled[key] = "accepted by the owner: " + dismissal["because"]
-            else:  # a repeat dismissed as known or accepted keeps that reason
-                settled[key] = (dismissal["because"] if dismissal["because"].startswith(
-                    ("known:", "accepted by the owner:")) else "dismissed because " + dismissal["because"])
-        earlier = (earlier | current) - accepted
-    return {names[key]: reason for key, reason in settled.items()}
-
-
-def _cited_changed(top: Path, history: list[dict[str, Any]], key: tuple[str, str], head: str) -> bool:
-    """Whether git's diff from the commit of the newest own (not carried) dismissal to head touches
-    the line its `file:line` cites; a line only shifted by edits elsewhere counts as unchanged."""
-    cited = None
-    for result in history:
-        for dismissal in result.get("dismissals", []):
-            finding = result["findings"][dismissal["finding"] - 1]
-            where = re.fullmatch(r"(.+):(\d+)", (dismissal["because"].split() or [""])[0])
-            if (where and score.identity(finding["file"], finding["title"]) == key
-                    and not dismissal.get("accepted") and not dismissal.get("carried")):
-                cited = (result["commit"], where[1], int(where[2]))
-    if not cited:
-        return False  # no cited line to compare: the dismissal stands, as before
-    commit, path, number = cited
-    # A Windows checkout can change CRLF to LF without changing the cited evidence.
-    diff = repo.run("git", "diff", "--ignore-cr-at-eol", "-U0", "-M", commit, head, cwd=top)
-    if diff.returncode:
-        return True  # the dismissal's commit is gone: nothing proves the line unchanged
-    old, header = "", False
-    for line in diff.stdout.splitlines():
-        if line.startswith("diff --git "):
-            old, header = "", True
-        elif header and line.startswith("--- "):
-            old = line[6:] if line.startswith("--- a/") else ""
-        elif header and line == "+++ /dev/null" and old == path:
-            return True  # the cited file was deleted
-        elif header and line.startswith("@@"):
-            header = False
-        if not header and old == path and (hunk := re.match(r"@@ -(\d+)(?:,(\d+))? ", line)):
-            first, count = int(hunk[1]), int(hunk[2] or 1)
-            if first <= number < first + count:
-                return True
-    return False
 
 
 def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
@@ -707,90 +710,11 @@ def commit_paragraph(top: Path, base: str, label: str, head: str = "HEAD") -> st
     return ""
 
 
-# A test file a proof list names, with an optional pytest node after it.
-# A parameter id runs to its closing bracket, commas and all.
-TEST_NAME = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*(?:test_[\w-]*|[\w-]+_test)\.py"
-                       r"(?:::(?:[^\s,;`\[]+|\[[^\]]*\])+)?")
-
-
-RESULT_WORDS = ("passed", "failed", "error", "skipped", "xfail", "xpass")
-
-
 def results_path(top: Path) -> Path:
     """Where Forge's pytest hook writes this branch's last test run's per-test results."""
-    branch = repo.current_branch(top)
+    branch = pull_request_branch(top)
     item = (branch_item(branch, top) or (branch, {}))[0]
     return repo.forge_dir(top) / f"test-results-{item.replace('/', '-')}.txt"
-
-
-def _ran(name: str, node: str) -> bool:
-    """A reported pytest node is the named test, or inside the named file or class. A name with a
-    parameter id matches only that case. Node IDs can be relative to a test folder, so a name may
-    end with the node."""
-    parts = (node if "[" in name else re.sub(r"\[.*", "", node)).split("::")
-    return any(name == part or name.endswith("/" + part)
-               for part in ("::".join(parts[:i]) for i in range(1, len(parts) + 1)))
-
-
-def proof_list(top: Path, base: str, report: str | None = None) -> str:
-    """The proof list close writes from the worker's mapping of Done-when items to tests. It keeps
-    the worker's words and puts each named test's result from close's run (`report`) next to it;
-    a test the run did not run becomes `not run`. Before the run it names only the tests the
-    branch has. A line or test close cannot match to its run's pytest results is `not checked`."""
-    from forge import fasttest  # fasttest imports review in forge test
-
-    command = close_test(top, base)
-    passed, results = passed_record(top, command) if command else None, results_path(top)
-    if passed and passed.is_file():  # a cached passing run's per-test results, if pytest ran
-        report = passed.read_text("utf-8")
-    elif report is not None:
-        report = results.read_text("utf-8") if results.is_file() else ""
-    worst = {}  # one result per test: the worst of its phases, so a failed teardown is an error
-    for outcome, node in re.findall(r"^(\w+) (.+)$", report or "", re.M):
-        worst[node] = max(worst.get(node, outcome), outcome,
-                          key=lambda word: {"error": 2, "failed": 1}.get(word, 0))
-    ran = [(outcome, node) for node, outcome in worst.items()]
-
-    proof = commit_paragraph(top, base, "Proof list:")
-    # Classifying the diff cannot change a proof list that names no tests.
-    ran_none = bool(TEST_NAME.search(proof)) and (not command or docs_only(top, base))
-
-    def result(found: re.Match) -> str:  # the worker's words stay; a name gains its result
-        name = found[0].rstrip(".:)")
-        path, _, test = name.partition("::")
-        case = re.sub(r"\[.*", "", test.rsplit("::", 1)[-1])
-        source = (top / path).read_text("utf-8", "replace") if (top / path).is_file() else ""
-        matches = [(outcome, node) for outcome, node in ran if _ran(name, node)]
-        if not source or case and not re.search(rf"\b{re.escape(case)}\b", source):
-            said = "not run"
-        elif ran_none and fasttest.RESULTS_HEADER not in (report or ""):
-            said = "not run (close ran no tests for this change)"
-        elif report is None:
-            said = f"{name} (in the branch; close's test run gives its result)"
-        elif fasttest.RESULTS_HEADER not in report:  # another runner, or no run
-            said = f"{name} (not checked)"
-        elif len(matches) == 1 and matches[0][1].rsplit("::", 1)[-1] == name.rsplit("::", 1)[-1]:
-            # the named test itself; a name without its parameter id counts its cases
-            said = f"{name} ({matches[0][0]} in close's run)"
-        elif matches:  # a file, class or parametrized test: count the cases that ran
-            counts = collections.Counter(outcome for outcome, _ in matches)
-            said = f"{name} ({', '.join(f'{counts[word]} {word}' for word in RESULT_WORDS if counts[word])}" \
-                   " in close's run)"
-        else:
-            said = "not run"  # a list never names a test close did not run
-        return said + found[0][len(name):]
-
-    lines = []
-    for number, line in enumerate(proof.splitlines()):
-        if not TEST_NAME.search(line):  # close cannot match a line without pytest names to its run
-            lines.append(line if number == 0 or not line.strip() else f"{line} (not checked)")
-            continue
-        lines.append(TEST_NAME.sub(result, line))
-    return "\n".join(lines)
-
-
-def _bullets(items: Any) -> str:
-    return "\n".join(f"- {item}" for item in items) or "- none"
 
 
 # --- the round -------------------------------------------------------------------------
@@ -839,16 +763,9 @@ def round_number(top: Path, item: str, state: dict[str, Any]) -> int | None:
     return max([finished, *recorded]) + 1
 
 
-def require_engine(cfg: dict[str, Any]) -> str:
-    """Select the review program and refuse a missing single-tool engine before any writes."""
-    tool = cfg["tools"]
-    if tool == "both":
-        return "codex" if shutil.which(os.environ.get("CODEX_BIN") or "codex") else "claude"
-    program = (os.environ.get("CODEX_BIN") or "codex") if tool == "codex" else "claude"
-    if not shutil.which(program):
-        repo.refuse(repo.REFUSALS["tool_missing"], tool=tool,
-                    name="Codex" if tool == "codex" else "Claude Code")
-    return tool
+def require_engine(cfg: dict[str, Any], state: dict[str, Any], item: str) -> str:
+    """Select the review family and check it before close changes state."""
+    return roles.review_family(cfg, state.get("worker"), item)
 
 
 def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
@@ -856,8 +773,9 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
         images: set[str] | None = None, only: set[str] | None = None) -> dict[str, Any]:
     """Review the branch head once, retrying once when a run doesn't finish. Returns the result."""
-    selected_engine = require_engine(cfg)
-    from forge import design, records, story  # story imports review indirectly
+    engine = require_engine(
+        {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg, state, item)
+    from forge import antigravity, design, records, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype)
@@ -877,14 +795,17 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                    and (images is None or Path(name).suffix.lower() not in design.IMAGES
                         or name in images)]
     _sweep()
-    with tempfile.TemporaryDirectory(prefix="forge-review-", ignore_cleanup_errors=True) as folder:
+    with (tempfile.TemporaryDirectory(prefix="forge-review-", ignore_cleanup_errors=True) as folder,
+          antigravity.clean_git(Path(folder)) if engine == "antigravity" else contextlib.nullcontext() as hooks):
         tmp = Path(folder)
         tree, out = tmp / "tree", tmp / "review.json"
         saved = repo.forge_dir(top) / f"review-{item.replace('/', '-')}.json"
         saved.unlink(missing_ok=True)
         # Git's transport avoids copying an object store while another close changes it.
-        repo.git("clone", "-q", "--no-local", "--no-checkout", str(top), str(tree), cwd=top)
-        repo.git("checkout", "-q", "--detach", head, cwd=tree)
+        repo.git("clone", "-q", "--no-local", str(top), str(tree), cwd=top)
+        if hooks is not None:
+            repo.git("config", "--local", "core.hooksPath", str(hooks), cwd=tree)
+            repo.git("config", "--local", "core.fsmonitor", "false", cwd=tree)
         if signoff_prompt:
             if only is not None:
                 review_base = repo.git("commit-tree", EMPTY_TREE, "-m", "Empty product review base",
@@ -949,7 +870,14 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 merged_base = repo.git("merge-base", base, "HEAD", cwd=tree)
                 if repo.git("merge-base", base, review_base, cwd=tree) != merged_base:
                     review_base = merged_base
-        prompt += _hide_generated(tree, repo.git("merge-base", review_base, "HEAD", cwd=tree), "HEAD")
+        # Original commit IDs reuse the source checkout's immutable merge-base result.
+        review_start = (repo.git("merge-base", review_base, "HEAD", cwd=tree) if signoff_prompt
+                        else conflict_base or repo.git("merge-base", review_base, head, cwd=top))
+        summary, filtered_base = autoreview.hide_generated(
+            tree, review_start, "HEAD",
+            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head)
+        prompt += summary
+        review_base = filtered_base or review_base
         # The worker brief's standards page, as rules; a prompt file keeps it out of argv.
         rules = block.split("<!-- standards -->\n", 1)[1].split("\n<!-- ", 1)[0]
         # The branch may track this path, even as a link out of the tree: drop it unfollowed,
@@ -960,40 +888,49 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                        prompt + "\n\n" + string.Template(rules).substitute(
                            standards=(Path(__file__).parent / "standards.md").read_text(
                                encoding="utf-8").strip()))
-        engine = selected_engine
         argv = [sys.executable, str(helper()), "--mode", "branch", "--base", review_base,
-                "--engine", engine,
+                "--engine", "claude" if engine == "antigravity" else engine,
                 "--max-priority", "P3",  # the P0-only level applies after scoring
                 "--prompt-file", STANDARDS,
                 "--json-output", str(out)]
-        model = repo.models(cfg, "review", engine)
-        if prototype:
+        model = repo.models(cfg, "light_review" if light and engine == "antigravity" else "review", engine)
+        if prototype and engine != "antigravity":
             chosen = repo.models(cfg, "light_review", engine)
             model = {**model, **chosen, "effort": chosen.get("effort") or "medium"}
-        if model.get("model"):
-            argv += ["--model", f"{engine}={model['model']}"]
-        if effort := model.get("effort"):
-            argv += ["--thinking", f"{engine}={effort}"]
-        launcher = _launcher(tmp / "bin", tree, engine)
-        if launcher:
-            argv += [f"--{engine}-bin", str(launcher)]
-        if signoff_prompt or (os.name == "nt" and launcher):
-            argv[1:1] = [str(Path(__file__).with_name("review_process.py")),
-                         str(launcher) if os.name == "nt" and launcher else "",
-                         "parallel" if signoff_prompt else "serial"]
+        env = launcher = None
+        if engine == "antigravity":
+            argv += ["--claude-bin", sys.executable]
+            env = {**os.environ, "FORGE_REVIEW_ENGINE": engine,
+                   "FORGE_REVIEW_CONTEXT": json.dumps({
+                       "top": str(top), "item": item, "spent": str(tmp / SPENT),
+                       "model": model.get("model") or "default", "effort": model.get("effort") or "",
+                   })}
+        else:
+            if model.get("model"):
+                argv += ["--model", f"{engine}={model['model']}"]
+            if effort := model.get("effort"):
+                argv += ["--thinking", f"{engine}={effort}"]
+            launcher = _launcher(tmp / "bin", tree, engine)
+            if launcher:
+                argv += [f"--{engine}-bin", str(launcher)]
+        argv[1:1] = [str(Path(__file__).with_name("review_process.py")),
+                     str(tree),
+                     str(launcher) if os.name == "nt" and launcher else "",
+                     "parallel" if signoff_prompt else "serial"]
         with machine.agent_slot(top, "review", item):
             attempt, delay = 1, 30
             while attempt <= (1 if signoff_prompt else 2):
                 with repo.record_run(top, item, "review", family=engine) as ran:
                     findings, reason = autoreview.attempt(argv, tree, out, selected, top, item, ran["run_id"],
-                                                         strict=bool(signoff_prompt))
+                                                         strict=bool(signoff_prompt), env=env)
                     if out.is_file():
                         shutil.copyfile(out, saved)
                     ran["outcome"] = "failed" if reason else "completed"
                     ran.update(selected, **autoreview.spent(tmp / SPENT))
                 if not reason:
                     break
-                if re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I):
+                if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
+                        and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
                     print(f"Review service rate limit. Waiting {delay} seconds before trying again.",
                           file=sys.stderr)
                     time.sleep(delay)
@@ -1006,18 +943,21 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 print(f"Raw Autoreview output: {saved}", file=sys.stderr)
             if not signoff_prompt:
                 repo.refuse(REFUSALS["failed"], reason=reason, item=item)
+        if not signoff_prompt:
+            autoreview.migration_floor(findings, top, f"origin/{repo.default_branch(top)}", head)
         result = {"findings": findings, "blocking_level": "P0" if light else "P1"}
         if not signoff_prompt or item == "client-signoff":
+            history_priority = score.severity if signoff_prompt else score.priority
             history = state["signoff_history"] if signoff_prompt else _history(top, item, base, previous, state=state)
             settled = {score.identity(*key): reason for key, reason in
-                       _settled(history).items()}
+                       _settled(history, include_reworded=False).items()}
             # A settlement never covers a finding more serious than the settled ones (by scored priority).
             ceiling = {}
             for old in history:
                 gone = {d["finding"] for d in old.get("dismissals", [])}
                 for n, e in enumerate(old.get("findings", []), 1):
                     if n in gone or e.get("follow_up") or not score.holds(e):
-                        ceiling[key] = min(ceiling.get(key := score.identity(e["file"], e["title"]), "P9"), score.priority(e))
+                        ceiling[key] = min(ceiling.get(key := score.identity(e["file"], e["title"]), "P9"), history_priority(e))
             if item == "client-signoff":
                 # The owner accepts the limitation in this version of the file,
                 # independent of the next reviewer's wording. Edits reopen it.
@@ -1040,24 +980,47 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         settled[score.identity(finding["file"], finding["title"])] = accepted_reason
                     elif finding["priority"] == "P0":
                         settled.pop(score.identity(finding["file"], finding["title"]), None)
-            findings = [finding for finding in findings if not settled.get(
+            findings = [finding for finding in findings if history_priority(finding) == "P0" or not settled.get(
                 score.identity(finding["file"], finding["title"]), "").startswith("fixed:")]
             if not signoff_prompt:
-                findings = noise.drop(top, item, findings)
+                autoreview.repair_findings(findings, previous, history)
+                findings = noise.drop(top, item, findings, previous)
+                splits = {score.identity(f["file"], f["title"]): f for old in history
+                          for f in old.get("findings", []) if score.split(f)}
+                for finding in findings:
+                    split = splits.get(score.identity(finding["file"], finding["title"]))
+                    if split and score.priority(finding) >= score.priority({**split, "follow_up": ""}):
+                        finding["follow_up"] = split["follow_up"]
             result.update(findings=findings, dismissals=[
                 {"finding": number, "because": settlement.removeprefix("dismissed because "), "carried": True}
                 for number, finding in enumerate(findings, 1)
                 if (settlement := settled.get(key := score.identity(finding["file"], finding["title"]), ""))
-                and score.priority(finding) >= ceiling.get(key, "")
-                and not (settlement.startswith("dismissed because ") and _cited_changed(top, history, key, head))])
+                and (history_priority(finding) != "P0" or settlement.startswith("dismissed because "))
+                and (history_priority(finding) == "P0" or history_priority(finding) >= ceiling.get(key, ""))
+                and not (settlement.startswith("dismissed because ") and _cited_changed(
+                    top, history, key, head, finding if history_priority(finding) == "P0" else None))])
             if not signoff_prompt:
+                earlier_reworded = {
+                    score.identity(f["file"], f["title"])
+                    for old in history for d in old.get("dismissals", []) if d.get("reworded")
+                    for f in (old["findings"][d["finding"] - 1],)
+                }
+                for number, finding in enumerate(findings, 1):
+                    key = score.identity(finding["file"], finding["title"])
+                    because = None if key in settled else _reworded_dismissal(top, history, head, finding)
+                    if because:
+                        result["dismissals"].append(
+                            {"finding": number, "because": because, "carried": True, "reworded": True})
+                    # A carried title belongs to an earlier finding even when its evidence changes.
+                    if (because or key in earlier_reworded) and finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
+                        finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
         identity = repo.record_event(top, item, "review result", commit=head,
             review_round=round_number(top, item, state),
             outcome="failed" if reason else "blocked" if serious else "clean",
             findings=None if reason else [{"title": finding["title"],
-                                          "priority": finding["priority"] if signoff_prompt else score.priority(finding),
+                                          "priority": finding["priority"],
                                           "file": finding["file"]} for finding in findings])
         if signoff_prompt:
             if reason:
@@ -1081,6 +1044,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],
                  commit: str | None = None) -> bool:
     """Classify new and saved findings against the item's approved work."""
+    from forge import records
+
     findings = result.get("findings", [])
     if not findings:
         return False
@@ -1091,20 +1056,38 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
     kinds = {kind.strip().casefold() for kind in settings.get("always_block", [])}
     minimum = settings.get("added_work_min_gain", 3)
     for finding in findings:
+        if score.split(finding):
+            if finding.pop("required_done_when", False):
+                changed = True
+            continue
+        if score.holds(finding, "P0"):
+            if finding.pop("follow_up", None):
+                changed = True
+            continue
+        if score.pending(finding):
+            continue
         title = re.sub(r"^\[P[0-3]\]\s*", "", finding["title"].strip())
         missed = re.match(r"Not done\s*:\s*(.*)", title, re.I)
+        normalized = score.identity("", title)[1]
+        plan_check = read_notes.PLAN_CHECK.match(normalized)
+        if plan_check:
+            missed = re.match(r"Not done\s*:\s*(.*)", normalized, re.I)
         approved_missed = missed and ("/" not in item or any(
-            item and noise.sentence(missed[1]).startswith(item) for item in approved))
+            noise.covers(item, noise.sentence(missed[1])) for item in approved))
         must = score.MUST.match(title)
         raised = missed and any(p.search(finding["body"]) for p, _ in score.FLOORS[:2])
-        if approved_missed or raised or (must and must[1].strip().casefold() in kinds):
-            if not finding.get("required_done_when") or not str(finding.get("follow_up") or "Split into").startswith("Split into"):
+        constitution = (normalized.startswith("constitution: ") and score.holds(finding, result.get("blocking_level"))
+                        and records.constitution(top))
+        if approved_missed or raised or constitution or (must and must[1].strip().casefold() in kinds):
+            if not finding.get("required_done_when") or finding.get("follow_up"):
                 finding["required_done_when"] = True
                 finding.pop("follow_up", None)
                 changed = True
             continue
         if finding.pop("required_done_when", False):
             changed = True
+        if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
+            continue
         reason = ""
         if score.RARE.search(finding["body"]):
             reason = "Rare case outside normal use"
@@ -1119,6 +1102,8 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             finding["follow_up"] = reason
             changed = True
     kept = [d for d in result.get("dismissals", []) if not (
+        d.get("carried") and score.holds(findings[d["finding"] - 1], "P0")
+        and d["because"].startswith(("known:", "fixed:", "accepted by the owner:")) or
         not d.get("accepted") and d["because"].startswith("known:") and not d["because"].startswith("known: Split into")
         and (findings[d["finding"] - 1].get("required_done_when")
              or (d["because"].startswith("known: " + score.ADDED_WORK_REASON)
@@ -1143,30 +1128,6 @@ def declines(top: Path, base: str, result: dict[str, Any]) -> bool:
             finding["follow_up"] = score.DECLINED + reason
             changed = True
     return changed
-
-
-def _hide_generated(tree: Path, start: str, head: str) -> str:
-    """Put changed binary and linguist-generated files back as they were at start in the review
-    tree, so their contents stay out of the reviewed diff.
-    Returns the lines naming those files with their changed-line counts, or "" when there are none."""
-    counts = {row[2]: row[:2] for record in repo.git(
-        "diff", "--numstat", "-z", "--no-renames", start, head, cwd=tree).split("\0")
-        if len(row := record.split("\t", 2)) == 3}
-    attrs = repo.run("git", "check-attr", "--stdin", "-z", "linguist-generated", cwd=tree,
-                     input="\0".join(counts)).stdout.split("\0")
-    marked = {path for path, value in zip(attrs[::3], attrs[2::3]) if value in ("set", "true")}
-    generated = [path for path, count in counts.items() if path in marked or "-" in count]
-    if not generated:
-        return ""
-    repo.git("restore", f"--source={start}", "--staged", "--", *generated, cwd=tree)
-    snapshot = repo.git("commit-tree", repo.git("write-tree", cwd=tree), "-p", head,
-                        "-m", "Branch head without generated files' contents", cwd=tree)
-    repo.git("checkout", "-q", "-f", "--detach", snapshot, cwd=tree)
-    return ("\n\n## Generated files\n\nEach listed change is committed at the real branch head with the listed line counts. "
-            "The review tree only restores each file to the branch start to keep its contents out of "
-            "the diff. A missing or untracked copy in the review tree is not a finding:\n"
-            + _bullets(f"{path}: {counts[path][0]} added, {counts[path][1]} removed"
-                       for path in generated))
 
 
 def _launcher(folder: Path, tree: Path, engine: str) -> Path | None:

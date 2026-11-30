@@ -47,8 +47,8 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
     setup_client(env, tmp_path, adopted)
     env.checks(GREEN)
     repo = env.repo
-    # A part's first review returns the serious-finding message. A fix instead reaches
-    # its one-round owner-choice stop; that policy has its own command coverage.
+    # A part's first review returns the serious-finding message. The default fix limit
+    # now follows the same two-round owner-choice policy, covered at its own command boundary.
     no_hooks = tmp_path / "fixture-no-hooks"
     no_hooks.mkdir(exist_ok=True)
     git = repo.git
@@ -88,11 +88,12 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
     assert read.returncode == 0, read.stdout + read.stderr
     assert READ_RULE in " ".join(_read_prompt(repo).split())
     notes = (shop / "plans/MODULES.read.md").read_text("utf-8")
-    held = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)[0]
+    held, advisory = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)
     assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in held
     assert "below the bar" not in held
     assert "passed: no\n" in notes
-    assert "Disposition: keep - below the bar (follow-up)" in notes
+    assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in advisory
+    assert "Disposition:" not in advisory
     assert "give finding 1" in repo.forge("next").stdout
 
     # Later findings keep their scores; fixing the current query releases normal close.
@@ -102,7 +103,8 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
     released = env.close(item)
     assert released.returncode == 0, released.stdout + released.stderr
     published = body(env.gh_calls("pr", "edit")[-1])
-    assert "Later: " + title + " (app.py:1): Gain 2, Work 3, Harm 1" in published
+    assert ("Later: " + title + " (app.py:1): Follow-up: new finding below P0 in a repair review; "
+            "Gain 2, Work 3, Harm 1") in published
 
     # Sign-off uses the same path for both adoption histories. Use the untouched fixture repo.
     if not adopted:

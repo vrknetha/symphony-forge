@@ -1,0 +1,51 @@
+{
+  "base": "1ef3fe599714e7c349fe4de8ff9062055d390e92",
+  "branch": "fix/the-notes-omit-that-git-hooks-in-forge-s",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22a7e-7ce0-7b21-bd31-3e6f09287bcf",
+    "head": null,
+    "start": "690eebd0bd480951168cc5cb0811277789d891f6"
+  },
+  "done_when": "Only src/forge/release-notes/v1.2.53.md changes, adding one line that tells agents they can commit normally before publication, and .github/release-notes-check.py passes on the new release commit.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f3e58f9eda26570a876cdfc07ffc0815b03ee8608be3761d5c488710a34077ce",
+    "changed": "a7db00162e7ba6b9abe583f1b2e806d02ea73ae4271ff6efcb50399acc49ff44",
+    "commit": "05b26f287a618e0c9ff7962b44fffc4bbde169e2",
+    "dismissals": [],
+    "findings": [],
+    "id": "a004aebc-f79a-4a69-8450-c3f9429ee1d0",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T03:27:02.883388+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T03:27:40.239539+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T03:30:13.726979+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "ef18fb264dbe8e8908d22c7c86dfe7e5f4820cae",
+    "keys": {},
+    "round": null
+  },
+  "why": "The notes omit that Git hooks in Forge\u2019s own repository use Forge from the checkout, so agents can commit before the pinned version is published.",
+  "worker": "codex"
+}

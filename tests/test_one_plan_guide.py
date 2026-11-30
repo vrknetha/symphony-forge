@@ -2,6 +2,7 @@
 import pytest
 
 from test_guides_agree import guided_client, _worker_conventions
+from guide_text import guide_with_references
 
 STORY = "FORGE-ONEPLAN-1"
 
@@ -28,7 +29,7 @@ def test_2_the_guide_says_one_plan_then_build_every_record_type(repo, guided_cli
         "The light review of a prototype fix holds only serious problems (P0).",
     )
     for host in (".claude", ".codex"):
-        guide = " ".join((guided_client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(guided_client / host / "skills/forge/SKILL.md").split())
         for sentence in sentences:
             assert sentence in guide, sentence
         for obsolete in ('decision accept prototype-design', 'decision accept prototype-build',

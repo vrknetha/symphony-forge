@@ -30,6 +30,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_merge_command import _merge_at_github
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-SAMPLE-1"
 ADOPTED = ROOT / "tests/fixtures/adopted-v1.2.2/client"
@@ -105,8 +106,9 @@ def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert (workflow.read_bytes() if workflow.exists() else None) == workflow_before
     for host in (".claude", ".codex"):
-        skill = (top / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-        assert "coordinator set `sample_data = true` in `forge.toml`" in skill
+        skill = guide_with_references(top / host / "skills/forge/SKILL.md")
+        # FORGE-RUNNER-1 turns sample_data on via a settings fix whose --done names forge.toml.
+        assert "settings fix whose `--done` names `forge.toml` to set `sample_data = true`" in " ".join(skill.split())
     assert not marker.exists()
     before_signoff = repo.forge("next")
     assert before_signoff.returncode == 0, before_signoff.stderr
@@ -232,7 +234,8 @@ def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
     reminder = calls(log)[-1]["brief"]
     assert "run the change's related tests through `forge test`" in reminder
     assert "## Sample-data proof" not in reminder
-    env.commit(where, "app.py", "print('prototype')\n", "Keep the prototype working")
+    env.commit(where, "app.py", "print('prototype')\n", "Keep the prototype working\n\n"
+               "Proof list:\n- Done when: check: The app is tidy")
     env.reviews(CLEAN)
     env.open_pr("")
     env.checks(GREEN)
@@ -338,6 +341,8 @@ def test_7_turning_sample_data_off_needs_a_settled_personal_data_answer(
     (where / "app.py").write_text("print('real data starts here')\n", encoding="utf-8")
     repo.git("add", "-A", cwd=where)
     repo.git("commit", "--allow-empty", "-q", "-m", "Turn off sample data", cwd=where)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Record the sample setting proof", "-m",
+             "Proof list:\n- Done when: check: forge.toml turns sample_data off", cwd=where)
     env.reviews(CLEAN)
     env.open_pr("")
     env.checks(GREEN)

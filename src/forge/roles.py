@@ -1,13 +1,15 @@
 """Forge's subagent roles for both hosts, from forge.toml and the host's built-in defaults.
 
 A Codex role whose kind's model belongs to the other family inherits the session's model.
-Claude planning uses grill, diagnostics use Opus, and implementation uses its worker settings.
+Claude planning uses grill, diagnostics use Sonnet at high effort, and implementation uses its worker settings.
 Roles set no tools or permission mode: they inherit the session's.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -68,8 +70,84 @@ ROLES = {
 }
 
 
-def _family(model: str) -> str:
+def model_family(model: str) -> str:
+    if model.startswith("gemini"):
+        return "antigravity"
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
+
+
+def _earlier_builder(item: str, family: str) -> bool:
+    """Find past worker choices in Git, since each round replaces the worker in the state."""
+    from forge.story import json_of
+
+    top, path = repo.root(), repo.state_path(item)
+    branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+    refs = [f"refs/heads/{branch}" for branch in branches]
+    tips = repo.blob_texts(top, [f"{ref}:{path}" for ref in refs])
+    for ref in refs:
+        if json_of(tips.get(f"{ref}:{path}")).get("branch") != ref.removeprefix("refs/heads/"):
+            continue
+        commits = repo.git("log", "--full-history", "--format=%H", ref, "--", path, cwd=top)
+        snapshots = repo.blob_texts(top, [f"{sha}:{path}" for sha in commits.splitlines()])
+        return any(json_of(text).get("worker") == family for text in snapshots.values())
+    return False
+
+
+# Claude must match Terra max on the recorded cases (11 of 13 defects, no more false blocks).
+CODEX_BUILD_REVIEW_EXCEPTION = "codex"
+FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+
+
+def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
+    """Select the reviewer for this build and honor explicit family exclusions."""
+    selected = cfg.get("reviews")
+    codex_bin = os.environ.get("CODEX_BIN") or "codex"
+    tools = cfg["tools"]
+    if not selected and tools == "both" and not built_by:
+        # Old work without a builder record has no family to exclude.
+        return "codex" if shutil.which(codex_bin) else "claude"
+    family = selected or tools
+    if family == "both":
+        family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
+    name = FAMILY_NAMES[family]
+    if selected and built_by and (family == built_by or _earlier_builder(item, family)):
+        repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
+                     "ask the owner, then set reviews in forge.local.toml to another family"))
+    if family == "antigravity":
+        from forge import antigravity
+        if message := antigravity.problem():
+            repo.refuse((message, antigravity.INSTALL))
+    elif not shutil.which(codex_bin if family == "codex" else "claude"):
+        if not selected:
+            repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
+        repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
+    return family
+
+
+def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, bool]:
+    from forge import claude_sdk, codex
+
+    configured = cfg.get("reviews")
+    if configured == here:
+        name = FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
+    if configured == "antigravity":
+        return configured, False
+    installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
+                 "codex": here == "codex" or codex.installed()}
+    gone = recorded in installed and not installed[recorded]
+    other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        name = "Claude Agent SDK" if other == "claude" else "Codex SDK"
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both", name=name)
+    return other, gone
 
 
 def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False) -> tuple[str, str]:
@@ -78,8 +156,10 @@ def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False)
     if building and kind == "design":  # the frontend role builds on the design model
         entry = repo.design_models(cfg, family)
         return entry["model"], "max" if family == "claude" and entry["effort"] == "ultra" else entry["effort"]
-    if kind == "explore" and kind not in models:
-        kind = "lite"
+    if kind == "explore":
+        entry = repo.worker_models(cfg, kind, family)
+        effort = entry["effort"]
+        return entry["model"], "max" if family == "claude" and effort == "ultra" else effort
     if family == "claude":
         entry = (repo.CLAUDE_GRILL_DEFAULT if kind == "review" else
                  repo.models(cfg, "grill", family) if kind in ("design", "grill") else
@@ -96,7 +176,7 @@ def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False)
         entry = entry.get(family, {})
     model, effort = entry.get("model", ""), entry.get("effort", "")
     # A per-family entry is already the host's own; a single entry names one model for both hosts.
-    return (model if model and (per_family or _family(model) == family) else ""), effort
+    return (model if model and (per_family or model_family(model) == family) else ""), effort
 
 
 def subagent_defaults(cfg: dict[str, Any]) -> dict[str, str]:

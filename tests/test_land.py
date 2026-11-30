@@ -123,7 +123,8 @@ def _fix(env, status: str = "started", worked: bool = False, changes: dict | Non
     env.commit(where, f".factory/fixes/{ITEM}.json", json.dumps(lines),
                f"{ITEM} is working" if worked else f"Start the fix: {lines['why']}")
     for path, text in (changes or ({"app.py": "print('hello')\n"} if worked else {})).items():
-        env.commit(where, path, text, "Worker round")
+        env.commit(where, path, text, "Worker round\n\nProof list:\n"
+                   f"- Done when: check: {lines['done_when']}")
     return where
 
 
@@ -242,7 +243,7 @@ def _unsynced_upgrade(env):
     assert _steps(done) == [f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
     problem, next_step = _refusal(done)
     assert problem.startswith("This fix pins Forge v9.9.9, but Forge v")
-    assert next_step.endswith(f"@v9.9.9, then forge close {ITEM}")
+    assert next_step == f"Next: uv tool install symphony-forge==9.9.9, then forge close {ITEM}"
 
 
 def _already_merged(env):
@@ -373,7 +374,8 @@ def _blocked_red_blocked_red(env):
 def _dismissed_before_land(env):
     _agent(env)
     ITEM, where = env.start_approved_task(STORY_DOC)
-    env.reviews(blocked(BLOCKER))
+    dismissible = finding("P1", "Saving drops the greeting")
+    env.reviews(blocked(dismissible))
     assert env.close(ITEM).returncode == 1
     dismissed = env.close(ITEM, "--dismiss", "1", "--because", "app.py:1 it greets here")
     assert dismissed.returncode == 0, dismissed.stderr

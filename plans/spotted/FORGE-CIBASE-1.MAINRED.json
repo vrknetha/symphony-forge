@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tReleasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs\tFORGE-CIBASE-1/MAINRED",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 176,
+      "text": "Releasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs",
+      "from": "blocking",
+      "item": "FORGE-CIBASE-1/MAINRED",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_speed.py\tCI group 5 stopped when one pane read used 0.309 seconds of processor time against a 0.300-second limit.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 100,
+      "text": "CI group 5 stopped when one pane read used 0.309 seconds of processor time against a 0.300-second limit.",
+      "from": "worker",
+      "item": "FORGE-CIBASE-1/MAINRED",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

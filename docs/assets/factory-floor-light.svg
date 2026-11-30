@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="floor-title floor-desc">
+  <title id="floor-title">The Symphony Forge factory floor</title>
+  <desc id="floor-desc">Six stations from Idea, Plan, Cold Read, Approve, Build, and Review and Test to a Merged badge, with the Background Runner bar spanning Plan through Review and Test.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#59636E"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1199" height="419" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1"/>
+
+  <!-- Station 1: Idea -->
+  <g transform="translate(24, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#B45309"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">OWNER</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">1. Idea</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Describe the</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">change you want</text>
+  </g>
+  <line x1="172" y1="122" x2="192" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Station 2: Plan -->
+  <g transform="translate(198, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#1D4ED8"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">AGENT</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">2. Plan</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Short story doc</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">and task list</text>
+  </g>
+  <line x1="346" y1="122" x2="366" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Station 3: Cold Read -->
+  <g transform="translate(372, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#0F766E"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">SECOND READER</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">3. Cold Read</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Independent model</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">checks for gaps</text>
+  </g>
+  <line x1="520" y1="122" x2="540" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Station 4: Approve -->
+  <g transform="translate(546, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#B45309" stroke-width="2"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#B45309"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">OWNER</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#B45309">4. Approve</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">One sign-off on</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">what is built</text>
+  </g>
+  <line x1="694" y1="122" x2="714" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Station 5: Build -->
+  <g transform="translate(720, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#1D4ED8"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">AGENT</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">5. Build</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Each ready part</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">in its own branch</text>
+  </g>
+  <line x1="868" y1="122" x2="888" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Station 6: Review & Test -->
+  <g transform="translate(894, 56)">
+    <rect x="0" y="0" width="148" height="132" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+    <path d="M 0 8 Q 0 0 8 0 L 140 0 Q 148 0 148 8 L 148 26 L 0 26 Z" fill="#0F766E"/>
+    <text x="74" y="17" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#FFFFFF">REVIEW + CI</text>
+    <text x="74" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F2328">6. Review &amp; Test</text>
+    <text x="74" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Code review and</text>
+    <text x="74" y="102" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">required checks</text>
+  </g>
+  <line x1="1042" y1="122" x2="1062" y2="122" stroke="#59636E" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Merged Badge -->
+  <g transform="translate(1068, 86)">
+    <rect x="0" y="0" width="108" height="72" rx="8" fill="#F6F8FA" stroke="#15803D" stroke-width="2"/>
+    <text x="54" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#15803D">Merged</text>
+    <text x="54" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Merged PR</text>
+  </g>
+
+  <!-- Vertical dashed ties to runner rail -->
+  <line x1="272" y1="188" x2="272" y2="256" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <line x1="446" y1="188" x2="446" y2="256" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <line x1="794" y1="188" x2="794" y2="256" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <line x1="968" y1="188" x2="968" y2="256" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <!-- Bottom runner rail -->
+  <g transform="translate(198, 256)">
+    <rect x="0" y="0" width="844" height="118" rx="10" fill="#F6F8FA" stroke="#0F766E" stroke-width="2"/>
+    <text x="28" y="38" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#0F766E">BACKGROUND RUNNER</text>
+    <text x="28" y="68" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1F2328">Keeps free builder and test slots busy while you close the chat.</text>
+    <text x="28" y="94" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">Starts ready parts as dependencies clear, runs review and tests, and notifies you only when a decision is needed.</text>
+  </g>
+</svg>
