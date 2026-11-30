@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tforge next reports \"check and merge\" instead of \"build\" as the runner's next action for started items\tFORGE-LANDDEFAULT-1/NEXT",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 53,
+      "text": "forge next reports \"check and merge\" instead of \"build\" as the runner's next action for started items",
+      "from": "blocking",
+      "item": "FORGE-LANDDEFAULT-1/NEXT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_pr_title_whole_sentence.py\tEarlier-release fix test expects forge land from the v1.2.2 fixture and raises IndexError\tFORGE-LANDDEFAULT-1/NEXT",
+      "kind": "bug",
+      "path": "tests/test_fix_pr_title_whole_sentence.py",
+      "line": 48,
+      "text": "Earlier-release fix test expects forge land from the v1.2.2 fixture and raises IndexError",
+      "from": "blocking",
+      "item": "FORGE-LANDDEFAULT-1/NEXT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
