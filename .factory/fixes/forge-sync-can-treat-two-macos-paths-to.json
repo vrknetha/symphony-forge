@@ -19,7 +19,7 @@
       "gain": 4,
       "harm": 4,
       "line": 351,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -29,27 +29,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a11bee0be9ddbd3e88d51ee3da482d1efa95c4a0cded98cabcf9d20bbefc6655",
-    "changed": "3c6cd30e32e0ee29cef8eab656a6a7713fd8c98d997ddae4739685c1c712c24b",
-    "commit": "39ab28ac5f0f76fa488e89dc2fcc8e11d6479088",
+    "branch_diff": "89ac94be6b2d3df455bfcbdc0a7932d18ee57e995382e6ee553ec25d91720468",
+    "changed": "063a82325865116028fdc1469d6514f1a48ad693f3321b31ed9c852a57513c96",
+    "commit": "dac8c9dc3171f1f514e5c14f9b2f8b2737f127c4",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 4\nRaise: Security\nCase: normal use - a fix or task worktree whose state file or `.factory` folder links outside the worktree during `forge sync`.\n`preserve_chats` skips out-of-worktree chat files only for reader notes and still reads, writes, or commits through symlinked worker chat files.\nEvidence: `src/forge/codex.py:348-351` adds the `notes.resolve().is_relative_to(owner.resolve())` check with `sync.REFUSALS[\"outside\"]` only inside `if folder == \"read\":`. The sibling `else:` branch for `fix` and `task` chats (`src/forge/codex.py:355-359`) calls `repo.read_state(item, owner)` and later `remember(owner, item)` (`src/forge/codex.py:237-251`, `src/forge/codex.py:383`) without checking `(owner / rel).resolve().is_relative_to(owner.resolve())`. Neither `repo.read_state` (`src/forge/repo.py:1137-1149`) nor `repo.write_state` (`src/forge/repo.py:1152-1165`) checks symlink containment: if `.factory` or `.factory/fixes` (or a task's parent directory) links outside `owner`, `write_state` writes and replaces the target file outside the worktree (and `commit_state` then fails on `git add` across a symlink); if the state file itself is a committed symlink to an outside JSON file, `read_state` and `write_state` copy its contents into the worktree and commit them to the branch. This also leaves the Done-when clause \"skips each out-of-worktree chat file with one warning\" unmet for worker chat files.",
-        "file": "src/forge/codex.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 351,
-        "priority": "P1",
-        "title": "Worker chat recovery follows symlinks outside the worktree",
-        "work": 1
-      }
-    ],
-    "id": "d0f2af38-28be-476f-9990-3d38b76b210f",
-    "status": "blocked"
+    "findings": [],
+    "id": "a73722d7-f2c9-4eda-9058-ecd5f3807be0",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T18:44:20.106208+00:00",
@@ -68,6 +57,10 @@
       "at": "2026-11-30T18:56:22.987780+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:00:46.149155+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
