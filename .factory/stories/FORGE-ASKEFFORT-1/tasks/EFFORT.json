@@ -7,8 +7,44 @@
     "head": null,
     "start": "1969b41f281c7dcb8404828817448d5870d32e0a"
   },
+  "known": [
+    {
+      "area": "test_3_gemini_asks_default_to_high() in tests/test_ask_effort.py",
+      "file": "tests/test_ask_effort.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 84,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3: Codex and Claude defaults do not change (Claude default effort is not asserted)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8b1ca1ec798bee5ecda26c2380fb51ec3f3d99804d967018b9aba497ffb1cf20",
+    "changed": "489d91729debe459ec43fb4e93a2310bb8052f34bdfb8d15dd7cc11ae785f561",
+    "commit": "2293932bdc573b653e73ff8bcccf8b8f38929110",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nDone-when item 3 requires that \"With no Gemini effort set for asks, a Gemini question runs at `high`. A configured Gemini ask effort still wins, and Codex and Claude defaults do not change.\" Its proof list names `tests/test_ask_effort.py::test_3_gemini_asks_default_to_high` and `tests/test_ask_command.py`, but neither test asserts that Claude's default ask effort stays unset (`None`) when no `[models.ask]` entry and no `--effort` flag are given.\n\nEvidence: `tests/test_ask_effort.py:84-94` only runs Gemini asks. In `tests/test_ask_command.py`, Codex's unchanged default is asserted at lines 93-97 (`\"model_reasoning_effort\" not in ...` and `\"effort\" not in ...`), while every default Claude ask checks other fields or call counts without checking `options[\"effort\"]` (`tests/test_ask_command.py:169-182`, `281-292`, `334-340`). Today's implementation in `src/forge/ask.py:46-54` and `72-75` leaves Claude's default effort unset, so the runtime behaviour is right, but if a change accidentally applied the new `high` default (or another effort) to Claude as well, both tests listed for item 3 would still pass. Add an assertion in `test_3_gemini_asks_default_to_high` (or `tests/test_ask_command.py`) verifying `options[\"effort\"] is None` on a Claude ask with no `[models.ask]` and no `--effort`.\nCase: normal use - a bare or `--model claude-...` ask with no `[models.ask]` and no `--effort` configured",
+        "file": "tests/test_ask_effort.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 84,
+        "priority": "P1",
+        "title": "Test: 3: Codex and Claude defaults do not change (Claude default effort is not asserted)",
+        "work": 1
+      }
+    ],
+    "id": "08660b67-30fb-4e09-a19a-1056f23888f1",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T19:32:45.794460+00:00",
@@ -18,6 +54,10 @@
       "at": "2026-11-30T19:33:00.147062+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:44:56.632616+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
