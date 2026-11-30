@@ -1,7 +1,6 @@
 """New starter clients ship strict lint settings and reject test doubles."""
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -29,7 +28,7 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
     package = json.loads((lint_client / "package.json").read_text(encoding="utf-8"))
     assert not any("eslint" in name for section in ("dependencies", "devDependencies")
                    for name in package.get(section, {}))
-    lint_commands = [shlex.split(step) for step in package["scripts"]["lint"].split("&&")]
+    lint_commands = [step.split() for step in package["scripts"]["lint"].split("&&")]
     assert any(command[:1] == ["oxlint"] or command[:4] == ["corepack", "pnpm", "exec", "oxlint"]
                for command in lint_commands)
     assert config["categories"] == dict.fromkeys(
@@ -74,6 +73,7 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
                    for pattern in boundary[1]["patterns"])
 
 
+@pytest.mark.platform
 @pytest.mark.skipif(os.environ.get("FORGE_STARTER_LIVE") != "1", reason="requires the live starter")
 @pytest.mark.parametrize("lint_client", ["typescript", "python"], indirect=True)
 def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
