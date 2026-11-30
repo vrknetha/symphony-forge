@@ -1,0 +1,16 @@
+{
+  "base": "97cd6755ba433085248109556d94fe71ce0aac34",
+  "branch": "fix/small-selection-mode-sends-all-selected",
+  "done_when": "One regression shows that in new and upgraded repos using small selection mode, the pull request check runs a selection estimated under eight minutes in one group and uses the normal groups when the estimate reaches eight minutes or is unavailable.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T14:43:34.008252+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Small selection mode sends all selected tests to one group even when their combined runtime is long enough to hit the CI timeout."
+}
