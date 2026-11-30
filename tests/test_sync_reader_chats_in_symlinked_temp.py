@@ -15,6 +15,7 @@ from test_story import new_story
 STORY = "sync-reader-chats-in-symlinked-temp"
 
 
+@pytest.mark.platform
 def test_1_sync_recovers_reader_chats_and_skips_notes_outside_the_worktree(
         repo, tmp_path, monkeypatch):
     actual = tmp_path / "temporary"
