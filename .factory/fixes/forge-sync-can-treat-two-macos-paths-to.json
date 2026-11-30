@@ -1,6 +1,13 @@
 {
   "base": "d618ea2f1171dea69cf06e1cbf568fc1fff5d77b",
   "branch": "fix/forge-sync-can-treat-two-macos-paths-to",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22dc6-040b-74f1-ab04-1cf0d3feff17",
+    "head": null,
+    "start": "6ac97e36b75a36a9713935d82e93e3539a5754de"
+  },
   "done_when": "Forge sync completes with a symlinked temporary folder, recovers reader chats inside the worktree, and skips each out-of-worktree chat file with one warning.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
