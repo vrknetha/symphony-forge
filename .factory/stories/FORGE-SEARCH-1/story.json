@@ -8,9 +8,9 @@
   },
   "doc": "plans/FORGE-SEARCH-1.md",
   "drop": {
-    "at": "2026-11-30T16:41:05.257360+00:00",
-    "because": "x",
-    "by": "vrknetha <vrknetha@gmail.com> 1796056865 +0530",
+    "at": "2026-11-30T16:46:08.079305+00:00",
+    "because": "Owner, 30 Nov 2026: dropped; conflicts with the rule that Forge ships rules not screens",
+    "by": "vrknetha <vrknetha@gmail.com> 1796057168 +0530",
     "pull_requests": [],
     "status": "read"
   },
