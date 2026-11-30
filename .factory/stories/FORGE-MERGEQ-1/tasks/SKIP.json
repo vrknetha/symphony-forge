@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-MERGEQ-1-SKIP",
+  "chat": {
+    "approval": "3f9cdacabf3cd0f35a0a7d50586d8b986f81a9fe88127b5a00eb2e017e7dfb8b",
+    "claude": null,
+    "conversation": "01a22e35-46a0-75d1-ba59-a6d4217d6a25",
+    "head": null,
+    "start": "1e69be833370235901f918137636f70789080b24"
+  },
   "round": 1,
   "status": "working",
   "steps": [
