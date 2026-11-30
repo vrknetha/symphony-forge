@@ -1,6 +1,13 @@
 {
   "base": "d56af6a1f0e1666e95647d785b06b20d44416178",
   "branch": "fix/the-chat-test-checks-for-the-missing-che",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22ba5-6eec-7b32-a4d4-b2e6afe6ae8e",
+    "head": null,
+    "start": "e4e94059bc58a6820bef77cd017de77a0ce5f76c"
+  },
   "done_when": "The named test passes locally and confirms that sync warns once, keeps the missing chat record intact, and migrates the other chat.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
