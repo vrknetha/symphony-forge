@@ -1089,11 +1089,12 @@ def _repo_root_paths(said: str, roots: Any) -> str:
 
 
 def add_to_roadmap(top: Path, entries: list[dict[str, str]]) -> list[str]:
-    """Append pending roadmap items after the last one; the file's other top-level keys stay."""
+    """Append roadmap items after the last one; the file's other top-level keys stay."""
     items = repo.roadmap(top)  # refuses a roadmap it can't read
     data = json_of(_text(top / "plans" / "roadmap.json"))
     last = max((item["order"] for item in items if isinstance(item.get("order"), int)), default=0)
-    data["items"] = items + [{**entry, "status": "pending", "order": last + n}
+    data["items"] = items + [{**{key: value for key, value in entry.items() if key != "status"},
+                               "order": last + n}
                              for n, entry in enumerate(entries, 1)]
     _write(top / "plans" / "roadmap.json", json.dumps(data, indent=2) + "\n")
     return ["plans/roadmap.json"]

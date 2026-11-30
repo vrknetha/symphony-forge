@@ -171,7 +171,13 @@ def _moves(repo, gh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo.git("worktree", "remove", "--force", str(worktree))
     done = repo.forge("migrate")
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(dry.stdout.split("\n\n", 1)[1].rstrip()), done.stdout
+    done_output = done.stdout
+    banner, separator, remainder = done_output.partition("\n")
+    if (separator and banner.startswith("Antigravity ") and banner.endswith(
+            "is installed. Ask your agent if you want it to build or review; "
+            "forge doctor checks its sign-in.")):
+        done_output = remainder
+    assert done_output.startswith(dry.stdout.split("\n\n", 1)[1].rstrip()), done.stdout
     assert "Next: forge doctor and your tests" in done.stdout
     # An ignored file in its folder is someone's too: the rerun refuses and leaves it.
     (worktree / ".env").write_text("SECRET=ours\n", "utf-8")
@@ -326,11 +332,12 @@ def _moves(repo, gh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for item in ("TIDY-UP/T2", "TIDY-UP/T1"):
         refused = repo.forge("task", "start", item)
         assert refused.stderr.startswith("Story TIDY-UP has no story doc on main"), refused.stderr
-    # Stories shipped before the move are finished: forge next asks no bookkeeping about them, and
-    # no story doc it reads is malformed.
+    # These stories were finished before the move. Since this fixture has no release tag, they wait
+    # for a release; forge next asks no bookkeeping about them and reads no malformed story doc.
     after = repo.forge("next").stdout
-    assert "story done" not in after and "search the shop" not in after and "malformed" not in after
-    assert "stay signed in" not in after
+    assert "story done" not in after and "malformed" not in after, after
+    assert ("Merged and waiting for a release: Shoppers can search the shop, "
+            "Shoppers stay signed in,") in after, after
 
 
 def _changed_agents(repo, gh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

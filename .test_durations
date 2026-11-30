@@ -2617,7 +2617,7 @@
     "tests/test_required_repo_rules.py::test_1_repo_required_rules_join_unrelated_selection[new---pytest-product]": 0.5993016671855003,
     "tests/test_required_tests_result.py::test_1_init_and_sync_keep_the_required_tests_result[new]": 2.530461583053693,
     "tests/test_required_tests_result.py::test_1_init_and_sync_keep_the_required_tests_result[previous]": 1.4716379158198833,
-    "tests/test_retire_a_replaced_roadmap_item.py::test_1_retiring_a_pending_item_marks_it_superseded_by_the_new_spec": 1.132300000000214,
+    "tests/test_retire_a_replaced_roadmap_item.py::test_1_retiring_a_pending_item_marks_it_superseded_by_the_new_spec[False]": 1.132300000000214,
     "tests/test_retire_a_replaced_roadmap_item.py::test_2_retiring_refuses_an_unknown_key_a_started_or_done_item_and_a_missing_spec": 0.6554487100002007,
     "tests/test_retire_a_replaced_roadmap_item.py::test_3_forge_next_no_longer_offers_a_retired_item": 0.9400487510001767,
     "tests/test_retire_a_replaced_roadmap_item.py::test_4_the_roadmap_merge_rule_conflicts_on_competing_statuses": 3.8515938339996865,

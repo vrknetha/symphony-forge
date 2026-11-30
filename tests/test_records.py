@@ -205,7 +205,7 @@ def test_41_records_ship_through_the_fix_lane(repo, monkeypatch):
     assert json.loads(_text(repo, "plans/roadmap.json")) == {"generated_by": "human", "items": [
         {"key": "OLD-1", "title": "Old", "spec": "docs/specs/other.md", "order": 4},
         {"key": "INV-1", "title": "Invoices go out by email", "spec": "docs/specs/invoices.md",
-         "status": "pending", "order": 5}]}
+         "order": 5}]}
     assert _committed(repo) == ["plans/roadmap.json"]
     assert _ok(repo.forge(*add)) == (
         "plans/roadmap.json already has every item in docs/specs/invoices.md.\n")

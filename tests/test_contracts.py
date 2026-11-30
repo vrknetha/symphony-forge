@@ -362,8 +362,11 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool):
             return repo.forge("hook", name, input=json.dumps({**payload, **EXTRA}))
 
         context = hooked("context", build("SessionStart"))
-        assert context.returncode == 0 and context.stdout.startswith(
-            "Run forge next for the full picture."), context.stdout
+        assert context.returncode == 0, context.stdout + context.stderr
+        assert context.stdout.splitlines() == [
+            "Ideas: 1 open (1 planned); 0 merged and waiting for a release.",
+            "Run forge next for the full picture.",
+        ]
         for command, code in (("rm -rf build", 2), ("ls", 0)):
             denied = hooked("deny", build("PreToolUse", "Bash", {"command": command, **EXTRA}))
             assert denied.returncode == code, (command, denied.stderr)

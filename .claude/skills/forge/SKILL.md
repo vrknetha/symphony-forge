@@ -314,11 +314,15 @@ recommendation first. Save the answer before moving to the next question.
   same change, before close, update each line that no longer fits. On upgrade, the first
   `forge sync` lists the old spec lines that seem to repeat a rule, with a fix to start. Show
   the list to the owner and ask with options: rewrite those specs now in that fix, or later.
-- `forge start` keeps `plans/ideas.md`, a short dated list, when the owner says later, and
-  carries waiting entries into the next fix or story. When you, a planner or a worker think of
-  something useful that nothing needs, add one line `- <YYYY-MM-DD>: <the idea>` to
-  `plans/ideas.md` in the branch in hand and build nothing for it.
-  Remove an entry when the owner says to do it now, as the command table explains.
+- `forge start` keeps `plans/ideas.md`, a short dated list, when the owner says later. It also
+  saves discovery questions and carries these entries into a new fix or story. When the owner
+  answers a question and work starts, Forge adds an `Answered` line. Both lines stay in the file.
+  When you, a planner or a worker think of something useful that nothing needs, add one line
+  `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
+  Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
+- `forge hook context` and `forge next` show the open idea list. A stale item shows a question
+  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
+  notice gives the same choices.
 
 ## Merges and settings
 
@@ -2428,3 +2432,4 @@ Open known issues in this Forge release, from its release notes. When one affect
 - **The half-window line can be missed on older Claude models.** A coordinator on an older Claude model with a 200K window (for example Opus 4.1) is measured against a 1M window, so it gets no line before the chat is shortened automatically. Workaround: use a current Claude model, or hand over by hand when the chat feels long. (Since v1.2.50.)
 - **Sandboxes and AWS runners are off.** This release cannot launch sandbox runs or provision usable AWS Actions runners. The AWS setup command checks prerequisites only. Workaround: keep the existing test runner and leave sandbox and AWS runner settings off. (Since v1.2.51.)
 - **The first upgrade needs a manual drain.** The installed older runner can start new rounds while the upgrade waits. Workaround: set `FORGE_NO_RUNNER=1`, stop the runner, and wait for `forge lanes` to show no active work before upgrading. (Since v1.2.52.)
+- **Codex builds keep Codex as their default reviewer.** Claude has yet to match Codex on the recorded review cases. Workaround: if the owner needs a different tool family for a Codex build, agree on an installed family that did not build the change and set `reviews` in `forge.local.toml`. (Since v1.2.53.)

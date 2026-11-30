@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, machine, migration_warnings,
+from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
@@ -202,9 +202,9 @@ def context_hook(args: Any) -> int:
     if native.coordinator_hook():
         return 0
     top = repo.root()
-    # Short and offline: no GitHub, story history or per-worktree settings. The step line needs
-    # every story's record, so it stays in forge next.
-    print("\n".join(_hotspots(top, {}, 3) + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
+    # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
+    print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
+                     + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
     _, heading, notes = (story.show(top, story.landed_ref(top), "docs/handover.md") or "").partition("## Decisions and lessons\n")
     if heading:
         print(heading + notes.split("\n## ", 1)[0].rstrip())
@@ -389,7 +389,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
                        for state, _ in fixes if state.get("branch"))
     report = (build + _due(top, history) + pinned + [line for alert in alerts.values() for line in alert]
             + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
-            + lines + intake.held_block(top, history))
+            + lines + ideas.next_lines(top, history))
     ready = [(index, report[index - 1].split(" is ready to merge", 1)[0].removeprefix("The fix "), line)
              for index, line in enumerate(report) if line.startswith(("Next: forge merge ", "Next: merge "))
              and index and " is ready to merge" in report[index - 1]]

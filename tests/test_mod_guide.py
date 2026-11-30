@@ -55,7 +55,9 @@ def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide
                      "standing rule or direction", "forge decision new <slug>",
                      "next fix", "one pull request per decision", "plans/ideas.md",
                      "short dated list", "forge start", "owner says later",
-                     "waiting entries", "Remove an entry", "do it now"):
+                     "saves discovery questions", "carries these entries into a new fix or story",
+                     "Answered` line", "Both lines stay in the file",
+                     "Remove a saved-for-later entry", "owner says to do it now"):
         assert contract in decisions, contract
     # Started stories now move through writing, reading and note answers in the
     # background. Keep the owner choices and approval boundary in both guides.
