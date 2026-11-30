@@ -356,15 +356,19 @@ the pull request's own files, on the combined code. It merges only after those t
 and gives `forge work <item>` as the next step. With no
 default-branch move, merge runs no extra tests. New repos get this rule at init; existing repos
 get it on upgrade and sync.
-If the file sets do not overlap, Forge restores the original head and merges without a push or another check wait.
+For laptop tests, if the file sets do not overlap, Forge restores the original head after the local run.
 If the file sets overlap, Forge keeps the local merge, reuses the existing review and commits its coverage of the combined change.
 It pushes that commit, waits for its required checks, then merges.
 In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
 With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests.
 The full suite still follows the repo's `test_place`.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
-It publishes the combined change and waits for that commit's checks, even when the changed
-files do not overlap. This applies to every test runner and custom fast command.
+It uses the already checked head when the changed files do not overlap. It publishes the combined
+change and waits for its checks when files overlap, the merge repairs a generated guide, or GitHub
+requires the pull request to be up to date. If Forge cannot read the rule, it keeps the combined check.
+The item's own guide edits can use the already checked head.
+This applies to every test runner and custom fast command. New repos get this rule at init, and
+existing repos get it on upgrade.
 The wait uses the combined branch's test setting and required check names.
 A retry waits for the same saved head's checks, with those same check names.
 In CI-test repos, `forge test --change` selects the pull request's own source changes
@@ -376,8 +380,7 @@ check reviews the change and runs no app tests, so that check alone does not rep
 The nightly full run on the default branch covers the rest. With no retest, the usual CI wait applies.
 Before the retest, Forge refuses uncommitted changes and names their files. After tests and
 checks, Forge fetches the default branch again. If it moved again, Forge checks the new
-commits against the item's changed files. With no overlap, Forge merges at once. With an
-overlap, Forge repeats the combined tests and required checks. After five further moves,
+commits against the item's changed files and applies the same merge rules. After five further moves,
 Forge stops and gives `forge merge <item>` as the next step.
 
 Forge leaves a pull request that changes its own merge setting to the repo owner. It compares
