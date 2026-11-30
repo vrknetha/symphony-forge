@@ -1,6 +1,13 @@
 {
   "base": "1f3b78898da4f116694b508391385f679b2609bb",
   "branch": "fix/five-cases-block-v1-2-55-because-they-ex",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22ed7-903c-7d92-97be-2bc49fa62adc",
+    "head": null,
+    "start": "df456c8a4e3fa7ae485e4bf371905466d35b214f"
+  },
   "done_when": "All six cases pass locally, with the CI cases exercising overlapping changes and proving that Forge waits for the combined run, blocks on failure, and leaves laptop retesting intact.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
