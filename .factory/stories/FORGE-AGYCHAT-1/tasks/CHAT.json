@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-AGYCHAT-1-CHAT",
+  "chat": {
+    "approval": "b26968500c8a5c5db012f7efa7e14e377e82e6901b2ed180a125bb68a18e8fb9",
+    "claude": null,
+    "conversation": "01a22d20-165c-7992-99c0-76c35a9ed694",
+    "head": null,
+    "start": "06d7e2daced3330fe7239d7b7ac8e622bd82a7c3"
+  },
   "round": 1,
   "status": "working",
   "steps": [
