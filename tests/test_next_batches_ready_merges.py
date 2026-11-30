@@ -63,7 +63,8 @@ def test_1_next_suggests_one_land_command_for_ready_tasks_and_fixes(env, merge, 
     assert batch.returncode == 0, batch.stderr
     lines = batch.stdout.splitlines()
     if pin == "v1.2.42":
-        assert "Next: forge land " not in batch.stdout, batch.stdout
+        assert [line for line in lines if line.startswith("Next: forge land ")] == [
+            "Next: forge land footer"], batch.stdout
         assert merge_step in lines, batch.stdout
         fix_step = (f"Next: forge merge {fix}" if merge == "agent" else
                     f"Next: merge {fix_pr['url']}, then forge next")
@@ -72,7 +73,7 @@ def test_1_next_suggests_one_land_command_for_ready_tasks_and_fixes(env, merge, 
         assert lines.count(f"Next: forge land {item} {fix}") == 1, batch.stdout
         assert not any(line.startswith(("Next: forge merge ", "Next: merge "))
                        for line in lines), batch.stdout
-    assert "Next: forge work footer" in lines, batch.stdout
+    assert "Next: forge land footer" in lines, batch.stdout
     assert "SHOP/T2 is built and waits for SHOP/T1 to merge." in lines, batch.stdout
     assert sum("is ready to merge" in line for line in lines) == 2, batch.stdout
     assert not env.gh_calls("pr", "merge"), "Advice must not merge a pull request"
