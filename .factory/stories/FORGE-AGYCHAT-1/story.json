@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-AGYCHAT-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-11-30T08:54:06.248499+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Use Forge from Antigravity",
+  "touches": 0
+}
