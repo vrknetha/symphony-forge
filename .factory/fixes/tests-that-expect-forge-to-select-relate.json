@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-11-30T08:07:46.753541+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-11-30T08:08:57.205617+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Tests that expect Forge to select related tests fail when their temporary repositories inherit the small test setting."
+  "stuck": {
+    "close": null,
+    "head": "5ef513716b77d7bc9342d754354e7ef3daf0487c",
+    "keys": {},
+    "round": null
+  },
+  "why": "Tests that expect Forge to select related tests fail when their temporary repositories inherit the small test setting.",
+  "worker": "codex"
 }
