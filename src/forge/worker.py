@@ -204,10 +204,8 @@ def _work(args: argparse.Namespace) -> bool:
     on_agy = family == "antigravity"
     # Native Codex children inherit the coordinator's tier, even over role config.
     # The SDK can request normal speed without changing the coordinator.
-    is_native = (not on_agy and repo.route(config, family, command="work", item=item) == "native"
+    is_native = (repo.route(config, family, command="work", item=item) == "native"
                  and (not on_codex or config["codex_fast"] != "off"))
-    if is_native and not on_codex:
-        is_native = bool(claude_sdk.sdk_problem())
     role = ("frontend" if design else "worker" if match["task"] else
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)

@@ -142,6 +142,8 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
         other = "claude"
     if configured or cfg["tools"] != "both":
         return configured or cfg["tools"], gone
+    if here == "antigravity" and not any(installed.values()):
+        return "antigravity", False
     if recorded in installed and not gone:
         return recorded, gone
     if not installed[other]:

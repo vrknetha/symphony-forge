@@ -478,8 +478,12 @@ next, and status, numbers and uncertainty kept exact.
 with its own design model; `workers` is ignored. With both, `workers` keeps its usual meaning.
 Doctor's SDK, project trust and UI skill checks follow the selected tool too.
 
-Claude workers use the Claude Agent SDK kit when installed; otherwise their coordinator uses a background subagent.
-Codex workers use the Codex app server when `codex_fast` is off or absent, or under the other tool; otherwise they stay native.
+In a Claude Code chat, Claude work runs as background helpers. Codex work in a Codex chat
+does the same when `codex_fast` is on. Separate processes use the Claude Agent SDK or Codex
+app server for cross-tool work and background runs. Codex builds also use the app server
+when `codex_fast` is off or absent.
+Antigravity still runs work through `agy acp` because the required live check on 1.5.17
+could not verify that a chat receives a helper's final message.
 Without a coordinating session, a one-tool repo waits for it.
 Autoreview uses Codex for builds by Claude or Antigravity when both tools are set.
 Codex builds keep Codex review until Claude passes the recorded cases.
@@ -490,12 +494,15 @@ Existing repos keep their settings. Unset entries use Autoreview's default model
 as a background subagent of the named role. Keep the item's chat while the session is open;
 continue the named subagent when told to, or start fresh with the whole brief in a new session.
 If that chat is unreachable in the same session, start fresh with the whole brief too.
+Antigravity rounds use a separate process and return their result directly.
 Run `forge handback` with its last message and id and the printed `--round` when it finishes.
 Send the nudge when asked; never edit the brief. Only the coordinator hands back or starts a round.
 
 **Native plan reads.** With both tools and no `reviews` setting, the first read chooses the other
 tool from the session that runs `forge read`. Later rounds keep that reader while it is installed.
 If the other tool is missing, run `forge doctor --fix`.
+In an Antigravity chat with neither other tool installed and no `reviews` setting,
+Forge reads the plan through `agy acp`.
 When that reader is your session's tool, `forge read <target>` prints a JSON instruction for
 the `reader` role in the plan's checkout. Continue its named subagent with `prompt`, or start
 one with `fresh_prompt` when no subagent is named. Run it in the background, read only, then
@@ -508,6 +515,7 @@ Forge checks for changed files, numbers and records findings. Init and upgrade d
 `frontend` for design work), the model (over the role's own), checkout and brief. Use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"` or stdin.
 With no message, repeat handback; the round stays open. Send any printed nudge, then hand back again.
 Hand-back restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
+Antigravity builds return directly from `agy acp`.
 
 **Upgrade first.** Older Forge refuses the `tools` key. Follow Upgrade Forge before adding it.
 Forge syncs this guide on init and upgrade.
@@ -1589,7 +1597,8 @@ xhigh on Claude, keeping a higher configured effort. Optional failed checks and
 owner notes do not raise it. The same worker thread continues with the same model;
 only that turn's effort changes. Design, cold reads, reviews and sign-off keep
 their fixed effort. Forge's defaults and ladder never choose none.
-Claude rounds use the Agent SDK when installed. Native rounds request effort in
+Claude Code chats hand their own work to background helpers. Separate Claude rounds
+use the Agent SDK. Native rounds record no token counts and request effort in
 their instructions, and their records and round lines label it requested because
 Forge cannot check that the host applied it. A continued native Codex helper can
 retain its first effort. Each run records its round number and effort. The board
