@@ -43,10 +43,9 @@ _progress_at: float | None = None
 
 def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
-    from forge import close, review
+    from forge import close, review, story
     # Picking up the item already read this command's worktree snapshot.
-    trees = [dict(line.partition(" ")[::2] for line in block.splitlines())
-             for block in repo.git("worktree", "list", "--porcelain", cwd=top).split("\n\n")]
+    trees = story.worktree_entries(top)
     current = next(tree for tree in trees if Path(tree["worktree"]).resolve() == top.resolve())
     before, branch = current["HEAD"], current["branch"].removeprefix("refs/heads/")
     main = repo.forge_dir(top).parent.parent
