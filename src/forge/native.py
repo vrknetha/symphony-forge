@@ -49,7 +49,7 @@ def session() -> dict[str, Any]:
     """Find the host above shell/uv wrappers; its identity outlives each forge command."""
     tool = repo.coordinator()
     if tool is None:
-        raise repo.Refused("Run this command from the coordinating Claude Code or Codex session.", "")
+        raise repo.Refused("Run this command from the coordinating Claude Code, Codex or Antigravity session.", "")
     parents = parent_ids()
     pid, seen = os.getppid(), set()
     owner = node = None
@@ -58,15 +58,15 @@ def session() -> dict[str, Any]:
         candidate = codex.identity(pid)
         command = (candidate or {}).get("command", "").replace("\\", "/")
         name = Path(command if os.name == "nt" else command.split()[0]).name.lower() if command else ""
-        if name.startswith(tool):
+        if name.startswith("agy" if tool == "antigravity" else tool):
             owner = candidate
             break
-        if node is None and name in ("node", "node.exe"):
+        if tool != "antigravity" and node is None and name in ("node", "node.exe"):
             node = candidate
         pid = parents.get(pid, 0)
     owner = owner or node
     if not owner or "started" not in owner or "command" not in owner:
-        app = "Claude Code" if tool == "claude" else "Codex"
+        app = {"claude": "Claude Code", "antigravity": "Antigravity"}.get(tool, "Codex")
         raise repo.Refused(f"Forge cannot find the coordinating {app} session; nothing ran.", "")
     return {"id": f"{tool}:{owner['pid']}:{owner['started']}", "process": owner}
 

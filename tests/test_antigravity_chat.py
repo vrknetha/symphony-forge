@@ -4,8 +4,11 @@ import subprocess
 
 import pytest
 
+from conftest import ROOT
+from test_antigravity_build import install_agy
 from test_live_adopt import ANSWERS, BRANCH, _live_app
 from test_setup import _fresh_client
+from test_worker import calls, install_claude
 
 STORY = "FORGE-AGYCHAT-1"
 
@@ -58,7 +61,7 @@ def test_1_init_adopt_and_sync_install_antigravity_chat(repo, gh, tmp_path):
 
 
 @pytest.mark.platform
-def test_2_antigravity_workspace_hooks_use_the_shared_launcher(repo, gh, tmp_path, monkeypatch):
+def test_2_start_from_antigravity_hooks_and_merge_enable(repo, gh, tmp_path, monkeypatch):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     group = json.loads((client / ".agents/hooks.json").read_text("utf-8"))["forge-chat"]
@@ -94,3 +97,66 @@ def test_2_antigravity_workspace_hooks_use_the_shared_launcher(repo, gh, tmp_pat
             })) == {"decision": "allow"}
     monkeypatch.setenv("FORGE_WORKER", "1")
     assert run(start, payload) == ""
+
+    # The conversation marker admits the chat even though this command's parent is pytest's
+    # Python process. Forge workers and the background runner must not inherit that admission.
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.delenv("FORGE_WORKER", raising=False)
+    monkeypatch.delenv("FORGE_RUNNER", raising=False)
+    monkeypatch.delenv("FORGE_RUNNER_AS", raising=False)
+    for guard in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as worker:
+            worker.setenv("ANTIGRAVITY_CONVERSATION_ID", "worker-chat")
+            worker.setenv(guard, "1")
+            refused = repo.forge("start", f"Do not start from {guard}", cwd=client)
+            assert refused.returncode == 1
+            assert "coordinating" in refused.stderr
+            assert not repo.git("branch", "--list", "fix/*", "story/*", cwd=client)
+
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "owner-chat")
+    merge = repo.forge("merge", "enable", cwd=client)
+    assert merge.returncode == 1
+    assert "outside Claude Code or Codex" in merge.stderr
+
+    why = "Start AGYCHAT from an Antigravity chat"
+    fix = ("Lane: fix\nReason: This is a small, mechanical fix to start an idea from chat.\n"
+           f"Why: {why}\nDone: Forge starts the requested fix.\nKind: mechanical\n")
+    started_fixes = []
+    for family, key in (("antigravity", "AGYCHAT"), ("claude", "AGYCHAT2")):
+        config = client / "forge.toml"
+        settings = config.read_text(encoding="utf-8").splitlines()
+        settings = [f'workers = "{family}"' if line.startswith("workers = ") else line
+                    for line in settings]
+        config.write_text("\n".join(settings) + "\n", encoding="utf-8")
+        answer = fix.replace("AGYCHAT", key)
+        if family == "antigravity":
+            agy_log = install_agy(repo, monkeypatch)
+            monkeypatch.setenv("AUTOREVIEW", str(
+                ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+            monkeypatch.setenv("STUB_AGY_REVIEW", answer)
+        else:
+            claude_log = install_claude(repo, worker=False)
+            monkeypatch.setenv("STUB_CLAUDE_RESULT", answer)
+        result = repo.forge("start", f"Coordinate idea {key}", cwd=client)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "Forge chose a fix:" in result.stdout
+        assert not result.stdout.lstrip().startswith("{")
+        slug = why.replace("AGYCHAT", key).lower().replace(" ", "-")
+        assert slug in result.stdout
+        if family == "antigravity":
+            assert any(call["argv"][:1] == ["acp"] for call in calls(agy_log) if "argv" in call)
+        else:
+            assert calls(claude_log)
+        started_fixes.append(slug)
+
+    # A restarted Antigravity chat and a Codex chat both see the fixes saved by start.
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "restarted-chat")
+    restarted = repo.forge("next", cwd=client)
+    assert restarted.returncode == 0, restarted.stdout + restarted.stderr
+    assert all(slug in restarted.stdout for slug in started_fixes)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "codex-chat")
+    codex = repo.forge("next", cwd=client)
+    assert codex.returncode == 0, codex.stdout + codex.stderr
+    assert all(slug in codex.stdout for slug in started_fixes)
