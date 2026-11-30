@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-11-30T09:07:17.254772+00:00
-seconds: 35.416
-read_hash: 6ce1b5794bcc3901122e1cc3e8604ff5ce860a50
-round: 1
-passed: no
-doc_seen: 6ce1b5794bcc3901122e1cc3e8604ff5ce860a50
+read_at: 2026-11-30T09:11:31.683095+00:00
+seconds: 64.752
+read_hash: 4ed42142e738da1a3953d7b2613f66c36caf3e0c
+round: 2
+passed: yes
+doc_seen: 4ed42142e738da1a3953d7b2613f66c36caf3e0c
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 65f181b023857d85d3b5765cbb6b78c051a10e9f
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -96,3 +96,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `src/forge/approval.py:148-149` writes `str(refusal).partition("\nNext: ")[0]` to `last_refusal(top)`, dropping the `"approve it in Claude Code or Codex: forge next"` next step of `agy_unproven`. If the proof succeeds and a later payload lacks the proof field (Done-when 6 and Risks), `nextstep._approval` (`src/forge/nextstep.py:799-807`) shows only the problem sentence alongside `antigravity_guidance`'s approval line instead of telling the owner to approve in Claude Code or Codex, leaving `test_6_...` unable to observe the fallback instruction unless `agy_unproven`'s problem sentence or `antigravity_guidance` carries it.
    Gain 3, Work 1, Harm 2
    Disposition: keep - fixed in the plan: the new refusal `agy_unproven` carries the instruction to approve in Claude Code or Codex in its own sentence, since only the text before `Next:` is saved (item 6).
+
+## Round 2
+
+No findings.
