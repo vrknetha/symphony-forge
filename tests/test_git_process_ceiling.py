@@ -4,6 +4,7 @@ Includes the warning work in src/forge/migration_warnings.py for related-test se
 Also covers src/forge/design.py's passive approval checks.
 Includes src/forge/records.py's approved constitution lookup in next.
 Includes src/forge/board.py's worktree reads shared by src/forge/nextstep.py.
+Includes src/forge/autoreview.py and src/forge/review.py's generated-content reads.
 """
 
 import json
@@ -34,6 +35,9 @@ def test_1_commands_start_fewer_git_processes(env, monkeypatch, previous, histor
     if command == "close" and not previous and not history:
         # New clients start as unsigned prototypes; close needs the owner's accepted build request.
         _accept_build_decision(env.repo)
+        # Finish the setup's own cleanup before measuring close on the next fix.
+        swept = env.repo.forge("lanes", "--json")
+        assert swept.returncode == 0, swept.stderr
     # A cold-read plan makes next read both current snapshots and the earlier document
     # from its read record. Those reads must share the same batch process.
     if history:
@@ -98,7 +102,17 @@ sys.exit(subprocess.run([{json.dumps(real_git)}, *sys.argv[1:]]).returncode)
     # The read-history next case has two open branches. Overlap advice adds
     # one ancestry check and one changed-file diff for each: 32 + 2 * 2.
     # Close in a CI repo adds one diff before it pushes its records: 90 + 1.
-    # Other command ceilings stay unchanged.
     ceiling = (91 if command == "close" else 36) if history else (
         100 if command == "close" else 24 if previous else 30)
-    assert len(calls) <= ceiling, calls
+    if command == "next":
+        # Ideas add one ref list, one merge log and one movement lookup per open item
+        # in these fixtures. The ceiling still counts the batch of idea files.
+        idea_reads = [args for args in calls if args[:2] == ["for-each-ref", "--no-merged"]
+                      or "--format=%x00%H %cI%x00" in args
+                      or args[:3] == ["log", "-1", "--no-merges"]]
+        assert len(idea_reads) <= 3 + int(history), idea_reads
+        ceiling += len(idea_reads)
+    # Finished-worktree detection can try every branch in one Git process.
+    trials = sum(args[:1] == ["merge-tree"] for args in calls)
+    assert trials <= 1, calls
+    assert len(calls) - trials <= ceiling, calls

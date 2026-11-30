@@ -101,16 +101,13 @@ def _draft_clash(env, require_current):
     env.commit(env.repo.path, "NEWS.md", "Old news\n")
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix({"app.py": "print('draft greeting')\n"})
-    # A fix's P1 at the bar stops for the owner's repair choice.
-    env.reviews(blocked({**finding("P1", "Greeting breaks the main path"), "body": "Gain 4, Work 1, Harm 2\nThe greeting is incomplete."}), CLEAN)
+    env.reviews(blocked(finding("P0", "Greeting breaks the main path")), CLEAN)
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    assert "reached the round limit with open findings, so Forge stopped." in first.stderr
+    assert "The review left serious findings open" in first.stderr
     created = env.gh_calls("pr", "create")[-1]
     assert "--draft" in created
     _draft_pull_request(env, body(created), require_current)
-    resolved = env.close(item, "--resolve", "more", "--reason", "Repair the greeting before release")
-    assert resolved.returncode == 0, resolved.stdout + resolved.stderr
     env.commit(where, "app.py", "print('hello')\n", "Finish the greeting")
     advanced = env.commit(env.repo.path, "NEWS.md", "New news from another change\n")
     env.repo.git("push", "-q", "origin", "main")
@@ -141,12 +138,17 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     item, where = env.start_fix({"app.py": "print('draft greeting')\n"})
     env.commit(env.repo.path, "NEWS.md", "Another change landed\n")
     env.repo.git("push", "-q", "origin", "main")
-    env.reviews(blocked(finding("P1", "Greeting needs the final text")), CLEAN)
+    repeated = blocked(finding("P0", "Greeting needs the final text"))
+    env.reviews(repeated, repeated, CLEAN)
 
     first = env.close(item)
     # The owner accepts the finding; a later edit still needs review against its own diff.
     assert first.returncode == 1, first.stdout + first.stderr
     env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
+    env.commit(where, "app.py", "print('revised greeting')\n")
+    stopped = env.close(item)
+    assert "reached the round limit" in stopped.stderr, stopped.stdout + stopped.stderr
+    env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep the greeting for this version")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "Ready:" in accepted.stdout
@@ -167,7 +169,7 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
     assert not (where / "NEWS.md").exists()
     calls = env.review_calls()
-    assert len(calls) == 2
+    assert len(calls) == 3
     for call in calls:
         base = call["args"][call["args"].index("--base") + 1]
         reviewed = env.repo.git("diff", "--name-only", f"{base}...{call['head']}", cwd=where)
@@ -297,7 +299,9 @@ def test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it(env, 
         pushed_head = env.repo.git("ls-remote", "origin", "refs/heads/fix/tidy-readme").split()[0]
         assert any(f"/commits/{pushed_head}/check-runs" in call[-1] for call in env.gh_calls("api"))
         published = json.loads(re.search(r"<!-- forge:time-record (\{.*?\}) -->", written[-1], re.S)[1])
-        assert published["ready"] == {"commit": pushed_head, "review": "clean"}
+        # The published ready record now also carries the product size for this head.
+        assert published["ready"] == {"commit": pushed_head, "review": "clean",
+                                      "size": {"lines": 1, "files": 1}}
         assert any(event.get("event") == "CI result" and event.get("commit") == pushed_head
                    and event.get("outcome") == "passed" for event in published["events"])
         for call in env.review_calls():

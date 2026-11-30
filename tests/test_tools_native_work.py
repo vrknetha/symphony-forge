@@ -15,6 +15,39 @@ from test_task import story
 from test_tools_session_hold import Session
 from test_worker import calls, install_claude
 
+
+@pytest.mark.platform
+def test_11_claude_chat_with_the_sdk_installed_still_builds_as_a_helper(
+        repo, gh, tmp_path, monkeypatch, claude_session):
+    # Installed SDKs used to override a Claude Code chat's own worker.
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
+    log = install_claude(repo)
+    repo.write("forge.local.toml", 'workers = "claude"\n')
+    started = repo.forge("fix", "start", "Tidy the words", "--done", "The words read well",
+                         "--kind", "mechanical")
+    assert started.returncode == 0, started.stdout + started.stderr
+    host = Session(repo, tmp_path / "host", "claude-session")
+    try:
+        item = "tidy-the-words"
+        offered = host.forge("work", item)
+        assert offered.returncode == 0, offered.stdout + offered.stderr
+        assert "Run this round as a background fixer subagent" in offered.stdout
+        assert calls(log) == []
+        number = re.search(r"--round (\d+)", offered.stdout)[1]
+        returned = host.forge("handback", item, "--round", number,
+                              "--subagent", "worker", "--text", "Tidied the words.")
+        assert returned.returncode == 0, returned.stdout + returned.stderr
+
+        monkeypatch.setenv("FORGE_RUNNER", "1")
+        monkeypatch.setenv("FORGE_RUNNER_AS", "claude")
+        worked = host.forge("work", item)
+        assert worked.returncode == 0, worked.stdout + worked.stderr
+        assert len(calls(log)) == 1
+    finally:
+        host.close()
+
 STORY = "FORGE-TOOLS-1"
 MODELS = {"claude": ('[models.build]\nmodel = "sonnet"\neffort = "medium"\n'
                      '[models.fix]\nmodel = "haiku"\neffort = "low"\n'
@@ -41,7 +74,6 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
     # Claude's native fallback needs no SDK; Codex keeps Claude's SDK for the design fallback below.
     data = tmp_path / ("without-claude-sdk" if tool == "claude" else "data")
     data.mkdir(exist_ok=True)
-    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     if tool == "claude":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
         monkeypatch.setenv("CLAUDECODE", "1")
@@ -64,6 +96,9 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         "why": "Choose the tools", "done_when": "forge.toml names the tools"}))
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
+    # Sync prepares SDKs; select the missing-SDK machine only afterward so
+    # Claude's worker still uses the native fallback this test owns.
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     repo.git("add", "-A")
     repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("switch", "-q", "main")
@@ -171,7 +206,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         given, _, number = handout("BOARD/HELP", "worker")
         model = {("claude", "new"): "sonnet, medium", ("codex", "new"): "gpt-6-sol, high",
                  ("claude", "adopted"): "claude-sonnet-5-5, low",
-                 ("codex", "adopted"): "gpt-6.1-sol, low"}[tool, history]
+                 ("codex", "adopted"): "gpt-6.2-sol, low"}[tool, history]
         assert f"({model} requested)" in given.stdout
         short = Path(re.search(r"Continue subagent w1 with: Read (.+) and follow it", given.stdout)[1])
         assert "The earlier brief in this conversation still applies." in short.read_text("utf-8")

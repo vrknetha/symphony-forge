@@ -20,6 +20,13 @@ def setup_client(env, adopted):
     env.repo.git("push", "-q", "origin", "main")
 
 
+def set_one_review_round(env):
+    config = (env.repo.path / "forge.toml").read_text("utf-8")
+    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config,
+               "Set one review round for this test")
+    env.repo.git("push", "-q", "origin", "main")
+
+
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_clean_close_explains_why_findings_do_not_block(env, adopted):
     setup_client(env, adopted)
@@ -69,13 +76,12 @@ def required_note():
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_3_required_acceptance_stays_open_in_the_next_review(env, adopted):
     setup_client(env, adopted)
+    set_one_review_round(env)
     item, where = env.start_fix()
     note = required_note()
     env.reviews(blocked(note))
     assert env.close(item).returncode == 1
-    env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
-    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the missing greeting")
-    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+    # The first required finding goes to the builder; only a second open review stops for the owner.
     env.commit(where, "app.py", "print('another repair, still no greeting')\n")
     closed = env.close(item)
     assert len(env.review_calls()) == 2, closed.stdout + closed.stderr
@@ -87,12 +93,12 @@ def test_3_required_acceptance_stays_open_in_the_next_review(env, adopted):
 
 
 def test_4_worker_receives_required_acceptance_below_the_score_bar(env):
+    set_one_review_round(env)
     item, _ = env.start_fix()
     note = required_note()
     env.reviews(blocked(note))
     assert env.close(item).returncode == 1
-    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the missing greeting")
-    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+    # The first required finding is a builder repair, so no owner choice precedes forge work.
     log = install_claude(env.repo)
     worked = env.repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr

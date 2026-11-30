@@ -21,7 +21,7 @@ import pytest
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-WARM-1"
-PIN = "0.159.2"
+PIN = "0.171.0"
 UNTRUSTED = "- Codex doesn't trust this project"
 APPROVE = "- Note: when Codex asks you to approve Forge's hooks, approve them"
 
@@ -93,6 +93,7 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
             (home / "skills" / name / "SKILL.md").write_text(f"{name}\n", encoding="utf-8")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real SDK environment
     env = tmp_path / "data" / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
+    shutil.rmtree(env)
     program = tmp_path / ("bundled-codex.cmd" if os.name == "nt" else "bundled-codex")
     _program(program, f"echo codex-cli {PIN}")
     hooks = _stub_forge(tmp_path, monkeypatch)
@@ -122,10 +123,13 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
                 UNTRUSTED, APPROVE):
         assert row in first.stdout, first.stdout
     assert not env.exists()
-    # Both hosts share four command/payload pairs, including PreCompact; each is probed once.
+    # The shared event/command pairs run once, and the Codex prompt hook adds one pair.
     calls = hooks.read_text(encoding="utf-8")
-    assert calls.count('"hook_event_name"') == 4
+    assert calls.count('"hook_event_name"') == 6
+    assert calls.count('"hook_event_name": "UserPromptSubmit"') == 1
+    assert calls.count('"SessionEnd"') == 1
     assert calls.count("hook handoff\n") == 1
+    assert calls.count("hook approval\n") == 2
     monkeypatch.setenv("PATH", path)
     _install(repo.bin, "uv", UV_STUB.format(python=sys.executable, pin=PIN, program=str(program)))
 

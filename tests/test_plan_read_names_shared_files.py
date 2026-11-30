@@ -159,15 +159,16 @@ def once(done):
 @pytest.mark.parametrize("tool", ["codex", "claude"])
 def test_2_a_session_read_prints_the_note_with_each_result(repo, monkeypatch, tmp_path, tool, native_host):
     shop = native(repo, monkeypatch, tmp_path, tool, rounds=1)
-    # A result at the round limit with an open note stops the read; the note still shows, once.
-    stopped = back(repo, handed(repo), "1. Missing saved basket ownership.")
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-    once(stopped)
-    assert "Shared file" not in stopped.stderr
-    # The owner's choice shows it again before approval.
-    accepted = repo.forge("read", "SHOP", "--resolve", "accept", "--reason", "the owner accepts it")
-    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert once(accepted).index("Shared file:") < accepted.stdout.index("Recorded the human's choice")
+    # A result at the round limit carries the shared-file note and assigns the open note to builders.
+    limited = back(repo, handed(repo), "1. Missing saved basket ownership.")
+    assert limited.returncode == 0, limited.stdout + limited.stderr
+    out = once(limited)
+    assert "reached its round limit" in out
+    assert "Shared file:" in out and "Next: forge next" in out
+    assert "Shared file" not in limited.stderr
+    notes = (shop / "plans/SHOP.read.md").read_text("utf-8")
+    assert "passed: yes" in notes
+    assert "Disposition: keep - must prove all: add a test that proves it" in notes
     # A clean result prints it before the round line.
     doc = shop / "plans/SHOP.md"
     doc.write_text(doc.read_text("utf-8") + "\nSaved baskets belong to their shopper.\n", "utf-8")

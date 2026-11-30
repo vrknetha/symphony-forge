@@ -25,8 +25,15 @@ _WAIT_REASONS = {
 
 COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
     "help": "Show this release's machine-wide runs", "position": 60,
-    "args": [(("--json",), {"action": "store_true"})],
-    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person |"},
+    "args": [(("--json",), {"action": "store_true"}),
+             (("--box",), {"choices": ["setup", "off"], "help": "Set up or turn off your own Linux machine"}),
+             (("--host",), {"metavar": "NAME"}), (("--yes",), {"action": "store_true"}),
+             (("--aws",), {"choices": ["setup", "off", "status"], "help": "Set up, check or turn off AWS Actions runners"}),
+             (("--max-machines",), {"type": int, "metavar": "N"}),
+             (("--budget",), {"type": int, "metavar": "USD"}),
+             (("--email",), {"metavar": "ADDRESS"}),
+             (("--region",), {"metavar": "NAME"})],
+    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--aws setup|off|status` manages private-repo AWS Actions runners |"},
     {"words": "stop", "run": "stop", "changes_state": False,
     "help": "Stop a running or waiting run (only a person)", "position": 61,
     "args": [(("item",), {"nargs": "?"}), (("--repo",), {"metavar": "ROOT"}),
@@ -250,7 +257,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
             round_number = (round_number + 1 if isinstance(round_number, int)
                             else 1 if state.get("status") == "started" else None)
             near_end = bool(state.get("tests") or (round_number and round_number > 1))
-    title = _title(repo, item, state, kind == "read", kind == "read")
+    title = _title(repo, item, state, kind == "read", kind == "read") or ("A question" if kind == "ask" else None)
     entry = {"id": str(uuid.uuid4()), "version": __version__, "kind": kind, "repo_root": root.as_posix(),
              "checkout_root": repo.resolve().as_posix(),
              "repo_name": root.name, "item": item, "title": title, "model": model, "effort": effort,
@@ -451,6 +458,16 @@ def view() -> dict[str, Any]:
             for name, size in (("agents", half_cores(runners)), ("tests", test_slots(runners)))}
 
 
+def capacity_lines() -> list[str]:
+    lanes = view()
+    agents, tests = lanes["agents"], lanes["tests"]
+    occupied = [run for run in agents["entries"] if not run.get("free") and _admitted(run)]
+    running = sum(run.get("version") == __version__ and run["kind"] == "work" for run in occupied)
+    return [f"Free places: {max(0, agents['size'] - len(occupied))} for builders, "
+            f"{max(0, tests['size'] - tests['used'])} for tests.",
+            f"Builds running: {running} of {agents['size']}"]
+
+
 def _step(run: dict[str, Any], live: dict[tuple[str, str], str]) -> str | None:
     """What the run's builder does now, as `editing <file name>`; Forge shows no other step."""
     step = live.get((run["repo_root"], str(run["item"])))
@@ -546,6 +563,21 @@ def _pressed(agents: list[dict[str, Any]]) -> bool:
 
 def lanes(args: Any) -> int:
     """Show every release's runs, while all of them count towards queue admission."""
+    if args.box and args.aws:
+        raise repo.Refused("Use --box or --aws, not both.", "forge lanes --aws setup")
+    if (args.max_machines is not None or args.budget is not None or args.email or args.region) and args.aws != "setup":
+        raise repo.Refused("Use --max-machines, --budget, --email and --region only with --aws setup.",
+                           "forge lanes --aws setup")
+    if args.host and args.box != "setup":
+        raise repo.Refused("Use --host only with --box setup.", "forge lanes --box setup --host <name>")
+    if args.yes and args.box != "off":
+        raise repo.Refused("Use --yes only with --box off.", "forge lanes --box off")
+    if args.box:
+        from forge import box
+        return box.command(repo.root(), args)
+    if args.aws:
+        from forge import aws
+        return aws.main(args)
     result = view()
     now = datetime.fromisoformat(repo.now())
     live = _live_steps([run for lane in result.values() for run in lane["entries"]])
@@ -622,12 +654,19 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import codex, native
+    from forge import board, codex, native, stops
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
         raise repo.Refused("Name an item with optional --repo, or use --id alone.", "")
     root = main_checkout(Path(args.repo).resolve() if args.repo else repo.root()) if args.item else None
+    targets: list[tuple[Path, str]] = []
+    # Pre-validate live check waits outside _queue() because board.active_runs may read _queue().
+    if root and args.item and repo.ITEM.fullmatch(args.item):
+        for entry in board.active_runs(root, args.item):
+            process = entry.get("process")
+            if process and codex._alive(process) is not False and ("started" not in process or codex._alive(process) is None):
+                raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
     with _queue() as runs:
         selected = [run for run in runs if run["id"] == args.entry_id or
                     (root and run["repo_root"] == root.as_posix() and run["item"] == args.item)]
@@ -638,6 +677,24 @@ def stop(args: Any) -> int:
             process = run["process"]
             if (run.get("agent") or run["started_at"]) and ("started" not in process or codex._alive(process) is None):
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
+        if not selected and root and repo.ITEM.fullmatch(args.item):
+            for kind in ("Build", "Grill"):
+                lock = codex._item_file(root, args.item, ".lock", kind)
+                if lock.exists():
+                    owner = codex._json(lock)
+                    if "started" not in owner or codex._alive(owner) is None:
+                        raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
+        for run in selected:
+            if run.get("item"):
+                pair = (Path(run["repo_root"]), run["item"])
+                if pair not in targets:
+                    targets.append(pair)
+        if root and args.item and repo.ITEM.fullmatch(args.item):
+            pair = (root, args.item)
+            if pair not in targets:
+                targets.append(pair)
+        for target_root, target_item in targets:
+            stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
                 continue
@@ -650,12 +707,29 @@ def stop(args: Any) -> int:
     held = [run for run in selected if run.get("native")]
     for run in held:
         native.cancel(run)
+    stopped_wait = False
+    for target_root, target_item in targets:
+        live_waits = []
+        for entry in board.active_runs(target_root, target_item):
+            process = entry.get("process")
+            if not process:
+                continue
+            alive = codex._alive(process)
+            if alive is False:
+                continue
+            if "started" not in process or alive is None:
+                raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
+            live_waits.append(process)
+        for process in live_waits:
+            if not codex._stop(process, False):
+                raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
+            stopped_wait = True
     cleared = False
     if not selected and root and repo.ITEM.fullmatch(args.item):
         for kind in ("Build", "Grill"):
             cleared = _clear_item_lock(root, args.item, kind) or cleared
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
-          "Stopped the run." if selected or cleared else "There is nothing to stop.")
+          "Stopped the run." if selected or stopped_wait or cleared else "There is nothing to stop.")
     return 0
 
 

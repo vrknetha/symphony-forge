@@ -3,6 +3,7 @@ pre-push keeps the default branch pull-request-only and checks release tags."""
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -14,13 +15,18 @@ from forge import __version__, repo, task
 from forge.repo import git, refuse, run
 
 LIMIT = 5  # code files a fix may change before it has to become a story
+ANTIGRAVITY_SKILLS = ".agents/skills.json"
+ANTIGRAVITY_HOOKS = ".agents/hooks.json"
 
 # Each host's hook file: event -> (the tools it matches, or None for all; the forge hook it runs).
 HOSTS = {
     ".claude/settings.json": {"SessionStart": (None, "context"), "PreCompact": (None, "handoff"),
+                              "SessionEnd": (None, "context"),
                               "PreToolUse": ("Bash", "deny"),
                               "PostToolUse": ("ExitPlanMode|AskUserQuestion", "approval")},
     ".codex/hooks.json": {"SessionStart": (None, "context"), "PreCompact": (None, "handoff"),
+                          "SessionEnd": (None, "context"),
+                          "UserPromptSubmit": (None, "approval"),
                           "PreToolUse": ("Bash", "deny"),
                           "PostToolUse": ("request_user_input", "approval")},
 }
@@ -46,6 +52,13 @@ echo "Next: <install>" >&2
 exit 1
 """
 
+# Git shims are shared by worktrees. Earlier launchers have no pin for the shim to enforce.
+PINNED_SHIM = r"""forge_pin=$(sed -n 's/^forge_pin=\([0-9][0-9A-Za-z.-]*\)$/\1/p' .forge/hooks.sh 2>/dev/null)
+<compatible-forge>
+forge_compatible && exec forge hook <hook> "$@"
+[ -n "$forge_pin" ] && command -v uvx >/dev/null 2>&1 && exec <uvx-pin> hook <hook> "$@"
+""".rstrip("\n")
+
 
 def husky_folder(top: Path) -> Path | None:
     folder = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=top))
@@ -61,6 +74,9 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
     if husky_folder(top):
         return {}
     folder = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=top))
+    pinned = (PINNED_SHIM.replace("<compatible-forge>", sync.COMPATIBLE_FORGE)
+              .replace("<uvx-pin>", sync.UVX_PIN))
+    shim = SHIM.replace('command -v forge >/dev/null 2>&1 && exec forge hook <hook> "$@"', pinned)
     wanted = {}
     for hook, what in (("pre-commit", "commit"), ("pre-push", "push")):
         path = folder / hook
@@ -70,16 +86,77 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
                   's=$(dirname "$(dirname "$0")")/$n' in prior))
         run_prior = ('sh -c \'. "$0.pre-forge"\' "$0" "$@"' if husky
                      else '"$0.pre-forge" "$@"')
-        wanted[path] = (SHIM.replace("<version>", cfg["version"]).replace("<hook>", hook)
+        wanted[path] = (shim.replace("<version>", cfg["version"]).replace("<hook>", hook)
                         .replace("<what>", what).replace("<install>", sync.install_line(cfg["version"]))
                         .replace("<run-prior>", run_prior))
+        if cfg.get("repo") == "forge-source":
+            source = ('if [ -f src/forge/cli.py ] && [ -f uv.lock ]; then\n'
+                      f'  exec uv run --frozen --project . forge hook {hook} "$@"\nfi\n')
+            wanted[path] = wanted[path].replace("forge_pin=$(", source + "forge_pin=$(", 1)
     return wanted
+
+
+def _antigravity_skills(path: Path) -> str:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = None
+    except (OSError, UnicodeError):
+        refuse(REFUSALS["skills_json"])
+    try:
+        data = {} if text is None else json.loads(text)
+    except (ValueError, RecursionError):
+        refuse(REFUSALS["skills_json"])
+    if not isinstance(data, dict) or not isinstance(data.get("entries", []), list):
+        refuse(REFUSALS["skills_json"])
+    entries = data.setdefault("entries", [])
+    skill_path = ".codex/skills"
+    if text is not None and any(isinstance(entry, dict) and entry.get("path") == skill_path
+                                for entry in entries):
+        return text
+    entries.append({"path": skill_path})
+    return json.dumps(data, indent=2) + "\n"
+
+
+def _antigravity_hooks(top: Path) -> str:
+    from forge import sync
+
+    path = top / ANTIGRAVITY_HOOKS
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        group = data.setdefault("forge-chat", {})
+
+        def kept(handlers: Any, action: str) -> list[dict]:
+            if not isinstance(handlers, list) or any(not isinstance(h, dict) for h in handlers):
+                raise ValueError("expected a list of hook handlers")
+            return [h for h in handlers if h.get("command") != sync.command(action)]
+
+        def handler(action: str) -> dict[str, str]:
+            return {"type": "command", "command": sync.command(action)}
+
+        group["SessionStart"] = kept(group.get("SessionStart", []), "context") + [handler("context")]
+        tools = group.get("PreToolUse", [])
+        if not isinstance(tools, list):
+            raise ValueError("expected a list of tool matchers")
+        preserved = []
+        for entry in tools:
+            match = entry.get("matcher")
+            handlers = kept(entry["hooks"], "deny") if match in ("run_command", "manage_task") else entry["hooks"]
+            if handlers or set(entry) != {"matcher", "hooks"} or match not in ("run_command", "manage_task"):
+                preserved.append({**entry, "hooks": handlers})
+        group["PreToolUse"] = preserved + [
+            {"matcher": tool, "hooks": [handler("deny")]} for tool in ("run_command", "manage_task")
+        ]
+    except (OSError, ValueError, AttributeError, TypeError, KeyError, RecursionError) as exc:
+        refuse(sync.REFUSALS["cant_merge"], path=ANTIGRAVITY_HOOKS, problem=exc)
+    return json.dumps(data, indent=2) + "\n"
 
 
 def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[str, str]:
     from forge import sync
 
-    hooks = {}
+    hooks = {ANTIGRAVITY_SKILLS: _antigravity_skills(top / ANTIGRAVITY_SKILLS),
+             ANTIGRAVITY_HOOKS: _antigravity_hooks(top)}
     # None discovers the folder; an empty string means the caller already found none.
     folder = husky_folder(top) if husky is None else top / husky if husky else None
     if folder:
@@ -105,6 +182,8 @@ def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[s
     }
 
 REFUSALS = {
+    "skills_json": (".agents/skills.json is not valid JSON, so Forge can't add its entry safely.",
+                    "fix the file, then forge sync"),
     "not_forge": ("{branch} was not started by Forge, so it has no story, task or fix.",
                   'forge fix start "<why>" --done "<done when>"'),
     "promote": ("Fix {fix} {problem}, so it has to become a story, unless the human allows it "
@@ -113,6 +192,7 @@ REFUSALS = {
                      "forge close <item>"),
     "release_tag": ("Release tag {tag} must point to the latest commit on {default}.",
                     "create {tag} on the latest commit of {default}, then push it"),
+    "release_notes": ("{reason}", "fix the notes in a fix, merge it, then tag its merge commit"),
     "worker_settings": ("Workers leave forge.toml to the coordinator; settings change in their own "
                         "fix whose Done-when names forge.toml.",
                         "report the needed settings change in your last message."),
@@ -149,14 +229,27 @@ def pre_commit(args: argparse.Namespace) -> None:
 def pre_push(args: argparse.Namespace) -> None:
     top = repo.root()
     default = repo.default_branch(top)
+    updates = {ref: (sha, old) for _, sha, ref, old in
+               (line.split() for line in sys.stdin.read().splitlines() if line.strip())}
+    if f"refs/heads/{default}" in updates:
+        refuse(REFUSALS["push_default"], branch=default)
+
+    pinned = "FORGE_RELEASE_REFS" in os.environ
+    work_refs = (*repo.WORK_BRANCH_REFS, "refs/tags/forge-")
+    if pinned or any(not ref.startswith(work_refs) for ref in updates):
+        from forge import release
+
+        if (production := release.setting(top)) is not None:
+            release.check_push(top, production, updates, args.args)
+            return
+        if pinned:
+            raise repo.Refused("The release branch setting changed before the push.", release.TRY_AGAIN)
     release_main: str | None = None
-    for line in sys.stdin.read().splitlines():
-        _, sha, remote_ref = (line.split() + ["", "", ""])[:3]
-        if remote_ref == f"refs/heads/{default}":
-            refuse(REFUSALS["push_default"], branch=default)
+    shown_ideas = False
+    for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
-            from forge import fullrun, releases
+            from forge import fullrun, ideas, releases
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:
@@ -168,6 +261,18 @@ def pre_push(args: argparse.Namespace) -> None:
                 tagged = git("rev-parse", "--verify", f"{sha}^{{commit}}", cwd=top)
                 if tagged != release_main:
                     refuse(REFUSALS["release_tag"], tag=tag, default=default)
+                if repo.config(top)["repo"] == "forge-source":  # never a client's files
+                    from forge import release_notes
+
+                    if reason := release_notes.check(top, tag, tagged):
+                        refuse(REFUSALS["release_notes"], reason=reason)
+                if not shown_ideas:
+                    shown_ideas = True
+                    try:
+                        print("\n".join(ideas.release_lines(top, tag, tagged)), file=sys.stderr)
+                    except Exception as exc:
+                        print(f"Warning: the open idea list could not be read ({exc}). "
+                              "The release goes ahead.", file=sys.stderr)
                 continue
 
 

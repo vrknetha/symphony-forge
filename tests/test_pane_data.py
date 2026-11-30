@@ -28,7 +28,9 @@ pytestmark = pytest.mark.platform
 STORY = "FORGE-PANE-1"
 QUESTION = "\n\nQuestion: May I reuse the basket parser?"
 FIX = {"kind": "fix", "done_when": "It works"}
-STOPPED_READ = "---\nround: 2\npassed: no\n---\n\n## Round 2\n\n1. Blocking: The basket has no size limit.\n"
+STOPPED_READ = ("---\nround: 2\npassed: no\n---\n\n## Round 1\n\n"
+                "1. Blocking: Baskets disappear.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n"
+                "## Round 2\n\n2. Blocking: Saving empties the basket.\n   Gain 4, Work 1, Harm 4\n")
 
 
 def client(env, previous):
@@ -112,7 +114,7 @@ def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monke
     # A review-loop stop waits for the owner, even while a test run of the item goes on.
     seed(env, "src/a.py")
     _, loop = env.start("loop", "fix/loop", ".factory/fixes/loop.json", {**FIX, "why": "Loop"}, {"loop.py": "x\n"})
-    rounds(env, "loop", loop, ["src/a.py"])
+    rounds(env, "loop", loop, ["src/a.py", "src/b.py"])
     mine = {"repo_name": repo.path.name, "repo_root": repo.path.resolve().as_posix()}
     loops = [{"title": "Loop", **mine}]
     assert lanes(env)["needs_you"] == loops

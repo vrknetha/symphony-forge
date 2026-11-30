@@ -65,7 +65,8 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
     with tempfile.TemporaryDirectory(prefix="forge-merge-review-") as folder:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
         repo.run("git", "read-tree", merged.stdout.splitlines()[0], cwd=top, env=env).check_returncode()
-        repo.run("git", "reset", "-q", "HEAD", "--", ".factory", "plans",
+        named = [f":(exclude,literal){path}" for path in sorted(review.owner_records(state))]
+        repo.run("git", "reset", "-q", "HEAD", "--", ".factory", "plans", *named,
                  cwd=top, env=env).check_returncode()
         tree = repo.run("git", "write-tree", cwd=top, env=env)
         tree.check_returncode()
@@ -81,4 +82,5 @@ def covers(top: Path, item: str, state: dict[str, Any], target: str,
     if not merged:
         return False
     files = repo.git("diff", "--name-only", "-z", merged, "HEAD", cwd=top).split("\0")
-    return not any(path and not path.startswith(review.BOOKKEEPING) for path in files)
+    named = review.owner_records(state)
+    return not any(path and (not path.startswith(review.BOOKKEEPING) or path in named) for path in files)

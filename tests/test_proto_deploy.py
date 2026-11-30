@@ -59,6 +59,8 @@ LINUX_CONTAINERS = pytest.mark.skipif(
 
 
 @LINUX_CONTAINERS
+@pytest.mark.skipif(os.environ.get("GITHUB_ACTIONS") == "true",
+                    reason="Runs on the laptop and in local full runs")
 # ponytail: builds and starts containers; under a full parallel run it needs more than the 150 s default.
 @pytest.mark.timeout(600)
 def test_10_new_client_deploys_only_after_migration(repo, gh, tmp_path, monkeypatch):

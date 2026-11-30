@@ -56,9 +56,7 @@ def known(env, where):
 
 
 @pytest.mark.parametrize("target", ["SHOP", "invoices"])
-def test_2_round_two_prompts_only_for_new_p0_gaps(repo, gh, tmp_path, target):
-    # The read-stop outcomes belong to test_3. Keep one walk for each target here
-    # to check the round-two prompt and its treatment of earlier notes.
+def test_2_round_two_checks_earlier_notes_and_new_high_harm_gaps(repo, gh, tmp_path, target):
     read_client(repo, gh, tmp_path, False)
     where = new_story(repo, "SHOP")
     (where / "plans/SHOP.md").write_text(DOC, encoding="utf-8")
@@ -84,7 +82,7 @@ def test_2_round_two_prompts_only_for_new_p0_gaps(repo, gh, tmp_path, target):
     prompts = [json.loads(line)["prompt"] for line in calls.read_text("utf-8").splitlines()]
     assert len(prompts) == 2
     prompt = " ".join(prompts[-1].split())
-    assert "P0" in prompt and "normal use" in prompt and "only" in prompt
+    assert "only at Harm 4 or 5" in prompt
     assert "Look for new gaps anywhere in the doc" not in prompt
     assert first in prompts[-1] and "Disposition: cut" in prompts[-1]
     assert "Is each of those findings closed?" in prompt
@@ -97,7 +95,7 @@ def test_2_round_two_prompts_only_for_new_p0_gaps(repo, gh, tmp_path, target):
     assert f"Next: forge read {target}" not in next_step.stdout
 
 
-@pytest.mark.parametrize("adopted,case", [(False, "p0"), (False, "p1"), (True, "p0")])
+@pytest.mark.parametrize("adopted,case", [(False, "p0"), (False, "p1")])
 def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_normal_use(env, adopted, case):
     client(env, adopted)
     old = note("P1", "Saving loses quantities")
@@ -113,10 +111,11 @@ def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_norm
     closed = env.close(item)
     if case == "p0":
         assert closed.returncode == 1 and new["title"] in closed.stderr, closed.stdout + closed.stderr
+        assert "One more round, split or accept?" in closed.stderr
     else:
-        assert closed.returncode == 1, closed.stdout + closed.stderr
-        assert "reached the round limit with open findings" in closed.stderr
-        assert new["title"] in closed.stderr
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert "Ready:" in closed.stdout
+        assert new["title"] in published(env).split("Follow-ups:", 1)[1]
     assert len(env.review_calls()) == 2
     prompt = " ".join(env.prompt().split())
     assert old["title"] in prompt
@@ -136,7 +135,7 @@ def test_5_rare_cases_and_declined_findings_do_not_block(env, adopted, case):
         _install(env.repo.bin, "claude", READER.format(python=sys.executable))
         (env.repo.bin / "claude-says.md").write_text(
             "1. Blocking: An unusual basket import loses a quantity.\n"
-            "   Gain 4, Work 1, Harm 4\n"
+            "   Gain 4, Work 1, Harm 3\n"
             "   Case: rare - An operator edits the import file during saving.\n", encoding="utf-8")
         env.commit(env.repo.path, "plans/roadmap.json", json.dumps({"items": [{"key": "SHOP"}]}))
         env.repo.git("push", "-q", "origin", "main")

@@ -28,6 +28,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_sample_setup import ADOPTED, _prepared_client, _settings
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-RENDER-1"
 TEMPLATES = ROOT / "src/forge/templates"
@@ -65,10 +66,6 @@ APPS = {
     "libs/core/keep.ts": "export const keep = 1;\n",
     "scripts/keep.mjs": "console.log('keep');\n",
 }
-
-
-def _text(path: Path) -> str:
-    return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def _warnings(done) -> set[str]:
@@ -113,12 +110,14 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     for name in ("render-check.mjs", "render-check.d.mts"):
         assert (client / ".forge/design" / name).read_bytes() == (TEMPLATES / "design" / name).read_bytes()
     for host in (".claude", ".codex"):
-        skill = _text(client / host / "skills/forge/SKILL.md")
+        skill = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "| Phone view | Which screen sizes must the app work on? |" in skill, host
         assert "Record a yes to a phone view as `Phone view: desktop and phone`" in skill, host
         assert "A missing `Phone view` answer means desktop width only and refuses nothing" in skill, host
         assert "list the prototype's screens in the app's browser tests" in skill, host
-        assert "(`fast_test`, else `test`) should run them" in skill, host
+        assert ("Keep browser tests and each screen's rendered check in the full test command and nightly "
+                "full run, outside `fast_test`, including shared-settings changes." in skill), host
+        assert "Pull request CI runs the desktop Playwright project. Nightly runs all projects." in skill, host
     if adopted:
         # Sync changes no app file, adds no doctor warning, and a missing answer lists no new topic.
         assert {rel: (client / rel).read_text("utf-8") for rel in APPS} == APPS
@@ -140,7 +139,9 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     assert "add it to the render list beside the app's browser tests" in brief
     # A recorded yes counts as the phone answer, and any other answer leaves phone width out.
     assert "Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone` (or `yes`)" in brief
-    assert "(`fast_test`, else `test`) includes them. If it does not, say so in your last message" in brief
+    assert "The rendered check runs with browser tests in the full test command and nightly full run." in brief
+    assert "Keep all browser projects in the nightly full command and outside `fast_test`." in brief
+    assert "Pull request CI runs the desktop Playwright project. Nightly runs all projects." in brief
     assert "When you add a sample-data prototype's first tests, list every screen" in brief
     env.reviews(CLEAN)
     env.open_pr("")
@@ -187,6 +188,9 @@ def test_5_a_sample_data_prototype_runs_no_rendered_check_before_signoff(env, tm
             _settings(where / "forge.toml", **settings)
         for rel, text in files.items():
             env.commit(where, rel, text, "Add a screen")
+        if name == "First tests":
+            repo.git("commit", "--allow-empty", "-q", "-m", "Record the browser test proof", "-m",
+                     f"Proof list:\n- Done when: check: {done}", cwd=where)
         env.reviews(CLEAN)
         env.open_pr("")
         env.checks(GREEN)

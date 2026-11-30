@@ -43,6 +43,14 @@ $rulings
 ## Known and accepted
 $accepted
 
+## Checks the plan owes
+$owed
+
+For each plan check listed here, judge whether the named test or real-flow result in the
+Proof list exercises the promised behaviour. If the plan names a later part, judge the
+worker's reason for leaving the check to that part. Report an unmet check as
+`Not done: Plan check <n>: <title>`.
+
 Settled findings stay settled. Do not repeat a fixed or dismissed title and file. A new finding
 needs distinct evidence of harm. The repository's reference material applies only within the
 three checks and the screen icon rule above.

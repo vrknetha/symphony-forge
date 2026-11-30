@@ -115,6 +115,10 @@ def test_2_only_notes_at_the_bar_hold_work_and_the_rest_are_listed(env, tmp_path
     closed = env.close(item)
     assert closed.returncode == 1, closed.stdout + closed.stderr
     assert "The review left serious findings open" in closed.stderr
+    first_review = body(env.gh_calls("pr", "edit")[-1])
+    lived_text = first_review.split("Lived with:", 1)[1].split("</details>", 1)[0]
+    assert "The button label is long" in lived_text
+    assert "Gain 2, Work 1, Harm 1" in lived_text
     assert repo.forge("work", item).returncode == 0
     brief = _findings_in(calls(log)[-1]["brief"])
     assert all(title in brief for title, *_ in held)
@@ -138,13 +142,9 @@ def test_2_only_notes_at_the_bar_hold_work_and_the_rest_are_listed(env, tmp_path
     assert ready.returncode == 0, ready.stdout + ready.stderr
     assert "Ready:" in ready.stdout
     text = body(env.gh_calls("pr", "edit")[-1])
-    follow_text, live_text = text.split("Follow-ups:", 1)[1].split("</details>", 1)[0].split("Lived with:", 1)
-    for title, gain, work, harm in followed:
+    follow_text = text.split("Follow-ups:", 1)[1].split("</details>", 1)[0].split("Lived with:", 1)[0]
+    for title, gain, work, harm in [*followed, *lived]:
         assert title in follow_text and f"Gain {gain}, Work {work}, Harm {harm}" in follow_text
-        assert title not in live_text
-    for title, gain, work, harm in lived:
-        assert title in live_text and f"Gain {gain}, Work {work}, Harm {harm}" in live_text
-        assert title not in follow_text
 
 
 def _approve(env, doc: str, no_hooks: str) -> Path:
@@ -182,15 +182,13 @@ def test_3_settled_notes_reach_later_reads_and_reviews_as_known(env, tmp_path, c
     assert "passed: no\n" in text
     notes.write_text(text.replace("Harm 1\n2.", "Harm 1\n   Disposition: keep - sign-in is out of scope\n2.", 1),
                      encoding="utf-8")
-    # Round two stops for the owner's answer; later reads retain that answer too.
+    # A non-blocking round-two note is also retained in the next reader's context.
     (repo.bin / "claude-says.md").write_text(
         "3. Blocking: Saving needs a button.\n   Raise: Plan gap\n   Gain 4, Work 1, Harm 1\n", encoding="utf-8")
-    stopped = repo.forge("read", "SHOP")
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-    accepted = repo.forge("read", "SHOP", "--resolve", "accept", "--reason",
-                          "the owner accepts the missing save button")
-    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert "Disposition: keep - the owner accepts the missing save button" in notes.read_text("utf-8")
+    read = repo.forge("read", "SHOP")
+    assert read.returncode == 0 and "Next: forge next" in read.stdout
+    notes.write_text(notes.read_text("utf-8").rstrip() +
+                     "\n   Disposition: keep - saving already has a button\n", encoding="utf-8")
     (repo.bin / "claude-says.md").write_text("No findings.\n", encoding="utf-8")
     assert repo.forge("read", "SHOP").returncode == 0
     settled = _read_prompt(repo).split("each with its scores and its disposition:", 1)[1].split("For a story,", 1)[0]
@@ -207,11 +205,11 @@ def test_3_settled_notes_reach_later_reads_and_reviews_as_known(env, tmp_path, c
     known = env.prompt().split("## Known and accepted", 1)[1].split("##", 1)[0]
     assert "Sign-in is out of scope" in known and "The title could be shorter" in known
 
-    # The part's second review has P1s at the bar; the owner accepts them as follow-ups.
+    # The part's second review stops for a P0 and records ordinary findings as follow-ups.
     env.commit(where, "app.py", "print('saved twice')\n")
-    env.reviews(blocked(*[_scored("P1", title, "Gain 4, Work 1, Harm 2\nRaise: Functional")
-                          for title in ("Saving drops the basket", "Saving skips the coupon",
-                                        "Saving forgets the address")],
+    env.reviews(blocked(_scored("P0", "Saving drops the basket", "Gain 5, Work 1, Harm 5\nRaise: Functional\n"
+                        "Case: normal use - Saving deletes the basket."),
+                        _scored("P1", "Saving skips the coupon", "Gain 4, Work 1, Harm 2\nRaise: Functional"),
                         _scored("P2", "Label spacing", "Gain 2, Work 1, Harm 1\nRaise: Functional")))
     stopped = env.close("SHOP/T1")
     assert stopped.returncode == 1 and "Ask the human" in stopped.stderr

@@ -4,8 +4,9 @@ import subprocess
 
 STORY = "FIX-PEOPLE-USING-FORGE-THROUGH-THE-AGENT-DON"
 
-MOMENTS = ("A story plan shown for approval", "A cold read finding", "A part starting",
-           "A pull request ready", "A merge", "A prototype demo", "Sign-off")
+# The runner handles story findings. Specs and decisions still need coaching.
+MOMENTS = ("A story plan shown for approval", "A spec or decision cold-read finding",
+           "A part starting", "A pull request ready", "A merge", "A prototype demo", "Sign-off")
 RULES = ("first time each of these happens for a person",
          "one plain sentence saying what just happened and what they can do next",
          "never repeat it", "never name commands unless they ask")
