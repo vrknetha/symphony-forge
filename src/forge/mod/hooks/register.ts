@@ -7,6 +7,7 @@ import type { CoreEngineInterface, Register, RenderNode, Timer } from 'claude-co
 const PANE = 'forge'
 const OUTPUT = 'forge-output'
 const READ_EVERY_MS = 3000
+const FORGE_TIMEOUT_MS = 20000
 // $.fs.read rejects a file over 4 MiB (the API has no range read): such a log is named by its path instead of read.
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 const TAIL_CHARS = 64 * 1024
@@ -103,8 +104,18 @@ const meter = ({ used, size }: Places) => (size > 8
   ? fill(used, size)
   : svg(Array.from({ length: size }, (_, i) => bar((100 / size) * i + 0.5, 100 / size - 1, i < used ? BLUE : TRACK)).join('')))
 
+const NO_ANSWER = 'Forge did not answer.'
+const MISSING = 'Forge executable was not found.'
+const TIMEOUT = 'Forge took too long to answer.'
+const COMMAND_FAILED = 'Forge command failed.'
+
+function failureMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : ''
+  return [MISSING, TIMEOUT, COMMAND_FAILED].includes(message) ? message : NO_ANSWER
+}
+
 type Ctx = {
-  answer: Answer | undefined; failed: boolean; reading: boolean; lastRead: number
+  answer: Answer | undefined; failure: string | null; reading: boolean; lastRead: number
   selected: string; outputPath: string | null; note: string | null; ticker: Timer | undefined
   home: { root: string; main: string } | undefined; rich: boolean | undefined
   peak: Map<string, { state: string; seconds: number }>; latest: Map<string, string[]>
@@ -141,12 +152,54 @@ async function isDesktop(c: Ctx, $: CoreEngineInterface) {
   return c.rich
 }
 
-async function read(c: Ctx, $: CoreEngineInterface): Promise<Lanes> {
+async function runForge($: CoreEngineInterface, args: string[]) {
   let cwd: string | undefined
   try { cwd = await $.session.root() } catch { /* any folder will do: the answer is for the whole laptop */ }
-  const windows = (await $.env.get('OS')) === 'Windows_NT'
-  const done = await $.process.run(['forge', 'lanes', '--json'], { cwd, timeoutMs: windows ? 600 : 300 })
-  if (done.exitCode !== 0) throw new Error('Forge did not answer')
+  try {
+    const windows = (await $.env.get('OS')) === 'Windows_NT'
+    const options: { cwd?: string; timeoutMs: number; env?: Record<string, string> } = { cwd, timeoutMs: FORGE_TIMEOUT_MS }
+    if (windows) {
+      // Forge calls Git even when the pane opens outside a repository.
+      const bash = await $.env.get('CLAUDE_CODE_GIT_BASH_PATH')
+      const programFiles = await $.env.get('ProgramFiles')
+      const localAppData = await $.env.get('LOCALAPPDATA')
+      const folders = [bash && `${up(up(norm(bash)))}/cmd`, programFiles && `${programFiles}/Git/cmd`,
+        localAppData && `${localAppData}/Programs/Git/cmd`]
+      for (const folder of folders) {
+        const path = folder && norm(folder)
+        if (!path || !/^(?:[a-z]:\/|\/\/)/i.test(path) || !await $.fs.exists(`${path}/git.exe`)) continue
+        const inherited = await $.env.get('PATH') ?? await $.env.get('Path')
+        const searchPath = inherited ? `${inherited};${path}` : path
+        // The host merges variables by spelling. Windows can supply either name.
+        options.env = { PATH: searchPath, Path: searchPath }
+        break
+      }
+    }
+    try {
+      return await $.process.run(['forge', ...args], options)
+    } catch (error) {
+      if (!String(error).includes('failed to start: ENOENT')) throw error
+    }
+    const home = windows ? await $.env.get('USERPROFILE') : await $.env.get('HOME')
+    const data = await $.env.get('XDG_DATA_HOME')
+    const folders = [await $.env.get('UV_TOOL_BIN_DIR'), await $.env.get('XDG_BIN_HOME'),
+      data && `${data}/../bin`, home && `${home}/.local/bin`]
+    for (const folder of folders) {
+      const path = folder && norm(folder)
+      if (!path || !(windows ? /^(?:[a-z]:\/|\/\/)/i : /^\//).test(path)) continue
+      const executable = `${path}/forge${windows ? '.exe' : ''}`
+      if (await $.fs.exists(executable)) return await $.process.run([executable, ...args], options)
+    }
+    throw new Error(MISSING)
+  } catch (error) {
+    if (String(error).includes('aborted: still running after')) throw new Error(TIMEOUT)
+    throw error
+  }
+}
+
+async function read($: CoreEngineInterface): Promise<Lanes> {
+  const done = await runForge($, ['lanes', '--json'])
+  if (done.exitCode !== 0) throw new Error(COMMAND_FAILED)
   return parse(done.stdout)
 }
 
@@ -167,7 +220,7 @@ async function lastLines(c: Ctx, $: CoreEngineInterface, path: string | null) {
 // The answer lives for this session only: a new session shows no row from an earlier one until Forge answers.
 function take(c: Ctx, lanes: Lanes, at: number) {
   c.answer = { at, lanes }
-  c.failed = false
+  c.failure = null
   for (const map of [c.peak, c.latest]) for (const id of [...map.keys()]) if (!lanes.runs.some(run => run.id === id)) map.delete(id)
 }
 
@@ -177,13 +230,13 @@ async function refresh(c: Ctx, $: CoreEngineInterface) {
   try {
     c.lastRead = await $.clock.now()
     // A note follows a person's action: it stays through refreshes until the person acts again.
-    take(c, await read(c, $), await $.clock.now())
+    take(c, await read($), await $.clock.now())
     if ((await $.session.surfaces()).includes('desktop') && await isDesktop(c, $)) {
       const rows = rowsOf(c, c.answer!, c.answer!.at, await mainRoot(c, $))
       const row = rows.find(r => r.id === c.selected) ?? rows[0]
       if (row) c.latest.set(row.id, (await lastLines(c, $, row.outputPath)).slice(-3))
     }
-  } catch { c.failed = true } finally {
+  } catch (error) { c.failure = failureMessage(error) } finally {
     c.reading = false
     $.ui.invalidate('ui.render')
   }
@@ -215,9 +268,9 @@ function view(c: Ctx, now: number, main: string) {
   const rows = c.answer ? rowsOf(c, c.answer, now, main) : []
   const groups = ['Building', 'Tests', 'Review', 'Questions'].map(name => ({ name, rows: rows.filter(row => row.group === name) })).filter(group => group.rows.length)
   return {
-    rows, groups, busy: c.answer?.lanes.busy === true, loading: !c.answer && !c.failed, attention: needs.length > 0 && !c.answer?.lanes.older,
+    rows, groups, busy: c.answer?.lanes.busy === true, loading: !c.answer && !c.failure, attention: needs.length > 0 && !c.answer?.lanes.older,
     needs: !c.answer ? [] : c.answer.lanes.older ? [OLDER] : !needs.length ? ['Nothing needs you.'] : needs.length === 1 ? [`${needs[0]} needs you.`] : [`${needs.length} items need you.`, `First: ${needs[0]}.`],
-    failure: !c.failed ? null : c.answer ? `Last update ${span((now - c.answer.at) / 1000)} ago. Forge did not answer.` : 'Forge did not answer.',
+    failure: c.failure && (c.answer ? `Last update ${span((now - c.answer.at) / 1000)} ago. ${c.failure}` : c.failure),
   }
 }
 type View = ReturnType<typeof view>
@@ -250,7 +303,7 @@ async function inForgeRepo(c: Ctx, $: CoreEngineInterface) {
 
 
 export const register: Register = (on, options) => {
-  const c: Ctx = { answer: undefined, failed: false, reading: false, lastRead: -Infinity, selected: '', outputPath: null, note: null, ticker: undefined, home: undefined, rich: undefined, peak: new Map(), latest: new Map() }
+  const c: Ctx = { answer: undefined, failure: null, reading: false, lastRead: -Infinity, selected: '', outputPath: null, note: null, ticker: undefined, home: undefined, rich: undefined, peak: new Map(), latest: new Map() }
   on('session.start', async ($, e, next) => {
     // The guide skill may already own the name /forge: Claude Code then refuses it. The
     // command.run hook below answers the typed command either way.
@@ -264,9 +317,9 @@ export const register: Register = (on, options) => {
   })
 
   // /clear starts a new session in the same process and runs no session.start: forget the earlier session's answer,
-  // so its first read, if it fails, shows only that Forge did not answer.
+  // so its first read, if it fails, shows only the current error.
   on('session.end', ($, e, next) => {
-    Object.assign(c, { answer: undefined, failed: false, note: null, selected: '', outputPath: null, lastRead: -Infinity })
+    Object.assign(c, { answer: undefined, failure: null, note: null, selected: '', outputPath: null, lastRead: -Infinity })
     c.peak.clear()
     c.latest.clear()
     return next(e)
@@ -310,7 +363,7 @@ export const register: Register = (on, options) => {
         if ((await $.ui.ask(`Stop the run "${target.title}"?`, ['Keep running', 'Stop'])) !== 'Stop') return
       } catch { return }
       try {
-        const fresh = await read(c, $)
+        const fresh = await read($)
         const now = fresh.runs.find(r => r.id === target.id)
         // A run that joined a Claude session while the question was open: forge stop would clear Forge's record but not the subagent.
         if (!now || now.native) {
@@ -318,15 +371,14 @@ export const register: Register = (on, options) => {
           take(c, fresh, await $.clock.now())
           return
         }
-        const cwd = await $.session.root().catch(() => undefined)
-        const done = await $.process.run(['forge', 'stop', '--id', target.id], { cwd, timeoutMs: 20000 })
+        const done = await runForge($, ['stop', '--id', target.id])
         if (done.exitCode !== 0) c.note = 'Forge could not stop the run.'
         // Forge's own words stay visible: the first line of the stop result, else of stderr. The plain result needs no note.
         else {
           const said = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
           c.note = (said(done.stdout).length ? said(done.stdout).find(line => line !== 'Stopped the run.') : said(done.stderr)[0]) ?? null
         }
-      } catch { c.note = 'Forge did not answer.' } finally { $.ui.invalidate('ui.render') }
+      } catch (error) { c.note = failureMessage(error) } finally { $.ui.invalidate('ui.render') }
     }
     const buttons = (): RenderNode[] => (row ? [
       t.Button({ key: 'open-output', label: 'Open output', variant: 'primary', onPress: open }),
