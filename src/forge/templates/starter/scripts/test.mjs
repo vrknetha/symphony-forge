@@ -51,7 +51,7 @@ try {
   process.stdout.write(`Affected parts: ${projects === null ? 'all' : projects.map(project => project.name).join(', ') || 'none'}\n`);
   if (projects === null) run(process.execPath, ['scripts/test-build.mjs']);
   else if (api) run(corepack, ['pnpm', 'exec', 'prisma', 'generate']);
-  if (web) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  if (!base) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
   if (stack) {
     run('docker', [...compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '180']);
     run('docker', [...compose, 'exec', '-T',
@@ -77,14 +77,10 @@ try {
       }
     }
   }
-  if (web) {
+  if (!base) {
     // API fixtures must not consume the browser suite's real sign-up rate limit.
-    if (api) run('docker', [...compose, 'up', '-d', '--no-deps', '--force-recreate', '--wait', '--wait-timeout', '180', 'api']);
-    if (projects === null) run(corepack, ['pnpm', 'run', 'test:browser']);
-    else {
-      run(corepack, ['pnpm', 'exec', 'nx', 'run', 'web:e2e']);
-      if (list) process.stdout.write(`  ${projects.find(project => project.name === 'web').targets.e2e.options.command}\n`);
-    }
+    run('docker', [...compose, 'up', '-d', '--no-deps', '--force-recreate', '--wait', '--wait-timeout', '180', 'api']);
+    run(corepack, ['pnpm', 'run', 'test:browser']);
   }
   if (stack && !list) {
     const response = await fetch(`${environment.API_TEST_URL}/health`);

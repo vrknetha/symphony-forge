@@ -9,7 +9,13 @@
     "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
   },
   "doc": "plans/FORGE-RENDER-1.md",
-  "status": "approved",
+  "finished": "2026-11-11T06:09:49+00:00",
+  "merged": {
+    "HELPER": "2026-11-11T00:21:20+00:00",
+    "WORDS": "2026-11-11T06:09:49+00:00"
+  },
+  "outcome": "Close shows what a changed screen looks like",
+  "status": "done",
   "steps": [
     {
       "at": "2026-11-10T17:11:24.283031+00:00",
@@ -30,6 +36,10 @@
     {
       "at": "2026-11-10T17:59:32.859662+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-11-30T17:24:53.858803+00:00",
+      "step": "done"
     }
   ],
   "title": "Close shows what a changed screen looks like",

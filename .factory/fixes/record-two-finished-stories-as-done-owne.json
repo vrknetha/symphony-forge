@@ -1,0 +1,58 @@
+{
+  "amendments": [
+    {
+      "at": "2026-11-30T17:42:54.826169+00:00",
+      "because": "Name the exact owner records so the decision-records rule recognises this fix",
+      "done_when": "FORGE-PANE-1 and FORGE-RENDER-1 are recorded as done with their outcomes"
+    }
+  ],
+  "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
+  "branch": "fix/record-two-finished-stories-as-done-owne",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d7c-62c6-78b1-8078-995aca966a51",
+    "head": null,
+    "start": "7af344c555db4476d1f10024b16a4f9e69663a99"
+  },
+  "done_when": "The owner's decision records: .factory/stories/FORGE-PANE-1/story.json and .factory/stories/FORGE-RENDER-1/story.json record each story as done with its outcome",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1254aa41ab63c72ed8d2545999b64dc4765f34d23bcba0eea88414f02bb26be2",
+    "changed": "2da14099021273f67aec36c1e3437e9fd746104333d7d7c8621875002dfb3073",
+    "commit": "c8addc1046613021590ff49a95406a51d09c586d",
+    "dismissals": [],
+    "findings": [],
+    "id": "2ae894cd-8c52-44e5-8eb1-5e24724a8e7e",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T16:32:00.754788+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T17:24:05.294883+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T17:44:54.230819+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b5c11ee984144495369862522c05ee1324f8f607",
+    "keys": {},
+    "round": null
+  },
+  "why": "Record two finished stories as done (owner, 30 Nov 2026): FORGE-PANE-1 and FORGE-RENDER-1 shipped every part in their plans but are still recorded as open and approved, so the idea list shows them as unfinished. Run forge story done for each with its plan title as the outcome; change nothing else.",
+  "worker": "codex"
+}
