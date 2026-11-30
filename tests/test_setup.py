@@ -54,6 +54,7 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           *(f"{host}/skills/simplified-technical-english/{name}" for host in (".claude", ".codex")
             for name in PLAIN_ENGLISH), *ROLE_FILES}
 LISTED.add(".forge/design/support.js")
+LISTED.update((".agents/skills.json", ".agents/hooks.json"))
 LISTED.update((".forge/design/ui-checks.js", ".forge/design/render-check.mjs", ".forge/design/render-check.d.mts"))
 LISTED.update(f"{host}/skills/forge/{name}-reference.md" for host in (".claude", ".codex")
               for name in ("run", "slow-ci", "prototype", "adopt"))

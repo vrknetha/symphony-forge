@@ -330,7 +330,7 @@ def preserve_chats(top: Path) -> None:
                     if branch_notes == landed_notes and (
                             story.show(top, begun, notes) or "") == landed_notes:
                         recovered = binding
-            if owner is None and branch in refs:
+            if owner is None and branch in refs and not (owner := story.missing_worktree(top, branch)):
                 owner = Path(temporary) / "item"
                 repo.git("worktree", "add", "-q", str(owner), branch, cwd=top)
                 added = True

@@ -24,7 +24,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, NoReturn
 
-from forge import __version__
+from forge import __version__, agychat
 
 # Every Forge command loads this shared runtime; child processes consume the recorded lock.
 os.environ["UV_FROZEN"] = "1"
@@ -267,7 +267,7 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return done
     if args == ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"):
         return command_fact("common directory", cwd, execute)
-    if args == ("git", "worktree", "list", "--porcelain") and env is None and input is None:
+    if args == ("git", "worktree", "list", "--porcelain", "-z") and env is None and input is None:
         return command_fact("worktree listing", cwd, execute)
     if args == ("git", "rev-parse", "--show-toplevel") and env is None and _command_cache is not None:
         # A linked worktree has its own root, even though command_fact shares its git directory.
@@ -849,12 +849,12 @@ def model_source(cfg: dict[str, Any], kind: str, family: str) -> str:
 
 
 def coordinator() -> str | None:
-    """The session's app, or None when neither or both app identities are present."""
+    """The coordinating app, if one can be identified."""
     if os.environ.get("FORGE_RUNNER") == "1":
         return os.environ.get("FORGE_RUNNER_AS")
     apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
             if os.environ.get(variable)]
-    return apps[0] if len(apps) == 1 else None
+    return apps[0] if len(apps) == 1 else None if apps else agychat.here()
 
 
 def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
@@ -864,7 +864,7 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     here = coordinator()
     if cfg["tools"] != "both" and here is None:
         refuse(REFUSALS["no_session"], command=command, item=item)
-    return "native" if tool == here else "kit"
+    return "native" if tool == here and here != "antigravity" else "kit"
 
 
 def design_models(cfg: dict[str, Any], family: str) -> dict[str, str]:

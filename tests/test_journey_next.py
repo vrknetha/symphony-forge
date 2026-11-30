@@ -267,7 +267,7 @@ def test_4_forge_next_says_what_each_running_item_waits_on(
     _fix(repo, slug="z-empty", status="started")
     no_wait = repo.forge("next").stdout.splitlines()
     empty_status = "The fix z-empty is started; its worker hasn't run yet."
-    assert no_wait[no_wait.index(empty_status) + 1] == "Next: forge work z-empty"
+    assert no_wait[no_wait.index(empty_status) + 1] == "Next: forge land z-empty"
 
     # Three real reader notes remain to answer on the default branch.
     read_doc = DOC.replace(
