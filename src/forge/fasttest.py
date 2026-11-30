@@ -492,6 +492,42 @@ def always_tests(top: Path, cfg: dict) -> list[str]:
     return list(dict.fromkeys(cfg.get("always_test", []) + docskip.required_tests(top)))
 
 
+def pytest_proof_tests(top: Path, base: str) -> list[str]:
+    from forge import proof, review
+
+    item = review.branch_item(review.pull_request_branch(top), top)
+    if not item:
+        return []
+    return list(dict.fromkeys(name for names in proof.entries(top, item[0], "HEAD", base).values()
+                              for name in names if proof.TEST_NAME.fullmatch(name)))
+
+
+def short_pytest_selection(base: str, cfg: dict) -> bool:
+    """Estimate the small selection from recorded seconds without collecting tests."""
+    top = Path.cwd()
+    base = repo.git("merge-base", base, "HEAD", cwd=top)
+    picked, _, _, _ = related(base, small=True)
+    selected = {name: (name + "::", name + "[") for name in picked + always_tests(top, cfg)}
+    for name in pytest_proof_tests(top, base):
+        selected[name] = (name + "::", name + "[", name + "_")
+    durations = json.loads((top / ".test_durations").read_text("utf-8"))
+    if not isinstance(durations, dict):
+        return False
+    covered = set()
+    total = 0
+    limit = 8 * 60
+    for node, seconds in durations.items():
+        matches = {name for name, prefixes in selected.items()
+                   if node == name or node.startswith(prefixes)}
+        if not matches:
+            continue
+        if type(seconds) not in (int, float) or not 0 <= seconds < limit:
+            return False
+        covered.update(matches)
+        total += seconds
+    return covered == selected.keys() and total < limit
+
+
 WORKER_REPORT = """
 def report_workers(config):
     import subprocess, sys
@@ -667,6 +703,7 @@ def pytest_sessionfinish(session):
             _write_result("error", nodeid)
         invocation = dict(files=list(session.config.args) if CRASHED else sorted(FAILED),
                           passed=sorted(PASSED), exit=int(session.exitstatus),
+                          splits=session.config.getoption("splits", 1) or 1,
                           collected=sum(COLLECTED), interrupted=bool(CRASHED),
                           product_failure=bool(PRODUCT_FAILURES))
         with FILE[0].open("a", encoding="utf-8") as results:
@@ -918,13 +955,7 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
     # Tests that run the program from outside never name its files, so say what local runs miss.
     from forge import review  # imported late: review's imports lead back here
     if not worker:
-        from forge import proof
-
-        top = Path.cwd()
-        item = review.branch_item(review.pull_request_branch(top), top)
-        if item:
-            named = list(dict.fromkeys(name for names in proof.entries(top, item[0], "HEAD", base).values()
-                                       for name in names if proof.TEST_NAME.fullmatch(name)))
+        named = pytest_proof_tests(Path.cwd(), base)
     print("".join(f"{review.GAP}{source}. The nightly full run covers it.\n" for source in missed),
           end="", flush=True)
     if small:

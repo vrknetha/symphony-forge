@@ -1937,8 +1937,11 @@ New repos get this bound at init; existing repos get it after upgrade and sync.
 Set `test_select = "small"` only through a settings fix whose `--done` names `forge.toml`,
 with the owner's agreement and a nightly full run in place. On close and pull requests, the
 pytest picker runs changed test files, tests named in the Proof list, and basic tests from
-`always_test` and `.forge/always-tests.txt`. Pull requests use one group. A command with a
-fixed shard count keeps its groups. Use `--splits {groups}` for a hand-written pytest split command.
+`always_test` and `.forge/always-tests.txt`. Pull requests use one group when the recorded times
+in `.test_durations` put the selection under eight minutes. They keep the normal groups at eight
+minutes or more, or when an estimate is unavailable. New repos get this rule at init. Existing
+repos get it on upgrade and sync. A command with a fixed shard count keeps its groups.
+Use `--splits {groups}` for a hand-written pytest split command.
 This setting affects only Forge's pytest picker, including `fast_test = "forge test --pytest {base}"`.
 Other `fast_test` commands and full runs keep their existing behavior. If the repo sets
 `full_suite_workflow`, make sure that workflow has a nightly schedule before choosing `small`.
