@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-11-30T09:11:31.683095+00:00
-seconds: 64.752
-read_hash: 4ed42142e738da1a3953d7b2613f66c36caf3e0c
-round: 2
+read_at: 2026-11-30T09:39:20.415982+00:00
+seconds: 123.052
+read_hash: 8a4161182dc96a4f20b087b7601ecefb0a9c94b5
+round: 3
 passed: yes
-doc_seen: 4ed42142e738da1a3953d7b2613f66c36caf3e0c
+doc_seen: 8a4161182dc96a4f20b087b7601ecefb0a9c94b5
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 65f181b023857d85d3b5765cbb6b78c051a10e9f
+notes_seen: 94bdd5e4df2c4a7262fd1d761d12259dc428f9ad
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -100,3 +100,27 @@ Only a genuine trade-off goes to the human, as a question with options.
 ## Round 2
 
 No findings.
+
+## Round 3
+
+10. Not fixed 1: Round 3 reverts the `intake.start` / `native.session()` fix, breaking `test_2_...` under an env-var marker and breaking `forge start` in `CHAT` and on `NATIVE`'s `agy acp` fallback.
+    Raise: Plan gap
+    Finding 1's Round 2 disposition changed `intake.start` to check `repo.coordinator()` first and call `native.session()` only for Claude/Codex, avoiding `native.session()`'s ancestor-process walk under an env-var marker. Round 3 reverts this (`plans/FORGE-AGYCHAT-1.md:44`), leaving `src/forge/intake.py:40` calling `native.session()` (`src/forge/native.py:48-71`), which always requires an `agy` or `node` ancestor process, while `test_2_...` runs through an `agy` wrapper only "If the marker is a parent process named `agy`": if the live probe finds an env var, `test_2_...` under `pytest` (parent `python`) fails in `native.session()`. In addition, because `src/forge/intake.py:47-50` sends `family == here` to `native.offer()`, `CHAT` immediately emits `native.offer_json()`'s Claude/Codex subagent prompt (`src/forge/native.py:290-301`) for `workers = "antigravity"` before `NATIVE` adds Antigravity hand-out support or runs its live probe (contradicting `plans/FORGE-AGYCHAT-1.md:66` that `CHAT` is useful on its own), and if `NATIVE`'s live probe `(a)` fails (`plans/FORGE-AGYCHAT-1.md:24,48`), `src/forge/intake.py` is absent from `NATIVE`'s Scope (`plans/FORGE-AGYCHAT-1.md:59`), so `forge start` still routes Antigravity ideas to `native.offer()` instead of `agy acp`.
+    Case: normal use - Running `forge start` with `workers = "antigravity"` in `CHAT`, under an env-var marker in `test_2_...`, or after `NATIVE`'s live probe falls back to `agy acp`.
+    Gain 5, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+11. Advisory: Antigravity plan reads in an Antigravity chat cannot run as native helpers because `roles.read_family` (`src/forge/roles.py:127-150`) never returns `"antigravity"` when `here == "antigravity"`.
+    Raise: Plan gap
+    Done-when 3, item 3, and `test_3_...` (`plans/FORGE-AGYCHAT-1.md:9,24,46,50`) state that an Antigravity chat runs Antigravity plan reads as helpers, assert that `src/forge/story.py:256` "already follow[s] the rule once the chat is recognized", and require `test_3_...` to prove a plan read in that chat prints the native offer and hands back. However, `src/forge/story.py:249` picks the reader with `roles.read_family(config, here, recorded)`. In `src/forge/roles.py:130-150`, setting `reviews = "antigravity"` when `here == "antigravity"` refuses at lines 131-134 (`"Antigravity wrote this plan, so Forge will not let Antigravity read it."`); when `reviews` is unset, `cfg["tools"]` accepts only `("both", "claude", "codex")` (`src/forge/repo.py:580`) and `roles.read_family` returns only `"codex"` or `"claude"`. `src/forge/roles.py` is not in `NATIVE`'s Scope (`plans/FORGE-AGYCHAT-1.md:59`), and relaxing lines 131-134 would drop the cross-family cold-read guard. Either narrow Done-when 3 and `test_3_...` so Antigravity plan reads stay cross-family, or specify the intended `roles.py` rule and add it to Scope.
+    Gain 4, Work 1, Harm 3
+
+12. Advisory: Adding `test_3_claude_chat_with_the_sdk_installed_still_builds_as_a_helper` to `tests/test_tools_native_work.py` fails `tests/test_rules.py::test_4_one_test_per_rule`.
+    Raise: Plan gap
+    `NATIVE`'s Tests column (`plans/FORGE-AGYCHAT-1.md:59`) keeps `tests/test_tools_native_work.py::test_3_build_rounds_run_as_session_subagents` and adds a second `test_3_...` function (`test_3_claude_chat_with_the_sdk_installed_still_builds_as_a_helper`) to the same file. Because `tests/test_tools_native_work.py:18,30` sets `STORY = "FORGE-TOOLS-1"` and already defines `test_3_build_rounds_run_as_session_subagents`, `tests/test_rules.py:45-53` (`test_4_one_test_per_rule`) fails on duplicate `(story, criterion)` key `("FORGE-TOOLS-1", 3)`. Fold the SDK-installed Claude check into `test_3_build_rounds_run_as_session_subagents` or into `tests/test_antigravity_native.py::test_3_...` instead.
+    Gain 4, Work 1, Harm 2
+
+13. Advisory: Item 3's Antigravity hand-out and `test_3_...` assertions mismatch `src/forge/worker.py:243`, `src/forge/native.py:290-301`, and `src/forge/native.py:505-506`.
+    Raise: Plan gap
+    Item 3 (`plans/FORGE-AGYCHAT-1.md:47,50`) says `native.offer_json` already takes `family`, requires Antigravity `forge work` to print no model line, and asserts in `test_3_...` that `"the run end event says family antigravity and outcome completed"`. In the code, `src/forge/worker.py:242-246` prints `Building {item} with Antigravity ({chosen['model']}, {chosen['effort']} requested) because {why}` before `native.hand_out` runs at line 344; `src/forge/native.py:290-301` (`offer_json`) reads `result["reader"]` (no `family` argument) and unconditionally unpacks `**models` (`model` and `effort`); and `src/forge/native.py:505-506` (`_work_result`) writes `run end` with `kind`, `round`, `run_id`, and `outcome` only (`family` is written only on `run start` at `src/forge/native.py:321-323`). Align `worker.py:243-246` and `native.py:290-301,505-506` (or the `test_3_...` event assertion) so the builder does not hit contradictory checks.
+    Gain 3, Work 1, Harm 2
