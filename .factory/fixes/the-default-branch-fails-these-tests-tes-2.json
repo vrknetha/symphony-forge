@@ -1,0 +1,16 @@
+{
+  "base": "d618ea2f1171dea69cf06e1cbf568fc1fff5d77b",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-2",
+  "done_when": "These tests pass on the default branch: tests/test_rules.py::test_31_speed",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T18:54:40.212726+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_rules.py::test_31_speed"
+}
