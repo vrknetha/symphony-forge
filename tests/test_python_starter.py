@@ -67,10 +67,11 @@ def _assert_python_guidance(client: Path):
 
 
 def _assert_python_tree(client: Path):
-    for source in _files_under(PYTHON_STARTER):
-        _assert_first_commit_has(client, source, source.relative_to(PYTHON_STARTER))
+    overrides = {source.relative_to(PYTHON_STARTER) for source in _files_under(PYTHON_STARTER)}
+    for rel in sorted(overrides):
+        _assert_first_commit_has(client, PYTHON_STARTER / rel, rel)
     for rel in REACT_PATHS:
-        _assert_first_commit_has(client, REACT_STARTER / rel, rel)
+        _assert_first_commit_has(client, REACT_STARTER / rel, rel, excluded=overrides)
     _assert_first_commit_has(
         client, ROOT / "src/forge/templates/skeleton/.dockerignore", Path(".dockerignore")
     )

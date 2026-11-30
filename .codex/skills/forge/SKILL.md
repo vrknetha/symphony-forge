@@ -1893,6 +1893,18 @@ full run. The TypeScript starter runs API test files in parallel. Upgrades keep 
 test scripts. To adopt the change in an existing app, get the owner's agreement and copy the
 matching starter's `scripts/test.mjs` in a fix. For TypeScript, also copy the API Vitest config
 and adapt the API test fixtures to keep their data independent.
+New TypeScript starter apps balance Vitest groups using file times in `test-timings.json`.
+Files without times still run. Each group prints its elapsed time and sets up its own test
+stack. Run `node scripts/test.mjs --timings` locally to refresh the file, then commit it
+through a fix. The refresh runs the full suite and needs Docker. CI does not refresh the file.
+Existing apps keep their test scripts and settings on upgrade. With the owner's agreement,
+copy the TypeScript starter's `scripts/test.mjs`, `scripts/test-groups.mjs` and
+`scripts/timed-sequencer.mjs` and its `.d.mts` type declaration through a fix.
+Register the sequencer in each grouped Vitest
+config and keep the script's file count check before passing `--shard`. This limits the shard
+count to the files found for each run and reports an error when a run finds no files.
+Add `--group {group}/{groups}` to both `test` and `fast_test` in the settings fix, then run
+the refresh command to create the timings file.
 Forge chooses each job's groups from its own command. The `forge test --pytest` picker
 splits the underlying `test` command.
 When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,
