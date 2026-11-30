@@ -164,7 +164,9 @@ def test_6_forge_next_lists_a_due_check_until_forge_spec_measure_records_it(repo
     summary = next(i for i, line in enumerate(lines) if line.startswith("Free places: "))
     assert lines[:summary] == DUE + [
         "No story or fix is in progress.",
-        'Next: forge start "<idea>"']
+        'Next: forge start "<idea>"',
+        "Merged and waiting for a release: INV-1, INV-2, Plan invoices by email.",
+    ]
 
     # Recording the result: only in a fix, only on the confirmed text, and the spec stays confirmed.
     record = _fix(repo, "Record the invoices success result")

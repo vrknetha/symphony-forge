@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\t.forge/hooks.sh\tThe hook tries to install Forge 1.2.53 before the package is available, so commits without an installed Forge fail.",
+      "kind": "bug",
+      "path": ".forge/hooks.sh",
+      "line": 28,
+      "text": "The hook tries to install Forge 1.2.53 before the package is available, so commits without an installed Forge fail.",
+      "from": "worker",
+      "item": "FORGE-IDEATRACK-1/LIST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ideas.py\tNot done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "kind": "edge",
+      "path": "src/forge/ideas.py",
+      "line": 55,
+      "text": "Not done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "from": "review",
+      "item": "FORGE-IDEATRACK-1/LIST",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

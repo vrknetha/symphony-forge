@@ -170,23 +170,21 @@ def result(path: Path, pending: dict[str, Any], said: str, subagent: str) -> boo
 
 
 def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
-    from forge import story, task
+    from forge import ideas as idea_list, story, task
 
     lane = fields["Lane"][0]
     chosen = {"fix": "a fix", "plan": "a plan", "discovery": "discovery", "later": "the idea list"}[lane]
     print(f"Forge chose {chosen}: {fields['Reason'][0]}", flush=True)
     if lane == "discovery":
+        _append_idea(machine.main_checkout(top),
+                     f"Waiting for an answer: {idea} (question: {fields['Question'][0]})")
         print(f"Ask the human: {fields['Question'][0]}")
         print('Next: forge start "<the idea with the human\'s answer>"')
         return
     main = machine.main_checkout(top)
     ideas = main / "plans/ideas.md"
     if lane == "later":
-        ideas.parent.mkdir(parents=True, exist_ok=True)
-        existing = ideas.read_text(encoding="utf-8") if ideas.exists() else ""
-        with ideas.open("a", encoding="utf-8", newline="\n") as file:
-            file.write(("\n" if existing and not existing.endswith("\n") else "")
-                       + f"- {repo.now()[:10]}: {idea}\n")
+        _append_idea(main, idea)
         return
     before = story.worktrees(top)
     if lane == "fix":
@@ -230,10 +228,20 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
         repo.commit_state("Add the idea to the plan" if joining else "Draft the first plan from the idea",
                           f"plans/{key}.md", top=checkout)
         print(output.getvalue(), end="")
+    idea_lines = idea_list.idea_lines(top)
+    idea_text = _single_line(idea)
+    waiting = {title for line in idea_lines
+               if (title := idea_list.waiting_title(line))
+               and re.search(rf"(?<!\w){re.escape(title)}(?!\w)", idea_text)}
+    answered = idea_list.answered_titles(idea_lines)
+    for title in sorted(waiting - answered):
+        _append_idea(main, f"Answered: {title}")
     after = story.worktrees(top)
     if ideas.exists():
-        for branch in after.keys() - before.keys():
-            checkout = after[branch]
+        carry_checkouts = {after[branch] for branch in after.keys() - before.keys()}
+        if lane == "plan" and joining:
+            carry_checkouts.add(checkout)
+        for checkout in carry_checkouts:
             carried = checkout / "plans/ideas.md"
             existing = carried.read_text(encoding="utf-8") if carried.exists() else ""
             waiting = [line for line in ideas.read_text(encoding="utf-8").splitlines()
@@ -248,6 +256,19 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
                 ideas.unlink()
             else:
                 ideas.write_text(saved, encoding="utf-8", newline="\n")
+
+
+def _append_idea(top: Path, entry: str) -> None:
+    ideas = top / "plans/ideas.md"
+    ideas.parent.mkdir(parents=True, exist_ok=True)
+    existing = ideas.read_text(encoding="utf-8") if ideas.exists() else ""
+    with ideas.open("a", encoding="utf-8", newline="\n") as file:
+        file.write(("\n" if existing and not existing.endswith("\n") else "")
+                   + f"- {repo.now()[:10]}: {_single_line(entry)}\n")
+
+
+def _single_line(value: str) -> str:
+    return re.sub(r"[\r\n]+", " ", value).strip()
 
 
 def story_drop(args: Any) -> None:
@@ -346,21 +367,6 @@ def story_drop(args: Any) -> None:
             repo.git("worktree", "remove", str(path), cwd=root)
             repo.git("branch", "-d", branch, cwd=root)
     (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
-
-
-def held_block(top: Path, history: dict | None = None) -> list[str]:
-    from forge import nextstep, story
-
-    keys = {ref.rsplit("/", 1)[1] for ref in nextstep.branch_tips(top)
-            if ref.startswith(("refs/heads/story/", "refs/remotes/origin/story/"))}
-    lines = []
-    for key in sorted(keys):
-        ref = story.plan_ref(top, key, history)
-        state = story.state_of(top, key, ref, history)
-        if state.get("status") == "dropped" and (state.get("drop") or {}).get("later"):
-            lines.extend([f"{state.get('title') or key} is held for later.",
-                          f"Next: forge story drop {key} --undo"])
-    return lines
 
 
 def board_story_states(top: Path, history: dict) -> dict:
