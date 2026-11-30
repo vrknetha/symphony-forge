@@ -1,0 +1,10 @@
+{
+  "branch": "task/FORGE-RELEASEBRANCH-1-TRACK",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T20:42:21.263488+00:00",
+      "step": "start"
+    }
+  ]
+}
