@@ -101,9 +101,7 @@ def test_1_small_runs_only_changed_proof_and_basic_tests(env, suite, place, shar
     assert changed.returncode == 0, changed.stdout + changed.stderr
     assert "Small selection (test_select = small): changed tests, Proof list tests" in changed.stdout
     assert sorted(suite.read_text("utf-8").splitlines()) == expected
-    if place == "ci":
-        assert classify(env, where)["one-group"] == "true"
-    else:
+    if place == "local":
         suite.unlink()
         closed = env.close(item)
         assert closed.returncode == 0, closed.stdout + closed.stderr

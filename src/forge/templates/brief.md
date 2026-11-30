@@ -387,6 +387,9 @@ tests it runs only `always_test`. With the default `test_select = "related"`, an
 `forge test --pytest <base>` keeps the full related selection.
 With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched test files
 and basic tests. Close and the pull request check use the Proof list in place of the Tests column.
+The pull request check uses one group when the recorded times in `.test_durations` put the
+selection under eight minutes. It keeps the normal groups at eight minutes or more, or when an
+estimate is unavailable. New repos get this rule at init. Existing repos get it on upgrade and sync.
 The repo can also list required pytest files or node IDs, one per line, in
 `.forge/always-tests.txt`. These join `always_test` for related-test selection,
 including broad worker selections. Documentation-only changes run this list through
