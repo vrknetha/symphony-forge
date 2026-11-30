@@ -229,12 +229,24 @@ def pre_commit(args: argparse.Namespace) -> None:
 def pre_push(args: argparse.Namespace) -> None:
     top = repo.root()
     default = repo.default_branch(top)
+    updates = {ref: (sha, old) for _, sha, ref, old in
+               (line.split() for line in sys.stdin.read().splitlines() if line.strip())}
+    if f"refs/heads/{default}" in updates:
+        refuse(REFUSALS["push_default"], branch=default)
+
+    pinned = "FORGE_RELEASE_REFS" in os.environ
+    work_refs = (*repo.WORK_BRANCH_REFS, "refs/tags/forge-")
+    if pinned or any(not ref.startswith(work_refs) for ref in updates):
+        from forge import release
+
+        if (production := release.setting(top)) is not None:
+            release.check_push(top, production, updates, args.args)
+            return
+        if pinned:
+            raise repo.Refused("The release branch setting changed before the push.", release.TRY_AGAIN)
     release_main: str | None = None
     shown_ideas = False
-    for line in sys.stdin.read().splitlines():
-        _, sha, remote_ref = (line.split() + ["", "", ""])[:3]
-        if remote_ref == f"refs/heads/{default}":
-            refuse(REFUSALS["push_default"], branch=default)
+    for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
             from forge import fullrun, ideas, releases
