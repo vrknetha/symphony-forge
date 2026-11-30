@@ -3,6 +3,7 @@
 
 Forge takes each change from an approved plan to a merged pull request. Whenever you
 are unsure, run `forge next`: it says where things stand and gives the exact next command.
+Coordinate in Claude Code, Codex or Antigravity. Antigravity loads the shared guide and workspace hooks.
 
 If Forge started you with a brief, as a worker or a cold reader, that brief is your job: follow it
 and the Rules below, and leave the flow to Forge and approval decisions to the human coordinating
