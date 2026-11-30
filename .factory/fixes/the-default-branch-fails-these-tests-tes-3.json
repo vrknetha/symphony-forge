@@ -1,0 +1,16 @@
+{
+  "base": "4b2dcf8c82a0cfc71d28be296a720e2dc4c1f863",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-3",
+  "done_when": "These tests pass on the default branch: tests/test_libs_layout.py::test_3_the_python_web_app_uses_the_same_libraries",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T19:38:29.574256+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_libs_layout.py::test_3_the_python_web_app_uses_the_same_libraries"
+}
