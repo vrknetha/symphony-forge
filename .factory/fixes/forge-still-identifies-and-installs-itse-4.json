@@ -2,6 +2,13 @@
   "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
   "base": "ea468e8b07412c98b8a98663729673a168abff44",
   "branch": "fix/forge-still-identifies-and-installs-itse-4",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22b56-ddef-75d3-99ee-1a951e372783",
+    "head": null,
+    "start": "5f19a6073227fbcae45770944b9a47af5e145824"
+  },
   "done_when": "The release diff contains only the v1.2.54 version updates and release notes, preserves older minimum-version references, and passes the release notes checker and release tests. The current references include the forge.toml pin and uv.lock, and the notes cover every merge since v1.2.53 with actionable entries and Workaround lines for known issues, including the prerelease tag sort follow-up in release_lines.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
