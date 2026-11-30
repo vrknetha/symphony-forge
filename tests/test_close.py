@@ -466,6 +466,22 @@ def _antigravity_skills_conflict(env):
             "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
 
 
+def _antigravity_hooks_conflict(env):
+    manifest = ".agents/hooks.json"
+    def client_hooks(command):
+        return {"client": {"SessionStart": [{"type": "command", "command": command}]}}
+
+    env.commit(env.repo.path, manifest, json.dumps(client_hooks("echo original")))
+    task_hooks, main_hooks = client_hooks("echo task"), client_hooks("echo main")
+    item, where = env.start_fix({manifest: json.dumps(task_hooks)})
+    env.commit(env.repo.path, manifest, json.dumps(main_hooks))
+    env.repo.git("push", "-q", "origin", "main")
+    return {"item": item, "clean": where,
+            "kept": {(where, manifest): task_hooks, (env.repo.path, manifest): main_hooks},
+            "problem": f"Merging main into fix/tidy-readme conflicts in {manifest}.",
+            "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
+
+
 def _bad_dismissal(env):
     env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")))
     item = env.start_fix()[0]
@@ -529,7 +545,8 @@ GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _
          _missing_required_check, _github_api_error,
          pytest.param(_unnamed_check_run, marks=pytest.mark.platform),
          pytest.param(_unnamed_commit_status, marks=pytest.mark.platform), _no_checks_named,
-         _not_started, _merge_conflict, _antigravity_skills_conflict, _bad_dismissal, _dismissal_of_replaced_finding,
+         _not_started, _merge_conflict, _antigravity_skills_conflict, _antigravity_hooks_conflict,
+         _bad_dismissal, _dismissal_of_replaced_finding,
          _dismissal_cites_no_such_line, _dismissal_cites_no_such_file, _helper_not_pinned,
          _task_row_missing]
 
