@@ -802,8 +802,10 @@ def _approval(top: Path, key: str, path: Path, title: str, digest: str,
                                  if story.BUILDERS.search(text) else "")
     if readiness is not None:
         readiness["stage"] = "waiting for approval"
-    return [f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why
-                                                  else "."),
+    waiting = f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why else ".")
+    if agychat.here():
+        return [waiting, "Next: Open the same repo in Claude Code or Codex. Run forge next there to approve the plan."]
+    return [waiting,
             f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
             *approval.codex_guidance(shown, key, digest)]
 
