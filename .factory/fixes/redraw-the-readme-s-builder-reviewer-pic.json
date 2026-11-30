@@ -1,0 +1,17 @@
+{
+  "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
+  "branch": "fix/redraw-the-readme-s-builder-reviewer-pic",
+  "done_when": "Both family-pairing SVGs show the 3x3 builder/reviewer grid with same-family cells crossed out and the caption, and the README alt text and defaults line match",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-11-30T11:04:15.249396+00:00",
+      "step": "start"
+    }
+  ],
+  "tool": "antigravity",
+  "why": "Redraw the README's builder/reviewer picture (docs/assets/family-pairing-light.svg and family-pairing-dark.svg) so it shows choice, not a Codex-only default (owner, 30 Nov 2026): a small grid with builders Codex, Claude and Antigravity as rows and reviewers Codex, Claude and Antigravity as columns; the three same-family cells are visibly crossed out; caption 'You choose the reviewer. It is always a different family than the builder.' Keep Neon's palette, light and dark versions, all SVG text at least 14px. Update the README's image alt text and the sentence beside it so the defaults appear as one plain line of text (with reviews unset, Codex reviews Claude and Antigravity work; Codex-built work is reviewed by Codex until Claude passes Forge's recorded review cases; set reviews in forge.local.toml to choose). Change nothing else in the README."
+}
