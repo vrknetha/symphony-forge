@@ -57,6 +57,10 @@ def _written_paths(result: subprocess.CompletedProcess[str], client: Path) -> se
     return paths
 
 
+def _lint_config(client: Path) -> str:
+    return ".oxlintrc.json" if (client / ".oxlintrc.json").is_file() else "eslint.config.mjs"
+
+
 def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str]) -> Path:
     model = "".join(part.capitalize() for part in one.split("-"))
     title = "".join(part.capitalize() for part in plural.split("-"))
@@ -83,10 +87,11 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
         "apps/api/src/app.module.ts",
         "apps/api/package.json",
         "apps/api/tsconfig.json",
-        "eslint.config.mjs",
         "pnpm-lock.yaml",
         "scripts/test-build.mjs",
     }
+    lint_config = _lint_config(client)
+    required.add(lint_config)
     assert required <= shell_paths
     migration_paths = [rel for rel in shell_paths
                        if re.fullmatch(
@@ -114,12 +119,19 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
     assert f"@app/{plural}-server" in api_package["dependencies"]
     api_tsconfig = json.loads((client / "apps/api/tsconfig.json").read_text("utf-8"))
     assert {"path": f"../../libs/{plural}/server"} in api_tsconfig["references"]
-    constraints = (client / "eslint.config.mjs").read_text("utf-8")
-    assert re.search(
-        rf"sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
-        rf"\['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'\]",
-        constraints,
-    )
+    constraints = (client / lint_config).read_text("utf-8")
+    if lint_config == ".oxlintrc.json":
+        assert re.search(
+            rf'"sourceTag": "scope:{plural}", "onlyDependOnLibsWithTags": '
+            rf'\["scope:{plural}", "scope:core", "scope:shared", "type:contracts"\]',
+            constraints,
+        )
+    else:
+        assert re.search(
+            rf"sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
+            rf"\['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'\]",
+            constraints,
+        )
     lock = (client / "pnpm-lock.yaml").read_text("utf-8")
     assert f"libs/{plural}/contracts:" in lock
     assert f"libs/{plural}/server:" in lock
@@ -401,6 +413,8 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     starter_name = "react" if starter == "typescript" else "python"
     if starter == "earlier adopted":
         client = _adopted_starter(repo)
+        assert (client / "eslint.config.mjs").is_file()
+        assert not (client / ".oxlintrc.json").exists()
     else:
         client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", starter_name)
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
@@ -426,6 +440,14 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     else:
         _assert_api_output(client, "jobs", "job", written)
     if starter == "earlier adopted":
+        for plural in ("clients", "jobs"):
+            for kind in ("contracts", "server"):
+                project = json.loads(
+                    (client / f"libs/{plural}/{kind}/project.json").read_text("utf-8")
+                )
+                assert project["targets"]["lint"]["options"]["command"] == (
+                    f"eslint libs/{plural}/{kind}"
+                )
         return
     if LIVE:
         live = (feature_live_run(repo, gh, tmp_path_factory) if starter == "typescript"
@@ -733,7 +755,9 @@ def test_4_the_feature_keeps_history_and_its_tests_pass_at_once(
     for kind, scope in (("contracts", "type:contracts"), ("server", "type:server")):
         project = json.loads((client / f"libs/jobs/{kind}/project.json").read_text("utf-8"))
         assert project["tags"] == [scope, "scope:jobs"]
-    assert "sourceTag: 'scope:jobs'" in (client / "eslint.config.mjs").read_text("utf-8")
+    constraints = (client / _lint_config(client)).read_text("utf-8")
+    assert ('"sourceTag": "scope:jobs"' in constraints
+            or "sourceTag: 'scope:jobs'" in constraints)
     if LIVE:
         live = feature_live_run(repo, gh, tmp_path_factory)
         for plural, one in (("clients", "client"), ("jobs", "job"), ("notes", "note")):
@@ -947,7 +971,7 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                     "apps/api/src/app.module.ts",
                     "apps/api/package.json",
                     "apps/api/tsconfig.json",
-                    "eslint.config.mjs",
+                    _lint_config(client),
                     "scripts/test-build.mjs",
                     "pnpm-lock.yaml",
                 )
@@ -979,7 +1003,11 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                         f"\nimport {{ {plural.capitalize()}Module }} from '@app/{plural}-server';",
                         f"\n    {plural.capitalize()}Module,",
                     ),
-                    "eslint.config.mjs": (
+                    _lint_config(client): (
+                        f'\n          {{ "sourceTag": "scope:{plural}", '
+                        f'"onlyDependOnLibsWithTags": ["scope:{plural}", "scope:core", '
+                        '"scope:shared", "type:contracts"] },'
+                        if _lint_config(client) == ".oxlintrc.json" else
                         f"\n          {{ sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
                         f"['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'] }},"
                     ),
@@ -994,7 +1022,14 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                     assert after == shared_before[rel], rel
                     # Compare only this feature's addition across releases. The preservation
                     # assertion above checks every other character, with native newlines read as LF.
-                    outputs[label][plural][rel] = "".join(parts).encode("utf-8")
+                    outputs[label][plural].pop(rel, None)
+                    output_name = ("lint-config" if rel in (".oxlintrc.json", "eslint.config.mjs")
+                                   else rel)
+                    outputs[label][plural][output_name] = (
+                        f"scope constraint for {plural}".encode("utf-8")
+                        if rel in (".oxlintrc.json", "eslint.config.mjs") else
+                        "".join(parts).encode("utf-8")
+                    )
                 for rel, key, addition in (
                     ("apps/api/package.json", "dependencies", {f"@app/{plural}-server": "workspace:*"}),
                     ("apps/api/tsconfig.json", "references", [{"path": f"../../libs/{plural}/server"}]),

@@ -48,7 +48,8 @@ browser), not automated tests.
 The fixed list, TypeScript. Delete: `libs/<plural>/` and `apps/api/test/<plural>.e2e-spec.ts`.
 Edit: the import and the entry in `apps/api/src/app.module.ts`; the dependency in
 `apps/api/package.json`; the reference in `apps/api/tsconfig.json`; the `scope:<plural>` line in
-`eslint.config.mjs`; the two `dist` names in `scripts/test-build.mjs`; the feature's importer
+`.oxlintrc.json` (or `eslint.config.mjs` if the app uses ESLint); the two `dist` names in
+`scripts/test-build.mjs`; the feature's importer
 blocks and the app's dependency lines in `pnpm-lock.yaml`; the calls to the removed feature's API
 in `apps/api/test/database.e2e-spec.ts` (the starter's `projects` calls `/api/v1/projects` there,
 and the check lists those calls). Keep: the Prisma schema file, the migration folder, the name in

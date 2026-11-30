@@ -4,7 +4,7 @@
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
-      "options": { "command": "eslint libs/organisations/server" }
+      "options": { "command": "oxlint libs/organisations/server" }
     }
   },
   "sourceRoot": "libs/organisations/server/src",

@@ -1,0 +1,84 @@
+"""New starter clients ship strict lint settings and reject test doubles."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from test_setup import _fresh_client
+
+STORY = "FORGE-FASTCI-1"
+
+
+@pytest.fixture
+def lint_client(repo, gh, tmp_path, request):
+    starter = "react" if request.param == "typescript" else request.param
+    client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", starter)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    return client
+
+
+@pytest.mark.parametrize("lint_client", ["typescript", "python"], indirect=True)
+def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
+    source = (lint_client / ".oxlintrc.json").read_text(encoding="utf-8")
+    config = json.loads("\n".join(line.split("//")[0] for line in source.splitlines()))
+    assert not (lint_client / "eslint.config.mjs").exists()
+    package = json.loads((lint_client / "package.json").read_text(encoding="utf-8"))
+    assert not any("eslint" in name for section in ("dependencies", "devDependencies")
+                   for name in package.get(section, {}))
+    assert config["categories"] == dict.fromkeys(
+        ("correctness", "suspicious", "pedantic", "perf", "style", "restriction", "nursery"),
+        "error",
+    )
+    assert config["options"]["typeAware"] is True
+    assert all(line.partition("//")[2].strip() for line in source.splitlines()
+               if '"off"' in line.partition("//")[0])
+    assert [plugin for plugin in config["jsPlugins"] if "landmines" in str(plugin)] == [
+        {"name": "landmines-testing", "specifier": "@interfere/landmines/testing"},
+    ]
+    for rule in ("no-test-doubles", "strict-msw", "no-fixed-sleep", "no-unsignaled-poll", "no-flake-masking"):
+        setting = config["rules"][f"landmines-testing/{rule}"]
+        assert setting == "error" or setting[0] == "error"
+    if (lint_client / "apps/api/project.json").is_file():
+        assert "@nx/oxlint/boundaries-plugin" in config["jsPlugins"]
+        boundary = next(override["rules"]["@nx/enforce-module-boundaries"]
+                        for override in config["overrides"]
+                        if "@nx/enforce-module-boundaries" in override.get("rules", {}))
+        assert {item["sourceTag"] for item in boundary[1]["depConstraints"]} == {
+            "type:util", "type:ui", "type:contracts", "type:server", "type:web", "type:api",
+            "type:app-web", "scope:shared", "scope:core", "scope:auth", "scope:projects",
+            "scope:organisations", "scope:history", "scope:notifications", "scope:mcp", "scope:app",
+        }
+
+
+@pytest.mark.skipif(os.environ.get("FORGE_STARTER_LIVE") != "1", reason="requires the live starter")
+@pytest.mark.parametrize("lint_client", ["typescript", "python"], indirect=True)
+def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
+    corepack = shutil.which("corepack")
+    assert corepack, "Corepack is required to install the new starter"
+    home = tmp_path / "lint-home"
+    home.mkdir()
+    env = {key: value for key, value in os.environ.items()
+           if not key.lower().startswith(("npm_config_", "pnpm_config_"))}
+    env.update(HOME=str(home), USERPROFILE=str(home), XDG_CONFIG_HOME=str(home / "config"),
+               npm_config_store_dir=str(tmp_path.parent / "starter-downloads" / "pnpm-store"),
+               COREPACK_HOME=str(tmp_path.parent / "starter-downloads" / "corepack"),
+               NX_DAEMON="false")
+
+    def pnpm(*args):
+        return subprocess.run([corepack, "pnpm", *args], cwd=lint_client, env=env,
+                              capture_output=True, text=True, timeout=600,
+                              shell=sys.platform == "win32")
+
+    installed = pnpm("install", "--frozen-lockfile")
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    clean = pnpm("run", "lint")
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    (lint_client / "mock-probe.test.ts").write_text(
+        "import { vi } from 'vitest';\nvi.mock('./anything');\n", encoding="utf-8",
+    )
+    blocked = pnpm("exec", "oxlint", "mock-probe.test.ts")
+    assert blocked.returncode != 0
+    assert "landmines-testing(no-test-doubles)" in blocked.stdout + blocked.stderr

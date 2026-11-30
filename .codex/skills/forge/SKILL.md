@@ -162,7 +162,7 @@ the next merge.
 | "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
 | "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
-| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus lint). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest |
+| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest |
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
@@ -1338,7 +1338,8 @@ forge task feature jobs --one job --field 'name:text' --field 'description?:long
   permission mapping. A non-starter or older starter missing the required parts gets a refusal
   naming what is missing; build that feature by hand in its existing layout.
 - A plan that removes a feature names its plural and follows [Removing a feature](prototype-reference.md#removing-a-feature):
-  the check, the fixed list, then the check again and the app's tests.
+  the check, the fixed list (including the feature's `scope:<plural>` tag in `.oxlintrc.json`, or
+  `eslint.config.mjs` when an existing app still uses ESLint), then the check again and the app's tests.
 - In a starter app, each feature's agent tools are in its one tools file
   (`libs/<plural>/server/src/<plural>.tools.ts`, Python `apps/api/app/<plural>/tools.py`),
   and the feature command writes it. When a story adds a route that agents need, the part
@@ -2158,6 +2159,39 @@ An assertion failure needs a repair. Forge's review check follows review recover
 When GitHub has not started that
 re-run in time, land stops; run `forge land <item>` again, which closes again and runs a fix
 round if the check is still red.
+
+## Faster checks for an existing app
+
+`forge doctor` and `forge sync` name TypeScript 7, Oxlint and the testing rules when an app does not
+have them. These lines are advice only. Ask the owner before changing the app, then apply each
+agreed change in one fix. Existing apps keep their setup until that fix merges.
+
+### TypeScript 7
+
+In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
+`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
+need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
+the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
+run the app's type checks, build and tests.
+
+### Oxlint
+
+Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
+seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
+custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
+plugin so the existing module rules still run. Move the shared-format, React and import rules to
+Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
+root scripts and project targets to run `oxlint`.
+
+### Testing rules
+
+Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
+`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
+no other plugin from that package. Turn on
+`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
+errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
+cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
+cases.
 
 ## Keeping work moving
 

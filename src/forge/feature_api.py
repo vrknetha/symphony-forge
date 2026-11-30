@@ -160,6 +160,10 @@ def _data_value(field: dict[str, Any]) -> str:
     return value
 
 
+def _new_set(type_name: str, values: str) -> str:
+    return f"new Set<{type_name}>([{values}])" if values else f"new Set<{type_name}>()"
+
+
 def _cursor_blocks(fields: list[dict[str, Any]], one: str) -> tuple[str, str]:
     model = _pascal(one)
     optional = [field for field in fields if field.get("optional") and field["kind"] != "yes-no"]
@@ -179,15 +183,16 @@ def _cursor_blocks(fields: list[dict[str, Any]], one: str) -> tuple[str, str]:
         (uuid_fields, "if (typeof value === 'string' && UUID.test(value)) return { value, id }"),
     ):
         if names:
-            cases.extend(f"    case {name}:" for name in names)
-            cases.extend([f"      {parser};", "      break;"])
+            cases.extend(f"    case {name}:" for name in names[:-1])
+            cases.append(f"    case {names[-1]}: {{\n      {parser};\n      break;\n    }}")
     non_strings = set(number_fields + money_fields + bool_fields + date_fields + uuid_fields)
     string_fields = [f"'{_column(field)}'" for field in fields if f"'{_column(field)}'" not in non_strings]
     if string_fields:
-        cases.extend(f"    case {name}:" for name in string_fields)
-        cases.extend(["      if (typeof value === 'string') return { value, id };", "      break;"])
-    decode = f"""const NULLABLE_SORT_FIELDS = new Set<SortBy>([{', '.join(nullable)}]);
-const BOOLEAN_SORT_FIELDS = new Set<SortBy>([{', '.join(bool_fields)}]);
+        cases.extend(f"    case {name}:" for name in string_fields[:-1])
+        cases.append(f"    case {string_fields[-1]}: {{\n      if (typeof value === 'string') return {{ value, id }};\n      break;\n    }}")
+    cases.append("    default: {\n      break;\n    }")
+    decode = f"""const NULLABLE_SORT_FIELDS = {_new_set('SortBy', ', '.join(nullable))};
+const BOOLEAN_SORT_FIELDS = {_new_set('SortBy', ', '.join(bool_fields))};
 function decodeCursor(sortBy: SortBy, cursor: string, backward: boolean): {{ value: string | number | boolean | Date | Prisma.Decimal | null; id: string }} {{
   try {{
     const [cursorSort, value, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown[];
@@ -223,7 +228,7 @@ function afterCursor(sortBy: SortBy, order: 'asc' | 'desc', cursor: {{ value: st
     {{ [sortBy]: cursor.value, id: {{ [beyond]: cursor.id }} }} as Prisma.{model}WhereInput,
   ];
   if (BOOLEAN_SORT_FIELDS.has(sortBy) && typeof cursor.value === 'boolean') {{
-    if ((order === 'asc' && cursor.value === false) || (order === 'desc' && cursor.value === true)) {{
+    if ((order === 'asc' && !cursor.value) || (order === 'desc' && cursor.value)) {{
       choices.unshift({{ [sortBy]: !cursor.value }} as Prisma.{model}WhereInput);
     }}
   }} else {{
@@ -290,17 +295,17 @@ def _change_summary(fields: list[dict[str, Any]]) -> str:
     if boolean_fields:
         display_formats.append("if (BOOLEAN_FIELDS.has(field)) return value ? 'Yes' : 'No';")
     formatted_values = "\n  ".join(display_formats)
-    money_set = f"const MONEY_FIELDS = new Set<keyof FeatureInput>([{money_fields}]);" if money_fields else ""
-    date_set = f"const DATE_FIELDS = new Set<keyof FeatureInput>([{date_fields}]);" if date_fields else ""
-    boolean_set = f"const BOOLEAN_FIELDS = new Set<keyof FeatureInput>([{boolean_fields}]);" if boolean_fields else ""
+    money_set = f"const MONEY_FIELDS = {_new_set('keyof FeatureInput', money_fields)};" if money_fields else ""
+    date_set = f"const DATE_FIELDS = {_new_set('keyof FeatureInput', date_fields)};" if date_fields else ""
+    boolean_set = f"const BOOLEAN_FIELDS = {_new_set('keyof FeatureInput', boolean_fields)};" if boolean_fields else ""
     record_parameter = ", record: FeatureRecord" if money_fields else ""
     record_argument = ", before" if money_fields else ""
-    return f"""const LINK_FIELDS = new Set<keyof FeatureInput>([{links}]);
-const NUMBER_FIELDS = new Set<keyof FeatureInput>([{number_fields}]);
+    return f"""const LINK_FIELDS = {_new_set('keyof FeatureInput', links)};
+const NUMBER_FIELDS = {_new_set('keyof FeatureInput', number_fields)};
 {money_set}
 {date_set}
 {boolean_set}
-const OPTIONAL_BOOLEAN_FIELDS = new Set<keyof FeatureInput>([{optional_booleans}]);
+const OPTIONAL_BOOLEAN_FIELDS = {_new_set('keyof FeatureInput', optional_booleans)};
 
 function changeValue(field: keyof FeatureInput, value: unknown): string | null {{
   if (value === undefined && OPTIONAL_BOOLEAN_FIELDS.has(field)) value = false;
