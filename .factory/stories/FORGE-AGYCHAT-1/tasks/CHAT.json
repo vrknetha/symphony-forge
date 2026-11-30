@@ -7,8 +7,90 @@
     "head": null,
     "start": "06d7e2daced3330fe7239d7b7ac8e622bd82a7c3"
   },
+  "known": [
+    {
+      "area": "_enable() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 368,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "forge merge enable lets Antigravity workers bypass the owner-only gate",
+      "work": 1
+    },
+    {
+      "area": "context.run() in src/forge/agychat.py",
+      "file": "src/forge/agychat.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 20,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "agychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "work": 1
+    },
+    {
+      "area": "here() in src/forge/agychat.py",
+      "file": "src/forge/agychat.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 9,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6011a94041e58e4f14cbddd7ba8c4c9e5927ba1d2f6bfc7346053501058bf067",
+    "changed": "1ec554de957b3be15b02c3015fa001e6dcb6092153ded2f76b0416959c0daf78",
+    "commit": "14605d9335467bffb824e6b56e206bd71bedfd9a",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 4\nRaise: Security\nCase: normal use - An Antigravity worker spawned by Forge (with FORGE_WORKER=1 and ANTIGRAVITY_CONVERSATION_ID set, running with --dangerously-skip-permissions) invokes forge merge enable in the main checkout on the default branch.\n\nsrc/forge/merge.py:368 guards _enable with `any(os.environ.get(name) for name in (\"CLAUDECODE\", \"CODEX_THREAD_ID\")) or agychat.here() or repo.current_branch(top) != default`. Because src/forge/agychat.py:11-14 returns None whenever FORGE_WORKER or FORGE_RUNNER is present in os.environ, an `agy acp` worker spawned via src/forge/antigravity.py:379-381 (`--dangerously-skip-permissions` with machine.worker_env() setting FORGE_WORKER=1 at src/forge/machine.py:61) evaluates agychat.here() to None and bypasses the owner_only refusal on the default branch. By contrast, Claude Code and Codex workers are still refused because CLAUDECODE and CODEX_THREAD_ID are checked directly regardless of FORGE_WORKER. Plan read note 5 proposed `or agychat.here()` without weighing that agychat.here() exempts FORGE_WORKER=1. Check ANTIGRAVITY_CONVERSATION_ID, FORGE_WORKER, and FORGE_RUNNER directly at src/forge/merge.py:368 and add a FORGE_WORKER=1 refusal check in tests/test_antigravity_chat.py.",
+        "file": "src/forge/merge.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 368,
+        "priority": "P1",
+        "title": "forge merge enable lets Antigravity workers bypass the owner-only gate",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running Claude Code or Codex context hooks when ANTIGRAVITY_CONVERSATION_ID is present in the environment, or Antigravity firing SessionStart with hookEventName/conversationId on stdin without setting ANTIGRAVITY_CONVERSATION_ID in the hook environment.\n\nsrc/forge/agychat.py:20-29 decides whether to wrap nextstep.context_hook output solely from `os.environ.get(\"ANTIGRAVITY_CONVERSATION_ID\")`, ignoring CLAUDECODE/CODEX_THREAD_ID precedence (src/forge/repo.py:855-857), stdin hook payloads (unlike src/forge/deny.py:44, which inspects stdin JSON), and empty output. First, when CLAUDECODE or CODEX_THREAD_ID is set alongside ANTIGRAVITY_CONVERSATION_ID (which tests/test_antigravity_chat.py:79-82 itself leaves set before line 103), forge hook context emits Antigravity `injectSteps` JSON instead of Claude/Codex plain text; on SessionEnd (src/forge/nextstep.py:203-204, where native.coordinator_hook() returns True and prints nothing), it still prints `{\"injectSteps\": [{\"systemMessage\": {\"systemMessage\": \"\"}}]}`. Second, if Antigravity's SessionStart hook provides `hookEventName`/`conversationId` on stdin without exporting ANTIGRAVITY_CONVERSATION_ID to the hook subprocess (unverified live), agychat.context prints raw plain text instead of JSON and skips the FORGE_WORKER suppression at src/forge/agychat.py:22. Parse stdin once to distinguish Antigravity camelCase payloads from Claude/Codex snake_case payloads (preserving stdin for native.coordinator_hook()), respect CLAUDECODE/CODEX_THREAD_ID precedence, return without printing when captured output is empty, and unset CODEX_THREAD_ID before the hook check in tests/test_antigravity_chat.py:79.",
+        "file": "src/forge/agychat.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 20,
+        "priority": "P1",
+        "title": "agychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Walking Done-when 2 end to end as a user in an interactive Antigravity chat.\n\nThe branch's Functional check skips core user-facing paths of covered Done-when item 2: (1) it never exercised `forge start \"<idea>\"` (neither in Antigravity nor outside the sandbox); (2) in the live Antigravity 1.5.20 run, the chat sandbox denied access to the Forge checkout when the chat tried `forge next`, so `.agents/hooks.json` loading and firing (`SessionStart` startup text and `PreToolUse` command refusal) were never verified in Antigravity itself\u2014only invoked manually through `sh` with synthetic input and a manually set `ANTIGRAVITY_CONVERSATION_ID`; and (3) it explicitly leaves live cross-chat handover (continuing a started item in a restarted Antigravity chat or Claude Code/Codex) and answering a builder question unverified. Exercise the full Done-when 2 flow in a real Antigravity chat where the workspace hooks and Forge CLI can actually run (including `/hooks`, `SessionStart`, `PreToolUse`, `forge start \"<idea>\"`, `forge next` across chats, and `forge merge enable`) and record the observed results in `Functional check:`.",
+        "file": "src/forge/agychat.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 9,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      }
+    ],
+    "id": "fdaad6e5-8849-4ae2-b983-5da7cd64602c",
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-11-30T15:43:06.454795+00:00",
@@ -23,6 +105,10 @@
       "at": "2026-11-30T16:02:33.069369+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-11-30T16:26:58.682106+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
