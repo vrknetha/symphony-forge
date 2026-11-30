@@ -909,14 +909,15 @@ def allow_large(args: argparse.Namespace) -> None:
         print(f"Next: forge work {name}")
 
 
-def require_fix_changes(item: str, state: dict, top: Path, files: list[str]) -> None:
+def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
+                        decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
     if state.get("kind") != "fix":
         return
     def record(path: str) -> bool:
-        return path.startswith((".factory/", "plans/spotted", IDEAS))
+        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
 
-    if any(path and not record(path) for path in files):
+    if decisions or any(path and not record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
@@ -942,7 +943,10 @@ def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
         return False
     own = set(repo.git("rev-list", "--no-merges", "HEAD", "--not", start,
                        f"origin/{repo.default_branch(top)}", cwd=top).splitlines())
-    return not any(sha in own and any(file not in (path, IDEAS) for file in files)
+    from forge import review
+
+    ignored = {path, IDEAS} - review.owner_records(state)
+    return not any(sha in own and any(file not in ignored for file in files)
                    for sha, _, files in repo.commit_log(top, start))
 
 
