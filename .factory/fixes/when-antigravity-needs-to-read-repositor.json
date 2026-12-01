@@ -1,0 +1,16 @@
+{
+  "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
+  "branch": "fix/when-antigravity-needs-to-read-repositor",
+  "done_when": "The reported command prints the expected file-based answer, and one command-level test reproduces the empty answer before the fix and passes after it.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T02:42:06.584109+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "When Antigravity needs to read repository files to answer, forge ask can exit successfully without printing an answer."
+}
