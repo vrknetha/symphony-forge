@@ -1,6 +1,13 @@
 {
   "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
   "branch": "fix/when-antigravity-needs-to-read-repositor",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f81-79b0-79b3-8f5f-5b9b1059be9b",
+    "head": null,
+    "start": "0a8e34d92e8181c30f103c4f146a35bddbec0f2d"
+  },
   "done_when": "The reported command prints the expected file-based answer, and one command-level test reproduces the empty answer before the fix and passes after it.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
