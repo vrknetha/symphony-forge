@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 6,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1007,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 4,
       "harm": 3,
       "line": 142,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -53,8 +53,8 @@
       "gain": 3,
       "harm": 3,
       "line": 24,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
@@ -66,7 +66,7 @@
       "gain": 3,
       "harm": 3,
       "line": 50,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -89,77 +89,28 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "599aa08702e1149cbf6d68e26b38c0a57ba7cf2da00723d9ab688a6f368fac91",
-    "changed": "940c7feadd6c6b66f47182193bff43650f79cf90e25665bce3125e17a55b9439",
-    "commit": "0db2bdb1d92977df8322f34269fe4319f44df681",
+    "branch_diff": "a1a32ce45a43208c8e107216653c951448a7463244dd4463d6a840d6a9b19c9e",
+    "changed": "6a0a8f71b066349ad1096e9a4079533254caa12c2d81d54e080ebe210a3e965a",
+    "commit": "27de89d41be35d935abbc8d7cbcc15f70a648a9c",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the repository test suite or starter smoke fails tests/test_agent_ready.py::test_2_history_keeps_the_agent_that_acts_for_a_person[typescript].\n\nThis branch deleted `src/forge/templates/starter/libs/history/server/src/history.service.test.ts`, removed the `test` target from `src/forge/templates/starter/libs/history/server/project.json`, and moved the `viaAgent` test into `src/forge/templates/starter/apps/api/test/history.e2e-spec.ts:6-32`. However, `tests/test_agent_ready.py:94-99` was not updated: line 94 still asserts `(client / \"libs/history/server/src/history.service.test.ts\").is_file()` on every normal pytest run, and lines 97-99 still require `\"history records the agent that acts for a person\"` in `test-results/formats.xml` during live starter smoke instead of checking the replacement case in `live[\"api\"]`.",
-        "file": "src/forge/templates/starter/apps/api/test/history.e2e-spec.ts",
-        "gain": 4,
-        "harm": 3,
-        "line": 6,
-        "priority": "P1",
-        "title": "Deleting history.service.test.ts breaks test_agent_ready",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running tests/test_feature_command.py::test_1_feature_contracts_parse_and_plan_lines_build_in_one_step on TypeScript fails in the repository test suite.\n\n`tests/test_feature_command.py::test_1_feature_contracts_parse_and_plan_lines_build_in_one_step` fails on TypeScript in two places:\n1. `src/forge/feature.py:187-189` inserts the new `.oxlintrc.json` scope line with 14 leading spaces (`\\n              { \"sourceTag\": ...`), whereas `tests/test_feature_command.py:1007` expects 10 leading spaces (`\\n          { \"sourceTag\": ...`), so `assert after.count(part) == 1, rel` at `tests/test_feature_command.py:1020` fails.\n2. `tests/test_feature_command.py:1082` compares `_normalized_outputs(outputs[\"new\"][plural])` with `_normalized_outputs(outputs[\"adopted\"][plural])` across all written files, including `libs/{plural}/contracts/project.json` and `libs/{plural}/server/project.json`. `src/forge/feature.py:149-151` writes `\"oxlint libs/{plural}/{kind}\"` for the new starter and `\"eslint libs/{plural}/{kind}\"` for the earlier-adopted starter, and lines 1006-1032 normalize the lint config without normalizing those `project.json` lint commands, so line 1082 also fails.",
-        "file": "tests/test_feature_command.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1007,
-        "priority": "P1",
-        "title": "test_feature_command::test_1 fails on Oxlint indentation and lint targets",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Installing dependencies or removing the projects placeholder feature in a new Python starter app encounters eight nonexistent TypeScript workspace importers in pnpm-lock.yaml.\n\n`src/forge/templates/starter-python/pnpm-lock.yaml:142-251` records eight workspace importers that exist only in the TypeScript starter: `libs/auth/server`, `libs/core/server`, `libs/history/server`, `libs/mcp/server`, `libs/notifications/contracts`, `libs/notifications/server`, `libs/organisations/server`, and `libs/projects/server`. `src/forge/init.py:216-230` copies only `apps/web`, `libs/shared/util`, `libs/shared/ui`, `libs/core/web`, `tsconfig.base.json`, `.npmrc`, and `starter-python/` into a Python starter client (and `tests/test_python_starter.py:79-82` asserts those `libs/*/server` directories do not exist). Regenerate `starter-python/pnpm-lock.yaml` from a composed Python starter tree so frozen installs (`src/forge/templates/starter-python/Dockerfile:14`, `scripts/test.mjs:51`) match the workspace, `pnpm install` does not rewrite phantom importers, and removing `projects` in a Python starter (`src/forge/feature_remove.py:91`, `src/forge/templates/prototype-reference.md:64`) does not leave `libs/projects/server` in `pnpm-lock.yaml`.",
-        "file": "src/forge/templates/starter-python/pnpm-lock.yaml",
-        "gain": 4,
-        "harm": 3,
-        "line": 142,
-        "priority": "P1",
-        "title": "Python starter pnpm-lock.yaml includes eight nonexistent TypeScript importers",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - Breaking the lint scripts, shared-format rules, Python web boundary rule, or runtime Oxlint checks still lets the Proof list entries for Done-when item 2 pass.\n\nThe Proof list for Done-when item 2 names only `tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors` and `tests/test_feature_command.py::test_2_the_new_feature_works_like_projects`. `test_1` (`tests/test_starter_lint_settings.py:24-53`) parses `.oxlintrc.json` and checks dependencies, but never verifies that root `package.json` `scripts[\"lint\"]` runs `oxlint`, never checks the shared-format rules (`no-restricted-globals`/`no-restricted-properties`) in either starter, and never checks the Python web boundary rule (`eslint/no-restricted-imports` in `src/forge/templates/starter-python/.oxlintrc.json:331-356`). Meanwhile, the Proof list omits `tests/test_defaults_formats.py::test_3_dates_times_and_money_come_from_the_shared_helpers`, `tests/test_libs_layout.py::test_1_server_code_is_split_by_module`, `::test_2_a_new_module_web_library_cannot_import_another_modules_server`, `::test_3_the_python_web_app_uses_the_same_libraries`, and `tests/test_starter_lint_settings.py::test_2_a_module_mock_in_a_test_fails_lint` (and the local live Python smoke timed out before its assertions).",
+        "body": "chunk 2/2:\n\nGain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - Ignoring test files or breaking @interfere/landmines so a test that mocks a module passes lint still lets every Proof list entry for Done-when item 2 pass.\n\nThis previous finding is only partially fixed. `tests/test_starter_lint_settings.py:24-73` now checks `scripts[\"lint\"]`, shared-format rules, and the Python web boundary rule, and the Proof list now includes `tests/test_defaults_formats.py::test_3_dates_times_and_money_come_from_the_shared_helpers`, `tests/test_libs_layout.py::test_1_server_code_is_split_by_module`, `::test_2_a_new_module_web_library_cannot_import_another_modules_server`, `::test_3_the_python_web_app_uses_the_same_libraries`, and `tests/test_python_starter.py::test_2_an_import_of_another_modules_internals_fails_the_tests`. However, `tests/test_starter_lint_settings.py::test_2_a_module_mock_in_a_test_fails_lint`\u2014explicitly named as missing in the previous round\u2014is still omitted from the Proof list for Done-when item 2 and remains gated by `@pytest.mark.skipif(os.environ.get(\"FORGE_STARTER_LIVE\") != \"1\", ...)` at `tests/test_starter_lint_settings.py:77` instead of returning early when `not LIVE` like the other live starter tests on the Proof list (`tests/test_defaults_formats.py:67`, `tests/test_libs_layout.py:215-218,260-261`). Because no listed Proof list test runs Oxlint against a module mock (`vi.mock(...)`)\u2014and `test_1` only parses `.oxlintrc.json` without checking `ignorePatterns` or `@interfere/landmines` in `package.json`\u2014the Done-when item 2 clause \"so a test that mocks a module fails lint\" still has no Proof list entry that fails if mock detection breaks at runtime.",
         "file": "tests/test_starter_lint_settings.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 24,
+        "line": 77,
         "priority": "P1",
         "title": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
         "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - Deleting the shipped agent guidance for applying faster-check suggestions only after owner agreement through a fix, or breaking doctor on a new starter, still lets Done-when item 3's sole proof pass.\n\n`tests/test_faster_checks_suggestions.py:50-67` is the only Proof list entry for Done-when item 3, which requires both that doctor/upgrade name missing changes without making them and that the agent applies one only after the owner agrees, through a fix. The test never checks that the shipped guides (`.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) contain the `Faster checks for an existing app` guidance to ask the owner and apply each change through a fix. In addition, line 51 does not assert `done.returncode == 0` for `sync`, and lines 61-67 check only `--starter` (not `--starter python`) without verifying that `forge doctor` ran to completion rather than failing early before `quicktest.faster_checks(top)`.",
-        "file": "tests/test_faster_checks_suggestions.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 50,
-        "priority": "P1",
-        "title": "Test: 3: tests/test_faster_checks_suggestions.py::test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nIn `src/forge/templates/starter-python/.oxlintrc.json:206-233`, three override blocks are redundant or target files that do not exist in the Python starter:\n- `scripts/**/*.mjs` (lines 206-219) turns off seven rules (`eslint/max-statements`, `import/no-nodejs-modules`, `node/no-process-env`, `node/no-sync`, `node/no-top-level-await`, `oxc/no-async-await`, `promise/avoid-new`) that are already `\"off\"` in top-level `rules` (lines 62, 95, 99-102, 106).\n- `apps/web/vitest.config.ts` (lines 220-227) turns off `import/no-nodejs-modules`, which is already `\"off\"` at line 95.\n- `libs/history/server/src/history.service.ts` and `libs/notifications/server/src/notifications.service.ts` (lines 228-233) exist only in the TypeScript NestJS/Prisma starter.\nRemoving these three blocks keeps the Python lint config aligned with the files the Python starter actually ships.",
-        "file": "src/forge/templates/starter-python/.oxlintrc.json",
-        "gain": 2,
-        "harm": 1,
-        "line": 206,
-        "priority": "P2",
-        "title": "Simpler: redundant and NestJS-only overrides in starter-python/.oxlintrc.json \u2192 remove them",
-        "work": 1
       }
     ],
-    "id": "17ea83bd-e71a-4384-b462-4ec639898694",
-    "status": "blocked"
+    "id": "3f8cbc4c-90dd-4caa-96a1-583b5fefa308",
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T20:44:04.033921+00:00",
@@ -193,6 +144,10 @@
       "at": "2026-12-01T00:10:53.663833+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T00:30:21.968628+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_starter_lint_settings.py\tTest: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "kind": "edge",
+      "path": "tests/test_starter_lint_settings.py",
+      "line": 77,
+      "text": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "from": "review",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\tsrc/forge/templates/starter-python/.oxlintrc.json\tSimpler: redundant and NestJS-only overrides in starter-python/.oxlintrc.json \u2192 remove them",
       "kind": "simplify",
       "path": "src/forge/templates/starter-python/.oxlintrc.json",
