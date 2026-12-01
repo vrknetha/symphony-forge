@@ -1,6 +1,13 @@
 {
   "base": "6616b39714ae14839f303962a09e0a6f1a86e0e2",
   "branch": "fix/the-v1-2-55-full-test-run-on-badf98d20-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23121-4b1d-7731-9b41-e3319cc6bbc8",
+    "head": null,
+    "start": "385ded9d1c2a20dc0f2b76172f87fb822707c130"
+  },
   "done_when": "tests/test_ci_retries_failed_test_jobs.py, tests/test_guide_loads_by_topic.py and tests/test_lanes_tests.py pass on the fix branch, fixing the code or the out-of-date test, without weakening what each test's rule checks",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
