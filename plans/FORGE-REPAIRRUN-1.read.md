@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-01T09:20:28.341326+00:00
-seconds: 775.175
-read_hash: fe3c45d52cb32a59328dda3b1def7dcd457e9eb7
-round: 1
-passed: no
-doc_seen: fe3c45d52cb32a59328dda3b1def7dcd457e9eb7
+read_at: 2026-12-01T09:42:46.083250+00:00
+seconds: 43.483
+read_hash: ff07032ccb9fdac282adbedf927dc623e9a7e6c3
+round: 2
+passed: yes
+doc_seen: ff07032ccb9fdac282adbedf927dc623e9a7e6c3
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: b493bfa025017120e5d073867db24cf72090c4ae
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -47,3 +47,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Test
    In `src/forge/nextstep.py:441-444`, a failed `workflow_dispatch` full run generates `why` and `done_when` with `kind = "manual"` (`The manual <workflow> run fails on <branch>` and `...on the next manual run on <branch>`) instead of `"scheduled"`. When a first repair merges, its dispatched full run fails, and a second repair is started from `forge next` (the recovery scenario in item 2), `RUN`'s current Tests cell ("against merged repair and non-repair fixtures") would pass with only a `scheduled` fixture while a dispatch job that matches only `"scheduled"` silently fails to launch the second full run. Name both `scheduled` and `manual` repair fixtures in `RUN`'s Tests cell.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
