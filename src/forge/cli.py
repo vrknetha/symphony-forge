@@ -181,6 +181,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             from forge import runner
             runner.wake(Path.cwd())
         return result
+    except repo.Refused as refusal:
+        # A held part: start the runner, which waits for a passing full run and carries the part on.
+        if args.words == "land":
+            from forge import merge, runner
+            if refusal.entry is merge.REFUSALS["red_default"]:
+                runner.wake(Path.cwd())
+        raise
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.
         repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),

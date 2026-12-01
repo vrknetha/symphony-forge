@@ -20,11 +20,14 @@ STORY = "nightly-hold-manual-run"
 @pytest.mark.platform
 @pytest.mark.parametrize("latest,conclusion", [
     ("workflow_dispatch", "success"), ("workflow_dispatch", "failure"),
-    ("schedule", "failure"), ("schedule", None), ("schedule", "cancelled"),
-], ids=["manual-pass", "manual-failure", "newer-nightly-failure", "rerun-running", "rerun-cancelled"])
+    ("schedule", "failure"), ("schedule", None), ("schedule", "cancelled"), ("schedule", "unreadable"),
+], ids=["manual-pass", "manual-failure", "newer-nightly-failure", "rerun-running", "rerun-cancelled",
+        "rerun-attempt-unreadable"])
 def test_1_newest_finished_full_run_decides_story_merge(env, latest, conclusion):
     item = _ready_task(env)
-    newest = {"id": 44, "event": latest, "conclusion": conclusion, "run_attempt": 2,
+    # An earlier attempt GitHub cannot return must not let an older success clear the hold.
+    unreadable = conclusion == "unreadable"
+    newest = {"id": 44, "event": latest, "conclusion": None if unreadable else conclusion, "run_attempt": 2,
               "created_at": "2026-11-20T05:00:00Z", "head_branch": "main",
               "display_title": "Repair full suite", "html_url": NIGHTLY_URL}
     older = {**newest, "id": 43, "run_attempt": 1,
@@ -41,7 +44,7 @@ def test_1_newest_finished_full_run_decides_story_merge(env, latest, conclusion)
                        stdout=json.dumps({"workflow_runs": [run for run in (newest, older)
                                                             if run["event"] == event]}))
     env.gh.respond("api", "repos/{owner}/{repo}/actions/runs/44/attempts/1",
-                   stdout=json.dumps({"conclusion": "failure"}))
+                   **({"stderr": "HTTP 502", "exit": 1} if unreadable else {"stdout": json.dumps({"conclusion": "failure"})}))
     _merge_at_github(env, branch=f"task/SHOP-{item.split('/', 1)[-1]}")
 
     merged = env.repo.forge("merge", item)
@@ -49,6 +52,10 @@ def test_1_newest_finished_full_run_decides_story_merge(env, latest, conclusion)
     if conclusion == "success":
         assert merged.returncode == 0, merged.stdout + merged.stderr
         assert len(env.gh_calls("pr", "merge")) == 1
+    elif unreadable:
+        assert merged.returncode != 0
+        assert "The checks are not green yet: GitHub did not answer" in merged.stderr, merged.stderr
+        assert not env.gh_calls("pr", "merge")
     else:
         assert merged.returncode != 0
         assert f"The full run Repair full suite ({NIGHTLY_URL}) failed. Hold this task." in merged.stderr

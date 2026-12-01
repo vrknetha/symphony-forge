@@ -487,8 +487,12 @@ def red(top: Path, *, item: str = "") -> str:
         runs.extend(found)
     runs.sort(key=lambda run: run.get("created_at", ""), reverse=True)
     for run in runs:
-        if (run := board_facts.finished_full_run(top, run)) is None:
-            continue
+        try:
+            if (run := board_facts.finished_full_run(top, run, strict=True)) is None:
+                continue
+        except ValueError as error:  # an unreadable earlier attempt must not let an older run decide
+            repo.refuse(checks.REFUSALS["not_green"], item=item,
+                        reason=f"GitHub did not answer: {str(error).rstrip('.')}")
         if run.get("conclusion") != "failure":
             return ""
         name = run.get("display_title") or run.get("name") or "Full test suite"

@@ -211,8 +211,19 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
     def reads():
         return len(land.gh.calls("api", path=FULL_RUNS))
 
-    monkeypatch.delenv("FORGE_NO_RUNNER")
-    assert land.repo.forge("lanes").returncode == 0
+    if merger == "human":
+        # A person's own land run hits the hold with no runner alive; the refusal must start one.
+        monkeypatch.delenv("CLAUDECODE", raising=False)
+        monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+        assert land.repo.forge("task", "start", item).returncode == 0
+        first = land.repo.forge("land", item)
+        assert first.returncode == 1, first.stdout + first.stderr
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        held = land.repo.forge("land", item)
+        assert held.returncode == 1 and "Forge starts the full suite" in held.stderr, held.stderr
+    else:
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
     _wait_for(lambda: f"[{item}] The full run Main branch suite failed. Hold this task." in log(),
               timeout=60, detail=log)
     # A queued recovery and then a failed recovery keep the hold in place.
@@ -225,11 +236,13 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
         _wait_for(lambda: reads() >= seen + 4, timeout=30, detail=log)
     assert f"{item} is ready; a human merges" not in log()
     assert not (land.repo.bin / f"merged-task-{STORY}-ONE").exists()
+    # Checked before the pass: the human-merge handoff after it records its own notice.
+    assert f"[stop {item} " not in log()
 
     _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
     if merger == "agent":
         _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
     else:
         _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
-    assert f"[stop {item} " not in log()
-    assert log().count(f"[{item}] Building {item}.") == 1, log()
+    # One build in all: the runner's own (agent) or the person's land run (human), never a repeat.
+    assert log().count(f"[{item}] Building {item}.") == (1 if merger == "agent" else 0), log()

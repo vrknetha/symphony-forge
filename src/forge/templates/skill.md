@@ -382,8 +382,8 @@ clears the hold without a wait for the next scheduled run. A queued, running or 
 not clear it. Fixes can still merge so the repair can reach the default branch. A green result or
 no finished full run does not stop merges. When a person merges, land holds the story part with
 the same repair advice. `forge land <part>` exits 1 at the hold, and `forge land --all` lists the
-held part under Needs you. The background runner waits on a held part instead of stopping for
-you: when a newer full run passes, it continues the part to its normal merge step, or to the
+held part under Needs you. The hold starts the background runner if none is running. The runner
+waits on a held part instead of stopping for you: when a newer full run passes, it continues the part to its normal merge step, or to the
 ready-to-merge handoff when a person merges.
 Forge cannot stop a merge on GitHub. No saved records change on upgrade.
 

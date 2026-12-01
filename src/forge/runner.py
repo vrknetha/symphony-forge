@@ -709,6 +709,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                        and (top, item) not in polling
                                        and not _ready_for_human(top, item, tree, state)))
                 ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
+                resumed: set[tuple[Path, str]] = set()  # full-run waits that ended this pass
                 forge_dir = repo.forge_dir(top)
                 plans = {key: tree for key, tree in story.stories_here(top).items()
                          if (top, key) not in quiet and not stops.stopped(top, key)
@@ -737,6 +738,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if held and not _still_red(top, held[0][1]):
                         for key in held:
                             polling.pop(key)
+                            resumed.add(key)
                     current, unstarted = _current_parts(top, cutoff)
                     ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
                 if top in tidy_needed:
@@ -786,8 +788,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 if elsewhere:
                     pending_repos.add(top)
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
+                # The recency window picks new work; a full-run wait already accepted outlives it.
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in local_items
-                                 if (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
+                                 if (top, item) in resumed or polling.get((top, item), {}).get("full_run")
+                                 or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
                 active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                 for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
                             if k[0] == top and k not in active_keys]:
