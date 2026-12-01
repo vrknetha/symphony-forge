@@ -49,7 +49,8 @@ def _review_family(env, monkeypatch, tmp_path, case):
         expected = ("Codex, which isn't installed" if case == "missing" else
                     "Forge will not let Claude Code review it.")
         assert expected in closed.stderr
-        assert ("forge doctor --fix" if case == "missing" else "set reviews in forge.local.toml") in closed.stderr
+        assert ("forge doctor --fix" if case == "missing" else
+                f"forge close {item} --reviewer <family>") in closed.stderr
         assert env.review_calls() == []
     else:
         assert closed.returncode == 0, closed.stdout + closed.stderr

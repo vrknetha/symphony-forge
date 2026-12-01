@@ -110,9 +110,9 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
     if family == "both":
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
     name = FAMILY_NAMES[family]
-    if selected and built_by and (family == built_by or _earlier_builder(item, family)):
+    if selected and (family == built_by or _earlier_builder(item, family)):
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
-                     "ask the owner, then set reviews in forge.local.toml to another family"))
+                     f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
     if family == "antigravity":
         from forge import antigravity
         if message := antigravity.problem():

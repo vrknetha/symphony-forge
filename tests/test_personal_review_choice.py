@@ -76,7 +76,7 @@ def test_2_local_reviews_selects_the_reviewer_and_refuses_the_builder(
         refused = env.close(item)
         assert refused.returncode == 1, refused.stdout + refused.stderr
         assert f"{name} built {item}, so Forge will not let {name} review it." in refused.stderr
-        assert "set reviews in forge.local.toml" in refused.stderr
+        assert f"forge close {item} --reviewer <family>" in refused.stderr
         assert not env.review_calls()
 
     repo.write("forge.local.toml", 'reviews = "antigravity"\n')

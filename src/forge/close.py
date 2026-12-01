@@ -80,11 +80,22 @@ def close(args: argparse.Namespace) -> int:
     return checks.publish_on_exit(top, lambda: _close(args, top))
 
 
+def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
+                   requested: str | None, skip: dict[str, str] | None) -> dict[str, Any]:
+    family = requested or state.get("reviewer")
+    if family:
+        cfg = {**cfg, "reviews": family}
+    if not skip and (family or not (state.get("review") or {}).get("skipped")):
+        review.require_engine(cfg, state, item)
+    return cfg
+
+
 def _close(args: argparse.Namespace, top: Path) -> int:
     from forge import backfill, nextstep, records, routing
     from forge.merge import ENABLE
 
     item = args.item
+    reviewer = getattr(args, "reviewer", None)
     state, cfg = repo.read_state(item, top) or {}, repo.config(top)
     skip = review_skip.requested(args, top, item, state)
     retried_history = (repo.forge_dir(top) / "backfill-pending").exists()
@@ -209,8 +220,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         return _merged(top, item)
 
     checks.required(top, default)
-    if not (skip or (state.get("review") or {}).get("skipped")):
-        review.require_engine(routing.routed_reviews(top, cfg), state, item)  # before merging or committing state
+    _review_config(routing.routed_reviews(top, cfg), state, item, reviewer, skip)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -259,7 +269,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     task.check_settings_change(item, top, state, default)
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
-    cfg = routing.routed_reviews(top, records.sample_data_off(top, item))
+    cfg = _review_config(routing.routed_reviews(top, records.sample_data_off(top, item)),
+                         state, item, reviewer, skip)
+    if reviewer and reviewer != state.get("reviewer"):
+        state["reviewer"] = reviewer
+        _save(top, item, state, "Save the reviewer for this item")
     local_tests = cfg["test_place"] == "local"
     if not local_tests and "tests" in state:
         state.pop("tests")
@@ -1161,7 +1175,10 @@ COMMANDS = [{
              (('--resolve',), {"choices": ["more", "narrow", "split", "accept", "switch", "same"]}),
              (('--tool',), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
                             "help": "With --resolve switch, choose claude, codex, or antigravity"}),
+             (('--reviewer',), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                                "help": "Choose an installed reviewer (claude, codex, or antigravity) who did not "
+                                        "build any round. The choice lasts until you choose another."}),
              (('--reason',), {"help": "The person's reason for a skip or choice after a review loop stop"})],
     "position": 150,
-    "listing": "| `forge close <item>` | Closes a task or fix; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes get one full review; story parts use task_review_rounds, two by default; ordinary findings become named follow-ups at the limit; an open P0 or required finding after two reviews (two blocked reviews for a fix) waits for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; use `--resolve switch --tool <family>` with `--reason` to choose a builder for a stuck item; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
+    "listing": "| `forge close <item>` | Closes a task or fix; `--reviewer <family>` saves an eligible reviewer for the item; `--show` prints the latest saved review in full, with each finding's open, dismissed or follow-up state, and runs no tests or review; `--no-review --by \"<name>\" --reason \"<why>\"` skips only the model review when a person asks, unless an earlier review blocked the item; fixes get one full review; story parts use task_review_rounds, two by default; ordinary findings become named follow-ups at the limit; an open P0 or required finding after two reviews (two blocked reviews for a fix) waits for `--resolve more`, `split` or `accept` with `--reason \"<human's choice>\"`; use `--resolve switch --tool <family>` with `--reason` to choose a builder for a stuck item; docs-only changes skip local and generated CI tests, and the required tests check passes with a docs-only note |",
 }]
