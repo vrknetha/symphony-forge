@@ -116,7 +116,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T14:02:15.685435+00:00",
@@ -139,12 +139,23 @@
       "at": "2026-12-01T15:44:36.473954+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:47:16.227473+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T15:44:36.473954+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/function_map.py",
-    "wait_id": "baf739af-40bf-4db8-9967-cea8aee9f408"
+    "reason": "Coordinator: round 1 reviewed an empty branch (Forge bug), so round 2 was the first real review; one more round is the default",
+    "wait_id": "baf739af-40bf-4db8-9967-cea8aee9f408",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
