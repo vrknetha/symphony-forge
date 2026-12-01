@@ -21,6 +21,8 @@ from test_merge_command import _merge_at_github, _ready
 STORY = "fewer-main-runs"
 NIGHTLY_RUNS = "repos/{{owner}}/{{repo}}/actions/workflows/{workflow}/runs"
 NIGHTLY_URL = "https://github.com/acme/shop/actions/runs/44"
+REPAIR = ("Next: merge the repair fix that forge next shows. Forge starts the full suite on the default "
+          "branch after that fix merges, and this task continues when the suite passes.")
 
 
 def _nightly(env, result: str | None, workflow: str = "forge.yml", event: str = "schedule") -> None:
@@ -82,8 +84,7 @@ def test_2_failed_nightly_run_blocks_a_story_task_with_repair_details(env, workf
 
     assert merged.returncode != 0
     assert merged.stderr == (
-        f"The full run Main branch suite ({NIGHTLY_URL}) failed. Hold this task.\n"
-        "Next: start a fix for it and merge that fix. After the repair, start a full run by hand on the default branch to clear the hold.\n")
+        f"The full run Main branch suite ({NIGHTLY_URL}) failed. Hold this task.\n{REPAIR}\n")
     assert not env.gh_calls("pr", "merge")
     _assert_nightly_query(env, workflow)
 
@@ -144,10 +145,9 @@ def test_5_human_merge_advice_names_the_failed_nightly_and_repair(env, queued):
     ready = env.repo.forge("land", "--all" if queued else item)
 
     output = ready.stdout + ready.stderr
-    assert ready.returncode != 0, output
+    assert ready.returncode == 1, output
     assert f"The full run Manual repair suite ({NIGHTLY_URL}) failed. Hold this task." in output
-    advice = ("Next: start a fix for it and merge that fix. After the repair, "
-              "start a full run by hand on the default branch to clear the hold.")
+    advice = REPAIR
     assert advice in output
     assert f"{item} is ready; a human merges" not in output
     if queued:
