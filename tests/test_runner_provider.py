@@ -67,3 +67,25 @@ def test_2_retired_runner_names_give_replacements(repo, tmp_path, monkeypatch):
         assert _calls(log)[-1]["args"] == ["tool", "run", "--from", f"symphony-forge=={OLD.removeprefix('v')}",
                                           "forge", *command]
     assert aws_calls(repo.bin) == []
+
+
+def test_3_provider_refusals_name_the_unsupported_use(repo):
+    from ssh_host import machine
+    install_fake_aws(repo.bin)
+    host = machine(repo)
+    version = repo.forge("--version").stdout.split()[-1]
+    for setting, args, use, supported in (
+            ('runners = "ssh"', ("--runners", "setup"), "runners", "aws"),
+            ('boxes = "aws"', ("--box", "setup", "--host", "devbox"), "boxes", "ssh")):
+        repo.write("forge.toml", f'version = "{version}"\n{setting}\n')
+        refused = repo.forge("lanes", *args)
+        assert refused.returncode != 0, refused.stdout
+        name = setting.split('"')[1]
+        assert refused.stderr.splitlines()[0] == f'Provider "{name}" does not support {use}.'
+        assert _next(refused) == f'Next: in a settings fix, set {use} = "{supported}" or {use} = "off".'
+    assert aws_calls(repo.bin) == [] and host.calls() == []
+
+    # A name no provider has keeps the usual choice error.
+    repo.write("forge.toml", f'version = "{version}"\nrunners = "gcp"\n')
+    unknown = repo.forge("lanes", "--runners", "setup")
+    assert "forge.toml is not usable: runners must be one of off, aws." in unknown.stderr
