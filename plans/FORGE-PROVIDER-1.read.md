@@ -1,18 +1,18 @@
 ---
 reader: codex (its own default model)
-read_at: 2026-12-01T11:59:17.697323+00:00
-seconds: 628.491
-read_hash: 7eee981c9d04d7095a01a2fcfef829f6be734fdb
-round: 9
+read_at: 2026-12-01T12:12:13.892471+00:00
+seconds: 413.325
+read_hash: e26f58059415ce541509a5ebac14faf076106b27
+round: 10
 passed: yes
-doc_seen: 7eee981c9d04d7095a01a2fcfef829f6be734fdb
+doc_seen: e26f58059415ce541509a5ebac14faf076106b27
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 3d18f4be927649d491025c16acc9b01f3548ef37
+notes_seen: 896bdc1409960890895c6df576e05db690ca0762
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a1d08a-3b0f-7ba3-8056-a21706cc3701
 session:
-loop_choice: accept
-loop_reason: round limit: builders must prove the open notes
+loop_choice:
+loop_reason:
 read_bar: narrow
 ---
 # Cold read notes
@@ -520,3 +520,24 @@ No live AWS or GitHub setup was tested.
     Gain 5, Work 2, Harm 3
    Disposition: cut - For the builders now gives the minute timer its own scheduler role, allowed to invoke only the timer function, inside the boundary.
 
+## Round 10
+
+79. **Advisory: Disputed keep 74: the boundary deny also prevents ordinary updates.**  
+    Raise: Plan gap  
+    Case: normal use - A later Forge release needs to change the boundary for an existing stack. [The plan](/plans/FORGE-PROVIDER-1.md:63) denies the setup identity permission to create or select policy versions, yet says the boundary can change through a stack update. Changing a managed policy creates a [new version](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-versioning.html), and CloudFormation [uses the caller’s credentials by default](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html). The plan specifies neither an exception for that update nor a separate CloudFormation role, so the scoped operator cannot make the change as written.  
+    Gain 4, Work 2, Harm 3
+
+80. **Advisory: Disputed keep 75: removing the stop leaves no action to check.**  
+    Raise: Not done  
+    Case: normal use - The owner removes `aws_spend_stop` and runs setup. [The plan](/plans/FORGE-PROVIDER-1.md:65) says the action exists only while the setting is present, but also requires setup to read it after the update and report restored starts only when it is `STANDBY`. Once the action is removed, that check cannot pass, even if the deny policy was reversed. This breaks the removal path; note 75 concerned rearming a raised stop.  
+    Gain 5, Work 1, Harm 3
+
+81. **Advisory: Disputed keep 75: recovery does not specify waiting between action states.**  
+    Raise: Test  
+    Case: normal use - The owner raises a stop that has run. [Setup](/plans/FORGE-PROVIDER-1.md:65) requests reversal and then reset, but does not specify waiting for reversal to finish or for reset to reach standby. AWS exposes `REVERSE_IN_PROGRESS` and `RESET_IN_PROGRESS` as [action states](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Action.html). A test that moves directly between completed states can pass while real setup encounters an action still in progress.  
+    Gain 4, Work 2, Harm 3
+
+82. **Advisory: Setup can verify a quota that is already in use.**  
+    Raise: Not done  
+    Case: normal use - The account’s standard-instance quota is eight processors, all used by existing machines. With a limit of two, [setup](/plans/FORGE-PROVIDER-1.md:61) sees a quota of eight and passes, but no AWS runner can start. AWS counts [running instances against that quota](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html); the waiting jobs can remain queued until they time out. No live AWS or GitHub setup was tested.  
+    Gain 5, Work 2, Harm 3
