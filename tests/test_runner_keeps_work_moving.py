@@ -111,10 +111,18 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused"])
+@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
+                                  "full_run_agent", "full_run_human", "full_run_merge"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
     if wait == "reload":
         _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
+        return
+    if wait == "full_run_merge":
+        _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload)
+        return
+    if wait.startswith("full_run_"):
+        _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
+                                                       monkeypatch, claude_payload)
         return
     if wait == "merge_deadline":
         request.getfixturevalue("fake_clock")
@@ -174,3 +182,131 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
     if wait == "start_refused":
         log = _runner_log(land)
         assert log.count(f"[task start {STORY}/ONE]") == 1 and "already exists" in log, log
+
+
+FULL_RUNS = "repos/{owner}/{repo}/actions/workflows/forge.yml/runs"
+
+
+def _full_runs(land, *runs: dict) -> None:
+    for event in ("schedule", "workflow_dispatch"):
+        land.gh.respond("api", FULL_RUNS, "--method", "GET", "--raw-field", f"event={event}",
+                        stdout=json.dumps({"workflow_runs": [run for run in runs if run["event"] == event]}))
+
+
+def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monkeypatch, claude_payload):
+    # Test-audit: the runner must wait on a failed full run, not stop for the owner, and resume
+    # the ready part once a newer full run passes. Before this change the hold refusal recorded
+    # an owner stop and the part stayed held after the pass. Only GitHub is faked.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, f'merge = "{merger}"\nfull_suite_workflow = "forge.yml"\n')
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    failed = {"id": 1, "event": "schedule", "conclusion": "failure", "head_branch": "main",
+              "created_at": "2026-12-01T01:00:00Z", "display_title": "Main branch suite"}
+    _full_runs(land, failed)
+    item = f"{STORY}/ONE"
+
+    def log():
+        return _runner_log(land)
+
+    def reads():
+        return len(land.gh.calls("api", path=FULL_RUNS))
+
+    if merger == "human":
+        # A person's own land run hits the hold with no runner alive; the refusal must start one.
+        monkeypatch.delenv("CLAUDECODE", raising=False)
+        monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+        assert land.repo.forge("task", "start", item).returncode == 0
+        first = land.repo.forge("land", item)
+        assert first.returncode == 1, first.stdout + first.stderr
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        held = land.repo.forge("land", item)
+        assert held.returncode == 1 and "Forge starts the full suite" in held.stderr, held.stderr
+    else:
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
+    _wait_for(lambda: f"[{item}] The full run Main branch suite failed. Hold this task." in log(),
+              timeout=60, detail=log)
+    # A queued recovery and then a failed recovery keep the hold in place.
+    queued = {"id": 2, "event": "workflow_dispatch", "status": "queued", "conclusion": None,
+              "head_branch": "main", "created_at": "2026-12-01T02:00:00Z"}
+    for runs in ((queued, failed), ({**queued, "id": 3, "status": "completed", "conclusion": "failure",
+                                     "display_title": "Recovery suite"}, failed)):
+        _full_runs(land, *runs)
+        seen = reads()
+        _wait_for(lambda: reads() >= seen + 4, timeout=30, detail=log)
+    assert f"{item} is ready; a human merges" not in log()
+    assert not (land.repo.bin / f"merged-task-{STORY}-ONE").exists()
+    # Checked before the pass: the human-merge handoff after it records its own notice.
+    assert f"[stop {item} " not in log()
+
+    _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
+    if merger == "agent":
+        _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+    else:
+        _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
+    # One build in all: the runner's own (agent) or the person's land run (human), never a repeat.
+    assert log().count(f"[{item}] Building {item}.") == (1 if merger == "agent" else 0), log()
+
+
+# Holds the lock that a running forge land --all holds, until its input closes.
+QUEUE_HOLDER = (
+    "import pathlib, sys\n"
+    "f = pathlib.Path(sys.argv[1]).open('ab')\n"
+    "if sys.platform == 'win32':\n"
+    "    import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)\n"
+    "else:\n"
+    "    import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+    "print('LOCKED', flush=True)\n"
+    "sys.stdin.read()\n"
+)
+
+
+def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload):
+    # Test-audit: a person's forge merge on a held part must start the runner (before, only forge land
+    # did), and while forge land --all holds its lock the runner must leave the parts in close to it
+    # (before, it took a part's land lock from the queue, which then gave lock advice). TWO, not built
+    # yet, is outside the queue: the runner starting it proves the runner made its pass. Only GitHub is faked.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, 'merge = "agent"\nfull_suite_workflow = "forge.yml"\n')
+    plan = TWO_PART_PLAN.replace("| none | ONE |", "| none | |")
+    folder = _setup_two_part_story(land, key=STORY, plan=plan)
+    _approve(land, folder, plan, claude_payload, monkeypatch)
+    failed = {"id": 1, "event": "schedule", "conclusion": "failure", "head_branch": "main",
+              "created_at": "2026-12-01T01:00:00Z", "display_title": "Main branch suite"}
+    _full_runs(land, failed)
+    one, two = f"{STORY}/ONE", f"{STORY}/TWO"
+    hold = "The full run Main branch suite failed. Hold this task."
+
+    def log():
+        return _runner_log(land)
+
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+    assert land.repo.forge("task", "start", one).returncode == 0
+    # The stub builder writes work-<n>.txt; ONE's extra file keeps the two parts' changes apart.
+    land.commit(land.tmp / f"repo-{STORY}-ONE", "work-0.txt", "first part\n", "First part")
+    first = land.repo.forge("land", one)
+    assert first.returncode == 1 and hold in first.stderr, first.stdout + first.stderr
+    holder = subprocess.Popen([sys.executable, "-c", QUEUE_HOLDER,
+                               (land.repo.path / ".git" / "forge" / "land-all.lock").as_posix()],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "LOCKED"
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        merged = land.repo.forge("merge", one)
+        assert merged.returncode == 1 and "Forge starts the full suite" in merged.stderr, merged.stderr
+        _wait_for(lambda: f"[{two}] {hold}" in log(), timeout=90, detail=log)
+        assert f"[{one}] " not in log(), log()
+    finally:
+        holder.stdin.close()
+        holder.wait(timeout=10)
+    _wait_for(lambda: f"[{one}] {hold}" in log(), timeout=60, detail=log)
+    assert f"[stop {one} " not in log() and f"[stop {two} " not in log(), log()
+    _full_runs(land, {"id": 2, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
+                      "head_branch": "main", "created_at": "2026-12-01T02:00:00Z"}, failed)
+    _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)

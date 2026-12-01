@@ -96,7 +96,9 @@ def _prompt(top: Path, idea: str, prototype: bool) -> str:
     prompt += ("\nFor a fix, list each predicted code file as File: <repo-relative path>. "
                "Exclude tests, Markdown, generated files (including lockfiles), and files that forge sync writes. "
                "If one repair needs more than five code files, keep Lane: fix and list them all; "
-               "Forge asks for the size allowance before work starts.\n")
+               "Forge asks for the size allowance before work starts. "
+               "Also list scoped test files as File: lines so close can check for their work. "
+               "They do not count toward the five-code-file limit.\n")
     if not prototype:
         prompt += ("\nFor a big idea or a change to how people use the product, reply:\n"
                    "Lane: plan\nReason: <one plain sentence>\nKey: <new story key>\n"

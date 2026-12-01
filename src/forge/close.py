@@ -322,6 +322,13 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     ancestor = repo.git("merge-base", base, head, cwd=top)
     # The immutable read above is reused unless reconciliation merged remote work into HEAD.
     files = repo.git("diff", "--name-only", "-z", "--no-renames", ancestor, head, cwd=top).split("\0")
+    if all(path.startswith(review.BOOKKEEPING) for path in files if path):
+        scope = (review.cells(review.task(top, item, head)[2].get("scope", "")) if "/" in item
+                 else state.get("scope", []))
+        if any(not path.startswith((*review.BOOKKEEPING, "docs/")) and
+               not path.lower().endswith(".md") for path in scope):
+            detail = " The worktree has uncommitted changes." if done_when_proof.uncommitted(top) else ""
+            raise repo.Refused(f"The branch holds no work.{detail}", f"forge work {item}")
     decisions = review.owner_decisions(top, ancestor, files, state)
     task.require_fix_changes(item, state, top, files, decisions)
     records_only = not decisions and all(
