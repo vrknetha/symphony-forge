@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-01T09:36:35.467234+00:00
-seconds: 761.701
-read_hash: e2a5460e00b59347dd6b70a6f25118754f8bd62a
-round: 1
-passed: no
-doc_seen: e2a5460e00b59347dd6b70a6f25118754f8bd62a
+read_at: 2026-12-01T09:47:02.347230+00:00
+seconds: 118.655
+read_hash: a0ab3dbfef84754a673a95f3e1343827994690a1
+round: 2
+passed: yes
+doc_seen: a0ab3dbfef84754a673a95f3e1343827994690a1
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 8df00dc9e9b88d0b0b375acb487e3c8040f7d0f2
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -75,3 +75,12 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `src/forge/fullrun.py:93` calls `review.test_run(top, command, sha, always=True)` with default `closing=True` (`src/forge/review.py:405`). On a timeout failure in attempt 1, `src/forge/review.py:522-538` sets `FORGE_RETRY_FILES` and runs a second pytest session collecting only the failed file (`src/forge/fasttest.py:587-594`); if `RECORD` writes a shard's inventory in `pytest_sessionfinish` by overwriting the shard file, a single timeout retry during a release full run truncates that shard's inventory. In addition, `_forge_test_results` removes only itself from `PYTEST_PLUGINS` in `pytest_sessionstart` (`src/forge/fasttest.py:605-607`) while `tests/conftest.py:503` clears `PYTHONPATH` for child tests, so any recording plugin loaded via `PYTEST_PLUGINS` must strip itself after worker startup to avoid breaking child pytest runs such as `tests/test_nightly_group_results.py`, and map shard uploads should run only on shard success (`if: success()`, unlike `linux-test-durations`'s `if: always()` at `.github/workflows/forge.yml:257`).
    Gain 3, Work 1, Harm 3
+
+## Round 2
+
+7. Not fixed 1: Gating map selection on `FORGE_GROUPS > 1` while leaving `docs-check` unchanged disables function-level selection and fallback on almost every real Forge PR
+   Raise: Not done
+   `plans/FORGE-FUNCSEL-1.md:35` now states "Use the map only in a run with more than one group (`FORGE_GROUPS` above 1). A one-group run ... keeps the existing file-level selection", while keeping `docs-check` and `src/forge/templates/review-tests.py` unchanged. In Forge's own repo (`forge.toml:6-7`), `docs-check` runs `small_change()` (`src/forge/templates/review-tests.py:122-161`, synced to `.forge/review-tests.py:297-336`), which matches Forge's `fast_test` and `test` settings, calls `fasttest.related(base)`, and outputs `one-group=true` whenever fewer than 25% of test files match. Because Forge tests run the CLI and are forbidden from importing `forge` (`tests/test_rules.py:40-41`), a PR that edits one mapped function in `src/forge/*.py` (Done-when 2) or adds a function or changes a signature in `src/forge/*.py` (Done-when 3) matches far fewer than 25% of test files in `related(base)`, so `.github/workflows/forge.yml:60,65` launches `tests` with `FORGE_GROUPS=1`. Under the new `FORGE_GROUPS > 1` gate, `forge test --change` ignores the map completely on those PRs and runs only today's file-level picker—meaning neither Done-when 2 (running recorded function tests) nor Done-when 3 (widening on unsafe or unaccounted `src/forge/` changes) executes in Forge's real PR workflow except when shared inputs (`conftest.py`, `pyproject.toml`, `forge.toml`, lockfiles, `.github/workflows/`, `.forge/`) already force all 6 groups and a full run. To satisfy Done-when 2 and 3 in CI without breaking `proof.replay` (`FORGE_GROUPS=1`, `src/forge/proof.py:272`), `docs-check` (or `forge-source`'s workflow in `src/forge/prcheck.py`) must keep multiple groups when Forge source files change (while accounting for `tests/test_selected_tests_choose_groups.py:32`, which tests `repo = "forge-source"` on `src/leaf.py`).
+   Case: normal use - a Forge PR changing one mapped function body or adding a function in `src/forge/*.py` gets `one-group=true` (`FORGE_GROUPS=1`) from `docs-check` and never enters map selection or full-suite fallback
+   Gain 5, Work 2, Harm 5
+   Disposition: keep - must prove all: add a test that proves it
