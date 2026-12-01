@@ -15,17 +15,17 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3e7963cfa04f3e784de9dde920862ce393765d72d8014decfdca0ae640960c54",
-    "changed": "3348623736e76db7758f680b518a3305b043c710d326fbc420b14cbf3d236cfc",
-    "commit": "45a49838f6f4dbdb1c6ca5cdda0388d07c571926",
+    "branch_diff": "774edb25da389c564d4ceaec5d8795ba1baa24ee12337b3cf08bca8b8d3f0d74",
+    "changed": "03dfbbc2537489bc6e49af2eb7bbf44ecec6f617d497d19314c09aa6a6b07c15",
+    "commit": "c398c0d83f6cc372f35a4f5bb6b2a023ba945d64",
     "dismissals": [],
     "findings": [],
-    "id": "0879b873-97ed-4014-b495-0e23c9cf0827",
+    "id": "d88b39ca-aa07-43a3-b36d-d00edac29f22",
     "status": "clean"
   },
   "round": 2,
   "stacked_on": "FORGE-RUNNERS-1/SWITCH",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T12:27:25.106682+00:00",
@@ -44,6 +44,10 @@
       "at": "2026-12-01T13:06:34.347460+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T13:08:18.529190+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
