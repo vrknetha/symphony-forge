@@ -405,8 +405,10 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                             outcome = _permission(data, cwd, mode, questions)
                             tool = data["toolCall"]
                             tool_id = tool.get("toolCallId")
+                            id_only = (mode == "read" and tool_id and not tool.get("kind")
+                                       and not tool_id.startswith("interaction_"))
                             if (kind == "review" or tool_id in shell_calls
-                                    or mode == "read" and tool.get("kind") == "execute") and (
+                                    or id_only or mode == "read" and tool.get("kind") == "execute") and (
                                 outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
@@ -566,7 +568,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 message_starts[:] = [0]
                 message_id = None
                 result = ask(shell_refusal + " Continue the original request using the supplied evidence "
-                             "and the read-only file tools in the review copy."
+                             "and the read-only file tools in the checkout copy."
                              + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
             stop = result.get("stopReason")

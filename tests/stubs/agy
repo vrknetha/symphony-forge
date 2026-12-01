@@ -87,6 +87,7 @@ for line in sys.stdin:
         if os.environ.get("STUB_AGY_HOLD"):
             continue
         recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
+        ask_file = os.environ.get("STUB_AGY_ASK_FILE")
         if recovery and review_session == session:
             if recovery == "connection-error":
                 send(id=identifier, error={"code": -32000, "message": "Review connection lost"})
@@ -96,14 +97,14 @@ for line in sys.stdin:
                 send(id=identifier, result={"stopReason": "end_turn"})
                 continue
             send(id="review-read", method="session/request_permission", params={
-                "toolCall": {"kind": "read", "locations": [{"path": "app.py"}]},
+                "toolCall": {"kind": "read", "locations": [{"path": ask_file or "app.py"}]},
                 "options": [{"kind": "allow_once", "optionId": "yes"}],
             })
             permission = json.loads(next(sys.stdin))
             if permission["result"]["outcome"].get("optionId") != "yes":
-                raise RuntimeError("The reviewer could not read app.py")
+                raise RuntimeError("The reader could not read the requested file")
             update(sessionUpdate="agent_message_chunk", content={
-                "type": "text", "text": json.dumps({
+                "type": "text", "text": Path(ask_file).read_text(encoding="utf-8").strip() if ask_file else json.dumps({
                     "review_completion": "complete", "overall_correctness": "patch is correct",
                     "overall_confidence": 1,
                     "overall_explanation": Path("app.py").read_text(encoding="utf-8").strip(),
@@ -115,9 +116,10 @@ for line in sys.stdin:
         if recovery:
             review_session = session
         if refusal := os.environ.get("STUB_AGY_REVIEW_PERMISSION"):
-            update(sessionUpdate="agent_message_chunk", content={
-                "type": "text", "text": "I will inspect the patch.",
-            })
+            if not ask_file:
+                update(sessionUpdate="agent_message_chunk", content={
+                    "type": "text", "text": "I will inspect the patch.",
+                })
             tool = {"toolCallId": "review-tool", "kind": "execute", "name": "run_command",
                     "title": "Inspect rate limit configuration"}
             if refusal != "id-only":
