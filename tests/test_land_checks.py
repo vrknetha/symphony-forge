@@ -26,6 +26,7 @@ PASSING = ('test_place = "ci"\nmerge = "agent"\ntest = "true"\nfast_test = "true
 
 
 def _failing(env, *checks: tuple[str, str, str], attempts: tuple[str, ...] = ('{"attempt": 1}',
+                                                                              '{"attempt": 1}',
                                                                               '{"attempt": 2}'),
              annotations: dict[str, list[dict]] | None = None,
              unavailable_logs: set[str] | None = None):

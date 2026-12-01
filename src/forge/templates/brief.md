@@ -191,9 +191,12 @@ $delegation
   New repos and existing repos after upgrade use the same rule.
 - Close and doctor cancel only this pull request's older forge.yml runs when they block its newest queued run. Client workflows stay untouched. If a run stays active after cancellation, Forge prints GitHub's force-cancel command for the operator. It never calls that command automatically. Close keeps waiting for the new run.
 - When the Forge review is the only required check that failed, close retries its job once and waits for it to finish. Close still needs a passing review on the current commit. New repos get this at init. Existing repos get it on upgrade.
+- If GitHub cancels a check on its second attempt, Forge tries it a third time.
+  If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
+  signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
+  New repos get these retries at setup. Existing repos get them on upgrade.
 - On new and upgraded repos, close and merge retry failed CI test jobs once only after runner
   loss, cancellation or timeout. Assertion failures get no retry. They wait for that attempt.
-  Cancelled runs use the same retry limit.
   A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
   or split the suite. Generated pull request and nightly test jobs
   each get 60 minutes. The nightly run uses the repo's groups and records one
