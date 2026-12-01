@@ -1,0 +1,17 @@
+{
+  "base": "4ee155f8059461b4e4170ecd09187baa71cfe590",
+  "branch": "fix/review-findings-split-from-forge-provide",
+  "done_when": "A review no longer finds: Enforce the machine type and ownership tag in launch permissions (src/forge/templates/aws/stack.yml:54); Not done: Plan check 68: require this stack\u2019s boundary on every role it can change (src/forge/templates/aws/forge-setup-policy.json:30); Not done: Setup in the right account makes the repo\u2019s AWS stack once (src/forge/templates/aws/forge-setup-policy.json:64)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "stacked_on": "FORGE-PROVIDER-1/FOUNDATION",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T15:46:46.453327+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Review findings split from FORGE-PROVIDER-1/FOUNDATION: Enforce the machine type and ownership tag in launch permissions (src/forge/templates/aws/stack.yml:54); Not done: Plan check 68: require this stack\u2019s boundary on every role it can change (src/forge/templates/aws/forge-setup-policy.json:30); Not done: Setup in the right account makes the repo\u2019s AWS stack once (src/forge/templates/aws/forge-setup-policy.json:64)"
+}
