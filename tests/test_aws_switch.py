@@ -77,6 +77,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
         "forge-pr-check": '"ubuntu-24.04"',
         "full-suite": '"ubuntu-24.04"',
         "full-suite-result": '"ubuntu-24.04"',
+        "launch-full-suite": '"ubuntu-24.04"',
     }
     assert aws_calls(repo.bin) == []
     assert len(gh.calls()) == gh_after_init
@@ -277,6 +278,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
             "forge-pr-check": '"ubuntu-24.04"',
             "full-suite": '"forge-aws"',
             "full-suite-result": '"ubuntu-24.04"',
+            "launch-full-suite": '"ubuntu-24.04"',
         }
         if groups == 2:
             assert "group: [1, 2]" in wf
