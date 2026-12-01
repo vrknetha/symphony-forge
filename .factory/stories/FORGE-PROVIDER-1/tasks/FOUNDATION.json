@@ -20,7 +20,7 @@
       "gain": 5,
       "harm": 5,
       "line": 48,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -33,7 +33,7 @@
       "gain": 5,
       "harm": 4,
       "line": 64,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -46,7 +46,7 @@
       "gain": 5,
       "harm": 5,
       "line": 127,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -85,7 +85,7 @@
       "gain": 5,
       "harm": 4,
       "line": 337,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -111,7 +111,7 @@
       "gain": 4,
       "harm": 4,
       "line": 311,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -124,7 +124,7 @@
       "gain": 4,
       "harm": 3,
       "line": 273,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -150,7 +150,7 @@
       "gain": 3,
       "harm": 3,
       "line": 82,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -173,148 +173,59 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "eff68e96e240d13d9db771cf1fab634970b1f5441aac2008ad2d22297b9e6e72",
-    "changed": "f3b462cdd0e926fec67c684fd905e5266008cf7886035ae9ab331e6c5989ef44",
-    "commit": "418f75b19d253de977a8ece80b74b7d00fa76b8c",
+    "branch_diff": "e9474eca4dd21575bf10edfff468dc491bfd29e05c17b3050db88edaa870ce9f",
+    "changed": "90a168baef4aeda4518f3e18cdc2e9922cce8ef2715f81894e610e8f9986d213",
+    "commit": "0a2ef8fe6f392f9263293f793e4c484b0a017540",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 5\nRaise: Security\nCase: normal use - An operator receives the shipped setup permission set. The boundary condition accepts any `forge-runners-*-boundary` policy, including a different policy the same operator can create under lines 32\u201334. Line 23 also permits trust-policy changes without a boundary condition. `_check_boundary` reads the expected policy by name and never checks which boundary the roles actually carry. Bind role changes to the exact repo boundary and exercise a wrong-but-matching boundary in the simulation.",
-        "file": "src/forge/templates/aws/forge-setup-policy.json",
-        "gain": 5,
-        "harm": 5,
-        "line": 20,
-        "priority": "P1",
-        "title": "Not done: Plan check 68: require this stack\u2019s boundary on every role it can change",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Security\nCase: normal use - The setup identity operates in an account containing non-Forge instances and networking. `TagOnCreate` authorizes standalone `CreateTags` on existing resources. Since `NetworkChange` trusts that same tag for termination and deletion, the setup identity effectively has destructive access to unrelated resources. Restrict the ownership-tag grant with `ec2:CreateAction` and preserve that restriction on later tag changes. [AWS tagging permissions](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/supported-iam-actions-tagging.html)",
-        "file": "src/forge/templates/aws/forge-setup-policy.json",
-        "gain": 5,
-        "harm": 5,
-        "line": 48,
-        "priority": "P1",
-        "title": "Restrict EC2 ownership tags to resource creation",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - Two private repos use the same sponsor account. `secretsmanager:*` covers every Forge App secret and every repo\u2019s `forge-jit/` prefix. An operator provisioned for one repo can read or delete the other repo\u2019s App key and runner credentials. Narrow the resource ARNs to the selected repo and grant the operations setup actually uses. Apply the same repo scope to the function and role mutation grants so they preserve that isolation.",
-        "file": "src/forge/templates/aws/forge-setup-policy.json",
-        "gain": 5,
-        "harm": 4,
-        "line": 64,
-        "priority": "P1",
-        "title": "Scope setup access to the selected repo\u2019s App and runner secrets",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 1, Harm 5\nRaise: Data loss\nCase: normal use - An owner runs `status` or `off` after another use has enabled boxes on the shared stack. Both commands print a whole-stack deletion command derived solely from the local record. It checks neither `BoxesEnabled` nor the active AWS account and can delete shared resources. Even a successful manual deletion leaves the local record in place, so the account-change refusal continues to direct the owner back to `off`. Withhold the destructive instruction until cleanup can verify its target and result.",
-        "file": "src/forge/aws.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 127,
-        "priority": "P1",
-        "title": "Remove the unconditional whole-stack deletion instruction",
-        "work": 1
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - IT provisions the shipped setup policy and the owner runs first setup. The subnet\u2019s `Fn::GetAZs` requires `ec2:DescribeAccountAttributes`, which the policy omits. The log-group create handler also needs `logs:DescribeLogGroups`, which lines 59\u201360 grant only on named log groups even though the action requires wildcard scope. In addition, `NetworkCreate` tests a request tag on the existing VPC portion of subnet and route-table creation, where EC2 evaluates resource tags. Fix these grants independently so the first stack can finish. [GetAZs permissions](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/intrinsic-function-reference-getavailabilityzones.html) \u00b7 [Log-group handler permissions](https://docs.aws.amazon.com/cloudcontrolapi/latest/userguide/resource-types.html) \u00b7 [Logs authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html) \u00b7 [EC2 authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html)",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped permission set. The VPC create handler needs `ec2:DescribeVpcAttribute` to read the DNS settings configured at `stack.yml:18`. The policy grants `DescribeVpcs` and `ModifyVpcAttribute` but omits that read. The tagged budget also needs `budgets:TagResource`, which `ForgeBudget` omits, along with `budgets:ListTagsForResource` for readback. Either resource can prevent the stack from reaching `CREATE_COMPLETE`. The fake records the template without authorizing these resource-handler calls. Grant the VPC read on the stack VPC and the budget operations on this repo\u2019s budget and action. [CloudFormation resource provider schemas](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/resource-type-schemas.html) \u00b7 [EC2 authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html) \u00b7 [Budgets authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_budgets.html)",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 5,
         "harm": 3,
-        "line": 8,
+        "line": 63,
         "priority": "P1",
         "title": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
-        "work": 3
+        "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - The timer role issues a launch with parameters different from the template defaults. Its `RunInstances` grant and the shared boundary permit other instance types and instances without the stack tag. The latter are outside the role\u2019s own termination permission, and the former invalidate setup\u2019s cost estimate. Require the approved launch template, machine type and ownership tag in the applicable resource statements. Listing the template ARN alone permits overrides. [AWS launch-template access controls](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ExamplePolicies_EC2.html)",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - IT delegates setup to an operator who can replace a Forge role\u2019s inline policy. The timer policy now requires the approved launch template, and both policies enforce the instance type and tag. The shared boundary still permits launches with any subnet, security group and launch template in the account and region. A replacement inline policy can therefore authorize the pinned image and machine size on another team\u2019s network while every boundary check passes. Enforce stack ownership of those network and template resources in the boundary itself. The assertions at `tests/test_aws_setup.py:139` check the instance grant only.",
         "file": "src/forge/templates/aws/stack.yml",
         "gain": 5,
         "harm": 4,
-        "line": 123,
+        "line": 48,
         "priority": "P1",
         "title": "Enforce the machine type and ownership tag in launch permissions",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - A simulator call fails or returns no evaluation during one of the four expected-denial checks. The error text or missing decision compares unequal to `allowed`, so the guard passes and setup can proceed to stack creation. Require a successful response with a recognized decision for every probe. Require `explicitDeny` for protections intended to override another allow.",
-        "file": "src/forge/aws.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 337,
-        "priority": "P1",
-        "title": "Fail closed when IAM returns no simulation decision",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A stack update changes the shipped boundary under the scoped permission set. The ruling exempts CloudFormation from the explicit deny, but the only allow for version operations applies to `*-stop`. The boundary update therefore remains implicitly denied. Conversely, removing the explicit deny entirely still passes the current negative simulation. Add the CloudFormation-conditioned allow and test both the allowed stack call and direct explicit denial for the protected version operations.",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A matching role has lost its boundary, the drift case covered by the setup test. Setup detects it, but the delegated identity still has unconditional `DeleteRole`, `TagRole` and `UntagRole` on that role. In particular, it can retag the role or delete an otherwise deletable role before repair. The simulator probes cover creation and inline policy writes and miss these mutations. Condition `DeleteRole` on the expected boundary and restrict tagging to the operations and keys needed for stack provisioning. [IAM actions and supported condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_iam.html)",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 4,
         "harm": 4,
-        "line": 37,
+        "line": 23,
         "priority": "P1",
+        "title": "Not done: Plan check 68: require this stack\u2019s boundary on every role it can change",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A stack update leaves multiple versions of its boundary policy. The shipped statements cover all three version operations, but the simulation at `src/forge/aws.py:360` exercises only `CreatePolicyVersion`. Dropping `SetDefaultPolicyVersion` from the explicit deny would leave the test green even though a separate IAM allow could then let the operator reactivate an older boundary directly. Dropping `DeletePolicyVersion` from the CloudFormation allow would also pass. Run the direct-denial and CloudFormation-allow probes for each of the three listed operations.",
+        "file": "src/forge/templates/aws/forge-setup-policy.json",
+        "gain": 3,
+        "harm": 3,
+        "line": 44,
+        "priority": "P1",
+        "required_done_when": true,
         "title": "Not done: Plan check 74: prove boundary versions can change only through CloudFormation",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A second clone successfully runs setup against the existing stack. Only the create branch writes `aws-stack.json`. Immediately afterward, `status` and `off` in that clone say `Nothing created yet.` Changing sponsors in that same clone also bypasses the moved-account guard and permits another stack. Save the verified location locally after discovery as well as creation. This requires no AWS write on an unchanged setup.",
-        "file": "src/forge/aws.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 311,
-        "priority": "P1",
-        "title": "Remember a verified existing stack in the clone that discovers it",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - First creation rolls back and the owner fixes the cause and follows the printed retry instruction. `describe-stacks` still finds the `ROLLBACK_COMPLETE` stack. Setup skips creation, then reports a substituted boundary because rollback deleted the policy. Repeated setup cannot recover. Check `StackStatus`, wait for ongoing creation when appropriate, and report the failed resource and applicable recovery step after rollback. [CloudFormation stack states](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html)",
-        "file": "src/forge/aws.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 273,
-        "priority": "P1",
-        "title": "Handle failed and in-progress stacks before checking their boundaries",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Not done\nCase: normal use - A fresh clone has no `.git/forge` directory and setup is about to refuse a public repo, missing Node, or a wrong AWS identity. `_record` calls `repo.forge_dir`, which runs `mkdir` at `repo.py:454`, before any of those checks. Resolve the record path without creating its parent and create the directory only when saving a successful result. The current test checks only for the record file and AWS creates, so it misses the directory write.",
-        "file": "src/forge/aws.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 236,
-        "priority": "P1",
-        "title": "Keep the preflight record lookup read-only in a fresh clone",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - The setup test checks the parameter values saved by the fake, but omitting the budget notification, using a different launch image, or disconnecting `MACHINE_LIMIT` from the timer would leave those assertions green. The fake also accepts any SSM parameter name and quota code. Extend the existing command test to check the deployed resource bindings and the specific external lookups that establish them.",
-        "file": "tests/test_aws_setup.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 82,
-        "priority": "P1",
-        "title": "Test: prove the first stack uses the pinned image, machine limit and budget email",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Test\nCase: normal use - On a Linux installation where Node and Git are both in `/usr/bin` and `/bin` resolves there too, filtering entire directories out of `PATH` removes Git. Setup needs Git to locate the clone and origin before checking Node, so the test fails with the wrong refusal. Keep the required executables available and isolate the modified path to the missing-Node case.",
-        "file": "tests/test_aws_switch.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 232,
-        "priority": "P1",
-        "title": "Test: hide Node without removing Git from the test environment",
         "work": 2
       }
     ],
-    "id": "64b2bdc0-45bd-4ba1-ae88-86a09e2fa1df",
+    "id": "b31af925-ebf0-4b5e-bc3d-d4804afead71",
     "status": "blocked"
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-01T13:45:41.174501+00:00",
@@ -333,8 +244,22 @@
       "at": "2026-12-01T14:30:34.327601+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:58:24.384074+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:58:24.388061+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-01T14:58:24.388061+00:00",
+    "file": "src/forge/templates/aws/forge-setup-policy.json",
+    "wait_id": "63efd12d-8936-4aae-921f-da77b9a8d87e"
+  },
   "stuck": {
     "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",
     "head": "bdc0b3a6bd1658b153cab1f0e87a0d18d0666f41",
