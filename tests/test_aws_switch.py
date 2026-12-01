@@ -226,6 +226,18 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     assert v1.returncode != 0
     assert "Forge needs the AWS CLI version 2 signed in on this laptop." in v1.stderr
 
+    # Refusal: no Node, which the GitHub App setup needs.
+    install_fake_aws(repo.bin, {"region": "ap-south-1"})
+    no_node_path = os.pathsep.join(part for part in os.environ["PATH"].split(os.pathsep)
+                                   if not (Path(part) / "node").is_file())
+    monkeypatch.setenv("PATH", no_node_path)
+    no_node = repo.forge("lanes", "--runners", "setup", cwd=client)
+    assert no_node.returncode != 0
+    assert "Forge needs Node.js on this laptop: the GitHub App setup runs in Node." in no_node.stderr
+    assert "Next: install Node.js 22 or later, then run forge lanes --runners setup again" in no_node.stderr
+    (repo.bin / "node").write_text("#!/bin/sh\necho v22.11.0\n", encoding="utf-8")
+    (repo.bin / "node").chmod(0o755)
+
     # Refusal: failed sts get-caller-identity.
     set_aws_state(repo.bin, {"sts_exit": 255, "region": "ap-south-1"})
     no_auth = repo.forge("lanes", "--runners", "setup", cwd=client)
@@ -249,14 +261,17 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     for call in aws_calls(repo.bin):
         assert any(call[:len(prefix)] == prefix for prefix in allowed_prefixes), call
 
-    # Matching account and region passes checks (both ubuntu-24.04 and documented self-hosted Linux runner).
+    # Matching account and region passes the checks (both ubuntu-24.04 and a documented self-hosted
+    # Linux runner, with an empty test_runner as unset): setup prints the account and region it uses,
+    # then a first setup without a budget stops before it writes anything.
     for ok_runner in ("ubuntu-24.04", "self-hosted"):
-        write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\nrunner = "{ok_runner}"\n')
+        write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\nrunner = "{ok_runner}"\ntest_runner = ""\n')
         clear_aws_calls(repo.bin)
         set_aws_state(repo.bin, {"identity": {"Account": "123456789012"}, "region": "ap-south-1"})
         ok = repo.forge("lanes", "--runners", "setup", cwd=client)
-        assert ok.returncode == 0, ok.stderr
-        assert "Nothing created yet." in ok.stdout
+        assert ok.stdout == "AWS account 123456789012, region ap-south-1.\n"
+        assert "The first setup needs a monthly budget and an email address" in ok.stderr
+        assert [call[:2] for call in aws_calls(repo.bin)][-1] == ["cloudformation", "describe-stacks"]
 
     # Workflow label routing with test_runner = "forge-aws" for grouped (2) and one-group (1) repos.
     # Use a splittable command ({group}/{groups}) so groups = 2 genuinely generates a 2-group matrix.
