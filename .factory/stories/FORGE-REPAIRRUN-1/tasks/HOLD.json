@@ -66,6 +66,45 @@
       "security": false,
       "title": "Follow-up: distinguish ordinary merges from repair merges in the guide",
       "work": 1
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 388,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep the hold when GitHub cannot return an earlier run attempt",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 604,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep an active full-run wait when the story ages out of discovery",
+      "work": 2
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 390,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Give automatic retry advice when a full-run poll fails",
+      "work": 1
     }
   ],
   "review": {
@@ -76,7 +115,17 @@
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A developer runs `forge land <part>` while the background runner is idle, and a teammate merges the repair on GitHub. The refusal promises that the task will continue, but `src/forge/cli.py:180` wakes the runner only after a successful command. The hold exits 1, and only a child of an already-running runner enters the new wait at `src/forge/runner.py:602`. The suite can therefore pass with nothing watching the part. Wake the runner on this specific refusal, including the `--all` path, while preserving exit status 1. The new runner test starts it explicitly with `forge lanes`, so it misses this case.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A failed full run is rerun, and GitHub lists the new attempt as running but cannot return the previous attempt. `board_facts.py:418\u2013425` skips the unreadable attempt. `merge.red` can then return an empty string for an older success or for lack of a readable result (`merge.py:488\u2013496`). `_still_red` treats that as clearance and the runner releases every held part. If the attempt remains unreadable during land's check, a part can merge before the rerun passes. Propagate the failed attempt lookup through the shared gate so the runner keeps waiting.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 388,
+        "priority": "P1",
+        "title": "Keep the hold when GitHub cannot return an earlier run attempt",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - After restarting the laptop, a person runs `forge land <part>` or `forge land --all` while the repair PR is open. The refusal promises that the task will continue, but `cli.py:180\u2013182` wakes the runner only after a successful command. The single-item refusal and the queue's exit status 1 both bypass that wake. If the repair merges on GitHub, the suite can pass with no local process watching the held part. Wake the runner on this specific refusal while preserving exit status 1 and the queue summary.",
         "file": "src/forge/merge.py",
         "gain": 4,
         "harm": 3,
@@ -87,17 +136,17 @@
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A failed full run is being rerun and GitHub returns an error for the previous attempt. `src/forge/board_facts.py:420` treats the failed lookup as an absent conclusion. `merge.red` then skips that run at `src/forge/merge.py:490` and can return an empty string for an older success. The new poll interprets that as clearance and releases every held part. If the attempt remains unreadable during land's recheck, a part can merge before the rerun passes. Propagate the unreadable result to the shared merge gate so both callers keep waiting.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A repair takes more than a week and the held story has no other activity. The new polling entry has an infinite deadline, but `runner.py:789\u2013796` removes it when the story falls outside the seven-day activity window. If this was the last waiting part, the runner exits at line 851. A later passing suite cannot resume it. Apply the recency filter when taking on work and retain a full-run wait the runner has already accepted.",
         "file": "src/forge/runner.py",
-        "gain": 4,
+        "gain": 3,
         "harm": 3,
-        "line": 388,
+        "line": 604,
         "priority": "P1",
-        "title": "Keep the hold when GitHub cannot read the previous attempt of a rerun",
+        "title": "Keep an active full-run wait when the story ages out of discovery",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - After a passing run, the human-merge case waits for the ready message and then asserts that the log contains no `[stop <item> ...]` entry. The runner writes the ready message first, then calls `stops.ended` at `src/forge/runner.py:587`. That function writes exactly this marker for the legitimate human handoff at `src/forge/stops.py:413`. Correct behavior fails the test whenever the notice is written before the assertion reads the log. Check for the absence of an owner stop before publishing the passing result, then verify the handoff after it.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - After a pass in human-merge mode, the runner logs the child's ready message and calls `stops.ended` at `runner.py:587`. That call writes a `[stop <item> ...]` entry for the legitimate merge handoff (`stops.py:413`). The test waits for the ready message, then asserts that the log contains no such entry. Correct behavior fails the test whenever the runner publishes the notice before the assertion. Check for absence of an owner stop while the suite is held, before publishing the passing result, and assert the ready handoff afterward.",
         "file": "tests/test_runner_keeps_work_moving.py",
         "gain": 3,
         "harm": 3,
@@ -107,27 +156,17 @@
         "work": 1
       },
       {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - GitHub fails to return the workflow list during a hold. Logging the entire refusal includes `Next: forge close <item>` from `src/forge/checks.py:30`, used by `src/forge/merge.py:484`. Closing the ready part cannot restore the GitHub read, and the runner is already scheduled to retry. Keep the diagnostic and tell the reader that the part remains held and Forge will check again automatically.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - When GitHub cannot return the workflow-run list, the runner logs the entire refusal. `merge.py:484` uses the check refusal whose next step is `forge close <item>` (`checks.py:30`). The runner already keeps the part waiting and retries on its next pass. The logged command directs the owner to re-close a ready part and does not resolve the failed read. Log the read error and say that Forge will check again automatically.",
         "file": "src/forge/runner.py",
         "gain": 3,
         "harm": 2,
         "line": 390,
         "priority": "P1",
-        "title": "The runner tells the owner to close a held part after a GitHub read error",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe new paragraph says Forge starts the full suite after the repair merges, but the same section opens at line 371 with \u201cThe default branch starts no test run automatically after a merge.\u201d Both tracked host copies contain the same contradiction. Qualify the opening sentence to cover ordinary merges so users get one answer about whether a repair starts the suite.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 2,
-        "harm": 2,
-        "line": 380,
-        "priority": "P2",
-        "title": "Follow-up: distinguish ordinary merges from repair merges in the guide",
+        "title": "Give automatic retry advice when a full-run poll fails",
         "work": 1
       }
     ],
-    "id": "8e67d391-1cce-4152-a623-6af7b04b3a1f",
+    "id": "078125ce-52aa-4007-90c6-48cafcf3fac8",
     "status": "blocked"
   },
   "reviewer": "codex",
@@ -145,7 +184,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-01T14:18:23.774317+00:00",
+      "at": "2026-12-01T14:20:23.847786+00:00",
       "step": "review"
     }
   ],

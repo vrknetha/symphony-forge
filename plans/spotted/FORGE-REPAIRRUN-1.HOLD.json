@@ -12,11 +12,33 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/runner.py\tKeep an active full-run wait when the story ages out of discovery\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 604,
+      "text": "Keep an active full-run wait when the story ages out of discovery",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/runner.py\tKeep the hold when GitHub cannot read the previous attempt of a rerun\tFORGE-REPAIRRUN-1/HOLD",
       "kind": "bug",
       "path": "src/forge/runner.py",
       "line": 388,
       "text": "Keep the hold when GitHub cannot read the previous attempt of a rerun",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tKeep the hold when GitHub cannot return an earlier run attempt\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 388,
+      "text": "Keep the hold when GitHub cannot return an earlier run attempt",
       "from": "blocking",
       "item": "FORGE-REPAIRRUN-1/HOLD",
       "status": "open",
