@@ -1,0 +1,16 @@
+{
+  "base": "01c9b1e39ca2de9e7ad669762a30c6afe4be4f5d",
+  "branch": "fix/the-v1-2-56-full-test-run-github-run-467",
+  "done_when": "Every test that failed in GitHub run 46711639037 passes on the fix branch, fixing the code or the out-of-date test without weakening what each test's rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T23:30:09.231836+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.56 full test run (GitHub run 46711639037 on 01c9b1e39) fails about 17 tests in: tests/test_accept_dismisses_the_latest_review_findings.py tests/test_ci_cancels_superseded_pull_request_runs.py tests/test_ci_timing_inventory.py tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py tests/test_close_reuses_git_facts.py tests/test_commands_load_only_their_owner.py tests/test_default_ci_runner.py tests/test_fix_agent_runs_wait_in_line.py tests/test_pull_request_time_summaries.py tests/test_thinreview_record.py  (log ~/Workdir/forge-handoff-files/fullrun56-failed.log is not in the repo; use gh run view 46711639037 --log-failed)"
+}
