@@ -1,6 +1,13 @@
 {
   "base": "7471efdcf4942575b7c04ef4d3b85923ed1ae4af",
   "branch": "fix/on-windows-the-background-runner-opens-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2325e-93e9-7ea0-a885-7ece2df09f70",
+    "head": null,
+    "start": "aa8d1c3d91002815ebd47dbf2ccce49e9fa953c0"
+  },
   "done_when": "On Windows, _start_runner starts the runner with subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP instead of DETACHED_PROCESS, so the runner owns a hidden console its children inherit; a command test that fakes os.name == 'nt' (or runs on the Windows nightly) proves the runner is started with CREATE_NO_WINDOW and without DETACHED_PROCESS; macOS and Linux keep start_new_session",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
