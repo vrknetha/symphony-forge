@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: bind boundary updates to the shipped template\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 15,
+      "text": "Not done: Plan check 74: bind boundary updates to the shipped template",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: prove boundary versions can change only through CloudFormation\tFORGE-PROVIDER-1/FOUNDATION",
       "kind": "bug",
       "path": "src/forge/templates/aws/forge-setup-policy.json",
