@@ -1,0 +1,17 @@
+{
+  "base": "52864d72828dc0578a3d371834a87401321595f0",
+  "branch": "fix/review-findings-split-from-forge-repairr",
+  "done_when": "A review no longer finds: Not done: A passing run releases held work automatically, and a failing run keeps the hold in place. (src/forge/merge.py:23); Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind (src/forge/runner.py:836)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "stacked_on": "FORGE-REPAIRRUN-1/HOLD",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T16:04:30.832786+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Review findings split from FORGE-REPAIRRUN-1/HOLD: Not done: A passing run releases held work automatically, and a failing run keeps the hold in place. (src/forge/merge.py:23); Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind (src/forge/runner.py:836)"
+}
