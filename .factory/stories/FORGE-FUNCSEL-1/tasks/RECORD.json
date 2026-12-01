@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-FUNCSEL-1-RECORD",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T14:02:15.685435+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T14:11:47.453103+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0e1cffdd98a317859935c3b7da5602f08ebca203",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
