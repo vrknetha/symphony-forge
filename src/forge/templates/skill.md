@@ -175,7 +175,12 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
-When Forge prints `<item> waits for <fix>`, leave it waiting. The runner resumes it when the default branch repair merges.
+When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
+merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
+runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
+work folders through the usual cleanup. If machine load or low memory keeps a run waiting for
+five minutes, Forge sends a notice and sends another when the run starts. New repos get these
+behaviours at setup. Existing repos get them on upgrade.
 It takes work with recorded activity in the last seven days. Approving or restoring a story, or
 taking a step on any of its parts, counts as activity. While work remains, the runner checks
 about every 30 seconds for parts that can start. It polls pull requests waiting for a human
