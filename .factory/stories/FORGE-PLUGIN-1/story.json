@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a232c3-b7b5-7023-bb4d-fc4ba8a59143",
+    "head": null,
+    "start": "de5c74314e071423a02163c543ab6d2d3156bafe"
+  },
   "doc": "plans/FORGE-PLUGIN-1.md",
   "status": "planning",
   "steps": [
