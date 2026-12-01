@@ -870,6 +870,11 @@
       "key": "FORGE-RELEASEBRANCH-1",
       "title": "Release from a separate production branch",
       "order": 135
+    },
+    {
+      "key": "FORGE-REPAIRRUN-1",
+      "title": "Run the full test suite after a default branch repair",
+      "order": 136
     }
   ],
   "epics": [

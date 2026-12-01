@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-REPAIRRUN-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-01T08:53:19.864034+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Run the full test suite after a default branch repair",
+  "touches": 0
+}
