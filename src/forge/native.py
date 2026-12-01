@@ -67,7 +67,10 @@ def session() -> dict[str, Any]:
     owner = owner or node
     if not owner or "started" not in owner or "command" not in owner:
         app = {"claude": "Claude Code", "antigravity": "Antigravity"}.get(tool, "Codex")
-        raise repo.Refused(f"Forge cannot find the coordinating {app} session; nothing ran.", "")
+        raise repo.Refused(
+            f"Forge cannot find the coordinating {app} session; nothing ran.",
+            f"Run the same command from the coordinating {app} session in this repo.",
+        )
     return {"id": f"{tool}:{owner['pid']}:{owner['started']}", "process": owner}
 
 
