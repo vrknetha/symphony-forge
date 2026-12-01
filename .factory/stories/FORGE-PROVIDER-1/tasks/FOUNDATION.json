@@ -169,27 +169,50 @@
       "security": false,
       "title": "Test: hide Node without removing Git from the test environment",
       "work": 2
+    },
+    {
+      "area": "src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 109,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": true,
+      "title": "Bind rollback cleanup to the stack that actually failed",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e9474eca4dd21575bf10edfff468dc491bfd29e05c17b3050db88edaa870ce9f",
-    "changed": "90a168baef4aeda4518f3e18cdc2e9922cce8ef2715f81894e610e8f9986d213",
-    "commit": "0a2ef8fe6f392f9263293f793e4c484b0a017540",
+    "branch_diff": "96cd34b6649d97c205532e4e77f5ccaee33e05d57a89eef232248ccbc934bd9b",
+    "changed": "a182feaae4dc7fe4f9e3e9cb37b38056b66186e7f2fec42109d32fdc4b8df45f",
+    "commit": "1c698f5db3d3ca350a31756427f60bd047727735",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped permission set. The VPC create handler needs `ec2:DescribeVpcAttribute` to read the DNS settings configured at `stack.yml:18`. The policy grants `DescribeVpcs` and `ModifyVpcAttribute` but omits that read. The tagged budget also needs `budgets:TagResource`, which `ForgeBudget` omits, along with `budgets:ListTagsForResource` for readback. Either resource can prevent the stack from reaching `CREATE_COMPLETE`. The fake records the template without authorizing these resource-handler calls. Grant the VPC read on the stack VPC and the budget operations on this repo\u2019s budget and action. [CloudFormation resource provider schemas](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/resource-type-schemas.html) \u00b7 [EC2 authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html) \u00b7 [Budgets authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_budgets.html)",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped permission set. Setup supplies stack tags at aws.py:325, but ForgeBudget omits `budgets:TagResource`. AWS requires that permission to create a tagged budget and a tagged budget action. The fake records the stack tags without authorizing either resource operation, so the test can pass while deployment fails. Grant tagging on the repo\u2019s budget and action ARNs. [AWS Budgets authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_budgets.html)",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 5,
         "harm": 3,
-        "line": 63,
+        "line": 87,
         "priority": "P1",
         "title": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
         "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - IT delegates setup to an operator who can replace a Forge role\u2019s inline policy. The timer policy now requires the approved launch template, and both policies enforce the instance type and tag. The shared boundary still permits launches with any subnet, security group and launch template in the account and region. A replacement inline policy can therefore authorize the pinned image and machine size on another team\u2019s network while every boundary check passes. Enforce stack ownership of those network and template resources in the boundary itself. The assertions at `tests/test_aws_setup.py:139` check the instance grant only.",
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - An owner runs setup with a command-scoped AWS profile, then copies the printed recovery command into the same shell. That command uses the shell\u2019s default credentials and identifies the stack only by repo-derived name and region. If the default account has a live stack for the same repo, the command targets that stack for deletion. Use the failed stack\u2019s full `StackId` from `describe-stacks` in both rollback paths so the command identifies the exact account and stack incarnation that Forge inspected.\nRaise: Security",
+        "file": "src/forge/aws.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 109,
+        "priority": "P1",
+        "title": "Bind rollback cleanup to the stack that actually failed",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - IT grants the shipped setup policy, which allows inline policies on roles carrying the boundary. The timer\u2019s inline policy now requires the approved launch template, but the boundary itself checks only instance type and ownership tag. Its adjacent `LaunchParts` grant accepts every subnet, security group and launch template in the region. A broader inline grant therefore permits launches in an unrelated VPC while the boundary still passes Forge\u2019s text check. Enforce the stack\u2019s template and network restrictions in the boundary as well.",
         "file": "src/forge/templates/aws/stack.yml",
         "gain": 5,
         "harm": 4,
@@ -199,7 +222,7 @@
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A matching role has lost its boundary, the drift case covered by the setup test. Setup detects it, but the delegated identity still has unconditional `DeleteRole`, `TagRole` and `UntagRole` on that role. In particular, it can retag the role or delete an otherwise deletable role before repair. The simulator probes cover creation and inline policy writes and miss these mutations. Condition `DeleteRole` on the expected boundary and restrict tagging to the operations and keys needed for stack provisioning. [IAM actions and supported condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_iam.html)",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A matching role has lost its boundary, the drift case the setup test already exercises. The separate `ForgeRoles` statement still grants `TagRole`, `UntagRole` and `DeleteRole` by name alone. The operator can change that role\u2019s authorization tags even though Forge refuses it during setup. Separate read access from mutations and constrain those mutations to the intended stack-management path. The proof should include a mutation of an unbounded role. [IAM role tags and access control](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_iam-tags.html)",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 4,
         "harm": 4,
@@ -209,7 +232,7 @@
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A stack update leaves multiple versions of its boundary policy. The shipped statements cover all three version operations, but the simulation at `src/forge/aws.py:360` exercises only `CreatePolicyVersion`. Dropping `SetDefaultPolicyVersion` from the explicit deny would leave the test green even though a separate IAM allow could then let the operator reactivate an older boundary directly. Dropping `DeletePolicyVersion` from the CloudFormation allow would also pass. Run the direct-denial and CloudFormation-allow probes for each of the three listed operations.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - IT relies on the setup simulation to verify the boundary-version protections. The policy names three operations, but `_simulate` at aws.py:360\u2013362 exercises only `CreatePolicyVersion`. Removing `SetDefaultPolicyVersion` from the direct-call deny, or `DeletePolicyVersion` from the CloudFormation allow, leaves the named proof green. Exercise both contexts for each of the three operations and require the corresponding `explicitDeny` or `allowed` decision.",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 3,
         "harm": 3,
@@ -220,7 +243,7 @@
         "work": 2
       }
     ],
-    "id": "b31af925-ebf0-4b5e-bc3d-d4804afead71",
+    "id": "27c37964-314a-4e57-8142-60cfb1d60867",
     "status": "blocked"
   },
   "reviewer": "codex",
@@ -246,19 +269,19 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-01T14:58:24.384074+00:00",
+      "at": "2026-12-01T15:00:06.063766+00:00",
       "step": "review"
     },
     {
-      "at": "2026-12-01T14:58:24.388061+00:00",
+      "at": "2026-12-01T15:00:06.066796+00:00",
       "round": 2,
       "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-01T14:58:24.388061+00:00",
+    "at": "2026-12-01T15:00:06.066796+00:00",
     "file": "src/forge/templates/aws/forge-setup-policy.json",
-    "wait_id": "63efd12d-8936-4aae-921f-da77b9a8d87e"
+    "wait_id": "e0082bae-82b7-4e5f-9f21-eb19172bd3d0"
   },
   "stuck": {
     "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",

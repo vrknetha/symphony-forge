@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/aws.py\tBind rollback cleanup to the stack that actually failed\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 109,
+      "text": "Bind rollback cleanup to the stack that actually failed",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws.py\tFail closed when IAM returns no simulation decision\tFORGE-PROVIDER-1/FOUNDATION",
       "kind": "bug",
       "path": "src/forge/aws.py",
