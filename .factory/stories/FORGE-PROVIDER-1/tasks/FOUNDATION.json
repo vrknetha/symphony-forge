@@ -313,7 +313,7 @@
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -328,13 +328,28 @@
     {
       "at": "2026-12-01T14:29:24.359939+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:30:34.327601+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "156d4ed929b4d34a8198e94fbf1f2a7b8c907e1e",
-    "keys": {},
-    "round": null
+    "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",
+    "head": "bdc0b3a6bd1658b153cab1f0e87a0d18d0666f41",
+    "keys": {
+      "the open P0 enforce the machine type and ownership tag in launch permissions in src/forge/templates/aws/stack.yml": 1,
+      "the open P0 fail closed when iam returns no simulation decision in src/forge/aws.py": 1,
+      "the open P0 not done: plan check 68: require this stack\u2019s boundary on every role it can change in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 not done: plan check 74: prove boundary versions can change only through cloudformation in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 not done: setup in the right account makes the repo\u2019s aws stack once in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 remember a verified existing stack in the clone that discovers it in src/forge/aws.py": 1,
+      "the open P0 remove the unconditional whole-stack deletion instruction in src/forge/aws.py": 1,
+      "the open P0 restrict ec2 ownership tags to resource creation in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 scope setup access to the selected repo\u2019s app and runner secrets in src/forge/templates/aws/forge-setup-policy.json": 1
+    },
+    "round": 1
   },
   "tool": "claude",
   "worker": "claude"
