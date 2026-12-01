@@ -186,23 +186,13 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "96cd34b6649d97c205532e4e77f5ccaee33e05d57a89eef232248ccbc934bd9b",
-    "changed": "a182feaae4dc7fe4f9e3e9cb37b38056b66186e7f2fec42109d32fdc4b8df45f",
-    "commit": "1c698f5db3d3ca350a31756427f60bd047727735",
+    "branch_diff": "67501a747994590ae3ac22b30c8c9c59c7337c72a7db53a86d6ba3589c2a39a2",
+    "changed": "431405c860e92ceed4d5d8b368e906b30f3c2af7f618f5b5f6393a3499c38926",
+    "commit": "f38fcc2b7491e5c455608b81e4e3f430612d7d76",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped permission set. Setup supplies stack tags at aws.py:325, but ForgeBudget omits `budgets:TagResource`. AWS requires that permission to create a tagged budget and a tagged budget action. The fake records the stack tags without authorizing either resource operation, so the test can pass while deployment fails. Grant tagging on the repo\u2019s budget and action ARNs. [AWS Budgets authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_budgets.html)",
-        "file": "src/forge/templates/aws/forge-setup-policy.json",
-        "gain": 5,
-        "harm": 3,
-        "line": 87,
-        "priority": "P1",
-        "title": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - An owner runs setup with a command-scoped AWS profile, then copies the printed recovery command into the same shell. That command uses the shell\u2019s default credentials and identifies the stack only by repo-derived name and region. If the default account has a live stack for the same repo, the command targets that stack for deletion. Use the failed stack\u2019s full `StackId` from `describe-stacks` in both rollback paths so the command identifies the exact account and stack incarnation that Forge inspected.\nRaise: Security",
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - An owner runs setup with a command-scoped AWS profile, then copies the printed recovery command into the same shell. The command specifies only the stack name and region. If the default profile can delete a same-named stack in another account, the command deletes that stack. Both rollback paths should use the full `StackId` returned by CloudFormation. The setup test currently requires the unsafe name-only command.",
         "file": "src/forge/aws.py",
         "gain": 5,
         "harm": 5,
@@ -212,7 +202,7 @@
         "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - IT grants the shipped setup policy, which allows inline policies on roles carrying the boundary. The timer\u2019s inline policy now requires the approved launch template, but the boundary itself checks only instance type and ownership tag. Its adjacent `LaunchParts` grant accepts every subnet, security group and launch template in the region. A broader inline grant therefore permits launches in an unrelated VPC while the boundary still passes Forge\u2019s text check. Enforce the stack\u2019s template and network restrictions in the boundary as well.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - The setup operator can replace the timer role\u2019s inline policy. The shared boundary enforces the instance type and ownership tag, but `LaunchParts` permits every subnet, security group and launch template in the region. A broader inline policy can therefore launch the approved machine on another team\u2019s network while the deployed boundary still passes verification. Enforce the stack\u2019s network and template restrictions in the boundary and cover them in the launch-permission assertions. [AWS permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)",
         "file": "src/forge/templates/aws/stack.yml",
         "gain": 5,
         "harm": 4,
@@ -222,7 +212,7 @@
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A matching role has lost its boundary, the drift case the setup test already exercises. The separate `ForgeRoles` statement still grants `TagRole`, `UntagRole` and `DeleteRole` by name alone. The operator can change that role\u2019s authorization tags even though Forge refuses it during setup. Separate read access from mutations and constrain those mutations to the intended stack-management path. The proof should include a mutation of an unbounded role. [IAM role tags and access control](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_iam-tags.html)",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A Forge role loses its boundary, as modeled by the setup test. `ForgeRoles` still grants `TagRole`, `UntagRole` and `DeleteRole` by name alone. Setup detects the drift, but the operator retains permission to change authorization tags or delete an otherwise deletable role. Separate reads from mutations, constrain the mutations to the intended provisioning path, and exercise an unbounded role in the mutation probes. [IAM action and condition-key reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_iam.html)",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 4,
         "harm": 4,
@@ -232,7 +222,17 @@
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - IT relies on the setup simulation to verify the boundary-version protections. The policy names three operations, but `_simulate` at aws.py:360\u2013362 exercises only `CreatePolicyVersion`. Removing `SetDefaultPolicyVersion` from the direct-call deny, or `DeletePolicyVersion` from the CloudFormation allow, leaves the named proof green. Exercise both contexts for each of the three operations and require the corresponding `explicitDeny` or `allowed` decision.",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped permission set. Setup passes stack tags, but `ForgeBudget` omits `budgets:TagResource`, which AWS requires to create a tagged budget or budget action. The policy also omits `budgets:ListTagsForResource` for tag readback and `ec2:DescribeVpcAttribute` for reading the VPC DNS settings configured in the template. The fake records the template without authorizing these calls, so setup can pass its test while the real stack rolls back. Grant the missing actions on the repo\u2019s resources. [AWS Budgets permissions](https://docs.aws.amazon.com/service-authorization/latest/reference/list_budgets.html) \u00b7 [EC2 VPC attribute API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeVpcAttribute.html)",
+        "file": "src/forge/templates/aws/forge-setup-policy.json",
+        "gain": 5,
+        "harm": 3,
+        "line": 87,
+        "priority": "P1",
+        "title": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - IT relies on setup to verify the boundary-version protections. The policy lists three operations, but `_simulate` probes only `CreatePolicyVersion`. Removing `SetDefaultPolicyVersion` from the direct-call deny or `DeletePolicyVersion` from the CloudFormation allow leaves the test green. Exercise all three operations in both contexts, requiring `explicitDeny` for direct calls and `allowed` through CloudFormation.",
         "file": "src/forge/templates/aws/forge-setup-policy.json",
         "gain": 3,
         "harm": 3,
@@ -243,12 +243,12 @@
         "work": 2
       }
     ],
-    "id": "27c37964-314a-4e57-8142-60cfb1d60867",
+    "id": "b60955b9-1aaf-4b7f-9b4a-984b13430edd",
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 3,
-  "status": "fixing",
+  "round": 2,
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-01T13:45:41.174501+00:00",
@@ -285,30 +285,35 @@
       "step": "owner decision"
     },
     {
-      "at": "2026-12-01T15:15:14.989204+00:00",
-      "round": 3,
-      "step": "resume"
+      "at": "2026-12-01T15:17:38.496629+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T15:17:38.500118+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-01T15:00:06.066796+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/templates/aws/forge-setup-policy.json",
-    "reason": "Owner chose one more round (1 Dec 2026) for the 5 permission-file findings",
-    "wait_id": "e0082bae-82b7-4e5f-9f21-eb19172bd3d0",
-    "worker_round": 2
+    "at": "2026-12-01T15:17:38.500118+00:00",
+    "file": "src/forge/aws.py",
+    "wait_id": "f6505a40-a1fe-4e8b-a493-c028523748ff"
   },
   "stuck": {
-    "close": "c17e4d7b-06b5-41d3-aeca-87768311ad25",
-    "head": "5bfff2a17b82b8e35a6ad924278288ebc2f4b318",
+    "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",
+    "head": "bdc0b3a6bd1658b153cab1f0e87a0d18d0666f41",
     "keys": {
-      "the open P0 bind rollback cleanup to the stack that actually failed in src/forge/aws.py": 1,
-      "the open P0 enforce the machine type and ownership tag in launch permissions in src/forge/templates/aws/stack.yml": 2,
-      "the open P0 not done: plan check 68: require this stack\u2019s boundary on every role it can change in src/forge/templates/aws/forge-setup-policy.json": 2,
-      "the open P0 not done: setup in the right account makes the repo\u2019s aws stack once in src/forge/templates/aws/forge-setup-policy.json": 2
+      "the open P0 enforce the machine type and ownership tag in launch permissions in src/forge/templates/aws/stack.yml": 1,
+      "the open P0 fail closed when iam returns no simulation decision in src/forge/aws.py": 1,
+      "the open P0 not done: plan check 68: require this stack\u2019s boundary on every role it can change in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 not done: plan check 74: prove boundary versions can change only through cloudformation in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 not done: setup in the right account makes the repo\u2019s aws stack once in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 remember a verified existing stack in the clone that discovers it in src/forge/aws.py": 1,
+      "the open P0 remove the unconditional whole-stack deletion instruction in src/forge/aws.py": 1,
+      "the open P0 restrict ec2 ownership tags to resource creation in src/forge/templates/aws/forge-setup-policy.json": 1,
+      "the open P0 scope setup access to the selected repo\u2019s app and runner secrets in src/forge/templates/aws/forge-setup-policy.json": 1
     },
-    "round": 2
+    "round": 1
   },
   "tool": "claude",
   "worker": "claude"
