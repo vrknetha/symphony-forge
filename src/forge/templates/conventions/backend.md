@@ -38,7 +38,8 @@ app has no global ValidationPipe.
   `ORGANISATIONS_API` and `HistoryApi`/`HISTORY_API`.
 - Nx tags use `type:contracts` or `type:server` with a `scope:<module>` tag. The core server uses
   `scope:core`; shared helpers use `type:util` and `scope:shared`.
-- `@nx/enforce-module-boundaries` in `eslint.config.mjs` enforces these tags. A module server can
+- `@nx/enforce-module-boundaries` in `.oxlintrc.json`, through `@nx/oxlint`, enforces these tags
+  in new apps. Apps that still use ESLint keep the rule in `eslint.config.mjs`. A module server can
   import another module only through its contracts package. The web app cannot import server code.
 - `apps/api/prisma/schema/base.prisma` holds the generator and datasource. The auth module owns
   `auth.prisma` for accounts, sessions and reset tokens; the projects module owns `projects.prisma`

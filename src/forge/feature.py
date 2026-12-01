@@ -110,7 +110,13 @@ def build(args) -> int:
                 "apps/api/prisma/schema/auth.prisma", "apps/api/prisma/schema/organisations.prisma",
                 "apps/api/prisma/schema/history.prisma", "libs/organisations/server/src/index.ts",
                 "libs/history/contracts/src/index.ts", "apps/api/package.json", "apps/api/tsconfig.json",
-                "eslint.config.mjs", "pnpm-lock.yaml", "scripts/test-build.mjs"]
+                "pnpm-lock.yaml", "scripts/test-build.mjs"]
+    lint_config = next((path for path in (".oxlintrc.json", "eslint.config.mjs")
+                        if (root / path).is_file()), None)
+    if lint_config is None:
+        _refuse("This feature needs a starter app. Missing .oxlintrc.json or eslint.config.mjs.",
+                "build this feature by hand in this app.")
+    required.append(lint_config)
     for path in required:
         if not (root / path).is_file():
             _refuse(f"This feature needs a starter app. Missing {path}.",
@@ -140,6 +146,9 @@ def build(args) -> int:
     for kind in ("contracts", "server"):
         for source in (STARTER / f"libs/projects/{kind}").glob("*.json"):
             value = json.loads(rename(source.read_text(encoding="utf-8")))
+            if lint_config == "eslint.config.mjs" and "lint" in value.get("targets", {}):
+                value["targets"]["lint"]["options"]["command"] = (
+                    f"eslint libs/{plural}/{kind}")
             if kind == "server":
                 if source.name == "package.json":
                     value["dependencies"].update({f"@app/{target}-contracts": "workspace:*" for target in targets})
@@ -173,10 +182,15 @@ def build(args) -> int:
     data = json.loads(current[tsconfig])
     data["references"].append({"path": f"../../libs/{plural}/server"})
     files[tsconfig] = _dump(data)
-    eslint = "eslint.config.mjs"
     comment = "// Add a scope line here for each new module. Other modules expose only their contracts."
-    files[eslint] = _insert(current[eslint], comment,
-                            f"\n          {{ sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: ['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'] }},", eslint)
+    if lint_config == ".oxlintrc.json":
+        scope_rule = (f'\n              {{ "sourceTag": "scope:{plural}", '
+                      f'"onlyDependOnLibsWithTags": ["scope:{plural}", "scope:core", '
+                      '"scope:shared", "type:contracts"] },')
+    else:
+        scope_rule = (f"\n          {{ sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
+                      f"['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'] }},")
+    files[lint_config] = _insert(current[lint_config], comment, scope_rule, lint_config)
     build_script = "scripts/test-build.mjs"
     files[build_script] = _insert(current[build_script], "'apps/api/dist',",
                                   f" 'libs/{plural}/server/dist', 'libs/{plural}/contracts/dist',", build_script)

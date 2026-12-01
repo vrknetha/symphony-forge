@@ -1,0 +1,51 @@
+{
+  "base": "b65c55a863fc12e2a5564819b4e7a3bf8f094472",
+  "branch": "fix/the-v1-2-55-release-check-fails-because",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f6a-46bf-7a73-b44a-a08b5c9faa06",
+    "head": null,
+    "start": "8e1d591b390d98a0c175d7f6ae7cbab4c2834dac"
+  },
+  "done_when": "Update only src/forge/release-notes/v1.2.55.md with one line directing agents to the Slow CI reference and the documented way to answer worker questions, and verify that `python3 .github/release-notes-check.py v1.2.55 HEAD` passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "61a98b27bb46ec77f219fc356dcbcd7cb28ac5ed9c1043f35752e252002f7431",
+    "changed": "1c1621f76eaa9729594f35d2d226119f05012b04366de3941eedc09808c5497a",
+    "commit": "75e320a9bd226ee2d90311998b3dbc40ce4f0b26",
+    "dismissals": [],
+    "findings": [],
+    "id": "785e0093-12d9-4310-b6ce-cf226c0ee0ea",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T02:23:21.432407+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T02:23:40.894285+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T02:26:39.300041+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "de0bb670a8fbf2f098eed0b9a7ff4efdad9fd0af",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.55 release check fails because the 18-test repair shipped an updated Forge guide after the notes were written.",
+  "worker": "codex"
+}

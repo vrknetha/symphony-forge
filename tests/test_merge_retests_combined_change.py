@@ -143,6 +143,12 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
             "    (here / 'ci-polled').write_text('CI is still queued', encoding='utf-8')\n"
             "    sys.stderr.write('CI is still queued\\n')\n"
             "    sys.exit(1)"), 1))
+    # These cases allow older heads. Make the rule explicit because Forge
+    # requires an update when GitHub's up-to-date policy cannot be read.
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+        {"type": "required_status_checks",
+         "parameters": {"strict_required_status_checks_policy": False}}
+    ]))
     if case.startswith("dirty"):
         dirty = where / ("local notes.txt" if case == "dirty-untracked" else "left.txt")
         dirty.write_bytes(b"0\n")

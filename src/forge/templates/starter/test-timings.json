@@ -1,0 +1,21 @@
+{
+  "apps/api/test/agents.e2e-spec.ts": 8.158626220703125,
+  "apps/api/test/api.e2e-spec.ts": 25.918644775390625,
+  "apps/api/test/auth.e2e-spec.ts": 78.82856982421875,
+  "apps/api/test/database.e2e-spec.ts": 23.2172568359375,
+  "apps/api/test/environment.e2e-spec.ts": 0.003689453125,
+  "apps/api/test/error-reports.e2e-spec.ts": 3.296355712890625,
+  "apps/api/test/exports.e2e-spec.ts": 6.527756591796875,
+  "apps/api/test/history.e2e-spec.ts": 11.756636474609374,
+  "apps/api/test/invites.e2e-spec.ts": 31.1243984375,
+  "apps/api/test/mcp.e2e-spec.ts": 6.477610595703125,
+  "apps/api/test/notifications.e2e-spec.ts": 19.67191064453125,
+  "apps/api/test/one-company.e2e-spec.ts": 34.64332885742188,
+  "apps/api/test/organisations.e2e-spec.ts": 10.606003173828125,
+  "apps/api/test/projects.e2e-spec.ts": 34.28045483398437,
+  "apps/api/test/soft-delete.e2e-spec.ts": 1.98287255859375,
+  "apps/web/src/shared-states.test.tsx": 0.252966552734375,
+  "libs/core/server/src/common/json-logger.test.ts": 0.00410791015625,
+  "libs/core/server/src/common/tools.test.ts": 0.161585693359375,
+  "libs/shared/util/src/format.test.ts": 0.047512451171875
+}

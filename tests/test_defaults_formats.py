@@ -56,7 +56,7 @@ def _app_sources():
 def test_3_dates_times_and_money_come_from_the_shared_helpers(tmp_path_factory, lint_starter):
     assert FORMAT_HELPERS.is_file(), "the starter has no shared format helpers"
     # Python init copies this canonical util library. The Python first-commit test owns that copy contract.
-    assert LINT_MESSAGE in (STARTER / "eslint.config.mjs").read_text(encoding="utf-8")
+    assert LINT_MESSAGE in (STARTER / ".oxlintrc.json").read_text(encoding="utf-8")
     for path in _app_sources():
         if path == FORMAT_HELPERS:
             continue
@@ -81,7 +81,6 @@ def test_3_dates_times_and_money_come_from_the_shared_helpers(tmp_path_factory, 
             added_file.unlink(missing_ok=True)
         output = result.stdout + result.stderr
         assert result.returncode != 0, (case, output)
-        # ESLint's stylish output drops the message's final full stop.
         assert LINT_MESSAGE.removesuffix(".") in output, (case, output)
 
 

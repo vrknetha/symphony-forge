@@ -136,12 +136,12 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
                 return []
     names = {item.replace("/", "-") for item in requested}
     trees = {}
-    for entry in repo.git("worktree", "list", "--porcelain", cwd=top).split("\n\n"):
-        lines = entry.splitlines()
-        if len(lines) < 3 or not lines[2].startswith("branch refs/heads/"): continue
-        branch = lines[2].removeprefix("branch refs/heads/")
+    for entry in story.live_worktree_entries(top):
+        ref = entry.get("branch", "")
+        if not ref.startswith("refs/heads/"): continue
+        branch = ref.removeprefix("refs/heads/")
         if branch.startswith(prefixes) and branch.partition("/")[2] not in names:
-            trees[branch] = (lines[0].removeprefix("worktree "), lines[1].removeprefix("HEAD "))
+            trees[branch] = (entry["worktree"], entry["HEAD"])
     if not trees: return []
 
     # A newly created branch inherits a commit without finishing any work.
@@ -794,6 +794,7 @@ def doctor(args: argparse.Namespace) -> int:
     if plan_note: print(f"- Note: {plan_note}")
     quicktest.combined_note(top, cfg)
     quicktest.suggest(top, cfg)
+    quicktest.faster_checks(top)
     if cfg["fast_test"]: print(f"- Note: change tests use fast_test ({cfg['fast_test']}) instead of test, with {{base}} as "
               "the merge base with the default branch" + (". The pull request's tests check runs related tests. "
               "The nightly full run covers the rest"

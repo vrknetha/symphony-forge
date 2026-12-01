@@ -16,8 +16,11 @@ def test_1_a_new_app_starts_with_react_compiler_on():
     web = STARTER / "apps" / "web"
     for config in ("vite.config.ts", "vitest.config.ts"):
         assert "babel-plugin-react-compiler" in (web / config).read_text(encoding="utf-8"), config
-    lint = (STARTER / "eslint.config.mjs").read_text(encoding="utf-8")
-    assert "reactHooks.configs.flat.recommended" in lint
+    lint = (STARTER / ".oxlintrc.json").read_text(encoding="utf-8")
+    overrides = json.loads("\n".join(line.split("//")[0] for line in lint.splitlines()))["overrides"]
+    react = next(override for override in overrides if "react" in override.get("plugins", []))
+    assert set(react["files"]) == {"apps/web/src/**", "libs/*/web/src/**", "libs/shared/ui/src/**"}
+    assert react["rules"]["react/rules-of-hooks"] == react["rules"]["react/exhaustive-deps"] == "error"
 
     ui = STARTER / "libs" / "shared" / "ui" / "src" / "components" / "ui"
     source_roots = (

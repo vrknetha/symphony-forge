@@ -509,8 +509,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs = {"AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
-    if githooks.ANTIGRAVITY_SKILLS in paths:
-        inputs.add(githooks.ANTIGRAVITY_SKILLS)
+    inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -800,6 +799,7 @@ def sync(args: argparse.Namespace) -> None:
                   'run them in CI, write test_place = "ci".')
     release_notes.upgrade_notice(top, cfg)
     quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
+    quicktest.faster_checks(top)
     codex.preserve_chats(top)  # after every file is written, so a chat problem only warns
 
 

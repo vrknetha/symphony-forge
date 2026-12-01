@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="336" viewBox="0 0 960 336" role="img" aria-labelledby="pair-title pair-desc">
+  <title id="pair-title">Builder and reviewer family pairing in Symphony Forge</title>
+  <desc id="pair-desc">A 3 by 3 grid with builders Codex, Claude, and Antigravity as rows and reviewers Codex, Claude, and Antigravity as columns. The three same-family cells are crossed out and the six cross-family cells are checked. Caption: You choose the reviewer. It is always a different family than the builder.</desc>
+
+  <rect x="0.5" y="0.5" width="959" height="335" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+
+  <!-- Axis headers -->
+  <text x="226" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.06em" fill="#58A6FF">BUILDER</text>
+  <text x="568" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.06em" fill="#2DD4BF">REVIEWER</text>
+
+  <!-- Reviewer column headers -->
+  <text x="400" y="64" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Codex</text>
+  <text x="568" y="64" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Claude</text>
+  <text x="736" y="64" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Antigravity</text>
+
+  <line x1="146" y1="78" x2="814" y2="78" stroke="#30363D" stroke-width="1"/>
+
+  <!-- Row 1: Codex builder -->
+  <rect x="146" y="92" width="160" height="56" rx="8" fill="#161B22" stroke="#58A6FF" stroke-width="1.5"/>
+  <text x="226" y="125" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Codex</text>
+
+  <!-- Codex x Codex (crossed out) -->
+  <rect x="322" y="92" width="156" height="56" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <line x1="334" y1="102" x2="466" y2="138" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="466" y1="102" x2="334" y2="138" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Codex x Claude (allowed) -->
+  <rect x="490" y="92" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 558 120 L 565 127 L 579 113" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Codex x Antigravity (allowed) -->
+  <rect x="658" y="92" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 726 120 L 733 127 L 747 113" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 2: Claude builder -->
+  <rect x="146" y="160" width="160" height="56" rx="8" fill="#161B22" stroke="#58A6FF" stroke-width="1.5"/>
+  <text x="226" y="193" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Claude</text>
+
+  <!-- Claude x Codex (allowed) -->
+  <rect x="322" y="160" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 390 188 L 397 195 L 411 181" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Claude x Claude (crossed out) -->
+  <rect x="490" y="160" width="156" height="56" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <line x1="502" y1="170" x2="634" y2="206" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="634" y1="170" x2="502" y2="206" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Claude x Antigravity (allowed) -->
+  <rect x="658" y="160" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 726 188 L 733 195 L 747 181" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 3: Antigravity builder -->
+  <rect x="146" y="228" width="160" height="56" rx="8" fill="#161B22" stroke="#58A6FF" stroke-width="1.5"/>
+  <text x="226" y="261" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#E6EDF3">Antigravity</text>
+
+  <!-- Antigravity x Codex (allowed) -->
+  <rect x="322" y="228" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 390 256 L 397 263 L 411 249" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Antigravity x Claude (allowed) -->
+  <rect x="490" y="228" width="156" height="56" rx="8" fill="#132626" stroke="#2DD4BF" stroke-width="1.5"/>
+  <path d="M 558 256 L 565 263 L 579 249" fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Antigravity x Antigravity (crossed out) -->
+  <rect x="658" y="228" width="156" height="56" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+  <line x1="670" y1="238" x2="802" y2="274" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="802" y1="238" x2="670" y2="274" stroke="#8B949E" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Footer caption -->
+  <text x="480" y="314" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B949E">You choose the reviewer. It is always a different family than the builder.</text>
+</svg>

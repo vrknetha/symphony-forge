@@ -273,7 +273,8 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
-         kind: str = "grill", again: str | None = None) -> subprocess.CompletedProcess[str]:
+         kind: str = "grill", again: str | None = None,
+         exact_effort: bool = False) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review, story
     helper = Path(__file__).with_name("review_process.py")
@@ -296,7 +297,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
-                      again=again or f"forge read {target}", ran=ran)
+                      again=again or f"forge read {target}", ran=ran, exact_effort=exact_effort)
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
@@ -357,7 +358,8 @@ def _permission(params: dict, cwd: Path, mode: str, questions: list[str]) -> dic
 
 def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
-         probe: bool = False, extract_json: Callable[[str], dict] | None = None) -> dict:
+         probe: bool = False, extract_json: Callable[[str], dict] | None = None,
+         exact_effort: bool = False) -> dict:
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
@@ -403,8 +405,10 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                             outcome = _permission(data, cwd, mode, questions)
                             tool = data["toolCall"]
                             tool_id = tool.get("toolCallId")
+                            id_only = (mode == "read" and tool_id and not tool.get("kind")
+                                       and not tool_id.startswith("interaction_"))
                             if (kind == "review" or tool_id in shell_calls
-                                    or mode == "read" and tool.get("kind") == "execute") and (
+                                    or id_only or mode == "read" and tool.get("kind") == "execute") and (
                                 outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
@@ -506,8 +510,13 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 model=model, values=", ".join(offered("model")), kind=kind, again=again)
                 select("model", model)
             current = options["model"]["currentValue"]
-            if effort and effort in offered("thought_level"):
+            levels = offered("thought_level")
+            if effort and effort in levels:
                 select("thought_level", effort)
+            elif exact_effort:
+                repo.refuse(("Antigravity's {model} cannot use thinking level {effort}. Available levels: {values}.",
+                             "run forge ask again with an available --effort level or omit --effort"),
+                            model=current, effort=effort, values=", ".join(levels) or "none")
             elif effort:
                 print(f"Antigravity's {current} has no thinking level {effort}; it runs at its own level.")
             level = options.get("thought_level", {}).get("currentValue")
@@ -559,7 +568,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 message_starts[:] = [0]
                 message_id = None
                 result = ask(shell_refusal + " Continue the original request using the supplied evidence "
-                             "and the read-only file tools in the review copy."
+                             "and the read-only file tools in the checkout copy."
                              + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
             stop = result.get("stopReason")

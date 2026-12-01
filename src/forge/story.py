@@ -814,24 +814,32 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
 # --- worktrees and the default branch ------------------------------------------------------
 
 
-def worktrees(top: Path) -> dict[str, Path]:
-    """Every checked-out branch and its worktree folder."""
-    def read() -> dict[str, Path]:
-        from forge.nextstep import remote_state
+def worktree_entries(top: Path) -> list[dict[str, str]]:
+    listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
+    return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
+            for entry in listing.split("\0\0") if entry]
 
-        found: dict[str, Path] = {}
-        path = top
-        for line in repo.git("worktree", "list", "--porcelain", cwd=top).splitlines():
-            if line.startswith("worktree "):
-                path = Path(line[len("worktree "):])
-            elif line.startswith("branch refs/heads/"):
-                branch = line[len("branch refs/heads/"):]
-                if not path.is_dir() and (match := re.fullmatch(r"(?:fix|forge)/([a-z0-9]+(?:-[a-z0-9]+)*)", branch)):
-                    state = remote_state(top, match[1], branch)
-                    if state.get("branch") == branch and state.get("status") == "dropped":
-                        continue
-                found[branch] = path
-        return found
+
+def live_worktree_entries(top: Path) -> list[dict[str, str]]:
+    return [entry for entry in worktree_entries(top)
+            if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
+
+
+def missing_worktree(top: Path, branch: str) -> Path | None:
+    for entry in worktree_entries(top):
+        if entry.get("branch") == f"refs/heads/{branch}":
+            path = Path(entry["worktree"])
+            if not path.is_dir():
+                return path
+    return None
+
+
+def worktrees(top: Path) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder."""
+    def read() -> dict[str, Path]:
+        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
+                for entry in live_worktree_entries(top)
+                if entry.get("branch", "").startswith("refs/heads/")}
     return dict(repo.command_fact("worktrees", top, read))
 
 
@@ -994,7 +1002,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                    "effort": models[models.index("--effort") + 1] if "--effort" in models else None,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
         with repo.record_run(top, target, "read", family="claude", round=round_number,
-                             model=models[models.index("--model") + 1] if models else None,
+                             model=models[models.index("--model") + 1] if "--model" in models else None,
                              effort=models[models.index("--effort") + 1] if "--effort" in models else None) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(

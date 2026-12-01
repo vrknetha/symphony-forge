@@ -1,0 +1,51 @@
+{
+  "base": "2688d7ffed9ebe15810326d5908e44c5e94b15ff",
+  "branch": "fix/the-v1-2-55-release-notes-miss-the-story",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230eb-66f5-74c1-9a43-ab3c2085e3a8",
+    "head": null,
+    "start": "14b78f35a9d5b522d7949135deed5e2f005d1dae"
+  },
+  "done_when": "src/forge/release-notes/v1.2.55.md tells client agents what the merged work-keeps-moving parts change: one Needs-you list in every chat, routine check and review stops that fix themselves, and held branches released with waits for an unpublished release, a full disk and a busy machine; .github/release-notes-check.py passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7a0e29abfcbae894f4c7216a6d943622dfe3613bf72afb9e764dbfeed5215906",
+    "changed": "0c0dcd3906db1240304b8d3b67dfdead29a402853f9215c1b9383c172cad1d2f",
+    "commit": "400325254e20a3511f64cf17db2cb79869764fca",
+    "dismissals": [],
+    "findings": [],
+    "id": "ecf63eb8-92ed-4345-94e1-b7bb45cec342",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T09:23:11.127655+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:24:14.154414+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T09:29:10.957779+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "645e6ed394987e391981c6260f3494399cad3d76",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.55 release notes miss the story that keeps approved work moving with every chat closed (three parts merged in pull requests 151, 152 and 153)",
+  "worker": "codex"
+}

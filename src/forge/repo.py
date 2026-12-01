@@ -32,6 +32,7 @@ os.environ["UV_FROZEN"] = "1"
 TEST_PATHS = [":(glob)**/test*/**", ":(glob)**/*.test.*", ":(glob)**/*.spec.*",
               ":(glob)**/test_*.py", ":(glob)**/*_test.py"]
 CACHES = {".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+WORK_BRANCH_REFS = ("refs/heads/task/", "refs/heads/fix/", "refs/heads/story/", "refs/heads/forge/")
 
 REFUSALS = {
     "tool_missing": ("forge.toml's tools is {tool}, so this runs on {name}, which isn't installed. Forge won't use the other tool instead.", "forge doctor --fix"),
@@ -267,7 +268,7 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return done
     if args == ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"):
         return command_fact("common directory", cwd, execute)
-    if args == ("git", "worktree", "list", "--porcelain") and env is None and input is None:
+    if args == ("git", "worktree", "list", "--porcelain", "-z") and env is None and input is None:
         return command_fact("worktree listing", cwd, execute)
     if args == ("git", "rev-parse", "--show-toplevel") and env is None and _command_cache is not None:
         # A linked worktree has its own root, even though command_fact shares its git directory.
@@ -566,7 +567,7 @@ def record_run(top: Path, item: str, kind: str, **fields: Any):
 KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": str, "tools": str, "test": str, "fast_test": str,
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
-        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str,
+        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str, "release_branch": str,
         "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "aws_runners": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
@@ -849,12 +850,10 @@ def model_source(cfg: dict[str, Any], kind: str, family: str) -> str:
 
 
 def coordinator() -> str | None:
-    """The session's app, or None when neither or both app identities are present."""
-    if os.environ.get("FORGE_RUNNER") == "1":
-        return os.environ.get("FORGE_RUNNER_AS")
-    apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
-            if os.environ.get(variable)]
-    return apps[0] if len(apps) == 1 else None
+    """The coordinating app, if one can be identified."""
+    from forge.agychat import coordinator_app
+
+    return coordinator_app()
 
 
 def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
@@ -864,7 +863,7 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     here = coordinator()
     if cfg["tools"] != "both" and here is None:
         refuse(REFUSALS["no_session"], command=command, item=item)
-    return "native" if tool == here else "kit"
+    return "native" if tool == here and here != "antigravity" else "kit"
 
 
 def design_models(cfg: dict[str, Any], family: str) -> dict[str, str]:
