@@ -1,6 +1,13 @@
 {
   "base": "22da969627b8cb77cd8c78a5d2e2587330810477",
   "branch": "fix/eighteen-tests-fail-on-main-at-22da96962",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f21-81e4-72b3-92ed-e6c5c989847c",
+    "head": null,
+    "start": "ef1decee6e952e7bd0ea5fc79e3ac5085ec7c5ba"
+  },
   "done_when": "Reproduce the 18 reported failures locally, repair each against the approved Done-when, and get a green full run on main.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
