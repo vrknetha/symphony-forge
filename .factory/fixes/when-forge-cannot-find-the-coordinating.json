@@ -1,6 +1,13 @@
 {
   "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
   "branch": "fix/when-forge-cannot-find-the-coordinating",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f81-79b0-7e73-8ed2-ca5912e0b173",
+    "head": null,
+    "start": "0ccc3f375409241bd5b637cc9c9bc2190636eef4"
+  },
   "done_when": "Forge prints a Next line telling the user to retry from the coordinating Claude Code session in the same repo, and one command test fails before the fix and passes after it.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
