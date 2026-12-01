@@ -1,6 +1,13 @@
 {
   "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
   "branch": "fix/forge-read-can-demand-a-disposition-for",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f81-79b0-7260-95d8-3830e6261205",
+    "head": null,
+    "start": "91d974aabbf158a7ccb8b25a8980592108e27f71"
+  },
   "done_when": "Forge read accepts the case reported in issue 144 without a disposition, and one command test fails before the fix and passes after it.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
