@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-01T01:10:37.454939+00:00
-seconds: 101.203
-read_hash: 000e81e9a4bcf122b1f1d72baf81f65c44b7db8a
-round: 2
+read_at: 2026-12-01T01:28:26.961438+00:00
+seconds: 32.008
+read_hash: 7dd519be1cafc76aa006772a99616cb21c6ef53f
+round: 3
 passed: yes
-doc_seen: 000e81e9a4bcf122b1f1d72baf81f65c44b7db8a
+doc_seen: 7dd519be1cafc76aa006772a99616cb21c6ef53f
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 65452aaccc3397144b2154a855877bfca6a9d34b
+notes_seen: aeb56232f8302d0d40a3ac44d39782dfbd839a6b
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice: accept
-loop_reason: round limit: builders must prove the open notes
+loop_choice:
+loop_reason:
 read_bar: narrow
 ---
 # Cold read notes
@@ -106,3 +106,7 @@ Only a genuine trade-off goes to the human, as a question with options.
     Under `merge = "human"`, when a default-branch repair fix passes review and CI and becomes ready for a person to merge, `src/forge/runner.py:488-492` calls `stops.ended(top, fix, 0, lines)`, which records `fix` in `runner.json["told"]` and makes `stops.parked(top, fix)` return `True`. If `src/forge/mainred.py:131-138` (`ended`) treats any `stops.parked(top, fix)` as ended, held branches are immediately released (`src/forge/land.py:177-180`) to run a builder round against the still-red default branch while the repair fix is simply waiting for the human to merge it. Exclude ready-for-human-merge repairs (e.g., check that the repair's readiness is not `ready` under human merge) before treating `stops.parked` as stopped.
     Gain 3, Work 1, Harm 2
     Disposition: keep - left as is: no one-line fix tells a repair that stopped from one waiting for a human merge, and an early release only lets the held branch build again on the red default branch
+
+## Round 3
+
+No findings.
