@@ -89,28 +89,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a1a32ce45a43208c8e107216653c951448a7463244dd4463d6a840d6a9b19c9e",
-    "changed": "6a0a8f71b066349ad1096e9a4079533254caa12c2d81d54e080ebe210a3e965a",
-    "commit": "27de89d41be35d935abbc8d7cbcc15f70a648a9c",
+    "branch_diff": "51092eee3ddb0ec94cba6f7f7a93bcdac3e781f653ef3e64a72d2171494c276b",
+    "changed": "9c0f0182565d7f137058faab71882d0389a260a18c018756b4e01e780a85dc9e",
+    "commit": "40e7a0d0603044bfb8357092995e5f2309411df7",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "chunk 2/2:\n\nGain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - Ignoring test files or breaking @interfere/landmines so a test that mocks a module passes lint still lets every Proof list entry for Done-when item 2 pass.\n\nThis previous finding is only partially fixed. `tests/test_starter_lint_settings.py:24-73` now checks `scripts[\"lint\"]`, shared-format rules, and the Python web boundary rule, and the Proof list now includes `tests/test_defaults_formats.py::test_3_dates_times_and_money_come_from_the_shared_helpers`, `tests/test_libs_layout.py::test_1_server_code_is_split_by_module`, `::test_2_a_new_module_web_library_cannot_import_another_modules_server`, `::test_3_the_python_web_app_uses_the_same_libraries`, and `tests/test_python_starter.py::test_2_an_import_of_another_modules_internals_fails_the_tests`. However, `tests/test_starter_lint_settings.py::test_2_a_module_mock_in_a_test_fails_lint`\u2014explicitly named as missing in the previous round\u2014is still omitted from the Proof list for Done-when item 2 and remains gated by `@pytest.mark.skipif(os.environ.get(\"FORGE_STARTER_LIVE\") != \"1\", ...)` at `tests/test_starter_lint_settings.py:77` instead of returning early when `not LIVE` like the other live starter tests on the Proof list (`tests/test_defaults_formats.py:67`, `tests/test_libs_layout.py:215-218,260-261`). Because no listed Proof list test runs Oxlint against a module mock (`vi.mock(...)`)\u2014and `test_1` only parses `.oxlintrc.json` without checking `ignorePatterns` or `@interfere/landmines` in `package.json`\u2014the Done-when item 2 clause \"so a test that mocks a module fails lint\" still has no Proof list entry that fails if mock detection breaks at runtime.",
-        "file": "tests/test_starter_lint_settings.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 77,
-        "priority": "P1",
-        "title": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
-        "work": 1
-      }
-    ],
-    "id": "3f8cbc4c-90dd-4caa-96a1-583b5fefa308",
+    "findings": [],
+    "id": "0a3c6cf9-2abd-4526-93d3-83ba22897375",
     "status": "clean"
   },
   "round": 6,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-30T20:44:04.033921+00:00",
@@ -153,6 +141,10 @@
       "at": "2026-12-01T00:34:41.632591+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T00:46:35.410189+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
