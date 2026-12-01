@@ -99,6 +99,8 @@ class Recorder:
             elif program in {"ps", "tasklist", "taskkill", "kill", "which", "uname", "df",
                              "sysctl", "xcrun", "sw_vers", "lsof"}:
                 pass  # These tools never run Forge, whatever their environment.
+            elif program.startswith("python") and words[1:] == ["-I", "-c", "pass"]:
+                pass  # The test fixture's interpreter check runs no code.
             elif (env is not None and env.get(_TRACE) != str(self.folder)
                   or program not in {"git", "gh"}):
                 self.mandatory.add(self.node)

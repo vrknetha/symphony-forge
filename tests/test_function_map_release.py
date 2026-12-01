@@ -9,7 +9,7 @@ from conftest import ROOT
 STORY = "FORGE-FUNCSEL-1"
 
 
-def test_1_full_run_records_a_release_map(repo, gh, tmp_path, monkeypatch):
+def test_1_full_run_records_a_release_map(repo, gh, sdk_data, tmp_path, monkeypatch):
     package = repo.path / "src" / "forge"
     shutil.copytree(ROOT / "src" / "forge", package, ignore=shutil.ignore_patterns("__pycache__"))
     repo.write(".gitignore", "__pycache__/\n.pytest_cache/\n")
@@ -18,13 +18,13 @@ def test_1_full_run_records_a_release_map(repo, gh, tmp_path, monkeypatch):
     repo.write("forge.toml", f'repo = "forge-source"\nversion = "{version}"\ntest = {json.dumps(command)}\n')
     for name, args in (("version", ["--version"]), ("help", ["task", "--help"])):
         repo.write(f"tests/test_{name}.py",
-                   f"import subprocess\n\ndef test_{name}():\n"
-                   f"    subprocess.run(['forge', *{args!r}], check=True)\n")
-    # Like Forge's own no_process_left check: a read-only tool with a clean environment.
-    repo.write("tests/conftest.py",
-               "import os, subprocess, pytest\n\n@pytest.fixture(autouse=True)\ndef listed():\n"
-               "    yield\n    subprocess.run(['tasklist'] if os.name == 'nt' else ['ps', '-A'],\n"
-               "                   capture_output=True, env={'PATH': os.environ['PATH']})\n")
+                   f"def test_{name}(repo):\n"
+                   f"    assert repo.forge(*{args!r}).returncode == 0\n")
+    repo.write("tests/test_setup.py", "".join(f"def test_{n}(repo):\n    pass\n\n" for n in range(4)))
+    # Forge's own shared fixtures: their setup and process checks run clean-environment programs.
+    shutil.copyfile(ROOT / "tests" / "conftest.py", repo.path / "tests" / "conftest.py")
+    shutil.copytree(ROOT / "tests" / "stubs", repo.path / "tests" / "stubs")
+    shutil.copytree(sdk_data, repo.path / ".pytest_cache" / "d" / sdk_data.name, symlinks=True)
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Set up the release test run")
@@ -55,8 +55,9 @@ def test_1_full_run_records_a_release_map(repo, gh, tmp_path, monkeypatch):
     data = json.loads(read.stdout)
     version_id = "tests/test_version.py::test_version"
     help_id = "tests/test_help.py::test_help"
-    assert set(data["tests"]) == {version_id, help_id}
-    assert not data["mandatory"]
+    assert set(data["tests"]) == {version_id, help_id, *(f"tests/test_setup.py::test_{n}" for n in range(4))}
+    # Only each worker's first test builds the session's SDK environment.
+    assert len(data["mandatory"]) <= 2, data["mandatory"]
     assert any(ids == [help_id] for path, name, line, ids in data["functions"]
                if path == "src/forge/cli.py" and line > 0)
     assert any(ids == sorted([version_id, help_id]) for _, _, _, ids in data["functions"])
