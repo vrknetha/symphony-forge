@@ -26,8 +26,11 @@ def test_1_new_starters_lint_with_every_oxlint_group_as_errors(lint_client):
     config = json.loads("\n".join(line.split("//")[0] for line in source.splitlines()))
     assert not (lint_client / "eslint.config.mjs").exists()
     package = json.loads((lint_client / "package.json").read_text(encoding="utf-8"))
-    assert not any("eslint" in name for section in ("dependencies", "devDependencies")
-                   for name in package.get(section, {}))
+    assert not any(
+        "eslint" in name and name != "eslint-plugin-playwright"
+        for section in ("dependencies", "devDependencies")
+        for name in package.get(section, {})
+    )
     lint_commands = [step.split() for step in package["scripts"]["lint"].split("&&")]
     assert any(command[:1] == ["oxlint"] or command[:4] == ["corepack", "pnpm", "exec", "oxlint"]
                for command in lint_commands)
@@ -95,8 +98,37 @@ def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
 
     installed = pnpm("install", "--frozen-lockfile")
     assert installed.returncode == 0, installed.stdout + installed.stderr
+    (lint_client / "apps/web/e2e/render-check.spec.ts").write_text(
+        "import { test } from '@playwright/test';\n"
+        "import { checkScreen } from '../../../.forge/design/render-check.mjs';\n\n"
+        "test('renders orders', async ({ page }) => {\n"
+        "  await checkScreen(page, { name: 'orders', path: '/orders' });\n"
+        "});\n",
+        encoding="utf-8",
+    )
     clean = pnpm("run", "lint")
     assert clean.returncode == 0, clean.stdout + clean.stderr
+
+    probe = lint_client / "apps/web/src/no-assertion-vitest.test.ts"
+    probe.write_text("import { test } from 'vitest';\n\ntest('no assertion', () => {});\n", encoding="utf-8")
+    blocked = pnpm("run", "lint")
+    probe.unlink()
+    output = blocked.stdout + blocked.stderr
+    assert blocked.returncode != 0
+    assert "expect-expect" in output
+    assert probe.name in output
+    probe = lint_client / "apps/web/e2e/no-assertion-playwright.spec.ts"
+    probe.write_text(
+        "import { test } from '@playwright/test';\n\n"
+        "test('no assertion', async ({ page }) => { await page.title(); });\n",
+        encoding="utf-8",
+    )
+    blocked = pnpm("run", "lint")
+    probe.unlink()
+    output = blocked.stdout + blocked.stderr
+    assert blocked.returncode != 0, f"{probe.name} passed lint"
+    assert "expect-expect" in output
+    assert probe.name in output
     (lint_client / "mock-probe.test.ts").write_text(
         "import { vi } from 'vitest';\nvi.mock('./anything');\n", encoding="utf-8",
     )
