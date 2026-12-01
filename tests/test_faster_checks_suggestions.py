@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from test_setup import _fresh_client, doctor_sdks  # noqa: F401
+from test_setup import _autoreview, _fresh_client, doctor_sdks  # noqa: F401
 
 STORY = "FORGE-FASTCI-1"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
@@ -17,12 +17,13 @@ pytestmark = pytest.mark.usefixtures("isolated_codex_home")
     (("--starter",), None, None),
     (("--starter", "python"), None, None),
 ], ids=("plain-eslint", "plain-oxlint", "typescript-starter", "python-starter"))
-def test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks(repo, gh, tmp_path, doctor_sdks,
-                                                                   isolated_codex_home, init_args,
-                                                                   linter, expected):
+def test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks(
+    repo, gh, tmp_path, monkeypatch, doctor_sdks, isolated_codex_home, init_args, linter, expected,
+):
     client, initialized = _fresh_client(repo, gh, tmp_path, *init_args)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     gh.respond("auth", "status")
+    _autoreview(tmp_path, monkeypatch)
     (isolated_codex_home / "config.toml").write_text(
         f'[projects.{json.dumps(str(client))}]\ntrust_level = "trusted"\n', encoding="utf-8")
 
