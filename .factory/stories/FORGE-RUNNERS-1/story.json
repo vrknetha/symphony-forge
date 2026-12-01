@@ -7,11 +7,15 @@
     "start": "48c485e48f0f6ebe67a7bc2875aa4ec1fba8f20e"
   },
   "doc": "plans/FORGE-RUNNERS-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-01T08:54:17.654808+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:12:03.709772+00:00",
+      "step": "read"
     }
   ],
   "title": "Choose CI runners by provider name",
