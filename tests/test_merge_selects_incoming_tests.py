@@ -33,7 +33,7 @@ def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_pa
     env.commit(setup, "forge.toml", "fast_test = " + json.dumps(picker) + "\n" + config)
     for name in ("incoming", "own", *[f"other{i}" for i in range(6)]):
         if name.startswith("other"):
-            env.commit(setup, f"tests/test_{name}.py", "def test_other():\n    assert True\n")
+            env.commit(setup, f"tests/test_{name}.py", "def test_other():\n    assert isinstance(1, int)\n")
             continue
         env.commit(setup, f"{name}.py", "VALUE = 0\n")
         env.commit(setup, f"tests/test_{name}.py", (

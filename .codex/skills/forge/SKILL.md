@@ -1786,6 +1786,8 @@ restore after they fetch.
 
 ## Closing
 
+Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
+
 In `forge.toml`, `cold_read_rounds` sets the cold-read limit and `task_review_rounds` sets the story part review limit. Each accepts 1 or 2 and defaults to 2. A fix gets one full review.
 
 The owner can set `auto_more_round = true` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`) to permit one more review round per item.
