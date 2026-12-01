@@ -1,18 +1,19 @@
 ---
-reader: codex (gpt-6.1-terra)
-read_at: 2026-11-27T18:19:43.594234+00:00
-seconds: 576.781
-read_hash: 689d629caf702f2c542c9bad39ea7cfe8178319d
-round: 7
-passed: no
-doc_seen: 689d629caf702f2c542c9bad39ea7cfe8178319d
+reader: codex (its own default model)
+read_at: 2026-12-01T11:42:17.171980+00:00
+seconds: 744.329
+read_hash: 933bcfbad98d196d4dd6ff987045a57cc0f518b6
+round: 8
+passed: yes
+doc_seen: 933bcfbad98d196d4dd6ff987045a57cc0f518b6
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 27ffa6257c237fcd59b395d976748dab8bf59230
+notes_seen: bfaddf3040d3863c08987a3b20d037d11183109d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a1d08a-3b0f-7ba3-8056-a21706cc3701
 session:
 loop_choice: accept
-loop_reason: Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+loop_reason: round limit: builders must prove the open notes
+read_bar: narrow
 ---
 # Cold read notes
 
@@ -446,3 +447,40 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: normal use - On a clean checkout, `npm ci` installs the SDK under `tests/aws_handlers/node_modules`, while [the handlers](/plans/FORGE-PROVIDER-1.md:89) live under `src/forge/templates/aws`. Node resolves an ES module’s package imports from the importing module’s location. The plan specifies no staging or loader to connect those paths, so directly starting a handler cannot find the installed SDK. [Node’s module resolution](https://nodejs.org/api/esm.html)  
     Gain 4, Work 1, Harm 2
    Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+
+## Round 8
+
+68. **Blocking: Security: the setup permission set can grant access outside Forge.**  
+    Raise: Security  
+    Case: normal use - An engineer receives the planned scoped AWS setup permissions but has no access to another team’s secrets. [The plan](/plans/FORGE-PROVIDER-1.md:63) scopes setup operations to Forge names and tags, but does not require a boundary on permissions placed on those roles. An operator able to update a Forge role’s policy and upload its function code can grant that function access to unrelated secrets and invoke it. Restricting the role’s name does not restrict what its policy grants. [AWS permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)  
+    Gain 5, Work 3, Harm 5
+   Disposition: keep - must prove all: add a test that proves it
+
+69. **Blocking: Security: changing the sponsor can leave the original stack active.**  
+    Raise: Security  
+    Case: normal use - The owner changes `aws_account` to a different account in a settings fix and runs setup there. [Setup](/plans/FORGE-PROVIDER-1.md:61) finds no stack in the new account and can create another; the plan does not require cleanup of the former account first. The original stack and Administration-write App key remain active. A later turn-off searches only the new account and cannot clean up the original.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+70. **Blocking: Cost: a new budget email receives no alert until it is verified.**  
+    Raise: Cost  
+    Case: normal use - At first setup, the owner supplies an email address that has not been verified in this AWS account and leaves the optional stop off. [The plan](/plans/FORGE-PROVIDER-1.md:16) says AWS will email at the chosen amount but gives no verification step. [AWS requires the recipient to confirm the address](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-email-recipients.html) before it sends budget notifications. Spending can therefore continue without the promised alert.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+71. **Advisory: Not done: a failed webhook delivery can leave a job queued.**  
+    Raise: Functional  
+    Case: normal use - The webhook cannot record a queued event during a brief AWS error. [The timer](/plans/FORGE-PROVIDER-1.md:71) scans only recorded waiting jobs, and [GitHub does not automatically redeliver failed webhooks](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks). Once service recovers, that job still has no record to admit and can wait until GitHub times it out.  
+    Gain 5, Work 2, Harm 3
+
+72. **Advisory: Not done: the spend stop can block the fix needed to lift it.**  
+    Raise: Functional  
+    Case: normal use - The spend stop has blocked launches and all running jobs have finished. The owner follows [the recovery step](/plans/FORGE-PROVIDER-1.md:17) to raise the amount in a settings fix. In a repo requiring CI tests, the fix changes `forge.toml`, so [the CI classifier](/.forge/review-tests.py:461) does not treat it as docs-only. Its tests wait for an AWS runner that the stop prevents from starting, so the fix cannot merge through the normal flow.  
+    Gain 5, Work 2, Harm 3
+
+73. **Advisory: Plan gap: the shared AWS box setting is not an allowed value.**  
+    Raise: Plan gap  
+    Case: normal use - A repo tries to use the shared stack promised when `runners` and `boxes` are both `aws`. [The plan](/plans/FORGE-PROVIDER-1.md:10) says the prerequisite allows only `boxes = "off"|"ssh"` and tells this story not to change those choices. The promised `boxes = "aws"` state therefore cannot be entered through `forge.toml` in this story.  
+    Gain 4, Work 2, Harm 3
+
+No live AWS or GitHub setup was tested.
