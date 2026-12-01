@@ -39,7 +39,7 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     client(env, previous)
     item, where = _stop_with_remaining_findings(env)
     if drift == "default":
-        env.repo.git("merge", "-q", "--ff-only", saved(where, item)["review"]["commit"])
+        # Move main independently; merging the review commit would absorb the whole task.
         env.commit(env.repo.path, "NEWS.md", "Other work landed\n")
         env.repo.git("push", "-q", "origin", "main")
     elif drift == "code":
