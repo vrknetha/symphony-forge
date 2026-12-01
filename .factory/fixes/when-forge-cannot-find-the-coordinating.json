@@ -1,0 +1,77 @@
+{
+  "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
+  "branch": "fix/when-forge-cannot-find-the-coordinating",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f81-79b0-7e73-8ed2-ca5912e0b173",
+    "head": null,
+    "start": "0ccc3f375409241bd5b637cc9c9bc2190636eef4"
+  },
+  "done_when": "Forge prints a Next line telling the user to retry from the coordinating Claude Code session in the same repo, and one command test fails before the fix and passes after it.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_missing_claude_session_tells_user_where_to_retry() in tests/test_coordinating_session_retry.py",
+      "file": "tests/test_coordinating_session_retry.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 12,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "New missing-session test fails when run inside Claude Code or Node",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b82e5ba44b387ca7ee75ba374018535475212ab48f9eb687eeee46b2a06a7264",
+    "changed": "ae7400141eb522faa533289250b3c60fbb53dc6bc1e52952414beb8e3f307a2b",
+    "commit": "9ad3e441c6e9e887b579c4a625812b398e697c1c",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 1\nRaise: Functional\nCase: normal use - running pytest or forge test from inside a Claude Code session, a Claude worker, or any Node host\n\n`test_1_missing_claude_session_tells_user_where_to_retry` runs `repo.forge(\"handback\", ...)` directly as a child of `pytest` (`tests/test_coordinating_session_retry.py:12`, `tests/conftest.py:351`), so `native.session()` walks up the real OS parent-PID chain past `pytest` and matches any outer `claude*` or `node` ancestor (`src/forge/native.py:53-68`). When tests run inside a Claude Code session, a Claude SDK worker, or a Node-hosted runner, `native.session()` succeeds instead of raising the missing-session refusal; `native.handback()` then proceeds to `src/forge/native.py:387-394` and exits with `\"That round was stopped or replaced, so Forge recorded nothing.\"`, failing the assertion on line 15. Isolate the command from the outer process tree (for example with an exiting bootstrap process as in `tests/test_tools_session_hold.py:85-94`, or by asserting the `Next:` line on the already-isolated missing-host check at `tests/test_tools_session_hold.py:280-284`).",
+        "file": "tests/test_coordinating_session_retry.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 12,
+        "priority": "P1",
+        "title": "New missing-session test fails when run inside Claude Code or Node",
+        "work": 2
+      }
+    ],
+    "id": "fccf9c96-a472-44b3-a3b1-19471113f152",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T02:46:35.934340+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T02:49:01.078495+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T02:56:33.178564+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "94238566ea59bbd596303118ed43d190db9428eb",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Forge cannot find the coordinating Claude Code session, it stops without telling the user where to retry.",
+  "worker": "codex"
+}
