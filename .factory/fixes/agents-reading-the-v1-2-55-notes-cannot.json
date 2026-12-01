@@ -1,6 +1,13 @@
 {
   "base": "c90a9133f6bbbc83e97ee51f964ac93c87859cc0",
   "branch": "fix/agents-reading-the-v1-2-55-notes-cannot",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230b2-270b-76b1-91de-a468ec58840b",
+    "head": null,
+    "start": "87cb884c67341481114e11650e33f64672a8f339"
+  },
   "done_when": "Update only src/forge/release-notes/v1.2.55.md with agent-facing entries for both changes and any other shipped change the checker names, and verify that python3 .github/release-notes-check.py v1.2.55 HEAD passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
