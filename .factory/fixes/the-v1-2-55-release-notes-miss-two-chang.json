@@ -1,0 +1,16 @@
+{
+  "base": "5934b2ba9c4f4407314e0be53ed2c4207b7f084c",
+  "branch": "fix/the-v1-2-55-release-notes-miss-two-chang",
+  "done_when": "src/forge/release-notes/v1.2.55.md tells client agents what the Oxlint change gives new and existing client repos (leave out the starter smoke repair if it changes nothing a client sees); .github/release-notes-check.py passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T11:06:50.891258+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 release notes miss two changes merged after the notes fix: Oxlint in the starters and in Forge's CI suggestions (FORGE-FASTCI-1/OXLINT, pull request 138), and the scheduled starter smoke repair"
+}
