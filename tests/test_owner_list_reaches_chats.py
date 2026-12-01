@@ -72,6 +72,7 @@ def test_9_owner_list_counts_other_stops_and_drops_a_merged_item(land, tmp_path,
     assert "saved-fix:" not in remaining
 
 
+@pytest.mark.platform
 def test_10_command_hook_shows_only_changes_and_keeps_allowing_commands(repo, tmp_path, monkeypatch):
     _start_fix(repo, "first-fix")
     _start_fix(repo, "second-fix")
@@ -150,6 +151,7 @@ def test_12_init_ships_the_chat_limits_in_both_guides(owner_client):
     _check_guides(owner_client)
 
 
+@pytest.mark.platform
 def test_13_sync_keeps_saved_stops_merge_choice_and_hooks(owner_client):
     client = owner_client
     _start_fix(client, "saved-fix")
