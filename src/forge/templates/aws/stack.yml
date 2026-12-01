@@ -20,13 +20,13 @@
     "GatewayAttachment": {"Type": "AWS::EC2::VPCGatewayAttachment", "Properties": {"VpcId": {"Ref": "Vpc"}, "InternetGatewayId": {"Ref": "Gateway"}}},
     "Subnet": {"Type": "AWS::EC2::Subnet", "Properties": {
       "VpcId": {"Ref": "Vpc"}, "CidrBlock": "10.80.0.0/20", "MapPublicIpOnLaunch": true,
-      "AvailabilityZone": {"Fn::Select": [0, {"Fn::GetAZs": ""}]}}},
+      "AvailabilityZone": {"Fn::Select": [0, {"Fn::GetAZs": ""}]}, "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}},
     "RouteTable": {"Type": "AWS::EC2::RouteTable", "Properties": {"VpcId": {"Ref": "Vpc"}}},
     "DefaultRoute": {"Type": "AWS::EC2::Route", "DependsOn": "GatewayAttachment", "Properties": {
       "RouteTableId": {"Ref": "RouteTable"}, "DestinationCidrBlock": "0.0.0.0/0", "GatewayId": {"Ref": "Gateway"}}},
     "SubnetRoutes": {"Type": "AWS::EC2::SubnetRouteTableAssociation", "Properties": {"SubnetId": {"Ref": "Subnet"}, "RouteTableId": {"Ref": "RouteTable"}}},
     "MachineGroup": {"Type": "AWS::EC2::SecurityGroup", "Properties": {
-      "GroupDescription": "Forge runner machines: no inbound access", "VpcId": {"Ref": "Vpc"}}},
+      "GroupDescription": "Forge runner machines: no inbound access", "VpcId": {"Ref": "Vpc"}, "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}},
 
     "Boundary": {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
       "ManagedPolicyName": {"Fn::Sub": "forge-runners-${RepoId}-boundary"},
@@ -41,14 +41,17 @@
                       {"Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:forge-runners-${RepoId}-app-*"}]},
         {"Sid": "LaunchMachine", "Effect": "Allow", "Action": "ec2:RunInstances",
          "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},
-         "Condition": {"StringEquals": {"ec2:InstanceType": "m7i.xlarge", "aws:RequestTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}}}},
+         "Condition": {"StringEquals": {"ec2:InstanceType": "m7i.xlarge", "aws:RequestTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}},
+                       "ArnLike": {"ec2:LaunchTemplate": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/*"}}}},
         {"Sid": "LaunchParts", "Effect": "Allow", "Action": "ec2:RunInstances",
          "Resource": [{"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"},
                       {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*"},
-                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"},
-                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"},
-                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/*"},
                       {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}::image/${ImageId}"}]},
+        {"Sid": "LaunchInTheStack", "Effect": "Allow", "Action": "ec2:RunInstances",
+         "Resource": [{"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/*"}],
+         "Condition": {"StringEquals": {"aws:ResourceTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}}}},
         {"Sid": "TagAtLaunch", "Effect": "Allow", "Action": "ec2:CreateTags",
          "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:*"},
          "Condition": {"StringEquals": {"ec2:CreateAction": "RunInstances"}}},
@@ -86,6 +89,7 @@
 
     "LaunchTemplate": {"Type": "AWS::EC2::LaunchTemplate", "Properties": {
       "LaunchTemplateName": {"Fn::Sub": "forge-runners-${RepoId}"},
+      "TagSpecifications": [{"ResourceType": "launch-template", "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}],
       "LaunchTemplateData": {
         "ImageId": {"Ref": "ImageId"},
         "InstanceType": "m7i.xlarge",

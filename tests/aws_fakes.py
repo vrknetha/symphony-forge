@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 AWS_SCRIPT = r"""#!@PYTHON@
-import fnmatch, json, pathlib, re, sys
+import fnmatch, json, pathlib, re, sys, uuid
 
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
@@ -147,7 +147,7 @@ if command == ("cloudformation", "describe-stacks"):
     if name not in stacks:
         fail(f"An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id {name} does not exist")
     stack = stacks[name]
-    reply({"Stacks": [{"StackName": name, "StackStatus": stack.get("status", "CREATE_COMPLETE"),
+    reply({"Stacks": [{"StackName": name, "StackId": stack["id"], "StackStatus": stack.get("status", "CREATE_COMPLETE"),
                        "Parameters": [{"ParameterKey": k, "ParameterValue": v, **extra} for k, v in stack["params"].items()],
                        **extra}]})
 
@@ -172,9 +172,11 @@ if command == ("cloudformation", "create-stack"):
             props = sub(res["Properties"], values)
             roles[props["RoleName"]] = props.get("PermissionsBoundary")
     stacks[name] = {"params": params, "resources": sorted(resources), "tags": json.loads(opt("--tags", "[]")),
-                    "capabilities": opt("--capabilities"), "template": template}
+                    "capabilities": opt("--capabilities"), "template": template,
+                    "id": f"arn:aws:cloudformation:{region}:{account}:stack/{name}/{uuid.uuid4()}",
+                    **({"status": state["create_status"]} if "create_status" in state else {})}
     save()
-    reply({"StackId": f"arn:aws:cloudformation:{region}:{account}:stack/{name}/1"})
+    reply({"StackId": stacks[name]["id"]})
 
 if command == ("cloudformation", "wait"):
     if name in stacks and stacks[name].get("status") == "CREATE_IN_PROGRESS":

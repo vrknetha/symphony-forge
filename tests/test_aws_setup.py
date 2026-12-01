@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -19,10 +20,19 @@ FIRST = ("--budget", "50", "--email", "owner@example.com")
 UBUNTU = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 
 
+def simulate(aws, policy, resource, context=()):
+    """IAM's decision on ec2:RunInstances for one resource, from the fake aws's policy evaluator."""
+    entries = [{"ContextKeyName": key, "ContextKeyValues": [value], "ContextKeyType": "string"} for key, value in context]
+    done = subprocess.run([str(aws), "iam", "simulate-custom-policy", "--policy-input-list", json.dumps([json.dumps(policy)]),
+                           "--action-names", "ec2:RunInstances", "--resource-arns", resource,
+                           "--context-entries", json.dumps(entries)], capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)["EvaluationResults"][0]["EvalDecision"]
+
+
 def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     monkeypatch.delenv("AWS_REGION", raising=False)
     monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
-    install_fake_aws(repo.bin, {"region": REGION, "identity": IDENTITY})
+    aws = install_fake_aws(repo.bin, {"region": REGION, "identity": IDENTITY})
     client = aws_client(repo, gh, tmp_path / "client", f"{ACCOUNT}/{REGION}")
     record = client / ".git/forge/aws-stack.json"
 
@@ -56,7 +66,13 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     for decisions, detail in (({"iam:DeleteRolePermissionsBoundary": "implicitDeny"},
                                "iam:DeleteRolePermissionsBoundary on a Forge role: implicitDeny"),
                               ({"iam:CreatePolicyVersion": "AccessDenied"},
-                               "iam:CreatePolicyVersion on the boundary outside CloudFormation: AccessDenied")):
+                               "iam:CreatePolicyVersion on the boundary outside CloudFormation: AccessDenied"),
+                              ({"iam:SetDefaultPolicyVersion": "allowed"},
+                               "iam:SetDefaultPolicyVersion on the boundary outside CloudFormation: allowed"),
+                              ({"iam:TagRole": "allowed"},
+                               "iam:TagRole on a Forge role without the boundary outside CloudFormation: allowed"),
+                              ({"budgets:TagResource": "implicitDeny"},
+                               "budgets:TagResource on this repo's budget: implicitDeny")):
         set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY, "decisions": decisions})
         refused(setup(*FIRST), f"its permissions boundary ({detail}).")
     set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY, "ami_owner": "111122223333"})
@@ -101,6 +117,15 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     assert "CreateAction" in json.dumps(statements["TagOnCreate"]["Condition"])
     assert not any("iam:UpdateAssumeRolePolicy" in json.dumps(statement) and "PermissionsBoundary" not in json.dumps(statement)
                    for statement in policy["Statement"])
+    # IAM evaluated the shipped policy for each protected change in both places it can come from:
+    # a direct call (refused) and CloudFormation acting for this stack (allowed), including a
+    # change to a role that has no boundary; and for the tags the stack puts on its budget.
+    asked = {(call[call.index("--action-names") + 1], "aws:CalledVia" in (call[call.index("--context-entries") + 1] if "--context-entries" in call else ""))
+             for call in calls if call[:2] == ["iam", "simulate-custom-policy"]}
+    for action in ("iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion",
+                   "iam:TagRole", "iam:UntagRole", "iam:DeleteRole", "iam:AddRoleToInstanceProfile"):
+        assert {(action, False), (action, True)} <= asked, action
+    assert ("budgets:TagResource", False) in asked
     [create] = creates()
     assert create[create.index("--stack-name") + 1] == STACK
     stack = aws_state(repo.bin)["stacks"][STACK]
@@ -141,6 +166,18 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         assert launch["Condition"]["StringEquals"]["ec2:InstanceType"] == "m7i.xlarge"
         assert launch["Condition"]["StringEquals"]["aws:RequestTag/forge-stack"] == {"Fn::Sub": "forge-runners-${RepoId}"}
         assert "instance/*" not in json.dumps([g["Resource"] for g in grants if g["Action"] == "ec2:RunInstances" and g is not launch])
+    # The boundary in AWS keeps a launch inside this stack even if a role's own policy is wider:
+    # only through a launch template, and only with this stack's tagged subnet, security group and
+    # launch template.
+    deployed = aws_state(repo.bin)["policies"][BOUNDARY]
+    machine_ok = [("ec2:InstanceType", "m7i.xlarge"), ("aws:RequestTag/forge-stack", STACK)]
+    part = f"arn:aws:ec2:{REGION}:{ACCOUNT}"
+    assert simulate(aws, deployed, f"{part}:instance/i-1", machine_ok) == "implicitDeny"
+    assert simulate(aws, deployed, f"{part}:instance/i-1", [*machine_ok, ("ec2:LaunchTemplate", f"{part}:launch-template/lt-1")]) == "allowed"
+    for kind in ("subnet", "security-group", "launch-template"):
+        assert simulate(aws, deployed, f"{part}:{kind}/other") == "implicitDeny", kind
+        assert simulate(aws, deployed, f"{part}:{kind}/other", [("aws:ResourceTag/forge-stack", "forge-runners-7")]) == "implicitDeny", kind
+        assert simulate(aws, deployed, f"{part}:{kind}/ours", [("aws:ResourceTag/forge-stack", STACK)]) == "allowed", kind
 
     # Status and turn-off name the stack instead of saying that nothing exists.
     for action in ("status", "off"):
@@ -185,6 +222,7 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     assert ["cloudformation", "wait", "stack-create-complete", "--stack-name", STACK] in [c[:5] for c in aws_calls(repo.bin)]
     assert len(creates()) == 1
     saved = aws_state(repo.bin)
+    stack_id = saved["stacks"][STACK]["id"]
     saved["stacks"][STACK]["status"] = "ROLLBACK_COMPLETE"
     saved["stacks"][STACK]["events"] = [
         {"LogicalResourceId": STACK, "ResourceStatus": "ROLLBACK_COMPLETE"},
@@ -193,9 +231,19 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     set_aws_state(repo.bin, saved)
     refused(setup(), f"AWS could not make the stack {STACK} (ROLLBACK_COMPLETE): Vpc failed: not authorized to perform: ec2:CreateVpc.",
             f"Next: fix that cause, remove the rolled-back stack (it holds no resources) with aws cloudformation "
-            f"delete-stack --stack-name {STACK} --region {REGION}, then run forge lanes --runners setup again")
+            f"delete-stack --stack-name {stack_id} --region {REGION}, then run forge lanes --runners setup again")
     saved["stacks"][STACK]["status"] = "CREATE_COMPLETE"
     set_aws_state(repo.bin, saved)
+
+    # A first create that rolls back names that exact stack, with its account, region and ID, so the
+    # removal step cannot reach a stack of the same name that another sign-in sees.
+    record.unlink()
+    set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY, "create_status": "ROLLBACK_COMPLETE"})
+    failed = setup(*FIRST)
+    stack_id = aws_state(repo.bin)["stacks"][STACK]["id"]
+    assert stack_id.startswith(f"arn:aws:cloudformation:{REGION}:{ACCOUNT}:stack/{STACK}/")
+    refused(failed, f"AWS could not make the stack {STACK} (ROLLBACK_COMPLETE)",
+            f"delete-stack --stack-name {stack_id} --region {REGION}, then")
 
     # Setup in another account refuses before any AWS call while the record names the first one.
     toml = client / "forge.toml"

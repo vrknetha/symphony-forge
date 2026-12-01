@@ -106,7 +106,7 @@ REFUSALS = {
     "rolled_back": (
         "AWS could not make the stack {stack} ({status}): {failed}.",
         "fix that cause, remove the rolled-back stack (it holds no resources) with aws cloudformation delete-stack "
-        "--stack-name {stack} --region {region}, then run forge lanes --runners setup again",
+        "--stack-name {stack_id} --region {region}, then run forge lanes --runners setup again",
     ),
     "stack_state": (
         "The AWS stack {stack} is {status}, so setup cannot use it now: {failed}.",
@@ -290,7 +290,8 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
             _wait(top, region, stack)
         elif status not in ("CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"):
             repo.refuse(REFUSALS["rolled_back" if status == "ROLLBACK_COMPLETE" else "stack_state"], stack=stack,
-                        status=status, region=region, failed=_failed(top, region, stack))
+                        stack_id=found["Stacks"][0]["StackId"], status=status, region=region,
+                        failed=_failed(top, region, stack))
         _save_record(top, account, region, stack)
         # ponytail: an existing stack is left as it is; the INSTALL part compares and updates it.
         print(f"The AWS stack {stack} is already in {account} ({region}), so setup made no second one.")
@@ -339,27 +340,42 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
 
 def _simulate(top: Path, region: str, account: str, repo_id: str) -> None:
     """Prove with IAM's own simulator that this repo's setup policy makes roles only with this repo's
-    boundary and changes the boundary only through CloudFormation. An answer that is not a decision fails."""
+    boundary, changes the boundary and role tags, deletions and instance profiles only through
+    CloudFormation, and tags the budget. An answer that is not a decision fails."""
     text = (TEMPLATES / "forge-setup-policy.json").read_text(encoding="utf-8").replace("REPO_ID", repo_id)
     policy = json.dumps(json.loads(text))
     stack = f"forge-runners-{repo_id}"
     role, boundary = f"arn:aws:iam::{account}:role/{stack}-timer", f"arn:aws:iam::{account}:policy/{stack}-boundary"
+    budget = f"arn:aws:budgets::{account}:budget/{stack}"
 
     def context(key: str, value: str) -> tuple[str, ...]:
         return ("--context-entries", json.dumps([{"ContextKeyName": key, "ContextKeyValues": [value],
                                                   "ContextKeyType": "stringList" if key == "aws:CalledVia" else "string"}]))
     with_boundary = context("iam:PermissionsBoundary", boundary)
     other_boundary = context("iam:PermissionsBoundary", f"arn:aws:iam::{account}:policy/forge-runners-0-boundary")
-    for action, resource, entries, label, wanted in (
-            ("iam:CreateRole", role, with_boundary, "with the boundary", {"allowed"}),
-            ("iam:PutRolePolicy", role, with_boundary, "with the boundary", {"allowed"}),
-            ("iam:CreateRole", role, (), "without the boundary", {"implicitDeny", "explicitDeny"}),
-            ("iam:PutRolePolicy", role, (), "without the boundary", {"implicitDeny", "explicitDeny"}),
-            ("iam:CreateRole", role, other_boundary, "with another repo's boundary", {"implicitDeny", "explicitDeny"}),
-            ("iam:DeleteRolePermissionsBoundary", role, with_boundary, "on a Forge role", {"explicitDeny"}),
-            ("iam:CreatePolicyVersion", boundary, (), "on the boundary outside CloudFormation", {"explicitDeny"}),
-            ("iam:CreatePolicyVersion", boundary, context("aws:CalledVia", "cloudformation.amazonaws.com"),
-             "on the boundary through CloudFormation", {"allowed"})):
+    via_stack = context("aws:CalledVia", "cloudformation.amazonaws.com")
+    denied = {"implicitDeny", "explicitDeny"}
+    checks = [
+        ("iam:CreateRole", role, with_boundary, "with the boundary", {"allowed"}),
+        ("iam:PutRolePolicy", role, with_boundary, "with the boundary", {"allowed"}),
+        ("iam:CreateRole", role, (), "without the boundary", denied),
+        ("iam:PutRolePolicy", role, (), "without the boundary", denied),
+        ("iam:CreateRole", role, other_boundary, "with another repo's boundary", denied),
+        ("iam:DeleteRolePermissionsBoundary", role, with_boundary, "on a Forge role", {"explicitDeny"}),
+        ("budgets:TagResource", budget, (), "on this repo's budget", {"allowed"}),
+        ("budgets:TagResource", f"{budget}/action/forge-check", (), "on this repo's budget action", {"allowed"})]
+    for action in ("iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion"):
+        checks += [(action, boundary, (), "on the boundary outside CloudFormation", {"explicitDeny"}),
+                   (action, boundary, via_stack, "on the boundary through CloudFormation", {"allowed"})]
+    # A role without the boundary (no iam:PermissionsBoundary here) changes only through the stack.
+    profile = f"arn:aws:iam::{account}:instance-profile/{stack}-machine"
+    for action, resource, what in (("iam:TagRole", role, "a Forge role without the boundary"),
+                                   ("iam:UntagRole", role, "a Forge role without the boundary"),
+                                   ("iam:DeleteRole", role, "a Forge role without the boundary"),
+                                   ("iam:AddRoleToInstanceProfile", profile, "the Forge instance profile")):
+        checks += [(action, resource, (), f"on {what} outside CloudFormation", denied),
+                   (action, resource, via_stack, f"on {what} through CloudFormation", {"allowed"})]
+    for action, resource, entries, label, wanted in checks:
         answer, error = _aws(top, region, "iam", "simulate-custom-policy", "--policy-input-list", json.dumps([policy]),
                              "--action-names", action, "--resource-arns", resource, *entries)
         results = answer.get("EvaluationResults") if isinstance(answer, dict) else None
@@ -381,7 +397,10 @@ def _wait(top: Path, region: str, stack: str) -> None:
         found, _ = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
         stacks = found.get("Stacks") if isinstance(found, dict) else None
         status = (stacks[0].get("StackStatus") if isinstance(stacks, list) and stacks else None) or "not made"
+        # The removal step names the exact stack AWS showed (its ID holds the account and region),
+        # so a shell signed in elsewhere cannot delete a same-named stack.
         repo.refuse(REFUSALS["rolled_back" if status == "ROLLBACK_COMPLETE" else "stack_state"], stack=stack,
+                    stack_id=stacks[0].get("StackId") if status == "ROLLBACK_COMPLETE" else stack,
                     status=status, region=region, failed=_failed(top, region, stack))
 
 
