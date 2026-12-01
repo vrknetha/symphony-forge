@@ -175,7 +175,9 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
-When Forge prints `<item> waits for <fix>`, leave it waiting. The runner resumes it when the default branch repair merges.
+The runner resumes work when the default branch repair merges and releases the hold if the repair needs the owner.
+It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
+It sends one notice when it waits for an unpublished release, a full disk, or a busy machine, then continues when the cause ends and sends one more notice if the machine was busy.
 It takes work with recorded activity in the last seven days. Approving or restoring a story, or
 taking a step on any of its parts, counts as activity. While work remains, the runner checks
 about every 30 seconds for parts that can start. It polls pull requests waiting for a human
@@ -187,7 +189,12 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
-Check progress with `forge board` and `forge next`. In an open coordinator chat, keep one
+The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
+Claude Code, Codex, and Antigravity show the list at chat start. Claude Code and Codex show changes at the next shell command.
+Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
+No host can wake an idle chat.
+
+Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
 `forge next --wait` command active in the background. It returns on the first new stop, even
 while other runs continue. Tell the owner in one line what the item needs. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
@@ -1445,7 +1452,7 @@ Busy local CI jobs reduce the available budget until they finish. Within the rem
 first, first-come within each group; runs print their place and why when they start waiting and
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
-run is normal. The background runner continues even if the chat is closed. In an open chat,
+run is normal. The background runner continues even if the chat is closed. In an open Claude Code chat,
 use the single `forge next --wait` command to hear about the first new stop.
 When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
