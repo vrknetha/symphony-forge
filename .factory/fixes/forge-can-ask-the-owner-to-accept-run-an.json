@@ -1,0 +1,16 @@
+{
+  "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
+  "branch": "fix/forge-can-ask-the-owner-to-accept-run-an",
+  "done_when": "One command test reproduces issue 145 before the fix and passes afterward when Forge keeps the advisory notes and moves to the normal approval step without asking for a cold-read choice.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T02:45:24.891072+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge can ask the owner to accept, run another round, or split the work when the cold-read round contains only advisory notes."
+}
