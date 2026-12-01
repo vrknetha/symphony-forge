@@ -500,6 +500,8 @@ proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 
 Forge's own records (everything under `.factory/`, `plans/roadmap.json`, the story's doc and its
 read notes) are not part of the change: never report them as files outside Scope or as unrelated changes.
+When a fix's Done when names an owner decision and its record path, review the named change to
+the story record or `plans/ideas.md` as the work of the fix.
 The spotted lists (`plans/spotted.json` and everything under `plans/spotted/`) are also Forge's
 own records. Close writes them on this branch after a review; never report those writes as files
 outside Scope or as unrelated changes.

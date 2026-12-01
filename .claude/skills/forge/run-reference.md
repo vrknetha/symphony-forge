@@ -316,8 +316,10 @@ older than v2.1.287 and keeps exit status 0. In a running session, use
 `/reload-plugins` or restart to load the updated mod. Desktop's WSL sessions load
 no plugins; use the `forge` command there.
 
-The mod runs `forge` from PATH with argv and no shell, in the session's repo root.
-It does not change the repo's pin. If the pane says that Forge did not answer, check that repo's Forge and upgrade it there. Sessions without the mod keep using the commands as today.
+The pane and its Stop action look for Forge on PATH, then in the user tool folder.
+They run it in the session's repo root without a shell. The pane shows separate
+messages when it cannot find Forge, when Forge takes too long, and when the
+command fails.
 
 ## Approving with the pane
 

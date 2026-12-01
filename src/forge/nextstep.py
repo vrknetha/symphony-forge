@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
+from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
@@ -50,7 +50,7 @@ GROUP_HELP = {
 
 # A task's or fix's status, as WORK and CLOSE write it: what it means and what to run next.
 STATUS = {
-    "started": ("{label} is started; its worker hasn't run yet.", "forge work {item}"),
+    "started": ("{label} is started; its worker hasn't run yet.", "forge land {item}"),
     "working": ("A worker is building {label}.", "wait for it to finish, then forge close {item}"),
     "reviewing": ("{label} is being reviewed.", "wait for the review, then forge close {item}"),
     "fixing": ("Close stopped on {label}: {reason}.", "forge work {item}"),
@@ -198,8 +198,9 @@ def startable(top: Path) -> list[str]:
             if line.startswith("Next: forge task start ")]
 
 
-def context_hook(args: Any) -> int:
-    if native.coordinator_hook():
+@agychat.context
+def context_hook(args: Any, payload: dict[str, Any]) -> int:
+    if native.coordinator_hook(payload):
         return 0
     top = repo.root()
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
@@ -801,8 +802,10 @@ def _approval(top: Path, key: str, path: Path, title: str, digest: str,
                                  if story.BUILDERS.search(text) else "")
     if readiness is not None:
         readiness["stage"] = "waiting for approval"
-    return [f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why
-                                                  else "."),
+    waiting = f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why else ".")
+    if agychat.here():
+        return [waiting, "Next: Open the same repo in Claude Code or Codex. Run forge next there to approve the plan."]
+    return [waiting,
             f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
             *approval.codex_guidance(shown, key, digest)]
 
@@ -1141,9 +1144,11 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         next_step = (step.format(**values) if step == "forge merge {item}"
                      else f"merge {url}, then forge next")
         return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
-    built = _builder(item, state, path or top, refusals) if step == "forge work {item}" else ""
-    if step == "forge work {item}" and not built and state.get("tool"):
-        built = f"  # {state['tool'].title()} builds it"
+    built = ""
+    if step in ("forge work {item}", "forge land {item}"):
+        built = _builder(item, state, path or top, refusals)
+        if not built and state.get("tool"):
+            built = f"  # {state['tool'].title()} builds it"
     wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
                              pr, checks, "build")
     return answered + [sentence.format(**values), *([wait] if wait else []),
@@ -1161,7 +1166,7 @@ def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) ->
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """The worker beside a forge work line, chosen as forge work chooses it, with where its
+    """The worker beside a build step, chosen as forge work chooses it, with where its
     settings came from, when a forge.local.toml sets any; "" otherwise."""
     cfg = _report_config(folder, refusals)
     if "local" not in cfg:

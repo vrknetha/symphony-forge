@@ -308,15 +308,17 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     ancestor = repo.git("merge-base", base, head, cwd=top)
     # The immutable read above is reused unless reconciliation merged remote work into HEAD.
     files = repo.git("diff", "--name-only", "-z", "--no-renames", ancestor, head, cwd=top).split("\0")
-    task.require_fix_changes(item, state, top, files)
-    records_only = all(path.startswith(review.BOOKKEEPING) or repo.SIGNOFF.fullmatch(path) for path in files if path)
+    decisions = review.owner_decisions(top, ancestor, files, state)
+    task.require_fix_changes(item, state, top, files, decisions)
+    records_only = not decisions and all(
+        path.startswith(review.BOOKKEEPING) or repo.SIGNOFF.fullmatch(path) for path in files if path)
     if records_only:
         print("nothing to review: only Forge's records changed", flush=True)
     replayed = bool(stacked_on and previous.get("commit") and repo.run(
         "git", "merge-base", "--is-ancestor", previous["commit"], "HEAD", cwd=top).returncode)
     fresh = (not replayed and (choice == "accept" or merge_review.covers(top, item, state, review_ref, result)) or
              (not replayed or not review.blocking(result)) and result.get("branch_diff", legacy_diff) == branch_diff)
-    if repairs or records_only and review.blocking(result):
+    if repairs or records_only and review.blocking(result) or decisions and result.get("mechanical"):
         fresh = False
     if switch:
         fresh = fresh and result.get("mechanical") is True and not review.blocking(result)
@@ -763,7 +765,7 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                     generated.add("docs/commands.md")
             finally:
                 repo.git("worktree", "remove", "-f", str(base), cwd=top)
-        if githooks.ANTIGRAVITY_SKILLS not in files and set(files) <= generated:
+        if not {githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(files) and set(files) <= generated:
             repo.git("restore", f"--source=origin/{default}", "--staged", "--worktree", "--",
                      *files, cwd=top)
             release = "v" + repo._pin((top / "forge.toml").read_text(encoding="utf-8"))  # pyright: ignore[reportPrivateUsage]
@@ -920,9 +922,13 @@ def _draft(top: Path, *args: str) -> str:
 
 def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
     """The branch's open pull request, else its merged one, else None."""
+    from forge import release
+
+    production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
                          "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt"))
-    return next((pr for state in ("OPEN", "MERGED") for pr in prs if pr.get("state") == state),
+    return next((pr for state in ("OPEN", "MERGED") for pr in prs
+                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 

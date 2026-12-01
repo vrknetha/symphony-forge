@@ -29,7 +29,7 @@ REFUSALS = {
     "dropped": ("Story {key} is dropped, so its parts stop.", "forge next"),
     "changed": ('"What changes for you" or "Done when" of story {key} changed after its approval, '
                 "so it needs a new approval.", "forge next"),
-    "started": ("{item} is already started on {branch}{person}.", "forge work {item}"),
+    "started": ("{item} is already started on {branch}{person}.", "forge {command} {item}"),
     "waiting": ("{item} waits for {deps} to merge first.", "forge next"),
     "base_not_started": ("{item} builds on {base}, which hasn't started yet.", "forge task start {base}"),
     "base_local": ("{item} waits for {base} to publish reviewed changes.", "forge close {base}"),
@@ -341,12 +341,12 @@ def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[st
 def _task_next(item: str, path: Path) -> str:
     """Check the profile after its worktree exists, before telling an SSH user to work."""
     if not os.environ.get("SSH_CONNECTION"):
-        return f"Next: forge work {item}"
+        return f"Next: forge land {item}"
     from forge import antigravity, routing
 
     config = routing.routed(path, repo.config(path))
     if repo.worker_family(config, False) != "antigravity":
-        return f"Next: forge work {item}"
+        return f"Next: forge land {item}"
     signed_in, reason = antigravity.signed_in(path, mode="full", again=f"forge work {item}")
     if signed_in is False:
         return ("Antigravity's full profile for this worktree is not signed in.\n"
@@ -354,7 +354,7 @@ def _task_next(item: str, path: Path) -> str:
     if signed_in is None:
         return (f"Forge could not check Antigravity's sign-in for this worktree: {reason}.\n"
                 f"Next: cd {repo.quote(str(path))} && forge doctor")
-    return f"Next: forge work {item}"
+    return f"Next: forge land {item}"
 
 
 def publish_start(top: Path, branch: str) -> None:
@@ -522,7 +522,11 @@ def start(args: argparse.Namespace) -> None:
     if item in started or _merged(main, item):
         ref = f"origin/{branch}" if show(f"origin/{branch}", repo.state_path(item)) else "--all"
         name = starters(top, ref).get(repo.state_path(item))
-        refuse(REFUSALS["started"], item=item, branch=branch, person=f" by {name}" if name else "")
+        state = story.json_of(show(branch, repo.state_path(item)) or
+                              show(f"origin/{branch}", repo.state_path(item)))
+        command = "land" if item in started and state.get("status") == "started" else "work"
+        refuse(REFUSALS["started"], item=item, branch=branch, command=command,
+               person=f" by {name}" if name else "")
     waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in cell_list(tasks[task].get("After", ""))]
     waiting = [dep for dep in waiting if not _merged(main, dep)]
     scope = cell_list(tasks[task].get("Scope", ""))
@@ -873,7 +877,7 @@ def fix_start(args: argparse.Namespace) -> None:
         return
     if name != slug:
         print(f"Fix name {slug} is already taken; using {name}.")
-    print(f"Next: forge {getattr(args, 'next', 'work')} {name}")
+    print(f"Next: forge {getattr(args, 'next', 'land')} {name}")
 
 
 def allow_large(args: argparse.Namespace) -> None:
@@ -905,14 +909,15 @@ def allow_large(args: argparse.Namespace) -> None:
         print(f"Next: forge work {name}")
 
 
-def require_fix_changes(item: str, state: dict, top: Path, files: list[str]) -> None:
+def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
+                        decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
     if state.get("kind") != "fix":
         return
     def record(path: str) -> bool:
-        return path.startswith((".factory/", "plans/spotted", IDEAS))
+        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
 
-    if any(path and not record(path) for path in files):
+    if decisions or any(path and not record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
@@ -938,7 +943,10 @@ def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
         return False
     own = set(repo.git("rev-list", "--no-merges", "HEAD", "--not", start,
                        f"origin/{repo.default_branch(top)}", cwd=top).splitlines())
-    return not any(sha in own and any(file not in (path, IDEAS) for file in files)
+    from forge import review
+
+    ignored = {path, IDEAS} - review.owner_records(state)
+    return not any(sha in own and any(file not in ignored for file in files)
                    for sha, _, files in repo.commit_log(top, start))
 
 
@@ -1039,8 +1047,12 @@ def fix_drop(args: argparse.Namespace) -> None:
     state = json.loads((local if local else published) or "{}")
     if not state or state.get("branch") != branch or state.get("kind") != "fix":
         raise repo.Refused(f"Fix {item} has not started.", "forge next")
-    if path and git("status", "--porcelain", "--untracked-files=all", cwd=path):
-        raise repo.Refused(f"Fix {item} has uncommitted changes. Commit or set them aside first.", command)
+    if path and (dirty := git("status", "--porcelain", "--untracked-files=all", cwd=path)):
+        # The drop commit will replace an unstaged rewrite of this record.
+        expected = (json.dumps(repo.without_size_stop(state), indent=2, sort_keys=True) + "\n").encode()
+        if (args.undo or state.get("status") == "dropped" or dirty != f"M {rel}"
+                or git("diff", "--summary", "--", rel, cwd=path) or (path / rel).read_bytes() != expected):
+            raise repo.Refused(f"Fix {item} has uncommitted changes. Commit or set them aside first.", command)
     root = machine.main_checkout(top)
     held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
                for entry in machine.entries())

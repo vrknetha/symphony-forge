@@ -39,6 +39,10 @@ def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_pa
         approval_days = 8 if case == "older_active_story" else 3
         monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
         _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+        # Approval runs in the native Claude host. The setup build and runner use
+        # the local SDK worker stub under the normal fake coordinator.
+        monkeypatch.delenv("CLAUDECODE", raising=False)
+        monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
         if case == "older_active_story":
             monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=1)).isoformat())
             assert land.repo.forge("task", "start", f"{STORY}/ONE").returncode == 0
