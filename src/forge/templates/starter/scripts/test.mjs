@@ -72,7 +72,9 @@ async function freePort() {
   const server = createServer();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const port = server.address().port;
-  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  await new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
   return port;
 }
 environment.APP_TEST_PORT = String(await freePort());
@@ -126,7 +128,7 @@ try {
             if (list && command) process.stdout.write(`  ${command}\n`);
           }
         } else if (project.root.startsWith('libs/')) {
-          if (target === 'lint') run(corepack, ['pnpm', 'exec', 'eslint', project.root]);
+          if (target === 'lint') run(corepack, ['pnpm', 'exec', 'oxlint', project.root]);
           if (target === 'test') {
             const files = globSync(`${project.root}/src/**/*.test.{ts,tsx}`).map(file => file.replaceAll('\\', '/'));
             if (files.length) vitest('apps/web/vitest.config.ts', files);

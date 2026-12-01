@@ -37,6 +37,6 @@ export class HistoryService implements HistoryApi {
       where: { organisationId: principal.organisationId, subjectId },
       orderBy: [{ createdAtUtc: 'desc' }, { id: 'desc' }], take: limit,
     });
-    return records.map(ChangeRecordResponseDto.from);
+    return records.map(record => ChangeRecordResponseDto.from(record));
   }
 }
