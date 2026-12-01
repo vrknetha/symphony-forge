@@ -1,12 +1,26 @@
 {
   "base": "3223100097d8169454217930fa62394a03ca6454",
   "branch": "task/FORGE-FUNCSEL-1-SELECT",
+  "round": 1,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T15:24:55.612839+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "97c82187aede4ebae927be1f245b211d5921c352",
+    "keys": {},
+    "round": null
+  },
+  "tool": "claude",
+  "worker": "claude"
 }
