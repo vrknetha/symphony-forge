@@ -83,7 +83,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T14:02:15.685435+00:00",
@@ -127,12 +127,23 @@
       "at": "2026-12-01T16:16:42.778966+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T17:54:34.593401+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T16:16:42.778966+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/function_map.py",
-    "wait_id": "443baa2d-8695-4cea-a234-c15adcd8f1dc"
+    "reason": "Owner chose one more round (1 Dec 2026): ignore Forge's own setup program (python -I -c pass from _sdk_ready) in the recorder and prove it with the real shared fixture",
+    "wait_id": "443baa2d-8695-4cea-a234-c15adcd8f1dc",
+    "worker_round": 2
   },
   "stuck": {
     "close": "76fdd8b5-d55d-4987-80ee-692ea2710a42",
