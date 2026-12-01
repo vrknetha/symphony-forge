@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-RUNNERS-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-01T08:54:17.654808+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Choose CI runners by provider name",
+  "touches": 0
+}
