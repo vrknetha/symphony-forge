@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-REPAIRRUN-1-RUN",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T11:00:59.771757+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T11:01:27.718885+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "82ffb055e42f75a23b2d7939904d6eba259383d8",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
