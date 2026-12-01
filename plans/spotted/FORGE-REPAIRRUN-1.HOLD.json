@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/runner.py\tNot done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 836,
+      "text": "Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_keeps_work_moving.py\tGate: the human-merge recovery test races the expected handoff notice\tFORGE-REPAIRRUN-1/HOLD",
       "kind": "bug",
       "path": "tests/test_runner_keeps_work_moving.py",
