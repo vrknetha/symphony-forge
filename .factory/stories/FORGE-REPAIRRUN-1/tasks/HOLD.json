@@ -1,0 +1,12 @@
+{
+  "base": "97d38bb62231a2b57e7e8fd840dc9388c31a814e",
+  "branch": "task/FORGE-REPAIRRUN-1-HOLD",
+  "stacked_on": "FORGE-REPAIRRUN-1/RUN",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T13:43:03.540703+00:00",
+      "step": "start"
+    }
+  ]
+}
