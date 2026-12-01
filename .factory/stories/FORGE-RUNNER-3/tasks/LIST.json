@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 63,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,27 +24,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "71c35b77b11fa14710ac618a2f263095bc82e631a8e28ee4bbe280511dfb382f",
-    "changed": "850692f154f0361072e614de2c42694ff2fb6a12d831a590cbe1ebaac9dbc920",
-    "commit": "a4886d04fe3e01ec2f0e0556fd4764d8f657b790",
+    "branch_diff": "d79d04d102eae557c28f7a9fabc471c81f35e2b2823ab501ca120485013c4810",
+    "changed": "0a3acfce7d39f9f0d446cf3ca56300036ca126f4a76951fef14a54cbd7ecd5f7",
+    "commit": "1cf1bd8031667754da3636796cac9d2220785e98",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a Claude Code coordinator spawns a native builder, reader, or explorer subagent (no FORGE_WORKER=1, sharing the parent session_id with agent_id set); a subagent Bash command runs after a new runner stop appears, injecting the owner stop line into the subagent and updating shown-<session_id>.json so the coordinator misses the change on its next command.\n\nIn `src/forge/deny.py:63`, `owner_line = hook_line(Path(cwd), payload.get(\"session_id\")) if isinstance(cwd, str) else None` does not check `payload.get(\"agent_id\")`, whereas `contextsize.warning(payload)` on `src/forge/deny.py:64` (`src/forge/contextsize.py:52`) and sibling hook guards (`src/forge/native.py:88`, `src/forge/approval.py:150`) explicitly ignore subagent payloads carrying `agent_id`. Native Claude Code subagents run without `FORGE_WORKER=1` (`src/forge/native.py:309-335`, `src/forge/native.py:451`) and share the coordinator's `session_id`, so `stops.hook_line` (`src/forge/stops.py:149-164`) records the new stop list in `.git/forge/shown-<session_id>.json` for the subagent's Bash call and then suppresses it (`previous == line`) when the coordinator chat runs its own next command. Guard `deny.py:63` with `not payload.get(\"agent_id\")` and cover an `agent_id` payload in `tests/test_owner_list_reaches_chats.py`.",
-        "file": "src/forge/deny.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 63,
-        "priority": "P1",
-        "title": "Native Claude Code subagents consume the coordinator chat's stop-list update in deny.hook",
-        "work": 1
-      }
-    ],
-    "id": "5a509127-10a6-4439-8877-38e1e5b30374",
-    "status": "blocked"
+    "findings": [],
+    "id": "ec3fab02-419c-4f3c-837d-b6d0091a02a0",
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T06:01:51.216540+00:00",
@@ -63,6 +52,10 @@
       "at": "2026-12-01T06:47:10.846253+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T06:53:11.811805+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
