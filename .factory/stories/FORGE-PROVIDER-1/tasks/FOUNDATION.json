@@ -248,7 +248,7 @@
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T13:45:41.174501+00:00",
@@ -276,12 +276,23 @@
       "at": "2026-12-01T15:00:06.066796+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:14:41.699146+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T15:00:06.066796+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/templates/aws/forge-setup-policy.json",
-    "wait_id": "e0082bae-82b7-4e5f-9f21-eb19172bd3d0"
+    "reason": "Owner chose one more round (1 Dec 2026) for the 5 permission-file findings",
+    "wait_id": "e0082bae-82b7-4e5f-9f21-eb19172bd3d0",
+    "worker_round": 2
   },
   "stuck": {
     "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",
