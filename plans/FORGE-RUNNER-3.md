@@ -1,70 +1,93 @@
 # Keep approved work moving to merge with every chat closed
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: none one-way; five accepted limits · New moving parts: one small local file for each chat
 
 ## What changes for you
 
-- Forge’s background runner handles routine stops and keeps approved work moving to merge without reminders.
-- Owners get one list of decisions that need them, with a desktop notice and delivery to whichever supported chat is open.
+- The background runner (the helper Forge starts by itself) now handles four routine stops without a person or a chat. Red checks go back to the builder for up to two rounds in total, not one. A check that GitHub cancelled (for example a macOS machine limit) is run again, up to two times for each change. A review that comes back unreadable twice is tried once more with the other reviewer family. Only after that does the item reach you. (Source: your request of 1 Dec 2026; GitHub issue 140; the seven stops you handled by hand on 30 Nov to 1 Dec 2026)
+- When the default branch fails tests, the repair that Forge creates now starts at once. The branches held for it go back to work as soon as the repair merges, also after the runner restarted. (Source: your request of 1 Dec 2026)
+- When the release a repo pins is not published yet, the disk is full, or the machine is too busy to start work, the runner waits and carries on by itself when the cause ends. It sends one desktop notice when the wait starts, and the busy-machine wait also sends one when it ends. No work is lost and no finished step is done twice. On a full disk Forge frees only finished work folders it already knows how to remove. It deletes nothing else. (Source: your request of 1 Dec 2026; GitHub issue 140, request 4)
+- What is left is only what you must decide: a plan to approve, a choice between options, a merge when you keep merging yourself, a review or fix limit that ran out, and a builder question the repo's files cannot answer. Forge shows all of them as one list, with the next step for each, in `forge next` and in the desktop notice, which also says how many other items are open. (Source: your request of 1 Dec 2026; GitHub issue 140, request 3)
+- A Claude Code or Codex chat is told about this list when it starts, and again at its next command if the list changed. An Antigravity chat has no hook in Forge, so the guide tells it to read the list first. No chat program gives Forge a checked way to wake a chat that is idle, so Forge does not promise it. The runner does not wait for the chat. (Source: your request of 1 Dec 2026; GitHub issue 140, request 1)
+- Not in this story: a `forge.toml` setting that lets the coordinator decide choices for you, and a timer that checks every 30 minutes. Your recorded decisions and the existing `auto_more_round` setting already cover the first. The runner already looks every 30 seconds while work is left, so the second adds nothing. (Source: your request of 1 Dec 2026)
+- What each repo gets: a new repo gets all of this from setup. An existing repo gets it when it upgrades to the release that has this story, and `forge sync` refreshes the guide. No setting is added and no record changes. Stops you set before the upgrade stay, and so does who merges. (Source: your request of 1 Dec 2026)
+
+Design: none (no screen changes)
 
 ## Why
 
-The runner already starts approved work and reports stops, but routine recovery can still wait for a coordinator, and an idle chat can miss run events. The owner had to handle seven such stops by hand.
+On the night of 30 Nov 2026, a client's coordinator chat sat idle while three runs finished or stopped. They waited 5 hours, 5 hours and 1 hour 40 minutes for about 10 minutes of work each (GitHub issue 140). A machine-load wait of about 5 hours showed nothing. On 30 Nov to 1 Dec the coordinator also handled seven stops by hand: a default-branch repair fix that was created but not started; held branches that were not resumed after the repair merged; red checks that stopped for a person; a cancelled GitHub check that was not run again; a review that returned unreadable output and was not tried again or sent to the other family; items that failed because the pinned release was not published; and a full disk that crashed runs. In each case the next step was already known.
+
+From the code, not from the records: `stops.ended` sends every item that needs a person to the same desktop notice, and `land` stops after one red-check round (`rounds >= 1` in `src/forge/land.py`). `land._rerun` skips a check that is already on its second attempt. `review.py` tries a review twice on the same family. The runner skips any repo whose pinned release is not the running one, and gives a failed child two retries only for network errors. The logs show the seven stops, but not the reason the repair fix was not started or the held branches were not resumed. The first test of that part finds the reason.
 
 ## Done when
 
-1. **Astra uses the runner logs and issue 140 to map each stop to an automatic recovery, a wait the runner can recheck, or a decision reserved for the owner.**
-2. **With every chat closed, Forge starts the main repair and resumes held work after it merges, sends failed CI back to the builder, reruns cancelled checks, and retries malformed reviews with an eligible fallback reviewer when needed.**
-3. **Forge waits for an unpublished release pin or machine capacity and resumes when available. After a full disk, work resumes once space is available without losing progress or repeating completed work.**
-4. **After about 30 minutes of inactivity, Forge rechecks outstanding work, applies routine choices authorized in the repo’s Forge settings, and collects remaining owner decisions.**
-5. **An idle Claude Code, Codex or Antigravity chat receives run events and machine-load notices. Only approvals, choices reserved for the owner, and merges that require a person enter the shared decision list and trigger an owner notice.**
-6. **New client repos get this at setup and existing client repos get it on upgrade, with recorded owner stops and merge authority preserved.**
+1. **With every chat closed, red checks go back to the builder for two rounds, a check GitHub cancelled is run again, and a review that returned unreadable output twice is tried once with the other reviewer family, before any of them reaches you.**
+2. **With every chat closed, the default-branch repair that Forge creates starts at once, and the branches held for it go back to work when it merges, also after the runner restarted.**
+3. **When the pinned release is not published, the disk is full, or the machine is too busy, the runner waits, tells you once, and carries on when the cause ends, with no work lost or done twice.**
+4. **Everything that is left needs only you, and Forge shows it as one list with the next step for each, in `forge next` and in one desktop notice.**
+5. **A Claude Code or Codex chat is told about the list at its start and at its next command when it changed, and an Antigravity chat is told by the guide's first step, with the guide saying plainly that an idle chat cannot be woken.**
+6. **A new repo gets all of this at setup and an existing repo on upgrade, keeping the stops you set and who merges.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
+Risks: none one-way. Each part reverts with its pull request.
 
-Risks: none
+Accepted limits:
+- A second red-check round costs one more builder round on a change that may not be fixable. It stops at two rounds in total and then goes to you.
+- The other reviewer family may be missing, signed out or weaker. Then the item goes to you with the raw review output kept, as today.
+- No host gives Forge a checked way to push into an idle chat. Claude Code can keep one background `forge next --wait`, but it needs an open chat that started it. Codex and Antigravity hear of the list only at the next start or command. Not verified in a live chat for any of the three.
+- Windows gets no desktop notice, so the list in `forge next` and the chat line are its only ways to hear of a stop.
+- A full disk can stop even the record of the stop. Forge then still tries the desktop notice, and the runner waits and retries.
 
 ## For the builders
 
 <!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
 tightening it needs no new approval. -->
 
+Line numbers are on the story branch at `82f139271` (1 Dec 2026) and approximate; search for the named symbol. The design was checked with `forge ask --model gpt-6.1-terra` ("astra" is not usable with a ChatGPT account here). Its host claims were not verified by running a live chat.
+
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. **The three routine stops** (all in code `forge land` runs, so the runner and a coordinator who runs `forge land` by hand get the same result).
+   - Red checks: in `src/forge/land.py`, `land()` stops with "Stopped after one fix round" because of `if rounds >= 1 and not policy` (about :250). For `checks.REFUSALS["red"]` with logs that `worker._failing(branch)` can read, allow one more round, two in total. Print `Fix round 2 of 2` in plain words; keep the review-limit and owner-policy rules unchanged. After two rounds, or when the logs name no failure, it stops as today.
+   - Cancelled checks: `land._rerun` (about :351) returns False when `_attempt(top, run) != 1` or when no failed log proves an infrastructure fault, and `checks._rerun_cancelled` (about :591) leaves a second attempt red. On 1 Dec the macOS rerun was cancelled (`land-release55-2.log` in the coordinator's log folder) and Forge reported it as a failed check and went back to `forge work`. Change it so a job whose conclusion is `cancelled`, with no job that has a product failure, is run again up to two times for each pushed head. Keep the marker file idea under `.git/forge/reruns` but count to two. A job that failed (not cancelled) is never run again by this rule.
+   - Unreadable review: `review.py` (about :928-945) tries `autoreview.attempt` twice on the same family and then refuses with `REFUSALS["failed"]`. When the second reason contains `invalid body` (the helper's own wording, not Forge's; if its wording changes, the old stop remains), run the same review once with the other family: not the family that built the change, and only if `roles.py`'s checks for the `reviews` setting (about :115 and :134) allow it. Keep the same scope and the same independence rules. A real finding never switches family; a rate-limit wait stays as it is. If the other family is missing or also fails, keep the raw output (`Raw Autoreview output:` path) and stop as today.
+   - Size: `land.py` is 1,129 lines and `review.py` is 1,162. The part may add at most 70 lines to `land.py` and 38 to `review.py`, or must move a helper out to the new `src/forge/review_retry.py` first and end both at or below 1,200.
+   - Tests, new file `tests/test_land_recovers_routine_stops.py`, `STORY = "FORGE-RUNNER-3"`, with the stubs of `tests/test_land.py`: `test_1_...` a stub worker and gh show two red rounds, the second one green, and the item merges with no stop; a third red goes to the owner with today's text. `test_2_...` a cancelled second attempt is run again and passes; a cancelled third attempt, and a plainly failed job, are not run again. `test_3_...` an `invalid body` reply twice on the first family, then a valid reply from the second, gives a review; a reply of the builder's own family or a missing second family stops with the existing refusal. Each test fails on main today. A boundary check that the unreadable-output text of the Autoreview helper still contains `invalid body` is one small test in the same file (rule 7).
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. **Repair start and resume.** First write a test that fails today: a red `forge land` that holds an item behind a new repair fix, a runner that never saw the fix, and a repair that merges. Check whether `fix start` records a step with an `at` time (`runner._current(cutoff, state)` needs one inside 7 days to count a fix as current); if it does not, that is the start bug. For the resume, the wait now lives only in the runner's `polling` dict (`runner._loop`, entries with `"repair"`), so a restart (`_RESTART` on new code, or an old runner that ended) loses it. At each pass, rebuild it from each local item's `main_red_fix` field (`mainred.FIELD`, not `RELEASED`): the field is the one home of this fact. When `mainred.ended(top, base, repair)` is true the entry is dropped and the next pass starts `forge land <item>`, which merges the default branch in and clears the field (`land.py` about :190-205). Do not start a builder round just to wait. If the repair is stopped or dropped, the existing "goes back to its builder" path stays. Tests, new file `tests/test_runner_recovers_by_itself.py`, `test_1_...` for the start and `test_2_...` for the resume, where the second test stops the runner after the hold and starts a new one before the repair merges, with the helpers of `tests/test_runner_moves_approved_work_to_merge.py` (`_install_multi_gh`, `_wait_for`, `runner_cleanup`).
+
+3. **The three waits**, in `src/forge/runner.py` (collect step, about :355-415) and `src/forge/machine.py` (the busy-machine message, about :330).
+   - Unpublished pin: when a child's output holds uv's `no version of symphony-forge==` (uv's wording; tolerated if it changes, then the item stops as today), use the existing `retries` map with a growing wait (60 seconds, doubling, capped at 30 minutes) and do not count it among the two attempts. Send one notice on the first wait: "<item> waits for Forge <version> to be published". After 24 hours, call `stops.ended` as today. The runner never runs a different version than the pin.
+   - Full disk: when a child's output holds `No space left on device`, or the runner itself gets `OSError` with `errno.ENOSPC` anywhere in the loop (today a failed `_write_json` or log write can end it), do not crash. Call `doctor.tidy_finished(top)` once (it removes only merged worktrees), send one notice "The disk is full; Forge waits", and retry every 5 minutes for up to 24 hours before `stops.ended`. Delete no cache and no data. The retry is `forge land <item>` again, which resumes by its saved state, so no PR, commit or round repeats; the test counts them.
+   - Busy machine: in the wait loop of `machine.agent_slot`, after 5 minutes of continuous waiting for load, call `stops._notify` once ("waits for the machine load to fall") through a lazy import, and once more on admission if the first was sent. The existing printed message stays. Memory waits keep their text and get the same notice.
+   - Tests, same new file `tests/test_runner_recovers_by_itself.py`: `test_3_...` a stub land child prints the uv text twice then succeeds; the item merges with exactly one notice; after the 24-hour limit (clock faked as in `tests/test_runner_keeps_work_moving.py`) it stops with today's notice. `test_4_...` a stub child prints the disk text once, then succeeds; one notice, one merge, the number of commits and pull requests equals the run without the fault. `test_5_...` in `tests/test_worker_runs_wait_for_machine_load.py` (changed): a wait over 5 minutes sends one notice at the start and one at the end, and a shorter wait sends none.
+
+4. **One list.** In `src/forge/stops.py`, `wait_for_stop` already builds the open stops (items whose `told` signature still matches via `parked`, or in `stopped`, and not merged). Move that block into one function `open_list(top)` returning `[(item, one-line reason, next line)]` and use it from `wait_for_stop`, so the code lives once. Show it in `forge next` as one header line `Needs you (<n>): <items>` before the per-item lines, with at most 4 added lines in `src/forge/nextstep.py` (it has 1,193 of 1,200 lines; move a helper out first if more is needed). In `ended()`, make the desktop notice say how many other items are open (`+ <n> more need you`) so a person sees one list, not seven separate pop-ups, and keep one notice per new stop. Nothing new is stored: `runner.json` and the item records stay the only home. The builder questions that `try_answer` cannot answer, review limits, plan approvals, `forge.toml` choices and human merges are in the list because they already reach `stops.ended`. Tests, new file `tests/test_owner_list_reaches_chats.py`: `test_1_...` two stopped items show as one `Needs you (2)` line in `forge next` with each next step; after one is resolved the count is 1; a stop recorded in `runner.json` before the code change still shows; the notice names the count.
+
+5. **Reaching a chat.** Reuse the two hooks already in `githooks.HOSTS`: `SessionStart` runs `forge hook context` (`nextstep.context_hook`) and `PreToolUse` on Bash runs `forge hook deny` (`deny.hook`), which already prints `additionalContext` for the context-size line (`contextsize.warning`). Add the list line to both, so no hook entry and no generated file changes: `context_hook` prints it always when the list is not empty, and `deny.hook` prints it only when the list differs from the one last shown to that chat. Keep what was last shown in one small file `.git/forge/shown-<session_id>.json` (the `session_id` comes in the hook's JSON; no id means show every time), written atomically, and delete files older than 7 days when writing a new one. Workers (`FORGE_WORKER=1`) get nothing. Antigravity has no `HOSTS` entry, so its `deny` JSON has no context channel: for it `src/forge/templates/skill.md` gets a rule that the first step of every chat is `forge next` and it states the line `Needs you`. In `skill.md`, in the runner paragraphs near :231-240 and :1968-1971, replace what is out of date and say in one sentence each: what the runner now does by itself (items 1 to 3), that choices are in one list, that a chat is told at start and at a changed list, and that no host wakes an idle chat (Claude Code may keep one `forge next --wait` in the background, as the guide already says). `src/forge/templates/brief.md` is not changed: builders do not use any of this. Run `forge sync` so `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md` match; `docs/commands.md` does not change because no command or option is added. Tests, same new file: `test_2_...` run `forge hook deny` twice with the same payload and a stop open: the line shows once, shows again after a second stop, and never for a worker; `test_3_...` `forge hook context` prints the line with a stop open and nothing without; `test_4_...` on a repo made by `forge init`, the synced guide copies contain the Antigravity first-step rule and the idle-chat sentence. Hooks do not give a checked wake-up for an idle chat, so no test claims one.
+
+6. **Clients.** No new command, no setting, no change to the `runner.json` format. The runner, `land` and the hooks live in the installed Forge release and the guide is synced, so a new repo gets this from `forge init` and an existing repo on `forge upgrade`. `tests/test_upgrade_to_installed_release.py` is not extended. Test, in `tests/test_owner_list_reaches_chats.py`, `test_5_...` on a repo made by `forge init` with `merge = "human"` and a stop set before the change: after `forge sync` the stop, the merge setting and the hook files are the same, and the guide holds the new text. The generated hook files (`.claude/settings.json`, `.codex/hooks.json`) do not change in this story.
+
+Before each round ends the builders run the cheap repo checks from AGENTS.md (`tests/test_rules.py::test_4_one_test_per_rule` and `::test_5_forge_stays_small`). No release notes are added; the release bump does that.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| CHECKS | Routine check and review stops fix themselves | A second red-check round, reruns of cancelled checks, and an unreadable review sent to the other family | 1 | `src/forge/land.py`, `src/forge/checks.py`, `src/forge/review.py`, `src/forge/review_retry.py` | `tests/test_land_recovers_routine_stops.py` (new) | | no | |
+| RUNNER | The runner repairs and waits by itself | Repair start and resume, waits for an unpublished release, a full disk and a busy machine | 2, 3 | `src/forge/runner.py`, `src/forge/mainred.py`, `src/forge/machine.py` | `tests/test_runner_recovers_by_itself.py` (new); changed: `tests/test_worker_runs_wait_for_machine_load.py` | | no | |
+| LIST | One list for the owner, shown in every chat | The list in `forge next`, the notice count, the hook lines and the guide text | 4, 5, 6 | `src/forge/stops.py`, `src/forge/nextstep.py`, `src/forge/deny.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md` | `tests/test_owner_list_reaches_chats.py` (new) | | no | |
 
-New moving parts: none
+New moving parts: one small local file for each chat, `.git/forge/shown-<session_id>.json`, which remembers the last list shown (Done-when 5)
 
 ## Notes
+
+- Why no chain: the three parts change different files. Only `skill.md` and its two synced copies are shared, and the plan check allows those exact paths.
+- Cost check (F x H >= 2 x C): CHECKS F 3 (red or cancelled checks stop work most days), H 2, C 2 (about 120 lines): 6 against 4. RUNNER F 2, H 2, C 2: 4 against 4, at the edge; the busy-machine notice alone is C 1. LIST F 3, H 2, C 2: 6 against 4. The unpublished-pin and full-disk waits are the weakest by frequency (one night each); the owner can cut them at approval and keep the rest.
+- Cut from GitHub issue 140: request 1 (push into an idle chat) because no host gives a checked way, and a notice is not an acknowledgement; request 2 (a `forge.toml` setting for coordinator choices) because recorded decisions and `auto_more_round` cover it and approvals and scope stay yours; request 3 (a 30-minute idle check) because the runner already acts every 30 seconds while work is left and the list shows at each chat start. Request 4 (load notices) is in item 3.
+- The runner ends when only owner stops are left (RUNNER-2's rule). A computer that restarted needs a Forge command or a chat start to wake it. That stays.
+- Riskiest assumption: that the other reviewer family can do the same independent review. The part checks the family, its model and the independence rule before it accepts the second review.
+- Question for the owner: should Forge repeat the desktop notice, for example every 4 hours, while an item stays on the list? My recommendation is no: a repeat keeps the runner on for a stop only you can answer, and a notice is not an acknowledgement. The list still shows at every chat start and at the next command of a chat. Cost if yes: the runner stays on while the list is not empty and one timer is added.
+- Measure after the release, with existing events only: minutes between a routine stop and the runner's next step, the number of items on the list at each chat start, and the number of stops that reached you before and after.
