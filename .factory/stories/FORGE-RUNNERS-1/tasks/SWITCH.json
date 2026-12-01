@@ -1,10 +1,25 @@
 {
   "branch": "task/FORGE-RUNNERS-1-SWITCH",
-  "status": "started",
+  "known": [],
+  "review": {
+    "branch_diff": "ed92358e74684ede3e7b92e457a3bdb9be9429a3076fb98b33468bd7dfe7a5d6",
+    "changed": "3aaac0a5ef3128589d82ab4382ad1a128dd54d1526bddc4478fdb484ec63d9a5",
+    "commit": "108898accbf3f1c3b2a3f68562f28fde47c850d6",
+    "dismissals": [],
+    "findings": [],
+    "id": "9854a041-a5a3-4700-ad33-930fbef624cc",
+    "mechanical": true,
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T11:09:27.941343+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T11:13:22.680515+00:00",
+      "step": "review"
     }
   ]
 }
