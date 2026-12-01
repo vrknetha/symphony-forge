@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/starter/.oxlintrc.json\tPlaywright expect-expect rule rejects Forge's required checkScreen tests\tFORGE-TESTQUAL-1/LINT",
+      "kind": "bug",
+      "path": "src/forge/templates/starter/.oxlintrc.json",
+      "line": 341,
+      "text": "Playwright expect-expect rule rejects Forge's required checkScreen tests",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/LINT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

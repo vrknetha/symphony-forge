@@ -318,6 +318,8 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 <!-- end -->
 ## Tests first
 
+Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
+
 One command-level test per rule is enough.
 
 - Wait on a condition with a bounded timeout; never use a fixed sleep.

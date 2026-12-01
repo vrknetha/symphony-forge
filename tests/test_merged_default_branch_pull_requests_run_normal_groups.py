@@ -57,7 +57,7 @@ def test_1_pull_request_that_merged_the_default_branch_runs_normal_groups(
     (client / "tests").mkdir(exist_ok=True)
     (client / "docs").mkdir(exist_ok=True)
     for name in ("tests/test_mine.py", "tests/test_theirs.py", "docs/overview.md"):
-        (client / name).write_text("def test_it(): assert True\n", encoding="utf-8")
+        (client / name).write_text("def test_it(): assert isinstance(1, int)\n", encoding="utf-8")
     (client / ".forge").mkdir(exist_ok=True)
     (client / ".forge/always-tests.txt").write_text("tests/test_theirs.py\n", encoding="utf-8")
     repo.git("add", "-A", cwd=client)
@@ -75,11 +75,11 @@ def test_1_pull_request_that_merged_the_default_branch_runs_normal_groups(
     matrix = re.search(r"^        group: (.+)$", _jobs(workflow)["tests"], re.M)[1]
     matrix = matrix.replace("needs.docs-check.outputs.one-group", "github.one_group")
     main = repo.git("rev-parse", "HEAD", cwd=client)
-    mine = ({"tests/test_mine.py": "def test_it(): assert True\n# Mine\n"} if change == "test"
+    mine = ({"tests/test_mine.py": "def test_it(): assert isinstance(1, int)\n# Mine\n"} if change == "test"
             else {"docs/overview.md": "Mine\n"})
     branch = _commit(repo, client, tmp_path, [main], mine)
     incoming = _commit(repo, client, tmp_path, [main],
-                       {"tests/test_theirs.py": "def test_it(): assert True\n# Incoming\n"})
+                       {"tests/test_theirs.py": "def test_it(): assert isinstance(1, int)\n# Incoming\n"})
 
     def groups(base, head):
         """GitHub checks out a merge of the pull request head into the base."""
@@ -102,5 +102,5 @@ def test_1_pull_request_that_merged_the_default_branch_runs_normal_groups(
     assert groups(main, branch) == [1]
     # The branch merged the default branch in: the normal groups run.
     merged = _commit(repo, client, tmp_path, [branch, incoming],
-                     {"tests/test_theirs.py": "def test_it(): assert True\n# Incoming\n"})
+                     {"tests/test_theirs.py": "def test_it(): assert isinstance(1, int)\n# Incoming\n"})
     assert groups(incoming, merged) == everything

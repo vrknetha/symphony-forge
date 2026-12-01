@@ -208,22 +208,26 @@ def pre_commit(args: argparse.Namespace) -> None:
     if found is None:
         refuse(REFUSALS["not_forge"], branch=branch or "A detached HEAD")
     item, state = found
+    merging = run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
     if os.environ.get("FORGE_WORKER") and git(
             "diff", "--cached", "--name-only", "--no-renames", "--", "forge.toml", cwd=top):
         if not task.settings_allowed(item, top, state):
-            incoming = run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
-            if not incoming or git("diff", "--cached", "MERGE_HEAD", "--", "forge.toml", cwd=top):
+            if not merging or git("diff", "--cached", "MERGE_HEAD", "--", "forge.toml", cwd=top):
                 refuse(REFUSALS["worker_settings"])
     if branch.startswith(("fix/", "forge/")):
         # Finishing a merge: the default branch's changes coming in don't count against the fix.
-        merging = ["MERGE_HEAD"] if run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0 else []
         # A merge may change the pin before this process can read its new settings.
         if merging:
             release = "v" + repo._pin((top / "forge.toml").read_text(encoding="utf-8"))  # pyright: ignore[reportPrivateUsage]
             if (release != f"v{__version__}" and repo.VERSION.fullmatch(release)
                     and os.environ.get("FORGE_PINNED_RUN") != release):
                 sys.exit(repo.run_release(release, sys.argv[1:], top))
-        _promote(item, state, repo.config(top), _base(state, "HEAD", *merging), "")
+        heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
+        _promote(item, state, repo.config(top), _base(state, *heads), "")
+    if not merging:
+        from forge import testlint
+
+        testlint.check(top)
 
 
 def pre_push(args: argparse.Namespace) -> None:
