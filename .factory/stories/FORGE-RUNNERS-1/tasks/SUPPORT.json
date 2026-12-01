@@ -1,0 +1,12 @@
+{
+  "base": "e227defdcf945c9429b60f83448b514246eacfd2",
+  "branch": "task/FORGE-RUNNERS-1-SUPPORT",
+  "stacked_on": "FORGE-RUNNERS-1/SWITCH",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T12:27:25.106682+00:00",
+      "step": "start"
+    }
+  ]
+}
