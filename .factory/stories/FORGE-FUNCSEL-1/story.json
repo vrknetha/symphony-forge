@@ -7,11 +7,15 @@
     "start": "733a3aae5a92ac79f53235340a0a2bf480898ed7"
   },
   "doc": "plans/FORGE-FUNCSEL-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-11-27T10:19:30.698072+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:36:35.507308+00:00",
+      "step": "read"
     }
   ],
   "title": "Select Forge tests by the functions they run",
