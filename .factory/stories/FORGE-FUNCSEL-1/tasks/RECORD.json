@@ -115,7 +115,7 @@
     "id": "3eb7f26e-0433-4306-8025-e2139543a382",
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -146,6 +146,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-01T16:01:01.491386+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -158,11 +163,13 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "0e1cffdd98a317859935c3b7da5602f08ebca203",
-    "keys": {},
-    "round": null
+    "close": "76fdd8b5-d55d-4987-80ee-692ea2710a42",
+    "head": "333adc8ff6346dca535f5a94e3c34a7b1ef39364",
+    "keys": {
+      "the open P0 recorder.launch marks every test in forge's suite as mandatory in src/forge/function_map.py": 1
+    },
+    "round": 1
   },
   "tool": "claude",
-  "worker": "codex"
+  "worker": "claude"
 }
