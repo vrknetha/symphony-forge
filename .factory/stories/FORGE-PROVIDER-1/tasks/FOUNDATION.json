@@ -188,10 +188,10 @@
     "blocking_level": "P1",
     "branch_diff": "8a621dd24fba05a0e6c82098b75e23b45a6adb9fc97746b0602e2435f2682e83",
     "changed": "2572d18ffe6c6a1ba7cf16e6c7a0428558de3dd5a78fa826f635a768759135b4",
-    "commit": "97c5eedb46816bca1bd30bbe3ff71ae4201336b6",
+    "commit": "1ea066300275e7f88bed3d03ff19d749dcc54665",
     "dismissals": [],
     "findings": [],
-    "id": "5f17e172-3d8c-4ec8-8e6a-0ec461fb60f6",
+    "id": "ad6ac81f-2cd4-41d5-a6e1-5570fc1d2ed2",
     "status": "clean"
   },
   "reviewer": "codex",
@@ -270,7 +270,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-01T16:09:02.807722+00:00",
+      "at": "2026-12-01T16:15:48.126605+00:00",
       "step": "review"
     }
   ],
