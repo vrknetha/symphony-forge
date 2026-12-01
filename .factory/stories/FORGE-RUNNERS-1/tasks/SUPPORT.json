@@ -1,6 +1,17 @@
 {
   "base": "e227defdcf945c9429b60f83448b514246eacfd2",
   "branch": "task/FORGE-RUNNERS-1-SUPPORT",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "2a698ad1-5dc9-48ec-9a11-6624a064b889",
+      "rounds": 0,
+      "start": "36f22a51000be22535eb97ac0ee5ea2e50b91385"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [],
   "review": {
     "blocking_level": "P1",
