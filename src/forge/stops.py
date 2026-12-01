@@ -121,6 +121,57 @@ def _still_waiting(top: Path, item: str, landed: str) -> bool:
     return bool(state and state.get("status") != "dropped")
 
 
+def open_list(top: Path) -> list[tuple[str, str, str]]:
+    """Read the runner's open owner stops and their next steps."""
+    path = repo._common_path(top) / "forge" / "runner.json"
+    data = _read(path)
+    stopped, told = data["stopped"], data["told"]
+    if not (stopped or told):
+        return []
+    landed = story.landed_ref(top)
+    log = _stop_log(path) if told else []
+    rows = []
+    for item in dict.fromkeys([*told, *stopped]):
+        if (repo.ITEM.fullmatch(item)
+                and (item in stopped or parked(top, item, signature=told[item]))
+                and _still_waiting(top, item, landed)):
+            message = _stop_message(top, item, None if item in stopped else told[item], log)
+            lines = message.splitlines()
+            reason = next((line.strip() for line in lines if line.strip() and not line.startswith("Next: ")),
+                          f"{item} needs you.")
+            step = next((line for line in reversed(lines) if line.startswith("Next: ")), "Next: forge next")
+            rows.append((item, reason, step))
+    return rows
+
+
+def hook_line(top: Path, session_id: object, *, at_start: bool = False) -> str | None:
+    """Show owner stops without making a hook depend on the runner's local files."""
+    if os.environ.get("FORGE_WORKER") == "1":
+        return None
+    try:
+        common = repo._common_path(top)
+        directory = common / "forge"
+        if common == top.resolve() or not directory.is_dir():
+            return None
+        rows = open_list(top)
+        line = " | ".join(f"{item}: {reason} ({step})" for item, reason, step in rows)
+        if isinstance(session_id, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", session_id):
+            shown = directory / f"shown-{session_id}.json"
+            previous = json.loads(shown.read_text(encoding="utf-8"))["list"] if shown.is_file() else ""
+            if not isinstance(previous, str) or (previous == line and not at_start):
+                return None
+            if previous != line:
+                _write(shown, {"list": line})
+                cutoff = time.time() - timedelta(days=7).total_seconds()
+                for old in directory.glob("shown-*.json"):
+                    with contextlib.suppress(OSError):
+                        if old.stat().st_mtime < cutoff:
+                            old.unlink()
+        return f"Forge needs you: {line}. Next: forge next" if line else None
+    except Exception:
+        return None
+
+
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in the local runner records without refreshing GitHub."""
     from forge import planrun, runner
@@ -136,18 +187,19 @@ def wait_for_stop(top: Path) -> int:
             cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
                 days=runner.CURRENT_DAYS)
             current, pending = runner._current_parts(top, cutoff)
+            visible = {item for item, _, _ in open_list(top)}
             open_stops = {
                 item: data["told"].get(item, "") for item in dict.fromkeys([*data["told"], *data["stopped"]])
-                if repo.ITEM.fullmatch(item)
-                and (item in data["stopped"] or parked(top, item, signature=data["told"][item]))
-                and (item in pending or _still_waiting(top, item, landed))
+                if item in visible or (item in pending and
+                    (item in data["stopped"] or parked(top, item, signature=data["told"][item])))
             }
             if baseline is None:
                 baseline = open_stops
             else:
                 for item, signature in open_stops.items():
                     if baseline.get(item) != signature:
-                        _print_stop(top, item, None if item in data["stopped"] else signature)
+                        print(f"{item} needs you:")
+                        print(_stop_message(top, item, None if item in data["stopped"] else signature, _stop_log(path)))
                         return 0
             if not (open_stops or pending or any(
                 not task._merged(landed, item, top)
@@ -162,20 +214,23 @@ def wait_for_stop(top: Path) -> int:
         time.sleep(tick)
 
 
-def _print_stop(top: Path, item: str, signature: str | None) -> None:
-    print(f"{item} needs you:")
-    if signature is not None:
-        prefix = f"[stop {item} {signature}] "
-        with contextlib.suppress(OSError, ValueError):
-            for line in reversed((_path(top).parent / "runner.log").read_text(
-                    encoding="utf-8", errors="replace").splitlines()):
-                if line.startswith(prefix):
-                    print(json.loads(line.removeprefix(prefix)))
-                    return
-        print(_notice_body(top, item, 1, []))
-        print(_notice_step(top, item, 1, []))
-    else:
-        print(f"You stopped this item.\nNext: forge land {item}")
+def _stop_log(path: Path) -> list[str]:
+    with contextlib.suppress(OSError):
+        return (path.parent / "runner.log").read_text(encoding="utf-8", errors="replace").splitlines()
+    return []
+
+
+def _stop_message(top: Path, item: str, signature: str | None, log: list[str]) -> str:
+    if signature is None:
+        return f"You stopped this item.\nNext: forge land {item}"
+    prefix = f"[stop {item} {signature}] "
+    for line in reversed(log):
+        if line.startswith(prefix):
+            with contextlib.suppress(ValueError):
+                message = json.loads(line.removeprefix(prefix))
+                if isinstance(message, str):
+                    return message
+    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, 1, [])}"
 
 
 def _notice_step(top: Path, item: str, code: int, lines: list[str]) -> str:
@@ -361,6 +416,10 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
     title = item
     if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
         title = (repo.read_state(item, tree) or {}).get("title") or item
+    with contextlib.suppress(Exception):
+        others = sum(other != item for other, _, _ in open_list(top))
+        if others:
+            body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
     _notify(f"{top.name}: {title}", body)
 
 

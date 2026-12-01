@@ -181,13 +181,16 @@ def test_5_size_stop_holds_on_first_pickup_on_another_machine(intake, tmp_path):
     assert tree.as_posix() in blocked.stderr.replace("\\", "/")
 
 
-def test_6_owner_can_narrow_a_size_stopped_fix_without_an_allowance(intake):
+def test_6_owner_can_narrow_a_size_stopped_fix_without_an_allowance(intake, monkeypatch):
     repo, top, item = _large_intake(intake)
     narrowed = repo.forge("fix", "amend", item, "--done", "Only the welcome label changes",
                           "--because", "The owner chose a smaller repair", cwd=top)
     assert narrowed.returncode == 0, narrowed.stdout + narrowed.stderr
     assert f"Next: forge work {item}" in narrowed.stdout
     log = install_claude(repo)
+    # Intake uses a native Claude session; build through the local SDK worker stub.
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     resumed = repo.forge("work", item, cwd=top)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     brief = calls(log)[-1]["brief"]

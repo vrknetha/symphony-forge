@@ -162,7 +162,7 @@ the next merge.
 | "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
 | "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
-| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest |
+| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest. For browser tests, parallel groups and small pytest selections, see [Slow CI](slow-ci-reference.md) |
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
@@ -175,7 +175,13 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
-When Forge prints `<item> waits for <fix>`, leave it waiting. The runner resumes it when the default branch repair merges.
+It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
+When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
+merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
+runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
+work folders through the usual cleanup. If machine load or low memory keeps a run waiting for
+five minutes, Forge sends a notice and sends another when the run starts. New repos get these
+behaviours at setup. Existing repos get them on upgrade.
 It takes work with recorded activity in the last seven days. Approving or restoring a story, or
 taking a step on any of its parts, counts as activity. While work remains, the runner checks
 about every 30 seconds for parts that can start. It polls pull requests waiting for a human
@@ -187,7 +193,12 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
-Check progress with `forge board` and `forge next`. In an open coordinator chat, keep one
+The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
+Claude Code, Codex, and Antigravity show the list at chat start. Claude Code and Codex show changes at the next shell command.
+Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
+No host can wake an idle chat.
+
+Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
 `forge next --wait` command active in the background. It returns on the first new stop, even
 while other runs continue. Tell the owner in one line what the item needs. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
@@ -384,7 +395,7 @@ For laptop tests, if the file sets do not overlap, Forge restores the original h
 If the file sets overlap, Forge keeps the local merge, reuses the existing review and commits its coverage of the combined change.
 It pushes that commit, waits for its required checks, then merges.
 In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
-With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests.
+With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests; see [Slow CI](slow-ci-reference.md) for its selection rules.
 The full suite still follows the repo's `test_place`.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
 It uses the already checked head when the changed files do not overlap. It publishes the combined
@@ -1206,7 +1217,7 @@ fix's folder:
    An explicit choice keeps its value. New and earlier-adopted repos get this default on upgrade.
    Keep `test` as the full suite for the nightly run and change selection in `fast_test`.
    With the owner's agreement, use a settings fix to set `test_select = "small"` for a pytest
-   repo with a nightly full run. See the pytest selection rules below.
+   repo with a nightly full run. See [Slow CI](slow-ci-reference.md) for pytest selection rules.
    Doctor warns about a `test` that looks like change selection, without failing the check.
    Follow the repo's `test_place`: in local mode, run the related tests through
    `forge test`; in CI mode, do not run them here. Commit, then `forge close <fix>`.
@@ -1446,7 +1457,7 @@ Busy local CI jobs reduce the available budget until they finish. Within the rem
 first, first-come within each group; runs print their place and why when they start waiting and
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
-run is normal. The background runner continues even if the chat is closed. In an open chat,
+run is normal. The background runner continues even if the chat is closed. In an open Claude Code chat,
 use the single `forge next --wait` command to hear about the first new stop.
 When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
@@ -1559,7 +1570,7 @@ the worker to repeat the question shorter. A question that asks for other comman
 a `--note` round. Read a close finding and the code it cites before deciding
 whether the worker needs a note or the finding should be dismissed with evidence.
 
-If a worker ends with a `Question:` paragraph, give the answer as the note. Until the answering
+If a worker ends with a `Question:` paragraph, answer with `forge work <item> --note "<answer>"`. Until the answering
 round completes, another work round without a note and `forge close <item>` both refuse, and
 `forge next` shows the question with that answer step. The
 answer returns to the same conversation when it can resume; a fresh brief carries both the
@@ -1924,25 +1935,7 @@ command where the runner expects its shard number and total, for example
 `vitest run --shard={group}/{groups}`. Forge fills these values for each job and uses `1` for both
 outside CI. For a direct pytest command with pytest-split, Forge adds the split options automatically.
 The PR job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
-New TypeScript and Python starter apps run browser tests and install the browser only in the
-full run. The TypeScript starter runs API test files in parallel. Upgrades keep existing apps'
-test scripts. To adopt the change in an existing app, get the owner's agreement and copy the
-matching starter's `scripts/test.mjs` in a fix. For TypeScript, also copy the API Vitest config
-and adapt the API test fixtures to keep their data independent.
-New TypeScript starter apps balance Vitest groups using file times in `test-timings.json`.
-Files without times still run. Each group prints its elapsed time and sets up its own test
-stack. Run `node scripts/test.mjs --timings` locally to refresh the file, then commit it
-through a fix. The refresh runs the full suite and needs Docker. CI does not refresh the file.
-Existing apps keep their test scripts and settings on upgrade. With the owner's agreement,
-copy the TypeScript starter's `scripts/test.mjs`, `scripts/test-groups.mjs` and
-`scripts/timed-sequencer.mjs` and its `.d.mts` type declaration through a fix.
-Register the sequencer in each grouped Vitest
-config and keep the script's file count check before passing `--shard`. This limits the shard
-count to the files found for each run and reports an error when a run finds no files.
-Add `--group {group}/{groups}` to both `test` and `fast_test` in the settings fix, then run
-the refresh command to create the timings file.
-Forge chooses each job's groups from its own command. The `forge test --pytest` picker
-splits the underlying `test` command.
+For starter browser tests and parallel groups, see [Slow CI](slow-ci-reference.md).
 When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,
 Forge uses one group. `forge doctor` and the generated workflow each show one warning.
 Add the runner's shard options to that command in a settings fix whose `--done` names `forge.toml` to use more groups.
@@ -1993,38 +1986,8 @@ files, plus `always_test`, and says "The nightly full run covers the rest." With
 it runs only `always_test`. With the default `test_select = "related"`, an explicit
 `forge test --pytest <base>` keeps the full related selection.
 New repos get this bound at init; existing repos get it after upgrade and sync.
-Set `test_select = "small"` only through a settings fix whose `--done` names `forge.toml`,
-with the owner's agreement and a nightly full run in place. On close and pull requests, the
-pytest picker runs changed test files, tests named in the Proof list, and basic tests from
-`always_test` and `.forge/always-tests.txt`. Pull requests use one group when the recorded times
-in `.test_durations` put the selection under eight minutes. They keep the normal groups at eight
-minutes or more, or when an estimate is unavailable. New repos get this rule at init. Existing
-repos get it on upgrade and sync. A command with a fixed shard count keeps its groups.
-Use `--splits {groups}` for a hand-written pytest split command.
-This setting affects only Forge's pytest picker, including `fast_test = "forge test --pytest {base}"`.
-Other `fast_test` commands and full runs keep their existing behavior. If the repo sets
-`full_suite_workflow`, make sure that workflow has a nightly schedule before choosing `small`.
-Setup steps such as `uv sync` and `npm ci` keep their arguments; no filenames are appended.
-Forge's initial optional-package Node command uses the same selection once an app adds
-`package.json`; with no package it still runs nothing.
-Go and other runners run the full test command. Compound npm scripts also keep their full
-command because arguments cannot select each runner inside them; `forge doctor`, `forge upgrade`
-and adoption name such a script, and step 9 of [Adopt a live app](adopt-reference.md) says how to write the command.
-Set `fast_test` in a settings fix whose `--done` names `forge.toml` for a different selection. Supported runners with no related tests run none locally. A red CI still sends
-the item back to the worker.
-To include fast checks or a wider selection, set `fast_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), with
-`{base}` standing for the merge base with the default branch.
-Tests that check the whole repo, such as rules over every test file, name no changed file, so
-the pytest picker never picks them by default. List them in `always_test` in
-`forge.toml` (in a settings fix whose `--done` names `forge.toml`), as test files or pytest node IDs such as
-`tests/test_rules.py::test_1_rules`; it is empty by default. With the pytest picker, close runs
-them on every change that includes code or settings, beside the tests it picks. Docs-only changes
-skip these tests too.
-Forge passes each entry to pytest, so it runs even outside the paths `test` names. In a grouped
-run, pytest-split assigns each entry to one group; the other groups do not fail because they did
-not run it. A missing file or node still fails. In a grouped run, a mark or `-k` filter that
-removes an entry is not reported as missing. In a one-group run, an entry that runs no test, for
-example because `-k` deselects it, still fails the run.
+For the small pytest selection and its limits, see [Slow CI](slow-ci-reference.md).
+For fast test commands and always-run pytest files, see [Slow CI](slow-ci-reference.md).
 For pytest repos, set `fast_test` to `forge test --pytest {base}` in a settings fix whose `--done` names `forge.toml`. Forge's own repo uses this
 shipped picker too. It selects only changed test files and tests importing or naming a changed
 Python module by its dotted name or file path, such as `shop.prices` or `src/shop/prices.py`,

@@ -141,6 +141,10 @@ def test_3_switch_runs_the_next_round_on_the_other_tool(land, sdk_data, monkeypa
     assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     claude_log = install_claude(env.repo)
     before = len(calls(claude_log))
+    # The first switch uses the native Claude marker to launch Codex. Run this
+    # Claude SDK round with the normal fake Codex coordinator instead.
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     switched = env.repo.forge("work", item)
     assert switched.returncode == 0, switched.stdout + switched.stderr
     assert f"Building {item} with Claude" in switched.stdout
