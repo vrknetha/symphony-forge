@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230d0-5b10-7391-9c6a-09088d7527c3",
+    "head": null,
+    "start": "48c485e48f0f6ebe67a7bc2875aa4ec1fba8f20e"
+  },
   "doc": "plans/FORGE-RUNNERS-1.md",
   "status": "planning",
   "steps": [
