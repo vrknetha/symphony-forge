@@ -1,0 +1,16 @@
+{
+  "base": "6616b39714ae14839f303962a09e0a6f1a86e0e2",
+  "branch": "fix/the-v1-2-55-full-test-run-on-badf98d20-f",
+  "done_when": "tests/test_ci_retries_failed_test_jobs.py, tests/test_guide_loads_by_topic.py and tests/test_lanes_tests.py pass on the fix branch, fixing the code or the out-of-date test, without weakening what each test's rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T10:22:51.860582+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 full test run on badf98d20 fails 5 tests: test_ci_retries_failed_test_jobs.py test_1_failed_test_jobs_retry_once_and_wait[runner-loss-cancelled-close/land/merge], test_guide_loads_by_topic.py test_1_init_ships_a_smaller_guide_with_topic_references, and one in test_lanes_tests.py near line 315 (log: GitHub run 46619174330)"
+}
