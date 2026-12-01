@@ -12,8 +12,19 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e387656afd5efa64229ba0d1d6116ab239acb6e3a777f65db0a539959ed76f05",
+    "changed": "fa835c75a8b93a12fc46d827e6bd79a579b72299c48a2b678c5736d51c642611",
+    "commit": "b9a8498c62e7c20b8d7e5a8be2f5a4ee5bc52617",
+    "dismissals": [],
+    "findings": [],
+    "id": "5b3cbb3c-65b7-4cd4-96d5-c414c6bb0124",
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T23:30:09.231836+00:00",
@@ -23,6 +34,10 @@
       "at": "2026-12-01T23:30:31.003600+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T23:58:43.737189+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
