@@ -1,6 +1,13 @@
 {
   "base": "4ee155f8059461b4e4170ecd09187baa71cfe590",
   "branch": "fix/review-findings-split-from-forge-provide",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2324a-df89-7b60-b7ff-55bf7705622f",
+    "head": null,
+    "start": "47419b3e2b6037b97b23df72a96c26f9fc0c6141"
+  },
   "done_when": "A review no longer finds: Enforce the machine type and ownership tag in launch permissions (src/forge/templates/aws/stack.yml:54); Not done: Plan check 68: require this stack\u2019s boundary on every role it can change (src/forge/templates/aws/forge-setup-policy.json:30); Not done: Setup in the right account makes the repo\u2019s AWS stack once (src/forge/templates/aws/forge-setup-policy.json:64)",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
