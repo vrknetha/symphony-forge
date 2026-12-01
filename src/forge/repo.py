@@ -24,7 +24,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, NoReturn
 
-from forge import __version__
+from forge import __version__, box  # box imports repo too; each uses the other only when called
 
 # Every Forge command loads this shared runtime; child processes consume the recorded lock.
 os.environ["UV_FROZEN"] = "1"
@@ -32,6 +32,7 @@ os.environ["UV_FROZEN"] = "1"
 TEST_PATHS = [":(glob)**/test*/**", ":(glob)**/*.test.*", ":(glob)**/*.spec.*",
               ":(glob)**/test_*.py", ":(glob)**/*_test.py"]
 CACHES = {".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+WORK_BRANCH_REFS = ("refs/heads/task/", "refs/heads/fix/", "refs/heads/story/", "refs/heads/forge/")
 
 REFUSALS = {
     "tool_missing": ("forge.toml's tools is {tool}, so this runs on {name}, which isn't installed. Forge won't use the other tool instead.", "forge doctor --fix"),
@@ -47,12 +48,12 @@ REFUSALS = {
     "models": ("forge.toml's [models] table is not usable: {problem}.",
                "ask your agent to fix forge.toml's [models] table"),
     "bad_local": ("forge.local.toml is not usable: {problem}.", "ask your agent to fix forge.local.toml"),
-    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers and [models] tables, "
+    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews and [models] tables, "
                   "so settings the team shares stay in forge.toml.",
                   "move {key} to forge.toml in a fix, or take it out of forge.local.toml"),
     "pin": (
         "Forge {installed} is installed, but this repo pins {pinned}.",
-        "uv tool install git+https://github.com/knacklabs/symphony-forge@{pinned}",
+        "uv tool install symphony-forge=={package_version}",
     ),
     "pin_elsewhere": ("{item} is checked out in {folder}, which pins Forge {installed}; "
                       "this folder pins {pinned}.", "cd {folder}, then forge {words} {item}"),
@@ -267,7 +268,7 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return done
     if args == ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"):
         return command_fact("common directory", cwd, execute)
-    if args == ("git", "worktree", "list", "--porcelain") and env is None and input is None:
+    if args == ("git", "worktree", "list", "--porcelain", "-z") and env is None and input is None:
         return command_fact("worktree listing", cwd, execute)
     if args == ("git", "rev-parse", "--show-toplevel") and env is None and _command_cache is not None:
         # A linked worktree has its own root, even though command_fact shares its git directory.
@@ -460,10 +461,11 @@ def work_log(top: Path, item: str) -> Path:
 
 
 def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None) -> None:
+                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
     """Append a best-effort timing in the shared, uncommitted Git directory."""
-    line = {"item": item, "round": (read_state(item, top) or {}).get("round", 0),
-            "step": step, "start": start,
+    if worker_round is None:
+        worker_round = (read_state(item, top) or {}).get("round", 0)
+    line = {"item": item, "round": worker_round, "step": step, "start": start,
             "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
     if model:
         line.update({key: model[key] for key in ("model", "effort") if key in model})
@@ -477,8 +479,9 @@ def record_timing(top: Path, item: str, step: str, start: str, clock: float,
 def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
     """Write an occurrence once; consumers use its random id, never its text or timestamp."""
     identity = str(uuid.uuid4())
-    line = {"id": identity, "item": item, "event": event, "at": now(),
-            "round": (read_state(item, top) or {}).get("round", 0), **fields}
+    if "round" not in fields:
+        fields["round"] = (read_state(item, top) or {}).get("round", 0)
+    line = {"id": identity, "item": item, "event": event, "at": now(), **fields}
     from forge import event_log
     event_log.append(top, line)
     return identity
@@ -549,7 +552,7 @@ def record_run(top: Path, item: str, kind: str, **fields: Any):
     """Keep starts and ends even for a run entirely between two board refreshes."""
     identity = record_event(top, item, "run start", kind=kind, **fields)
     result = {"outcome": "failed", "run_id": identity,
-              **{key: fields[key] for key in ("model", "effort") if fields.get(key)}}
+              **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
     if "round" in fields:
         result["round"] = fields["round"]
     try:
@@ -560,22 +563,24 @@ def record_run(top: Path, item: str, kind: str, **fields: Any):
 
 # --- forge.toml, the pin and the roadmap -----------------------------------------------
 
-# ponytail: stop_default only loads settings from earlier releases; stops always wait for the owner.
-KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "tools": str, "test": str, "fast_test": str,
+# ponytail: stop_default only loads settings from earlier releases; it no longer chooses a stop action.
+KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": str, "tools": str, "test": str, "fast_test": str,
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
-        "merge": str, "stack": str, "test_place": str, "checks": list, "interfaces": list,
-        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str,
-        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str}
+        "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
+        "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str, "release_branch": str,
+        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "runners": str, "aws_account": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
             "signoff": "", "runner": "ubuntu-24.04", "test_runner": "", "codex_fast": "off",
             "stop_default": "narrow", "merge": "human", "stack": "on", "checks": [], "interfaces": [], "always_test": [],
-            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "boxes": "off"}
+            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "runners": "off", "aws_account": ""}
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
+FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
-           "workers": ("claude", "codex", "split"), "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
+           "workers": (*FAMILIES, "split"), "reviews": FAMILIES,
+           "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
-           "test_place": ("ci", "local"), "boxes": ("off", "ssh")}
+           "test_place": ("ci", "local"), "test_select": ("related", "small")}
 # signoff pins the client's sign-off record: a decision directly under docs/decisions whose slug
 # ends in client-signoff, as `forge decision new` names it and the old Forge accepted it.
 SIGNOFF = re.compile(r"docs/decisions/[0-9]{4,}-[a-z0-9-]*client-signoff\.md")
@@ -585,16 +590,20 @@ VERSION = re.compile(r"v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?")
 # effort is optional); build, fix, lite and explore may add their subagents' model and effort,
 # as a pair.
 # The cold read and design work have one entry per family.
-KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_review")
+KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_review", "ask")
 SUBAGENTS = ("subagents", "subagent_effort")
-FAMILIES = ("codex", "claude")
 # A worker's models when forge.toml has no entry for its family, so Forge always names them.
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
-                   "codex": {"model": "gpt-6.1-sol", "effort": "low"}}
+                   "codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                   "antigravity": {"model": "default", "effort": "low"}}
 DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
-                   "codex": {"model": "gpt-6.1-sol", "effort": "high"}}
-CLAUDE_GRILL_DEFAULT = {"model": "claude-opus-5-5", "effort": "high"}
-TOP_EFFORT = {"codex": "high", "claude": "xhigh"}
+                   "codex": {"model": "gpt-6.2-sol", "effort": "high"},
+                   "antigravity": {"model": "default", "effort": "high"}}
+EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
+                    "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
+                    "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
+CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+TOP_EFFORT = {"codex": "high", "claude": "xhigh", "antigravity": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 
@@ -666,7 +675,7 @@ LOCAL = "forge.local.toml"
 
 def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     """forge.toml's settings with this clone's forge.local.toml laid over them. The file sits in the
-    main checkout, so every worktree of the clone shares it, and sets only tools, workers and
+    main checkout, so every worktree of the clone shares it, and sets only tools, workers, reviews and
     [models] kinds. "local" holds what it set; "shared" is forge.toml alone, for committed files."""
     path = _common_path(top).parent / LOCAL
     if not path.is_file():
@@ -676,7 +685,7 @@ def _with_local(cfg: dict[str, Any], top: Path) -> dict[str, Any]:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         refuse(REFUSALS["bad_local"], problem=exc)
     for key in data:
-        if key not in ("tools", "workers", "models"):
+        if key not in ("tools", "workers", "reviews", "models"):
             refuse(REFUSALS["local_key"], key=key)
     problem = (_config_problem({"version": cfg["version"], **{k: v for k, v in data.items() if k != "models"}})
                or _models_problem(data.get("models", {})))
@@ -763,18 +772,16 @@ def ready_path(item: str, top: Path) -> Path:
 
 
 def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
-    """One kind's entry for a family ("codex" or "claude") from forge.toml's [models] table: its
-    own entry, or a single entry whose model is that family's; Claude plan reads default to
-    Opus at high effort, and other missing entries return {}."""
-    if kind == "explore" and kind not in cfg.get("models", {}):
-        kind = "lite"
+    """One kind's entry for a family from forge.toml's [models] table: its own entry or a single
+    entry for that family. Explore and Claude plan reads have their own defaults."""
     chosen = cfg.get("models", {}).get(kind) or {}
+    fallback = EXPLORE_DEFAULTS[family] if kind == "explore" else {}
     if "model" not in chosen:
         return chosen.get(family) or (CLAUDE_GRILL_DEFAULT
-                                     if kind == "grill" and family == "claude" else {})
-    # ponytail: gpt models are Codex's and every other model Claude's; name the family's entry
-    # when another Codex model family arrives.
-    return chosen if chosen["model"].startswith("gpt") == (family == "codex") else {}
+                                     if kind == "grill" and family == "claude" else fallback)
+    model = chosen["model"]
+    owner = "codex" if model.startswith("gpt") else "antigravity" if model.startswith("gemini") else "claude"
+    return chosen if owner == family else fallback
 
 
 def user_facing(cfg: dict[str, Any], row: dict[str, str]) -> bool:
@@ -804,54 +811,59 @@ def worker(cfg: dict[str, Any], kind: str, design: bool,
     chosen = design_models(cfg, family) if design else worker_models(cfg, kind, family)
     why = ("the owner chose it for this item" if tool else f"tools = {family}"
            + (", with the design model as it is user-facing" if design else "")
-           if cfg["tools"] != "both" else
+           if cfg["tools"] != "both" and family != "antigravity" else
            ("it is user-facing" if design else "it isn't user-facing") + " (workers = split)"
            if cfg["workers"] == "split" else f"workers = {family}"
            + (", with the design model as it is user-facing" if design else ""))
-    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design)) else "")
+    return family, chosen, why + (f"; {sources}" if (sources := setting_sources(cfg, kind, design, family)) else "")
 
 
 def worker_family(cfg: dict[str, Any], design: bool) -> str:
     """Which tool runs work: one tool overrides workers; split sends design work to Claude."""
+    if cfg["workers"] == "antigravity":
+        return "antigravity"
     return (cfg["tools"] if cfg["tools"] != "both" else
             cfg["workers"] if cfg["workers"] != "split" else "claude" if design else "codex")
 
 
-def setting_sources(cfg: dict[str, Any], kind: str, design: bool) -> str:
+def setting_sources(cfg: dict[str, Any], kind: str, design: bool, family: str | None = None) -> str:
     """With a forge.local.toml, which file set tools, workers and this work's models, such as
     "forge.local.toml: tools = both; forge.toml: workers = codex, models.build"; else ""."""
     local = cfg.get("local")
     if local is None:
         return ""  # ponytail: no local file means forge.toml set them all, so output stays as it was
-    kind = "design" if design else "lite" if kind == "explore" and "explore" not in cfg["models"] else kind
+    kind = "design" if design else kind
     files: dict[str, list[str]] = {LOCAL: [], "forge.toml": [], "built-in default": []}
     for key in ("tools", "workers"):
         files[LOCAL if key in local else "forge.toml"].append(f"{key} = {cfg[key]}")
-    files[model_source(cfg, kind, worker_family(cfg, design))].append(f"models.{kind}")
+    files[model_source(cfg, kind, family or worker_family(cfg, design))].append(f"models.{kind}")
     return "; ".join(f"{name}: {', '.join(keys)}" for name, keys in files.items() if keys)
 
 
 def model_source(cfg: dict[str, Any], kind: str, family: str) -> str:
     """Where a worker's models for this kind come from. A local [models.<kind>] replaces the whole
     kind, so without an entry for this worker Forge's built-in default applies, as forge work does."""
-    if not models(cfg, kind, family):
+    entry = models(cfg, kind, family)
+    if not entry or (kind == "explore" and entry is EXPLORE_DEFAULTS[family]):
         return "built-in default"
     return LOCAL if kind in cfg.get("local", {}).get("models", {}) else "forge.toml"
 
 
 def coordinator() -> str | None:
-    """The session's app, or None when neither or both app identities are present."""
-    apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
-            if os.environ.get(variable)]
-    return apps[0] if len(apps) == 1 else None
+    """The coordinating app, if one can be identified."""
+    from forge.agychat import coordinator_app
+
+    return coordinator_app()
 
 
 def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     """A round runs natively in its coordinating app, otherwise through the tool's kit."""
+    if os.environ.get("FORGE_RUNNER") == "1":
+        return "kit"
     here = coordinator()
     if cfg["tools"] != "both" and here is None:
         refuse(REFUSALS["no_session"], command=command, item=item)
-    return "native" if tool == here else "kit"
+    return "native" if tool == here and here != "antigravity" else "kit"
 
 
 def design_models(cfg: dict[str, Any], family: str) -> dict[str, str]:
@@ -870,7 +882,7 @@ def _models_problem(table: Any) -> str:
         per_family = kind in ("grill", "design") or any(family in chosen for family in FAMILIES)
         wrong = [key for key in chosen if key not in FAMILIES] if per_family else []
         if wrong:
-            return (f"models.{kind} has one entry per family, codex and claude, "
+            return (f"models.{kind} has one entry per family, codex, claude and antigravity, "
                     f"so it can't set {wrong[0]}")
         entries = ({f"{kind}.{family}": entry for family, entry in chosen.items()}
                    if per_family else {kind: chosen})
@@ -878,11 +890,15 @@ def _models_problem(table: Any) -> str:
             if not isinstance(entry, dict):
                 return f"models.{name} must be a table"
             for key, value in entry.items():
-                if key not in ("model", "effort", *(SUBAGENTS if kind in ("build", "fix", "lite", "explore") else ())):
+                helpers = SUBAGENTS if kind in ("build", "fix", "lite", "explore") and not name.endswith(".antigravity") else ()
+                if key not in ("model", "effort", *helpers):
                     return f"models.{name} can't set {key}"
                 if not isinstance(value, str):
                     return f"models.{name}.{key} must be a string"
-            for key in ("model",) if kind in ("review", "light_review") else ("model", "effort"):
+            required = ("model",) if kind in ("review", "light_review") else ("model", "effort")
+            if name in ("review.antigravity", "light_review.antigravity") and "effort" in entry:
+                required = ()
+            for key in required:
                 if key not in entry:
                     return f"models.{name} has no {key}"
             if (SUBAGENTS[0] in entry) != (SUBAGENTS[1] in entry):
@@ -894,6 +910,7 @@ def _config_problem(data: dict[str, Any]) -> str:
     if "version" not in data:
         return "it has no version"
     for key, value in data.items():
+        if key in ("boxes", "runners", "aws_runners") and (issue := box.config_problem(key, value)): return issue
         kind = KEYS.get(key)
         if kind is None:
             return f"{key!r} is not a forge.toml key"
@@ -926,7 +943,8 @@ def _config_problem(data: dict[str, Any]) -> str:
     return ""
 
 
-def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "") -> None:
+def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
+              tool: str | None = None) -> None:
     """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse.
 
     A folder outside git, or a repo with no forge.toml yet (before init or migrate), has no pin.
@@ -937,11 +955,15 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        prepare(item)  # Merge the default before even the release pin reads settings.
+        prepare(item, tool)  # Merge the default before even the release pin reads settings.
     done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
     top = Path(done.stdout.strip())
     if done.returncode or not (top / "forge.toml").is_file():
         return
+    if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
+        from forge import land
+        if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
+            sys.exit(status)
     pinned = ""
     if words == "handback" and ITEM.fullmatch(item):
         from forge import codex
@@ -951,7 +973,8 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         if pending.get("head"):
             handed = run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
             pinned = _pin(handed.stdout)
-    pinned = pinned or config(top)["version"].removeprefix("v")
+    older, retired = _pin(text := (top / "forge.toml").read_text(encoding="utf-8")), re.search(r"^\s*aws_runners\s*=", text, re.M)
+    pinned = pinned or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
     if pinned == __version__:
         return
     from forge import story
@@ -969,7 +992,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if branch == default_branch(top) and _older(pinned) and _older(landed):
         upgrade = next((branch[4:] for branch, path in trees.items()
                         if branch.startswith("fix/") and here.get(path) == __version__), "")
-        if upgrade:
+        if upgrade and not retired:  # else the old pin reads it
             print(f"Forge v{__version__} runs here while the upgrade in fix {upgrade} waits for its "
                   "merge.", file=sys.stderr)
             return
@@ -987,7 +1010,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         print(f"Forge v{__version__} is installed, but this repo pins v{pinned}, so v{pinned} runs "
               f"through uv.{advice}", file=sys.stderr)
         sys.exit(run_release(f"v{pinned}", sys.argv[1:], cwd))
-    refuse(REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pinned}")
+    refuse(REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pinned}", package_version=pinned)
 
 
 def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted: bool = False,
@@ -1002,6 +1025,9 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
         os.environ["FORGE_LAND_ROUNDS"] = str(rounds)
     if accepted:
         os.environ["FORGE_CLOSE_ACCEPTED"] = "1"
+    # Release any held per-item land lock before the replacement release acquires it.
+    from forge import land
+    land._release_lock()
     # The selected release can remove this checkout. A waiting parent must not
     # hold its current directory open on Windows; children still start in top.
     os.chdir(forge_dir(top).parent.parent)
@@ -1011,17 +1037,17 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
 
 
 def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
-    """Run a Forge release's `forge <args>` through uv in cwd, its output streamed; its exit code."""
+    """Run `forge <args>` through uv, using the source project when available."""
+    from forge import land
+    source = land.checkout_command(Path(cwd or ".").resolve())
     return subprocess.run(
-        [shutil.which("uv") or "uv", "tool", "run", "--from",
-         f"git+https://github.com/knacklabs/symphony-forge@{release}", "forge", *args],
+        [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
+                      f"symphony-forge=={release.removeprefix('v')}", "forge"]), *args],
         cwd=cwd, env={**uv_env(), "FORGE_PINNED_RUN": release}).returncode
 
 
 def uv_env() -> dict[str, str]:
-    """This environment for uv, without a git hook's repository: uv fetches a git+ source with
-    its own `git init` and `git reset --hard`, which would turn this repo bare or overwrite its
-    index. The program uv starts finds the repository from its folder."""
+    """Keep a git hook's repository variables out of uv and the Forge it starts."""
     return {key: value for key, value in os.environ.items()
             if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")}
 

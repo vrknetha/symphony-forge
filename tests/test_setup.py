@@ -45,6 +45,7 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           ".claude/skills/app-baseline/SKILL.md", ".codex/skills/app-baseline/SKILL.md",
           ".claude/skills/database/SKILL.md", ".codex/skills/database/SKILL.md",
           ".claude/skills/agents/SKILL.md", ".codex/skills/agents/SKILL.md",
+          ".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md",
           ".claude/skills/remote-approval/SKILL.md", ".codex/hooks.json", ".codex/config.toml", ".codex/skills/forge/SKILL.md",
           ".claude/skills/forge/fde.md", ".codex/skills/forge/fde.md", ".github/workflows/forge.yml",
           ".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md",
@@ -53,8 +54,10 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           *(f"{host}/skills/simplified-technical-english/{name}" for host in (".claude", ".codex")
             for name in PLAIN_ENGLISH), *ROLE_FILES}
 LISTED.add(".forge/design/support.js")
+LISTED.update((".agents/skills.json", ".agents/hooks.json"))
 LISTED.update((".forge/design/ui-checks.js", ".forge/design/render-check.mjs", ".forge/design/render-check.d.mts"))
-LISTED.update(f"{host}/skills/forge/run-reference.md" for host in (".claude", ".codex"))
+LISTED.update(f"{host}/skills/forge/{name}-reference.md" for host in (".claude", ".codex")
+              for name in ("run", "slow-ci", "prototype", "adopt"))
 # Init and sync now also deliver the complete pinned design skills to client repos.
 LISTED.update(f"{host}/skills/{path.relative_to(source).as_posix()}"
               for source in (Path(__file__).resolve().parents[1] / "src/forge/templates/skills",)
@@ -113,7 +116,11 @@ def _stub_forge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str = 
     input, and fails the call named by failing. The tests' own forge calls still run the real one."""
     folder, log = tmp_path / "hook-forge", tmp_path / "hook-calls.log"
     folder.mkdir()
-    _executable(folder / "forge", f'#!/bin/sh\n{{ echo "$*"; cat; echo; }} >> "{log.as_posix()}"\n'
+    forge = shutil.which("forge")
+    assert forge is not None
+    version = subprocess.check_output([forge, "--version"], text=True, timeout=60).strip()
+    _executable(folder / "forge", f'#!/bin/sh\nif [ "$1" = --version ]; then echo "{version}"; exit; fi\n'
+                                  f'{{ echo "$*"; cat; echo; }} >> "{log.as_posix()}"\n'
                                   f'[ "$*" != "{failing}" ]\n')
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("XDG_BIN_HOME", str(folder))  # host hooks put uv's tool folder first
@@ -168,7 +175,7 @@ def test_28_sync(repo, tmp_path, monkeypatch):
     shims = {shim: (hooks / shim).read_bytes() for shim in ("pre-commit", "pre-push")}
     second = repo.forge("sync")
     assert second.returncode == 0, second.stderr
-    assert second.stdout.startswith("Nothing to change")
+    assert "Nothing to change" in second.stdout
     assert before == {rel: (repo.path / rel).read_bytes() for rel in LISTED}
     assert shims == {shim: (hooks / shim).read_bytes() for shim in ("pre-commit", "pre-push")}
 
@@ -391,11 +398,15 @@ def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
 
         assert done.returncode == 0, done.stdout + done.stderr
         assert done.stdout.startswith("Everything checks out"), done.stdout
-        # Identical hook commands and payloads shared by the hosts need one probe, not two.
+        # Shared event and command pairs need one probe; the new prompt event adds one pair.
         calls = log.read_text(encoding="utf-8")
-        for hook in ("context", "handoff", "deny", "approval"):
-            assert calls.count(f"hook {hook}\n") == 1, calls
-        assert calls.count('"hook_event_name"') == 4
+        for hook, count in (("handoff", 1), ("deny", 1), ("approval", 2)):
+            assert calls.count(f"hook {hook}\n") == count, calls
+        assert calls.count("hook context\n") == 2, calls
+        for event in ("SessionStart", "PreCompact", "SessionEnd", "PreToolUse",
+                      "PostToolUse", "UserPromptSubmit"):
+            assert calls.count(f'"hook_event_name": "{event}"') == 1, calls
+        assert calls.count('"hook_event_name"') == 6
     elif case == "missing tool":
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Warning: Claude Code is missing or older than v2.1.287" in done.stdout
@@ -433,6 +444,7 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
     broken = tmp_path / "broken"
     broken.mkdir()
     _executable(broken / "forge", '#!/bin/sh\nexec /nonexistent/forge-interpreter "$@"\n')
+    _executable(broken / "uvx", '#!/bin/sh\nexit 1\n')
     path = [folder for folder in os.environ["PATH"].split(os.pathsep)
             if not (Path(folder) / "forge").is_file()]
     env = {**os.environ, "PATH": os.pathsep.join([str(broken), *path]),
@@ -442,8 +454,11 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
 
     commands = _hook_commands(repo.path)
     # Both new PreCompact commands must fail closed when Forge cannot launch.
-    assert len(commands) == 8
-    assert sum(event == "PreCompact" for _, event, _ in commands) == 2
+    assert len(commands) == 11
+    assert [(rel, event) for rel, event, _ in commands if event == "UserPromptSubmit"] == [
+        (".codex/hooks.json", "UserPromptSubmit")]
+    for lifecycle in ("PreCompact", "SessionEnd"):
+        assert sum(event == lifecycle for _, event, _ in commands) == 2
     for rel, event, command in commands:
         build = claude_payload if rel.startswith(".claude") else codex_payload
         tool, tool_input = tools.get(event, (None, None))

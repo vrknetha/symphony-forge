@@ -42,7 +42,8 @@ def test_1_land_builds_unbuilt_fixes_and_accepts_record_only_work(land, previous
         assert done.stdout.index(f"Building {ITEM}.") < done.stdout.index(f"Closing {ITEM}.")
         assert land.repo.git("show", "origin/main:work-1.txt") == "worked"
     assert expected in amended.stdout
-    assert expected in next_step.stdout
+    action = "check" if worked else "build"
+    assert f"Runner's next action: {action} {ITEM}." in next_step.stdout
 
 
 @pytest.mark.platform

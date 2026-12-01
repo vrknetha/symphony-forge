@@ -1,4 +1,4 @@
-"""Each new P1 review stop needs its own owner decision.
+"""Each new P0 review stop needs its own owner decision.
 
 An old choice must not bypass a later stop or prevent its new decision.
 Real close, next and board commands guard the choice lifecycle; only the
@@ -30,8 +30,8 @@ def test_1_each_new_stop_waits_for_and_records_its_own_choice(
         for blocked_round in range(2 if cycle == 0 else 1):
             number += 1
             env.commit(where, "app.py", f"print('round {number}')\n")
-            env.reviews(blocked({**finding("P1", title, "app.py"),
-                                 "body": "Gain 4, Work 1, Harm 2\nNormal saves lose work."}))
+            env.reviews(blocked({**finding("P0", title, "app.py"),
+                                 "body": "Gain 5, Work 1, Harm 5\nNormal saves lose work."}))
             result = env.close(item)
             assert result.returncode == 1, result.stdout + result.stderr
             assert len(env.review_calls()) == number
@@ -58,4 +58,4 @@ def test_1_each_new_stop_waits_for_and_records_its_own_choice(
             assert row(env.repo, item)["status"] != "Needs your decision"
             duplicate = env.close(item, "--resolve", choice, "--reason", reason)
             assert duplicate.returncode == 1
-            assert "Record the human's choice only on a stopped review loop" in duplicate.stderr
+            assert "already recorded" in duplicate.stderr  # was: a stopped-loop refusal that named --resolve again

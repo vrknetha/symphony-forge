@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="380" viewBox="0 0 1280 380" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Symphony Forge — A software factory for your repository</title>
+  <desc id="hero-desc">Banner with the Ember to Steel mark, tagline Turn ideas into merged PRs, and a five-step conveyor from Idea through Plan, Approve, Build and Review, to Merge.</desc>
+  <defs>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1.2" fill="#30363D" opacity="0.35"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#8B949E"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#2DD4BF"/>
+    </marker>
+  </defs>
+
+  <!-- Full-bleed card -->
+  <rect x="0.5" y="0.5" width="1279" height="379" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <rect x="1" y="1" width="1278" height="378" rx="12" fill="url(#dots)"/>
+
+  <!-- Left zone: Ember to Steel mark (36x36) + eyebrow -->
+  <g transform="translate(64, 52)">
+    <g transform="scale(0.24)"><rect x="12" y="70.0" width="11" height="20" rx="2" fill="#FF5A14"/><rect x="28" y="58.0" width="11" height="44" rx="2" fill="#FF7417"/><rect x="44" y="44.0" width="11" height="72" rx="2" fill="#FF9A24"/><rect x="60" y="32.0" width="11" height="96" rx="2" fill="#FFB838"/><rect x="76" y="44.0" width="11" height="72" rx="2" fill="#F0A043"/><rect x="92" y="58.0" width="11" height="44" rx="2" fill="#C99350"/><rect x="108" y="60.0" width="11" height="40" rx="2" fill="#3A72B0"/><rect x="124" y="60.0" width="11" height="40" rx="2" fill="#336AA5"/><rect x="140" y="60.0" width="11" height="40" rx="2" fill="#2D6199"/></g>
+    <text x="50" y="23" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#E3B341">SYMPHONY FORGE · SOFTWARE FACTORY</text>
+  </g>
+
+  <!-- Headline -->
+  <text x="64" y="148" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="42" font-weight="700" fill="#E6EDF3">Turn ideas into merged PRs.</text>
+
+  <!-- Subhead -->
+  <text x="64" y="192" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#8B949E">Write the idea. Approve the plan once. Background builders on</text>
+  <text x="64" y="218" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#8B949E">Codex, Claude, or Antigravity write, test, and review the code.</text>
+
+  <!-- Three outlined pills -->
+  <g transform="translate(64, 276)">
+    <rect x="0" y="0" width="164" height="34" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+    <text x="82" y="22" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#E6EDF3">1 Human Approval</text>
+
+    <rect x="178" y="0" width="184" height="34" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+    <text x="270" y="22" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#E6EDF3">Cross-Family Review</text>
+
+    <rect x="376" y="0" width="176" height="34" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+    <text x="464" y="22" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#E6EDF3">Autonomous Runner</text>
+  </g>
+
+  <!-- Right zone: Schematic 5-node conveyor -->
+  <g transform="translate(720, 44)">
+    <rect x="0" y="0" width="504" height="292" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+
+    <!-- Top row: Idea -> Plan -> Approve -->
+    <rect x="24" y="34" width="124" height="62" rx="8" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+    <text x="86" y="62" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#E6EDF3">Idea</text>
+    <text x="86" y="82" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B949E">Owner</text>
+
+    <line x1="148" y1="65" x2="182" y2="65" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <rect x="190" y="34" width="124" height="62" rx="8" fill="#0D1117" stroke="#58A6FF" stroke-width="1.5"/>
+    <text x="252" y="62" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#E6EDF3">Plan</text>
+    <text x="252" y="82" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#58A6FF">Cold read</text>
+
+    <line x1="314" y1="65" x2="348" y2="65" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Approve node (Brass outline + check icon) -->
+    <rect x="356" y="34" width="124" height="62" rx="8" fill="#0D1117" stroke="#E3B341" stroke-width="2"/>
+    <path d="M 372 58 L 376 62 L 384 53" fill="none" stroke="#E3B341" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="424" y="62" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#E3B341">Approve</text>
+    <text x="418" y="82" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B949E">Once</text>
+
+    <!-- Connector down from Approve to Build & Review -->
+    <path d="M 418 96 L 418 124 L 148 124 L 148 148" fill="none" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Bottom row: Build & Review -> Merge -->
+    <rect x="24" y="156" width="248" height="66" rx="8" fill="#0D1117" stroke="#2DD4BF" stroke-width="1.5"/>
+    <text x="148" y="185" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#E6EDF3">Build &amp; Review</text>
+    <text x="148" y="207" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#2DD4BF">Own branch + CI tests</text>
+
+    <!-- Dashed Teal loop arrow under Build & Review -->
+    <path d="M 218 222 C 218 250, 78 250, 78 228" fill="none" stroke="#2DD4BF" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-teal)"/>
+    <text x="148" y="272" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#2DD4BF">Background runner</text>
+
+    <line x1="272" y1="189" x2="348" y2="189" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Merge node (Signal Green) -->
+    <rect x="356" y="156" width="124" height="66" rx="8" fill="#0D1117" stroke="#3FB950" stroke-width="2"/>
+    <text x="418" y="185" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#3FB950">Merge</text>
+    <text x="418" y="207" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B949E">Ready PR</text>
+  </g>
+</svg>

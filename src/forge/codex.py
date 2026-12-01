@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import machine, repo, sync
+from forge import machine, repo, routing, sync
 
 if os.name == "nt":
     import msvcrt
@@ -31,7 +31,7 @@ else:
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
-SDK_PIN = "0.159.2"
+SDK_PIN = "0.171.0"
 # Written last by the install, so a half-finished install never looks ready.
 READY = "forge-sdk-ready"
 # Loads the SDK and makes its client, which starts no server, to see it has the approval handler
@@ -70,14 +70,13 @@ QUIET = {"model_verbosity": "low", "model_reasoning_summary": "none",
 EARLIER_COMMANDS = ("sh -c 'forge hook {hook} || exit 2' || exit 2",  # v1.0.0 to v1.2.1
                     "sh -c '. \"$(git rev-parse --show-toplevel)/.forge/hooks.sh\" && "
                     "forge hook {hook} || exit 2' || exit 2")  # v1.2.2 to v1.2.8
-FORGE_HOOKS = [{"eventName": event[0].lower() + event[1:], "matcher": matcher,
-                "handlerType": "command", "command": command, "async": False,
-                "timeoutSec": 600, "statusMessage": None, "additionalContextLimit": None}
+FORGE_HOOKS = [{"eventName": event[0].lower() + event[1:], "matcher": matcher, "handlerType": "command",
+                "command": command, "async": False, "statusMessage": None, "additionalContextLimit": None,
+                "timeoutSec": sync.CODEX_SESSION_END_TIMEOUT if event == "SessionEnd" else 600}
                for event, (matcher, hook) in sync.HOSTS[".codex/hooks.json"].items()
                for command in (sync.command(hook), *(old.format(hook=hook) for old in EARLIER_COMMANDS))]
 
 REFUSALS = {
-    # Sync turns these three into warnings after it writes its files: see preserve_chats.
     "chat_owner": ("More than one worktree holds docs/specs/{item}.md, so sync can't tell which "
                    "branch owns its earlier reader chat.", ""),
     "chat_origin": ("Codex has no starting commit for the earlier reader chat of "
@@ -264,8 +263,7 @@ def preserve_chats(top: Path) -> None:
              if branch != repo.default_branch(top)}
     refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
     with tempfile.TemporaryDirectory(prefix="forge-chats-") as temporary:
-        def keep(path: Path) -> None:
-            folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
+        def keep(path: Path, folder: str, item: str) -> None:
             if folder not in ("fix", "task", "read"):
                 return
             saved = _json(path)
@@ -330,7 +328,7 @@ def preserve_chats(top: Path) -> None:
                     if branch_notes == landed_notes and (
                             story.show(top, begun, notes) or "") == landed_notes:
                         recovered = binding
-            if owner is None and branch in refs:
+            if owner is None and branch in refs and not (owner := story.missing_worktree(top, branch)):
                 owner = Path(temporary) / "item"
                 repo.git("worktree", "add", "-q", str(owner), branch, cwd=top)
                 added = True
@@ -347,16 +345,18 @@ def preserve_chats(top: Path) -> None:
                 if folder == "read":
                     if not branch and not (owner / "docs/specs" / f"{item}.md").is_file():
                         return  # A renamed or deleted spec no longer owns this reader record.
-                    _, _, notes, _ = story._paths(item, owner)
+                    checkout, _, notes, _ = story._paths(item, owner)
+                    rel = notes.relative_to(checkout).as_posix()
+                else:
+                    rel = repo.state_path(item)
+                if not (owner / rel).resolve().is_relative_to(owner.resolve()):
+                    repo.refuse(sync.REFUSALS["outside"], path=rel)
+                if folder == "read":
                     fields, _ = story._record(sync.read(notes))
                     if not recovered and (fields.get("conversation") or fields.get("session")):
                         return
-                    rel = notes.relative_to(owner).as_posix()
-                else:
-                    state = repo.read_state(item, owner)
-                    if not state or state.get("chat"):
-                        return
-                    rel = repo.state_path(item)
+                elif not (state := repo.read_state(item, owner)) or state.get("chat"):
+                    return
                 running = _json(_item_file(owner, item, ".lock", kind))
                 if running and _alive(running) is not False:
                     command = "read" if kind == "Grill" else "work"
@@ -386,11 +386,11 @@ def preserve_chats(top: Path) -> None:
                     repo.git("worktree", "remove", str(owner), cwd=top)
 
         for path in paths:
+            folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
             try:
-                keep(path)
+                keep(path, folder, item)
             except repo.Refused as refused:
                 # Generated files are already written; the record stays in .git/forge untouched.
-                folder, item = path.relative_to(threads).as_posix().removesuffix(".json").split("/", 1)
                 what, command = ("reader", "read") if folder == "read" else ("worker", "work")
                 print(f"Warning: {refused}\nThe earlier {what} conversation for {item} stays on "
                       f"this machine only; run forge {command} {item} on its own branch before "
@@ -565,7 +565,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         require_trust(checkout)
     root = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
                          cwd=checkout)).resolve().parent
-    config = repo.config(checkout)
+    config = routing.routed(checkout, repo.config(checkout))
     chosen = (repo.design_models(config, "codex") if design else None)
     request = {"cwd": str(checkout), "root": str(root), "name": name, "prompt": prompt, "sandbox": sandbox,
                "config": ({} if archive_thread or attach_request else
@@ -589,7 +589,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
     request["config"].update(QUIET)
     log = repo.work_log(checkout, item)
     record, turns = (_item_file(checkout, item, suffix, kind) for suffix in (".json", ".log"))
-    command = "read" if kind == "Grill" else "work"
+    command = {"Grill": "read", "Ask": "ask"}.get(kind, "work")
     started: dict[str, Any] = {}
     continued: dict[str, Any] = {}
     result: dict[str, Any] = {"conversation": None, "turn": None, "status": None, "text": None,
@@ -825,7 +825,7 @@ def _item_file(checkout: Path, item: str, suffix: str, kind: str) -> Path:
     worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>."""
     # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
     # a fix of one name never share a conversation.
-    folder = ("read" if kind == "Grill" else "task" if "/" in item else "fix")
+    folder = {"Grill": "read", "Ask": "ask"}.get(kind) or ("task" if "/" in item else "fix")
     path = repo.forge_dir(checkout) / "threads" / folder / f"{item}{suffix}"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
@@ -835,7 +835,7 @@ def _json(path: Path) -> dict[str, Any]:
     """A record or lock, or {} when it is missing or unreadable."""
     try:
         data = json.loads(sync.read(path) or "{}")
-    except ValueError:
+    except (FileNotFoundError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 

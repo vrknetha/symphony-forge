@@ -98,11 +98,13 @@ def test_2_new_and_previously_adopted_clients_receive_local_selection_and_relate
         client, initialized = _fresh_client(repo, up.env.gh, tmp_path)
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        for rule in ("pytest", "Vitest", "Jest", "--changed", "--changedSince", "full test command"):
+        skills = client / host / "skills/forge"
+        guide = " ".join((skills / "SKILL.md").read_text("utf-8").split())
+        for rule in ("pytest", "Vitest", "Jest", "--changed", "--changedSince"):
             assert rule in guide, rule
-        assert "Go and other runners run the full test command" in guide
-        assert "optional-package Node command" in guide
+        reference = " ".join((skills / "slow-ci-reference.md").read_text("utf-8").split())
+        assert "Go and other runners run the full test command" in reference
+        assert "optional-package Node command" in reference
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
     full_command = tomllib.loads((client / "forge.toml").read_text("utf-8"))["test"]
     assert full_command == command

@@ -38,17 +38,19 @@ def test_8_the_one_time_amendment_goes(repo, claude_payload, gh, tmp_path):
     recorded = hook(repo, claude_plan(claude_payload, wished))
     assert recorded.returncode == 0, recorded.stderr
 
-    # A new repository's skill, specs README and AGENTS.md never promise one read.
+    # The story runner repeats the read after blocking notes. Specs still use the manual loop.
     client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stderr
     for host in (".claude", ".codex"):
         skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
         assert "--amended" not in skill and "No second cold read" not in skill
-        assert '| "I\'ve amended it" | `forge read <KEY>` again, for the next round |' in skill
+        assert "runner amends the plan, writes a disposition for each blocking note" in skill
+        assert "starts the next cold read" in skill
     specs = (client / "docs/specs/README.md").read_text("utf-8")
     assert "one cold read" not in specs
     assert "answer blocking findings and run it again until no\n   notes block building" in specs
     assert "Advisory notes are recorded and do not need another round." in specs
-    agents = (client / "AGENTS.md").read_text("utf-8")
+    agents = " ".join((client / "AGENTS.md").read_text("utf-8").split())
     assert "one cold read" not in agents and "--amended" not in agents
-    assert "rounds of cold read (`forge read <KEY>`) until no notes block building" in agents
+    assert ("has it read cold and answers blocking notes "
+            "until it is ready or needs the human") in agents

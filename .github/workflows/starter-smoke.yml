@@ -4,13 +4,6 @@ on:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/starter-smoke.yml
-      - src/forge/templates/**
-      - src/forge/feature*.py
-      - tests/test_starter_tree.py
-      - tests/test_libs_layout.py
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -182,6 +175,11 @@ jobs:
         with:
           node-version: '24'
       - uses: astral-sh/setup-uv@v6
+      - name: Preload the Python starter database image from Amazon ECR Public
+        run: |
+          image=$(docker compose -f src/forge/templates/starter-python/compose.test.yml config --format json | jq -er '.services.database.image')
+          docker pull "public.ecr.aws/docker/library/$image"
+          docker tag "public.ecr.aws/docker/library/$image" "$image"
       - name: Run the Python feature permission checks
         env:
           FORGE_STARTER_LIVE: '1'

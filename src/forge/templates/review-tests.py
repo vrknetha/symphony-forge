@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 
 # <docs-only-rule>
 
+PYTEST_PICKER = r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}"
+
 
 def run(*args: str) -> str:
     # Resolve PATH first, including the .cmd shims used on Windows.
@@ -121,9 +123,7 @@ def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
 
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         # Direct fast commands and mixed runners do more work than related() counts.
-        if cfg.get("fast_test") and not re.fullmatch(
-                r"(?:uv run(?: --frozen| --python [\d.]+)* )?forge test --pytest \{base\}",
-                cfg["fast_test"].strip()):
+        if cfg.get("fast_test") and not re.fullmatch(PYTEST_PICKER, cfg["fast_test"].strip()):
             return False
         parts = test_parts(Path.cwd(), cfg["test"])
         if len(parts) != 1 or parts[0][0] != "python" or not repo.pytest_split(Path.cwd(), cfg["test"]):
@@ -164,6 +164,34 @@ def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
         return False
 
 
+def effective_proof(base: str | None, head: str) -> str:
+    """The newest Proof list after base, using close's record-only commit rule."""
+    revision = f"{base}..{head}" if base else head
+    commits = run("git", "rev-list", "--no-merges", revision).splitlines()
+    if not commits:
+        return ""
+    records = subprocess.run(
+        [shutil.which("git") or "git", "log", "--no-walk",
+         "--format=%x00%x00%H%x00m%B", "--name-only", "-z", *commits],
+        check=True, capture_output=True, text=True).stdout
+    history = {}
+    for record in records.split("\0\0"):
+        if not record:
+            continue
+        sha, message, *paths = record.lstrip("\0").split("\0", 2)
+        files = [path for path in (paths[0].removeprefix("\n").split("\0") if paths else [])
+                 if path]
+        history[sha] = (message.removeprefix("m"), files)
+    for commit in commits:
+        message, files = history[commit]
+        if files and all(path.startswith((".factory/", "plans/")) for path in files):
+            continue
+        found = re.search(r"^Proof list\b[^\n]*?:.*", message, re.M | re.S)
+        if found:
+            return found[0].strip()
+    return ""
+
+
 def reuse() -> str:
     if int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")) > 1:
         return ""
@@ -192,6 +220,7 @@ def reuse() -> str:
                      and base and any(pr.get("base", {}).get("sha") == base
                                       and pr.get("head", {}).get("sha") == r.get("head_sha")
                                       for pr in r.get("pull_requests", [])))]
+    current_proof = effective_proof(base, head)
     same_code_heads, inspected = set(), set()
     for result in matching:
         candidate = result.get("head_sha")
@@ -205,7 +234,8 @@ def reuse() -> str:
         except subprocess.CalledProcessError:
             continue
         paths = run("git", "diff", "--name-only", "--no-renames", candidate, head).splitlines()
-        if all(path.startswith((".factory/", "plans/spotted/")) for path in paths):
+        if (all(path.startswith((".factory/", "plans/spotted/")) for path in paths)
+                and effective_proof(base, candidate) == current_proof):
             same_code_heads.add(candidate)
     same_code = [result for result in matching if result.get("head_sha") in same_code_heads]
     # GitHub returns a run ID's latest attempt and conclusion. An active retry means the
@@ -230,6 +260,7 @@ if sys.argv[1:2] == ["status"]:
 
 docs_only = False
 docs_tests = False
+plan_tests = False
 tests_only, platform_files = False, []
 one_group = False
 records_only = "--records-only" in sys.argv[1:]
@@ -246,20 +277,41 @@ try:
                                                 json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
         one_group = small_change(os.environ["BASE_SHA"],
                                  json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), tests_only)
-        docs_only = only_docs(Path.cwd(), os.environ["BASE_SHA"],
-                              json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
-        if docs_only and required_tests(Path.cwd()):
+        documentation = only_docs(Path.cwd(), os.environ["BASE_SHA"],
+                                   json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
+        plan_tests = documentation and names_plan_test(effective_proof(
+            os.environ["BASE_SHA"], os.environ["HEAD_SHA"]))
+        docs_only = documentation and not plan_tests
+        if plan_tests:
+            one_group = True
+        elif docs_only and required_tests(Path.cwd()):
             docs_tests = True
             docs_only, tests_only = False, True
             one_group = True
-        if merged:
-            cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
-            place = cfg.get("test_place", "ci" if any(
-                check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
-            if place == "local":
-                tests_only, platform_files = False, []
-                one_group = False
-    parent_conclusion = "" if docs_only else reuse()
+        cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
+        place = cfg.get("test_place", "ci" if any(
+            check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
+        if merged and place == "local":
+            tests_only, platform_files = False, []
+            one_group = plan_tests
+        if cfg.get("test_select") == "small":
+            fast = cfg.get("fast_test", "").strip()
+            if not fast or re.fullmatch(PYTEST_PICKER, fast):
+                try:
+                    from forge.fasttest import short_pytest_selection
+                    from forge.quicktest import test_parts
+
+                    parts = test_parts(Path.cwd(), cfg["test"])
+                    if any(kind == "python" for kind, _, _ in parts):
+                        one_group = False
+                        if (len(parts) == 1 and not re.search(r"[;|]", cfg["test"])
+                                and not (merged and place == "local")
+                                and not (plan_tests and fast)):
+                            one_group = short_pytest_selection(os.environ["BASE_SHA"], cfg)
+                except (ImportError, subprocess.CalledProcessError, ValueError, OSError):
+                    one_group = False  # Unavailable estimates keep the normal groups.
+    # An earlier docs-only run could have skipped the named test.
+    parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
         allowed_event = os.environ.get("GITHUB_EVENT_NAME") in {"push", "pull_request"}
         passed = allowed_event and parent_conclusion == "success"

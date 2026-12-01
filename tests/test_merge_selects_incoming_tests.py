@@ -63,6 +63,11 @@ def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_pa
                         '                   cwd=checkout, check=True)\n', '')
     _install(env.repo.bin, "gh", stub)
     (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
+    # This fixture allows an older head after the disjoint incoming test run.
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+        {"type": "required_status_checks",
+         "parameters": {"strict_required_status_checks_policy": False}}
+    ]))
 
     merged = env.repo.forge("merge", item)
 

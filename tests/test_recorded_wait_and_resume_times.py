@@ -43,7 +43,7 @@ def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(en
     monkeypatch.setenv("FORGE_NOW", at(0))
     item, where = env.start_fix(steps=[{"step": "start", "at": at(0)}])
     install_claude(env.repo)
-    env.reviews(blocked(finding("P1", "Basket disappears")))
+    env.reviews(blocked(finding("P0", "Basket disappears")))
     # Fixes now stop after two blocked reviews; reach that stop through real closes
     # before testing the dated owner decision and delayed worker resume.
     monkeypatch.setenv("FORGE_NOW", at(15))
@@ -263,7 +263,8 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
                     pytest.fail("A Forge test process did not stop after its release signal")
 
     clock.write_text(at(20), "utf-8")
-    closed = env.close(item)
+    env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
+    closed = env.repo.forge("land", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     published = body(env.gh_calls("pr", "edit")[-1])
     history = published.split("## How it went", 1)[-1]

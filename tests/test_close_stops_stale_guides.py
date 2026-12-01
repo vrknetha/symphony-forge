@@ -29,8 +29,9 @@ def test_1_close_stops_stale_branch_guides(env, history):
     closed = env.close(item)  # The coordinator stays in the main checkout.
 
     assert closed.returncode == 1, closed.stdout + closed.stderr
+    sync_cmd = "uv run --frozen forge sync" if history == "source" else "forge sync"
     assert closed.stderr.endswith(
-        f"Next: in {where.as_posix()}, run forge sync, then commit the generated guides and run close again.\n")
+        f"Next: in {where.as_posix()}, run {sync_cmd}, then commit the generated guides and run close again.\n")
     assert not env.review_calls()
     assert not env.gh_calls("pr", "checks")
     synced = repo.forge("sync", cwd=where)
@@ -75,8 +76,11 @@ def _source(env):
     repo.git("merge", "-q", "--ff-only", "fix/setup-guides")
     repo.git("push", "-q", "origin", "main")
     rel = "src/forge/templates/skill.md"
-    expected = (repo.path / rel).read_text("utf-8") + "\nWorker guide instruction.\n"
+    template = (repo.path / rel).read_text("utf-8")
+    expected = template + "\nWorker guide instruction.\n"
+    # The synced guide is the template plus the release's open known issues.
+    guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
     item, where = env.start_fix({rel: expected})
     (repo.bin / "forge").write_text(
         FORGE_SHIM.format(python=sys.executable, src=str(where / "src")), encoding="utf-8")
-    return item, where, expected
+    return item, where, expected.rstrip("\n") + guide[len(template.rstrip("\n")):]

@@ -6,17 +6,17 @@ import subprocess
 
 # One home for the full arguments used by --all, nightly and manual runs.
 FULL = {
-    "starter_smoke": 'tests/test_starter_tree.py tests/test_libs_layout.py tests/test_one_company.py tests/test_defaults_*.py tests/test_database_*.py tests/test_module_schemas.py tests/test_feature_projects.py tests/test_feature_command.py tests/test_feature_access.py tests/test_mcp.py tests/test_agent_ready.py tests/test_request_log.py tests/test_mcp_resources.py tests/test_proxy_error_pages.py tests/test_noscreens_rules.py tests/test_notifications.py tests/test_assistant_*.py -k "not python and not test_2_admins_invite_by_email_and_members_cannot_change_roles_or_invite" -q -x -n 0 --timeout=1800',
+    "starter_smoke": 'tests/test_starter_tree.py tests/test_libs_layout.py tests/test_starter_lint_settings.py tests/test_one_company.py tests/test_defaults_*.py tests/test_database_*.py tests/test_module_schemas.py tests/test_feature_projects.py tests/test_feature_command.py tests/test_feature_access.py tests/test_mcp.py tests/test_agent_ready.py tests/test_request_log.py tests/test_mcp_resources.py tests/test_proxy_error_pages.py tests/test_noscreens_rules.py tests/test_notifications.py tests/test_assistant_*.py -k "not python and not test_2_admins_invite_by_email_and_members_cannot_change_roles_or_invite" -q -x -n 0 --timeout=1800',
     "organisation_invites_smoke": 'tests/test_defaults_organisations.py::test_2_admins_invite_by_email_and_members_cannot_change_roles_or_invite -q -x -n 0 --timeout=3300',
     "member_removal_smoke": 'tests/test_member_removal.py -q -x -n 0 --timeout=1800',
-    "python_starter_smoke": 'tests/test_python_starter.py tests/test_libs_layout.py tests/test_database_*.py tests/test_feature_projects.py tests/test_mcp.py tests/test_mcp_resources.py tests/test_noscreens_rules.py tests/test_assistant_*.py -k "python and not test_5_feature_columns_come_from_the_kind_table" -q -n 0 --timeout=1800',
+    "python_starter_smoke": 'tests/test_python_starter.py tests/test_libs_layout.py tests/test_starter_lint_settings.py tests/test_database_*.py tests/test_feature_projects.py tests/test_mcp.py tests/test_mcp_resources.py tests/test_noscreens_rules.py tests/test_assistant_*.py -k "python and not test_5_feature_columns_come_from_the_kind_table" -q -n 0 --timeout=1800',
     "python_database_kinds_smoke": "'tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[python]' -q -n 0 --timeout=1800",
     "python_feature_api_smoke": 'tests/test_feature_command.py -k "python and test_2_the_new_feature_works_like_projects" -q -n 0 --timeout=1800',
     "python_feature_history_smoke": 'tests/test_feature_command.py -k "python and test_4_the_feature_keeps_history_and_its_tests_pass_at_once" -q -n 0 --timeout=1800',
     "python_feature_permissions_smoke": 'tests/test_feature_access.py -k "feature-python and test_3_each_feature_checks_its_permissions" -q -n 0 --timeout=1800',
 }
 STARTERS = {"starter_smoke", "python_starter_smoke"}
-FIXTURES = {"tests/test_starter_tree.py", "tests/test_libs_layout.py"}
+FIXTURES = {"tests/test_starter_tree.py", "tests/test_libs_layout.py", "tests/test_starter_lint_settings.py"}
 FEATURES = STARTERS | {
     "python_database_kinds_smoke",
     "python_feature_api_smoke", "python_feature_history_smoke",

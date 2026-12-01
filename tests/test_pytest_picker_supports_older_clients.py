@@ -8,6 +8,7 @@ from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from guide_text import guide_with_references
 
 STORY = "FIX-THE-QUICK-TEST-PICKER-BREAKS-ON-CLIENT-R"
 
@@ -43,7 +44,7 @@ def test_1_picker_narrows_old_and_new_pytest_without_installing_forge(repo, vers
 
 def _assert_external_setup(client):
     for host in (".codex", ".claude"):
-        skill = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        skill = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         setup = skill.split("9. Propose a `fast_test`", 1)[1].split("On a live app", 1)[0]
         assert "forge test --pytest {base}" in setup
         assert "Forge installed" not in setup

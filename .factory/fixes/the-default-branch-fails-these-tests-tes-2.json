@@ -1,0 +1,74 @@
+{
+  "base": "d618ea2f1171dea69cf06e1cbf568fc1fff5d77b",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22dcf-95dc-7312-bcdd-cece1dc455c4",
+    "head": null,
+    "start": "174f61ce1ccf8a6590595568ccdecc0197d58e48"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_rules.py::test_31_speed",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 4,
+      "harm": 1,
+      "line": 68,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6f90b1a4d6f63227f5ef4540f10209e748d29bbebaf70117dd6ccb762cf19420",
+    "changed": "e1dede1b20effb4edc503c4b425bfad423ad127b3bdb6032022bf4188942474d",
+    "commit": "10a6619f418023a1c2879b351ef0f4f7e09313cf",
+    "dismissals": [],
+    "findings": [],
+    "id": "270150f0-ef9a-490f-bc84-2b14b1b5a3e9",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T18:54:40.212726+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T18:55:06.318825+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:00:21.794330+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T19:22:57.257928+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:26:28.788452+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f5cafd7b-3923-4243-907c-e03ec146e761",
+    "head": "82957c6912f6988dc7f85207ead13e107fdfed4e",
+    "keys": {},
+    "round": 1
+  },
+  "why": "The default branch fails these tests: tests/test_rules.py::test_31_speed",
+  "worker": "codex"
+}

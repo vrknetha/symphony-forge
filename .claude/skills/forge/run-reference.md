@@ -301,8 +301,9 @@ says that nothing is running before Forge has answered once.
 
 `forge sync` installs or updates the mod from Forge's latest release at user scope,
 one per machine, independently of each repo's pinned Forge version. It needs
-Claude Code v2.1.287 or newer on PATH. When the marketplace is missing, sync runs
-`claude plugin marketplace add knacklabs/symphony-forge`, then always runs
+Claude Code v2.1.287 or newer on PATH. Sync replaces the disabled user marketplace
+and reinstalls the mod. When the marketplace is missing, sync runs
+`claude plugin marketplace add vrknetha/symphony-forge`, then always runs
 `claude plugin marketplace update forge`. It runs
 `claude plugin install forge@forge --scope user` for a new user install, or
 `claude plugin update forge@forge --scope user` for an existing one.
@@ -315,8 +316,10 @@ older than v2.1.287 and keeps exit status 0. In a running session, use
 `/reload-plugins` or restart to load the updated mod. Desktop's WSL sessions load
 no plugins; use the `forge` command there.
 
-The mod runs `forge` from PATH with argv and no shell, in the session's repo root.
-It does not change the repo's pin. If the pane says that Forge did not answer, check that repo's Forge and upgrade it there. Sessions without the mod keep using the commands as today.
+The pane and its Stop action look for Forge on PATH, then in the user tool folder.
+They run it in the session's repo root without a shell. The pane shows separate
+messages when it cannot find Forge, when Forge takes too long, and when the
+command fails.
 
 ## Approving with the pane
 

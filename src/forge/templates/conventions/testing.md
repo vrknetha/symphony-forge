@@ -18,15 +18,15 @@ Nx builds and type-checks `apps/web` and `apps/api`. The API tests use a real Po
 The browser tests use Playwright against the running web app.
 
 Run `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm test` for lint, type checks and the API, hook
-and browser tests. Set forge.toml's `test` to `node scripts/test.mjs`. This script installs
+and browser tests. Set forge.toml's `test` to `node scripts/test.mjs --group {group}/{groups}`. This script installs
 dependencies and builds the apps. It runs
 `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec playwright install --with-deps chromium`.
 It starts a fresh test database and app, then runs the root test script. Run `forge sync` to write
 this into the one `tests` check. Set a separate change command that excludes browser steps:
 
 ```toml
-test = "node scripts/test.mjs"
-fast_test = "node scripts/test.mjs {base}"
+test = "node scripts/test.mjs --group {group}/{groups}"
+fast_test = "node scripts/test.mjs {base} --group {group}/{groups}"
 ```
 
 The script's base-argument mode must omit browser tests and their installation, even when shared
@@ -63,7 +63,10 @@ existence doesn't leak (see security.md), and bad input gets 400.
 ## Browser tests
 
 Every user-facing Done-when item gets one Playwright test when it changes runtime behaviour, walking
-the flow in a browser against the running app and API. Find elements by role and label:
+the flow in a browser against the running app and API. Add or update the test when changing a flow,
+including an old flow the story touches for the first time. Follow the
+playwright-tests skill (`.codex/skills/playwright-tests/SKILL.md`) when changing the tests or their CI.
+Find elements by role and label:
 
 ```tsx
 await page.getByRole('button', { name: 'Cancel order' }).click();
@@ -79,15 +82,24 @@ import { checkScreen } from '../../../.forge/design/render-check.mjs';
 test('renders orders', async ({ page }) => { await checkScreen(page, { name: 'orders', path: '/orders' }); });
 ```
 
-It opens the screen in its loaded state, in light and dark, at 1440 pixels. Add `phone: true` only for an
-app that needs a phone view; it then also checks at 375 pixels. `path` is the address the screen ends on.
-A hash counts as part of it only when `path` has one. Overflow, cut text and low contrast fail the test.
+It opens the screen in its loaded state, in light and dark, at 1440 pixels. Add `phone: true` when the
+brief's `## Answers` gives `Phone view: desktop and phone` or `yes`. It then also checks at 375 pixels.
+Leave it out for any other answer or no answer. A new app asks about phone view before the build.
+An existing app asks at the next screen change. List every screen when adding the first tests to
+a sample-data prototype.
+`path` is the address the screen ends on. A hash counts as part of it only when `path` has one.
+Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
 Close runs this check only when its test command runs the browser tests.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
-run, not in `fast_test` or pull request CI, even when shared settings select all other tests.
-A broken screen can merge; the nightly run finds it the next morning. Playwright runs in
+run, outside `fast_test`, even when shared settings select all other tests. This is the default
+for Forge's separate browser job. When splitting an adopted app's combined test script, keep its
+existing browser steps in the quick command for the pull request check.
+On Windows, a builder's bare `forge test` skips separate Playwright or Cypress steps, including
+steps reached through one package script. A step that reaches the runner through another file
+still runs. Pull request checks, close and full runs keep their configured browser steps.
+Pull request CI runs the desktop Playwright project. Nightly runs all projects. Playwright runs in
 parallel workers with zero retries: an intermittent failure fails the check. Fix its cause by
 waiting for real app state, never by adding a fixed sleep. A minimal config is:
 
@@ -119,10 +131,11 @@ running after a timeout. Reset only that file's data. If a global reset forces s
 repair it first and measure again. Never hide leftover work with `INSERT OR IGNORE`, upserts,
 random keys, blind retries or a serial suite.
 
-- Each test creates what it needs through the running app's API on a fresh database per run.
-  Do not use a shared seed or insert rows directly into the database.
-- Shared seed data stays out of tests, the demo loader's too: demo data is allowed on the demo
-  host only (see demo-data.md).
+- Each test run uses a fresh database. Seed the database directly only for the initial fresh
+  data, one base seed per worker. All other test setup goes through the app's real APIs,
+  including admin APIs, user APIs and webhooks. Use a test-only route only for what no real API
+  can do, such as moving the clock, and say why in the helper.
+- Demo data stays out of tests. Run the demo loader on the demo host only (see demo-data.md).
 - Unit tests for pure logic with many cases (a price rule, a date calculation) need no database.
 - No sleeps: wait for the thing itself (`findBy...`, an awaited promise).
 

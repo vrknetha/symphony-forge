@@ -14,6 +14,9 @@ from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_live_adopt import _live_app
 from test_quick_test_suggestions import _inputs
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from pathlib import Path
+
+from guide_text import guide_with_references
 
 STORY = "FIX-TODAY-WHEN-A-REPO-S-TEST-SETTING-RUNS-ON"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
@@ -27,6 +30,8 @@ DOCTOR = {
     "doctor-default-setting": (None, {"scripts": {"test": DIRECT["scripts"]["ci"]}}, "test"),
     "doctor-script-steps": (TEST, COMBINED, "ci"),
     "doctor-direct-vitest": (TEST, DIRECT, "ci"),
+    "doctor-quoted-script-name": ('npm run "ci"', COMBINED, "ci"),
+    "doctor-or-fallback": ("npm run ci || npm run fallback", COMBINED, "ci"),
     "doctor-corepack": ("corepack pnpm install --frozen-lockfile && corepack pnpm run ci", COMBINED, "ci"),
 }
 GUIDE = (
@@ -34,10 +39,14 @@ GUIDE = (
     "that names the script and suggest no command; you write the command.",
     "Keep every step the tests need, in the order the script runs them, including any step that "
     "runs after the tests.",
-    # Browser tests now belong to the nightly full command, outside pull request CI.
-    "Keep browser-test steps in the nightly full command, outside `fast_test`.",
+    "Limit only the unit-test steps to the changed code with the runner's own option and `{base}`",
+    "passes `--` options only to the last command of a script.",
+    "Keep the browser-test steps because the pull request check also runs `fast_test`.",
     "Keep the setup a script runs before or after itself (`pre` and `post` scripts).",
-    "Then ask the owner, and set it in `forge.toml` through a fix.",
+    "Run the command once with `{base}` set to the default branch.",
+    "Tell the owner that changed-only selection follows imports, so API tests that reach the code "
+    "only through a URL run only in the full test run.",
+    "Then ask the owner, and set it in `forge.toml` through a settings fix whose `--done` names `forge.toml`.",
 )
 
 
@@ -110,16 +119,25 @@ def test_1_the_combined_script_is_named_and_no_command_is_suggested(case, reques
     assert "fast_test =" not in done.stdout and "Suggested quick tests" not in done.stdout
 
 
-@pytest.mark.parametrize("repo_kind", ["new repo"])
+@pytest.mark.parametrize("repo_kind", ["new repo", "earlier-adopted repo"])
 def test_2_the_synced_guide_tells_the_agent_how_to_write_the_quicker_command(repo_kind, request):
-    repo, gh = request.getfixturevalue("repo"), request.getfixturevalue("gh")
-    client = _new_repo(repo, gh, request.getfixturevalue("tmp_path"))
-    assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
-    skills = [(client / host / "skills/forge/SKILL.md").read_text("utf-8") for host in (".claude", ".codex")]
+    hosts = (".claude", ".codex")
+    if repo_kind == "earlier-adopted repo":
+        up = request.getfixturevalue("unsynced_up")
+        _adopted_upgrade(up, COMBINED)
+        skills = [guide_with_references(Path(f"{host}/skills/forge/SKILL.md"), lambda path: up.show(path.as_posix())) for host in hosts]
+    else:
+        repo, gh = request.getfixturevalue("repo"), request.getfixturevalue("gh")
+        client = _new_repo(repo, gh, request.getfixturevalue("tmp_path"))
+        assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
+        skills = [guide_with_references(client / host / "skills/forge/SKILL.md") for host in hosts]
     for skill in skills:
         text = " ".join(skill.split())
-        for sentence in GUIDE:
-            assert sentence in text, sentence
+        end = 0
+        for instruction in GUIDE:
+            start = text.find(instruction, end)
+            assert start >= 0, instruction
+            end = start + len(instruction)
 
 
 def test_3_adoption_suggests_no_pytest_command_for_another_runner(repo, gh):
@@ -130,10 +148,11 @@ def test_3_adoption_suggests_no_pytest_command_for_another_runner(repo, gh):
 
 
 @pytest.mark.platform  # shell quoting: Windows must read the script's quotes the same way
-def test_4_a_quoted_pipe_in_one_runner_argument_is_not_a_combined_script(repo, gh, tmp_path):
+@pytest.mark.parametrize("pattern", ["a|b", "|"])
+def test_4_a_quoted_pipe_in_one_runner_argument_is_not_a_combined_script(repo, gh, tmp_path, pattern):
     client = _new_repo(repo, gh, tmp_path)
     assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
-    _inputs(client, "single", "npm ci && npm run unit", {"scripts": {"unit": 'vitest run -t "a|b"'}})
+    _inputs(client, "single", "npm ci && npm run unit", {"scripts": {"unit": f'vitest run -t "{pattern}"'}})
     done = repo.forge("doctor", cwd=client)
     assert "combined script" not in done.stdout, done.stdout
     assert 'fast_test = "npm ci && npm run unit -- --changed {base} --passWithNoTests"' in done.stdout

@@ -1,0 +1,51 @@
+{
+  "base": "b5fa083ed694278a8108bfe89187ff9eec2fd5a2",
+  "branch": "fix/tests-that-expect-forge-to-select-relate",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22b80-04de-7c92-bb1e-2e5fa9e3d90f",
+    "head": null,
+    "start": "41a4691e5c4f4c7f2d038175e46385db3566d159"
+  },
+  "done_when": "All six failures from run 46375192468 pass with related test selection set explicitly in their fixtures while the repository keeps small test selection and Forge source stays unchanged.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a705107198e10c51ee0503ec314ae169668bde8fa51b8a1874b02e9499b4dd3e",
+    "changed": "4b08b92b506828553cd2e32b5d584bc557d49837c688314bd95128ebea1de5a7",
+    "commit": "337439dcc0b008b2083a3eda3f78eba67aa85499",
+    "dismissals": [],
+    "findings": [],
+    "id": "a8fe47e2-8440-4d45-a5b3-34723b2dae0a",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T08:07:46.753541+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T08:08:57.205617+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T08:14:29.071449+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5ef513716b77d7bc9342d754354e7ef3daf0487c",
+    "keys": {},
+    "round": null
+  },
+  "why": "Tests that expect Forge to select related tests fail when their temporary repositories inherit the small test setting.",
+  "worker": "codex"
+}

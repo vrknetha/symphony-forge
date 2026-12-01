@@ -14,7 +14,6 @@ from test_mcp import FEATURE_LINE, _adopted_files_after_sync
 from test_setup import _fresh_client
 from test_starter_tree import (
     LIVE,
-    _junit_cases,
     _require_cases,
     live_python_run,
     live_run,
@@ -91,13 +90,13 @@ def test_2_history_keeps_the_agent_that_acts_for_a_person(repo, gh, tmp_path, st
                 "test_an_invite_and_a_role_change_write_change_history",
             ))
     else:
-        assert (client / "libs/history/server/src/history.service.test.ts").is_file()
-    if LIVE and starter == "typescript":
-        live = live_run(request.getfixturevalue("tmp_path_factory"))
-        _require_cases(_junit_cases(live["folder"] / "test-results/formats.xml"), (
-            "history records the agent that acts for a person",
-        ))
-        _require_cases(live["api"], ("an invite and a role change write change history",))
+        assert (client / "apps/api/test/history.e2e-spec.ts").is_file()
+        if LIVE:
+            live = live_run(request.getfixturevalue("tmp_path_factory"))
+            _require_cases(live["api"], (
+                "the history list carries viaAgent",
+                "an invite and a role change write change history",
+            ))
 
 
 @pytest.mark.platform

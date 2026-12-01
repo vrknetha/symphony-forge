@@ -21,8 +21,8 @@ def saved(where, item):
 
 def rounds(env, item, where, paths, title=""):
     # Keep the same unresolved finding while repairs change these files.
-    defect = {**finding("P1", title or "Round 1 defect", paths[0]),
-              "body": "Gain 4, Work 1, Harm 2\nEvidence for the open defect."}
+    defect = {**finding("P0", title or "Round 1 defect", paths[0]),
+              "body": "Gain 5, Work 1, Harm 5\nEvidence for the open defect."}
     for number, path in enumerate(paths, 1):
         env.reviews(blocked(defect))
         env.commit(where, "app.py", f"print({number})\n")
@@ -41,7 +41,7 @@ def _other_blocked_reviews_keep_the_existing_refusal(env, paths, on_default):
     item, where = env.start_task()
     if not on_default:
         env.commit(where, paths[0], "pass\n")
-    # A repeated P1 now stops after two rounds on both existing and branch-only paths.
+    # An open P0 stops after two rounds on both existing and branch-only paths.
     result = rounds(env, item, where, paths, "Same defect" if len(set(paths)) == 1 else "")
     assert "One more round, split or accept?" in result.stderr
     assert saved(where, item)["status"] == "hotspot"
