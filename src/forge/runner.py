@@ -146,7 +146,7 @@ def wake(cwd: Path) -> None:
 
 def _start_runner(top: Path) -> None:
     kwargs: dict[str, Any] = (
-        {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+        {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
         if os.name == "nt" else {"start_new_session": True})
     try:
         with install_lock().open("ab") as gate:
