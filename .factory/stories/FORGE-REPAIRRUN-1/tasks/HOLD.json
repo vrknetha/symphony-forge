@@ -167,7 +167,7 @@
   "reviewer": "codex",
   "round": 2,
   "stacked_on": "FORGE-REPAIRRUN-1/RUN",
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T13:43:03.540703+00:00",
@@ -195,12 +195,23 @@
       "at": "2026-12-01T14:54:45.578730+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:13:37.835948+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T14:54:45.578730+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/merge.py",
-    "wait_id": "8356a34f-4725-41db-91ba-27f395962840"
+    "reason": "Owner chose one more round (1 Dec 2026): forge merge also wakes the runner; the runner skips parts a running merge train owns",
+    "wait_id": "8356a34f-4725-41db-91ba-27f395962840",
+    "worker_round": 2
   },
   "stuck": {
     "close": "d6484464-7842-483e-8d99-5b03e5faca20",
