@@ -454,7 +454,7 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Security  
     Case: normal use - An engineer receives the planned scoped AWS setup permissions but has no access to another team’s secrets. [The plan](/plans/FORGE-PROVIDER-1.md:63) scopes setup operations to Forge names and tags, but does not require a boundary on permissions placed on those roles. An operator able to update a Forge role’s policy and upload its function code can grant that function access to unrelated secrets and invoke it. Restricting the role’s name does not restrict what its policy grants. [AWS permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)  
     Gain 5, Work 3, Harm 5
-   Disposition: keep - must prove FOUNDATION: For the builders gives every Forge role one permissions boundary and lets the setup permission set make or change roles only with it; the setup test proves a role without it is refused.
+   Disposition: keep - must prove FOUNDATION-FOLLOWUP: For the builders gives every Forge role one permissions boundary and lets the setup permission set make or change roles only with it; the setup test proves a role without it is refused.
 
 69. **Blocking: Security: changing the sponsor can leave the original stack active.**  
     Raise: Security  
