@@ -1,0 +1,16 @@
+{
+  "base": "b65c55a863fc12e2a5564819b4e7a3bf8f094472",
+  "branch": "fix/the-v1-2-55-release-check-fails-because",
+  "done_when": "Update only src/forge/release-notes/v1.2.55.md with one line directing agents to the Slow CI reference and the documented way to answer worker questions, and verify that `python3 .github/release-notes-check.py v1.2.55 HEAD` passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T02:23:21.432407+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 release check fails because the 18-test repair shipped an updated Forge guide after the notes were written."
+}
