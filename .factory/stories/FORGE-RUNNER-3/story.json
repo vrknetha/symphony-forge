@@ -1,10 +1,14 @@
 {
   "doc": "plans/FORGE-RUNNER-3.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-01T00:40:16.660774+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T00:58:44.557402+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep approved work moving to merge with every chat closed",
