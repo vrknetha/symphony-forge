@@ -203,6 +203,8 @@ def context_hook(args: Any, payload: dict[str, Any]) -> int:
     if native.coordinator_hook(payload):
         return 0
     top = repo.root()
+    if line := stops.hook_line(top, payload.get("session_id"), at_start=True):
+        print(line)
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
     print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
                      + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
