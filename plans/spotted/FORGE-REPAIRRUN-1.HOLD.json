@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/cli.py\tNot done: Plan check 1: preserve the repair advice for every held merge-train part\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/cli.py",
+      "line": 189,
+      "text": "Not done: Plan check 1: preserve the repair advice for every held merge-train part",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/merge.py\tNot done: A passing run releases held work automatically, and a failing run keeps the hold in place.\tFORGE-REPAIRRUN-1/HOLD",
       "kind": "bug",
       "path": "src/forge/merge.py",
@@ -51,6 +62,17 @@
       "line": 234,
       "text": "Gate: the human-merge recovery test races the expected handoff notice",
       "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tKeep an active full-run wait when the story ages out of discovery",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 793,
+      "text": "Keep an active full-run wait when the story ages out of discovery",
+      "from": "review",
       "item": "FORGE-REPAIRRUN-1/HOLD",
       "status": "open",
       "closed_by": null
