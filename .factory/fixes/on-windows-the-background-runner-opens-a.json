@@ -1,0 +1,16 @@
+{
+  "base": "7471efdcf4942575b7c04ef4d3b85923ed1ae4af",
+  "branch": "fix/on-windows-the-background-runner-opens-a",
+  "done_when": "On Windows, _start_runner starts the runner with subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP instead of DETACHED_PROCESS, so the runner owns a hidden console its children inherit; a command test that fakes os.name == 'nt' (or runs on the Windows nightly) proves the runner is started with CREATE_NO_WINDOW and without DETACHED_PROCESS; macOS and Linux keep start_new_session",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T16:08:59.440779+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "On Windows the background runner opens a visible console window for every child process (GitHub issue 173): src/forge/runner.py _start_runner starts the runner with DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, so the runner has no console and Windows gives each console child (land, planrun, stops, reviews, codex) its own visible window; closing one kills that child"
+}
