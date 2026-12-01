@@ -1,6 +1,13 @@
 {
   "base": "2688d7ffed9ebe15810326d5908e44c5e94b15ff",
   "branch": "fix/the-scheduled-starter-smoke-starter-smok",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230eb-1d83-7533-9d23-0667223ab9a8",
+    "head": null,
+    "start": "6d0455f987e5f10bb690430ca84eb874b8a916ce"
+  },
   "done_when": "python-feature-permissions-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
