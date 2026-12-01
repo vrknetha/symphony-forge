@@ -546,7 +546,7 @@ DELETES = {
 
 # What `forge upgrade` and `forge sync` may change in the adopted app: Forge's own folders and files,
 # the upgrade fix's record and the pin in forge.toml. No app file and nothing under docs/.
-SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.factory/fixes/{re.escape(UPGRADE)}\.json"
+SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.agents/(hooks|skills)\.json|\.factory/fixes/{re.escape(UPGRADE)}\.json"
                     r"|\.gitattributes|\.github/workflows/forge\.yml|AGENTS\.md|forge\.toml")
 
 

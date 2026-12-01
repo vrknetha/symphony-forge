@@ -15,6 +15,14 @@ def here() -> str | None:
     return None
 
 
+def coordinator_app() -> str | None:
+    if os.environ.get("FORGE_RUNNER") == "1":
+        return os.environ.get("FORGE_RUNNER_AS")
+    apps = [app for variable, app in (("CLAUDECODE", "claude"), ("CODEX_THREAD_ID", "codex"))
+            if os.environ.get(variable)]
+    return apps[0] if len(apps) == 1 else None if apps else here()
+
+
 def context(hook):
     @wraps(hook)
     def run(args):
