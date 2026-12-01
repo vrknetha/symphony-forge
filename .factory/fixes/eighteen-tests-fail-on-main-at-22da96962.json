@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T01:03:51.221825+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T01:04:11.459630+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Eighteen tests fail on main at 22da96962 and block the v1.2.55 release, including merge tests that still expect a fresh CI run after changes that touch different files."
+  "stuck": {
+    "close": null,
+    "head": "819ffd0a123a4cdae0fbb9d8d96d41a135663f45",
+    "keys": {},
+    "round": null
+  },
+  "why": "Eighteen tests fail on main at 22da96962 and block the v1.2.55 release, including merge tests that still expect a fresh CI run after changes that touch different files.",
+  "worker": "codex"
 }
