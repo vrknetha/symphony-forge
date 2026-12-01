@@ -799,6 +799,7 @@ def sync(args: argparse.Namespace) -> None:
                   'run them in CI, write test_place = "ci".')
     release_notes.upgrade_notice(top, cfg)
     quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
+    quicktest.faster_checks(top)
     codex.preserve_chats(top)  # after every file is written, so a chat problem only warns
 
 

@@ -4,7 +4,7 @@
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
-      "options": { "command": "eslint libs/notifications/contracts" }
+      "options": { "command": "oxlint libs/notifications/contracts" }
     }
   },
   "sourceRoot": "libs/notifications/contracts/src",
