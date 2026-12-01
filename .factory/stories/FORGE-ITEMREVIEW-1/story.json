@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-ITEMREVIEW-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-01T02:48:22.183122+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Choose a reviewer for each item",
+  "touches": 0
+}
