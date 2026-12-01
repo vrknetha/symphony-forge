@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from test_close import blocked, body, env  # noqa: F401
+from test_close import STORY_DOC, blocked, body, env  # noqa: F401
 from test_score_notes import _client_repo, _scored
 
 
@@ -33,7 +33,8 @@ def _prepare_client(env, tmp_path, case: str) -> None:
 def test_1_added_work_below_the_minimum_gain_is_a_follow_up(env, tmp_path, case):
     _prepare_client(env, tmp_path, case)
     _set_main_setting(env, "added_work_min_gain", "5", "Set the added-work minimum")
-    item, _ = env.start_fix()
+    # The first review of a part still applies the bar before the round limit.
+    item, _ = env.start_approved_task(STORY_DOC)
     retry = _scored("P1", "Retry the upload",
                     "Gain 4, Work 2, Harm 1\nAdds work: retry after a temporary upload failure")
     unnamed = _scored("P1", "Upload drops the file name", "Gain 4, Work 2, Harm 1")
@@ -106,7 +107,7 @@ def test_4_no_setting_keeps_todays_bar(env, tmp_path, case):
     assert "added_work_min_gain" in closing and "always_block" in closing
     assert "Only the owner can accept" in closing
 
-    item, _ = env.start_fix()
+    item, _ = env.start_approved_task(STORY_DOC)
     added = _scored("P1", "Retry the save",
                     "Gain 3, Work 2, Harm 3\nAdds work: retry after a temporary save failure")
     legal = _scored("P1", "Must: legal: the cookie notice is missing", "Gain 1, Work 1, Harm 1")

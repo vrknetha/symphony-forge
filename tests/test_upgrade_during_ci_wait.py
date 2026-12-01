@@ -59,17 +59,14 @@ def test_1_upgrade_allows_ci_wait_and_keeps_review_protected(up, tmp_path, monke
     try:
         _until(lambda: closing.poll() is not None or (up.repo.bin / "started-review").exists(), "the review")
         assert closing.poll() is None, output.read_text("utf-8")
-        refused = up.run(RELEASE)
-        assert refused.returncode == 1, refused.stdout + refused.stderr
-        assert "Forge runs are still in progress" in refused.stderr
-        assert "(review)" in refused.stderr
+        upgrading, upgrade_output = start(up.repo.path, tmp_path / "upgrade", up.repo, "upgrade", RELEASE)
+        processes.append(upgrading)
+        _until(lambda: upgrading.poll() is not None or "(review)" in upgrade_output.read_text("utf-8"),
+               "the upgrade to wait for review")
+        assert upgrading.poll() is None, upgrade_output.read_text("utf-8")
         assert up.uv() == []
 
         (up.repo.bin / "go-all").touch()
-        _until(lambda: closing.poll() is not None or "Waiting:" in output.read_text("utf-8"), "the close check wait")
-        assert closing.poll() is None, output.read_text("utf-8")
-        upgrading, upgrade_output = start(up.repo.path, tmp_path / "upgrade", up.repo, "upgrade", RELEASE)
-        processes.append(upgrading)
         installed = f"Installed Forge {RELEASE}."
         _until(lambda: upgrading.poll() is not None or installed in upgrade_output.read_text("utf-8"),
                "completed installation while CI stays pending")

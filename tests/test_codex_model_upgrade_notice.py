@@ -30,6 +30,9 @@ def test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings(up, t
     version = original.split('version = "', 1)[1].split('"', 1)[0]
     original = original.replace(version, "v1.2.45")
     up.on_main("forge.toml", original)
+    # Match the old pin so the first upgrade commit can use the installed Forge.
+    hooks = ".forge/hooks.sh"
+    up.on_main(hooks, (up.repo.path / hooks).read_text("utf-8").replace(version[1:], "1.2.45"))
     earlier = tmp_path / "earlier" / "src"
     patient(lambda: shutil.copytree(ROOT / "src/forge", earlier / "forge",
                                     ignore=shutil.ignore_patterns("__pycache__")))

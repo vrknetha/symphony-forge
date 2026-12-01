@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -116,7 +117,7 @@ if args[:2] == ["pr", "list"] and "--head" in args:
     log_path = pathlib.Path({runner_log!r})
     item = branch.removeprefix("fix/").removeprefix("task/")
     if (clock_path.exists() and log_path.exists()
-            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8")):
+            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
         with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
             log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
 
@@ -174,7 +175,7 @@ if args[:2] == ["pr", "merge"]:
 '''
 
 
-def _install_multi_gh(env, tmp_path: Path) -> None:
+def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> None:
     # Ensure every runner test keeps machine-wide config inside tmp_path.
     assert Path(os.environ.get("APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME", "")).resolve() == (
         tmp_path / "config").resolve()
@@ -183,35 +184,36 @@ def _install_multi_gh(env, tmp_path: Path) -> None:
         clock_file=(tmp_path / "clock" / "elapsed").as_posix(),
         runner_log=(env.repo.path / ".git" / "forge" / "runner.log").as_posix())
         + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
-    _install_process_tracker(env, tmp_path)
+    _install_process_tracker(env, tmp_path, source)
 
 
-def _mark_installed_before(tmp_path: Path, stamp: str = "2020-01-01T00:00:00+00:00") -> None:
-    path = tmp_path / "config" / "forge" / "runner-installed-at"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(stamp + "\n", encoding="utf-8")
-
-
-def _install_process_tracker(env, tmp_path: Path) -> None:
+def _install_process_tracker(env, tmp_path: Path, source: Path = ROOT / "src") -> None:
     """Record every detached runner and runner child in *.owned-process.json for crash cleanup,
     log every Popen call launching forge.runner so CI-skip tests are deterministic, and keep
     direct `python -c` runner/land children from stalling on host load or memory in CI."""
-    src_posix = (ROOT / "src").as_posix()
+    src_posix = source.as_posix()
     snippet = (
         "\nimport json as _j, os as _o, pathlib as _p, subprocess as _sp, sys as _s, time as _t\n"
         f"_runner_tmp = _p.Path({tmp_path.as_posix()!r})\n"
         "if hasattr(_o, 'getloadavg'):\n"
         "    _o.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
         f"_forge_src = {src_posix!r}\n"
-        "if any('forge.runner' in _a or 'forge.cli' in _a for _a in getattr(_s, 'orig_argv', ())):\n"
+        "if any(_module in _a for _a in getattr(_s, 'orig_argv', ())\n"
+        "       for _module in ('forge.runner', 'forge.cli', 'forge.planrun')):\n"
         "    if _forge_src not in _s.path:\n"
         "        _s.path.insert(0, _forge_src)\n"
         "    from forge import machine as _m\n"
         "    _m.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)\n"
         "    _m.busy_runners = lambda: 0\n"
+        # The parent and child can both record a PID. Publish separate complete records so
+        # teardown can still read the parent's record if it kills the child during its write.
+        "def _record_owned_process(pid):\n"
+        "    marker = _runner_tmp / f'runner-{pid}-{_o.getpid()}.owned-process.json'\n"
+        "    temp = marker.with_suffix('.tmp')\n"
+        "    temp.write_text(_j.dumps({'pid': pid, 'at_ns': _t.time_ns()}), encoding='utf-8')\n"
+        "    temp.replace(marker)\n"
         "if _s.argv[:1] == ['-c'] or _o.environ.get('FORGE_RUNNER') == '1':\n"
-        "    _runner_tmp.joinpath(f'runner-{_o.getpid()}.owned-process.json').write_text(\n"
-        "        _j.dumps({'pid': _o.getpid(), 'at_ns': _t.time_ns()}), encoding='utf-8')\n"
+        "    _record_owned_process(_o.getpid())\n"
         "_orig_popen = _sp.Popen\n"
         "class _TrackedPopen(_orig_popen):\n"
         "    def __init__(self, args, *a, **kw):\n"
@@ -219,8 +221,7 @@ def _install_process_tracker(env, tmp_path: Path) -> None:
         "        text = ' '.join(map(str, args)) if isinstance(args, (list, tuple)) else str(args)\n"
         "        env_map = kw.get('env') or {}\n"
         "        if 'forge.runner' in text or env_map.get('FORGE_RUNNER') == '1':\n"
-        "            _runner_tmp.joinpath(f'runner-{self.pid}.owned-process.json').write_text(\n"
-        "                _j.dumps({'pid': self.pid, 'at_ns': _t.time_ns()}), encoding='utf-8')\n"
+        "            _record_owned_process(self.pid)\n"
         "        if 'forge.runner' in text:\n"
         "            with _runner_tmp.joinpath('runner-spawns.jsonl').open('a', encoding='utf-8') as _f:\n"
         "                _f.write(_j.dumps({'pid': self.pid}) + '\\n')\n"
@@ -408,7 +409,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
     if case == "never_acts_outside_temp_folder":
         # A runner started under pytest must refuse to act on any repo outside FORGE_TEST_ROOT.
         _agent(land)
-        _mark_installed_before(tmp_path)
         assert land.repo.forge("fix", "start", "Outside fix", "--done", "Never touched", "--slug", "outside-fix").returncode == 0
         # Narrow FORGE_TEST_ROOT to a separate subfolder so land.repo.path sits outside it,
         # and also list land.repo.path in the test's repos file.
@@ -432,15 +432,14 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         return
 
     if case == "older_started_fix_left_alone":
-        # A fix started before the runner was installed on this machine is left alone.
+        # A fix with no recorded activity for more than seven days is left alone.
         _agent(land)
-        monkeypatch.setenv("FORGE_NOW", "2025-01-01T00:00:00+00:00")
+        monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
         assert land.repo.forge("fix", "start", "Old fix", "--done", "Stays untouched", "--slug", "old-fix").returncode == 0
         monkeypatch.delenv("FORGE_NOW", raising=False)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         assert land.repo.forge("lanes").returncode == 0
         _wait_for(lambda: _runner_exited(tmp_path))
-        assert (tmp_path / "config" / "forge" / "runner-installed-at").exists()
         assert not calls(land.repo.bin / "claude-sdk-calls.jsonl")
         assert (tmp_path / "repo-fix-old-fix").exists()
         assert not (land.repo.bin / "merged-fix-old-fix").exists()
@@ -448,7 +447,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "worker_env_skips_runner":
         _agent(land)
-        _mark_installed_before(tmp_path)
         assert land.repo.forge("fix", "start", "Worker check", "--done", "Not built from worker", "--slug", "worker-fix").returncode == 0
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         monkeypatch.setenv("FORGE_WORKER", "1")
@@ -461,7 +459,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "ci_skips_runner":
         _agent(land)
-        _mark_installed_before(tmp_path)
         # Start a fix while runner is disabled, then wake under CI=true: wake() must never spawn a runner.
         assert land.repo.forge("fix", "start", "CI check", "--done", "Not built in CI", "--slug", "ci-fix").returncode == 0
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
@@ -482,7 +479,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "other_pin_skipped":
         _agent(land)
-        _mark_installed_before(tmp_path)
         assert land.repo.forge("fix", "start", "Old pin fix", "--done", "Left alone", "--slug", "other-pin").returncode == 0
         toml = land.repo.path / "forge.toml"
         lines = toml.read_text("utf-8").splitlines()
@@ -563,7 +559,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "coordinator_task_start":
         _agent(land)
-        _mark_installed_before(tmp_path)
         folder = _setup_two_part_story(land)
         _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
         # Coordinator starts ONE by hand before runner wakes: must cause no stop.
@@ -577,7 +572,6 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "overlapping_scope":
         _agent(land)
-        _mark_installed_before(tmp_path)
         land.approve_working_build()
         land.commit(land.repo.path, "plans/roadmap.json", json.dumps({"items": [
             {"key": "SHOP-1", "title": "First story"},
@@ -633,7 +627,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert 86400.0 - 2 * tick <= poll_times[-1] - poll_times[0] <= 86400.0, (poll_times[0], poll_times[-1])
         log = _runner_log(land)
         assert "The requested URL returned error: 503" in log, log
-        assert log.count("retry-fix is ready; a human merges") == 1, log
+        # Count finished land runs. The chat notice quotes the same message.
+        assert sum(line.startswith("[retry-fix] retry-fix is ready; a human merges")
+                   for line in log.splitlines()) == 1, log
         return
 
     if case == "two_part_human_merge":

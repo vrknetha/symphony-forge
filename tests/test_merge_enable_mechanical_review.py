@@ -147,10 +147,11 @@ def test_3_other_fix_with_the_same_purpose_still_runs_model_review(owner):
                               done_when='The default branch\'s forge.toml sets merge = "agent".')
     owner.reviews(blocked(finding("P1", "Keep the normal review")))
     closed = owner.close(item)
-    # An ordinary fix still invokes the model; the one-review fixture reaches the owner stop.
-    assert closed.returncode == 1, closed.stdout + closed.stderr
-    assert "reached the round limit with open findings" in closed.stderr
-    assert "Keep the normal review" in closed.stderr
+    # The mechanical merge setting does not bypass review; an ordinary P1 becomes a follow-up.
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Ready:" in closed.stdout
+    assert "Keep the normal review" in closed.stdout + closed.stderr
+    assert "Does not block: Named follow-up at the round limit." in closed.stdout
     assert "Keep the normal review" in body(owner.gh_calls("pr", "edit")[-1])
-    assert "blocks the merge" in body(owner.gh_calls("pr", "edit")[-1])
+    assert "Named follow-up at the round limit" in body(owner.gh_calls("pr", "edit")[-1])
     assert len(owner.review_calls()) == 1

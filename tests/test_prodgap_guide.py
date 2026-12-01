@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 from test_setup import LISTED, _fresh_client, _version
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 
 STORY = "FORGE-PRODGAP-1"
@@ -42,7 +43,7 @@ def delivered(repo, gh, tmp_path, request):
         changed = {line.split(None, 1)[1] for line in repo.git(
             "status", "--porcelain", "-uall", cwd=client).splitlines()}
         assert changed <= LISTED  # No app file is written or removed.
-    guides = [_collapsed(client / host / "skills/forge/SKILL.md") for host in (".claude", ".codex")]
+    guides = [" ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split()) for host in (".claude", ".codex")]
     config = client / "forge.toml"
     config.write_text(config.read_text("utf-8").replace(
         'workers = "split"', 'workers = "claude"').replace(

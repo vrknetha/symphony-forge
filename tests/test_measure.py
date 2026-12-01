@@ -159,10 +159,14 @@ def test_6_forge_next_lists_a_due_check_until_forge_spec_measure_records_it(repo
     assert not set(DUE) & set(_next(repo, monkeypatch, "2026-10-01"))
     _done(repo, "INV-2")
     assert not set(DUE) & set(_next(repo, monkeypatch, "2026-09-30"))
-    # A due check comes before the idle advice; next now ends with the build-count summary.
-    assert _next(repo, monkeypatch, "2026-10-01")[:-1] == DUE + [
+    # A due check comes before the idle advice and capacity summary.
+    lines = _next(repo, monkeypatch, "2026-10-01")
+    summary = next(i for i, line in enumerate(lines) if line.startswith("Free places: "))
+    assert lines[:summary] == DUE + [
         "No story or fix is in progress.",
-        'Next: forge start "<idea>"']
+        'Next: forge start "<idea>"',
+        "Merged and waiting for a release: INV-1, INV-2, Plan invoices by email.",
+    ]
 
     # Recording the result: only in a fix, only on the confirmed text, and the spec stays confirmed.
     record = _fix(repo, "Record the invoices success result")

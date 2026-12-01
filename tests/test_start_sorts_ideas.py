@@ -289,7 +289,12 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
         "Ask the human: What problem should this solve?",
         'Next: forge start "<the idea with the human\'s answer>"',
     ]
-    assert before == (repo.git("status", "--porcelain", cwd=top),
+    waiting = re.search(r"^- (\d{4}-\d{2}-\d{2}): Waiting for an answer: Make it wonderful "
+                        r"\(question: What problem should this solve\?\)$",
+                        ideas.read_text("utf-8"), re.M)
+    assert waiting, ideas.read_text("utf-8")
+    assert repo.git("status", "--porcelain", "--", "plans/ideas.md", cwd=top).endswith("plans/ideas.md")
+    assert before == (repo.git("status", "--porcelain", "--", ".", ":(exclude)plans/ideas.md", cwd=top),
                       repo.git("branch", "--list", cwd=top), repo.git("rev-parse", "HEAD", cwd=top))
     parked = _started(intake, "Do this later: add dark mode", "Lane: later\n"
                       "Reason: The owner asked to put this off.")
@@ -297,6 +302,7 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
     pending = ideas.read_text("utf-8")
     assert pending.startswith(earlier)
     assert re.search(r"^- \d{4}-\d{2}-\d{2}: Do this later: add dark mode$", pending, re.M)
+    assert waiting.group(0) in pending
     assert repo.git("rev-parse", "HEAD", cwd=top) == before[2]
     offered = _offer(intake, "Shoppers can save a basket and come back to it later")
     assert "Coming back to product behaviour later is not deferral." in offered["prompt"]
@@ -448,7 +454,10 @@ def test_5_one_short_instruction_moves_an_idea_and_leaves_one_item(intake, move,
         shown = repo.forge("board", "--json", cwd=top)
         assert shown.returncode == 0, shown.stdout + shown.stderr
         assert fix not in {row["id"] for row in json.loads(shown.stdout)["items"]}
-        assert fix not in repo.forge("next", cwd=top).stdout
+        upcoming = repo.forge("next", cwd=top)
+        assert upcoming.returncode == 0, upcoming.stdout + upcoming.stderr
+        assert idea + " is saved for later." in upcoming.stdout
+        assert f"Next: forge land {fix}" not in upcoming.stdout
     else:
         _started(intake, "Do this later: add dark mode", "Lane: later\nReason: The owner wants it later.")
         offered = _offer(intake, "Do it now: add dark mode")

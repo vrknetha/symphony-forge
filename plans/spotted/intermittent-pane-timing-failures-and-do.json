@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_fix_the_prototype_deploy_test_leaves_its_doc.py\tThe separate cleanup test may also pull Postgres from Docker Hub in CI.",
+      "kind": "edge",
+      "path": "tests/test_fix_the_prototype_deploy_test_leaves_its_doc.py",
+      "line": 33,
+      "text": "The separate cleanup test may also pull Postgres from Docker Hub in CI.",
+      "from": "worker",
+      "item": "intermittent-pane-timing-failures-and-do",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_proto_deploy.py\tFollow-up: cleanup test still pulls postgres:16-alpine on GitHub Actions",
+      "kind": "edge",
+      "path": "tests/test_proto_deploy.py",
+      "line": 62,
+      "text": "Follow-up: cleanup test still pulls postgres:16-alpine on GitHub Actions",
+      "from": "review",
+      "item": "intermittent-pane-timing-failures-and-do",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

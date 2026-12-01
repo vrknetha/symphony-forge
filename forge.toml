@@ -1,5 +1,5 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.2.50"
+version = "v1.2.55"
 repo = "forge-source"
 workers = "codex"
 merge = "agent"
@@ -7,6 +7,7 @@ test = "uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_ti
 fast_test = "uv run --frozen --python 3.11 forge test --pytest {base}"
 checks = ["tests", "forge-pr-check"]
 test_place = "ci"
+test_select = "small"
 interfaces = ["**/routes/**", "**/*.controller.*", "**/migrations/**", "**/schema.*", "**/*.schema.*", "**/cli.*"]
 
 [models.build.codex]

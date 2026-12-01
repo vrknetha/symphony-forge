@@ -12,6 +12,7 @@ import pytest
 from conftest import ROOT
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FIX-ADOPTION-SETS-WHOLE-REPO-CHECKS"
 
@@ -31,8 +32,7 @@ def test_1_adoption_review_keeps_shared_input_checks(repo, gh, tmp_path, previou
         repo.path = client
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text(
-            encoding="utf-8").split())
+        guide = " ".join(guide_with_references(repo.path / host / "skills/forge/SKILL.md").split())
         assert ("During adoption review, name the repo's cheap whole-repo checks that read shared "
                 "files without imports, such as rule checks, file inventories and configuration "
                 "checks: changed-only selection can miss them.") in guide
@@ -65,6 +65,5 @@ def test_1_adoption_review_keeps_shared_input_checks(repo, gh, tmp_path, previou
             "for Python `always_test`, or their commands "
             "for TypeScript `fast_test` beside changed-test selection, through the normal "
             "settings fix with the owner's agreement.") in brief
-    # FORGE-RUNNER-1 allows a settings fix whose Done-when names forge.toml to edit forge.toml.
-    assert ("A worker edits `forge.toml` only when its fix's Done-when names `forge.toml`; "
-            "otherwise give the coordinator the list.") in brief
+    assert ("Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion "
+            "covered by the task (including its Done-when details) names `forge.toml`.") in brief

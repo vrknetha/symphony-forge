@@ -15,6 +15,39 @@ from test_task import story
 from test_tools_session_hold import Session
 from test_worker import calls, install_claude
 
+
+@pytest.mark.platform
+def test_11_claude_chat_with_the_sdk_installed_still_builds_as_a_helper(
+        repo, gh, tmp_path, monkeypatch, claude_session):
+    # Installed SDKs used to override a Claude Code chat's own worker.
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
+    log = install_claude(repo)
+    repo.write("forge.local.toml", 'workers = "claude"\n')
+    started = repo.forge("fix", "start", "Tidy the words", "--done", "The words read well",
+                         "--kind", "mechanical")
+    assert started.returncode == 0, started.stdout + started.stderr
+    host = Session(repo, tmp_path / "host", "claude-session")
+    try:
+        item = "tidy-the-words"
+        offered = host.forge("work", item)
+        assert offered.returncode == 0, offered.stdout + offered.stderr
+        assert "Run this round as a background fixer subagent" in offered.stdout
+        assert calls(log) == []
+        number = re.search(r"--round (\d+)", offered.stdout)[1]
+        returned = host.forge("handback", item, "--round", number,
+                              "--subagent", "worker", "--text", "Tidied the words.")
+        assert returned.returncode == 0, returned.stdout + returned.stderr
+
+        monkeypatch.setenv("FORGE_RUNNER", "1")
+        monkeypatch.setenv("FORGE_RUNNER_AS", "claude")
+        worked = host.forge("work", item)
+        assert worked.returncode == 0, worked.stdout + worked.stderr
+        assert len(calls(log)) == 1
+    finally:
+        host.close()
+
 STORY = "FORGE-TOOLS-1"
 MODELS = {"claude": ('[models.build]\nmodel = "sonnet"\neffort = "medium"\n'
                      '[models.fix]\nmodel = "haiku"\neffort = "low"\n'

@@ -768,6 +768,108 @@
       "title": "Ask another model family for a second opinion",
       "status": "pending",
       "order": 132
+    },
+    {
+      "key": "FORGE-SANDBOX-1",
+      "title": "Close runs in a Mainline sandbox when the laptop's test lane is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 78
+    },
+    {
+      "key": "FORGE-SANDBOX-2",
+      "title": "Build rounds run in a Mainline sandbox when the laptop's agent line is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 79
+    },
+    {
+      "key": "FORGE-SANDBOX-3",
+      "title": "A team shares sandbox places, one live team board and its credits",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 80
+    },
+    {
+      "key": "FORGE-THINREVIEW-1",
+      "title": "Shorten reviews and carry plan requirements through to close",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-ITEMTOOL-1",
+      "title": "Choose a builder for one item",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-STORYHOLD-1",
+      "title": "Hold and safely drop stories",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PRUSAGE-1",
+      "title": "Show model use and change size in pull requests",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PLANQUEUE-1",
+      "title": "Move story plans to approval without reminders",
+      "status": "pending",
+      "order": 133
+    },
+    {
+      "key": "FORGE-IDEATRACK-1",
+      "title": "Track every idea until it ships or the owner drops it",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-PRSMOKE-1",
+      "title": "Run fewer tests on Forge pull requests",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-CIBASE-1",
+      "title": "Repair shared test failures once",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-RUNNER-2",
+      "title": "Keep approved work moving without reminders",
+      "status": "pending",
+      "order": 133
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-ASKEFFORT-1",
+      "title": "Choose a thinking level for each Forge question",
+      "order": 135
+    },
+    {
+      "key": "FORGE-AGYCHAT-1",
+      "title": "Use Forge from Antigravity",
+      "order": 135
+    },
+    {
+      "key": "FORGE-LANDDEFAULT-1",
+      "title": "Land is the default way to run each change",
+      "status": "pending",
+      "order": 129
+    },
+    {
+      "key": "FORGE-RELEASEBRANCH-1",
+      "title": "Release from a separate production branch",
+      "order": 135
     }
   ],
   "epics": [

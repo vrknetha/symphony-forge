@@ -59,6 +59,30 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
+UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+SOURCE_PROJECT = """\
+forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
+if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
+  forge() { uv run --frozen --project "$forge_root" forge "$@"; }
+elif """
 CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
@@ -81,7 +105,9 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
   [ -d "$folder" ] && PATH="$folder:$PATH"
 done
 export PATH
-if command -v forge >/dev/null 2>&1; then :
+forge_pin=<version>
+<compatible-forge>
+<source>forge_compatible; then :
 elif command -v uvx >/dev/null 2>&1; then
   forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
@@ -109,7 +135,10 @@ forge_husky() {
 
 def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
-    return LAUNCHER_TEXT.replace("<install>", install_line(version)).replace("<version>", version)
+    source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
+    return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
+            .replace("<compatible-forge>", COMPATIBLE_FORGE)
+            .replace("<version>", version))
 
 
 HOSTS = githooks.HOSTS
@@ -480,8 +509,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs = {"AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
-    if githooks.ANTIGRAVITY_SKILLS in paths:
-        inputs.add(githooks.ANTIGRAVITY_SKILLS)
+    inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -615,7 +643,8 @@ def check_guides(top: Path, changed_files: list[str]) -> None:
     if not any(path.startswith(("src/forge/templates/", "src/forge/standards.md",
                                 "src/forge/release-notes/", ".claude/skills/", ".codex/skills/")) for path in changed_files):
         return
-    package = top / "src" if repo.config(top)["repo"] == "forge-source" else Path(__file__).resolve().parent.parent
+    is_source = repo.config(top)["repo"] == "forge-source"
+    package = top / "src" if is_source else Path(__file__).resolve().parent.parent
     script = f"""import sys, json
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
@@ -627,9 +656,10 @@ print(json.dumps(sync.differing(top, wanted)))
     result = repo.run(sys.executable, "-B", "-c", script, cwd=top)
     result.check_returncode()
     if changed := json.loads(result.stdout):
+        sync_cmd = "uv run --frozen forge sync" if is_source else "forge sync"
         repo.refuse(("Generated guides need updating: {paths}.",
-                     "in {folder}, run forge sync, then commit the generated guides and run close again."),
-                    paths=", ".join(changed), folder=top.as_posix())
+                     "in {folder}, run {sync_cmd}, then commit the generated guides and run close again."),
+                    paths=", ".join(changed), folder=top.as_posix(), sync_cmd=sync_cmd)
 
 
 def refresh_merged_guides(top: Path, before: str) -> None:
@@ -720,11 +750,12 @@ def sync(args: argparse.Namespace) -> None:
     top = repo.root()
     cfg = repo.config(top)
     raw_config = tomllib.loads((top / "forge.toml").read_text(encoding="utf-8"))
-    if (cfg["tools"] == "both" or cfg["tools"] == "codex"
-            and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
+    if (cfg.get("reviews") == "codex" or cfg["tools"] == "both"
+            or cfg["tools"] == "codex" and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
         if codex.sdk_problem():
             codex.install()
-    if cfg["tools"] == "both" or cfg["tools"] == "claude" and shutil.which("codex"):
+    if (cfg.get("reviews") == "claude" or cfg["tools"] == "both"
+            or cfg["tools"] == "claude" and shutil.which("codex")):
         if claude_sdk.sdk_problem():
             claude_sdk.install()
     uses_codex_default = raw_config.get("tools", repo.DEFAULTS["tools"]) != "claude" and any(

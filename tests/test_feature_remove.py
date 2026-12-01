@@ -25,6 +25,7 @@ from test_close import env  # noqa: F401 (the shared fixture unsynced_up builds 
 from test_setup import _fresh_client
 from test_upgrade_command import NAME as UPGRADE, RELEASE, unsynced_up  # noqa: F401
 from test_worker import install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-FEATUREDROP-1"
 ALL_CLEAR = "Nothing points at people any more."
@@ -545,7 +546,7 @@ DELETES = {
 
 # What `forge upgrade` and `forge sync` may change in the adopted app: Forge's own folders and files,
 # the upgrade fix's record and the pin in forge.toml. No app file and nothing under docs/.
-SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.factory/fixes/{re.escape(UPGRADE)}\.json"
+SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.agents/(hooks|skills)\.json|\.factory/fixes/{re.escape(UPGRADE)}\.json"
                     r"|\.gitattributes|\.github/workflows/forge\.yml|AGENTS\.md|forge\.toml")
 
 
@@ -599,7 +600,7 @@ def test_4_the_guide_turns_remove_this_feature_into_the_path(repo, gh, tmp_path,
             assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
         for host in (".claude", ".codex"):
-            skill = _flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
+            skill = _flat(guide_with_references(client / host / "skills/forge/SKILL.md"))
             for piece in (ROW, STEPS, TS_LIST, PY_LIST, CLIENT_FILES, OTHER_CASES, DATA_RULE):
                 assert _flat(piece) in skill, (host, piece[:60])
 
