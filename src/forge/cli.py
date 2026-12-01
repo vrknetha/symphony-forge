@@ -137,6 +137,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
+        repo.refuse(REFUSALS["usage"], prog="forge close",
+                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
         from forge import worker
         holding.enter_context(worker.stop_signals(args))
