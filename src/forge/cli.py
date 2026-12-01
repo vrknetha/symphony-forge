@@ -183,7 +183,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         return result
     except repo.Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.
-        if args.words == "land":
+        if args.words in ("land", "merge"):
             from forge import merge, runner
             if refusal.entry is merge.REFUSALS["red_default"]:
                 runner.wake(Path.cwd())

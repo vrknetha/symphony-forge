@@ -831,7 +831,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                            for run in board.active_runs(tree, item)):
                         pending_repos.add(top)
                         continue
-                    if not _lock_free(top, item):
+                    # ponytail: a running land --all owns every part in close, named or not;
+                    # record the names it took if that wait ever hurts.
+                    if not _lock_free(top, item) or (state.get("status") in land.IN_CLOSE
+                                                     and not _lock_free(top, "all")):
                         pending_repos.add(top)
                         continue
                     retries.pop(key, None)
