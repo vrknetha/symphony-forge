@@ -1,0 +1,16 @@
+{
+  "base": "5c111383fa2eac8476bfb38ba7660ff2584ce82e",
+  "branch": "fix/the-half-screen-board-test-failed-on-mai",
+  "done_when": "A full CI run passes the half-screen board test with all existing layout and interaction checks intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T07:09:51.472729+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The half-screen board test failed on main, blocking branch checks and v1.2.55. Rerun the exact test locally first to determine whether to stabilize the test or repair the board."
+}
