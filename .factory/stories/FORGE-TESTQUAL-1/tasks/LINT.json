@@ -43,7 +43,7 @@
     "id": "51373ecf-d834-4cbd-a6bb-c6e995c7ba4f",
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -63,13 +63,18 @@
     {
       "at": "2026-12-01T14:42:16.004768+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:47:17.055823+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "200f01501a064818e99490f764fba1e05c9a2e01",
+    "close": "614a3d0d-47c5-4060-83be-a689aee2214a",
+    "head": "dd49c178b6a8cdb049ded46da38ce7224da575f6",
     "keys": {},
-    "round": null
+    "round": 2
   },
   "worker": "codex"
 }
