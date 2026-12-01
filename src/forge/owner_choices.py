@@ -56,12 +56,14 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
 
 
 def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
-    """Include the stop in the first published fix commit, before any teammate can pick it up."""
+    """Record the fix scope and any size stop in the first published fix commit."""
     from forge import githooks, sync
 
-    if not files or state.get("allow_large"):
+    if not files:
         return
-    files = sorted({path.replace("\\", "/") for path in files})
+    state["scope"] = files = sorted({path.replace("\\", "/") for path in files})
+    if state.get("allow_large"):
+        return
     patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
     generated = repo.generated_files(top, files) | set(sync.files(top, repo.config(top), check_syntax=False))
     lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
