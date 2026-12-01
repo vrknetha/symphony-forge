@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, board, close, codex, doctor, land, machine, nextstep, repo, stops, story, task
+from forge import __version__, board, close, codex, doctor, land, machine, merge, nextstep, repo, stops, story, task
 from forge import ideas
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
@@ -377,6 +377,20 @@ def _source_mtime() -> float:
     return max((_wake_mtime(path) for path in Path(__file__).parent.rglob("*.py")), default=0.0)
 
 
+def _held(lines: list[str]) -> bool:
+    """A land child refused because the newest full run on the default branch failed."""
+    held = merge.REFUSALS["red_default"][0].partition("{run}")[2]
+    return any(line.startswith("The full run ") and line.endswith(held) for line in lines)
+
+
+def _still_red(top: Path, item: str) -> bool:
+    try:
+        return bool(merge.red(top, item=item))
+    except repo.Refused as error:  # GitHub did not answer: keep waiting and ask on the next pass
+        _log_append(top, f"[runner] full run check failed: {error}\n")
+        return True
+
+
 def _ready_for_human(top: Path, item: str, tree: Path, state: dict[str, Any]) -> bool:
     return nextstep._item_readiness(item, state, tree)[0] == "ready" and close.merger(top, state) != "agent"
 
@@ -585,7 +599,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 lock_refused = any(f"Another land run is working on {item}." in line for line in lines)
                 net = any(_transient(line) for line in lines)
                 needs_you = any("needs you" in line for line in lines)
-                if lock_refused:
+                if _held(lines):  # a failed full run: wait for a passing one, not the owner
+                    clear_item_retry(key)
+                    polling[key] = {"full_run": True, "deadline": float("inf")}
+                elif lock_refused:
                     clear_item_retry(key)
                     pending_repos.add(top)
                 elif net:
@@ -636,7 +653,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 quiet.add(key)
                 pass_needed.add(top)
                 continue
-            if "repair" not in info and now >= info["next"]:
+            if "branch" in info and now >= info["next"]:
                 if _safe_merged(top, info["branch"]) is True:
                     record_merge(top, item)
                     merge_happened = True
@@ -692,6 +709,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                        and (top, item) not in polling
                                        and not _ready_for_human(top, item, tree, state)))
                 ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
+                resumed: set[tuple[Path, str]] = set()  # full-run waits that ended this pass
                 forge_dir = repo.forge_dir(top)
                 plans = {key: tree for key, tree in story.stories_here(top).items()
                          if (top, key) not in quiet and not stops.stopped(top, key)
@@ -707,12 +725,20 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         _log_append(top, f"[runner] git fetch failed: {fetched.stderr}{fetched.stdout}\n")
                         schedule_repo_retry(top, now)
                         continue
+                    held = []
                     for key in waiting_merge:
                         if task._merged(f"origin/{default}", key[1], top):
                             record_merge(top, key[1])
                         elif (repair := polling[key].get("repair")) and mainred.ended(
                                 top, f"origin/{default}", repair):
                             polling.pop(key)
+                        elif polling[key].get("full_run"):
+                            held.append(key)
+                    # One check per repo; a pass sends held parts back to their normal land run.
+                    if held and not _still_red(top, held[0][1]):
+                        for key in held:
+                            polling.pop(key)
+                            resumed.add(key)
                     current, unstarted = _current_parts(top, cutoff)
                     ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
                 if top in tidy_needed:
@@ -762,8 +788,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 if elsewhere:
                     pending_repos.add(top)
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
+                # The recency window picks new work; a full-run wait already accepted outlives it.
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in local_items
-                                 if (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
+                                 if (top, item) in resumed or polling.get((top, item), {}).get("full_run")
+                                 or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
                 active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                 for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
                             if k[0] == top and k not in active_keys]:
@@ -803,7 +831,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                            for run in board.active_runs(tree, item)):
                         pending_repos.add(top)
                         continue
-                    if not _lock_free(top, item):
+                    # ponytail: a running land --all owns every part in close, named or not;
+                    # record the names it took if that wait ever hurts.
+                    if not _lock_free(top, item) or (state.get("status") in land.IN_CLOSE
+                                                     and not _lock_free(top, "all")):
                         pending_repos.add(top)
                         continue
                     retries.pop(key, None)
