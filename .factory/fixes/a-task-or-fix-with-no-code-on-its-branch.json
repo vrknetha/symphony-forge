@@ -1,0 +1,16 @@
+{
+  "base": "7471efdcf4942575b7c04ef4d3b85923ed1ae4af",
+  "branch": "fix/a-task-or-fix-with-no-code-on-its-branch",
+  "done_when": "forge close refuses a task or fix whose branch changes only Forge's records (.factory, plans) when its Scope names code or test files, with one line that says the branch holds no work and a Next line to run forge work <item>; and when the worktree has uncommitted changes, the line says so; a command test proves both cases and that a docs-only or records-only fix whose Scope is only records still closes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T16:12:47.987601+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A task or fix with no code on its branch can be marked built, reviewed as clean ('nothing to review: only Forge's records changed') and reach Ready to merge: on 1 Dec 2026 FORGE-RUNNERS-1/SWITCH (PR 159) and FORGE-FUNCSEL-1/RECORD (PR 168) did this after a stopped round; the builder's work was left uncommitted in the worktree; only an unrelated full-run hold stopped an empty merge"
+}
