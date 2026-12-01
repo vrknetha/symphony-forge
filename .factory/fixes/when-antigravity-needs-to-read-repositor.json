@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T02:42:06.584109+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T02:48:57.403613+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "When Antigravity needs to read repository files to answer, forge ask can exit successfully without printing an answer."
+  "stuck": {
+    "close": null,
+    "head": "023b94d7b29da59674675ec2d4a065f1486210de",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Antigravity needs to read repository files to answer, forge ask can exit successfully without printing an answer.",
+  "worker": "codex"
 }
