@@ -170,7 +170,7 @@
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-REPAIRRUN-1/RUN",
   "status": "fixing",
   "steps": [
@@ -186,13 +186,18 @@
     {
       "at": "2026-12-01T14:20:23.847786+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:23:43.887547+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "d1cb33273a4c080cfebe28d1fba3d4a0faf523ea",
+    "close": "d6484464-7842-483e-8d99-5b03e5faca20",
+    "head": "f66c0fee9905094f0165d9ff0bec4a4d44db3a41",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "tool": "claude",
   "worker": "claude"
