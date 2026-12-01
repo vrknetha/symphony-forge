@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a230d0-5b10-7391-9c6a-09088d7527c3",
+    "conversation": "01a230e3-9e0a-7f31-bebc-f91526b2a55d",
     "head": null,
-    "start": "48c485e48f0f6ebe67a7bc2875aa4ec1fba8f20e"
+    "start": "b677c09c6423c3018281924d73febec7854ab315"
   },
   "doc": "plans/FORGE-RUNNERS-1.md",
   "status": "read",
