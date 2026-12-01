@@ -1,12 +1,26 @@
 {
   "base": "97d38bb62231a2b57e7e8fd840dc9388c31a814e",
   "branch": "task/FORGE-REPAIRRUN-1-HOLD",
+  "round": 1,
   "stacked_on": "FORGE-REPAIRRUN-1/RUN",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T13:43:03.540703+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T13:44:16.686733+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d1cb33273a4c080cfebe28d1fba3d4a0faf523ea",
+    "keys": {},
+    "round": null
+  },
+  "tool": "claude",
+  "worker": "claude"
 }
