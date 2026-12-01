@@ -1,0 +1,16 @@
+{
+  "base": "867057d5d1d03bc70204f41b771b87cd6f8890e7",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-4",
+  "done_when": "These tests pass on the default branch: tests/test_contracts.py::test_3_every_refusal_is_tested[unknown_setting]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T13:11:23.961895+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_contracts.py::test_3_every_refusal_is_tested[unknown_setting]"
+}
