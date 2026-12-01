@@ -19,7 +19,8 @@ ENABLE = "let-the-agent-merge"
 
 REFUSALS = {
     "red_default": ("The full run {run} failed. Hold this task.",
-                    "start a fix for it and merge that fix. After the repair, start a full run by hand on the default branch to clear the hold."),
+                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
+                    "after that fix merges, and this task continues when the suite passes."),
     "disabled": ("forge merge is disabled by merge = \"human\" in the default branch's forge.toml.",
                  "the repo owner runs forge merge enable in their own terminal"),
     "owner_only": ("Only the repo owner switches on agent merges, on {default}, from a terminal outside Claude Code or Codex.", "the repo owner runs forge merge enable on {default} in a terminal outside Claude Code or Codex"),

@@ -376,12 +376,15 @@ workflow at setup; existing repos get it on upgrade or `forge sync`.
 The newest finished full run on the default branch, scheduled or started by hand, of
 `full_suite_workflow`, or `forge.yml` when unset, decides whether
 merges stop. If its conclusion is failure, `forge merge` refuses a story part, says to hold it,
-and names the run and the repair step on a `Next:` line. Start a fix for that failure and merge
-the fix. After the repair, start a full run by hand on the default branch. A green full run
-clears the hold without a wait for the next scheduled run. Fixes can still merge
-so the repair can reach the default branch. A green result or no finished full run
-does not stop merges. When a person merges, land holds the story part with the same repair advice.
-`forge land --all` lists the held part under Needs you.
+and names the run and the repair step on a `Next:` line. Merge the repair fix that `forge next`
+shows. Forge starts the full suite on the default branch after that fix merges. A green full run
+clears the hold without a wait for the next scheduled run. A queued, running or cancelled run does
+not clear it. Fixes can still merge so the repair can reach the default branch. A green result or
+no finished full run does not stop merges. When a person merges, land holds the story part with
+the same repair advice. `forge land <part>` exits 1 at the hold, and `forge land --all` lists the
+held part under Needs you. The background runner waits on a held part instead of stopping for
+you: when a newer full run passes, it continues the part to its normal merge step, or to the
+ready-to-merge handoff when a person merges.
 Forge cannot stop a merge on GitHub. No saved records change on upgrade.
 
 If the default branch moved after close, `forge merge` compares its new changed files with the item's changed files.

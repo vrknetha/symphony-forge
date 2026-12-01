@@ -111,10 +111,15 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused"])
+@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
+                                  "full_run_agent", "full_run_human"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
     if wait == "reload":
         _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
+        return
+    if wait.startswith("full_run_"):
+        _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
+                                                       monkeypatch, claude_payload)
         return
     if wait == "merge_deadline":
         request.getfixturevalue("fake_clock")
@@ -174,3 +179,57 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
     if wait == "start_refused":
         log = _runner_log(land)
         assert log.count(f"[task start {STORY}/ONE]") == 1 and "already exists" in log, log
+
+
+FULL_RUNS = "repos/{owner}/{repo}/actions/workflows/forge.yml/runs"
+
+
+def _full_runs(land, *runs: dict) -> None:
+    for event in ("schedule", "workflow_dispatch"):
+        land.gh.respond("api", FULL_RUNS, "--method", "GET", "--raw-field", f"event={event}",
+                        stdout=json.dumps({"workflow_runs": [run for run in runs if run["event"] == event]}))
+
+
+def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monkeypatch, claude_payload):
+    # Test-audit: the runner must wait on a failed full run, not stop for the owner, and resume
+    # the ready part once a newer full run passes. Before this change the hold refusal recorded
+    # an owner stop and the part stayed held after the pass. Only GitHub is faked.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, f'merge = "{merger}"\nfull_suite_workflow = "forge.yml"\n')
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    failed = {"id": 1, "event": "schedule", "conclusion": "failure", "head_branch": "main",
+              "created_at": "2026-12-01T01:00:00Z", "display_title": "Main branch suite"}
+    _full_runs(land, failed)
+    item = f"{STORY}/ONE"
+
+    def log():
+        return _runner_log(land)
+
+    def reads():
+        return len(land.gh.calls("api", path=FULL_RUNS))
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+    _wait_for(lambda: f"[{item}] The full run Main branch suite failed. Hold this task." in log(),
+              timeout=60, detail=log)
+    # A queued recovery and then a failed recovery keep the hold in place.
+    queued = {"id": 2, "event": "workflow_dispatch", "status": "queued", "conclusion": None,
+              "head_branch": "main", "created_at": "2026-12-01T02:00:00Z"}
+    for runs in ((queued, failed), ({**queued, "id": 3, "status": "completed", "conclusion": "failure",
+                                     "display_title": "Recovery suite"}, failed)):
+        _full_runs(land, *runs)
+        seen = reads()
+        _wait_for(lambda: reads() >= seen + 4, timeout=30, detail=log)
+    assert f"{item} is ready; a human merges" not in log()
+    assert not (land.repo.bin / f"merged-task-{STORY}-ONE").exists()
+
+    _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
+    if merger == "agent":
+        _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+    else:
+        _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
+    assert f"[stop {item} " not in log()
+    assert log().count(f"[{item}] Building {item}.") == 1, log()

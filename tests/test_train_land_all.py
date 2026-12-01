@@ -327,12 +327,76 @@ def _restarted(env) -> list[list[str]]:
             or call[:1] == ["api"] and "POST" in call]
 
 
+TWO_PARTS = """# Shoppers keep their basket
+
+## What changes for you
+- Shoppers keep their basket.
+
+Design: none (no screen)
+
+## Why
+Shoppers lose their basket.
+
+## Done when
+1. A shopper saves a basket.
+2. A shopper sees a saved basket.
+
+## Tasks
+| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |
+|---|---|---|---|---|---|---|---|
+| T1 | Save a basket | Save | 1 | `t1.py` | none | — | no |
+| T2 | Show a basket | Show | 2 | `t2.py` | none | — | no |
+
+New moving parts: none
+
+## Risks
+Risks: none
+"""
+HELD = ("Next: merge the repair fix that forge next shows. Forge starts the full suite on the default "
+        "branch after that fix merges, and this task continues when the suite passes.")
+
+
+def _held_parts_stay_with_you(env) -> None:
+    """Test-audit: a failed full run holds story parts even when the train's combined check passes.
+    The train's merge gate refuses the first part and the other goes one at a time to the same refusal;
+    both are listed under Needs you with the repair advice. Only GitHub is faked."""
+    _on_main(env, "plans/SHOP.md", TWO_PARTS)
+    items = []
+    for task in ("T1", "T2"):
+        item, _ = env.start_task(task, {f"{task.lower()}.py": "x = 1\n"})
+        closed = env.repo.forge("close", item)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        items.append(item)
+    failed = {"event": "schedule", "conclusion": "failure", "head_branch": "main",
+              "display_title": "Main branch suite"}
+    for event in ("schedule", "workflow_dispatch"):
+        env.gh.respond("api", "repos/{owner}/{repo}/actions/workflows/forge.yml/runs", "--method", "GET",
+                       "--raw-field", f"event={event}",
+                       stdout=json.dumps({"workflow_runs": [failed] if event == "schedule" else []}))
+    _stub(env)
+    done = _all(env)
+    lines = done.stdout.splitlines()
+    out = done.stdout + done.stderr
+    assert "Train: the combined check passed. Forge merges 2 changes in order." in lines, out
+    assert done.returncode == 1, out
+    summary = next(line for line in lines if line.startswith("Merged ("))
+    assert summary == f"Merged (0): none · Ready to merge (0): none · Needs you (2): {', '.join(items)}", out
+    after = done.stdout.split(summary)[1]
+    assert after.count("The full run Main branch suite failed. Hold this task.") == 2, out
+    assert after.count(HELD.replace("Next: ", "  Next: ")) == 2, out
+    assert not any(line.endswith(" merged.") or "a human merges" in line for line in lines), out
+    assert not env.gh_calls("pr", "merge"), out
+
+
 @pytest.mark.timeout(900)
-@pytest.mark.parametrize("variant", ["plain", "same-name", "no-create-output", "member-red"])
+@pytest.mark.parametrize("variant", ["plain", "same-name", "no-create-output", "member-red", "full-run-failed"])
 def test_1_ready_changes_merge_after_one_combined_check(train, monkeypatch, request, variant):
     env = train
     if variant != "plain" and request.node.callspec.params["client"] == "adopted":
         pytest.skip("new repos only")
+    if variant == "full-run-failed":
+        _held_parts_stay_with_you(env)
+        return
     base = _blobs(env.repo.git("ls-tree", "-r", "origin/main"))
     workflow = env.repo.git("show", "origin/main:.github/workflows/forge.yml")
     heads = _ready(env, monkeypatch, ("aa", "bb", "cc"))
