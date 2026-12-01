@@ -1,6 +1,13 @@
 {
   "base": "5c111383fa2eac8476bfb38ba7660ff2584ce82e",
   "branch": "fix/the-half-screen-board-test-failed-on-mai",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23070-b9b9-7a13-a1e3-3cd87f92d7b4",
+    "head": null,
+    "start": "4af016ae5fb474d37bab723c75f09a7b5fcc6cd5"
+  },
   "done_when": "A full CI run passes the half-screen board test with all existing layout and interaction checks intact.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
