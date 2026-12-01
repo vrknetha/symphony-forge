@@ -1,0 +1,16 @@
+{
+  "base": "c90a9133f6bbbc83e97ee51f964ac93c87859cc0",
+  "branch": "fix/agents-reading-the-v1-2-55-notes-cannot",
+  "done_when": "Update only src/forge/release-notes/v1.2.55.md with agent-facing entries for both changes and any other shipped change the checker names, and verify that python3 .github/release-notes-check.py v1.2.55 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T08:21:28.932813+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Agents reading the v1.2.55 notes cannot tell that Forge now fails with an error when Antigravity cannot read repository files or that the stop message gives a next step when the coordinating Claude Code session is missing."
+}
