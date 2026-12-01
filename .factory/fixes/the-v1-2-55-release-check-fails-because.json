@@ -1,6 +1,13 @@
 {
   "base": "b65c55a863fc12e2a5564819b4e7a3bf8f094472",
   "branch": "fix/the-v1-2-55-release-check-fails-because",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f6a-46bf-7a73-b44a-a08b5c9faa06",
+    "head": null,
+    "start": "8e1d591b390d98a0c175d7f6ae7cbab4c2834dac"
+  },
   "done_when": "Update only src/forge/release-notes/v1.2.55.md with one line directing agents to the Slow CI reference and the documented way to answer worker questions, and verify that `python3 .github/release-notes-check.py v1.2.55 HEAD` passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
