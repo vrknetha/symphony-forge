@@ -1,0 +1,77 @@
+{
+  "base": "28024c1e1deff0e04976b728217e66a2aa5f7d5d",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-5",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23213-40c7-77e1-8b7d-7ce4ba03de28",
+    "head": null,
+    "start": "01f076523093327ab78cbf37b88eb3f9756bb2a3"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_close_explains_findings_and_requires_done_when.py::test_5_upgrade_reclassifies_saved_reviews_without_another_model_call, tests/test_commands_load_only_their_owner.py::test_1_new_clients_git_commit_and_push_build_only_their_hook, tests/test_commands_load_only_their_owner.py::test_2_upgraded_clients_get_small_hooks, tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[assign], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[board], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[close], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[decision accept], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[decision new], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[doctor], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix allow-large], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix amend], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix drop], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[handback], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook approval], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook context], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook deny], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook handoff], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook merge-roadmap], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pr-check], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pre-commit], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pre-push], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[init], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[land], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[merge], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[migrate], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[next], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[read], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[roadmap add], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[roadmap retire], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec confirm], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec measure], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec payback], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec save], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[story done], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[story new], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[sync], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[task feature], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[task start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[test], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[upgrade], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[work]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "earlier_close_command() in tests/test_close_explains_findings_and_requires_done_when.py",
+      "file": "tests/test_close_explains_findings_and_requires_done_when.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 116,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Sibling pr-check-before-branch-diff fixture caller still crashes on missing args.reviewer",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "72458e0f6bef8bf05a858d9edf9bdf3128a23b639318a7b985875051d26f5767",
+    "changed": "ba88b5daf105e0dfeb11f081326cc926516a76b31e348f3340185b58d735ad30",
+    "commit": "7d933ee9188ab0fd1ca9ed96da567a6ff00aab5e",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running pytest on tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py::test_3_default_branch_checker_accepts_new_and_reused_reviews[existing-review]\n\nThe fix pins `tests/fixtures/pr-check-before-branch-diff/launcher.py` as `forge/cli.py` only in `earlier_close_command` (`tests/test_close_explains_findings_and_requires_done_when.py:116`), leaving the sibling caller of the exact same historical fixture broken with the same fault.\n\nEvidence:\n- `tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py:128-136` (`test_3_default_branch_checker_accepts_new_and_reused_reviews`) copies `src/forge` and overwrites the same five files from `tests/fixtures/pr-check-before-branch-diff` (`close.py`, `checks.py`, `review.py`, `prcheck.py`, `templates/review.md`) plus `spotted.py`, without copying `launcher.py` to `source / \"forge/cli.py\"`.\n- `tests/fixtures/pr-check-before-branch-diff/close.py:444-451` declares `COMMANDS` for `close` with only `item`, `--dismiss`, and `--because` (no `--reviewer`, `--show`, `--no-review`, or `--resolve`).\n- When `review_before_fix=True` (`[existing-review]`), line 142 runs `base_forge(\"close\", item, ...)` through current `src/forge/cli.py:140` (`if args.words == \"close\" and args.reviewer and (args.show or args.no_review or args.resolve):`), which raises `AttributeError: 'Namespace' object has no attribute 'reviewer'` on both line 147 (passing `returncode == 1` by accident) and line 148, failing `assert dismissed.returncode == 0` at line 149.\n\nFix: copy `fixture / \"launcher.py\"` to `source / \"forge/cli.py\"` in `tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py` as well (or reuse `earlier_close_command`).",
+        "file": "tests/test_close_explains_findings_and_requires_done_when.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 116,
+        "priority": "P1",
+        "title": "Sibling pr-check-before-branch-diff fixture caller still crashes on missing args.reviewer",
+        "work": 1
+      }
+    ],
+    "id": "1ade66e7-0385-489c-9da1-321e65ae4bfd",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T14:37:42.913688+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T14:47:21.315631+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T15:08:05.113615+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5cc7743c374971c19f11157318f44932046e16af",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_close_explains_findings_and_requires_done_when.py::test_5_upgrade_reclassifies_saved_reviews_without_another_model_call, tests/test_commands_load_only_their_owner.py::test_1_new_clients_git_commit_and_push_build_only_their_hook, tests/test_commands_load_only_their_owner.py::test_2_upgraded_clients_get_small_hooks, tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[assign], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[board], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[close], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[decision accept], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[decision new], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[doctor], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix allow-large], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix amend], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix drop], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[fix start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[handback], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook approval], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook context], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook deny], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook handoff], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook merge-roadmap], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pr-check], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pre-commit], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[hook pre-push], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[init], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[land], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[merge], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[migrate], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[next], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[read], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[roadmap add], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[roadmap retire], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec confirm], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec measure], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec payback], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[spec save], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[story done], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[story new], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[sync], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[task feature], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[task start], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[test], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[upgrade], tests/test_commands_load_only_their_owner.py::test_4_command_help_parses_only_its_owner_and_builds_only_its_command[work]",
+  "worker": "codex"
+}

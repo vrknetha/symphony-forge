@@ -24,7 +24,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, NoReturn
 
-from forge import __version__, box  # box imports repo too; each uses the other only when called
+from forge import __version__
 
 # Every Forge command loads this shared runtime; child processes consume the recorded lock.
 os.environ["UV_FROZEN"] = "1"
@@ -603,17 +603,7 @@ EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
-TOP_EFFORT = {"codex": "high", "claude": "xhigh", "antigravity": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
-
-
-def round_effort(chosen: dict[str, str], family: str, failed: bool) -> dict[str, str]:
-    """Raise only the worker's effort after a verified failure, keeping higher repo choices."""
-    order = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
-    effort, top = chosen["effort"], TOP_EFFORT[family]
-    if failed and effort in order and order.index(effort) < order.index(top):
-        return {**chosen, "effort": top}
-    return chosen
 
 
 def config(top: Path | None = None) -> dict[str, Any]:
@@ -910,7 +900,11 @@ def _config_problem(data: dict[str, Any]) -> str:
     if "version" not in data:
         return "it has no version"
     for key, value in data.items():
-        if key in ("boxes", "runners", "aws_runners") and (issue := box.config_problem(key, value)): return issue
+        if key in ("boxes", "runners", "aws_runners"):
+            from forge import box
+
+            if issue := box.config_problem(key, value):
+                return issue
         kind = KEYS.get(key)
         if kind is None:
             return f"{key!r} is not a forge.toml key"

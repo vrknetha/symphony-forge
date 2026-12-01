@@ -23,6 +23,7 @@
     "node"
   ],
   "jsPlugins": [
+    { "name": "playwright", "specifier": "eslint-plugin-playwright" },
     {
       "name": "landmines-testing",
       "specifier": "@interfere/landmines/testing"
@@ -173,7 +174,7 @@
     "unicorn/relative-url-style": "off", // Test tooling accepts either valid relative URL spelling.
     "vitest/consistent-test-filename": "off", // Keep separate Vitest and Playwright filename conventions.
     "vitest/consistent-test-it": "off", // Both test and it are used in existing suites.
-    "vitest/expect-expect": "off", // Domain assertion helpers can make the test assertion.
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expectTypeOf", "assert", "assertType", "expectInvalidCredentials", "**.expect"] }], // Count test helpers and Supertest assertions.
     "vitest/max-expects": "off", // End-to-end tests check each visible result of one operation.
     "vitest/no-conditional-expect": "off", // Integration tests narrow response unions before checking their fields.
     "vitest/no-conditional-in-test": "off", // Integration fixtures can branch for optional features and platforms.
@@ -352,6 +353,12 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["apps/web/e2e/**/*.spec.ts"],
+      "rules": {
+        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll", "checkScreen"] }]
       }
     }
   ]

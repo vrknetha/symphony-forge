@@ -16,7 +16,7 @@ def test_1_short_names_run_matching_tests(env, monkeypatch, adopted):
     # Reuse the real command fixture and its receipts, with a descriptive suffix.
     run_task(env, monkeypatch, adopted,
              "tests/test_case_1.py::test_2", {"test_2_descriptive_name"}, "",
-             extra="def test_2_descriptive_name():\n    assert True\n"
+             extra="def test_2_descriptive_name():\n    assert isinstance(1, int)\n"
                    "def test_20_other_rule():\n    assert False\n"
                    "def test_2other():\n    assert False\n")
 
