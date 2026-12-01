@@ -284,6 +284,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
     kind = entry["kind"]
     unblocks = bool(entry.get("unblocks"))
     waiting_since = time.monotonic()
+    pressure_since: float | None = None
+    notified = False
     try:
         said: int | str | tuple = 0
         while True:
@@ -317,8 +319,22 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                     mine["admitted"] = entry["admitted"] = True
             if place <= 0 and busy is None and not low_memory:
                 _lane_event(entry, "lane admitted")
+                if notified:
+                    from forge import stops
+
+                    stops._notify("Forge", f"{entry.get('item') or 'This run'} starts.")
                 return entry
+            if not low_memory and busy is None:
+                pressure_since = None
             if low_memory or busy is not None:
+                now = time.monotonic()
+                if pressure_since is None:
+                    pressure_since = now
+                if kind != "test" and not notified and now - pressure_since >= 300:
+                    from forge import stops
+
+                    stops._notify("Forge", f"{entry.get('item') or 'This run'} waits for the machine load to fall.")
+                    notified = True
                 full_holders = holders if occupied >= size else []
                 pressure = ("memory" if low_memory else "busy",
                             tuple(run["id"] for run in full_holders), False)

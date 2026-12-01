@@ -875,6 +875,11 @@
       "key": "FORGE-REPAIRRUN-1",
       "title": "Run the full test suite after a default branch repair",
       "order": 136
+    },
+    {
+      "key": "FORGE-RUNNER-3",
+      "title": "Keep approved work moving to merge with every chat closed",
+      "order": 135
     }
   ],
   "epics": [

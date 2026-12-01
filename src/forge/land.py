@@ -491,8 +491,9 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     return text if not log.returncode else None
 
 
-def _restart(top: Path, runs: list[str], logs: dict[str, list[str]] | None = None) -> str:
-    """Run the failed jobs of each run again and wait for their second attempt. "" when they started,
+def _restart(top: Path, runs: list[str], logs: dict[str, list[str]] | None = None,
+             *, starting_attempt: int | None = None) -> str:
+    """Run the failed jobs of each run again and wait for their next attempt. "" when they started,
     "gh" when GitHub refused, else the run that had not started in time."""
     # All automatic job retries meet here, including combined-check recovery.
     # A red test or a log that names no changed file is not infrastructure evidence.
@@ -518,13 +519,14 @@ def _restart(top: Path, runs: list[str], logs: dict[str, list[str]] | None = Non
             if (text is None or _product_failure(text)
                     or job.get("conclusion") not in ("cancelled", "timed_out") and not _infrastructure(text)):
                 return "gh"
+    attempts = {run: starting_attempt or _attempt(top, run) or 1 for run in runs}
     for run in runs:
         if repo.run("gh", "run", "rerun", run, "--failed", cwd=top).returncode:
             return "gh"
     # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
     deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     for run in runs:
-        while (_attempt(top, run) or 0) <= 1:
+        while (_attempt(top, run) or 0) <= attempts[run]:
             left = deadline - time.monotonic()
             if left <= 0:
                 return run

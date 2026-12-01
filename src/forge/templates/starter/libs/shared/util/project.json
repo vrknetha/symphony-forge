@@ -4,7 +4,7 @@
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
-      "options": { "command": "eslint libs/shared/util" }
+      "options": { "command": "oxlint libs/shared/util" }
     },
     "test": {
       "executor": "nx:run-commands",

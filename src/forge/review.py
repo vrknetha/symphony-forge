@@ -24,7 +24,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, roles, score, spotted
+from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, roles, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
     _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
@@ -37,8 +37,7 @@ AUTOREVIEW_PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
 HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autoreview"
            for host in (".codex", ".claude")]
 # Untracked in the review tree, which branch mode leaves out of the diff.
-STANDARDS = "forge-standards.md"
-SPENT = "spent"  # beside the review tree: the engine's chat and token use
+STANDARDS = review_retry.STANDARDS
 SERIOUS = ("P0", "P1")
 # Bookkeeping, not product: state and unrelated planning files never make a review stale.
 BOOKKEEPING = (".factory/", "plans/")
@@ -806,7 +805,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
         images: set[str] | None = None, only: set[str] | None = None) -> dict[str, Any]:
-    """Review the branch head once, retrying once when a run doesn't finish. Returns the result."""
+    """Review the branch head and recover from an unfinished review when possible."""
     engine = require_engine(
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg, state, item)
     from forge import antigravity, design, records, story  # story imports review indirectly
@@ -922,46 +921,29 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                        prompt + "\n\n" + string.Template(rules).substitute(
                            standards=(Path(__file__).parent / "standards.md").read_text(
                                encoding="utf-8").strip()))
-        argv = [sys.executable, str(helper()), "--mode", "branch", "--base", review_base,
-                "--engine", "claude" if engine == "antigravity" else engine,
-                "--max-priority", "P3",  # the P0-only level applies after scoring
-                "--prompt-file", STANDARDS,
-                "--json-output", str(out)]
-        model = repo.models(cfg, "light_review" if light and engine == "antigravity" else "review", engine)
-        if prototype and engine != "antigravity":
-            chosen = repo.models(cfg, "light_review", engine)
-            model = {**model, **chosen, "effort": chosen.get("effort") or "medium"}
-        env = launcher = None
-        if engine == "antigravity":
-            argv += ["--claude-bin", sys.executable]
-            env = {**os.environ, "FORGE_REVIEW_ENGINE": engine,
-                   "FORGE_REVIEW_CONTEXT": json.dumps({
-                       "top": str(top), "item": item, "spent": str(tmp / SPENT),
-                       "model": model.get("model") or "default", "effort": model.get("effort") or "",
-                   })}
-        else:
-            if model.get("model"):
-                argv += ["--model", f"{engine}={model['model']}"]
-            if effort := model.get("effort"):
-                argv += ["--thinking", f"{engine}={effort}"]
-            launcher = _launcher(tmp / "bin", tree, engine)
-            if launcher:
-                argv += [f"--{engine}-bin", str(launcher)]
-        argv[1:1] = [str(Path(__file__).with_name("review_process.py")),
-                     str(tree),
-                     str(launcher) if os.name == "nt" and launcher else "",
-                     "parallel" if signoff_prompt else "serial"]
+        argv, env = review_retry.command(helper(), tmp, tree, out, review_base, top, item,
+                                         cfg, engine, light, prototype, bool(signoff_prompt))
+        switched, workspace = False, tmp
         with machine.agent_slot(top, "review", item):
             attempt, delay = 1, 30
-            while attempt <= (1 if signoff_prompt else 2):
+            while True:
                 with repo.record_run(top, item, "review", family=engine) as ran:
-                    findings, reason = autoreview.attempt(argv, tree, out, selected, top, item, ran["run_id"],
-                                                         strict=bool(signoff_prompt), env=env)
+                    git_config = (antigravity.clean_git(workspace, checkout=tree)
+                                  if switched and engine == "antigravity" else contextlib.nullcontext())
+                    with git_config:
+                        try:
+                            findings, reason = autoreview.attempt(
+                                argv, tree, out, selected, top, item, ran["run_id"],
+                                strict=bool(signoff_prompt), env={**os.environ, **env} if env else None)
+                        except repo.Refused as error:
+                            if not switched:
+                                raise
+                            findings, reason = [], str(error).partition("\n")[0]
                     if out.is_file():
                         shutil.copyfile(out, saved)
                     ran["outcome"] = "failed" if reason else "completed"
-                    ran.update(selected, **autoreview.spent(tmp / SPENT))
-                if not reason:
+                    ran.update(selected, **autoreview.spent(workspace / review_retry.SPENT))
+                if not reason or switched:
                     break
                 if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
                         and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
@@ -971,7 +953,20 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                     delay = min(delay * 2, 120)
                     continue
                 print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
-                attempt += 1
+                if signoff_prompt:
+                    break
+                if attempt == 1:
+                    attempt += 1
+                    continue
+                if "invalid body" not in reason or not (other := review_retry.fallback_family(
+                        top, cfg, state.get("worker"), item, engine)):
+                    break
+                switched, engine = True, other
+                selected.clear()
+                workspace = tmp / "fallback"
+                workspace.mkdir()
+                argv, env = review_retry.command(helper(), workspace, tree, out, review_base, top,
+                                                 item, cfg, engine, light, prototype, False)
         if reason:
             if saved.is_file():
                 print(f"Raw Autoreview output: {saved}", file=sys.stderr)
@@ -1162,33 +1157,3 @@ def declines(top: Path, base: str, result: dict[str, Any]) -> bool:
             finding["follow_up"] = score.DECLINED + reason
             changed = True
     return changed
-
-
-def _launcher(folder: Path, tree: Path, engine: str) -> Path | None:
-    """A `codex` or `claude` for the helper that runs the real one inside the reviewed checkout."""
-    real = shutil.which(os.environ.get(f"{engine.upper()}_BIN") or engine)
-    if not real:
-        return None  # the helper then finds no such engine itself and says so
-    command = [real]
-    if os.name == "nt" and engine == "codex" and Path(real).suffix.lower() == ".cmd":
-        # npm's shim merely runs this entry point with Node. Bypass cmd.exe here too.
-        entry = Path(real).parent / "node_modules/@openai/codex/bin/codex.js"
-        node = Path(real).with_name("node.exe")
-        if entry.is_file():
-            command = [str(node) if node.is_file() else shutil.which("node.exe") or "node.exe", str(entry)]
-    # ponytail: the old launcher also carried the Windows elevated-sandbox setting through the
-    # helper's --ignore-user-config; port it when a Windows review can't run its read-only shell.
-    folder.mkdir()
-    script = folder / f"{engine}_in_tree.py"
-    from forge.codex import QUIET
-    from forge.review_process import LAUNCHER
-    (folder.parent / SPENT).mkdir()
-    quiet = [arg for key, value in QUIET.items() for arg in ("-c", f"{key}={json.dumps(value)}")]
-    script.write_text(LAUNCHER.format(engine=engine, tree=str(tree), real=command, quiet=quiet,
-                                      spent=str(folder.parent / SPENT)), encoding="utf-8")
-    if os.name == "nt":
-        return script
-    launcher = folder / engine
-    launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
-    launcher.chmod(0o755)
-    return launcher

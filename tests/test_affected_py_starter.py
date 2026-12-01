@@ -44,10 +44,10 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
          ("playwright install", "test:browser", "playwright test"),
          ["api-types", "test:imports", "test:api"]),
         ("apps/web/src/index.css", ("pnpm install --frozen-lockfile", "uv --directory apps/api sync --frozen",
-                                   "api-types", "eslint", "tsc --build", "vitest run", "--changed"),
+                                   "api-types", "oxlint", "tsc --build", "vitest run", "--changed"),
          ("test:api", "ruff", "mypy", "test:browser", "playwright install", "playwright test"),
          ["api-types"]),
-        ("libs/shared/util/src/index.ts", ("eslint", "tsc --build", "vitest run"),
+        ("libs/shared/util/src/index.ts", ("oxlint", "tsc --build", "vitest run"),
          ("test:api", "ruff", "test:browser", "playwright install", "playwright test"),
          ["api-types"]),
     )

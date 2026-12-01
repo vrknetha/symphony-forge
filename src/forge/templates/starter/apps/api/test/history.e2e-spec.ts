@@ -13,8 +13,10 @@ describe('change history', () => {
       const membership = await organisations.membershipFor(${JSON.stringify(signedUp.body.data.id)});
       if (!membership) throw new Error('The person has no membership.');
       const principal = { id: ${JSON.stringify(signedUp.body.data.id)}, email: ${JSON.stringify(person.email)}, organisationId: membership.organisationId };
-      await history.record({ ...principal, viaAgent: 'the assistant' }, 'project.created', 'Assistant change');
-      await history.record(principal, 'project.updated', 'Direct change');
+      await prisma.$transaction(async (tx) => {
+        await history.record({ ...principal, viaAgent: 'the assistant' }, 'project.created', 'Assistant change', undefined, tx);
+        await history.record(principal, 'project.updated', 'Direct change', undefined, tx);
+      });
       return 'recorded';
     `)).toBe('recorded');
     const listed = await client.get('/api/v1/history').expect(200);

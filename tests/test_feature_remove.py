@@ -152,7 +152,8 @@ def _remove_by_hand(client: Path, stack: str, plural: str = "people") -> None:
     (client / f"apps/api/test/{plural}.e2e-spec.ts").unlink()
     title = "".join(word.capitalize() for word in plural.split("-"))
     _drop_lines(client, "apps/api/src/app.module.ts", f"{title}Module")
-    _drop_lines(client, "eslint.config.mjs", f"scope:{plural}'")
+    lint_config = ".oxlintrc.json" if (client / ".oxlintrc.json").is_file() else "eslint.config.mjs"
+    _drop_lines(client, lint_config, f"scope:{plural}")
     _edit(client, "scripts/test-build.mjs", lambda text: re.sub(
         rf"\s*'libs/{plural}/(?:server|contracts)/dist',", "", text))
     for rel, change in (
@@ -303,10 +304,12 @@ def test_1_the_check_lists_what_still_points_at_a_removed_feature(repo, gh, tmp_
     assert (code, ALL_CLEAR in listing) == (0, True), listing
 
     # A wiring line left in place after the list is listed too.
-    repo.git("checkout", "--", wiring if _is_python(case) else "eslint.config.mjs", cwd=client)
+    lint_config = wiring if _is_python(case) else (
+        ".oxlintrc.json" if (client / ".oxlintrc.json").is_file() else "eslint.config.mjs")
+    repo.git("checkout", "--", lint_config, cwd=client)
     code, listing = _check(repo, client, "people")
     leftover = {path for path, _ in _listed(listing)}
-    assert code != 0 and (wiring if _is_python(case) else "eslint.config.mjs") in leftover, listing
+    assert code != 0 and lint_config in leftover, listing
 
 
 def _no_comments(output: str) -> bool:
@@ -496,7 +499,8 @@ STEPS = ("### Removing a feature "
 TS_LIST = ("The fixed list, TypeScript. Delete: `libs/<plural>/` and `apps/api/test/<plural>.e2e-spec.ts`. "
            "Edit: the import and the entry in `apps/api/src/app.module.ts`; the dependency in "
            "`apps/api/package.json`; the reference in `apps/api/tsconfig.json`; the `scope:<plural>` line in "
-           "`eslint.config.mjs`; the two `dist` names in `scripts/test-build.mjs`; the feature's importer blocks "
+           "`.oxlintrc.json` (or `eslint.config.mjs` if the app uses ESLint); the two `dist` names in "
+           "`scripts/test-build.mjs`; the feature's importer blocks "
            "and the app's dependency lines in `pnpm-lock.yaml`; the calls to the removed feature's API in "
            "`apps/api/test/database.e2e-spec.ts` (the starter's `projects` calls `/api/v1/projects` there, and "
            "the check lists those calls). Keep: the Prisma schema file, the migration "
@@ -546,7 +550,8 @@ DELETES = {
 
 # What `forge upgrade` and `forge sync` may change in the adopted app: Forge's own folders and files,
 # the upgrade fix's record and the pin in forge.toml. No app file and nothing under docs/.
-SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.agents/(hooks|skills)\.json|\.factory/fixes/{re.escape(UPGRADE)}\.json"
+SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.factory/fixes/{re.escape(UPGRADE)}\.json"
+                    r"|\.agents/(hooks|skills)\.json"
                     r"|\.gitattributes|\.github/workflows/forge\.yml|AGENTS\.md|forge\.toml")
 
 
