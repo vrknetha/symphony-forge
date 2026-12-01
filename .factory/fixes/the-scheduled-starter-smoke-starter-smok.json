@@ -1,0 +1,16 @@
+{
+  "base": "2688d7ffed9ebe15810326d5908e44c5e94b15ff",
+  "branch": "fix/the-scheduled-starter-smoke-starter-smok",
+  "done_when": "python-feature-permissions-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T09:23:19.688900+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The scheduled Starter smoke (starter-smoke.yml) run fails on main"
+}
