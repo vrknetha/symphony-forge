@@ -12,7 +12,7 @@ import pytest
 
 from test_close import env  # noqa: F401
 from test_merge_command import _merge_at_github
-from test_nightly_result_controls_merges import NIGHTLY_RUNS, NIGHTLY_URL, _ready_task
+from test_nightly_result_controls_merges import NIGHTLY_RUNS, NIGHTLY_URL, REPAIR, _ready_task
 
 STORY = "nightly-hold-manual-run"
 
@@ -52,5 +52,5 @@ def test_1_newest_finished_full_run_decides_story_merge(env, latest, conclusion)
     else:
         assert merged.returncode != 0
         assert f"The full run Repair full suite ({NIGHTLY_URL}) failed. Hold this task." in merged.stderr
-        assert "After the repair, start a full run by hand on the default branch to clear the hold." in merged.stderr
+        assert REPAIR in merged.stderr
         assert not env.gh_calls("pr", "merge")
