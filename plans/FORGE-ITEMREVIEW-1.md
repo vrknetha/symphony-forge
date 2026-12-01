@@ -1,10 +1,12 @@
 # Choose a reviewer for each item
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- Choose an eligible reviewer for a task or fix without changing the settings shared by other items.
+- Run `forge close <item> --reviewer <family>` to choose an eligible reviewer for one task or fix without changing the settings shared by other items. Forge remembers the choice when the item needs another review.
+
+Design: none (the option fits the existing close step)
 
 ## Why
 
@@ -16,49 +18,30 @@ Forge shares one review family across work folders, so a choice that works for o
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Add `--reviewer <family>` to `forge close <item>` for Claude (`claude`), Codex (`codex`) and Antigravity (`antigravity`). Apply a choice from the command first, then the item's saved choice, then the existing repository and clone settings and defaults. Reuse the same family selection for the early check and the review that runs. The existing eligibility checks still apply to explicit choices, including installation and whether that family built any round of the item. A refusal for a builder family tells the owner how to retry with another family for that item. Reject the option with `--show`, `--no-review` or `--resolve`, which have their own purposes.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Save a valid new choice in the existing item record on its branch. Check eligibility before close merges or saves state. After close reconciles the branch and reloads the record, apply the same precedence and check the choice against the current record before saving it. A refused choice leaves any saved choice in place. Plain close, including one started by the background runner or a retry before merge, uses the saved choice when a new model review is needed. Changing the choice follows the existing rules for reusing review evidence and counting rounds.
+
+   Start with one command regression in `tests/test_item_reviewer_choice.py`, labelled `STORY = "FORGE-ITEMREVIEW-1"`. In a fresh repo with `tools = "both"` and one clone-wide `reviews = "claude"` setting, use the existing close fixture to prepare a Claude-built task and a Codex-built fix. Close the task with `--reviewer codex` and the fix with `--reviewer claude`. Both must report Ready, and the calls recorded by the Autoreview stub must name the requested family for each item. Refuse Claude as the reviewer for the Claude-built task without making a review call. Commit a new product change to that task and close it without the flag. Inspect the next review call for Codex and compare both shared settings files with their original contents. Run this test before the production change and record the failure at the new close option, then rerun it after the change.
+
+   Update close help and the coordinator guide with the option, its eligibility rules and how long the choice lasts. Update the worker brief's recovery instruction and regenerate the checked-in command page and guides with `uv run --frozen forge sync`.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| REVIEWER | Choose a reviewer at close | An eligible reviewer choice saved for one task or fix, proved through the close command under shared settings | 1 | `src/forge/cli.py`, `src/forge/close.py`, `src/forge/roles.py`, `src/forge/templates/skill.md`, `src/forge/templates/brief.md`, `docs/commands.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_item_reviewer_choice.py`, `tests/test_personal_review_choice.py`, `tests/test_thinreview_family.py`, `tests/test_split_commands.py` | `tests/test_item_reviewer_choice.py::test_1_two_items_close_with_their_own_reviewers` (new, fails before the change and passes afterward), `tests/test_personal_review_choice.py`, `tests/test_thinreview_family.py` (refusal guidance), `tests/test_split_commands.py` (close help) | | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- `src/forge/routing.py` already loads the shared review settings. `src/forge/close.py` checks the family before merging and separately routes the settings after refreshing the branch. Apply the item choice at both points and let `src/forge/review.py` use its current model settings and Autoreview runner. Plan reads and client sign-off keep their current routing.
+- New repos have the option from their first close. Existing repos get it when they upgrade to the release that includes this story. Records without a saved choice keep today's selection rules. The optional field needs no migration.
+- One part is enough for the close option, the command regression and the guide. Keep `src/forge/close.py` within the 1,200-line limit. Run the two cheap repository checks named in `AGENTS.md` before the builder round ends.
