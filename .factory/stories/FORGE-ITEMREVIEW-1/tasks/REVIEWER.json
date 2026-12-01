@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-ITEMREVIEW-1-REVIEWER",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T11:00:51.879518+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T11:01:23.929128+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "f877928963001a153a7679e6656c5cdc1897aac9",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
