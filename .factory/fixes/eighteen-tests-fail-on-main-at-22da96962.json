@@ -1,0 +1,16 @@
+{
+  "base": "22da969627b8cb77cd8c78a5d2e2587330810477",
+  "branch": "fix/eighteen-tests-fail-on-main-at-22da96962",
+  "done_when": "Reproduce the 18 reported failures locally, repair each against the approved Done-when, and get a green full run on main.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T01:03:51.221825+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Eighteen tests fail on main at 22da96962 and block the v1.2.55 release, including merge tests that still expect a fresh CI run after changes that touch different files."
+}
