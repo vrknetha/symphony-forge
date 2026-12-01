@@ -23,13 +23,18 @@ NON_LINUX_CMD = re.compile(
 )
 
 REFUSALS = {
-    "off": (
-        "AWS runners are off in this repo's forge.toml.",
-        'ask the owner, then turn them on in a settings fix: aws_runners = "<account>/<region>"',
+    "retired": (
+        "forge.toml has aws_runners, which this Forge release no longer reads.",
+        'in a settings fix, remove aws_runners; to use AWS, set runners = "aws" and put its account '
+        'and region in aws_account = "<12-digit account>/<region>"',
+    ),
+    "no_account": (
+        'forge.toml has runners = "aws" but no aws_account, so Forge does not know which AWS account pays.',
+        'ask the owner, then add it in a settings fix: aws_account = "<12-digit account>/<region>"',
     ),
     "bad_setting": (
-        'forge.toml\'s aws_runners must be "<12-digit account>/<region>", not {value!r}.',
-        "ask the owner to fix aws_runners in a settings fix",
+        'forge.toml\'s aws_account must be "<12-digit account>/<region>", not {value!r}.',
+        "ask the owner to fix aws_account in a settings fix",
     ),
     "other_runner": (
         "forge.toml sets test_runner to {runner}, so test jobs would not use AWS.",
@@ -56,16 +61,15 @@ REFUSALS = {
     "wrong_account": (
         "This AWS sign-in is account {account} in {region}; forge.toml names "
         "{expected_account}/{expected_region}, which pays for this repo's runners.",
-        "sign in to {expected_account}, or ask the owner to change aws_runners",
+        "sign in to {expected_account}, or ask the owner to change aws_account",
     ),
 }
 
 
-def main(args: Any) -> int:
-    """`forge lanes --aws setup|off|status`."""
-    top = repo.root()
-    if args.aws == "setup":
-        return setup(top, args)
+def runners(top: Path, args: Any, cfg: dict[str, Any]) -> int:
+    """`forge lanes --runners setup|status|off` when forge.toml has runners = "aws"."""
+    if args.runners == "setup":
+        return setup(top, args, cfg)
     print("Nothing created yet.")
     return 0
 
@@ -84,14 +88,11 @@ def _last_line(text: str) -> str:
     return lines[-1] if lines else "no details"
 
 
-def setup(top: Path, args: Any) -> int:
+def setup(top: Path, args: Any, cfg: dict[str, Any]) -> int:
     """Check every precondition before creating any AWS or GitHub resource."""
-    repo.check_pin(top, words="lanes")
-    cfg = repo.config(top)
-
-    setting = cfg["aws_runners"]
+    setting = cfg["aws_account"]
     if not setting:
-        repo.refuse(REFUSALS["off"])
+        repo.refuse(REFUSALS["no_account"])
     match = ACCOUNT_REGION.fullmatch(setting)
     if not match:
         repo.refuse(REFUSALS["bad_setting"], value=setting)

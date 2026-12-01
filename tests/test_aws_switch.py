@@ -1,5 +1,6 @@
 """FORGE-PROVIDER-1 SWITCH: AWS runners are off by default, setup refuses what it must, and
-test_runner = "forge-aws" routes Linux test jobs and the nightly full run to AWS."""
+test_runner = "forge-aws" routes Linux test jobs and the nightly full run to AWS.
+FORGE-RUNNERS-1 names the provider: runners = "off" or "aws", with aws_account for AWS setup."""
 from __future__ import annotations
 
 import json
@@ -15,6 +16,7 @@ from aws_fakes import aws_calls, clear_aws_calls, install_fake_aws, set_aws_stat
 STORY = "FORGE-PROVIDER-1"
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows")
 ROOT = Path(__file__).resolve().parents[1]
+ACCOUNT = "123456789012/ap-south-1"
 
 
 def _job_runs_on(workflow: str) -> dict[str, str]:
@@ -54,7 +56,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     repo.git("init", "-q", "-b", "main", str(client))
     repo.git("remote", "add", "origin", str(origin), cwd=client)
 
-    # New repo: forge init leaves aws_runners unset and makes no AWS or runner-related GitHub call.
+    # New repo: forge init leaves runners unset and makes no AWS or runner-related GitHub call.
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", stdout="{}")
     gh.respond("api", "--method", "PUT", "repos/{owner}/{repo}/branches/main/protection", stdout="{}")
     init = repo.forge("init", "--actions", "yes", cwd=client)
@@ -66,7 +68,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     gh_after_init = len(gh.calls())
 
     config_text = (client / "forge.toml").read_text(encoding="utf-8")
-    assert "aws_runners" not in config_text
+    assert "runners" not in config_text and "aws_account" not in config_text
     assert repo.forge("sync", cwd=client).returncode == 0
     default_workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert "forge-aws" not in default_workflow
@@ -78,27 +80,27 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     }
     assert aws_calls(repo.bin) == []
     assert len(gh.calls()) == gh_after_init
-    # Guide in both host skills documents aws_runners and waiting for verified setup before forge-aws.
+    # Guide in both host skills documents the runner settings, the commands and the retired setting.
     for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
         guide = (client / rel).read_text(encoding="utf-8")
-        assert "aws_runners" in guide and "forge lanes --aws setup" in guide and 'test_runner = "forge-aws"' in guide
+        for words in ('runners = "aws"', "aws_account", 'test_runner = "forge-aws"', "forge lanes --runners setup",
+                      "forge lanes --runners status", "forge lanes --runners off", "aws_runners"):
+            assert words in guide, (rel, words)
+    # Help and the command reference name the new command, not the retired flag.
+    help_text = repo.forge("lanes", "--help", cwd=client).stdout
+    assert "--runners" in help_text and "--aws" not in help_text
+    reference = (ROOT / "docs/commands.md").read_text(encoding="utf-8")
+    assert "`--runners setup`, `--runners status` or `--runners off`" in reference and "--aws" not in reference
 
     # Option refusals on `forge lanes`.
-    both = repo.forge("lanes", "--box", "setup", "--aws", "setup", cwd=client)
+    both = repo.forge("lanes", "--box", "setup", "--runners", "setup", cwd=client)
     assert both.returncode != 0
-    assert "Use --box or --aws, not both." in both.stderr
-    bare_opt = repo.forge("lanes", "--max-machines", "2", cwd=client)
-    assert bare_opt.returncode != 0
-    assert "Use --max-machines, --budget, --email and --region only with --aws setup." in bare_opt.stderr
+    assert "Use --box or --runners, not both." in both.stderr
+    for args in (("--max-machines", "2"), ("--runners", "status", "--budget", "5")):
+        bare_opt = repo.forge("lanes", *args, cwd=client)
+        assert bare_opt.returncode != 0
+        assert "Use --max-machines, --budget, --email and --region only with --runners setup." in bare_opt.stderr
 
-    # Off setting refuses before calling aws or gh.
-    off = repo.forge("lanes", "--aws", "setup", cwd=client)
-    assert off.returncode != 0
-    assert "AWS runners are off in this repo's forge.toml." in off.stderr
-    assert aws_calls(repo.bin) == []
-    assert len(gh.calls()) == gh_after_init
-
-    # Turn on aws_runners alone: workflow bytes do not change.
     base_toml = (client / "forge.toml").read_text(encoding="utf-8")
 
     def write_toml(extra: str) -> None:
@@ -107,30 +109,62 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
                          if not (("=" in line) and line.split("=")[0].strip() in keys)) + "\n"
         (client / "forge.toml").write_text(extra + kept, encoding="utf-8")
 
-    write_toml('aws_runners = "123456789012/ap-south-1"\n')
+    # An absent or explicit off setting refuses every runner operation before calling aws or gh.
+    for setting in ("", 'runners = "off"\n'):
+        write_toml(setting)
+        for action in ("setup", "status", "off"):
+            off = repo.forge("lanes", "--runners", action, cwd=client)
+            assert off.returncode != 0
+            assert 'This repo\'s forge.toml has runners = "off", so Forge manages no CI runners.' in off.stderr
+            assert 'Next: ask the owner, then choose a provider in a settings fix: runners = "aws"' in off.stderr
+    assert aws_calls(repo.bin) == []
+    assert len(gh.calls()) == gh_after_init
+
+    # AWS with a missing or malformed account and region refuses setup before any provider call.
+    write_toml('runners = "aws"\n')
+    no_target = repo.forge("lanes", "--runners", "setup", cwd=client)
+    assert no_target.returncode != 0
+    assert 'forge.toml has runners = "aws" but no aws_account' in no_target.stderr
+    assert 'aws_account = "<12-digit account>/<region>"' in no_target.stderr
+    write_toml('runners = "aws"\naws_account = "ap-south-1"\n')
+    bad_target = repo.forge("lanes", "--runners", "setup", cwd=client)
+    assert bad_target.returncode != 0
+    assert "forge.toml's aws_account must be \"<12-digit account>/<region>\", not 'ap-south-1'." in bad_target.stderr
+    assert aws_calls(repo.bin) == []
+    assert len(gh.calls()) == gh_after_init
+
+    # AWS status and turn-off report that nothing exists yet.
+    write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\n')
+    for action in ("status", "off"):
+        done = repo.forge("lanes", "--runners", action, cwd=client)
+        assert done.returncode == 0, done.stderr
+        assert done.stdout == "Nothing created yet.\n"
+    assert aws_calls(repo.bin) == []
+
+    # Turning on runners alone does not change the workflow bytes.
     assert repo.forge("sync", cwd=client).returncode == 0
     assert (client / ".github/workflows/forge.yml").read_text(encoding="utf-8") == default_workflow
 
     # Refusal: test_runner set to a label other than forge-aws.
-    write_toml('aws_runners = "123456789012/ap-south-1"\ntest_runner = "custom-runner"\n')
-    other = repo.forge("lanes", "--aws", "setup", cwd=client)
+    write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\ntest_runner = "custom-runner"\n')
+    other = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert other.returncode != 0
     assert "forge.toml sets test_runner to custom-runner, so test jobs would not use AWS." in other.stderr
 
     # Refusal (note 66): non-Linux runner (Windows, macOS) or non-Linux test command.
     for bad_runner in ("windows-2022", "macos-14"):
-        write_toml(f'aws_runners = "123456789012/ap-south-1"\nrunner = "{bad_runner}"\n')
-        non_linux = repo.forge("lanes", "--aws", "setup", cwd=client)
+        write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\nrunner = "{bad_runner}"\n')
+        non_linux = repo.forge("lanes", "--runners", "setup", cwd=client)
         assert non_linux.returncode != 0
         assert bad_runner in non_linux.stderr and "Linux" in non_linux.stderr
-    write_toml('aws_runners = "123456789012/ap-south-1"\ntest = "powershell -File run.ps1"\n')
-    win_cmd = repo.forge("lanes", "--aws", "setup", cwd=client)
+    write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\ntest = "powershell -File run.ps1"\n')
+    win_cmd = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert win_cmd.returncode != 0
     assert "non-Linux test command" in win_cmd.stderr and "Linux" in win_cmd.stderr
 
     # Refusal: origin is not a GitHub repository URL.
-    write_toml('aws_runners = "123456789012/ap-south-1"\n')
-    no_gh_origin = repo.forge("lanes", "--aws", "setup", cwd=client)
+    write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\n')
+    no_gh_origin = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert no_gh_origin.returncode != 0
     assert "origin remote does not point to a GitHub repository" in no_gh_origin.stderr
 
@@ -145,7 +179,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
                stdout=json.dumps({"id": 42, "full_name": "acme/public-demo", "private": False}))
     with monkeypatch.context() as env:
         env.setenv("GH_HOST", "other.example.test")
-        pub = repo.forge("lanes", "--aws", "setup", cwd=client)
+        pub = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert pub.returncode != 0
     assert "acme/public-demo is public." in pub.stderr
     assert "public repositories" in pub.stderr
@@ -157,7 +191,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     # Refusal: GitHub answers for a different repo than origin.
     gh.respond("api", "repos/acme/public-demo",
                stdout=json.dumps({"id": 99, "full_name": "acme/private-other", "private": True}))
-    mismatch = repo.forge("lanes", "--aws", "setup", cwd=client)
+    mismatch = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert mismatch.returncode != 0
     assert "acme/private-other" in mismatch.stderr and "acme/public-demo" in mismatch.stderr
 
@@ -166,7 +200,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
 
     # Refusal: gh api fails.
     gh.respond("api", "repos/acme/demo", stderr="HTTP 401: Bad credentials\n", exit=1)
-    gh_err = repo.forge("lanes", "--aws", "setup", cwd=client)
+    gh_err = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert gh_err.returncode != 0
     assert "Forge could not read if acme/demo is private:" in gh_err.stderr
     assert "HTTP 401: Bad credentials" in gh_err.stderr
@@ -182,31 +216,31 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
         if not (Path(part) / "aws").is_file()
     )
     monkeypatch.setenv("PATH", f"{repo.bin}{os.pathsep}{clean_path}")
-    no_cli = repo.forge("lanes", "--aws", "setup", cwd=client)
+    no_cli = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert no_cli.returncode != 0
     assert "Forge needs the AWS CLI version 2 signed in on this laptop." in no_cli.stderr
 
     # Refusal: AWS CLI version 1.
     install_fake_aws(repo.bin, {"version": "aws-cli/1.32.0 Python/3.11.8", "region": "ap-south-1"})
-    v1 = repo.forge("lanes", "--aws", "setup", cwd=client)
+    v1 = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert v1.returncode != 0
     assert "Forge needs the AWS CLI version 2 signed in on this laptop." in v1.stderr
 
     # Refusal: failed sts get-caller-identity.
     set_aws_state(repo.bin, {"sts_exit": 255, "region": "ap-south-1"})
-    no_auth = repo.forge("lanes", "--aws", "setup", cwd=client)
+    no_auth = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert no_auth.returncode != 0
     assert "Forge needs the AWS CLI version 2 signed in on this laptop." in no_auth.stderr
 
     # Refusal: wrong account.
     set_aws_state(repo.bin, {"identity": {"Account": "999999999999"}, "region": "ap-south-1"})
-    wrong_acct = repo.forge("lanes", "--aws", "setup", cwd=client)
+    wrong_acct = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert wrong_acct.returncode != 0
     assert "This AWS sign-in is account 999999999999 in ap-south-1; forge.toml names 123456789012/ap-south-1" in wrong_acct.stderr
 
     # Refusal: wrong region.
     set_aws_state(repo.bin, {"identity": {"Account": "123456789012"}, "region": "us-east-1"})
-    wrong_reg = repo.forge("lanes", "--aws", "setup", cwd=client)
+    wrong_reg = repo.forge("lanes", "--runners", "setup", cwd=client)
     assert wrong_reg.returncode != 0
     assert "This AWS sign-in is account 123456789012 in us-east-1; forge.toml names 123456789012/ap-south-1" in wrong_reg.stderr
 
@@ -217,10 +251,10 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
 
     # Matching account and region passes checks (both ubuntu-24.04 and documented self-hosted Linux runner).
     for ok_runner in ("ubuntu-24.04", "self-hosted"):
-        write_toml(f'aws_runners = "123456789012/ap-south-1"\nrunner = "{ok_runner}"\n')
+        write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\nrunner = "{ok_runner}"\n')
         clear_aws_calls(repo.bin)
         set_aws_state(repo.bin, {"identity": {"Account": "123456789012"}, "region": "ap-south-1"})
-        ok = repo.forge("lanes", "--aws", "setup", cwd=client)
+        ok = repo.forge("lanes", "--runners", "setup", cwd=client)
         assert ok.returncode == 0, ok.stderr
         assert "Nothing created yet." in ok.stdout
 
@@ -230,7 +264,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     for groups in (2, 1):
         write_toml(
             'test = "echo {group}/{groups}"\n'
-            'aws_runners = "123456789012/ap-south-1"\n'
+            f'runners = "aws"\naws_account = "{ACCOUNT}"\n'
             'test_runner = "forge-aws"\n'
             f"groups = {groups}\n"
         )

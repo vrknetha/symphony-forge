@@ -851,11 +851,6 @@
       "order": 134
     },
     {
-      "key": "FORGE-RUNNER-3",
-      "title": "Keep approved work moving to merge with every chat closed",
-      "order": 135
-    },
-    {
       "key": "FORGE-ASKEFFORT-1",
       "title": "Choose a thinking level for each Forge question",
       "order": 135
@@ -874,6 +869,16 @@
     {
       "key": "FORGE-RELEASEBRANCH-1",
       "title": "Release from a separate production branch",
+      "order": 135
+    },
+    {
+      "key": "FORGE-RUNNERS-1",
+      "title": "Choose CI runners by provider name",
+      "order": 136
+    },
+    {
+      "key": "FORGE-RUNNER-3",
+      "title": "Keep approved work moving to merge with every chat closed",
       "order": 135
     }
   ],

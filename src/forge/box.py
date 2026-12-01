@@ -1,10 +1,11 @@
-"""Machines that run a repo's work besides this laptop: the record of the one this clone uses."""
+"""Machines that run a repo's work besides this laptop: providers, and the record of the box this clone uses."""
+import importlib
 import json
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from forge import box_ssh, repo
+from forge import repo
 
 
 class ProviderError(Exception):
@@ -13,11 +14,24 @@ class ProviderError(Exception):
         self.code, self.message = code, message
 
 
-PROVIDERS = {"ssh": box_ssh}
+# Each provider's name: the use it supports (forge.toml's boxes or runners) and its module.
+PROVIDERS = {"ssh": ("boxes", "box_ssh"), "aws": ("runners", "aws")}
+RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no CI runners.',
+               'ask the owner, then choose a provider in a settings fix: runners = "aws" and '
+               'aws_account = "<12-digit account>/<region>"')
 
 
 def provider(name: str) -> ModuleType:
-    return PROVIDERS[name]
+    return importlib.import_module(f"forge.{PROVIDERS[name][1]}")
+
+
+def config_problem(use: str, name: Any) -> str:
+    """forge.toml's problem with a boxes or runners value, or "" for off or a provider of that use."""
+    if use == "aws_runners":
+        from forge import aws
+        repo.refuse(aws.REFUSALS["retired"])
+    names = ["off", *(key for key, (supports, _) in PROVIDERS.items() if supports == use)]
+    return "" if name in names else f"{use} must be one of {', '.join(names)}"
 
 
 def _file(top: Path) -> Path:
@@ -36,6 +50,15 @@ def save(top: Path, saved: dict[str, Any] | None) -> None:
         _file(top).unlink(missing_ok=True)
     else:
         _file(top).write_text(json.dumps(saved), encoding="utf-8")
+
+
+def runners(top: Path, args: Any) -> int:
+    """`forge lanes --runners setup|status|off`, run by the provider forge.toml's runners names."""
+    repo.check_pin(top, words="lanes")
+    cfg = repo.config(top)
+    if cfg["runners"] == "off":
+        repo.refuse(RUNNERS_OFF)
+    return provider(cfg["runners"]).runners(top, args, cfg)
 
 
 def command(top: Path, args: Any) -> int:

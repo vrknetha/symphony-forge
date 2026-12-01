@@ -24,7 +24,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, NoReturn
 
-from forge import __version__
+from forge import __version__, box  # box imports repo too; each uses the other only when called
 
 # Every Forge command loads this shared runtime; child processes consume the recorded lock.
 os.environ["UV_FROZEN"] = "1"
@@ -568,19 +568,19 @@ KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": st
         "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
         "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str, "release_branch": str,
-        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "aws_runners": str}
+        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "runners": str, "aws_account": str}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
             "signoff": "", "runner": "ubuntu-24.04", "test_runner": "", "codex_fast": "off",
             "stop_default": "narrow", "merge": "human", "stack": "on", "checks": [], "interfaces": [], "always_test": [],
-            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "aws_runners": ""}
+            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "runners": "off", "aws_account": ""}
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
            "workers": (*FAMILIES, "split"), "reviews": FAMILIES,
            "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
-           "test_place": ("ci", "local"), "test_select": ("related", "small"), "boxes": ("off", "ssh")}
+           "test_place": ("ci", "local"), "test_select": ("related", "small")}
 # signoff pins the client's sign-off record: a decision directly under docs/decisions whose slug
 # ends in client-signoff, as `forge decision new` names it and the old Forge accepted it.
 SIGNOFF = re.compile(r"docs/decisions/[0-9]{4,}-[a-z0-9-]*client-signoff\.md")
@@ -910,6 +910,7 @@ def _config_problem(data: dict[str, Any]) -> str:
     if "version" not in data:
         return "it has no version"
     for key, value in data.items():
+        if key in ("boxes", "runners", "aws_runners") and (issue := box.config_problem(key, value)): return issue
         kind = KEYS.get(key)
         if kind is None:
             return f"{key!r} is not a forge.toml key"
@@ -972,7 +973,8 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         if pending.get("head"):
             handed = run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
             pinned = _pin(handed.stdout)
-    pinned = pinned or config(top)["version"].removeprefix("v")
+    older = _pin(text := (top / "forge.toml").read_text(encoding="utf-8"))  # it reads settings by its own rules
+    pinned = pinned or (older if VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))
     if pinned == __version__:
         return
     from forge import story
@@ -990,7 +992,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if branch == default_branch(top) and _older(pinned) and _older(landed):
         upgrade = next((branch[4:] for branch, path in trees.items()
                         if branch.startswith("fix/") and here.get(path) == __version__), "")
-        if upgrade:
+        if upgrade and not re.search(r"^\s*aws_runners\s*=", text, re.M):  # else the old pin reads it
             print(f"Forge v{__version__} runs here while the upgrade in fix {upgrade} waits for its "
                   "merge.", file=sys.stderr)
             return
