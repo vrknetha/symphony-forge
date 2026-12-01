@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-01T00:58:44.529108+00:00
-seconds: 569.031
-read_hash: bff4d840131eaf270383af17afaeccbb5b30dd9d
-round: 1
-passed: no
-doc_seen: bff4d840131eaf270383af17afaeccbb5b30dd9d
+read_at: 2026-12-01T01:10:37.454939+00:00
+seconds: 101.203
+read_hash: 000e81e9a4bcf122b1f1d72baf81f65c44b7db8a
+round: 2
+passed: yes
+doc_seen: 000e81e9a4bcf122b1f1d72baf81f65c44b7db8a
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 65452aaccc3397144b2154a855877bfca6a9d34b
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -91,3 +91,17 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - a human merges a PR on GitHub and runs `forge next`, or stops/approvals exist from direct `forge` commands
    Gain 4, Work 2, Harm 2
    Disposition: keep - fixed in the plan: the `forge next` header is cut (it already shows each item). The list is stated to be the runner's recorded stops, Done-when 4 and Risks say so, and the merged-on-GitHub lag is an accepted limit.
+
+## Round 2
+
+9. Not fixed 2: Item 1's replacement ("red check with `failing == []` gets a fix round") still breaks `tests/test_land.py` (`skipped-skipping`) and misreads `worker._failing`, which already gives a fix round for unreadable logs on `fail` checks
+   Raise: Plan gap
+   In `src/forge/worker.py:579-598`, `_failing(branch)` appends `(check.get("name", "a check"), ...)` for every check with `bucket == "fail"` even when both `gh run view` and `gh api .../logs` fail or the link has no job ID, so a failed check with an unreadable log already returns non-empty `failing` (`[("tests", "")]`) and already gets a fix round in `src/forge/land.py:253`. `failing == []` happens only when `gh pr checks` returns unreadable JSON, or when no check has `bucket == "fail"` (i.e., `cancelled` or `skipped`). Treating `failing == []` (except `cancelled`) as `what = "the failing checks"` gives a fix round to a skipped required check and directly breaks `tests/test_land.py:347-355,406` (`test_2_fix_rounds_stop_after_one[skipped-skipping]`), contradicting line 55 ("`tests/test_land.py` ... stay as they are"). Either cut this bullet (the 1 Dec macOS stop was `cancelled`, already covered by bullet 2) or narrow it explicitly to `gh pr checks` failing while keeping `bucket == "skipping"` stopped.
+   Case: normal use - a required check is skipped on a pull request (pinned by `tests/test_land.py:406`), or a builder writes `test_1` for an unreadable log on a `fail` check and finds it already passes on main
+   Gain 4, Work 1, Harm 2
+   Disposition: keep - must prove all: add a test that proves it
+
+10. Advisory: Making `mainred.ended` return `True` on `stops.parked(top, fix)` releases held branches prematurely when a repair fix is ready for human merge
+    Raise: Functional
+    Under `merge = "human"`, when a default-branch repair fix passes review and CI and becomes ready for a person to merge, `src/forge/runner.py:488-492` calls `stops.ended(top, fix, 0, lines)`, which records `fix` in `runner.json["told"]` and makes `stops.parked(top, fix)` return `True`. If `src/forge/mainred.py:131-138` (`ended`) treats any `stops.parked(top, fix)` as ended, held branches are immediately released (`src/forge/land.py:177-180`) to run a builder round against the still-red default branch while the repair fix is simply waiting for the human to merge it. Exclude ready-for-human-merge repairs (e.g., check that the repair's readiness is not `ready` under human merge) before treating `stops.parked` as stopped.
+    Gain 3, Work 1, Harm 2
