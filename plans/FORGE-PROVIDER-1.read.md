@@ -403,37 +403,37 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Security  
     Case: normal use - A person has AWS’s DynamoDB read-only policy but cannot read Secrets Manager. [The plan](/plans/FORGE-PROVIDER-1.md:62) stores the one-use runner configuration in the table while the machine starts. The restriction to one machine item applies to the machine role, not to that person’s role. They can scan the table, start the runner elsewhere first, and receive a job and its credentials. AWS’s [DynamoDB read-only policy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonDynamoDBReadOnlyAccess.html) permits `Scan`.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now keeps each runner's one-use configuration in its own AWS secret, readable only by that machine and deleted after startup; the table holds only job and machine state.
 
 61. **Blocking: Not done: setup cannot obtain the token needed to look up the private repo.**  
     Raise: Not done  
     Case: normal use - After the owner installs the App, [setup](/plans/FORGE-PROVIDER-1.md:89) looks up the private repo’s name before it looks up the App installation. The function has the App key and repo ID, but no installation ID or installation token. GitHub requires an installation token to read private repository metadata, and [requires the installation ID to create that token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). Setup therefore cannot reach its verified state through the specified calls.  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now lists the App's installations first and checks every repo each installation reaches with that installation's own token before it reads the private repo or issues tokens.
 
 62. **Blocking: Not done: the timer cannot find waiting jobs.**  
     Raise: Not done  
     Case: normal use - Two machines are busy and a third job waits. [The table](/plans/FORGE-PROVIDER-1.md:60) has only `pk` as its key, and each waiting job has a different `wait#<id>` key. The timer’s role has `Query` but no `Scan`; [DynamoDB Query requires equality on one partition key](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Query.html). The timer cannot enumerate the waiting jobs when a place becomes free.  
     Gain 5, Work 1, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now has the existing timer scan every page of the repo's table and pick the oldest waiting job when a place opens.
 
 63. **Blocking: Disputed keep 57: a runner taking another job can strand the original job.**  
     Raise: Not done  
     Case: normal use - With one place, job A’s event starts a runner, but GitHub assigns an older queued job B to it because both use the same label. After B finishes, A is still queued. If A’s wait record remains, [the retry](/plans/FORGE-PROVIDER-1.md:95) uses the same `job-<id>` EC2 client token as the first successful launch. AWS returns the original, now-terminated instance instead of starting another. If the wait record was removed on admission, the timer has no record to retry. This is a stuck job, beyond finding 57’s wrong-branch cost. [AWS idempotency rules](https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html)  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now keeps job A waiting until GitHub assigns or ends it, records the job the machine really took, and uses a fresh launch token after the old machine is confirmed gone.
 
 64. **Blocking: Not done: the turn-off instructions can strand their own settings fix.**  
     Raise: Not done  
     Case: normal use - The owner follows [the guide](/plans/FORGE-PROVIDER-1.md:105): delete the AWS runners first, then make a settings fix to remove `test_runner`. The settings-fix worker edits only `forge.toml`; [the existing guide](/src/forge/templates/skill.md:432) runs sync after that fix. Its pull request therefore still uses the committed workflow’s `forge-aws` label, but the runners have been deleted, so required tests cannot run and the fix cannot merge.  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - What changes for you now gives the turn-off order (restore the regular runner and merge it, then delete, then clear the setting), and Done when 6 checks that the merged workflow is verified before anything is deleted.
 
 65. **Blocking: Security: turn-off can miss the stack after the setting is cleared.**  
     Raise: Security  
     Case: normal use - A person clears `aws_runners`, then runs turn-off from a second clone whose AWS CLI is set to a different region. [Turn-off](/plans/FORGE-PROVIDER-1.md:103) promises to work with the setting unset, but no longer has the sponsor region and has no saved teardown list in that clone. It can report no stack while the original stack and its Administration-write App key remain in the other region. The planned `--region` option is refused for turn-off.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - What changes for you now keeps `aws_account` through cleanup and gives a recovery step if it is cleared, and Done when 6 checks cleanup from a fresh clone with the wrong default region, naming where it looked.
 
 66. **Advisory: Not done: setup also moves Windows tests to Linux.**  
     Raise: Functional  
