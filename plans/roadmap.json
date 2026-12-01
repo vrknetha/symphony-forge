@@ -849,6 +849,11 @@
       "title": "Load Forge guidance when it applies",
       "status": "pending",
       "order": 134
+    },
+    {
+      "key": "FORGE-RUNNER-3",
+      "title": "Keep approved work moving to merge with every chat closed",
+      "order": 135
     }
   ],
   "epics": [
