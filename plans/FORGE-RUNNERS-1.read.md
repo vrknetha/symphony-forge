@@ -44,6 +44,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    With the new Forge on `PATH`, `check_pin` invokes the new `config(top)` and refuses `aws_runners` instead of handing off to the pinned release, locking the repo out of the required settings fix until Forge is manually downgraded.
    `src/forge/repo.py:1076` already defines `_pin(text)` (used at `src/forge/repo.py:974,981,984,1017`) to read `version` without validating all keys. Have `SWITCH` read `_pin` in `check_pin` before falling back to `config(top)` (when `_pin` is empty or matches `__version__`), and cover an older-pinned repo with `aws_runners` in `tests/test_runner_provider.py::test_2_retired_runner_names_give_replacements`.
    Gain 4, Work 2, Harm 3
+   Disposition: keep SWITCH reuses the pinned-release handoff so the existing settings fix can start even after the new release is installed. SWITCH must also prove this with an unfinished upgrade worktree.
 
 2. Blocking: `SWITCH` does not pin the `repo.py`-to-`box.py` validation seam or error-wrapping contract that `SUPPORT` needs without `src/forge/repo.py` in its Scope
    Raise: Plan gap
@@ -52,3 +53,4 @@ Only a genuine trade-off goes to the human, as a question with options.
    Done-when detail 3 (`plans/FORGE-RUNNERS-1.md:37`) tells `SWITCH` to make the config reader use `box.py`'s registry for provider choices while preserving its usual unknown-name error, without pinning a validation helper in `box.py` that `repo.py` calls. If `SWITCH` reads choices inside `src/forge/repo.py:929-930`, `SUPPORT` cannot emit `Provider "<name>" does not support <use>.` without editing `src/forge/repo.py` outside its Scope.
    Furthermore, `src/forge/repo.py:46,757-759` wraps every string from `_config_problem` in `REFUSALS["bad_config"]` (`"forge.toml is not usable: {problem}."`), which prepends `"forge.toml is not usable: "` and appends a trailing period (producing `..` if the helper returns a sentence ending with `.`). Pin the exact `box.py` helper name and contract in `SWITCH` (whether it returns a period-free problem string for `bad_config`, or raises `repo.Refused` directly with a specified `Next:` line like `added_work_min_gain` at `src/forge/repo.py:754-756`).
    Gain 4, Work 1, Harm 2
+   Disposition: keep SWITCH defines the shared check in box.py so SUPPORT can give the exact refusal and next step within its existing files. Unknown names keep the usual settings error.
