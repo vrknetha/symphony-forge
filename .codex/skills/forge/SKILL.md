@@ -164,6 +164,7 @@ the next merge.
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest. For browser tests, parallel groups and small pytest selections, see [Slow CI](slow-ci-reference.md) |
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
+| "Choose a reviewer for this task or fix" | Run `forge close <item> --reviewer <family>`. Forge saves the choice for this item. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
@@ -469,6 +470,13 @@ A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go
 When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
 the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
 for this clone in `forge.local.toml`. Follow the reviewer Forge names.
+For code review on a single task or fix, run `forge close <item> --reviewer <family>` with
+`claude`, `codex` or `antigravity`. Choose an installed family that did not build any round
+of the item. The command choice takes priority over the saved item choice, then Forge uses the
+clone and repository settings and defaults. A valid choice stays with the item until you
+choose another. Forge uses it when another model review is needed, including in the background.
+Use the option separately from `--show`, `--no-review` and `--resolve`.
+New repos get this option at setup. Existing repos get it on upgrade.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.

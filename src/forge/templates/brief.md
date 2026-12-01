@@ -95,8 +95,9 @@ With both tools, the first cold reader comes from a different family than the se
 read. That reader stays for repairs while installed.
 When `reviews` names a family in `forge.toml`, Forge uses that family for cold reads and code reviews.
 Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
-If that family built any round of the change, close asks the owner to choose another reviewer in
-`forge.local.toml`. An explicit cold reader must also differ from the plan author.
+If that family built any round of the change, close asks the owner to choose another installed
+family with `forge close <item> --reviewer <family>`. Forge saves that choice for the item until
+the owner chooses another. An explicit cold reader must also differ from the plan author.
 If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
