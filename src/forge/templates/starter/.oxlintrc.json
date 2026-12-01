@@ -217,6 +217,7 @@
         "@nx/enforce-module-boundaries": [
           "error",
           {
+            "allow": ["^([.][.]/)+[.]forge/design/render-check[.]mjs$"], // Browser tests import the shared Forge helper from the repo root.
             "depConstraints": [
               { "sourceTag": "type:util", "onlyDependOnLibsWithTags": ["type:util"] },
               { "sourceTag": "type:ui", "onlyDependOnLibsWithTags": ["type:ui", "type:util"] },
@@ -338,7 +339,7 @@
     {
       "files": ["apps/web/e2e/**/*.spec.ts"],
       "rules": {
-        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll"] }]
+        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll", "checkScreen"] }]
       }
     }
   ]

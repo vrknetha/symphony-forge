@@ -98,6 +98,14 @@ def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
 
     installed = pnpm("install", "--frozen-lockfile")
     assert installed.returncode == 0, installed.stdout + installed.stderr
+    (lint_client / "apps/web/e2e/render-check.spec.ts").write_text(
+        "import { test } from '@playwright/test';\n"
+        "import { checkScreen } from '../../../.forge/design/render-check.mjs';\n\n"
+        "test('renders orders', async ({ page }) => {\n"
+        "  await checkScreen(page, { name: 'orders', path: '/orders' });\n"
+        "});\n",
+        encoding="utf-8",
+    )
     clean = pnpm("run", "lint")
     assert clean.returncode == 0, clean.stdout + clean.stderr
 

@@ -358,7 +358,7 @@
     {
       "files": ["apps/web/e2e/**/*.spec.ts"],
       "rules": {
-        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll"] }]
+        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll", "checkScreen"] }]
       }
     }
   ]
