@@ -1,0 +1,16 @@
+{
+  "base": "da32ee6dc6cd1e8fd964d8f8e8f297c35e3e43f5",
+  "branch": "fix/the-v1-2-55-release-notes-miss-the-start",
+  "done_when": "src/forge/release-notes/v1.2.55.md covers da32ee6dc (what new and existing client apps get, or that existing apps keep their own tests); python3 .github/release-notes-check.py v1.2.55 HEAD passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T12:25:27.709268+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 release notes miss the starter retry-button test change (da32ee6dc): the TypeScript starter's shared-states test now checks the retry call with vi.spyOn and toHaveBeenCalledTimes(1), which the Oxlint rules allow"
+}
