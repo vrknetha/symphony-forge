@@ -11,7 +11,8 @@
     "mechanical": true,
     "status": "clean"
   },
-  "status": "waiting for checks",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T11:09:27.941343+00:00",
@@ -20,6 +21,18 @@
     {
       "at": "2026-12-01T11:13:22.680515+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-01T11:24:57.279415+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": "cdc0ac23-a089-431b-ac71-87457aa62a1e",
+    "head": "2249b5dd079dd70d29a04ac072288306ce2346d7",
+    "keys": {},
+    "round": null
+  },
+  "worker": "claude"
 }
