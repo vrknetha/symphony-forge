@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-PLUGIN-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-01T17:59:29.217608+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Give Forge\u2019s Claude Code plugin a unique name",
+  "touches": 0
+}

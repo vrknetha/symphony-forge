@@ -870,6 +870,11 @@
       "key": "FORGE-RELEASEBRANCH-1",
       "title": "Release from a separate production branch",
       "order": 135
+    },
+    {
+      "key": "FORGE-PLUGIN-1",
+      "title": "Give Forge\u2019s Claude Code plugin a unique name",
+      "order": 136
     }
   ],
   "epics": [
