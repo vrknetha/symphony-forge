@@ -19,8 +19,8 @@
       "gain": 4,
       "harm": 3,
       "line": 23,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-repairr",
       "round": 1,
       "security": false,
       "title": "Not done: A passing run releases held work automatically, and a failing run keeps the hold in place.",
@@ -136,8 +136,8 @@
       "gain": 3,
       "harm": 3,
       "line": 836,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-repairr",
       "round": 3,
       "security": false,
       "title": "Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind",
@@ -154,33 +154,33 @@
       {
         "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - In an agent-merge repo, the runner parks a ready part after exhausting its GitHub retries (`runner.py:494`). A developer retries `forge merge` after connectivity returns and hits the full-run hold. The refusal wakes the runner at `cli.py:189`, but the earlier notice still matches the unchanged part head and state (`stops.py:56\u201383`). The runner skips the parked part at `runner.py:815\u2013826` on every pass, so a passing suite never resumes it. Clear the stale notification for this part when handing the refusal to the runner, while preserving explicit owner stops. The merge-wake test starts with an unparked part.",
         "file": "src/forge/merge.py",
+        "follow_up": "Split into follow-up fix review-findings-split-from-forge-repairr",
         "gain": 4,
         "harm": 3,
         "line": 23,
         "priority": "P1",
-        "required_done_when": true,
         "title": "Not done: A passing run releases held work automatically, and a failing run keeps the hold in place.",
         "work": 2
       },
       {
         "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate closes a part while the local checkout still records it as `started`. `forge land --all` reads the state at the pull request head before admitting the part to the queue (`land.py:623,643`). The runner reads the local worktree state (`runner.py:184\u2013196`), so `started` bypasses the new queue-lock check. While the part waits for a queue slot, the runner can take its item lock. The queue then reports the lock refusal under `Needs you` instead of the full-run repair advice. Use the same effective status as the queue when its lock is held. The lock test uses matching local and published states.",
         "file": "src/forge/runner.py",
+        "follow_up": "Split into follow-up fix review-findings-split-from-forge-repairr",
         "gain": 3,
         "harm": 3,
         "line": 836,
         "priority": "P1",
-        "required_done_when": true,
         "title": "Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind",
         "work": 2
       }
     ],
     "id": "66323d23-8411-4d05-bd27-0555287c6e4a",
-    "status": "blocked"
+    "status": "clean"
   },
   "reviewer": "codex",
   "round": 3,
   "stacked_on": "FORGE-REPAIRRUN-1/RUN",
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T13:43:03.540703+00:00",
@@ -229,12 +229,26 @@
       "at": "2026-12-01T15:50:40.598358+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T16:04:36.055041+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T15:50:40.598358+00:00",
+    "by": "owner",
+    "choice": "split",
     "file": "src/forge/merge.py",
-    "wait_id": "db9e9f9b-bb65-493d-89f3-1139f271a339"
+    "fixes": [
+      "review-findings-split-from-forge-repairr"
+    ],
+    "reason": "Owner chose split (1 Dec 2026): merge the hold release now; move the two rarer cases (merge after exhausted GitHub retries, land --all with a stale local checkout) to a follow-up fix",
+    "wait_id": "db9e9f9b-bb65-493d-89f3-1139f271a339",
+    "worker_round": 3
   },
   "stuck": {
     "close": "ac66b820-2429-4640-ba6d-ff1bb212a3bb",
