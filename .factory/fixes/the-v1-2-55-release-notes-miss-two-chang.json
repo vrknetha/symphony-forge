@@ -1,6 +1,17 @@
 {
   "base": "5934b2ba9c4f4407314e0be53ed2c4207b7f084c",
   "branch": "fix/the-v1-2-55-release-notes-miss-two-chang",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "68193395-0fa4-4874-bd4e-d06cc0029e90",
+      "rounds": 0,
+      "start": "3025be106fb1f3d132f7e08975ce720e39f9b280"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "done_when": "src/forge/release-notes/v1.2.55.md tells client agents what the Oxlint change gives new and existing client repos (leave out the starter smoke repair if it changes nothing a client sees); .github/release-notes-check.py passes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
