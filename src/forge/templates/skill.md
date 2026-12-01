@@ -2232,66 +2232,13 @@ still stops for a pending question and gives open findings or failing tests a wo
 
 ### Keep CI fast
 
-- Run one `forge land` command for Ready items together. This saves repeated CI runs. See the table's merge rows.
-- Do not rerun close while checks are queued. This saves duplicate check waits.
-- Do not merge main by hand just before a merge. This saves another CI run.
+- Use `forge land <item> <item> ...` for a chosen group of ready items.
+  Where enabled, a merge train tests the changes together.
+- Use `forge land --all` for the ready queue. Queued checks keep their place.
+  Forge lists conflicts and active claims that keep a change out.
+- Do not rerun close while checks are queued or merge main by hand just before a merge.
 
-To land a chosen set, name the items: `forge land <item> <item> ...` runs the same queue and merge
-train for exactly those items and leaves every other item alone. It refuses a name that is no task or
-fix. When two or more tasks or fixes are ready to merge and this checkout pins v1.2.43 or later,
-follow `forge next`: run one `forge land <item> <item> ...` command with those names. Where agent
-merges are allowed, they share one combined check. With human merges, land lists the ready pull
-requests for the human to merge. With one ready item or an older pin, follow the usual next step.
-New and existing repos get this advice on upgrade. Use `forge land --all` in place of a hand-made
-merge lane. It takes every task and fix whose
-status is reviewing, fixing, waiting for checks or ready, and leaves out, by name, one still with
-its builder, one already merged and one another command works on. It starts them oldest first,
-several at a time up to this machine's agent places, and merges each one when it passes.
-A child that waits only for GitHub checks releases its place so another close can start.
-It takes a place again before it continues. Queued checks keep their place to limit new CI work.
-A stacked
-fix follows its base even when its start date is earlier. Where Forge merges, it waits for its
-base to merge, including a base whose builder or another command still works on it. If the base
-stops, the stacked fix stops with it. A base outside the run must merge before the stacked fix
-can enter close. Among changes whose bases are ready, the oldest starts first. A change
-not yet ready that changes a file an older change in the run also changes waits until that one
-merges or stops; Forge's own `plans/spotted.json` and `.factory/` files never count. Where the agent
-merges and CI runs the tests (read from the newest default branch, with `tests` as a required check),
-two to five ready changes form a merge train: Forge tests them together once on a temporary draft
-pull request, then merges each in order with no new run of its own. Each change still needs its
-existing checks green. A change that clashes with the default branch or with a change in the train,
-builds on a change that has not merged, changes `forge.toml`, was ready before the default branch
-changed `forge.toml`, or has no ready record from its own close stays out, and Forge names it and
-why. Two changes that edit a file Forge merges with its own rule, such as the roadmap, count as a
-clash. Other changes in the run close at the same time but merge after the train ends. Forge
-closes the draft pull request and deletes its branch (`forge-merge-train/<code>`) when the train
-ends, but only a branch it made in this run: if that name already exists, even at the same commit,
-Forge runs no train and leaves the branch and its pull request alone. If the run itself stops,
-close that pull request by hand; it never merges. A moved default branch, a changed
-pull request or GitHub's rule that each pull request must be up to date sends the changes back to
-one at a time, as before, with a `Train:` line that says why. Forge checks this again at each
-merge: the default branch must hold what the train tested so far, and the pull request the tested
-commit. When the combined check is red, Forge waits until every job has finished. If the failed
-logs name the files of exactly one change, that change leaves and merges last, one at a time, with
-its own check, and the rest run once more as a new train when two or more remain. If the check of
-the change that left fails, it stops under Needs you with the failure and gets no fix round. If the
-logs name no change and show runner loss, cancellation or timeout, Forge runs the failed jobs again once,
-and waits for every job of that run too; if they stay red, or the logs name several
-changes, each change goes one at a time. New repos get this at init; existing repos get the train
-on upgrade, with no workflow change, and this guide on sync. Only one run
-works in a repo at a time. When two closes in the run collide on git's ref lock while fetching,
-the run starts that change again once and says so. A failed CI check gets one fix round on
-that change's builder thread, then close runs again. Other worker or owner stops affect only
-that change, and the others go on. The run ends with `Merged (n): ... · Ready to merge (n): ... · Needs
-you (n): ...` (it reports Merged only when the pull request merged), then each stopped change with its reason and next step: `forge land <item>` for
-its next run, or, for a stopped change, close's own question and next step, which only the owner
-answers. Close waits for the owner's recorded choice. A failed
-CI job gets one retry before the fix round only for runner loss, cancellation or timeout.
-If CI still fails after the fix round, the change stops with its reason.
-Forge's review check follows review recovery instead. Where a human merges, the run closes
-every change, holds none and merges none, and lists the ready ones oldest first, with stacked fixes after their bases,
-with their pull request links: merge them
-in that order.
+See [full queue and merge-train rules](slow-ci-reference.md#keep-ci-fast).
 
 After approval (or `forge fix start`), the background runner starts ready parts and runs
 `forge land <item>` automatically. Run `forge task start <KEY>/<TASK>` or `forge land <item>` by
