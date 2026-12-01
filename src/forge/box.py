@@ -31,6 +31,9 @@ def config_problem(use: str, name: Any) -> str:
         from forge import aws
         repo.refuse(aws.REFUSALS["retired"])
     names = ["off", *(key for key, (supports, _) in PROVIDERS.items() if supports == use)]
+    if isinstance(name, str) and name in PROVIDERS and name not in names:
+        raise repo.Refused(f'Provider "{name}" does not support {use}.',
+                           f'in a settings fix, set {use} = "{names[1]}" or {use} = "off".')
     return "" if name in names else f"{use} must be one of {', '.join(names)}"
 
 
