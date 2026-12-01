@@ -1790,6 +1790,9 @@ restore after they fetch.
 
 ## Closing
 
+Close refuses a branch with only Forge records if the scope names code or tests.
+Run the work command that close shows, then commit the changes.
+
 Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
 
 In `forge.toml`, `cold_read_rounds` sets the cold-read limit and `task_review_rounds` sets the story part review limit. Each accepts 1 or 2 and defaults to 2. A fix gets one full review.
