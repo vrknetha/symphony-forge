@@ -1,11 +1,13 @@
 # Choose CI runners by provider name
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: old AWS settings need a settings fix before upgrade · New moving parts: none
 
 ## What changes for you
 
-- Set `runners` to `"off"` or `"aws"` in `forge.toml` and use `forge lanes --runners setup|status|off`.
-- Keep the existing `boxes` values and get a clear error when a provider does not support the requested use.
+- Set `runners` to `"off"` or `"aws"` in `forge.toml` and use `forge lanes --runners setup|status|off`. For AWS setup, put the account and region in `aws_runner_target`, for example `"123456789012/ap-south-1"`. Forge explains how to replace the old setting and flag. (Source: the owner's story request, 1 Dec 2026.)
+- Keep using `boxes = "off"` or `boxes = "ssh"`. Forge names the provider and the requested use when the two do not match. (Source: the owner's story request, 1 Dec 2026.)
+
+Design: none (the same setup, status and turn-off steps stay in the terminal)
 
 ## Why
 
@@ -20,49 +22,34 @@ The released setting and command are tied to AWS, and Forge has no shared record
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Repos that have an `aws_runners` line must remove it in a settings fix using their pinned release before upgrading. The new release refuses that line even when its value is empty. The new commands use the released AWS checks and make no changes to AWS resources.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. **Runner selection.** Add the `runners` string setting with an effective default of `"off"`. Keep an omitted setting omitted in generated `forge.toml`. Missing and explicit `"off"` both refuse runner operations with a next step to choose a provider. With `"aws"`, all three operations dispatch to the released AWS handler via `box.py`. Setup keeps the private-origin and Linux checks, and compares the AWS sign-in and resolved region with the account and region in `aws_runner_target`, using the old `12-digit account/region` syntax. Report a missing or invalid target before any provider calls. Keep `--max-machines`, `--budget`, `--email` and `--region` limited to `--runners setup`, and keep `--box` and `--runners` mutually exclusive. AWS setup still reports `Nothing created yet.` after passing its checks, and AWS status and off still report that there is nothing created. `runner` and `test_runner` continue to select the workflow labels.
+   Extend `tests/test_aws_switch.py::test_1_aws_runners_are_off_by_default` through `forge init`, `forge sync` and `forge lanes`. Use its existing AWS and GitHub stand-ins. Prove absent and explicit off, the refusal for combining `--box` with `--runners`, the refusal for setup options outside setup, missing or malformed setup target, an AWS setup that reaches the existing checks with the configured account and region, and the current status and off results. Retain the existing refusal and workflow-label cases. Confirm an upgrade without the retired key preserves the absent setting using the existing installed-release upgrade check. The same config reader gives both repo types their default.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. **Retired names.** The shared `forge.toml` reader refuses any `aws_runners` entry, including an empty entry or one alongside `runners`. It prints a `Next:` line naming `runners` and tells the reader where to put an old account and region when opting into AWS. `forge lanes` refuses `--aws` before provider dispatch. Its `Next:` line gives `forge lanes --runners` with the matching action when supplied, or shows the available actions when no action was given. Keep the retired flag out of normal help. Keep the option in the `lanes` parser only as needed to give the targeted refusal, with no alias to the new command.
+   Add `tests/test_runner_provider.py::test_2_retired_runner_names_give_replacements`. Exercise `forge sync` with the retired setting and `forge lanes` with the retired flag, using both the separate and equals forms for the flag. Check nonzero status, the replacement on the `Next:` line, and that the settings file and provider calls are untouched.
+
+3. **Provider support.** Reuse `box.py`'s `PROVIDERS` dictionary for both uses. Register AWS for `runners` and SSH for `boxes`. Treat `off` as a setting that disables the use. The SWITCH part owns the registration and makes the config reader use the registry for provider choices, preserving its usual error for unknown names. The SUPPORT part makes that check report `Provider "ssh" does not support runners.` for `runners = "ssh"` and `Provider "aws" does not support boxes.` for `boxes = "aws"`. Resolve configured providers from the same dictionary that supplies their handlers. Keep box turn-off using the provider saved in the clone's box record even if `boxes` has since been set to `"off"`.
+   Add `tests/test_runner_provider.py::test_3_provider_refusals_name_the_unsupported_use`. Run `forge lanes --runners setup` and `forge lanes --box setup --host devbox` with the two crossed settings. Check the exact problem sentences and that neither provider receives a call. Include an unknown name as a control. Run the existing SSH setup and turn-off cases in `tests/test_host_setup.py` as preservation checks. Exercise the saved SSH turn-off with `boxes = "off"` in the existing turn-off case.
+
+4. **Guide.** Update the coordinator template and sync the checked-in Claude and Codex guide copies and `docs/commands.md`. Explain both runner settings, the separate test job label, the three commands and their current limits, and how to remove the retired setting before upgrading. Use the existing synced-guide check in `tests/test_aws_switch.py` to verify that a client receives the new commands and settings. Check `forge lanes --help` and the Forge command reference against the new command. List the choices in words in the command table so Markdown renders them in one cell.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| SWITCH | Choose the CI runner provider | The new settings and terminal commands, targeted replacements for the retired names, shared provider registration, and the updated guide | 1, 2, 4 | `src/forge/repo.py`, `src/forge/machine.py`, `src/forge/box.py`, `src/forge/aws.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `docs/commands.md`, `tests/test_aws_switch.py`, `tests/test_runner_provider.py` | `tests/test_aws_switch.py::test_1_aws_runners_are_off_by_default`, `tests/test_runner_provider.py::test_2_retired_runner_names_give_replacements`, `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs` | | yes | |
+| SUPPORT | Explain unsupported provider use | Clear errors when a known provider is selected for the other use | 3 | `src/forge/box.py`, `tests/test_runner_provider.py`, `tests/test_host_setup.py` | `tests/test_runner_provider.py::test_3_provider_refusals_name_the_unsupported_use`, `tests/test_host_setup.py` | SWITCH | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- A new repo gets the default-off behavior and updated guides at init or adoption. An existing repo with no retired key gets the same behavior after upgrade and sync, with its existing `runner`, `test_runner` and `boxes` settings preserved. For a repo with the retired key, remove that line before upgrading and keep its account and region for the new setting if the owner wants AWS later. Forge makes no automatic settings migration.
+- Keep the account and region together in `aws_runner_target` so selecting AWS still cannot authorize setup in a different account or region. The released AWS handler checks prerequisites only. AWS provisioning, status reporting for live resources and AWS cleanup belong to the provider work. Existing box records keep their format.
+- Keep provider validation in the shared settings read path. Ordinary lane listings and help still work without a repo setting. `repo.py` is already 1,198 lines, so keep provider-specific checks in the provider modules and stay within the 1,200-line limit. Both parts run the two cheap checks required by `AGENTS.md` before handoff.
