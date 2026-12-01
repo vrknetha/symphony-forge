@@ -1,0 +1,16 @@
+{
+  "base": "2688d7ffed9ebe15810326d5908e44c5e94b15ff",
+  "branch": "fix/the-v1-2-55-release-notes-miss-the-story",
+  "done_when": "src/forge/release-notes/v1.2.55.md tells client agents what the merged work-keeps-moving parts change: one Needs-you list in every chat, routine check and review stops that fix themselves, and held branches released with waits for an unpublished release, a full disk and a busy machine; .github/release-notes-check.py passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T09:23:11.127655+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 release notes miss the story that keeps approved work moving with every chat closed (three parts merged in pull requests 151, 152 and 153)"
+}
