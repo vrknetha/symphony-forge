@@ -1,6 +1,17 @@
 {
   "base": "97d38bb62231a2b57e7e8fd840dc9388c31a814e",
   "branch": "task/FORGE-REPAIRRUN-1-HOLD",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7ebea0b1-829b-4f33-ab06-f4368f927a38",
+      "rounds": 0,
+      "start": "0023e5c1ff1f6e7c09ff0f59cb8644136397966c"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [
     {
       "area": "src/forge/merge.py",
