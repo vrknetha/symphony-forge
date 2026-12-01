@@ -96,9 +96,11 @@ class Recorder:
             if direct and (env is None or env.get(_TRACE) == str(self.folder)):
                 # A child can exit before importing Forge, including with a clean interpreter.
                 self.children[self.node] += 1
+            elif program in {"ps", "tasklist", "taskkill", "kill", "which", "uname", "df",
+                             "sysctl", "xcrun", "sw_vers", "lsof"}:
+                pass  # These tools never run Forge, whatever their environment.
             elif (env is not None and env.get(_TRACE) != str(self.folder)
-                  or program not in {"git", "gh", "ps", "tasklist", "taskkill", "kill", "which",
-                                     "uname", "df", "sysctl", "xcrun", "sw_vers", "lsof"}):
+                  or program not in {"git", "gh"}):
                 self.mandatory.add(self.node)
         elif event in {"os.system", "os.exec", "os.posix_spawn", "os.fork", "os.forkpty"}:
             self.mandatory.add(self.node)

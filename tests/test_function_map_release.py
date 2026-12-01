@@ -6,6 +6,8 @@ import sys
 
 from conftest import ROOT
 
+STORY = "FORGE-FUNCSEL-1"
+
 
 def test_1_full_run_records_a_release_map(repo, gh, tmp_path, monkeypatch):
     package = repo.path / "src" / "forge"
@@ -18,6 +20,11 @@ def test_1_full_run_records_a_release_map(repo, gh, tmp_path, monkeypatch):
         repo.write(f"tests/test_{name}.py",
                    f"import subprocess\n\ndef test_{name}():\n"
                    f"    subprocess.run(['forge', *{args!r}], check=True)\n")
+    # Like Forge's own no_process_left check: a read-only tool with a clean environment.
+    repo.write("tests/conftest.py",
+               "import os, subprocess, pytest\n\n@pytest.fixture(autouse=True)\ndef listed():\n"
+               "    yield\n    subprocess.run(['tasklist'] if os.name == 'nt' else ['ps', '-A'],\n"
+               "                   capture_output=True, env={'PATH': os.environ['PATH']})\n")
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Set up the release test run")
