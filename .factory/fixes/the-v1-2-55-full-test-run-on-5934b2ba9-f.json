@@ -1,0 +1,16 @@
+{
+  "base": "5113cf677a1128bfc8e29af04b7103f1ab31c9d4",
+  "branch": "fix/the-v1-2-55-full-test-run-on-5934b2ba9-f",
+  "done_when": "tests/test_polish_parts.py passes on the fix branch, fixing the starter test or the out-of-date check without weakening what the rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T11:43:05.090466+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.55 full test run on 5934b2ba9 fails tests/test_polish_parts.py::test_3_new_apps_have_shared_loading_empty_and_error_parts_and_a_rule_to_use_them[react] and [python]: the starter's states test no longer contains 'toHaveBeenCalledTimes(1)' (likely changed by the Oxlint starter change; log GitHub run 46633189443)"
+}
