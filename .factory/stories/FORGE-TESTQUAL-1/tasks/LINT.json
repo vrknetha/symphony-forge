@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-TESTQUAL-1-LINT",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T13:42:55.055241+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T13:47:34.610247+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "200f01501a064818e99490f764fba1e05c9a2e01",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
