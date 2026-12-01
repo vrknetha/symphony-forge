@@ -22,7 +22,7 @@ def test_1_vitest_files_split_by_recorded_time(repo, gh, tmp_path):
     client, result = _fresh_client(repo, gh, tmp_path, "--starter")
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        guide = (client / host / "skills/forge/slow-ci-reference.md").read_text(encoding="utf-8")
         assert "`node scripts/test.mjs --timings`" in guide, host
     timings_file = client / "test-timings.json"
     seeded = json.loads(timings_file.read_text(encoding="utf-8"))
