@@ -11,9 +11,9 @@ the combined head fails, so an incorrect wait on the old head cannot satisfy thi
 The earlier call-count assertion could not distinguish those two GitHub requests.
 Extend this command test without a production seam or another test owner.
 
-Merge integration: the quarter threshold now measures incoming default changes,
-not the PR files already checked by CI. Keep disjoint incoming inputs for the
-same client tests so this still covers CI admission without a file overlap.
+Merge integration: disjoint changes can reuse the checked PR. The CI cases edit
+different lines of the same modules to require combined checks after a clean
+merge. The laptop case still retests disjoint incoming inputs.
 """
 import json
 import re
@@ -62,9 +62,10 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     env.commit(setup, ".gitignore", ignore + "\n__pycache__/\n.pytest_cache/\n")
     receipts = tmp_path / "pytest-runs"
     receipts.mkdir()
+    module = 'VALUE = {value}\n\n# Display settings\nLABEL = "{label}"\n'
     for number in range(4):
         if number < 2:
-            env.commit(setup, f"module{number}.py", "VALUE = 1\n")
+            env.commit(setup, f"module{number}.py", module.format(value=1, label="Original"))
             env.commit(setup, f"tests/inputs/incoming{number}.txt", "1\n")
         env.commit(setup, f"tests/test_module{number}.py", (
             (f"from module{number} import VALUE\n" if number < 2 else "VALUE = 1\n")
@@ -76,7 +77,9 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     env.repo.git("merge", "-q", "--ff-only", "fix/test-setup")
     remote = env.repo.git("remote", "get-url", "origin")
     env.repo.git("fetch", "-q", str(env.repo.path), "main:main", cwd=remote)
-    item, where = env.start_fix({f"module{n}.py": "VALUE = 2\n" for n in range(selected)})
+    item, where = env.start_fix({
+        f"module{n}.py": module.format(value=2, label="Original") for n in range(selected)
+    })
     env.open_pr("")
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
@@ -92,7 +95,10 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     other = tmp_path / "other-change"
     env.repo.git("clone", "-q", remote, str(other))
     for number in range(selected):
-        env.commit(other, f"tests/inputs/incoming{number}.txt", "2\n")
+        if place == "ci":
+            env.commit(other, f"module{number}.py", module.format(value=1, label="Incoming"))
+        else:
+            env.commit(other, f"tests/inputs/incoming{number}.txt", "2\n")
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
     _github_moves_default(env, False, "CLEAN")
