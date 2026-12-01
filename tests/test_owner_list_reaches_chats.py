@@ -98,7 +98,11 @@ def test_10_command_hook_shows_only_changes_and_keeps_allowing_commands(repo, tm
     assert not expired.exists()
     assert deny() == ""
     _owner_stop(repo, "first-fix", "second-fix")
-    assert "second-fix" in json.loads(deny())["hookSpecificOutput"]["additionalContext"]
+    subagent = deny(agent_id="native-worker")
+    coordinator = deny()
+    assert subagent == "", (subagent, coordinator)
+    assert "second-fix" in json.loads(coordinator)["hookSpecificOutput"]["additionalContext"]
+    assert deny() == ""
     with monkeypatch.context() as worker:
         worker.setenv("FORGE_WORKER", "1")
         assert deny(session_id="worker-chat") == ""
