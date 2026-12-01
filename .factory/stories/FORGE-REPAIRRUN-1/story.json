@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230cf-afd8-77d3-abf5-65b52170a157",
+    "head": null,
+    "start": "edfc43744a9bad641dff7a4919874cae446d817d"
+  },
   "doc": "plans/FORGE-REPAIRRUN-1.md",
   "status": "planning",
   "steps": [
