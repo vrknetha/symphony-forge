@@ -880,6 +880,11 @@
       "key": "FORGE-RUNNER-3",
       "title": "Keep approved work moving to merge with every chat closed",
       "order": 135
+    },
+    {
+      "key": "FORGE-RUNNERS-1",
+      "title": "Choose CI runners by provider name",
+      "order": 136
     }
   ],
   "epics": [
