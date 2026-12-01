@@ -12,9 +12,9 @@
     "id": "0879b873-97ed-4014-b495-0e23c9cf0827",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-RUNNERS-1/SWITCH",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T12:27:25.106682+00:00",
@@ -28,13 +28,18 @@
     {
       "at": "2026-12-01T12:32:32.191542+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-01T13:06:34.347460+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "76354b33b1924280c6d58a38b0c672de32b8da94",
+    "close": "6f137533-1240-4c4f-b4f5-6f49339b2b97",
+    "head": "ca5b418cab1e289b22ad8780fdcd2ef7440f354f",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "worker": "claude"
 }
