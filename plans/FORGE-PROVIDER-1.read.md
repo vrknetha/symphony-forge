@@ -1,18 +1,19 @@
 ---
-reader: codex (gpt-6.1-terra)
-read_at: 2026-11-27T18:19:43.594234+00:00
-seconds: 576.781
-read_hash: 689d629caf702f2c542c9bad39ea7cfe8178319d
-round: 7
-passed: no
-doc_seen: 689d629caf702f2c542c9bad39ea7cfe8178319d
+reader: codex (its own default model)
+read_at: 2026-12-01T12:12:13.892471+00:00
+seconds: 413.325
+read_hash: e26f58059415ce541509a5ebac14faf076106b27
+round: 10
+passed: yes
+doc_seen: e26f58059415ce541509a5ebac14faf076106b27
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 27ffa6257c237fcd59b395d976748dab8bf59230
+notes_seen: 896bdc1409960890895c6df576e05db690ca0762
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a1d08a-3b0f-7ba3-8056-a21706cc3701
 session:
-loop_choice: accept
-loop_reason: Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+loop_choice:
+loop_reason:
+read_bar: narrow
 ---
 # Cold read notes
 
@@ -403,37 +404,37 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Security  
     Case: normal use - A person has AWS’s DynamoDB read-only policy but cannot read Secrets Manager. [The plan](/plans/FORGE-PROVIDER-1.md:62) stores the one-use runner configuration in the table while the machine starts. The restriction to one machine item applies to the machine role, not to that person’s role. They can scan the table, start the runner elsewhere first, and receive a job and its credentials. AWS’s [DynamoDB read-only policy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonDynamoDBReadOnlyAccess.html) permits `Scan`.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now keeps each runner's one-use configuration in its own AWS secret, readable only by that machine and deleted after startup; the table holds only job and machine state.
 
 61. **Blocking: Not done: setup cannot obtain the token needed to look up the private repo.**  
     Raise: Not done  
     Case: normal use - After the owner installs the App, [setup](/plans/FORGE-PROVIDER-1.md:89) looks up the private repo’s name before it looks up the App installation. The function has the App key and repo ID, but no installation ID or installation token. GitHub requires an installation token to read private repository metadata, and [requires the installation ID to create that token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). Setup therefore cannot reach its verified state through the specified calls.  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now lists the App's installations first and checks every repo each installation reaches with that installation's own token before it reads the private repo or issues tokens.
 
 62. **Blocking: Not done: the timer cannot find waiting jobs.**  
     Raise: Not done  
     Case: normal use - Two machines are busy and a third job waits. [The table](/plans/FORGE-PROVIDER-1.md:60) has only `pk` as its key, and each waiting job has a different `wait#<id>` key. The timer’s role has `Query` but no `Scan`; [DynamoDB Query requires equality on one partition key](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Query.html). The timer cannot enumerate the waiting jobs when a place becomes free.  
     Gain 5, Work 1, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now has the existing timer scan every page of the repo's table and pick the oldest waiting job when a place opens.
 
 63. **Blocking: Disputed keep 57: a runner taking another job can strand the original job.**  
     Raise: Not done  
     Case: normal use - With one place, job A’s event starts a runner, but GitHub assigns an older queued job B to it because both use the same label. After B finishes, A is still queued. If A’s wait record remains, [the retry](/plans/FORGE-PROVIDER-1.md:95) uses the same `job-<id>` EC2 client token as the first successful launch. AWS returns the original, now-terminated instance instead of starting another. If the wait record was removed on admission, the timer has no record to retry. This is a stuck job, beyond finding 57’s wrong-branch cost. [AWS idempotency rules](https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html)  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - For the builders now keeps job A waiting until GitHub assigns or ends it, records the job the machine really took, and uses a fresh launch token after the old machine is confirmed gone.
 
 64. **Blocking: Not done: the turn-off instructions can strand their own settings fix.**  
     Raise: Not done  
     Case: normal use - The owner follows [the guide](/plans/FORGE-PROVIDER-1.md:105): delete the AWS runners first, then make a settings fix to remove `test_runner`. The settings-fix worker edits only `forge.toml`; [the existing guide](/src/forge/templates/skill.md:432) runs sync after that fix. Its pull request therefore still uses the committed workflow’s `forge-aws` label, but the runners have been deleted, so required tests cannot run and the fix cannot merge.  
     Gain 5, Work 2, Harm 3
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - What changes for you now gives the turn-off order (restore the regular runner and merge it, then delete, then clear the setting), and Done when 6 checks that the merged workflow is verified before anything is deleted.
 
 65. **Blocking: Security: turn-off can miss the stack after the setting is cleared.**  
     Raise: Security  
     Case: normal use - A person clears `aws_runners`, then runs turn-off from a second clone whose AWS CLI is set to a different region. [Turn-off](/plans/FORGE-PROVIDER-1.md:103) promises to work with the setting unset, but no longer has the sponsor region and has no saved teardown list in that clone. It can report no stack while the original stack and its Administration-write App key remain in the other region. The planned `--region` option is refused for turn-off.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+   Disposition: cut - What changes for you now keeps `aws_account` through cleanup and gives a recovery step if it is cleared, and Done when 6 checks cleanup from a fresh clone with the wrong default region, naming where it looked.
 
 66. **Advisory: Not done: setup also moves Windows tests to Linux.**  
     Raise: Functional  
@@ -446,3 +447,97 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: normal use - On a clean checkout, `npm ci` installs the SDK under `tests/aws_handlers/node_modules`, while [the handlers](/plans/FORGE-PROVIDER-1.md:89) live under `src/forge/templates/aws`. Node resolves an ES module’s package imports from the importing module’s location. The plan specifies no staging or loader to connect those paths, so directly starting a handler cannot find the installed SDK. [Node’s module resolution](https://nodejs.org/api/esm.html)  
     Gain 4, Work 1, Harm 2
    Disposition: keep - Owner chose accept: the 8 notes of the last read become must-fix items in For the builders, checked by each part's review
+
+## Round 8
+
+68. **Blocking: Security: the setup permission set can grant access outside Forge.**  
+    Raise: Security  
+    Case: normal use - An engineer receives the planned scoped AWS setup permissions but has no access to another team’s secrets. [The plan](/plans/FORGE-PROVIDER-1.md:63) scopes setup operations to Forge names and tags, but does not require a boundary on permissions placed on those roles. An operator able to update a Forge role’s policy and upload its function code can grant that function access to unrelated secrets and invoke it. Restricting the role’s name does not restrict what its policy grants. [AWS permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)  
+    Gain 5, Work 3, Harm 5
+   Disposition: keep - must prove FOUNDATION: For the builders gives every Forge role one permissions boundary and lets the setup permission set make or change roles only with it; the setup test proves a role without it is refused.
+
+69. **Blocking: Security: changing the sponsor can leave the original stack active.**  
+    Raise: Security  
+    Case: normal use - The owner changes `aws_account` to a different account in a settings fix and runs setup there. [Setup](/plans/FORGE-PROVIDER-1.md:61) finds no stack in the new account and can create another; the plan does not require cleanup of the former account first. The original stack and Administration-write App key remain active. A later turn-off searches only the new account and cannot clean up the original.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove INSTALL: For the builders makes setup refuse, before any write, while this laptop's record names another account or region, with a Next line to turn runners off in the old account first; the setup test proves it. A second clone has no record, so the guide covers that case.
+
+70. **Blocking: Cost: a new budget email receives no alert until it is verified.**  
+    Raise: Cost  
+    Case: normal use - At first setup, the owner supplies an email address that has not been verified in this AWS account and leaves the optional stop off. [The plan](/plans/FORGE-PROVIDER-1.md:16) says AWS will email at the chosen amount but gives no verification step. [AWS requires the recipient to confirm the address](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-email-recipients.html) before it sends budget notifications. Spending can therefore continue without the promised alert.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove STATUS: setup now tells the owner to open AWS's confirmation email, and status prints `budget email not confirmed` until the address is active; the status test proves it.
+
+71. **Advisory: Not done: a failed webhook delivery can leave a job queued.**  
+    Raise: Functional  
+    Case: normal use - The webhook cannot record a queued event during a brief AWS error. [The timer](/plans/FORGE-PROVIDER-1.md:71) scans only recorded waiting jobs, and [GitHub does not automatically redeliver failed webhooks](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks). Once service recovers, that job still has no record to admit and can wait until GitHub times it out.  
+    Gain 5, Work 2, Harm 3
+   Disposition: keep - below the bar (follow-up): a failed delivery is rare and the job ends after GitHub's 24-hour wait; the guide tells the owner how to redeliver it from the App's Advanced page.
+
+72. **Advisory: Not done: the spend stop can block the fix needed to lift it.**  
+    Raise: Functional  
+    Case: normal use - The spend stop has blocked launches and all running jobs have finished. The owner follows [the recovery step](/plans/FORGE-PROVIDER-1.md:17) to raise the amount in a settings fix. In a repo requiring CI tests, the fix changes `forge.toml`, so [the CI classifier](/.forge/review-tests.py:461) does not treat it as docs-only. Its tests wait for an AWS runner that the stop prevents from starting, so the fix cannot merge through the normal flow.  
+    Gain 5, Work 2, Harm 3
+   Disposition: cut - Risks and the guide now say the settings fix that lifts the stop also empties `test_runner`, so its own tests run on the regular runner.
+
+73. **Advisory: Plan gap: the shared AWS box setting is not an allowed value.**  
+    Raise: Plan gap  
+    Case: normal use - A repo tries to use the shared stack promised when `runners` and `boxes` are both `aws`. [The plan](/plans/FORGE-PROVIDER-1.md:10) says the prerequisite allows only `boxes = "off"|"ssh"` and tells this story not to change those choices. The promised `boxes = "aws"` state therefore cannot be entered through `forge.toml` in this story.  
+    Gain 4, Work 2, Harm 3
+   Disposition: cut - What changes for you and Done when 2 and 6 now say the shared stack is proven with a stack marked as serving AWS boxes, and a later story sets `boxes = "aws"`.
+
+No live AWS or GitHub setup was tested.
+
+## Round 9
+
+74. **Blocking: Disputed keep 68: the operator can create the boundary with wider permissions.**  
+    Raise: Security  
+    Case: normal use - An engineer has the scoped setup permissions but cannot delete another team’s production objects. The [plan](/plans/FORGE-PROVIDER-1.md:63) makes the boundary part of the stack, so first deployment must permit its creation. The engineer can supply a different stack template that creates the expected boundary ARN with permission to delete those objects, then put that permission on a Forge function’s role and run its code. The ARN check still passes. AWS accepts the [initial policy document when the policy is created](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreatePolicy.html); denying later changes does not establish that the first document was the intended one. This adds a data-loss path beyond note 68’s secret-reading example.  
+    Gain 5, Work 3, Harm 5
+   Disposition: keep - must prove FOUNDATION: the boundary is one named managed policy written from the shipped text; setup denies changing its versions, compares the deployed text with the shipped text before saying verified, and the setup test proves a substituted boundary is not verified and a role without the boundary is refused.
+
+75. **Blocking: Unproven: a raised spend stop may not be armed again.**  
+    Raise: Cost  
+    Case: normal use - The stop triggers at $50. The owner raises it to $100 and runs setup. [The plan](/plans/FORGE-PROVIDER-1.md:65) detaches the deny policy and updates the threshold, but does not reset the completed budget action or test a second crossing. AWS says an action reversed during the same budget period must be [reset for evaluation again](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-review.html), and the threshold change is an [in-place update](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-budgets-budgetsaction-actionthreshold.html). The plan does not establish that its direct detach and update return the action to standby, so machines may keep starting past the new amount.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove INSTALL: setup with a raised or removed stop reverses and resets the Budgets action and checks it is `STANDBY`; the setup test crosses the new amount a second time and proves the block applies again.
+
+76. **Advisory: Not fixed 72: emptying the setting does not regenerate the workflow.**  
+    Raise: Not done  
+    Case: normal use - The spend stop has blocked new machines, and the owner makes the recovery fix. [The new instruction](/plans/FORGE-PROVIDER-1.md:47) empties `test_runner`, but the settings-fix worker [edits only the settings file](/src/forge/templates/skill.md:433). The committed workflow still contains the AWS label until sync regenerates it, so the fix’s own required tests can still wait for a blocked runner. The recovery fix needs the regenerated workflow in the same pull request.  
+    Gain 5, Work 2, Harm 3
+   Disposition: cut - For the builders now has the settings fix that lifts a stop run `forge sync`, so its pull request carries the regenerated workflow, and the guide says so.
+
+77. **Advisory: Disputed keep 70: status cannot recognize a confirmed budget email.**  
+    Raise: Not done  
+    Case: normal use - The owner confirms the email and runs status. [The plan](/plans/FORGE-PROVIDER-1.md:83) calls `aws notifications-contacts`, but the [AWS CLI service name](https://docs.aws.amazon.com/cli/latest/reference/notificationscontacts/) is `notificationscontacts`. The planned command fails, so the error branch reports `budget email not confirmed` even for an active address. The local CLI rejected the planned name in an offline check.  
+    Gain 4, Work 1, Harm 2
+   Disposition: cut - For the builders now names the CLI service `notificationscontacts` for status.
+
+78. **Advisory: The timer has no permitted scheduler role.**  
+    Raise: Not done  
+    Case: normal use - The first job waits for the minute timer. [The stack and its boundary](/plans/FORGE-PROVIDER-1.md:63) list no scheduler execution role and do not allow `lambda:InvokeFunction` in the shared boundary. AWS requires an [execution role permitted to invoke the function](https://docs.aws.amazon.com/lambda/latest/dg/with-eventbridge-scheduler.html). Without it, the timer cannot start jobs or run the watchdog. No live AWS or GitHub setup was tested.  
+    Gain 5, Work 2, Harm 3
+   Disposition: cut - For the builders now gives the minute timer its own scheduler role, allowed to invoke only the timer function, inside the boundary.
+
+## Round 10
+
+79. **Advisory: Disputed keep 74: the boundary deny also prevents ordinary updates.**  
+    Raise: Plan gap  
+    Case: normal use - A later Forge release needs to change the boundary for an existing stack. [The plan](/plans/FORGE-PROVIDER-1.md:63) denies the setup identity permission to create or select policy versions, yet says the boundary can change through a stack update. Changing a managed policy creates a [new version](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-versioning.html), and CloudFormation [uses the caller’s credentials by default](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html). The plan specifies neither an exception for that update nor a separate CloudFormation role, so the scoped operator cannot make the change as written.  
+    Gain 4, Work 2, Harm 3
+
+80. **Advisory: Disputed keep 75: removing the stop leaves no action to check.**  
+    Raise: Not done  
+    Case: normal use - The owner removes `aws_spend_stop` and runs setup. [The plan](/plans/FORGE-PROVIDER-1.md:65) says the action exists only while the setting is present, but also requires setup to read it after the update and report restored starts only when it is `STANDBY`. Once the action is removed, that check cannot pass, even if the deny policy was reversed. This breaks the removal path; note 75 concerned rearming a raised stop.  
+    Gain 5, Work 1, Harm 3
+
+81. **Advisory: Disputed keep 75: recovery does not specify waiting between action states.**  
+    Raise: Test  
+    Case: normal use - The owner raises a stop that has run. [Setup](/plans/FORGE-PROVIDER-1.md:65) requests reversal and then reset, but does not specify waiting for reversal to finish or for reset to reach standby. AWS exposes `REVERSE_IN_PROGRESS` and `RESET_IN_PROGRESS` as [action states](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Action.html). A test that moves directly between completed states can pass while real setup encounters an action still in progress.  
+    Gain 4, Work 2, Harm 3
+
+82. **Advisory: Setup can verify a quota that is already in use.**  
+    Raise: Not done  
+    Case: normal use - The account’s standard-instance quota is eight processors, all used by existing machines. With a limit of two, [setup](/plans/FORGE-PROVIDER-1.md:61) sees a quota of eight and passes, but no AWS runner can start. AWS counts [running instances against that quota](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html); the waiting jobs can remain queued until they time out. No live AWS or GitHub setup was tested.  
+    Gain 5, Work 2, Harm 3
