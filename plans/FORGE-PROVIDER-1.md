@@ -21,6 +21,8 @@ In this plan, a "runner" is a machine that runs one GitHub Actions job. An "AWS 
 - The success measure, on a client's private repo chosen by the owner: the median time from the start of an item to its ready pull request over one week before and one week after, with the AWS cost per item and the load-caused test failures beside it. `forge lanes --runners status` prints the AWS part for the last 7 days. (Source: your decision of 27 Nov 2026)
 - The old Mainline-only spec and its three planned stories are replaced by the provider roadmap in Notes. (Source: your decision of 27 Nov 2026)
 
+Design: none (no product screen or page. Setup opens one local page on your laptop for a few minutes, only to pass the GitHub App form to GitHub; it has one button and no design. Setup, status and turn-off print lines in the agent's terminal.)
+
 ## Why
 
 The laptop is the busiest part of the factory. Over 86 items from 11 to 14 Oct 2026, local tests and the wait for the test line took about 22% of item time. This story builds the AWS side that the later stories reuse: one place where AWS decides how many machines may run, and one lifetime rule. It tests that side first on the simplest job, the CI tests of a private repo. How much faster work gets ready is not measured yet.
