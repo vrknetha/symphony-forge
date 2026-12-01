@@ -1,0 +1,16 @@
+{
+  "base": "d5380e941df4ffb988b548ef511269cfb0107a98",
+  "branch": "fix/forge-s-current-version-references-still-2",
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.56, older minimum-version references are preserved, and src/forge/release-notes/v1.2.56.md gives agents one actionable line per merged change, including that repos with an aws_runners line must remove it in a settings fix on their pinned release before upgrading. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T16:43:04.414118+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge's current version references still point to v1.2.55, and agents need release notes explaining what merged since v1.2.55: choose CI runners by provider name (runners setting; aws_runners and --aws refused), choose a reviewer for each item (forge close --reviewer), full suite starts after a default-branch repair merges and held work continues when it passes, always-true test checks refused and tests without assertions flagged, the Windows background runner console windows fix (issue 173), and close refusing a part whose branch holds no work"
+}
