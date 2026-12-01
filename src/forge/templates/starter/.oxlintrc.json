@@ -23,6 +23,7 @@
     "node"
   ],
   "jsPlugins": [
+    { "name": "playwright", "specifier": "eslint-plugin-playwright" },
     "@nx/oxlint/boundaries-plugin",
     {
       "name": "landmines-testing",
@@ -332,6 +333,12 @@
       "files": ["libs/shared/ui/src/components/ui/**"],
       "rules": {
         "typescript/no-empty-object-type": "off" // Keep copied shadcn components as shipped.
+      }
+    },
+    {
+      "files": ["apps/web/e2e/**/*.spec.ts"],
+      "rules": {
+        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll"] }]
       }
     }
   ]
