@@ -19,6 +19,7 @@ def _next(result) -> str:
     return next(line for line in result.stderr.splitlines() if line.startswith("Next: "))
 
 
+@pytest.mark.platform
 def test_2_retired_runner_names_give_replacements(repo, tmp_path, monkeypatch):
     install_fake_aws(repo.bin)
     version = repo.forge("--version").stdout.split()[-1]
