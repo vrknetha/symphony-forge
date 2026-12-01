@@ -248,7 +248,7 @@
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T13:45:41.174501+00:00",
@@ -292,12 +292,23 @@
       "at": "2026-12-01T15:17:38.500118+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:31:10.549671+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-01T15:17:38.500118+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/aws.py",
-    "wait_id": "f6505a40-a1fe-4e8b-a493-c028523748ff"
+    "reason": "Owner chose one more round (1 Dec 2026); round 3 commit 6ef00f380 fixes these five findings and needs its review",
+    "wait_id": "f6505a40-a1fe-4e8b-a493-c028523748ff",
+    "worker_round": 2
   },
   "stuck": {
     "close": "feb8ef84-a601-4ae5-920a-d7a6778106f0",
