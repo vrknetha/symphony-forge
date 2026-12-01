@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T02:46:35.934340+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T02:49:01.078495+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "When Forge cannot find the coordinating Claude Code session, it stops without telling the user where to retry."
+  "stuck": {
+    "close": null,
+    "head": "94238566ea59bbd596303118ed43d190db9428eb",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Forge cannot find the coordinating Claude Code session, it stops without telling the user where to retry.",
+  "worker": "codex"
 }
