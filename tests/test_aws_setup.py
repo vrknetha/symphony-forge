@@ -16,6 +16,7 @@ ACCOUNT, REGION, STACK = "123456789012", "ap-south-1", "forge-runners-42"
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/ForgeSetup/owner"}
 BOUNDARY = f"arn:aws:iam::{ACCOUNT}:policy/{STACK}-boundary"
 FIRST = ("--budget", "50", "--email", "owner@example.com")
+UBUNTU = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 
 
 def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
@@ -50,6 +51,14 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     refused(setup(*FIRST), "The IAM simulation of Forge's setup policy does not show that every Forge role "
             "must carry its permissions boundary (iam:CreateRole without the boundary: allowed).",
             "ask IT ops for iam:SimulateCustomPolicy and the permission set from Forge's setup policy")
+    # A protection that must override another allow needs IAM's explicit deny, and an answer
+    # IAM does not give (an error, no decision) never counts as a deny.
+    for decisions, detail in (({"iam:DeleteRolePermissionsBoundary": "implicitDeny"},
+                               "iam:DeleteRolePermissionsBoundary on a Forge role: implicitDeny"),
+                              ({"iam:CreatePolicyVersion": "AccessDenied"},
+                               "iam:CreatePolicyVersion on the boundary outside CloudFormation: AccessDenied")):
+        set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY, "decisions": decisions})
+        refused(setup(*FIRST), f"its permissions boundary ({detail}).")
     set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY, "ami_owner": "111122223333"})
     refused(setup(*FIRST), f"Forge could not confirm Canonical's Ubuntu 24.04 image in {REGION}: "
             "ami-0123456789abcdef0 belongs to 111122223333, not Canonical (099720109477).")
@@ -72,10 +81,26 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         assert line in made.stdout, made.stdout
     assert "verified" not in made.stdout
     # Every check ran before the one write, and the simulation used Forge's shipped policy.
-    kinds = [" ".join(call[:2]) for call in aws_calls(repo.bin)]
+    calls = aws_calls(repo.bin)
+    kinds = [" ".join(call[:2]) for call in calls]
     assert kinds.index("cloudformation create-stack") > max(
         kinds.index(kind) for kind in ("cloudformation validate-template", "service-quotas get-service-quota",
                                        "iam simulate-custom-policy", "ssm get-parameter", "ec2 describe-images"))
+    # The image and the quota come from the named lookups.
+    [ssm] = [call for call in calls if call[:2] == ["ssm", "get-parameter"]]
+    assert ssm[ssm.index("--name") + 1] == UBUNTU
+    [quota] = [call for call in calls if call[:2] == ["service-quotas", "get-service-quota"]]
+    assert (quota[quota.index("--service-code") + 1], quota[quota.index("--quota-code") + 1]) == ("ec2", "L-1216C47A")
+    # The simulated setup policy is this repo's: it names repo 42 and reaches no other repo's resources.
+    simulated = {call[call.index("--policy-input-list") + 1] for call in calls if call[:2] == ["iam", "simulate-custom-policy"]}
+    [policy] = [json.loads(json.loads(text)[0]) for text in simulated]
+    text = json.dumps(policy)
+    assert "forge-runners-42" in text and "forge-runners-*" not in text and "REPO_ID" not in text and "forge-jit/*" not in text
+    statements = {statement["Sid"]: statement for statement in policy["Statement"]}
+    assert {"ec2:DescribeAccountAttributes", "logs:DescribeLogGroups"} <= set(statements["ReadOnlyCallsWithoutResources"]["Action"])
+    assert "CreateAction" in json.dumps(statements["TagOnCreate"]["Condition"])
+    assert not any("iam:UpdateAssumeRolePolicy" in json.dumps(statement) and "PermissionsBoundary" not in json.dumps(statement)
+                   for statement in policy["Statement"])
     [create] = creates()
     assert create[create.index("--stack-name") + 1] == STACK
     stack = aws_state(repo.bin)["stacks"][STACK]
@@ -100,11 +125,28 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
                                                        "DeleteOnTermination": True}
     assert resources["Tick"]["Properties"]["FlexibleTimeWindow"] == {"Mode": "OFF"}
     assert resources["Timer"]["Properties"]["ReservedConcurrentExecutions"] == 1
+    # The machine limit, the pinned image and the budget email reach the resources that use them.
+    assert machine["ImageId"] == {"Ref": "ImageId"}
+    assert resources["Timer"]["Properties"]["Environment"]["Variables"]["MACHINE_LIMIT"] == {"Ref": "MachineLimit"}
+    budget = resources["Budget"]["Properties"]
+    assert budget["Budget"]["BudgetLimit"] == {"Amount": {"Ref": "BudgetAmount"}, "Unit": "USD"}
+    [notice] = budget["NotificationsWithSubscribers"]
+    assert notice["Notification"]["NotificationType"] == "ACTUAL"
+    assert notice["Subscribers"] == [{"SubscriptionType": "EMAIL", "Address": {"Ref": "BudgetEmail"}}]
+    # The timer and the boundary launch only the approved machine type, tagged with this stack.
+    timer = resources["TimerRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
+    boundary = resources["Boundary"]["Properties"]["PolicyDocument"]["Statement"]
+    for grants in (timer, boundary):
+        [launch] = [g for g in grants if g["Action"] == "ec2:RunInstances" and "instance/*" in json.dumps(g["Resource"])]
+        assert launch["Condition"]["StringEquals"]["ec2:InstanceType"] == "m7i.xlarge"
+        assert launch["Condition"]["StringEquals"]["aws:RequestTag/forge-stack"] == {"Fn::Sub": "forge-runners-${RepoId}"}
+        assert "instance/*" not in json.dumps([g["Resource"] for g in grants if g["Action"] == "ec2:RunInstances" and g is not launch])
 
     # Status and turn-off name the stack instead of saying that nothing exists.
     for action in ("status", "off"):
         named = repo.forge("lanes", "--runners", action, cwd=client)
         assert named.returncode == 0 and f"This repo's AWS stack {STACK} is in {ACCOUNT} ({REGION})." in named.stdout
+        assert "delete-stack" not in named.stdout
 
     # A second setup, from this clone or a second clone, makes no second stack.
     second = tmp_path / "second"
@@ -115,12 +157,45 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         assert again.returncode == 0, again.stderr
         assert f"The AWS stack {STACK} is already in {ACCOUNT} ({REGION}), so setup made no second one." in again.stdout
     assert len(creates()) == 1
+    # The clone that found the stack remembers where it is.
+    assert json.loads((second / ".git/forge/aws-stack.json").read_text("utf-8")) == {
+        "account": ACCOUNT, "region": REGION, "stack": STACK}
+
+    # A role that AWS shows with another boundary, or none, is not verified.
+    saved = aws_state(repo.bin)
+    set_aws_state(repo.bin, {**saved, "role_boundaries": {f"{STACK}-timer": None}})
+    refused(setup(), f"The role {STACK}-timer in AWS does not carry the permissions boundary {STACK}-boundary, "
+            "so Forge does not count this stack as verified.")
+    set_aws_state(repo.bin, saved)
 
     # A boundary whose text in AWS differs from the shipped text is not verified.
     set_aws_state(repo.bin, {**aws_state(repo.bin), "boundary_override": {
         "Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}})
     refused(setup(), f"The permissions boundary {STACK}-boundary in AWS is not the text Forge ships, "
             "so Forge does not count this stack as verified.")
+
+    # A stack that is still being made is waited for; a stack that rolled back names the resource
+    # that failed and how to start again.
+    saved = aws_state(repo.bin)
+    del saved["boundary_override"]
+    saved["stacks"][STACK]["status"] = "CREATE_IN_PROGRESS"
+    set_aws_state(repo.bin, saved)
+    waited = setup()
+    assert waited.returncode == 0, waited.stderr
+    assert ["cloudformation", "wait", "stack-create-complete", "--stack-name", STACK] in [c[:5] for c in aws_calls(repo.bin)]
+    assert len(creates()) == 1
+    saved = aws_state(repo.bin)
+    saved["stacks"][STACK]["status"] = "ROLLBACK_COMPLETE"
+    saved["stacks"][STACK]["events"] = [
+        {"LogicalResourceId": STACK, "ResourceStatus": "ROLLBACK_COMPLETE"},
+        {"LogicalResourceId": "Subnet", "ResourceStatus": "CREATE_FAILED", "ResourceStatusReason": "Resource creation cancelled"},
+        {"LogicalResourceId": "Vpc", "ResourceStatus": "CREATE_FAILED", "ResourceStatusReason": "not authorized to perform: ec2:CreateVpc"}]
+    set_aws_state(repo.bin, saved)
+    refused(setup(), f"AWS could not make the stack {STACK} (ROLLBACK_COMPLETE): Vpc failed: not authorized to perform: ec2:CreateVpc.",
+            f"Next: fix that cause, remove the rolled-back stack (it holds no resources) with aws cloudformation "
+            f"delete-stack --stack-name {STACK} --region {REGION}, then run forge lanes --runners setup again")
+    saved["stacks"][STACK]["status"] = "CREATE_COMPLETE"
+    set_aws_state(repo.bin, saved)
 
     # Setup in another account refuses before any AWS call while the record names the first one.
     toml = client / "forge.toml"

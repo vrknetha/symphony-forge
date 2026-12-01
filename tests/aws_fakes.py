@@ -1,9 +1,10 @@
 """Fake `aws` CLI for tests: records every call and answers from a JSON state file.
 
 It plays CloudFormation and IAM only as far as Forge reads them: create-stack keeps the
-parameters and the resources whose conditions hold, renders each managed policy's text, and
+parameters and the resources whose conditions hold, renders each managed policy's text and
+each role's boundary, describe-stacks and wait follow a stack's status, and
 simulate-custom-policy evaluates the policy it is given (actions, resources, the String/Arn
-condition operators and explicit deny)."""
+condition operators and explicit deny). SSM and Service Quotas answer only the names Forge needs."""
 from __future__ import annotations
 
 import json
@@ -121,6 +122,8 @@ if command == ("cloudformation", "validate-template"):
     reply({"Parameters": [{"ParameterKey": key} for key in body().get("Parameters", {})]})
 
 if command == ("service-quotas", "get-service-quota"):
+    if (opt("--service-code"), opt("--quota-code")) != ("ec2", "L-1216C47A"):
+        fail("An error occurred (NoSuchResourceException) when calling the GetServiceQuota operation")
     reply({"Quota": {"QuotaCode": opt("--quota-code"), "Value": state.get("vcpus", 32.0)}})
 
 if command == ("iam", "simulate-custom-policy"):
@@ -133,6 +136,8 @@ if command == ("iam", "simulate-custom-policy"):
                                   "EvalDecision": decision, **extra}]})
 
 if command == ("ssm", "get-parameter"):
+    if opt("--name") != "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id":
+        fail("An error occurred (ParameterNotFound) when calling the GetParameter operation")
     reply({"Parameter": {"Name": opt("--name"), "Value": state.get("ami", "ami-0123456789abcdef0"), **extra}})
 
 if command == ("ec2", "describe-images"):
@@ -142,7 +147,7 @@ if command == ("cloudformation", "describe-stacks"):
     if name not in stacks:
         fail(f"An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id {name} does not exist")
     stack = stacks[name]
-    reply({"Stacks": [{"StackName": name, "StackStatus": "CREATE_COMPLETE",
+    reply({"Stacks": [{"StackName": name, "StackStatus": stack.get("status", "CREATE_COMPLETE"),
                        "Parameters": [{"ParameterKey": k, "ParameterValue": v, **extra} for k, v in stack["params"].items()],
                        **extra}]})
 
@@ -156,17 +161,38 @@ if command == ("cloudformation", "create-stack"):
     resources = {key: res for key, res in template["Resources"].items() if conditions.get(res.get("Condition"), True)}
     values = {**params, "AWS::AccountId": account, "AWS::Region": region, "AWS::Partition": "aws", "AWS::StackName": name}
     policies = state.setdefault("policies", {})
-    for res in resources.values():
+    for key, res in resources.items():
         if res["Type"] == "AWS::IAM::ManagedPolicy":
             props = sub(res["Properties"], values)
-            policies[f"arn:aws:iam::{account}:policy/{props['ManagedPolicyName']}"] = props["PolicyDocument"]
+            values[key] = f"arn:aws:iam::{account}:policy/{props['ManagedPolicyName']}"
+            policies[values[key]] = props["PolicyDocument"]
+    roles = state.setdefault("roles", {})
+    for res in resources.values():
+        if res["Type"] == "AWS::IAM::Role":
+            props = sub(res["Properties"], values)
+            roles[props["RoleName"]] = props.get("PermissionsBoundary")
     stacks[name] = {"params": params, "resources": sorted(resources), "tags": json.loads(opt("--tags", "[]")),
                     "capabilities": opt("--capabilities"), "template": template}
     save()
     reply({"StackId": f"arn:aws:cloudformation:{region}:{account}:stack/{name}/1"})
 
 if command == ("cloudformation", "wait"):
-    sys.exit(0 if name in stacks else 255)
+    if name in stacks and stacks[name].get("status") == "CREATE_IN_PROGRESS":
+        stacks[name]["status"] = "CREATE_COMPLETE"
+        save()
+    if name in stacks and stacks[name].get("status", "CREATE_COMPLETE") == "CREATE_COMPLETE":
+        sys.exit(0)
+    fail("Waiter StackCreateComplete failed: Waiter encountered a terminal failure state", 255)
+
+if command == ("cloudformation", "describe-stack-events"):
+    reply({"StackEvents": [{**event, **extra} for event in stacks[name].get("events", [])]})
+
+if command == ("iam", "get-role"):
+    role = opt("--role-name")
+    boundary = state.get("role_boundaries", {}).get(role, state.get("roles", {}).get(role))
+    reply({"Role": {"RoleName": role, **({"PermissionsBoundary": {"PermissionsBoundaryType": "Policy",
+                                                                 "PermissionsBoundaryArn": boundary, **extra}}
+                                         if boundary else {}), **extra}})
 
 if command == ("iam", "get-policy"):
     if opt("--policy-arn") not in state.get("policies", {}):
