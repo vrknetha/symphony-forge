@@ -130,14 +130,14 @@ def test_16_task_start(repo):
     assert first.startswith("Started BOARD/PAGE on task/BOARD-PAGE in ")
     assert Path(first.split(" in ", 1)[1]).resolve() == folder.resolve()
     assert reminder == "Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger."
-    assert second == "Next: forge work BOARD/PAGE"
+    assert second == "Next: forge land BOARD/PAGE"
     assert repo.git("branch", "--show-current", cwd=folder) == "task/BOARD-PAGE"
     assert repo.git("rev-parse", "task/BOARD-PAGE~1") == repo.git("rev-parse", "story/BOARD")
     assert repo.git("status", "--porcelain", cwd=folder) == ""
 
     # Starting now publishes the claim, so the refusal identifies its starter.
     refused("BOARD/PAGE", "BOARD/PAGE is already started on task/BOARD-PAGE by Forge Test.\n"
-                          "Next: forge work BOARD/PAGE\n")
+                          "Next: forge land BOARD/PAGE\n")
     refused("BOARD/WORDS", "BOARD/WORDS waits for BOARD/PAGE to merge first.\nNext: forge next\n")
     refused("BOARD/STYLE", "BOARD/STYLE would change web/templates/board.html, which BOARD/PAGE is "
                            "changing and hasn't merged yet.\nScope overlap: web/templates/board.html.\n"

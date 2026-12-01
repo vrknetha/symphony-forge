@@ -92,7 +92,7 @@ def test_5_the_constitution_starts_with_the_defaults_and_fixed_rules(client, ado
     for host in (".claude", ".codex"):
         skills = client / host / "skills/forge"
         guide = (skills / "SKILL.md").read_text("utf-8")
-        constitution = guide.split("\n## App constitution\n")[1].split("\n## Adopt a live app\n")[0]
+        constitution = guide.split("\n## App constitution\n")[1].split("\n## Upgrade Forge\n")[0]
         joined = " ".join(constitution.split())
         for sentence in sentences:
             assert sentence in joined

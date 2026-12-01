@@ -47,7 +47,7 @@ def test_1_only_blocking_notes_need_another_round(
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q", "origin", "main")
     approved_constitution(repo)
     _install(repo.bin, "claude", READER.format(python=sys.executable))
-    advisory = "1. Advisory: Use a shorter heading.\n   Wording preference only.\n"
+    advisory = "1. Advisory: Use a shorter heading.\n   Wording preference only.\n   Gain 5, Work 1, Harm 5\n"
     reply = advisory + (f"2. {blocking}Saving requires an account but sign-in is out of scope.\n"
                         if blocking is not None else "")
     (repo.bin / "claude-says.md").write_text(reply, encoding="utf-8")

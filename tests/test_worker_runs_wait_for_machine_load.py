@@ -22,6 +22,12 @@ STORY = "admit-by-load"
 BUSY = "This machine is busy (load 1.5 per core), so this work round waits until it is under 1.5."
 
 
+def stub_load(repo, code):
+    shim = repo.bin / "forge"
+    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main",
+                                                   code + "\nfrom forge.cli import main"), "utf-8")
+
+
 def _release(env, adopted, lane_adapter="claude"):
     repo = env.repo
     if adopted:
@@ -44,10 +50,7 @@ def test_1_a_work_round_waits_while_load_per_core_is_at_least_one_and_a_half(env
     machine_cores(repo, 4, system_count=64)
     load = tmp_path / "load"
     load.write_text("0.0", "utf-8")
-    shim = repo.bin / "forge"
-    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main",
-        f"import pathlib\nos.getloadavg = lambda: (float(pathlib.Path({str(load)!r}).read_text()),) * 3\n"
-        "from forge.cli import main"), "utf-8")
+    stub_load(repo, f"import pathlib\nos.getloadavg = lambda: (float(pathlib.Path({str(load)!r}).read_text()),) * 3")
     first, first_name = make_work(repo, "First typo")
     second, second_name = make_work(repo, "Second typo")
     hold_agents(env)

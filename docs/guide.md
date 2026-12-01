@@ -10,14 +10,16 @@ inside Forge and goes into every worker's brief. How Forge behaves is set by its
 
 You need git, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv`, and the agent your
 repo uses: Claude Code, Codex, or both (new repos: Claude builds, and code reviews use Codex). Either agent can coordinate the work;
-with one tool selected, that tool reads plans. With both selected, the first read uses the other
+an explicit `reviews` choice takes priority for plan reviews. Set it in `forge.toml` or override
+it for this clone in `forge.local.toml`. When `reviews` is unset and one tool is selected, that
+tool reads plans. With both selected, the first read uses the other
 installed tool, or the coordinator's tool if the other is unavailable. Later reads keep that
 reader while available. A native read uses a separate `reader` subagent.
 `forge.toml` chooses which one builds tasks and fixes.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.50
+uv tool install symphony-forge==1.2.55
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -225,6 +227,7 @@ The agent's guide explains how features add and clear each person's waiting reco
 
 ## Commands
 
+Your agent runs Forge commands for you. You'll see them in its messages.
 See the [command list](commands.md) for every Forge command.
 
 You never run the hook commands yourself: git, the host hooks and CI call them.
@@ -233,6 +236,147 @@ You never run the hook commands yourself: git, the host hooks and CI call them.
 with a per-run token in the address, so only this computer can open it, and the page refreshes by
 itself when the work changes. Press Ctrl-C to stop it. `forge board --json` prints the current
 work as JSON, and `--out <path>` writes every item's facts, finished ones included, as JSON.
+
+## How Forge weighs a note
+
+Two checks read your work before Forge ships it. The **cold read** reads the plan of a story
+before you approve it. The **code review** reads each change before it merges. Both checks use
+the same three scores. The cold read has its own rules for when a note holds the plan.
+
+### Three scores
+
+The reader gives each note three scores from 1 to 5. The scores are a judgement. They are not a
+measurement.
+
+| Score | 1 | 3 | 5 |
+|---|---|---|---|
+| **Gain**: how much the fix helps | the words of a sentence, or a rare case that no one named | one case that the "Done when" names does not work | security, data loss, or the main case of a "Done when" does not work |
+| **Work**: how much the fix costs | one line, no new test | one file and one test, less than one hour | a new module, a different platform, or a migration |
+| **Harm**: what breaks if the problem stays | no part breaks, and a revert removes the change | a change that people can see, and a revert removes it | a change that you cannot reverse: data, a migration, or a release that clients install |
+
+A note about security, data loss or a migration always gets Harm 4 or more. Forge sets this
+floor if the reader gave a lower Harm. Forge shows the reason, for example
+`Harm 4 (floor: security)`.
+
+### The code review bar
+
+| When | What occurs |
+|---|---|
+| Harm 4 or 5, or Gain 5 | The note stops the work. The worker fixes it now. |
+| Gain 4, or Gain 3 with Harm 3, and Work 1 or 2 | The worker fixes it in this round. |
+| Gain 4, or Gain 3 with Harm 3, and Work 3 or more | The note becomes a follow-up fix. The work continues. |
+| Other Gain 3 notes | The note becomes a follow-up fix, even at Work 1 or 2. The work continues. |
+| Gain 1 or 2 | Forge keeps the note in its record and does not fix it. |
+| Harm 3, and the note adds new scope or reverses your decision | The agent asks you. |
+
+A Gain 1 or 2 note never stops the work. This is true also when the reader calls the note
+serious. Only Harm 4 or more can stop the work for such a note.
+The Harm 4 or 5 and Gain 5 stop rule comes first. Below that rule, Gain 3 holds work only at
+Harm 3 with Work 1 or 2.
+
+A note with `Case: rare` never stops the work, whatever its scores. A note that stops work
+must name a case in normal use. A security hole or data loss that any user can reach is normal use.
+
+From code review round two, the review checks each earlier finding and raises new findings only for P0s in normal use.
+A fix that breaks the main path is a P0. At the round limit, ordinary findings become named follow-ups.
+Accept puts them in Known issues as follow-ups with your reason.
+
+A worker can decline a finding as "not worth the code" with a reason in a commit message.
+Forge records it as a follow-up, even if no code changed. A P0 stays open.
+Review rules and recorded owner decisions settle a question for later readers and reviewers.
+
+### The cold read bar
+
+Advisory notes never hold a plan. In round one, Harm 4 or 5, Gain 5, or Gain 4 with Work 1 or 2
+holds the plan. Gain 3 with Harm 3 and rare cases below Harm 4 are follow-ups. From round two,
+notes at Harm 4 or 5 and notes marked `Not fixed` or `Disputed keep` hold the plan.
+
+### Who decides
+
+- **The reader gives the scores.** The worker and the agent do not change a score.
+- **Forge applies the bar.** A plan passes its read when no note holds it or when Forge assigns
+  its open notes at the limit. A code review must settle blocking findings before the change merges.
+- **The agent decides small items.** The agent decides each note with Harm 1 or 2 that a revert
+  can remove. Then the agent tells you.
+- **You decide the other items.** The agent asks you about Harm 3 or more, about new scope
+  outside the approved "Done when", about your approval and merge steps, and about a change to a
+  decision that you made.
+
+### Forge keeps each note, and a settled note does not come back
+
+- **Forge keeps each note below the bar.** The read notes, the pull request and the record of
+  the item on the default branch show each note with its scores. Thus you can find a known
+  problem when a bug occurs later.
+- **A settled note stays settled.** You, the agent or Forge can settle a note. Each later read
+  and review gets the settled note as known and accepted. A reader can show the note again only
+  with new evidence of harm.
+- **The cold read gives its decisions to the code review.** If you accepted a plan note, the
+  code review does not show that note again.
+
+### When a loop stops
+
+A fix gets one full review. A story part uses `task_review_rounds`, two by default. After two reviews, an open P0 or unmet approved requirement stops for your choice, unless your standing policy grants another round for a lower required finding. For a fix, only blocked reviews count toward this stop.
+Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
+
+One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
+Accept puts them in Known issues as follow-ups with your reason.
+A merge of the default branch or a clean review does not clear an unanswered stop.
+
+An open P0 returns to the worker. A P0 is a security hole, data loss or a broken main path.
+
+`forge land` runs at most one fix round, including across session handbacks. If findings, tests
+or checks still need a worker, land stops. A review stop exits with status 3 and prints the
+question. Record the choice with `forge close <item> --resolve <more|split|accept> --reason
+"<human's choice>"`, then run land again.
+
+At the cold-read limit, Forge gives the builders the open story notes as checks they must prove.
+The plan is ready for approval. Specs and decisions keep these notes as accepted risks. An open
+Harm 4 or 5 note gets one more read if the previous round had no blocking note at Harm 4 or 5.
+A high-harm read that stopped before the upgrade still waits for your choice. Record it with
+`forge read <KEY or spec or decision> --resolve <accept|more|split> --reason "<human's choice>"`.
+
+A note from an earlier release of Forge has no scores. Forge judges that note as before, until
+the next read or review gives new scores.
+
+### Three examples
+
+1. **"The default test selection of close breaks Go repos."** Gain 3, Work 4, Harm 2. The fix
+   helps, but it needs the tools of a different language. The note becomes a follow-up fix, and
+   the change merges.
+
+2. **"The migration removes a column that contains data."** The reader gave Harm 2. Forge sets
+   Harm 4 (floor: migration). The note stops the merge until the worker fixes it.
+
+3. **"This sentence in the plan is not clear."** Gain 1, Work 1, Harm 1. Forge keeps the note in
+   the read notes and does not fix it. The plan goes to you for approval.
+
+## From idea to production
+
+This is the path for a new client project, from the first conversation to running in production.
+The agent starts as a forward deployed engineer (FDE): it learns the customer's problem and
+builds the smallest working prototype that tests it. A salesperson can start this work; a
+developer can take over using the discovery notes and answers page. To start one, follow the
+[prototype checklist](start-a-prototype.md).
+
+1. **Ideas and client notes.** You give the agent the client notes or an idea, and it saves each note in `docs/context/` and reads them all before it asks anything. You can say: "Here are the client notes" or "I have an idea: <idea>".
+2. **Brief.** The agent writes `docs/product/BRIEF.md` from your notes and asks only about a point that changes a screen, a field or a flow. You can say: "The brief looks right" or "Change this in the brief: <change>".
+3. **Canvas design.** The agent makes the screens on a design canvas for the client to click through in Play mode, and you or the FDE approve the canvas. You can say: "Show me the screens" or "Change this screen: <change>".
+4. **Sign-off.** The agent runs the sign-off checks, then the client's named person approves the canvas and answers. A Build now or Later command is planned, not available. Tell the agent what work to start or defer. You can say: "Record the client approval, then plan the first change".
+5. **Build.** The agent plans stories and fixes, builds each one with its tests and a review, and merges it. You can say: "Build this next: <idea>" or "What is ready to merge?".
+6. **Deploy on Mainline.** When you ask, the agent sets up Mainline and deploys dev, and a person presses Promote in Mainline for production. You can say: "Deploy this on Mainline".
+7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. You can say: "Users asked for <request>" or "This is broken: <problem>".
+
+**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The agent answers blocking notes, and the reader reads the plan again. At the round limit, Forge turns open story notes into checks the builders must prove and sends the plan for your approval. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+
+**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A serious problem goes back to the worker for another round. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. An open P0 or unmet requirement after two reviews can stop the change for your choice. It exists because a reviewer sees problems that the worker cannot see in its own work.
+
+**The CI checks.** GitHub runs the repo's checks on the pull request. Close waits while they are queued or running, and a red check goes back to the worker. They exist because the checks run the tests on a clean machine, the same way for every change.
+
+Before sign-off, the prototype uses fixes even when the work is larger than an ordinary fix.
+Each still goes through tests, review and a pull request. The agent confirms specs during this
+work, then adds them to the roadmap after sign-off.
+See [decision 0095](decisions/0095-prototype-before-stories.md) for why this order replaces
+the earlier roadmap-before-sign-off order.
 
 ## How a story runs
 
@@ -332,7 +476,13 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    refuses two tasks whose Scope paths share a prefix up to the first wildcard unless one waits
    for the other through After, directly or through another task. It names both tasks and says to
    put shared files, names and stubs in the first task, then make tasks that need them wait through
-   After and own only their files. Paths with a segment named `tests`, `test`, `__tests__` or `spec`
+   After and own only their files. Parts can share the exact paths of the coordinator guide
+   template, the Claude and Codex copies, and the generated `docs/commands.md` without a Scope
+   overlap or a `Shared file:` note. Keep any required After links.
+   New client repos use this rule when you initialize them or adopt an existing app. Existing client
+   repos use it after upgrading to this release. The upgrade runs `forge sync` to refresh their
+   coordinator guides. Forge generates `docs/commands.md` only in its own repo.
+   Paths with a segment named `tests`, `test`, `__tests__` or `spec`
    do not cause Scope overlaps. Parts can share these test paths without an After link. Explicit
    After links still apply. An in-flight story gets the same check at its next plan check;
    follow the refusal's step to amend the plan.
@@ -341,9 +491,10 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    file on purpose, give its change to one first part that the other parts wait for. Three or more
    parts that list the same file make the plan read print a `Shared file:` note. The `Shared file:` note
    is advice: it does not stop the read or the approval, and it looks only at the plan being read.
-3. `forge read <KEY>` runs an independent cold read. Answer every finding (cut, defer or keep),
-   amend the doc, then run `forge read <KEY>` again; the same reader reads the whole doc again,
-   and this repeats until a round finds nothing.
+3. `forge read <KEY>` runs an independent cold read. Answer blocking notes (cut, defer or keep),
+   amend the doc, then run `forge read <KEY>` again. The same reader reads the whole doc again.
+   At the round limit, Forge turns open story notes into checks the builders must prove and
+   sends the plan for approval.
 4. The human approves once, and sees only the top of the story doc: from its title down to
    `## For the builders`, or the whole doc when it has no such heading. In Claude Code, exit
    Plan Mode with that part as the plan. In Codex, show it and ask the owner to type the
@@ -386,10 +537,10 @@ with one tool `workers` is ignored, including for design work. Upgrade Forge bef
 `tools` to an older repo. The planning, approval, build, review, CI and merge process is the same
 with any choice. Claude worker rounds use the Agent SDK whenever installed, including in
 a Claude coordinator. Without it, that coordinator uses its background subagent. Codex rounds
-in a Codex coordinator stay native; other Codex rounds use the app server. Plan reads on
-the coordinator's tool stay native. Code reviews use the selected tool and its `[models.review]`
-model and effort through Autoreview. With both selected, reviews use Codex when installed,
-otherwise Claude. Unset entries use Autoreview's defaults.
+in a Codex coordinator stay native; other Codex rounds use the app server. With both tools,
+the first cold read uses the other family from the session that runs it. Forge keeps that
+reader for repairs while it is installed. If the other tool is missing, run `forge doctor --fix`.
+An explicit `reviews` choice must differ from the plan author's family.
 
 For a native plan read, `forge read <target>` hands out the `reader` role, the plan's checkout
 and its prompt. Run that background subagent in your session, then record its final message
@@ -444,11 +595,12 @@ For plan reads, use this line:
 Move a single build, fix or lite entry to its family's table first. Run `forge sync` after
 changing settings to refresh subagent roles.
 
-Every normal, light and prototype sign-off review runs through the external Autoreview
-program on the repo's tool: Claude with `tools = "claude"`, Codex with `tools = "codex"`.
-With `tools = "both"`, reviews use Codex when installed and Claude otherwise.
-Forge passes the selected tool's `[models.review]` model and optional effort to Autoreview.
-An unset entry or effort uses Autoreview's default. Existing review entries stay unchanged.
+Normal, light and prototype sign-off reviews run through Autoreview. A one-tool repo uses its
+own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
+keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
+review. Prototype sign-off still uses Codex when installed and Claude otherwise.
+New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
+settings. Unset model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
@@ -544,10 +696,16 @@ example `npx vitest run --changed {base} && npm run lint`). In a CI-test repo, t
 New repos leave `fast_test` unset, except a new starter, whose init writes one for its own script.
 The Python starter's `node scripts/test.mjs --list <base>` prints its selected commands without
 running them. API changes select API types, ruff, mypy, import checks and the full API tests;
-web and shared-library changes select ESLint, the TypeScript build, changed Vitest tests and
+web and shared-library changes select Oxlint, the TypeScript build, changed Vitest tests and
 the browser suite. Shared configuration changes, or no base, run the full suite. Existing apps
 keep their scripts on upgrade and sync; add this selection only with the owner's agreement.
 `forge doctor` says when it is set.
+
+New starter apps ship with TypeScript 7, Oxlint and five testing rules. For an existing app,
+`forge doctor` and `forge sync` list the applicable changes as advice. Upgrading Forge runs
+`forge sync`. To apply a suggestion, follow **Faster checks for an existing app** in the Forge
+skill, ask the owner and make the agreed change through a fix.
+
 The generated `forge.yml` runs one `tests` job with `forge test --change`. Set `groups = 4` in
 `forge.toml` to run four parallel jobs with any test runner. Each job runs the tests related to the
 pull request. Put `{group}` and `{groups}` in the `test` or `fast_test` command where the runner
@@ -668,7 +826,10 @@ with the Forge release. Neither gets `docs/handover.md` until its first hand ove
 
 You never edit `forge.toml` by hand. Ask your coding agent to upgrade Forge, or to change any
 other setting such as the workers or the test command; it asks you first, with options, then
-makes the change in a fix like any other.
+makes the change in a fix like any other. The worker brief permits settings edits when the
+fix's Done-when or the story part's covered Done-when, including its details, names `forge.toml`.
+Workers in repos set up at init or adoption get this brief from the installed release. Workers
+in existing repos get it after upgrading Forge.
 
 Before an upgrade, wait until no Forge runs are in progress anywhere on the machine.
 Let workers, plan reads, tests and close finish first. An install during a close can mix two releases.
@@ -679,7 +840,11 @@ nothing uncommitted. The command starts a fix, changes only `version` in `forge.
 that release, has it rewrite Forge's generated files for Claude Code and Codex, and closes the
 fix. Close's last line says who merges, as described in Merging a ready item. When the command
 refuses, follow its `Next:` line; running it again picks up where it stopped.
-If the machine's lanes still have runs, the command names them and asks you to wait.
+If rounds are active, upgrade names them and waits for them to finish. The background runner
+holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait and let the
+runner resume. New repos start on the installed release at init or adoption. For existing repos,
+this release's `forge next` lists any required pre-install steps before the upgrade command on
+the `Next:` line.
 
 If your installed Forge is too old to run `forge upgrade`, use the install and upgrade
 commands in [Recovering upgrades from the retired GitHub repository](#recovering-upgrades-from-the-retired-github-repository).

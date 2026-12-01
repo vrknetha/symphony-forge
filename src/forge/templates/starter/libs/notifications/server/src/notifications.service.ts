@@ -31,6 +31,6 @@ export class NotificationsService implements NotificationsApi {
       this.prisma.notification.count({ where }),
       this.prisma.notification.findMany({ where, orderBy: [{ createdAtUtc: 'desc' }, { id: 'desc' }], take: 100 }),
     ]);
-    return { count, items: records.map(NotificationResponseDto.from) };
+    return { count, items: records.map(record => NotificationResponseDto.from(record)) };
   }
 }

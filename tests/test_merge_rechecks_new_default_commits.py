@@ -96,6 +96,12 @@ def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, p
     _install(env.repo.bin, "gh", stub)
     (env.repo.bin / "default-moved").write_text(
         env.repo.git("rev-parse", "HEAD", cwd=other), encoding="utf-8")
+    # An unreadable GitHub rule requires an up-to-date branch. State that this
+    # fixture allows older heads so it proves the disjoint-change contract.
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+        {"type": "required_status_checks",
+         "parameters": {"strict_required_status_checks_policy": False}}
+    ]))
 
     result = env.repo.forge("merge", item)
 

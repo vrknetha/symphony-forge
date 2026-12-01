@@ -63,8 +63,9 @@ Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps(report
 
     closed = env.close(item)
     output = closed.stdout + closed.stderr
-    assert closed.returncode == 1, output
+    assert closed.returncode == 0, output
     assert "Saving loses the basket (app.py:1)" in output, output
+    assert "Does not block: Named follow-up at the round limit." in output, output
     assert "Autoreview run 1 did not finish" not in output
     assert "invalid file path" not in output
     assert len(calls.read_text("utf-8").splitlines()) == 1

@@ -438,6 +438,7 @@ through context; logic with no markup is a custom hook; and no boolean prop swit
 between modes. Code under `components/ui/` is not a finding, and neither is code the default
 branch already has.
 
+<!-- review-footer -->
 ## How to report
 Name the scenario with `Case: normal use - <the scenario>` or `Case: rare - <the scenario>`
 in each finding that would block. A rare case is a follow-up, whatever its scores.
@@ -454,6 +455,14 @@ not what might be nicer.
 The owner, the coordinator or Forge settled these notes; Forge ignores a repeat with the same title and file.
 Raise one again only with new evidence of harm, titled `Disputed keep <the note>: <the new harm>`.
 $accepted
+
+## Checks the plan owes
+$owed
+
+For each plan check listed here, judge whether the named test or real-flow result in the
+Proof list exercises the promised behaviour. If the plan names a later part, judge the
+worker's reason for leaving the check to that part. Report an unmet check as
+`Not done: Plan check <n>: <title>`.
 
 ## Scores
 Score every finding on Gain, Work and Harm, each an integer from 1 to 5. The scores are your
@@ -491,6 +500,8 @@ proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 
 Forge's own records (everything under `.factory/`, `plans/roadmap.json`, the story's doc and its
 read notes) are not part of the change: never report them as files outside Scope or as unrelated changes.
+When a fix's Done when names an owner decision and its record path, review the named change to
+the story record or `plans/ideas.md` as the work of the fix.
 The spotted lists (`plans/spotted.json` and everything under `plans/spotted/`) are also Forge's
 own records. Close writes them on this branch after a review; never report those writes as files
 outside Scope or as unrelated changes.
@@ -504,7 +515,10 @@ Raise a ruled or dismissed point again only with new evidence the ruling or dism
 weigh, and name that evidence in the finding's body and a distinct title. Settled findings stay
 settled: Forge ignores a finding with the same title and file as a fixed or dismissed finding,
 or a finding the human accepted. The `Not fixed:` prefix does not change a title match.
-A dismissal ends if its cited lines change.
+A new title keeps the dismissal when the finding is in the same file and area on the original
+finding's line or the proof line named in the dismissal. Both lines must stay unchanged. Edits
+elsewhere can move them. A more serious finding stays open, and a P0 must still match the
+original file and line number. Changed or different evidence can reopen the finding.
 
 Your working folder is a read-only checkout of the branch head, so the repository's unchanged
 files are there to read; the standard note that the sandbox is empty does not apply to this run.
@@ -538,13 +552,14 @@ The previous review checked commit $reviewed. From this second or later round, c
 previous finding, fixed or not fixed. Return each not fixed finding with its previous title and
 file. The supplied base shows the diff since that commit; after a merge of the default branch,
 it shows this change's full diff against its new merge base, excluding the default branch's work.
-Read unchanged code as context. Do not start a fresh review of the whole branch or proof list.
+Read unchanged code as context. Review the listed plan checks and the proof for those checks.
+Do not start a fresh review of the whole branch or proof list.
 If an earlier finding has a migration floor and this change adds or edits no migration,
 score Harm from the evidence in that finding.
 
-Raise a new finding only when it is a P0 that happens in normal use, on any line.
+Raise new findings for unmet listed plan checks or for P0 problems that happen in normal use.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
-Forge asks the owner about each finding below P0 that is still open at the round limit.
+Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 
 Previous round's findings and answers:
 $findings

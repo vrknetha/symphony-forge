@@ -19,22 +19,21 @@ STORY = "FIX-SETTLED-STAYS-SETTLED"
 def test_1_cold_read_keeps_all_answers_and_ignores_settled_repeats(
         repo, monkeypatch, tmp_path, sdk_data, app, repeat_first):
     reader = _setup(repo, monkeypatch, tmp_path, sdk_data, app)
-    first, second, third = "Saving needs an account.", "The date format is unclear.", "Tax is unclear."
-    reader.ok(f"1. {first}\n2. {second}\n")
+    first, second = "Saving without an account exposes another basket.", "The date format is unclear."
+    third = "Loading a saved basket deletes its original items."
+    score = "Gain 4, Work 1, Harm 4"
+    assigned = "Disposition: keep - must prove all: add a test that proves it"
+    reader.ok(f"1. {first}\n   {score}\n2. {second}\n")
     reader.dispose(first, "keep because the owner chose sign-in")
     reader.dispose(second, "cut because the date uses the browser locale")
-    reader.say(f"1. {third}\n")
-    stopped = reader.read()
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
-    accepted = reader.accept("the owner accepts the tax note")
-    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert "Disposition: keep - the owner accepts the tax note" in reader.text()
+    reader.ok(f"1. {third}\n   {score}\n")
+    assert assigned in reader.text()
 
     # Reworded evidence underneath the same settled note must not start another round.
     clean = reader.ok(f"1. {first}\n   Another shopper also needs an account.\n")
     prompt = reader.prompt()
     for answer in (first, second, third, "the owner chose sign-in",
-                   "the date uses the browser locale", "the owner accepts the tax note"):
+                   "the date uses the browser locale", assigned):
         assert answer in prompt, answer
     assert "found nothing" in clean
     assert "Next: forge read SHOP" not in repo.forge("next").stdout
@@ -44,14 +43,14 @@ def test_1_cold_read_keeps_all_answers_and_ignores_settled_repeats(
                           encoding="utf-8")
     notes = ["1. Delivery charges are unclear.\n", f"1. {first}\n"]
     reader.say("".join(reversed(notes) if repeat_first else notes))
-    stopped = reader.read()
-    assert stopped.returncode == 1 and "asks the owner" in stopped.stderr, stopped.stdout + stopped.stderr
+    read = reader.read()
+    assert read.returncode == 0, read.stdout + read.stderr
     for answer in (first, second, third, "the owner chose sign-in"):
         assert answer in reader.prompt(), answer
-    assert "Delivery charges are unclear." in reader.notes.read_text("utf-8")
-    accepted = reader.accept("the owner accepts the delivery note")
-    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert "Disposition: keep - the owner accepts the delivery note" in reader.text()
+    latest_round = reader.text().rsplit("## Round ", 1)[-1]
+    assert "Delivery charges are unclear." in latest_round
+    assert first not in latest_round
+    assert "passed: yes\n" in reader.text()
 
 
 def test_2_review_keeps_all_settlements_and_blocks_only_new_findings(env):
@@ -97,7 +96,8 @@ def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
         for host in (".codex", ".claude"):
             skill = (top / host / "skills/forge/SKILL.md").read_text("utf-8")
             assert "Settled findings stay settled" in skill
-            assert "a repeat of it blocks again" in skill
+            assert "Changed or different evidence can reopen the finding." in " ".join(skill.split())
+            assert "they cannot block or start another round" in " ".join(skill.split())
 
     if adopted:
         shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client",

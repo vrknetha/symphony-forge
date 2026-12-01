@@ -31,7 +31,7 @@ test still passes keeps its normal blocking score.
 
 From the second review round, close checks the previous round's findings and new P0s that
 happen in normal use. A round-one fix that breaks the main path counts as a P0.
-`task_review_rounds` sets the task and fix review limit. For a fix, only blocked reviews count toward this limit. At that limit (the repo's setting, two by default), open findings below P0 need the owner's choice before they become follow-ups.
+`task_review_rounds` sets the story part's review limit, two by default. A fix gets one full review. At those limits, ordinary open findings become named follow-ups. After two reviews (two blocked reviews for a fix), an open P0 or required finding needs the owner's choice unless the standing policy grants another round for a lower required finding.
 Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, `Not done` blocks only against a covered owner-approved Done-when item,
 including a title that starts with that item and adds words after it. Builder details
@@ -88,15 +88,27 @@ This plan update keeps the code review when no other reviewed input changed.
 For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
 Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
 
+With both tools, Codex reviews work built by Claude or Antigravity. Codex-built work keeps its Codex
+review until Claude passes the recorded cases. Forge keeps configured review models and stops if
+the selected tool is missing. A one-tool repo uses its own tool.
+With both tools, the first cold reader comes from a different family than the session that runs the
+read. That reader stays for repairs while installed.
 When `reviews` names a family in `forge.toml`, Forge uses that family for cold reads and code reviews.
-If that family built the change, close asks the owner to choose another reviewer.
+Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
+If that family built any round of the change, close asks the owner to choose another installed
+family with `forge close <item> --reviewer <family>`. Forge saves that choice for the item until
+the owner chooses another. An explicit cold reader must also differ from the plan author.
+If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 Antigravity cold reads need plans and notes that Git can store without a filter.
+On new and upgraded repos, Antigravity reviews and cold reads refuse shell commands.
+If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
+the supplied evidence and read-only file tools.
 Over SSH, `forge task start` checks the new Antigravity work folder and gives its sign-in step if needed.
-New and existing repos keep their current review and read choices until they set `reviews`.
+New and existing repos can set a local `reviews` after they install this release.
 
 $story_files
 
@@ -104,6 +116,9 @@ You can continue, close and merge published work on another machine with `forge 
 Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
 When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
 If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
+In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
+Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
+before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
 Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
 `forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
 
@@ -116,9 +131,9 @@ $delegation
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
-- Close refuses settings changes in forge.toml unless this item's Done-when names forge.toml.
-  It leaves the settings change intact. A fix gets the forge fix amend step; a task part needs
-  forge.toml in its covered Done-when details in the task checkout. A version-pin-only difference
+- Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
+  covered by the task (including its Done-when details) names `forge.toml`.
+  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
   unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
@@ -171,11 +186,18 @@ $delegation
   run the tests again. If you need CI evidence,
   commit and stop instead of asking the coordinator to push or run CI. CI is the merge gate. Commit
   your local proof in the `Proof list:` without waiting for CI results or timings.
+- To merge only an owner decision, put the exact record path and the intended change in Done when.
+  For `.factory/stories/<KEY>/story.json`, use the word `outcome`, `hold` or `drop` for that decision.
+  For an idea list edit, name `plans/ideas.md` and describe the edit. Use the usual review and checks.
+  New repos and existing repos after upgrade use the same rule.
 - Close and doctor cancel only this pull request's older forge.yml runs when they block its newest queued run. Client workflows stay untouched. If a run stays active after cancellation, Forge prints GitHub's force-cancel command for the operator. It never calls that command automatically. Close keeps waiting for the new run.
 - When the Forge review is the only required check that failed, close retries its job once and waits for it to finish. Close still needs a passing review on the current commit. New repos get this at init. Existing repos get it on upgrade.
+- If GitHub cancels a check on its second attempt, Forge tries it a third time.
+  If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
+  signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
+  New repos get these retries at setup. Existing repos get them on upgrade.
 - On new and upgraded repos, close and merge retry failed CI test jobs once only after runner
   loss, cancellation or timeout. Assertion failures get no retry. They wait for that attempt.
-  Cancelled runs use the same retry limit.
   A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
   or split the suite. Generated pull request and nightly test jobs
   each get 60 minutes. The nightly run uses the repo's groups and records one
@@ -196,7 +218,7 @@ $delegation
   only for a one-way step, a security question, a new moving part, or Done-when items that
   contradict each other; then say plainly what is wrong and what you need.
 - You may change a file outside your Scope that the change needs, such as a caller, a type or an
-  existing test it breaks, unless another open task's Scope owns it; name each such file and why
+  existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - When finishing needs a choice this item does not settle, end your final message with a
   paragraph starting `Question:` on its own line. Ask plainly and wait for the coordinator's answer.
@@ -267,6 +289,9 @@ $risks
 $notes
 
 <!-- end -->
+<!-- if owed -->
+$owed
+<!-- end -->
 <!-- if fix -->
 ## The fix
 
@@ -294,6 +319,10 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 ## Tests first
 
 One command-level test per rule is enough.
+
+- Wait on a condition with a bounded timeout; never use a fixed sleep.
+- Start no process the test does not stop, and check none is left behind.
+- Point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder.
 
 Windows checklist:
 - A path written into a file or compared as text goes through `json.dumps` or `as_posix`.
@@ -335,16 +364,21 @@ During adoption review, name cheap whole-repo checks that read shared files with
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
 TypeScript `fast_test` beside changed-test selection, through the normal settings fix with the
-owner's agreement. Workers never edit `forge.toml`; give the coordinator the list. New repos get
+owner's agreement. If your brief asks you to report settings changes, give the coordinator the list. New repos get
 this review at setup; earlier-adopted repos get this guidance on upgrade and sync, which keep
 their settings until that fix changes them. Keep `test` as the full suite.
 
 For a pytest repo, the shipped picker is `forge test --pytest <base>`; it runs the repo's own
 test command without installing Forge in the project. This picker belongs in `fast_test`;
 workers run bare `forge test` to enter the lane.
+<!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
 Pull request checks, close and full runs keep their configured browser steps.
+<!-- end -->
+<!-- if browser-reference -->
+For browser test rules, open `$conventions/testing.md`.
+<!-- end -->
 Codex full-access worker turns send permission requests to Forge, which accepts them,
 including requests to run `forge test`. Read-only turns decline permission requests.
 Root dependency files select the full test command. A nested project's dependency files
@@ -357,7 +391,13 @@ keep the configured CI groups and Windows coverage.
 When the pytest picker selects more than a third of the test files, bare `forge test` runs
 only the part's Tests column or the fix's touched test files, plus `always_test`, and says
 "The nightly full run covers the rest." This includes shared-fixture changes. With no named
-tests it runs only `always_test`. An explicit `forge test --pytest <base>` keeps the full selection.
+tests it runs only `always_test`. With the default `test_select = "related"`, an explicit
+`forge test --pytest <base>` keeps the full related selection.
+With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched test files
+and basic tests. Close and the pull request check use the Proof list in place of the Tests column.
+The pull request check uses one group when the recorded times in `.test_durations` put the
+selection under eight minutes. It keeps the normal groups at eight minutes or more, or when an
+estimate is unavailable. New repos get this rule at init. Existing repos get it on upgrade and sync.
 The repo can also list required pytest files or node IDs, one per line, in
 `.forge/always-tests.txt`. These join `always_test` for related-test selection,
 including broad worker selections. Documentation-only changes run this list through
@@ -373,8 +413,10 @@ flows in a browser through Playwright. Settings, docs, deletions and test-only i
 the check the item names. Fake only third-party services at their edge. Unit tests are only for pure logic with
 many cases, never an item's only proof. Review reports an item proven only by unit tests as a P1
 `Not done` and never asks for unit tests of helpers.
+<!-- if browser -->
 When changing a user-facing flow, add or update its Playwright test, including an old flow a story
 touches for the first time.
+<!-- end -->
 
 Add every test your task's Tests column names, even when the change is documentation only.
 The pytest picker extracts file paths and node IDs from that column and ignores prose and
@@ -458,6 +500,7 @@ $findings
 $checks
 
 <!-- end -->
+<!-- if api-types-move -->
 ## Moving a Python app off committed API types
 
 A fix that moves an existing Python app off committed API types changes six files (`.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and the two removed generated files), one over a fix's five-code-file limit. The coordinator records `forge fix allow-large` for the fix before you start, so the limit does not apply to you: make all six changes in this fix, and do not skip a step, split the fix or stop at the limit.
@@ -473,6 +516,7 @@ When your fix moves an existing Python app off committing its API contract and t
 
 A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
 
+<!-- end -->
 ## Build simple
 
 Record this paragraph in an empty commit before you edit code:
@@ -537,7 +581,8 @@ build and tests.
 The fixed list, TypeScript. Delete: `libs/<plural>/` and `apps/api/test/<plural>.e2e-spec.ts`.
 Edit: the import and the entry in `apps/api/src/app.module.ts`; the dependency in
 `apps/api/package.json`; the reference in `apps/api/tsconfig.json`; the `scope:<plural>` line in
-`eslint.config.mjs`; the two `dist` names in `scripts/test-build.mjs`; the feature's importer
+`.oxlintrc.json` (or `eslint.config.mjs` if the app uses ESLint); the two `dist` names in
+`scripts/test-build.mjs`; the feature's importer
 blocks and the app's dependency lines in `pnpm-lock.yaml`; the calls to the removed feature's API
 in `apps/api/test/database.e2e-spec.ts` (the starter's `projects` calls `/api/v1/projects` there,
 and the check lists those calls). Keep: the Prisma schema file, the migration folder, the name in
@@ -598,6 +643,7 @@ pressed state (the `link` variant is exempt), a new animation that ignores reduc
 hand-built loading, empty or error block where the app has the shared state parts, and motion that
 skips the shared curve and speeds.
 
+<!-- if browser -->
 When you build or change a screen in an app that has Playwright browser tests, add it to the render list
 beside the app's browser tests: one `checkScreen(page, { name, path })` call from
 `.forge/design/render-check.mjs` for each screen, with the address the screen ends on. A hash counts as
@@ -620,6 +666,7 @@ When you add a sample-data prototype's first
 tests, list every screen the prototype has. A new app asks the phone-view question before its build
 starts; an existing app asks at the next change to one of its screens.
 
+<!-- end -->
 In a feature that makes a record wait for a person, use the `notifications` module.
 Add `notify` in the same transaction as the change that makes a record wait;
 add `resolve` in the transaction of the action.
@@ -649,8 +696,10 @@ table or column, or changes a column's type, add a `-- Contract: ...` comment to
 `# Contract: ...` to Alembic Python. Explain why the live release no longer reads the table or
 column; close allows the migration when the line is present, and review reads the explanation.
 
+<!-- if browser -->
 Follow the playwright-tests skill (.codex/skills/playwright-tests/SKILL.md) when writing or changing Playwright tests or their CI.
 
+<!-- end -->
 Before any agent, chat, voice or in-app assistant work, load the agents skill (.codex/skills/agents/SKILL.md) and follow it. Say which of its sections apply to your change. A review holds a broken Must rule.
 
 In an app that has libs/organisations, scope every query to the caller's organisation
@@ -667,10 +716,10 @@ with a zod schema in the module's contracts package, through ZodValidationPipe, 
 same schema, as the API convention says. Do not add class-validator rules or @ApiProperty to
 request input. Review flags new request input that no zod schema checks.
 
-A plan's cold read passes when no note is at the bar. A note is at the bar when the plan is wrong,
-contradicts itself, or a builder could not act on it. Notes below the bar, or unscored and marked
-`Advisory:`, need no disposition or another round; only notes at the bar need the coordinator to amend
-the plan and read again.
+A plan's cold read passes when no note holds it. An `Advisory:` note never holds. From round two,
+only Harm 4 or 5 and `Not fixed <n>:` or `Disputed keep <n>:` notes hold. At the round limit,
+Forge assigns open story notes as checks the builders must prove. Specs and decisions keep
+their open notes as accepted risks.
 
 Take the first rung that holds: don't build it; reuse what the repo has; the standard library; the
 platform; an installed dependency; one line; then the least code that works. Never simplify away

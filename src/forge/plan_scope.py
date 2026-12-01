@@ -35,6 +35,7 @@ def say(text: str, top: Path) -> None:
     looked at, and a problem anywhere means no note."""
     try:
         from forge.story import parse
+        from forge.task import COORDINATOR_GUIDES
         tasks = parse(text)["tasks"]  # no checkout given, so After entries of other stories are not resolved
         scopes = {task["id"]: list(dict.fromkeys(re.split(r"[`\s]", entry)[0] for entry in task["scope"]))
                   for task in tasks}  # the cut drops a trailing "(note)"
@@ -42,6 +43,8 @@ def say(text: str, top: Path) -> None:
         owners: dict[str, list[str]] = {}
         for task, paths in scopes.items():
             for path in paths:
+                if path in COORDINATOR_GUIDES:
+                    continue
                 # A file by its exact path. A folder is a "/" ending, an existing directory, or a path
                 # that another entry lists files under (the overlap check's prefix rule). Test paths never count.
                 if (not re.search(r"[*?[]|/$", path) and not {"tests", "test", "__tests__", "spec"} & set(path.split("/"))

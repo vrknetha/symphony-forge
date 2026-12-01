@@ -27,6 +27,7 @@ from test_walkthrough import DOC as CART_DOC
 from test_walkthrough import walk, with_models
 from test_worker import calls, install_claude
 from test_tools_session_hold import Session
+from test_release_branch import _enable_release, _set_status
 
 pytestmark = pytest.mark.platform
 
@@ -362,8 +363,11 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool):
             return repo.forge("hook", name, input=json.dumps({**payload, **EXTRA}))
 
         context = hooked("context", build("SessionStart"))
-        assert context.returncode == 0 and context.stdout.startswith(
-            "Run forge next for the full picture."), context.stdout
+        assert context.returncode == 0, context.stdout + context.stderr
+        assert context.stdout.splitlines() == [
+            "Ideas: 1 open (1 planned); 0 merged and waiting for a release.",
+            "Run forge next for the full picture.",
+        ]
         for command, code in (("rm -rf build", 2), ("ls", 0)):
             denied = hooked("deny", build("PreToolUse", "Bash", {"command": command, **EXTRA}))
             assert denied.returncode == code, (command, denied.stderr)
@@ -565,7 +569,8 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     repo, commands = env.repo, _commands()
     groups = {words.split()[0] for words in commands if " " in words}
     ran: set[str] = set()
-    forge = repo.forge
+    repo_forge = repo.forge
+    forge = repo_forge
 
     def default_branch():
         return (repo.git("rev-parse", "refs/heads/main"),
@@ -641,6 +646,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
             assert repo.git("show", "origin/story/IDEA:plans/IDEA.md")
         finally:
             owner.close()
+    forge = repo_forge
+    # Release writes a non-default branch. Give it exact full-run proof and
+    # exercise its successful command path under the default-branch invariant.
+    release_head = _enable_release(repo)
+    _set_status(env.gh, release_head, "success")
+    released = repo.forge("release", "v1.4.0")
+    assert released.returncode == 0, released.stdout + released.stderr
     changing = {words for words, changes in commands.items() if changes}
     assert not changing - ran, f"state-changing commands not run: {sorted(changing - ran)}"
 
@@ -653,7 +665,7 @@ ELSEWHERE = ("github.com", "/pull/", "forge-pr-check", "success", "failure", "No
 
 
 def test_25_state_only(env, claude_payload, monkeypatch):
-    walk(env, claude_payload, monkeypatch)
+    heads = walk(env, claude_payload, monkeypatch)["heads"]
     repo = env.repo
     story = ".factory/stories/CART/story.json"
     # Each branch's own commits (the first task's branch starts from the story's) write only its
@@ -664,14 +676,14 @@ def test_25_state_only(env, claude_payload, monkeypatch):
            "fix/cart-done": ("main", ".factory/fixes/cart-done.json")}
     for branch, (start, state) in own.items():
         for line in repo.git("log", "--no-merges", "--format=%H %s",
-                             f"{start}..{branch}").splitlines():
+                             f"{heads.get(start, start)}..{heads[branch]}").splitlines():
             sha, subject = line.split(" ", 1)
             wrote = set(repo.git("diff-tree", "--no-commit-id", "--name-only", "-r", sha, "--",
                                  ".factory").splitlines())
             allowed = {state, story} if subject.startswith("Record the outcome of ") else {state}
             assert wrote <= allowed, (branch, subject, wrote)
     # Nothing in .factory/ repeats a pull request link, a check result or a tool's output.
-    for ref in ["main", *own]:
+    for ref in ["main", *heads.values()]:
         for rel in repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory").splitlines():
             text = repo.git("show", f"{ref}:{rel}")
             assert not [word for word in ELSEWHERE if word in text], (ref, rel, text)

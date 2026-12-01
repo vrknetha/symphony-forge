@@ -31,10 +31,12 @@ def latest(top: Path) -> str:
     return repo.git("rev-parse", f"origin/{default}", cwd=top)
 
 
-def green(top: Path, *, reuse: bool = False) -> str:
-    sha = latest(top)
+def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
+    sha = exact if exact is not None else latest(top)
+    reuse = reuse and exact is None
     default = repo.default_branch(top)
-    missing = f"The latest commit on {default} has no green full test run."
+    subject = f"latest commit on {default}" if exact is None else "release commit"
+    missing = f"The {subject} has no green full test run."
 
     def forge_only(base: str, target: str) -> bool:
         from forge import sync
@@ -63,8 +65,7 @@ def green(top: Path, *, reuse: bool = False) -> str:
         except (ValueError, TypeError, AttributeError):
             return missing
         if status and status.get("state") == "failure":
-            return (f"The full test run on the latest commit on {default} failed."
-                    if commit == sha else missing)
+            return f"The full test run on the {subject} failed." if commit == sha else missing
         if reuse and not forge_only(commit, sha):
             return missing
         if status and status.get("state") == "success":
@@ -78,10 +79,14 @@ def run(top: Path) -> int:
         print("The full run ran no tests. Set test in forge.toml to run the whole suite.")
         return 1
     default = repo.default_branch(top)
-    scheduled = (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
-                 and bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ)
-    sha = repo.git("rev-parse", "HEAD", cwd=top) if scheduled else latest(top)
-    if not scheduled and repo.git("rev-parse", "HEAD", cwd=top) != sha:
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    generated = bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ
+    event_checkout = generated and (event == "schedule" or (
+        event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
+        and os.environ.get("GITHUB_SHA") == head))
+    sha = head if event_checkout else latest(top)
+    if head != sha:
         raise repo.Refused(
             f"The full run must use the latest commit on {default}. Next: "
             f"git switch {default} && git pull, then forge test --full.", "")

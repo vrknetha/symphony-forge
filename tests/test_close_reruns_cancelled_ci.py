@@ -67,20 +67,24 @@ def test_2_a_newer_run_of_the_same_event_is_waited_for_without_a_rerun(clock, mo
 
 
 def test_3_checks_cancelled_again_after_the_rerun_go_to_the_worker(clock, monkeypatch):
-    done = _close(clock, monkeypatch, CANCELLED, CANCELLED,
-                  workflows=(_workflow(5, 77), _workflow(5, 77, attempt=2)))
+    _queue(clock, ["run", "view", "77", "--json", "attempt"], '{"attempt": 2}', '{"attempt": 3}')
+    done = _close(clock, monkeypatch, CANCELLED, CANCELLED, CANCELLED,
+                  workflows=(_workflow(5, 77), _workflow(5, 77, attempt=2),
+                             _workflow(5, 77, attempt=3)))
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert "Checks failed on the pull request: tests, lint." in done.stderr
     assert f"Next: forge work {ITEM}" in done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * 2
+
+
+def test_4_a_cancelled_second_attempt_is_run_again_and_waited_for(clock, monkeypatch):
+    _queue(clock, ["run", "view", "77", "--json", "attempt"], '{"attempt": 3}')
+    done = _close(clock, monkeypatch, CANCELLED, GREEN,
+                  workflows=(_workflow(5, 77, attempt=2), _workflow(5, 77, None, "in_progress", 3)))
+
+    assert done.returncode == 0, done.stdout + done.stderr
     assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]]
-
-
-def test_4_a_restarted_close_does_not_run_a_second_attempt_again(clock, monkeypatch):
-    done = _close(clock, monkeypatch, CANCELLED, workflows=(_workflow(5, 77, attempt=2),))
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert not clock.gh_calls("run", "rerun")
 
 
 def test_5_a_newer_run_of_another_event_does_not_pass_the_cancelled_check(clock, monkeypatch):

@@ -56,7 +56,8 @@ def pressed(page, button, where):
     spot = button.bounding_box()
     page.mouse.move(spot['x'] + spot['width'] / 2, spot['y'] + spot['height'] / 2)
     page.mouse.down()
-    page.evaluate('Promise.all(document.getAnimations().map(a => a.finished))')
+    # A canceled transition rejects its finished promise. Let the others settle before measuring.
+    page.evaluate('Promise.allSettled(document.getAnimations().map(a => a.finished))')
     assert button.evaluate('e => getComputedStyle(e).transform') != 'none', (where, 'no pressed state')
     page.mouse.move(1, 1)
     page.mouse.up()
@@ -99,7 +100,7 @@ def now_screen(page, where, width):
     page.get_by_role('button', name='Shoppers can save a basket').click()
     drawer = page.get_by_role('complementary', name='Shoppers can save a basket')
     expect(drawer).to_be_visible()
-    page.evaluate('Promise.all(document.getAnimations().map(a => a.finished))')
+    page.evaluate('Promise.allSettled(document.getAnimations().map(a => a.finished))')
     assert box(page, '.drawer')['left'] >= 0, where
     check(page, (where, 'drawer'))
     drawer.get_by_role('button', name='Assign').click()
