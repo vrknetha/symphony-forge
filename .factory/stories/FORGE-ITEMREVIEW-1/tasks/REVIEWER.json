@@ -8,7 +8,6 @@
     "start": "ba1e03bbcef6efcd8649032d7d906050088be718"
   },
   "known": [],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-4",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "e3db6b8f7c47277c12e968e7da62d8272c68fc5324b4453bf8e507d0117db906",
