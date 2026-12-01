@@ -502,6 +502,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     # The checkout launcher exposes src through PYTHONPATH; clients and released tools must not.
     monkeypatch.delenv("PYTHONPATH", raising=False)
+    # Private _FORGE_MAP_* settings carry release coverage across the child launcher.
     for name in list(os.environ):
         if name.startswith(("GIT_", "FORGE_")) and name not in ("FORGE_LIVE_CODEX", "FORGE_TEST_ROOT") or name in (
                 "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID"):

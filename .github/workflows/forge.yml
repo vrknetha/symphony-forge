@@ -103,6 +103,16 @@ jobs:
           key: npm-jest-30.2.0-vitest-3.2.4
       - run: uv tool install .
         if: steps.parent-tests.outputs.reuse != 'true'
+      - name: Download release function map
+        if: steps.parent-tests.outputs.reuse != 'true' && runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName) || exit 0
+          mkdir -p "$RUNNER_TEMP/forge-map"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern forge-function-map.json.gz --dir "$RUNNER_TEMP/forge-map" || exit 0
+          echo "FORGE_FUNCTION_MAP_PATH=$RUNNER_TEMP/forge-map/forge-function-map.json.gz" >> "$GITHUB_ENV"
+          echo "FORGE_FUNCTION_MAP_TAG=$tag" >> "$GITHUB_ENV"
       - run: "forge test --change"
         if: steps.parent-tests.outputs.reuse != 'true'
 
@@ -253,7 +263,14 @@ jobs:
       - run: uv tool install .
       - run: forge test --full
         env:
+          FORGE_MAP_OUTPUT: ${{ runner.temp }}/forge-function-traces
           PYTEST_ADDOPTS: ${{ github.event_name == 'schedule' && '--durations=0 --store-durations --clean-durations' || '--durations=0' }}
+      - uses: actions/upload-artifact@v4
+        if: success() && hashFiles('src/forge/function_map.py') != ''
+        with:
+          name: forge-function-traces-${{ matrix.group }}
+          path: ${{ runner.temp }}/forge-function-traces
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'schedule'
         with:

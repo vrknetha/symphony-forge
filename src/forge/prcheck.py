@@ -391,6 +391,21 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     test_install = ("      - run: " + ("uv tool install ." if source else sync.install_line(cfg["version"]))
                     + "\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
                     if ci_tests else "")
+    if source and ci_tests:
+        from forge.function_map import ARTIFACT, MAP_PATH_ENV, MAP_TAG_ENV
+
+        test_install += f"""\
+      - name: Download release function map
+        if: steps.parent-tests.outputs.reuse != 'true' && runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName) || exit 0
+          mkdir -p "$RUNNER_TEMP/forge-map"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern {ARTIFACT} --dir "$RUNNER_TEMP/forge-map" || exit 0
+          echo "{MAP_PATH_ENV}=$RUNNER_TEMP/forge-map/{ARTIFACT}" >> "$GITHUB_ENV"
+          echo "{MAP_TAG_ENV}=$tag" >> "$GITHUB_ENV"
+"""
     regular_runner = cfg.get("runner", repo.DEFAULTS["runner"])
     test_runner = cfg.get("test_runner") or regular_runner
     plain_test = test
@@ -556,7 +571,14 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<full-npm-cache>", full_npm_cache)
                 .replace("<full-timings>", (
                     "        env:\n"
+                    "          FORGE_MAP_OUTPUT: ${{ runner.temp }}/forge-function-traces\n"
                     "          PYTEST_ADDOPTS: ${{ github.event_name == 'schedule' && '--durations=0 --store-durations --clean-durations' || '--durations=0' }}\n"
+                    "      - uses: actions/upload-artifact@v4\n"
+                    "        if: success() && hashFiles('src/forge/function_map.py') != ''\n"
+                    "        with:\n"
+                    "          name: forge-function-traces-${{ matrix.group }}\n"
+                    "          path: ${{ runner.temp }}/forge-function-traces\n"
+                    "          retention-days: 7\n"
                     "      - uses: actions/upload-artifact@v4\n"
                     "        if: always() && github.event_name == 'schedule'\n"
                     "        with:\n"
