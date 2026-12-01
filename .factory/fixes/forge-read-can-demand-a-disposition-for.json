@@ -1,0 +1,16 @@
+{
+  "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
+  "branch": "fix/forge-read-can-demand-a-disposition-for",
+  "done_when": "Forge read accepts the case reported in issue 144 without a disposition, and one command test fails before the fix and passes after it.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T02:44:00.126056+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge read can demand a disposition for an advisory note even though the notes file says none is needed. GitHub was unreachable, so the exact steps in issue 144 still need verification."
+}
