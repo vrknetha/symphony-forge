@@ -55,6 +55,28 @@ preserve their own scripts and settings. Ask the owner before changing those thr
 For browser selection and parallel API files, copy the matching starter's `scripts/test.mjs`
 changes; for TypeScript also adapt its API Vitest config, tests and helpers for file-owned data.
 
+### Starter browser tests and parallel groups
+
+New TypeScript and Python starter apps run browser tests and install the browser only in the
+full run. The TypeScript starter runs API test files in parallel. Upgrades keep existing apps'
+test scripts. To adopt the change in an existing app, get the owner's agreement and copy the
+matching starter's `scripts/test.mjs` in a fix. For TypeScript, also copy the API Vitest config
+and adapt the API test fixtures to keep their data independent.
+New TypeScript starter apps balance Vitest groups using file times in `test-timings.json`.
+Files without times still run. Each group prints its elapsed time and sets up its own test
+stack. Run `node scripts/test.mjs --timings` locally to refresh the file, then commit it
+through a fix. The refresh runs the full suite and needs Docker. CI does not refresh the file.
+Existing apps keep their test scripts and settings on upgrade. With the owner's agreement,
+copy the TypeScript starter's `scripts/test.mjs`, `scripts/test-groups.mjs` and
+`scripts/timed-sequencer.mjs` and its `.d.mts` type declaration through a fix.
+Register the sequencer in each grouped Vitest
+config and keep the script's file count check before passing `--shard`. This limits the shard
+count to the files found for each run and reports an error when a run finds no files.
+Add `--group {group}/{groups}` to both `test` and `fast_test` in the settings fix, then run
+the refresh command to create the timings file.
+Forge chooses each job's groups from its own command. The `forge test --pytest` picker
+splits the underlying `test` command.
+
 For time-based Vitest groups in an existing app, use an owner-agreed fix: copy the TypeScript
 starter's `scripts/test-groups.mjs` and `scripts/timed-sequencer.mjs`, register
 `sequence: { sequencer }` in each grouped Vitest config and copy `scripts/test.mjs`'s `--group`
@@ -65,6 +87,44 @@ across groups in use so none is empty. Give every group its own setup. Put `{gro
 `{groups}` in `test` and `fast_test` through a settings fix whose `--done` names `forge.toml`. Add a refresh command that writes
 `test-timings.json` from Vitest's JSON report; commit the file through a fix. No CI job refreshes
 times or opens a pull request. Python pytest groups keep their split by recorded time.
+
+### Small pytest selections
+
+Set `test_select = "small"` only through a settings fix whose `--done` names `forge.toml`,
+with the owner's agreement and a nightly full run in place. On close and pull requests, the
+pytest picker runs changed test files, tests named in the Proof list, and basic tests from
+`always_test` and `.forge/always-tests.txt`. Pull requests use one group when the recorded times
+in `.test_durations` put the selection under eight minutes. They keep the normal groups at eight
+minutes or more, or when an estimate is unavailable. New repos get this rule at init. Existing
+repos get it on upgrade and sync. A command with a fixed shard count keeps its groups.
+Use `--splits {groups}` for a hand-written pytest split command.
+This setting affects only Forge's pytest picker, including `fast_test = "forge test --pytest {base}"`.
+Other `fast_test` commands and full runs keep their existing behavior. If the repo sets
+`full_suite_workflow`, make sure that workflow has a nightly schedule before choosing `small`.
+Setup steps such as `uv sync` and `npm ci` keep their arguments; no filenames are appended.
+Forge's initial optional-package Node command uses the same selection once an app adds
+`package.json`; with no package it still runs nothing.
+Go and other runners run the full test command. Compound npm scripts also keep their full
+command because arguments cannot select each runner inside them; `forge doctor`, `forge upgrade`
+and adoption name such a script, and step 9 of [Adopt a live app](adopt-reference.md) says how to write the command.
+Set `fast_test` in a settings fix whose `--done` names `forge.toml` for a different selection. Supported runners with no related tests run none locally. A red CI still sends
+the item back to the worker.
+
+### Fast checks and always-run pytest files
+
+To include fast checks or a wider selection, set `fast_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), with
+`{base}` standing for the merge base with the default branch.
+Tests that check the whole repo, such as rules over every test file, name no changed file, so
+the pytest picker never picks them by default. List them in `always_test` in
+`forge.toml` (in a settings fix whose `--done` names `forge.toml`), as test files or pytest node IDs such as
+`tests/test_rules.py::test_1_rules`; it is empty by default. With the pytest picker, close runs
+them on every change that includes code or settings, beside the tests it picks. Docs-only changes
+skip these tests too.
+Forge passes each entry to pytest, so it runs even outside the paths `test` names. In a grouped
+run, pytest-split assigns each entry to one group; the other groups do not fail because they did
+not run it. A missing file or node still fails. In a grouped run, a mark or `-k` filter that
+removes an entry is not reported as missing. In a one-group run, an entry that runs no test, for
+example because `-k` deselects it, still fails the run.
 
 Close refuses a removed check together with other changes. Land the removal in its
 own fix whose `--done` names `forge.toml` and that changes only `checks`, `test_place` and the generated workflow from

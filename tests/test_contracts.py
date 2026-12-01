@@ -27,6 +27,7 @@ from test_walkthrough import DOC as CART_DOC
 from test_walkthrough import walk, with_models
 from test_worker import calls, install_claude
 from test_tools_session_hold import Session
+from test_release_branch import _enable_release, _set_status
 
 pytestmark = pytest.mark.platform
 
@@ -568,7 +569,8 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     repo, commands = env.repo, _commands()
     groups = {words.split()[0] for words in commands if " " in words}
     ran: set[str] = set()
-    forge = repo.forge
+    repo_forge = repo.forge
+    forge = repo_forge
 
     def default_branch():
         return (repo.git("rev-parse", "refs/heads/main"),
@@ -644,6 +646,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
             assert repo.git("show", "origin/story/IDEA:plans/IDEA.md")
         finally:
             owner.close()
+    forge = repo_forge
+    # Release writes a non-default branch. Give it exact full-run proof and
+    # exercise its successful command path under the default-branch invariant.
+    release_head = _enable_release(repo)
+    _set_status(env.gh, release_head, "success")
+    released = repo.forge("release", "v1.4.0")
+    assert released.returncode == 0, released.stdout + released.stderr
     changing = {words for words, changes in commands.items() if changes}
     assert not changing - ran, f"state-changing commands not run: {sorted(changing - ran)}"
 
