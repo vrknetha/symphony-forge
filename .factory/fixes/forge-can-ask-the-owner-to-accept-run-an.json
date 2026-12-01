@@ -9,11 +9,17 @@
     "start": "c9392ed5605d4410e613bc657e2cc120bd6fe1cf"
   },
   "done_when": "One command test reproduces issue 145 before the fix and passes afterward when Forge keeps the advisory notes and moves to the normal approval step without asking for a cold-read choice.",
+  "drop": {
+    "at": "2026-12-01T03:41:08.824083+00:00",
+    "because": "Already fixed in v1.2.53; the reporter runs v1.2.52",
+    "by": "vrknetha <vrknetha@gmail.com> 1796096468 +0530",
+    "status": "working"
+  },
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
   "round": 2,
-  "status": "working",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-01T02:45:24.891072+00:00",
@@ -28,6 +34,10 @@
       "at": "2026-12-01T03:04:08.900905+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T03:41:08.824321+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
