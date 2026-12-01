@@ -973,8 +973,8 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         if pending.get("head"):
             handed = run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
             pinned = _pin(handed.stdout)
-    older = _pin(text := (top / "forge.toml").read_text(encoding="utf-8"))  # it reads settings by its own rules
-    pinned = pinned or (older if VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))
+    older, retired = _pin(text := (top / "forge.toml").read_text(encoding="utf-8")), re.search(r"^\s*aws_runners\s*=", text, re.M)
+    pinned = pinned or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
     if pinned == __version__:
         return
     from forge import story
@@ -992,7 +992,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if branch == default_branch(top) and _older(pinned) and _older(landed):
         upgrade = next((branch[4:] for branch, path in trees.items()
                         if branch.startswith("fix/") and here.get(path) == __version__), "")
-        if upgrade and not re.search(r"^\s*aws_runners\s*=", text, re.M):  # else the old pin reads it
+        if upgrade and not retired:  # else the old pin reads it
             print(f"Forge v{__version__} runs here while the upgrade in fix {upgrade} waits for its "
                   "merge.", file=sys.stderr)
             return
