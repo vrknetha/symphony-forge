@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-RUNNER-3-CHECKS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T06:01:34.496444+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-01T06:02:29.174862+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c28414b029f1d4b68300b8dfbb1abb68b5fbf4c6",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
