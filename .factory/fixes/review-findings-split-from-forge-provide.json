@@ -12,9 +12,114 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/aws/stack.yml",
+      "file": "src/forge/templates/aws/stack.yml",
+      "gain": 5,
+      "harm": 4,
+      "line": 54,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Not done: bind Boundary launch grant to stack-controlled network resources",
+      "work": 3
+    },
+    {
+      "area": "src/forge/templates/aws/forge-setup-policy.json",
+      "file": "src/forge/templates/aws/forge-setup-policy.json",
+      "gain": 4,
+      "harm": 4,
+      "line": 30,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Not done: require stack boundary on role delete and restrict role tagging",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/aws/forge-setup-policy.json",
+      "file": "src/forge/templates/aws/forge-setup-policy.json",
+      "gain": 5,
+      "harm": 3,
+      "line": 64,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: grant ec2:DescribeVpcAttribute for VPC DNS settings in setup policy",
+      "work": 2
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 284,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Pass repo_id when describe-stacks fails so refusal does not print {repo_id}",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "79cd31f64d4d30dc793786be89d0b85682f9c2bfb3ee2274cc41acac8e72484c",
+    "changed": "d940d08ec3b1b10c9dbde29ffbd4b4b3c2fcb777513dd4b75250f3fa70c9f2cf",
+    "commit": "2057b27cac509056cdd32e4013ee3439bd5d97ca",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - IT delegates forge-setup-policy.json to a repo operator, who can create extra subnets, security groups, or launch templates carrying forge-stack=forge-runners-<RepoId> outside CloudFormation.\n\nIn src/forge/templates/aws/stack.yml:50-54, Boundary's LaunchInTheStack statement still allows ec2:RunInstances on any subnet/*, security-group/*, or launch-template/* matching aws:ResourceTag/forge-stack=forge-runners-${RepoId}. Meanwhile src/forge/templates/aws/forge-setup-policy.json:49-62 (NetworkCreate and TagOnCreate) does not restrict creation or tagging to CloudFormation (no aws:CalledVia condition), so an operator can create out-of-stack network or launch-template resources with that tag, and tests/test_aws_setup.py:177-180 only tests tag equality rather than denying separately created resources. This directly leaves unmet the first clause of this fix's Done-when line (Enforce the machine type and ownership tag in launch permissions at stack.yml:54). Regarding the coordinator note assigning these three findings to FOUNDATION-FOLLOWUP: the note did not resolve that this branch's own Done-when still requires a review to no longer find them and makes zero changes toward them; merging this fix clean would mark that Done-when met while the defect remains. Either fix the grant and test here, or drop/amend this duplicate fix if FOUNDATION-FOLLOWUP owns the work.",
+        "file": "src/forge/templates/aws/stack.yml",
+        "gain": 5,
+        "harm": 4,
+        "line": 54,
+        "priority": "P1",
+        "title": "Not done: bind Boundary launch grant to stack-controlled network resources",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - A Forge role loses its permissions boundary before a stack update or deletion, and RoleChangesThroughTheStack still permits CloudFormation to retag or delete that role without the boundary.\n\nIn src/forge/templates/aws/forge-setup-policy.json:26-30, RoleChangesThroughTheStack allows iam:DeleteRole, iam:TagRole, and iam:UntagRole on arn:aws:iam::*:role/forge-runners-REPO_ID-* whenever aws:CalledVia is cloudformation.amazonaws.com, with no iam:PermissionsBoundary condition and no restriction on role tag keys. In src/forge/aws.py:370-377 (and verified in tests/test_aws_setup.py:125-128), _simulate explicitly asserts that TagRole, UntagRole, and DeleteRole succeed without a boundary through CloudFormation. This leaves unmet the second clause of this fix's Done-when line (Plan check 68 at forge-setup-policy.json:30). Regarding the coordinator note assigning these findings to FOUNDATION-FOLLOWUP: this branch still carries the Done-when requiring a review to no longer find this defect and contains no change addressing it, so it cannot pass review as-is unless fixed here or dropped/amended in favor of FOUNDATION-FOLLOWUP.",
+        "file": "src/forge/templates/aws/forge-setup-policy.json",
+        "gain": 4,
+        "harm": 4,
+        "line": 30,
+        "priority": "P1",
+        "title": "Not done: require stack boundary on role delete and restrict role tagging",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner runs first setup with the shipped forge-setup-policy.json against stack.yml, whose Vpc resource sets EnableDnsSupport and EnableDnsHostnames.\n\nsrc/forge/templates/aws/stack.yml:18 declares EnableDnsSupport: true and EnableDnsHostnames: true on Vpc (AWS::EC2::VPC). src/forge/templates/aws/forge-setup-policy.json grants ec2:DescribeVpcs (line 6) and ec2:ModifyVpcAttribute (line 64) but omits ec2:DescribeVpcAttribute everywhere in the policy, leaving CloudFormation unable to read back VPC DNS attributes during stack operations and risking rollback on first deployment. This leaves unmet the third clause of this fix's Done-when line (Setup in the right account makes the repo's AWS stack once at forge-setup-policy.json:64). Regarding the coordinator note assigning these findings to FOUNDATION-FOLLOWUP: this branch's Done-when still requires all three findings to be resolved, and none were changed here; either add the grant and cover it in tests/test_aws_setup.py, or drop/amend this fix if FOUNDATION-FOLLOWUP owns it.",
+        "file": "src/forge/templates/aws/forge-setup-policy.json",
+        "gain": 5,
+        "harm": 3,
+        "line": 64,
+        "priority": "P1",
+        "title": "Not done: grant ec2:DescribeVpcAttribute for VPC DNS settings in setup policy",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - An owner runs forge lanes --runners setup before IT ops has attached the Forge setup permission set; cloudformation describe-stacks fails with AccessDenied and the refusal prints the unexpanded placeholder {repo_id}.\n\nIn src/forge/aws.py:282-284, when describe-stacks returns an error other than 'does not exist', _make_stack calls repo.refuse(REFUSALS['create'], stack=stack, detail=error) without passing repo_id=repo_id (unlike create-stack failure at src/forge/aws.py:329). Because REFUSALS['create'] at src/forge/aws.py:101-105 formats 'with REPO_ID replaced by {repo_id}' and repo.refuse at src/forge/repo.py:85-86 leaves missing keys literal, the user sees literal '{repo_id}' instead of the repo's numeric GitHub ID on the very first AWS permission refusal.",
+        "file": "src/forge/aws.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 284,
+        "priority": "P1",
+        "title": "Pass repo_id when describe-stacks fails so refusal does not print {repo_id}",
+        "work": 1
+      }
+    ],
+    "id": "14adcf60-002c-46e3-a360-5c41cbd9bb46",
+    "status": "blocked"
+  },
   "round": 3,
   "stacked_on": "FORGE-PROVIDER-1/FOUNDATION",
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T15:46:46.453327+00:00",
@@ -34,6 +139,10 @@
       "at": "2026-12-01T15:53:00.125370+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:00:45.395184+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

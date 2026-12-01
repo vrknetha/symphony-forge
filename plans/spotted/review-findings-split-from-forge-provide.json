@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 68: require this stack\u2019s boundary on every role it can change\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 20,
+      "text": "Not done: Plan check 68: require this stack\u2019s boundary on every role it can change",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: bind boundary updates to the shipped template\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 15,
+      "text": "Not done: Plan check 74: bind boundary updates to the shipped template",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: prove boundary versions can change only through CloudFormation\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 37,
+      "text": "Not done: Plan check 74: prove boundary versions can change only through CloudFormation",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Setup in the right account makes the repo\u2019s AWS stack once\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 8,
+      "text": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: grant ec2:DescribeVpcAttribute for VPC DNS settings in setup policy\treview-findings-split-from-forge-provide",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 64,
+      "text": "Not done: grant ec2:DescribeVpcAttribute for VPC DNS settings in setup policy",
+      "from": "blocking",
+      "item": "review-findings-split-from-forge-provide",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: require stack boundary on role delete and restrict role tagging\treview-findings-split-from-forge-provide",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 30,
+      "text": "Not done: require stack boundary on role delete and restrict role tagging",
+      "from": "blocking",
+      "item": "review-findings-split-from-forge-provide",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tRestrict EC2 ownership tags to resource creation\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 48,
+      "text": "Restrict EC2 ownership tags to resource creation",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tScope setup access to the selected repo\u2019s App and runner secrets\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 64,
+      "text": "Scope setup access to the selected repo\u2019s App and runner secrets",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/stack.yml\tEnforce the machine type and ownership tag in launch permissions\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/stack.yml",
+      "line": 123,
+      "text": "Enforce the machine type and ownership tag in launch permissions",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/stack.yml\tNot done: bind Boundary launch grant to stack-controlled network resources\treview-findings-split-from-forge-provide",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/stack.yml",
+      "line": 54,
+      "text": "Not done: bind Boundary launch grant to stack-controlled network resources",
+      "from": "blocking",
+      "item": "review-findings-split-from-forge-provide",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
