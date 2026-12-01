@@ -97,6 +97,15 @@ def test_2_a_module_mock_in_a_test_fails_lint(lint_client, tmp_path):
     assert installed.returncode == 0, installed.stdout + installed.stderr
     clean = pnpm("run", "lint")
     assert clean.returncode == 0, clean.stdout + clean.stderr
+
+    probe = lint_client / "apps/web/src/no-assertion-vitest.test.ts"
+    probe.write_text("import { test } from 'vitest';\n\ntest('no assertion', () => {});\n", encoding="utf-8")
+    blocked = pnpm("run", "lint")
+    probe.unlink()
+    output = blocked.stdout + blocked.stderr
+    assert blocked.returncode != 0
+    assert "expect-expect" in output
+    assert probe.name in output
     (lint_client / "mock-probe.test.ts").write_text(
         "import { vi } from 'vitest';\nvi.mock('./anything');\n", encoding="utf-8",
     )
