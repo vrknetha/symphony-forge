@@ -9,6 +9,13 @@
     "start": "47419b3e2b6037b97b23df72a96c26f9fc0c6141"
   },
   "done_when": "A review no longer finds: Enforce the machine type and ownership tag in launch permissions (src/forge/templates/aws/stack.yml:54); Not done: Plan check 68: require this stack\u2019s boundary on every role it can change (src/forge/templates/aws/forge-setup-policy.json:30); Not done: Setup in the right account makes the repo\u2019s AWS stack once (src/forge/templates/aws/forge-setup-policy.json:64)",
+  "drop": {
+    "at": "2026-12-01T16:22:49.617477+00:00",
+    "because": "Duplicate of FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP, which keeps the split findings for the live AWS trial (owner's split, 1 Dec 2026)",
+    "by": "vrknetha <vrknetha@gmail.com> 1796142169 +0530",
+    "pull_request": 172,
+    "status": "fixing"
+  },
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
@@ -119,7 +126,7 @@
   },
   "round": 5,
   "stacked_on": "FORGE-PROVIDER-1/FOUNDATION",
-  "status": "fixing",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-01T15:46:46.453327+00:00",
@@ -153,6 +160,10 @@
       "at": "2026-12-01T16:04:46.775660+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:22:49.617745+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
