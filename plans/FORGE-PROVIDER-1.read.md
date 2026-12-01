@@ -454,19 +454,19 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Security  
     Case: normal use - An engineer receives the planned scoped AWS setup permissions but has no access to another team’s secrets. [The plan](/plans/FORGE-PROVIDER-1.md:63) scopes setup operations to Forge names and tags, but does not require a boundary on permissions placed on those roles. An operator able to update a Forge role’s policy and upload its function code can grant that function access to unrelated secrets and invoke it. Restricting the role’s name does not restrict what its policy grants. [AWS permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)  
     Gain 5, Work 3, Harm 5
-   Disposition: keep - must prove: For the builders gives every Forge role one permissions boundary and lets the setup permission set make or change roles only with it; the setup test proves a role without it is refused.
+   Disposition: keep - must prove FOUNDATION: For the builders gives every Forge role one permissions boundary and lets the setup permission set make or change roles only with it; the setup test proves a role without it is refused.
 
 69. **Blocking: Security: changing the sponsor can leave the original stack active.**  
     Raise: Security  
     Case: normal use - The owner changes `aws_account` to a different account in a settings fix and runs setup there. [Setup](/plans/FORGE-PROVIDER-1.md:61) finds no stack in the new account and can create another; the plan does not require cleanup of the former account first. The original stack and Administration-write App key remain active. A later turn-off searches only the new account and cannot clean up the original.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - must prove: For the builders makes setup refuse, before any write, while this laptop's record names another account or region, with a Next line to turn runners off in the old account first; the setup test proves it. A second clone has no record, so the guide covers that case.
+   Disposition: keep - must prove INSTALL: For the builders makes setup refuse, before any write, while this laptop's record names another account or region, with a Next line to turn runners off in the old account first; the setup test proves it. A second clone has no record, so the guide covers that case.
 
 70. **Blocking: Cost: a new budget email receives no alert until it is verified.**  
     Raise: Cost  
     Case: normal use - At first setup, the owner supplies an email address that has not been verified in this AWS account and leaves the optional stop off. [The plan](/plans/FORGE-PROVIDER-1.md:16) says AWS will email at the chosen amount but gives no verification step. [AWS requires the recipient to confirm the address](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-email-recipients.html) before it sends budget notifications. Spending can therefore continue without the promised alert.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - must prove: setup now tells the owner to open AWS's confirmation email, and status prints `budget email not confirmed` until the address is active; the status test proves it.
+   Disposition: keep - must prove STATUS: setup now tells the owner to open AWS's confirmation email, and status prints `budget email not confirmed` until the address is active; the status test proves it.
 
 71. **Advisory: Not done: a failed webhook delivery can leave a job queued.**  
     Raise: Functional  
