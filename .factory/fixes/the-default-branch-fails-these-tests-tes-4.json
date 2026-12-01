@@ -18,6 +18,19 @@
       "security": false,
       "title": "Preserve the older-pin handoff for quoted `aws_runners` keys",
       "work": 2
+    },
+    {
+      "area": "check_pin() in src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 976,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Detect the retired aws_runners key using TOML parsing",
+      "work": 2
     }
   ],
   "review": {
@@ -28,18 +41,18 @@
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An existing repo pins an older Forge release and spells the setting as `\"aws_runners\" = \u2026`. TOML treats this as the same key as `aws_runners`, but the new regex matches only the bare spelling. On an ordinary `forge sync`, `retired` is therefore false and `config(top)` rejects the setting before the pinned release can run. Detect the key by its parsed TOML name so both spellings preserve the handoff.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A repository pinned to an older Forge release uses `\"aws_runners\"` as a quoted TOML key. It means the same thing as `aws_runners`, but the regex at line 976 misses it. Line 977 then calls `config(top)`, which rejects the retired setting before the pinned release can run. The regex can also match `aws_runners=` inside a multiline `test` command and skip validation of an unrelated unknown setting. Check for the top-level key in the parsed TOML.",
         "file": "src/forge/repo.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
         "line": 976,
         "priority": "P1",
-        "title": "Preserve the older-pin handoff for quoted `aws_runners` keys",
+        "title": "Detect the retired aws_runners key using TOML parsing",
         "work": 2
       }
     ],
-    "id": "a86fbf11-30f5-4aa9-a6ac-4c17177219d1",
+    "id": "ba5c56bd-26ed-4a5c-bebf-daf7b2936b25",
     "status": "clean"
   },
   "round": 1,
@@ -55,7 +68,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-01T13:18:56.724941+00:00",
+      "at": "2026-12-01T13:19:15.542175+00:00",
       "step": "review"
     }
   ],

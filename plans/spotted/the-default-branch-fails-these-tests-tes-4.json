@@ -34,6 +34,17 @@
       "closed_by": "the-default-branch-fails-these-tests-tes-4"
     },
     {
+      "key": "edge\tsrc/forge/repo.py\tDetect the retired aws_runners key using TOML parsing",
+      "kind": "edge",
+      "path": "src/forge/repo.py",
+      "line": 976,
+      "text": "Detect the retired aws_runners key using TOML parsing",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/repo.py\tPreserve the older-pin handoff for quoted `aws_runners` keys",
       "kind": "edge",
       "path": "src/forge/repo.py",
