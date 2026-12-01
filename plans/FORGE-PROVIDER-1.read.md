@@ -1,13 +1,13 @@
 ---
 reader: codex (its own default model)
-read_at: 2026-12-01T11:42:17.171980+00:00
-seconds: 744.329
-read_hash: 933bcfbad98d196d4dd6ff987045a57cc0f518b6
-round: 8
+read_at: 2026-12-01T11:59:17.697323+00:00
+seconds: 628.491
+read_hash: 7eee981c9d04d7095a01a2fcfef829f6be734fdb
+round: 9
 passed: yes
-doc_seen: 933bcfbad98d196d4dd6ff987045a57cc0f518b6
+doc_seen: 7eee981c9d04d7095a01a2fcfef829f6be734fdb
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: bfaddf3040d3863c08987a3b20d037d11183109d
+notes_seen: 3d18f4be927649d491025c16acc9b01f3548ef37
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a1d08a-3b0f-7ba3-8056-a21706cc3701
 session:
@@ -487,3 +487,32 @@ Only a genuine trade-off goes to the human, as a question with options.
    Disposition: cut - What changes for you and Done when 2 and 6 now say the shared stack is proven with a stack marked as serving AWS boxes, and a later story sets `boxes = "aws"`.
 
 No live AWS or GitHub setup was tested.
+
+## Round 9
+
+74. **Blocking: Disputed keep 68: the operator can create the boundary with wider permissions.**  
+    Raise: Security  
+    Case: normal use - An engineer has the scoped setup permissions but cannot delete another team’s production objects. The [plan](/plans/FORGE-PROVIDER-1.md:63) makes the boundary part of the stack, so first deployment must permit its creation. The engineer can supply a different stack template that creates the expected boundary ARN with permission to delete those objects, then put that permission on a Forge function’s role and run its code. The ARN check still passes. AWS accepts the [initial policy document when the policy is created](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreatePolicy.html); denying later changes does not establish that the first document was the intended one. This adds a data-loss path beyond note 68’s secret-reading example.  
+    Gain 5, Work 3, Harm 5
+   Disposition: keep - must prove all: add a test that proves it
+
+75. **Blocking: Unproven: a raised spend stop may not be armed again.**  
+    Raise: Cost  
+    Case: normal use - The stop triggers at $50. The owner raises it to $100 and runs setup. [The plan](/plans/FORGE-PROVIDER-1.md:65) detaches the deny policy and updates the threshold, but does not reset the completed budget action or test a second crossing. AWS says an action reversed during the same budget period must be [reset for evaluation again](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-review.html), and the threshold change is an [in-place update](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-budgets-budgetsaction-actionthreshold.html). The plan does not establish that its direct detach and update return the action to standby, so machines may keep starting past the new amount.  
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+76. **Advisory: Not fixed 72: emptying the setting does not regenerate the workflow.**  
+    Raise: Not done  
+    Case: normal use - The spend stop has blocked new machines, and the owner makes the recovery fix. [The new instruction](/plans/FORGE-PROVIDER-1.md:47) empties `test_runner`, but the settings-fix worker [edits only the settings file](/src/forge/templates/skill.md:433). The committed workflow still contains the AWS label until sync regenerates it, so the fix’s own required tests can still wait for a blocked runner. The recovery fix needs the regenerated workflow in the same pull request.  
+    Gain 5, Work 2, Harm 3
+
+77. **Advisory: Disputed keep 70: status cannot recognize a confirmed budget email.**  
+    Raise: Not done  
+    Case: normal use - The owner confirms the email and runs status. [The plan](/plans/FORGE-PROVIDER-1.md:83) calls `aws notifications-contacts`, but the [AWS CLI service name](https://docs.aws.amazon.com/cli/latest/reference/notificationscontacts/) is `notificationscontacts`. The planned command fails, so the error branch reports `budget email not confirmed` even for an active address. The local CLI rejected the planned name in an offline check.  
+    Gain 4, Work 1, Harm 2
+
+78. **Advisory: The timer has no permitted scheduler role.**  
+    Raise: Not done  
+    Case: normal use - The first job waits for the minute timer. [The stack and its boundary](/plans/FORGE-PROVIDER-1.md:63) list no scheduler execution role and do not allow `lambda:InvokeFunction` in the shared boundary. AWS requires an [execution role permitted to invoke the function](https://docs.aws.amazon.com/lambda/latest/dg/with-eventbridge-scheduler.html). Without it, the timer cannot start jobs or run the watchdog. No live AWS or GitHub setup was tested.  
+    Gain 5, Work 2, Harm 3
