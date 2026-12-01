@@ -63,60 +63,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "534d6503fdf24e0ffed094bcb81b887c3daec9ec904772c198d41ef4ac15e7c7",
-    "changed": "30d0022bed35ecc51bb0770e26ad25b1cfe289f8acc8252618f314fb44174f83",
-    "commit": "84beb353a210bde869a31225e75f1c9b9eaf54eb",
+    "branch_diff": "3952f73eba8842697be58cb79c65f083d7985ed01f382adda60283c5a43b957e",
+    "changed": "05d5a26e4c939b1b081ba605628b66e9426636dce1e0eb3e00af6721e122983e",
+    "commit": "cf4531ba65b068f1a36477f7667358fd08ecdb07",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nCase: normal use - every test in Forge's real Linux full suite runs tests/conftest.py's autouse no_process_left teardown fixture, which invokes ps with a clean environment.\n\n`Recorder.launch` marks every test in Forge's suite as `mandatory`, so the recorded release map forces every pull request to run the entire suite instead of narrowing by function.\n\nIn `tests/conftest.py:454-461`, `no_process_left` is an `autouse=True` fixture that calls `_end_left(tmp_path)` -> `_left(tmp_path)` during teardown of every test while `pytest_runtest_protocol` (`src/forge/function_map.py:165-173`) still holds `record.node`. On Linux, `_left` (`tests/conftest.py:422-423`) calls `subprocess.run([\"ps\", \"axeww\", \"-o\", \"pid=,stat=,command=\"], ..., env={\"PATH\": \"/bin:/usr/bin\"})`. In `src/forge/function_map.py:99-102`, the `elif` condition evaluates `env is not None and env.get(_TRACE) != str(self.folder)` unconditionally even for read-only OS utilities like `ps` that cannot invoke Forge, so `self.mandatory.add(self.node)` runs for every test. `tests/test_function_map_release.py` misses this because its temporary repo has no `tests/conftest.py`.",
+        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nCase: normal use - every test in Forge's real Linux full suite that uses the repo fixture (or any fixture depending on it) runs _sdk_ready during setup, which invokes python -I -c pass.\n\nAlthough lines 99-101 now exempt `ps` from `no_process_left`, `Recorder.launch` still marks every `repo`-fixture test in Forge's suite (nearly the entire CLI test suite) as `mandatory`, so the recorded release map still forces pull requests to run almost the whole suite instead of narrowing by function.\n\nDuring setup of every test that uses `repo` (or `gh`, `claude_session`, `fake_clock`, `claude_payload`, `codex_payload`), `pytest_runtest_protocol` (`src/forge/function_map.py:166-175`) holds `record.node = item.nodeid`. The function-scoped `repo` fixture (`tests/conftest.py:617-670`) copies `empty_claude_sdk` (including `forge-sdk-ready`) into `data` and then calls `_install_claude_sdk(bin_dir, data)` -> `_claude_sdk_env(data, pin)` (`tests/conftest.py:184`) -> `_cached_sdk(env, pin)` (`tests/conftest.py:175`) -> `_sdk_ready(env)` (`tests/conftest.py:141`), which unconditionally runs `subprocess.run([python, \"-I\", \"-c\", \"pass\"], capture_output=True, timeout=10)` (`tests/conftest.py:131`). In `Recorder.launch` (`src/forge/function_map.py:90-104`), `program` is `\"python\"` and `words[1:2]` is `[\"-I\"]`, so `direct` is `False`, `\"python\"` is not in the read-only tool set at lines 99-100, and lines 102-104 evaluate `program not in {\"git\", \"gh\"}` and add `self.node` to `self.mandatory`. `tests/test_function_map_release.py:24-27` misses this because its temporary `tests/conftest.py` only runs `ps`/`tasklist` and does not exercise `_sdk_ready` (or skip `_claude_sdk_env` after copying the already-verified `empty_claude_sdk` in `tests/conftest.py:663-670`).",
         "file": "src/forge/function_map.py",
         "gain": 5,
         "harm": 4,
-        "line": 99,
+        "line": 102,
         "priority": "P1",
         "title": "Recorder.launch marks every test in Forge's suite as mandatory",
         "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running tests/test_rules.py::test_4_one_test_per_rule in CI or at the end of a builder round fails immediately.\n\n`tests/test_function_map_release.py` omits `STORY = \"FORGE-FUNCSEL-1\"`, causing `tests/test_rules.py::test_4_one_test_per_rule` to fail with a duplicate criterion assertion.\n\nIn `tests/test_rules.py:31-53`, any `tests/test_*.py` module without a top-level `STORY = \"<key>\"` assignment defaults to `SPEC_STORY = \"FORGE-NEXT-1\"`. Because `tests/test_function_map_release.py:10` defines `test_1_full_run_records_a_release_map` with no `STORY` constant, it collides on `(\"FORGE-NEXT-1\", 1)` with `tests/test_story.py:221` (`test_1_what_changes_first`), breaking `test_4_one_test_per_rule`.",
-        "file": "tests/test_function_map_release.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 10,
-        "priority": "P1",
-        "title": "Missing STORY constant breaks test_4_one_test_per_rule",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - every test running under pytest invokes Recorder.write and Hooks methods inside src/forge/function_map.py while record.node and sys.setprofile are active.\n\n`Recorder.profile` attributes calls inside `src/forge/function_map.py` itself to every test in the pytest worker, neutralizing `combine()`'s `(tests - reached)` safety net and letting `tests/test_function_map_release.py:55` pass without shared CLI calls.\n\nIn `src/forge/function_map.py:165-193`, `pytest_runtest_protocol` sets `record.node = item.nodeid` and then calls `record.write(\"test-start\", ...)`, `Hooks.pytest_fixture_setup`, `Hooks.pytest_runtest_teardown`, `record.shared_fixture`, `Hooks.pytest_runtest_logreport`, and `record.write(\"test-end\", ...)`. Because `src/forge/function_map.py` is in package `forge` and hashed into `meta[\"sources\"]` (`src/forge/fullrun.py:33-35`), `Recorder.profile` (`src/forge/function_map.py:64-85`) records those instrumentation calls under `self.calls` for every test. In `combine()` (`src/forge/function_map.py:253-255,268`), `reached.update(ids)` therefore contains every executed test, so `(tests - reached)` can never catch tests that exercised no real Forge code (such as `tests/test_rules.py::test_4_one_test_per_rule` or a test whose child trace recorded no Forge calls). In `tests/test_function_map_release.py:55`, `assert any(ids == sorted([version_id, help_id]) ...)` is likewise satisfied by `src/forge/function_map.py::Recorder.write` alone.",
-        "file": "src/forge/function_map.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 64,
-        "priority": "P1",
-        "title": "Recorder.profile records its own hooks for every test, disabling the unreached-test guard",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - close and forge hook pr-check require a Proof list paragraph in a branch commit message mapping Done-when 1 to its test.\n\nThe branch has no `Proof list:` paragraph (`Proof list` is `missing`), omitting both the Done-when 1 test entry and the test-audit closest-existing-test choice for `tests/test_function_map_release.py::test_1_full_run_records_a_release_map`.\n\nAdd a `Proof list:` paragraph in a commit message mapping Done-when `1` to `tests/test_function_map_release.py::test_1_full_run_records_a_release_map` along with the closest existing test (or `none`) and the outcome no existing test proves, as checked by `src/forge/proof.py:296-318`.",
-        "file": "tests/test_function_map_release.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 1,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 1
       }
     ],
-    "id": "3eb7f26e-0433-4306-8025-e2139543a382",
+    "id": "70399f34-3080-4c84-b2fd-09ccc2ee54ae",
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-01T14:02:15.685435+00:00",
@@ -151,16 +118,21 @@
       "at": "2026-12-01T16:01:01.491386+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:16:42.777551+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T16:16:42.778966+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-01T15:44:36.473954+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-01T16:16:42.778966+00:00",
     "file": "src/forge/function_map.py",
-    "reason": "Coordinator: round 1 reviewed an empty branch (Forge bug), so round 2 was the first real review; one more round is the default",
-    "wait_id": "baf739af-40bf-4db8-9967-cea8aee9f408",
-    "worker_round": 1
+    "wait_id": "443baa2d-8695-4cea-a234-c15adcd8f1dc"
   },
   "stuck": {
     "close": "76fdd8b5-d55d-4987-80ee-692ea2710a42",
