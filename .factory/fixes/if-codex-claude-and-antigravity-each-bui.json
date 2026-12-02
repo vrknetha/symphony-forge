@@ -12,6 +12,43 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_merge_reuses_the_family_that_closed_the_change() in tests/test_merge_keeps_close_reviewer.py",
+      "file": "tests/test_merge_keeps_close_reviewer.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 44,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Proof test changes forge.local.toml instead of the shared forge.toml setting and skips uninstalled-reviewer fallback",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "181e13aef9995689a40db8948c557d45d52523c79786d47283fe2bee73762b05",
+    "changed": "d3c4797e431827ea7bb683941ebafda747870ec6e8c20c808395362d9646e0f8",
+    "commit": "e829302ed151c1b996e948e4bb32a8cc61a2ac4d",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nCase: normal use - a team updates reviews in the shared forge.toml on the default branch while a pull request is being merged, or closes a three-builder item on a machine where only one non-latest reviewer is installed.\nThe proof test for the Done-when line never exercises a change to the shared forge.toml setting or the uninstalled-reviewer fallback, so its assertions would still pass if either detail broke. At tests/test_merge_keeps_close_reviewer.py:39 and :44, the test writes reviews only to forge.local.toml (the per-clone override) and never changes reviews in forge.toml on the default branch. Because \"reviews\" is in local, routing.routed_reviews at src/forge/routing.py:74-76 returns early without reading origin/main:forge.toml, and repo._with_local masks any merged forge.toml change; if src/forge/close.py:228 or :277 applied routing.routed_reviews after _review_config or failed to override a shared forge.toml change, this test would still pass. In addition, lines 24-25 install all three tools so the first non-latest candidate (codex) always succeeds and the fallback loop at src/forge/roles.py:119-124 is never exercised. Update the test to change reviews in the shared forge.toml on the default branch (without forge.local.toml) and verify fallback when one non-latest reviewer is uninstalled.",
+        "file": "tests/test_merge_keeps_close_reviewer.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 44,
+        "priority": "P1",
+        "title": "Test: Proof test changes forge.local.toml instead of the shared forge.toml setting and skips uninstalled-reviewer fallback",
+        "work": 1
+      }
+    ],
+    "id": "813c78ed-8acb-4a04-b9e5-06ec5442eaa6",
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/close.py",
@@ -21,7 +58,7 @@
     "tests/test_merge_refreshes_behind_base.py",
     "tests/test_personal_review_choice.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T06:33:53.660989+00:00",
@@ -31,6 +68,10 @@
       "at": "2026-12-02T06:36:27.478417+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:04:57.112883+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
