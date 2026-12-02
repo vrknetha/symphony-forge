@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/aws.py\tPreserve existing account tags when updating the stack\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 320,
+      "text": "Preserve existing account tags when updating the stack",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tConfirm restoration after CloudFormation applies the new spend stop\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 106,
+      "text": "Confirm restoration after CloudFormation applies the new spend stop",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tLimit reversal to the stack-owned spend-stop action\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 94,
+      "text": "Limit reversal to the stack-owned spend-stop action",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tNot done: Plan check 75: a raised spend stop may not be armed again\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 98,
+      "text": "Not done: Plan check 75: a raised spend stop may not be armed again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tRequire a successful Lambda code lookup before deciding to upload\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 68,
+      "text": "Require a successful Lambda code lookup before deciding to upload",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: Remove a fired spend stop while its deny policy is still attached\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 412,
+      "text": "Test: Remove a fired spend stop while its deny policy is still attached",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tFollow-up: Make the Lambda package hash independent of the laptop OS",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 52,
+      "text": "Follow-up: Make the Lambda package hash independent of the laptop OS",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

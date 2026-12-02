@@ -1,8 +1,182 @@
 {
   "branch": "task/FORGE-PROVIDER-1-INSTALL",
+  "known": [
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 98,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 75: a raised spend stop may not be armed again",
+      "work": 2
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 94,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Limit reversal to the stack-owned spend-stop action",
+      "work": 2
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 106,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Confirm restoration after CloudFormation applies the new spend stop",
+      "work": 2
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 320,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve existing account tags when updating the stack",
+      "work": 2
+    },
+    {
+      "area": "sync_code() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 68,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Require a successful Lambda code lookup before deciding to upload",
+      "work": 2
+    },
+    {
+      "area": "test_2_setup_makes_the_stack_once() in tests/test_aws_setup.py",
+      "file": "tests/test_aws_setup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 412,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Remove a fired spend stop while its deny policy is still attached",
+      "work": 2
+    },
+    {
+      "area": "_package() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 52,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Make the Lambda package hash independent of the laptop OS",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "126c76befe6cfe6099b16bd7937fdcd8517cbbdc7497692e0b781e2a0e132989",
+    "changed": "04d23b7a83bcb9eefc5e10ff475facd32394369efcbf2b35ce584a63135b5d90",
+    "commit": "8298e8e0582a74d55c5f97cfc046fbf598523cf5",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An owner raises or removes a stop that has fired. Setup sends RESET immediately after REVERSE and discards both command results. If AWS is still in REVERSE_IN_PROGRESS, it can reject RESET. The subsequent poll then observes REVERSE_SUCCESS and setup exits before changing the stack. Wait for reversal to finish before submitting RESET, then wait for STANDBY. The fake completes reversal synchronously, so the test misses this failure. [AWS budget action states](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Action.html)",
+        "file": "src/forge/aws_install.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 98,
+        "priority": "P1",
+        "title": "Not done: Plan check 75: a raised spend stop may not be armed again",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - The account owner has attached a second budget action to the same budget. Setup reverses every executed action it finds, including an independent IAM restriction on another role. Raising the runner limit can therefore remove a restriction outside the runner stack. Resolve the stack's SpendStopAction ID and operate only on that action. [AWS support for multiple actions on a budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html)",
+        "file": "src/forge/aws_install.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 94,
+        "priority": "P1",
+        "title": "Limit reversal to the stack-owned spend-stop action",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A setup run raises a threshold after spending has crossed the old amount. This success message is printed while the old threshold is still active, before UpdateStack even accepts the change. Reset resumes budget evaluation, so the old threshold can block starts again. A failed stack update also leaves the success message in the output. Confirm the raised action's state after the stack waiter succeeds, or confirm removal on the deletion path, before reporting restored starts. [AWS budget action reset behavior](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-review.html)",
+        "file": "src/forge/aws_install.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 106,
+        "priority": "P1",
+        "title": "Confirm restoration after CloudFormation applies the new spend stop",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An account owner has added a cost-center or owner tag to the stack. Changing the machine limit sends UpdateStack a replacement tag list containing only Forge's three tags. This removes the account's tags from the stack and can remove them from resources that inherit stack tags. Merge the Forge tags into the tags already read from DescribeStacks. [CloudFormation UpdateStack tag behavior](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_UpdateStack.html)",
+        "file": "src/forge/aws.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 320,
+        "priority": "P1",
+        "title": "Preserve existing account tags when updating the stack",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - GetFunction fails during an unchanged setup from a second clone. The error is discarded, the missing hash compares unequal, and setup issues UpdateFunctionCode for an identical package. If the read failure persists, every rerun attempts a write. Surface the lookup error before uploading and compare hashes only after a successful read.",
+        "file": "src/forge/aws_install.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 68,
+        "priority": "P1",
+        "title": "Require a successful Lambda code lookup before deciding to upload",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - The owner removes a stop directly after it blocks starts. The preceding failed-reset test has already reversed the action and detached its policy. The removal test therefore starts at REVERSE_SUCCESS and checks only RESET. It would pass if removal could not reverse an attached policy. Exercise removal from EXECUTION_SUCCESS, assert the policy is attached before setup, and verify it is detached before CloudFormation deletes it.",
+        "file": "tests/test_aws_setup.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 412,
+        "priority": "P1",
+        "title": "Test: Remove a fired spend stop while its deny policy is still attached",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - Two teammates run the same Forge release from Windows and macOS or Linux. ZipInfo writes a host-dependent create_system value into the ZIP directory. Even with identical input bytes, dates and modes, the hashes differ and each platform reuploads both functions after the other. Set create_system explicitly alongside external_attr. The second-clone test uses the same Python host for both runs. [CPython ZIP implementation](https://github.com/python/cpython/blob/3.11/Lib/zipfile.py)",
+        "file": "src/forge/aws_install.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 52,
+        "priority": "P2",
+        "title": "Follow-up: Make the Lambda package hash independent of the laptop OS",
+        "work": 1
+      }
+    ],
+    "id": "5b823921-8813-409d-837d-a79dc72ed4e6",
+    "status": "blocked"
+  },
   "reviewer": "codex",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T04:20:32.040690+00:00",
@@ -12,6 +186,10 @@
       "at": "2026-12-02T04:20:50.212742+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:38:21.006731+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
