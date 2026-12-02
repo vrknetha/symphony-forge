@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T07:13:27.367263+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T07:14:49.628259+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The v1.2.56 full test run (GitHub run 46826851717 on 6710ed2a6) fails: the coordinator guide is 84 characters over the guide size limit"
+  "stuck": {
+    "close": null,
+    "head": "7a8c186dc4803c9af59b0d11594d6f7c258cde4e",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 full test run (GitHub run 46826851717 on 6710ed2a6) fails: the coordinator guide is 84 characters over the guide size limit",
+  "worker": "codex"
 }
