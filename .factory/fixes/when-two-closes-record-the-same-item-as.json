@@ -1,0 +1,20 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/when-two-closes-record-the-same-item-as",
+  "done_when": "Two overlapping closes of the same item with passing checks finish without crashing and leave a complete ready record for the checked commit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "tests/test_merge_ready.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T09:06:36.341649+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "When two closes record the same item as ready, one can move the shared temporary file before the other uses it, causing the second close to crash."
+}
