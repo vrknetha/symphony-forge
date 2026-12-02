@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_notifications.py\tDeleted imports and fixtures are still used: the notifications TypeScript case now fails with NameError\tFORGE-NEWESTONLY-1/TESTS-3",
+      "kind": "bug",
+      "path": "tests/test_notifications.py",
+      "line": 40,
+      "text": "Deleted imports and fixtures are still used: the notifications TypeScript case now fails with NameError",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-3",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_notifications.py\tKept new-repo notifications test now fails with NameError: Path import removed but still used\tFORGE-NEWESTONLY-1/TESTS-3",
       "kind": "bug",
       "path": "tests/test_notifications.py",
