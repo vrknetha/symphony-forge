@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\t.test_durations\tThe recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "The recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/function_selection.py\tNot done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.\tFORGE-FUNCSEL-1/SELECT",
       "kind": "bug",
       "path": "src/forge/function_selection.py",
@@ -61,6 +72,28 @@
       "path": "src/forge/function_selection.py",
       "line": 51,
       "text": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_selection.py\tGate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "kind": "edge",
+      "path": "tests/test_function_selection.py",
+      "line": 84,
+      "text": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_selection.py\tTest: New and existing client repositories keep their current test selection behavior.",
+      "kind": "edge",
+      "path": "tests/test_function_selection.py",
+      "line": 215,
+      "text": "Test: New and existing client repositories keep their current test selection behavior.",
       "from": "review",
       "item": "FORGE-FUNCSEL-1/SELECT",
       "status": "open",

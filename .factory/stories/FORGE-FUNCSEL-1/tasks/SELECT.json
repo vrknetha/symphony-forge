@@ -34,7 +34,7 @@
       "gain": 5,
       "harm": 3,
       "line": 71,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -60,8 +60,8 @@
       "gain": 3,
       "harm": 3,
       "line": 206,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Test: New and existing client repositories keep their current test selection behavior.",
@@ -73,8 +73,8 @@
       "gain": 4,
       "harm": 3,
       "line": 81,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
@@ -87,68 +87,47 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "38ce462e96a0d6005f686afbe42fc4a250ba354fe42f5da5c1235272dcf4cba8",
-    "changed": "0c28608367f3f7a434992e6a38d8b6d77a601680bd7050a4979fc3976c9c87a7",
-    "commit": "8d3fc3f680f32edea629e67028156481e7b54283",
+    "branch_diff": "ee85587d5bbb3b3fbdfca4cf609c75360f9dbd3ce0aaeb20ec7beed644a5852d",
+    "changed": "3d6589b2da079948cdde5e55183b3fae76c0156ff5aef639ae22f9b6c4762684",
+    "commit": "7525c9364ef2484880d83fd14f7db8c28ab64275",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
+      "1": 4,
+      "2": 3
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a PR adds a test to Forge's Python starter. Line 71 treats every `test_*.py` or `*_test.py` file as a test in Forge's own suite. A file under `src/forge/templates/starter-python/` can instead be input copied into a generated client. The `continue` bypasses the added-file and coverage checks, so a grouped run can skip the tests that exercise the generated client through the CLI. Restrict the exemption to Forge's own test files and widen for unaccounted template changes.",
-        "file": "src/forge/function_selection.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 71,
-        "priority": "P1",
-        "title": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a mapped callback is defined inside a command, or a mapped function is defined inside a platform conditional. The AST visitor records only functions directly in module and class bodies. An edit to the callback is looked up under the enclosing function's key, so unrelated tests that invoke the command can run and the callback's own unsafe flag is never checked. A body edit under a conditional is classified as a change outside function bodies and runs the full suite. Compare these definitions using their own release identities and consult their own coverage records.",
-        "file": "src/forge/function_selection.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - the grouped PR job has already downloaded a release map when it runs this test. `_run` leaves the inherited map path and tag in place for a group with no explicit map. That group can report a provenance mismatch, failing the assertion for a missing download. Clear both variables for each group before applying its explicit settings so the test exercises the intended fallback.",
+        "file": "tests/test_function_selection.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 51,
-        "priority": "P1",
-        "title": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a new client runs its file picker with a configured required test. The client proof compares two runs and checks that one unrelated test was skipped. Both assertions pass if both runs execute zero tests, even though `tests/test_required.py::test_required` was configured to run. The one-group proof at line 169 has the same blind spot. Assert a positive receipt for the required test and include a file the ordinary picker should select, so disabling client selection makes the proof fail.",
-        "file": "tests/test_function_selection.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 206,
-        "priority": "P1",
-        "title": "Test: New and existing client repositories keep their current test selection behavior.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - the grouped PR job downloads a release map and then runs this test. `_run` sets the two map variables for groups with an entry, but leaves inherited values in place for a group with no entry. Group 1 can therefore read the outer job's map and report a provenance mismatch instead of the asserted missing-download reason. Clear both variables in each group's environment before applying its explicit map settings. This also makes the client comparison exercise a genuinely map-free second run.",
-        "file": "tests/test_function_selection.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 81,
+        "line": 84,
         "priority": "P1",
         "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
         "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client runs the file picker with a configured required test. The client proof checks that both runs agree and that an unrelated test was skipped. Both assertions pass if neither run executes a test. Assert that both runs execute the required test and a test selected by the ordinary file picker. The one-group comparison at line 176 also runs the map case on the template change and the map-free case on the shop change. Run both against the same checkout so the map is the only difference.",
+        "file": "tests/test_function_selection.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 215,
+        "priority": "P1",
+        "title": "Test: New and existing client repositories keep their current test selection behavior.",
+        "work": 2
       }
     ],
-    "id": "dbd76465-1657-426e-971f-f1a13b455fab",
+    "id": "ccc08579-3c07-4fbb-ba5a-a8bdeae24dcb",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "reviewer": "codex",
   "round": 2,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -172,6 +151,10 @@
       "at": "2026-12-02T15:33:48.410793+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:44:48.815063+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
