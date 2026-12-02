@@ -145,6 +145,7 @@
     "last_finding_number": 5,
     "status": "blocked"
   },
+  "round": 1,
   "status": "fixing",
   "steps": [
     {
@@ -154,7 +155,19 @@
     {
       "at": "2026-12-02T14:58:36.280710+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T14:58:57.374334+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Codex build rounds send the host's memory and skill list with every request, which wastes input tokens. Forge's own Codex runs should leave them out through Codex request config keys, each proven with a live comparison on a signed-in Codex subscription (no API key). The code was built and reviewed as part TOKENS-1 HOST, which the 25 Nov story split left out"
+  "stuck": {
+    "close": "52da9e00-c94a-46aa-9978-e1e829e11e53",
+    "head": "a7a888f404dc2d76427c7f180ff1a7b84f714074",
+    "keys": {},
+    "round": null
+  },
+  "why": "Codex build rounds send the host's memory and skill list with every request, which wastes input tokens. Forge's own Codex runs should leave them out through Codex request config keys, each proven with a live comparison on a signed-in Codex subscription (no API key). The code was built and reviewed as part TOKENS-1 HOST, which the 25 Nov story split left out",
+  "worker": "codex"
 }
