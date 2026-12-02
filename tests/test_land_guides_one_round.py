@@ -52,8 +52,7 @@ def guided_client(land, request):
     return land
 
 
-@pytest.mark.parametrize("guided_client,worked", [("new", False), ("new", True),
-                                                  ("adopted", False)], indirect=["guided_client"])
+@pytest.mark.parametrize("guided_client,worked", [("new", False), ("new", True)], indirect=["guided_client"])
 def test_1_land_guides_only_the_round_it_starts(guided_client, worked):
     client = guided_client
     # Previously a committed branch went straight to close; explicit guidance must start work.

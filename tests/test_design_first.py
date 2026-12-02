@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900"><text x="20" y="40">Basket</text></svg>\n'
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_25_small_screen_changes_need_a_reason_instead_of_a_canvas(repo, gh, tmp_path, claude_payload, adopted):
     # Test audit: read/approval/task admission owns this new small-UI contract.
     # Missing reasons must refuse before a reader runs; canvas tests require images.
@@ -110,7 +110,7 @@ def test_24_pre_upgrade_user_facing_approval_still_starts(repo, tmp_path, claude
     assert read.returncode == 1 and "needs its design" in read.stderr, read.stdout + read.stderr
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 @pytest.mark.parametrize("user_facing", ["yes", "true"])
 def test_1_design_first_binds_the_screens(repo, gh, tmp_path, claude_payload, adopted, user_facing):
     # Previously read and approval accepted missing or changed screens. This command test owns

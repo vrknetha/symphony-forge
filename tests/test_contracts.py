@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import conftest
+from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
 from test_setup import _executable, _hook_commands, _version
@@ -311,10 +312,35 @@ def test_3_every_refusal_is_tested(repo, gh, tmp_path, monkeypatch, request, cas
 EXTRA = {"a_field_forge_never_heard_of": {"added": "in a later version"}}
 
 
-@pytest.mark.parametrize("tool", ["autoreview", "gh", "claude", "codex"])
-def test_6_third_party_contracts(env, claude_payload, codex_payload, tool):
+@pytest.mark.parametrize("tool", ["autoreview", "gh", "claude", "codex", pytest.param(
+    "aws", marks=pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows"))])
+def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monkeypatch):
     repo = env.repo
-    if tool == "autoreview":
+    if tool == "aws":
+        # The AWS CLI's replies for setup, with fields Forge doesn't use at every level it reads.
+        monkeypatch.delenv("AWS_REGION", raising=False)
+        monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+        install_fake_aws(repo.bin, {"region": "ap-south-1", "extra": EXTRA,
+                                    "identity": {"Account": "123456789012", **EXTRA}})
+        client = aws_client(repo, env.gh, repo.path.parent / "aws-client", "123456789012/ap-south-1")
+        toml = client / "forge.toml"
+        toml.write_text("aws_spend_stop = 100\n" + toml.read_text("utf-8"), "utf-8")
+        for attempt in range(2):  # the first run makes the stack; the second reads it back and raises the stop
+            done = repo.forge("lanes", "--runners", "setup", "--budget", "50", "--email", "owner@example.com",
+                              cwd=client)
+            assert done.returncode == 0, done.stdout + done.stderr
+            if attempt == 0:
+                # Pricing's product text, the function's code hash, the deployed template and the Budgets
+                # action (its definition too) carry extra fields.
+                assert "about $0.210 an hour each" in done.stdout
+                cross_budget(repo.bin, 120)
+                toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 100", "aws_spend_stop = 200"), "utf-8")
+                clear_aws_calls(repo.bin)
+        assert "so setup made no second one." in done.stdout
+        assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
+        assert ["lambda", "get-function"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
+    elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
                                                      **EXTRA}), **EXTRA}})

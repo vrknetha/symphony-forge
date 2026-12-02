@@ -129,6 +129,8 @@ def test_1_accepted_notes_reach_only_their_assigned_builder(env, monkeypatch):
     assert "The page might lose a basket" not in brief
 
     branch_path = worktree(env.repo, "task/SHOP-A")
+    config = (branch_path / "forge.toml").read_text(encoding="utf-8")
+    env.commit(branch_path, "forge.toml", config + "# Keep this generated-only proof fixture.\n")
     generated = env.close("SHOP/A")
     assert generated.returncode == 1
     assert "note 2" in generated.stdout + generated.stderr

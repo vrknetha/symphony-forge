@@ -16,7 +16,7 @@
 | `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |
 | `forge story new <KEY> "<title>"` | Starts a story's branch, worktree and doc (`--from-fix <fix>` promotes a fix) |
-| `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |
+| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |
 | `forge story drop <KEY> --later` | Holds a story and its parts |
 | `forge story drop <KEY> --undo` | Restores a held or dropped story |
 | `forge story done <KEY> "<outcome>"` | Corrects a finished story's outcome on an existing work branch; opens no separate pull request |

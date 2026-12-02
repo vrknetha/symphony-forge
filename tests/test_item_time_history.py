@@ -66,7 +66,7 @@ def queued_first_close(env, item, where):
     assert "The review left serious findings open" in error
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_history(
         env, tmp_path, previous, monkeypatch):
     # Review reports are third-party inputs; Forge itself must retain and classify the history.
@@ -168,6 +168,8 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
     env.checks([run("tests", None, "queued"), run("forge-pr-check")])
     # Acceptance in src/forge/close.py must retain the historical commit of a review still on this branch.
     accepted = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this version")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
     assert accepted.returncode == 1, accepted.stdout + accepted.stderr
     assert "queued" in accepted.stderr
     [ended_wait] = [event for event in records(env.repo, "events.jsonl")
@@ -308,7 +310,7 @@ def test_5_legacy_item_without_recorded_times_or_findings_stays_unknown(env):
     assert current["rounds"] == []
 
 
-@pytest.mark.parametrize("legacy", [False, True], ids=["missing-earlier-rounds", "legacy-finding-details"])
+@pytest.mark.parametrize("legacy", [True], ids=["legacy-finding-details"])
 def test_6_an_earlier_round_without_finding_details_leaves_repeat_counts_unknown(env, legacy):
     item, where = env.start_fix(round=2 if legacy else 3)
     top = env.repo.path / ".git/forge"

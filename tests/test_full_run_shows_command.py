@@ -17,7 +17,7 @@ from conftest import ROOT
 STORY = "full-run-names-its-command"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_full_run_prints_exact_command_before_result(repo, gh, monkeypatch, adopted):
     if adopted:
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)

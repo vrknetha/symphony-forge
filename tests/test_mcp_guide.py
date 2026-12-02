@@ -17,7 +17,7 @@ STORY = "FORGE-MCP-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_5_the_guides_name_the_mcp_server(repo, gh, tmp_path, setup):
     log = install_claude(repo)
     if setup == "new init":

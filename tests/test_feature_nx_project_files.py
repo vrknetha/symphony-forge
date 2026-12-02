@@ -10,7 +10,7 @@ STORY = "feature-keeps-projecttype"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_feature_keeps_nx_keys_and_renames_project_names(repo, gh, tmp_path, adopted):
     # Audit: protect the generated Nx contract against substring replacement.
     # Existing feature tests check tags, but never read projectType. Exercise

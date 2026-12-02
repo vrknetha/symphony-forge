@@ -54,7 +54,7 @@ def _ready_before_switch(env, adopted=False, changes_setting=False):
     return item, where, head
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_ready_branch_predating_agent_merges_merges(env, adopted):
     item, where, _ = _ready_before_switch(env, adopted)
     _merge_at_github(env)

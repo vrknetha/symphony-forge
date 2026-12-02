@@ -314,8 +314,7 @@ def next_lines(top: Path, history: dict | None = None) -> list[str]:
             drop = f'forge fix drop {key} --because "<reason>".'
         else:
             hold = f"forge story drop {key} --later."
-            drop = ("not possible once a part has merged; hold it." if row.get("done")
-                    else f'forge story drop {key} --because "<reason>".')
+            drop = f'forge story drop {key} --because "<reason>".'
         start = row["start"] or "wait for its prerequisites"
         lines.extend((f"{title} has not moved for {days} days.",
                       f"Ask the owner: start, hold or drop? Start: {start}. Hold: {hold} Drop: {drop}"))

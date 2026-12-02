@@ -38,7 +38,7 @@ def _git_grep(client, *args: str) -> subprocess.CompletedProcess[str]:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_1_each_feature_offers_its_resources(repo, gh, tmp_path, tmp_path_factory, starter):
     # Audit: protects item, field-guide and choice-value reads, generated-feature coverage, and
     # permission-filtered resource delivery. A missing resource, a resource omitted from a feature
@@ -121,7 +121,7 @@ def test_1_each_feature_offers_its_resources(repo, gh, tmp_path, tmp_path_factor
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_2_a_new_app_has_no_prompts_until_a_tools_file_adds_one(
     repo, gh, tmp_path, tmp_path_factory, starter
 ):

@@ -97,13 +97,10 @@ def _python(path: str, source: str, changed: set[int]) -> set[int]:
     return bad
 
 
-def check(top: Path) -> None:
+def check(top: Path, paths: list[str]) -> None:
     diff = ("diff", "--cached", "--no-renames")
-    paths = repo.run("git", *diff, "--name-only", "--diff-filter=AM", "-z",
-                     "--", *repo.TEST_PATHS, cwd=top)
-    paths.check_returncode()
     findings = []
-    for path in paths.stdout.split("\0"):
+    for path in paths:
         suffix = Path(path).suffix
         if suffix != ".py" and suffix not in JS_SUFFIXES:
             continue

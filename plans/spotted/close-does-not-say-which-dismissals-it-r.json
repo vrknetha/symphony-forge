@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: Existing tests in test_close and main-merge suite fail under stable numbering",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 271,
+      "text": "Functional: Existing tests in test_close and main-merge suite fail under stable numbering",
+      "from": "review",
+      "item": "close-does-not-say-which-dismissals-it-r",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: number_findings drops earlier numbers after an intervening round",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 262,
+      "text": "Functional: number_findings drops earlier numbers after an intervening round",
+      "from": "review",
+      "item": "close-does-not-say-which-dismissals-it-r",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

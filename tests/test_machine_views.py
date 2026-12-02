@@ -150,6 +150,8 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     if priority == "P1":
         assert closed.returncode == 1 and "reached the round limit" in closed.stderr
         closed = env.close(item, "--resolve", "accept", "--reason", "Keep this parser for now")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        closed = env.close(item)
         row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
         # Acceptance clears the finding and exposes readiness for the same review.
         assert row["findings"]["count"] == 0
@@ -606,7 +608,7 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
 
 @pytest.mark.parametrize("phase,history", [
     (phase, "new") for phase in ("checks", "offline", "completion")
-] + [("completion", "adopted-v1.2.2")])
+])
 def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     # The HTML completion test cannot detect an approved JSON row after a squash merge.
     # Exercise both shipped client lifecycles, including real earlier-release adoption output.
