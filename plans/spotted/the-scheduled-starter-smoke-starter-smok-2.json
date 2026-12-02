@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/aws.py\tStack updates discard existing user and cost-allocation tags\tthe-scheduled-starter-smoke-starter-smok-2",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 320,
+      "text": "Stack updates discard existing user and cost-allocation tags",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tThe forge-template stack tag update fails under the shipped setup policy\tthe-scheduled-starter-smoke-starter-smok-2",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 321,
+      "text": "The forge-template stack tag update fails under the shipped setup policy",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tGate: remove unrelated FORGE-PROVIDER-1/INSTALL changes from this fix\tthe-scheduled-starter-smoke-starter-smok-2",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 1,
+      "text": "Gate: remove unrelated FORGE-PROVIDER-1/INSTALL changes from this fix",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tReverse only the budget action owned by the Forge stack\tthe-scheduled-starter-smoke-starter-smok-2",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 94,
+      "text": "Reverse only the budget action owned by the Forge stack",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tlift_stop requests RESET before asynchronous REVERSE completes\tthe-scheduled-starter-smoke-starter-smok-2",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 98,
+      "text": "lift_stop requests RESET before asynchronous REVERSE completes",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tsync_code uploads unconditionally after a failed get-function lookup",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 69,
+      "text": "sync_code uploads unconditionally after a failed get-function lookup",
+      "from": "review",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_contracts.py\tGate: test_6_third_party_contracts[gh] fails with UnboundLocalError",
+      "kind": "edge",
+      "path": "tests/test_contracts.py",
+      "line": 328,
+      "text": "Gate: test_6_third_party_contracts[gh] fails with UnboundLocalError",
+      "from": "review",
+      "item": "the-scheduled-starter-smoke-starter-smok-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
