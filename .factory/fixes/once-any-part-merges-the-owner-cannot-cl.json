@@ -1,6 +1,13 @@
 {
   "base": "70cf8839504d1edd97204a6871d6a5793018638a",
   "branch": "fix/once-any-part-merges-the-owner-cannot-cl",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23502-8659-7731-ae30-74f05266a882",
+    "head": null,
+    "start": "ea57c169eb26628e78b4bf9f8b4c4dc6237a8e55"
+  },
   "done_when": "Dropping a partly merged story keeps its merged work, closes open pull requests for its unmerged parts, and stops those parts from starting or resuming.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
