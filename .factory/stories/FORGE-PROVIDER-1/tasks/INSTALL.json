@@ -338,8 +338,8 @@
     "status": "clean"
   },
   "reviewer": "codex",
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T04:20:32.040690+00:00",
@@ -399,6 +399,11 @@
     {
       "at": "2026-12-02T09:52:39.468283+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:55:32.100756+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -414,14 +419,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "35eb971e-1d28-47e6-9155-095f53eeece8",
-    "head": "50c2de3e35deafd162dbeb426f6b5855b34701d6",
-    "keys": {
-      "the open P0 not done: plan check 75: retrying setup can leave the raised spend stop disarmed in src/forge/aws.py": 1,
-      "the open P0 preserve the spend block when actual cost already exceeds the raised limit in src/forge/aws_install.py": 1,
-      "the open P0 reverse only the budget action owned by the forge stack in src/forge/aws_install.py": 2
-    },
-    "round": 2
+    "close": "0dcb1837-6c54-4a5d-af0c-e930ab2c64ff",
+    "head": "e7bb676357f0126f808906d18284343245a44a2f",
+    "keys": {},
+    "round": 3
   },
   "tool": "claude",
   "worker": "claude"
