@@ -5,11 +5,155 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
   "kind": "fix",
-  "status": "started",
+  "known": [
+    {
+      "area": "test_3_codex_skips_host_context() in tests/test_codex_runs_skip_host_context.py",
+      "file": "tests/test_codex_runs_skip_host_context.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 23,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: live comparison on a signed-in Codex subscription shows fewer input tokens",
+      "work": 1
+    },
+    {
+      "area": "test_3_codex_skips_host_context() in tests/test_codex_runs_skip_host_context.py",
+      "file": "tests/test_codex_runs_skip_host_context.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 23,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": ".github/workflows/codex-smoke.yml",
+      "file": ".github/workflows/codex-smoke.yml",
+      "gain": 4,
+      "harm": 3,
+      "line": 24,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: codex-smoke workflow drops real Codex SDK smoke tests",
+      "work": 1
+    },
+    {
+      "area": "src/forge/codex.py",
+      "file": "src/forge/codex.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 64,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Approach before code commit \u2192 record the three approach lines",
+      "work": 1
+    },
+    {
+      "area": "_review_tools() in tests/test_proto_signoff.py",
+      "file": "tests/test_proto_signoff.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 72,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f5d4d82e1494fd3196f56f3cd8a8e5578690f17fa00095fb6accd5098299030b",
+    "changed": "38299cb3287f8740a5c24d074f13cfdbec0223da17e4e40a57f4257c86299a1f",
+    "commit": "35ca1d6e85b62c0dafe6029b31aa2a7e5cd4b42e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Not done\nCase: normal use - merging this fix without running the live comparison leaves the second half of Done-when unproven.\nThe Done-when item (\"A Forge Codex run's request leaves out host memory and the skill list, and a live comparison on a signed-in Codex subscription shows fewer input tokens\") requires live proof on a signed-in Codex subscription for each config key. `tests/test_codex_runs_skip_host_context.py:21-23` skips `test_3_codex_skips_host_context` whenever `FORGE_LIVE_CODEX != \"1\"`, so normal local and PR CI test runs skip it, `.github/workflows/codex-smoke.yml:22-26` does not run it, and no commit records a Proof list or live comparison result showing fewer input tokens for `memories.use_memories` and `skills.bundled.enabled`.",
+        "file": "tests/test_codex_runs_skip_host_context.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 23,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: live comparison on a signed-in Codex subscription shows fewer input tokens",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - close requires a Proof list mapping the fix's Done-when line to its tests and recording the new test's closest-test choice.\nThe branch's Proof list is missing. No commit maps the Done-when item to `tests/test_codex_threads_are_quiet.py::test_1_worker_start_resume_and_review_force_quiet_config` and the live comparison proof, nor records the closest existing test and distinct outcome for the new test `tests/test_codex_runs_skip_host_context.py:23` (`test_3_codex_skips_host_context`).",
+        "file": "tests/test_codex_runs_skip_host_context.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 23,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - dispatching the manual codex-smoke workflow to verify the pinned Codex SDK no longer installs or exercises the real Codex SDK.\n`.github/workflows/codex-smoke.yml:16-26` removes `codex.install()`, `FORGE_LIVE_CODEX: \"1\"`, the optional `OPENAI_API_KEY`-gated login, and all three real Codex SDK smoke tests (`tests/test_codex_smoke.py`, `tests/test_fix_codex_test_home.py`, and `tests/test_worker_approval_requests.py::test_2_builder_runs_forge_test_and_observes_its_failure`), replacing them with `tests/test_codex_threads_are_quiet.py`, which runs against the stub app-server and already runs in the regular test suite. Those real-SDK steps were already guarded by `if: env.OPENAI_API_KEY != ''`, and `src/forge/codex.py:32-34` and `tests/conftest.py:492-493` rely on `codex-smoke` to exercise the real pinned Codex SDK.",
+        "file": ".github/workflows/codex-smoke.yml",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 24,
+        "priority": "P1",
+        "title": "Gate: codex-smoke workflow drops real Codex SDK smoke tests",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe branch has no `Approach before code` empty commit recording the need, simplest option, and reused code before modifying `src/forge/codex.py:64` and the test/workflow files.",
+        "file": "src/forge/codex.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 64,
+        "priority": "P2",
+        "title": "Simpler: missing Approach before code commit \u2192 record the three approach lines",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\n`tests/test_proto_signoff.py:71-74` adds a `--version` handler to `codex-stub` that does not trace to this fix's Done-when or the `QUIET` override change in `src/forge/codex.py:64`. Drop the unrelated test-stub edit so every changed line traces to this fix.",
+        "file": "tests/test_proto_signoff.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 72,
+        "priority": "P2",
+        "title": "Simpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+        "work": 1
+      }
+    ],
+    "id": "9d621379-3eda-4b90-bcc5-217efd568380",
+    "last_finding_number": 5,
+    "status": "blocked"
+  },
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T14:49:18.722270+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T14:58:36.280710+00:00",
+      "step": "review"
     }
   ],
   "why": "Codex build rounds send the host's memory and skill list with every request, which wastes input tokens. Forge's own Codex runs should leave them out through Codex request config keys, each proven with a live comparison on a signed-in Codex subscription (no API key). The code was built and reviewed as part TOKENS-1 HOST, which the 25 Nov story split left out"
