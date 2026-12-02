@@ -210,6 +210,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     raise
                 print("GitHub reports a clash. Forge will run close again, then retry the merge.", flush=True)
                 close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                            retry_review=True,
                             wait_for_progress=getattr(args, "wait_for_progress", False),
                             check_slot=getattr(args, "check_slot", None),
                             land_rounds=getattr(args, "land_rounds", None),
@@ -272,6 +273,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                         print(f"{default} moved; Forge is merging it into this branch, running "
                               "close again and retrying the merge.", flush=True)
                         close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                                    retry_review=True,
                                     wait_for_progress=getattr(args, "wait_for_progress", False),
                                     check_slot=getattr(args, "check_slot", None),
                                     land_rounds=getattr(args, "land_rounds", None),
