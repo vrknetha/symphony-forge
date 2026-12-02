@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/board_facts.py",
     "src/forge/close.py",
@@ -14,12 +15,24 @@
     "tests/test_merge_command.py",
     "tests/test_next_batches_ready_merges.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T09:08:17.364711+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:08:48.630570+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Forge can say an item is ready despite a merge conflict, ask for a pull request that is already open, or keep an answered review question in Needs you."
+  "stuck": {
+    "close": null,
+    "head": "70b8b03dbfdfef508e99ab9ff6f3e9e3321ce681",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge can say an item is ready despite a merge conflict, ask for a pull request that is already open, or keep an answered review question in Needs you.",
+  "worker": "codex"
 }
