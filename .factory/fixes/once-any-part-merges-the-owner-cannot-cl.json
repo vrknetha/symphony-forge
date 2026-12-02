@@ -29,24 +29,12 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3fb8642dd5970b85c3ceea067e46726a870d4be3013b952f349b15b409ed1cb9",
-    "changed": "8be3a1e63f7944ca282c814f33d2d24225f252de4bd77944d2bf926f595c4710",
-    "commit": "45ee4ee5d901c8f800aea49c3464b7c137c73337",
+    "branch_diff": "7147357d5f103a1cce8098e8206e1406392aecb336deeea9a7de9e74306109d1",
+    "changed": "25d8501970038de31c4b85cb43ccc9eaa82f27b5fd021ef2342ce70bc116c698",
+    "commit": "7876ac7b64b854082e883498d21d268e34d13ba8",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an owner who held a partly merged story (which Forge previously required with \"not possible once a part has merged; hold it.\") or paused a story with `--later` runs `forge story drop <KEY> --because \"<reason>\"` to drop its remaining parts, and Forge reports it dropped while `forge next`, session context, and release notes still show it as held for later.\n\nIn `src/forge/intake.py:315` and `src/forge/intake.py:342`, `story_drop` accepts `previous == \"dropped\"` and copies the existing `state[\"drop\"]` dictionary, which contains `\"later\": True` for a held story. At `src/forge/intake.py:355-357`, `story_drop` sets `drop[\"later\"] = True` when `args.later` is set, but never removes `\"later\"` (e.g. `drop.pop(\"later\", None)`) when `args.later` is false. It then commits \"Drop the plan\", prints \"Dropped plan <KEY>.\", and deletes the local story worktree, while leaving `drop[\"later\"] = True` on `origin/story/<KEY>`. Because `src/forge/ideas.py:166-168` classifies any dropped story with `drop.get(\"later\")` as `state=\"held\"`, `forge next` (`src/forge/ideas.py:300-301`) continues printing `<title> is held for later.` with `Next: forge story drop <KEY> --undo`, `session_lines` (`src/forge/ideas.py:283-285`) keeps counting it under `Held:`, and `release_lines` (`src/forge/ideas.py:270-271`) keeps listing it as an open held idea. Clear `drop[\"later\"]` when dropping without `--later` and cover dropping a held partly merged story in `tests/test_drop_partly_merged_story.py`.",
-        "file": "src/forge/intake.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 342,
-        "priority": "P1",
-        "title": "Dropping a held partly merged story leaves it marked as held for later",
-        "work": 1
-      }
-    ],
-    "id": "e3b55b95-f1d3-49b3-bf59-206d9d317c1c",
+    "findings": [],
+    "id": "9d7a802c-0c8a-40ad-a17e-bff22e07d52d",
     "status": "clean"
   },
   "round": 1,
@@ -70,6 +58,10 @@
     },
     {
       "at": "2026-12-02T04:40:22.055091+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:50:40.522747+00:00",
       "step": "review"
     }
   ],
