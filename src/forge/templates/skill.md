@@ -671,16 +671,15 @@ The run reference explains the board fields and page behaviour.
 
 ### Build rounds on a machine you own
 
-A Codex build round can run on a Linux machine your team owns, reached with `ssh`. It is off in every
-repo. Offer it when Codex rounds wait for the laptop and a developer has such a machine. Turn it on
-only after the owner agrees, in a settings fix whose `--done` names `forge.toml` that sets `boxes = "ssh"` in `forge.toml`.
+Forge can set up a Linux machine your team owns over `ssh`. Codex build rounds do not run there yet.
+They still run on the laptop. To enable setup, get the owner's agreement, then set `boxes = "ssh"` in a
+settings fix whose `--done` names `forge.toml`.
 
 Each developer runs `forge lanes --box setup --host <the name they give ssh>` once; later setups
 need no `--host`. Setup checks ssh, git, Forge at the repo's version and the Codex sign-in, installs the
 Codex kit, and makes Forge's folder on the machine. Relay each refusal's next step to the developer
 (sign-in, install, the two trust lines for Codex's settings) and run setup again after each step. Never ask
-for or handle a sign-in. A repo whose tests need ignored settings files or services the machine lacks keeps
-it off.
+for or handle a sign-in.
 
 To turn it off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, and each developer runs `forge lanes --box off`. It
 lists what Forge's folder on the machine still holds: changes not committed, ignored files, stashes and

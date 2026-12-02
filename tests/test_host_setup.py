@@ -79,7 +79,7 @@ def test_1_setup_checks_the_machine_and_says_what_is_missing(repo, monkeypatch, 
     host.trust(str(clone))
     done = _setup(repo, "--host", "devbox")
     assert done.returncode == 0, done.stderr
-    assert "devbox is set up for this repo (4 processors). Codex build rounds start there while it has room" in done.stdout
+    assert "devbox is set up for this repo (4 processors)." in done.stdout
     folders = sorted(p.name for p in host.home.glob("forge-host/*/*"))
     again = _setup(repo)  # the saved name
     assert again.returncode == 0 and "is set up for this repo" in again.stdout
