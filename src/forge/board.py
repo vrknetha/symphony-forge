@@ -42,7 +42,7 @@ STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|task
 FORGE_FILES = ("forge.toml", ".claude/", ".codex/", ".github/workflows/forge.yml", "src/forge/")
 STATUS = {"started": "Waiting to start", "working": "In progress", "reviewing": "Under review",
           "fixing": "Needs fixes", "waiting for checks": "Checks running",
-          "ready": "Ready to merge", "hotspot": "Needs your decision"}
+          "ready": "Ready to merge", "hotspot": "Needs your decision", "conflict": "Merge conflict"}
 
 Item = dict[str, Any]
 

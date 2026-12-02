@@ -2272,7 +2272,8 @@ cores from the budget until they finish. Close and worker tests share the separa
 test files, with one place per four available cores
 (at least one), so no private slot loop is needed.
 
-If close refuses a conflicted merge, it has aborted the merge. In the item's worktree:
+After close reports a merge conflict, `forge next` reports the conflict and points to
+`forge work <item>`. When close aborts a conflicted merge, follow these steps in the item's worktree:
 
 1. Rerun the merge command close printed. Resolve team-owned content and `forge.toml` first.
    Keep the team's notes outside Forge's blocks in shared files such as `AGENTS.md`; never take
