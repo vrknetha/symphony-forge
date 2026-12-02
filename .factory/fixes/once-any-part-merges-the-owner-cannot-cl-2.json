@@ -19,7 +19,7 @@
       "gain": 4,
       "harm": 2,
       "line": 345,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -55,49 +55,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7a7b4bb4fdd9b585e84ca6f25e5b3c788eb2fbddb9e5de2856cfa1d56d8b8553",
-    "changed": "b60b5b5aec07f2913cf2ffdf54a5f0b43f0fcefaa675fee8a83da614101bcc12",
-    "commit": "6cebad745b504b5457c841e3a8c935a481346903",
+    "branch_diff": "3b9ce952060c9d55c6ce4bd56306fdf1d6ba997eee18eb61eb1999624cc2b672",
+    "changed": "cbaa3c7cb0d14843d60565737ef1bc5ec623fdad1be7d0f91d3efd7024041e43",
+    "commit": "70b485575ae064a186a83d78c3f253b5b6c1eda7",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Not done\nCase: normal use - dropping a previously held partly merged story or a partly merged story whose unmerged part is stopped waiting on the owner\n\nThe change does not satisfy the final clause of the Done-when item (\"forge story drop drops a partly merged story: its unmerged parts stop, their open pull requests close, merged work stays, and the story no longer shows as held or needing the owner\") in two normal paths:\n\n1. Previously held stories stay held: In `src/forge/intake.py:342,355-357`, when `forge story drop <KEY> --because \"<reason>\"` runs on a story previously held with `--later` (the only option previously offered for partly merged stories in `src/forge/ideas.py:317`), `drop = dict(state.get(\"drop\") or {})` copies `\"later\": True` and `if args.later: drop[\"later\"] = True` never pops `\"later\"` when `not args.later`. As a result, `src/forge/ideas.py:166-169` still emits `state=\"held\"`, so `forge next` (`src/forge/ideas.py:300-301`) still reports `<title> is held for later.` and session start (`src/forge/ideas.py:283-285`) still lists it under `Held:`.\n\n2. Unmerged parts still show as needing the owner: `story_drop` only marks `story.json` dropped and leaves started task worktrees and their `tasks/<TASK>.json` records on disk. In `src/forge/stops.py:112-121`, `_still_waiting` checks only `task._merged` and `state.get(\"status\") != \"dropped\"` on the task record without checking `task._dropped(key, top, None)`, so an unmerged part with an open owner stop or parked runner notice still appears in `Forge needs you:` at session start (`src/forge/stops.py:147-170`), `forge next --wait` (`src/forge/stops.py:190-195`), and `stops.summary` (`src/forge/stops.py:433-444`). Similarly, `machine.needs_you` (`src/forge/machine.py:552-567`) checks only `state.get(\"status\") == \"dropped\"` on each worktree's own state file, so an unmerged part with a worker question or unanswered `stop` still appears in `forge lanes --json` under `needs_you`.",
-        "file": "src/forge/intake.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 345,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: forge story drop drops a partly merged story so it no longer shows as held or needing the owner",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Test\nCase: normal use - dropping a partly merged story (including one previously held or with a part waiting on the owner) and checking that Forge no longer shows it as held or needing the owner\n\nBoth Proof list tests pass even though the Done-when clause \"and the story no longer shows as held or needing the owner\" is currently broken:\n- `tests/test_drop_partly_merged_story.py:15-61` (`test_1_drop_partly_merged_story_keeps_merged_work_and_stops_remaining_parts`) only asserts drop stdout, unchanged `origin/main`, PR states, and refusals of `task start`/`work`/`close`/`land`/`merge`. It never checks `forge next`, `forge hook context`, `forge board --json`, or `forge lanes --json` after dropping, never drops a previously held (`--later`) partly merged story, and never covers an unmerged part that had an open owner stop or worker question.\n- `tests/test_idea_list.py:267-422` (`test_3_session_and_next_report_stale_git_work_without_changing_it`) only asserts that `forge next` prints the `Drop:` command on a stale partly merged story before any drop occurs.",
-        "file": "tests/test_drop_partly_merged_story.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 47,
-        "priority": "P1",
-        "title": "Test: dropped partly merged story no longer shows as held or needing the owner",
-        "work": 1
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\n`Approach before code` is missing for this branch; record the three lines (need, simplest option, existing code reused) before code changes. Advisory only.",
-        "file": "src/forge/intake.py",
-        "gain": 1,
-        "harm": 1,
-        "line": 315,
-        "priority": "P2",
-        "title": "Simpler: record the three Approach before code lines before code edits",
-        "work": 1
-      }
-    ],
-    "id": "06b611b4-3ace-4a85-9d3b-d94d6bbcc205",
-    "status": "blocked"
+    "findings": [],
+    "id": "cd4b747d-30e8-437a-95a7-7db343afddd1",
+    "status": "clean"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T04:52:14.762479+00:00",
@@ -111,6 +78,10 @@
       "at": "2026-12-02T05:35:57.692547+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T05:47:01.114105+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
