@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a235ff-1562-7b43-87f6-0933cdefbf32",
+    "head": null,
+    "start": "00c7dc2607ed5df82cbff2e8e66c5c653c48a224"
+  },
   "doc": "plans/FORGE-ROUNDNOTE-1.md",
   "status": "planning",
   "steps": [
