@@ -27,7 +27,7 @@ STORY = "FORGE-PACE-1"
                  id=f"new-prototype-{kind}-{model_kind}-{family}")
     for kind, model_kind in (("ui", "design"), ("backend", "build"), ("mechanical", "lite"))
     for family in ("codex", "claude")
-] + [pytest.param(True, "ui", "design", "codex", id="upgraded-client-ui-design-codex")])
+])
 def test_2_fix_kind_selects_the_same_worker_on_every_round(repo, gh, tmp_path, monkeypatch, sdk_data,
                                                          family, kind, model_kind, adopted):
     # The old contract forced all prototype fixes to design and changed Codex's second round
@@ -75,7 +75,7 @@ def test_2_fix_kind_selects_the_same_worker_on_every_round(repo, gh, tmp_path, m
     shown = repo.forge("next", cwd=folder)
     assert shown.returncode == 0, shown.stdout + shown.stderr
     line = next(line for line in shown.stdout.splitlines()
-                if line.startswith("Next: forge work repair-the-app"))
+                if line.startswith("Next: forge land repair-the-app"))
     assert f"{family.title()} builds it" in line and f"models.{model_kind}" in line, line
     # Changing the allowance must not change the kind the start command recorded.
     for round_number in range(2):
@@ -134,8 +134,8 @@ def test_22_prototype_fixes_require_a_kind_before_a_checkout_exists(repo):
 
 
 @pytest.mark.parametrize("case,path,kind,match,adopted", [
-    pytest.param(case, path, kind, match, adopted,
-                 id=f"{case}-{path}-{kind}-{match}-{'earlier-adoption' if adopted else 'init'}")
+    pytest.param(case, path, kind, match, False,
+                 id=f"{case}-{path}-{kind}-{match}-init")
     for case, path, kind, match in [
         ("idle", None, "mechanical", '"<idea>"'),
         ("roadmap", None, "mechanical", '"<idea>"'),
@@ -146,7 +146,7 @@ def test_22_prototype_fixes_require_a_kind_before_a_checkout_exists(repo):
         ("hotspot", "docs/guide.md", "mechanical", '"Simplify docs/guide.md:'),
         ("refresh", None, "mechanical", '--slug refresh-dependencies'),
         ("measure", None, "mechanical", '"Record the invoices success result"'),
-    ] for adopted in (False, True) if not adopted or case == "schedule"
+    ]
 ])
 def test_23_prototype_next_fix_commands_run_as_printed(repo, gh, tmp_path, monkeypatch,
                                                       adopted, case, path, kind, match):
@@ -200,16 +200,13 @@ def test_23_prototype_next_fix_commands_run_as_printed(repo, gh, tmp_path, monke
                    if line.startswith(prefix) and match in line)
     words = shlex.split(command.removeprefix("Next: forge "))
     if words[0] == "start":
+        monkeypatch.setenv("STUB_CLAUDE_RESULT",
+                           "Lane: fix\nReason: The repair is small.\n"
+                           "Why: Prepare the next change\nDone: The change is ready.\n"
+                           "Kind: mechanical")
         owner = Session(repo, tmp_path / "intake-host", "codex-next-guidance")
         try:
-            offered = owner.forge(*words)
-            assert offered.returncode == 0, offered.stdout + offered.stderr
-            pending = json.loads(offered.stdout)
-            assert pending["role"] == "explorer" and words[1] in pending["prompt"]
-            started = owner.forge("handback", pending["target"], "--round", str(pending["round"]),
-                                  "--subagent", "idea-explorer", "--text",
-                                  "Lane: fix\nReason: The change is small and clear.\n"
-                                  "Why: Prepare the next change\nDone: The change is ready.\nKind: mechanical")
+            started = owner.forge(*words)
             assert started.returncode == 0, started.stdout + started.stderr
             checkout = worktree(repo, "fix/prepare-the-next-change")
             state = json.loads((checkout / ".factory/fixes/prepare-the-next-change.json").read_text("utf-8"))

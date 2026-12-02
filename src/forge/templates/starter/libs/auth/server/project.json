@@ -4,7 +4,7 @@
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
-      "options": { "command": "eslint libs/auth/server" }
+      "options": { "command": "oxlint libs/auth/server" }
     }
   },
   "sourceRoot": "libs/auth/server/src",

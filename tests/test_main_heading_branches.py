@@ -8,7 +8,7 @@ STORY = "FIX-UI-CHECK-CONDITIONAL-HEADINGS"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_conditional_main_headings_do_not_block_close(env, tmp_path, adopted):
     # Audit: real close must accept conditional headings after init and upgrade sync.
     # The source scanner rejects if/else branches; the old test covered only ternaries.

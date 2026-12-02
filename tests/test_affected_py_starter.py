@@ -7,6 +7,7 @@ import tomllib
 import pytest
 
 from test_setup import _fresh_client
+from test_affected_ts_starter import _assert_browser_selection, _assert_no_duplicate_test_inputs
 
 STORY = "FORGE-AFFECTED-1"
 
@@ -33,19 +34,22 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
     assert (client / "scripts/affected.mjs").is_file()
     base = repo.git("rev-parse", "HEAD", cwd=client)
     scripts = json.loads((client / "package.json").read_text(encoding="utf-8"))["scripts"]
-    # The last field is every `pnpm run <script>` the list prints, in order. A compatible API change
-    # must end at the real browser script, so a typo such as `test:browser-typo` fails here.
+    # The last field is every `pnpm run <script>` the list prints, in order. Changed runs
+    # must stop before browser tests, while the no-base full run must still reach them.
     cases = (
         ("apps/api/app/projects/service.py",
          ("Affected parts: api, web", "api-types", "ruff", "mypy", "test:imports", "test:api", "tsc --build",
-          "test:browser", "libs/shared/api-types/tsconfig.json", "libs/history/contracts/tsconfig.json",
-          "libs/projects/contracts/tsconfig.json", "apps/web/tsconfig.json"), (),
-         ["api-types", "test:imports", "test:api", "test:browser"]),
-        ("apps/web/src/index.css", ("api-types", "eslint", "tsc --build", "vitest run", "--changed", "test:browser"),
-         ("test:api", "ruff", "mypy"), ["api-types", "test:browser"]),
-        ("libs/shared/util/src/index.ts", ("eslint", "tsc --build", "vitest run", "test:browser"),
-         ("test:api", "ruff"), ["api-types", "test:browser"]),
-        ("package.json", ("Affected parts: all", "pnpm test"), (), []),
+          "libs/shared/api-types/tsconfig.json", "libs/history/contracts/tsconfig.json",
+          "libs/projects/contracts/tsconfig.json", "apps/web/tsconfig.json"),
+         ("playwright install", "test:browser", "playwright test"),
+         ["api-types", "test:imports", "test:api"]),
+        ("apps/web/src/index.css", ("pnpm install --frozen-lockfile", "uv --directory apps/api sync --frozen",
+                                   "api-types", "oxlint", "tsc --build", "vitest run", "--changed"),
+         ("test:api", "ruff", "mypy", "test:browser", "playwright install", "playwright test"),
+         ["api-types"]),
+        ("libs/shared/util/src/index.ts", ("oxlint", "tsc --build", "vitest run"),
+         ("test:api", "ruff", "test:browser", "playwright install", "playwright test"),
+         ["api-types"]),
     )
     for relative, expected, absent, ran in cases:
         path = client / relative
@@ -66,6 +70,22 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
                  if line.startswith("corepack pnpm run ")]
         assert named == ran, out
         assert all(name in scripts for name in named), (named, sorted(scripts))
+        _assert_browser_selection(client, out, False)
+        _assert_no_duplicate_test_inputs(client, out)
+
+    manifest = client / "package.json"
+    original = manifest.read_bytes()
+    manifest.write_bytes(original + b"\n")
+    result = subprocess.run([node, "scripts/test.mjs", "--list", base], cwd=client,
+                            capture_output=True, text=True, timeout=30)
+    manifest.write_bytes(original)
+    out = _unix(result.stdout)
+    assert result.returncode == 0, out + result.stderr
+    assert "Affected parts: all" in out, out
+    for command in ("api-types", "test:imports", "test:api", "test:hooks"):
+        assert command in out, out
+    _assert_browser_selection(client, out, False)
+    _assert_no_duplicate_test_inputs(client, out)
     for args, expected in ((["--list"], "Affected parts: all"),
                            (["--list", base], "Affected parts: none")):
         result = subprocess.run([node, "scripts/test.mjs", *args], cwd=client,
@@ -73,6 +93,10 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
         out = _unix(result.stdout)
         assert result.returncode == 0, out + result.stderr
         assert expected in out
+        if args == ["--list"]:
+            assert "pnpm run test:browser" in out, out
+        _assert_browser_selection(client, out, args == ["--list"])
+        _assert_no_duplicate_test_inputs(client, out)
 
     # New unstaged tests must select their part, alone or alongside tracked
     # changes in the other part. The old cases above only changed tracked files,
@@ -80,11 +104,11 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
     # same real command boundary without adding a fake or production test seam.
     for new_file, tracked_file, expected, absent in (
         ("apps/api/tests/test_new.py", None, ("Affected parts: api", "test:api"), ("test:browser",)),
-        ("apps/web/src/new.test.ts", None, ("Affected parts: web", "vitest run", "test:browser"), ("test:api",)),
+        ("apps/web/src/new.test.ts", None, ("Affected parts: web", "vitest run"), ("test:api",)),
         ("apps/api/tests/test_new.py", "apps/web/src/index.css",
-         ("Affected parts: api, web", "test:api", "test:browser"), ()),
+         ("Affected parts: api, web", "test:api"), ()),
         ("apps/web/src/new.test.ts", "apps/api/app/projects/service.py",
-         ("Affected parts: api, web", "test:api", "test:browser"), ()),
+         ("Affected parts: api, web", "test:api"), ()),
     ):
         new = client / new_file
         new.write_text("def test_new():\n    assert False\n" if new.suffix == ".py" else
@@ -102,6 +126,8 @@ def test_6_python_starter_selects_its_affected_parts(repo, gh, tmp_path):
                 assert command in out, out
             for command in absent:
                 assert command not in out, out
+            _assert_browser_selection(client, out, False)
+            _assert_no_duplicate_test_inputs(client, out)
         finally:
             new.unlink()
             if tracked:

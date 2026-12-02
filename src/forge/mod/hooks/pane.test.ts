@@ -8,7 +8,7 @@ const REFUSED = new Error('forge: $.command.register: "/forge" refused: it is th
 const WORDS = /unknown|undefined|null|NaN|\b0 ?s\b|[0-9a-f]{8}-[0-9a-f]{4}|[0-9a-f]{12,}|\p{Extended_Pictographic}/u
 const props = (placement: 'dock' | 'inline') => ({ title: 'Forge', isFocused: true, bodyColumns: 80, placement, scroll: { offset: 0, bodyRows: 40 }, view: {} }) as const
 const pane = (surface: 'terminal' | 'desktop' | 'vscode' | 'mobile', placement: 'dock' | 'inline' = 'dock', requestId = 'forge') =>
-  ({ plugin: 'forge', surface, component: 'Pane', requestId, props: props(placement) }) as const
+  ({ plugin: 'symphony-forge', surface, component: 'Pane', requestId, props: props(placement) }) as const
 
 const run = (o: Record<string, unknown>) => ({
   id: 'run', kind: 'work', repo_root: '/repo', repo_name: 'repo', item: 'item', title: 'Title', model: 'claude-sonnet-5-5',
@@ -16,7 +16,7 @@ const run = (o: Record<string, unknown>) => ({
   output_path: null, progress: null, ...o,
 })
 const lanes = (agents: object[], tests: object[] = [], more: object = {}) => ({
-  version: '1.2.48', needs_you: [], busy: false, agents: { size: 4, entries: agents }, tests: { size: 4, used: tests.length, entries: tests }, ...more,
+  version: '1.2.56', needs_you: [], busy: false, agents: { size: 4, entries: agents }, tests: { size: 4, used: tests.length, entries: tests }, ...more,
 })
 const answer = (value: unknown) => ({ value: { exitCode: 0, stdout: JSON.stringify(value), stderr: '' } })
 const inOrder = (drawn: string, words: string[]) => words.reduce((from, word) => {
@@ -155,7 +155,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await clock.advance(3000)
     drawn = JSON.stringify(await ui.drawn())
     expect(drawn).toContain('Polish the guide')
-    expect(drawn).toContain('Last update 3 s ago. Forge did not answer.')
+    expect(drawn).toContain('Last update 3 s ago. Forge command failed.')
     mode = 'empty'
     await clock.advance(3000)
     mode = 'throw'

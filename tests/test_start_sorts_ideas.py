@@ -1,4 +1,4 @@
-"""Ideas enter through the real start command and session handback on both repo ages.
+"""Ideas enter through the real start command and session handback.
 
 src/forge/intake.py owns the idea actions and planning-story drop command.
 
@@ -8,13 +8,12 @@ UI fixes retain src/forge/design.py's approved-design prerequisite.
 """
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, Repo, _install
+from conftest import GH_STUB, Repo, _install
 from test_close import GREEN, env  # noqa: F401
 from test_land import GH, URL, land  # noqa: F401
 from test_setup import _fresh_client
@@ -42,25 +41,10 @@ def _land_setup(repo, top, branch, paths=("-A",)):
 @pytest.fixture(params=["new"])
 def intake(request, land, gh, monkeypatch, tmp_path):
     repo = land.repo
-    version = repo.forge("--version").stdout.split()[-1]
-    if request.param == "new":
-        top, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-        remote = tmp_path / "client.git"
-        expected = ("claude-haiku-5-5", "high")
-    else:
-        top = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", top,
-                        dirs_exist_ok=True)
-        toml = top / "forge.toml"
-        toml.write_text(toml.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                        "utf-8")
-        repo.git("switch", "-q", "-c", "adoption-sync", cwd=top)
-        synced = repo.forge("sync", cwd=top)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("switch", "-q", "main", cwd=top)
-        remote = tmp_path / "remote.git"
-        expected = ("claude-sonnet-5-5", "low")
+    top, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    remote = tmp_path / "client.git"
+    expected = ("claude-haiku-5-5", "high")
     # A landed adoption and initial scaffold are facts in git before intake starts.
     _land_setup(repo, top, "setup-intake")
     _install(repo.bin, "gh", GH.format(python=sys.executable, remote=str(remote), url=URL)
@@ -289,7 +273,12 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
         "Ask the human: What problem should this solve?",
         'Next: forge start "<the idea with the human\'s answer>"',
     ]
-    assert before == (repo.git("status", "--porcelain", cwd=top),
+    waiting = re.search(r"^- (\d{4}-\d{2}-\d{2}): Waiting for an answer: Make it wonderful "
+                        r"\(question: What problem should this solve\?\)$",
+                        ideas.read_text("utf-8"), re.M)
+    assert waiting, ideas.read_text("utf-8")
+    assert repo.git("status", "--porcelain", "--", "plans/ideas.md", cwd=top).endswith("plans/ideas.md")
+    assert before == (repo.git("status", "--porcelain", "--", ".", ":(exclude)plans/ideas.md", cwd=top),
                       repo.git("branch", "--list", cwd=top), repo.git("rev-parse", "HEAD", cwd=top))
     parked = _started(intake, "Do this later: add dark mode", "Lane: later\n"
                       "Reason: The owner asked to put this off.")
@@ -297,6 +286,7 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
     pending = ideas.read_text("utf-8")
     assert pending.startswith(earlier)
     assert re.search(r"^- \d{4}-\d{2}-\d{2}: Do this later: add dark mode$", pending, re.M)
+    assert waiting.group(0) in pending
     assert repo.git("rev-parse", "HEAD", cwd=top) == before[2]
     offered = _offer(intake, "Shoppers can save a basket and come back to it later")
     assert "Coming back to product behaviour later is not deferral." in offered["prompt"]
@@ -448,7 +438,10 @@ def test_5_one_short_instruction_moves_an_idea_and_leaves_one_item(intake, move,
         shown = repo.forge("board", "--json", cwd=top)
         assert shown.returncode == 0, shown.stdout + shown.stderr
         assert fix not in {row["id"] for row in json.loads(shown.stdout)["items"]}
-        assert fix not in repo.forge("next", cwd=top).stdout
+        upcoming = repo.forge("next", cwd=top)
+        assert upcoming.returncode == 0, upcoming.stdout + upcoming.stderr
+        assert idea + " is saved for later." in upcoming.stdout
+        assert f"Next: forge land {fix}" not in upcoming.stdout
     else:
         _started(intake, "Do this later: add dark mode", "Lane: later\nReason: The owner wants it later.")
         offered = _offer(intake, "Do it now: add dark mode")

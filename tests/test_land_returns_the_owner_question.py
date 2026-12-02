@@ -13,7 +13,7 @@ from test_land import GH, URL, _red_checks, land  # noqa: F401
 from test_tools_session_hold import Session
 
 
-@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("previous", [False])
 def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_path, previous):
     item, where = client_item(env, tmp_path, previous, part=True)
     if not previous:
@@ -24,12 +24,12 @@ def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_pat
     for host in (".codex", ".claude"):
         guide = " ".join((where / host / "skills/forge/SKILL.md").read_text("utf-8").split())
         assert "exits with status 3 (needs a choice)" in guide
-        assert "Then run `forge land <item>` again." in guide
+        assert "If you run Forge by hand, use the next command that close prints." in guide
     for number in (1, 2):
         env.commit(where, "app.py", f"print({number})\n")
-        # The same unresolved P1 stops for the owner at round two.
-        defect = finding("P1", "Saving loses the greeting")
-        defect["body"] = "Gain 4, Work 1, Harm 2\nReturning readers lose their greeting."
+        # A P0 still open after round two asks for the owner's choice.
+        defect = finding("P0", "Saving loses the greeting")
+        defect["body"] = "Gain 5, Work 1, Harm 5\nReturning readers lose their greeting."
         env.reviews(blocked(defect))
         assert env.close(item).returncode == 1
     _red_checks(env)
@@ -48,6 +48,7 @@ def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_pat
                    stdout='{"url": "https://github.com/acme/shop/pull/7"}')
     resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts the greeting limit")
     assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+    assert f"Next: forge land {item}" in resolved.stdout
     resumed = env.repo.forge("land", item)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     assert len(env.review_calls()) == 2

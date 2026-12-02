@@ -17,7 +17,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, doctor, machine, merge_timings, native, repo, review_process, roles, routing, story, task
+from forge import claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -25,24 +25,24 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "At the round limit (the repo's setting, two by default) for a task or fix review, "
-    "close stops when findings below P0 are still open. "
-    "Wait for the owner's recorded choice of one more round, "
-    "split or accept. An open P0 never stops for the owner: fix it in this round. "
-    "When the same P0 stays open two rounds in a row, Forge stops and asks the owner. "
-    "A cold read stops at the round limit (the repo's setting, two by default) when notes below "
-    "P0 are still open, or when P0 notes are open in two rounds in a row. "
-    "The coordinator records the owner's choice with "
-    "forge read <target> --resolve <accept|more|split> --reason \"<human's choice>\".")
+    "A fix gets one full review. A story part gets up to two. "
+    "Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open "
+    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "If close applied the owner's policy for a lower required finding, complete that repair round. "
+    "At the cold-read limit, open story notes become checks the builders must prove. "
+    "A spec or decision keeps them as accepted risks.")
 LIVE_RUN = ("Before review round two, run the real flow once (not tests or stubs). "
             "Add `Live run: <what you ran> - <what you saw>` to your `Functional check:` paragraph.")
-# The bytes of change a continued conversation is shown in full; a larger one is listed by file.
-LARGE = 200 * 1024
+RELATED_TEST_LIST_LIMIT = 2_000
 NUDGING = "The worker left changes uncommitted, so Forge asks it once to follow its test instructions and commit."
 SETTINGS = ("Workers never edit `forge.toml`. Never edit it even temporarily. It belongs to the "
             "coordinator, through a settings fix the owner asked for. Report a needed settings "
             "change in your last message instead. To run an extra suite, run its command directly "
             "alongside `forge test`.")
+SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the named settings in "
+                    "`forge.toml` and nothing else there. To run an extra suite, run its command "
+                    "directly alongside `forge test`.")
 TEST_STEPS = {
     "sample": ("commit your work on this branch first, then walk each demo step in a browser and "
                "record its result in the `Proof list:`; "
@@ -68,7 +68,8 @@ START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`):
 FILE_OWNERSHIP = ("Do not change a file that another open task's Scope owns. "
                   "Leave it and name it in your handback. "
                   "This restriction excludes paths with a segment named tests, test, __tests__ or spec. "
-                  "These test paths can be shared.")
+                  "These test paths can be shared. Parts can also share these exact coordinator guide paths: "
+                  + ", ".join(sorted(task.COORDINATOR_GUIDES)) + ".")
 STORY_FILES = "Never delete story-level files, such as design images, to keep a part narrow."
 # Sent once, in the same conversation, when a round ends with changes left uncommitted.
 COMMIT_NUDGE = ("Your turn ended with changes left uncommitted, so the review can't see them. "
@@ -97,7 +98,7 @@ REFUSALS = {
 }
 
 
-def checkout(item: str) -> tuple[re.Match[str], Path]:
+def checkout(item: str, tool: str | None = None) -> tuple[re.Match[str], Path]:
     """Find a work checkout and refuse its unfinished merge before parsing any settings."""
     task.require_active(item)
     match = repo.ITEM.fullmatch(item)
@@ -110,7 +111,11 @@ def checkout(item: str) -> tuple[re.Match[str], Path]:
     if task._merged(f"origin/{default}", item, top):
         refuse(REFUSALS["merged"], item=item)
     trees = story.worktrees(top)
-    top = next((trees[branch] for branch in branches if branch in trees), None) or task.pick_up(item, branches)
+    top = next((trees[branch] for branch in branches if branch in trees), None)
+    if top is None:
+        top = task.pick_up(item, branches, tool=tool)
+    elif tool:
+        task.check_tool(top, item, tool)
     if top is None:
         refuse(REFUSALS["no_checkout"], item=item)
     if not repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
@@ -143,11 +148,11 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str) -> tuple[re.Match[str], Path, str]:
+def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
-        match, top = checkout(item)
+        match, top = checkout(item, tool)
         default = repo.default_branch(top)
         first = ""
         with codex.hold(top, item, "Build"):
@@ -163,12 +168,23 @@ def prepare(item: str) -> tuple[re.Match[str], Path, str]:
     return pending[item]
 
 
+def _round_effort(chosen: dict[str, str], family: str, failed: bool) -> dict[str, str]:
+    """Raise only the worker's effort after a verified failure, keeping higher repo choices."""
+    order = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+    top_effort = {"codex": "high", "claude": "xhigh", "antigravity": "high"}
+    effort, top = chosen["effort"], top_effort[family]
+    if failed and effort in order and order.index(effort) < order.index(top):
+        return {**chosen, "effort": top}
+    return chosen
+
+
 def _work(args: argparse.Namespace) -> bool:
     item = args.item
     note = getattr(args, "note", None)
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
-    match, top, merge_first = prepare(item)
+    selected = getattr(args, "tool", None)
+    match, top, merge_first = prepare(item, selected)
     repo.command_fact("prepared work", top, dict).pop(item)
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
@@ -192,16 +208,14 @@ def _work(args: argparse.Namespace) -> bool:
         design = repo.user_facing(config, row)
     else:
         design = state.get("fix_kind") == "ui"
-    tool = getattr(args, "fallback", None) or state.get("tool")
+    tool = getattr(args, "fallback", None) or selected or state.get("tool")
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
     # Native Codex children inherit the coordinator's tier, even over role config.
     # The SDK can request normal speed without changing the coordinator.
-    is_native = (not on_agy and repo.route(config, family, command="work", item=item) == "native"
+    is_native = (repo.route(config, family, command="work", item=item) == "native"
                  and (not on_codex or config["codex_fast"] != "off"))
-    if is_native and not on_codex:
-        is_native = bool(claude_sdk.sdk_problem())
     role = ("frontend" if design else "worker" if match["task"] else
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
@@ -229,7 +243,7 @@ def _work(args: argparse.Namespace) -> bool:
         failed = bool(findings or state.get("tests") or
                       any(name == required or name.startswith(required + " (")
                           for name, _ in failing for required in config.get("checks", [])))
-        chosen = repo.round_effort(chosen, family, failed)
+        chosen = _round_effort(chosen, family, failed)
     if claude:
         claude[claude.index("--effort") + 1] = chosen["effort"]
     why = "Claude failed this design round" if getattr(args, "fallback", None) else why
@@ -294,6 +308,9 @@ def _work(args: argparse.Namespace) -> bool:
         from forge import close  # close imports story, which imports this module
 
         close.stuck_round(top, item, state, config)
+        if owner_choices.policy_pending(state):
+            note = ((note + "\n") if note else "") + (
+                "The owner's policy authorized this repair round. Continue with the open functional findings.")
         if "round" in state:
             round_number = state["round"] + 1
         elif session:
@@ -318,6 +335,8 @@ def _work(args: argparse.Namespace) -> bool:
             fresh_brief = merge_first + fresh_brief
         state["status"] = "fixing" if findings or failing else "working"
         state["worker"] = family
+        if selected:
+            state["tool"] = selected
         state["round"] = round_number
         admission["round"] = round_number
         if is_native and getattr(args, "land_rounds", None) is not None:
@@ -522,12 +541,12 @@ def _approval(key: str, item: str, top: Path) -> str:
 
 
 def _changes(top: Path, start: str) -> str:
-    """For a continued conversation: the commits since its last turn ended, and every change git
+    """For a continued conversation: the commits since its last turn ended, and every changed file git
     sees in the checkout since then, untracked files included through a temporary index, so git's
-    own index stays as it is. A very large change is listed by file."""
+    own index stays as it is."""
     if repo.run("git", "cat-file", "-e", f"{start}^{{commit}}", cwd=top).returncode:
         start = git("hash-object", "-w", "-t", "tree", "--stdin", cwd=top)
-        commits = "The previous commit is unavailable, so the full current checkout follows."
+        commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
     with tempfile.TemporaryDirectory() as folder:
@@ -539,13 +558,10 @@ def _changes(top: Path, start: str) -> str:
             return subprocess.run(["git", *args], cwd=top, env=env, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", check=True).stdout
         cached("add", "-A")
-        diff = cached("diff", "--cached", start)
-        if len(diff.encode("utf-8")) > LARGE:
-            diff = ("The change is over 200 KB, so here are the files it touches:\n"
-                    + cached("diff", "--cached", "--name-status", start))
-    return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nEvery change in "
+        files = cached("diff", "--cached", "--name-status", start)
+    return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
-            f"```diff\n{diff}```\n")
+            f"```text\n{files}```\n")
 
 
 def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
@@ -571,7 +587,15 @@ def _failing(branch: str) -> list[tuple[str, str]]:
     for check in checks if isinstance(checks, list) else []:
         if check.get("bucket") == "fail":
             job = re.search(r"/job/(\d+)", check.get("link") or "")
-            log = repo.run("gh", "run", "view", "--job", job[1], "--log-failed").stdout if job else ""
+            log = ""
+            if job:
+                view = repo.run("gh", "run", "view", "--job", job[1], "--log-failed")
+                log = view.stdout
+                if view.returncode:
+                    # gh run view needs the whole workflow to finish, even for a completed job.
+                    download = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job[1]}/logs")
+                    if download.returncode == 0:
+                        log = download.stdout
             lines = log.splitlines()
             start = next((n for n in range(len(lines) - 1, -1, -1)
                           if "Failed tests:" in lines[n]), len(lines))
@@ -590,8 +614,10 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     on, and its subject: the task's name, or the fix's why."""
     on: set[str] = set()
     design_text = ""
+    untyped_fix = False
+    settings_text = SETTINGS_ALLOWED if task.settings_allowed(match[0], top, state) else SETTINGS
     values: dict[str, str] = {
-        "settings": SETTINGS,
+        "settings": settings_text,
         "test_step": TEST_STEPS[repo.config(top)["test_place"]],
         "checkout": top.resolve().as_posix(),
         "start_here": START_HERE,
@@ -616,8 +642,17 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         subject = row.get("Name", "")
         moving = re.search(r"^New moving parts:.*", doc.get("Tasks", ""), re.M | re.S)
         on.add("task")
-        user_facing = row.get("User-facing", "").lower() in ("yes", "true")
+        facing = row.get("User-facing", "").strip().lower()
+        user_facing = facing in ("yes", "true")
+        scope = task.cell_list(row.get("Scope", ""))
+        known_non_ui = facing in ("no", "false") and bool(scope)
+        topic_text = "\n".join((*row.values(), doc.get("Why", ""),
+                               *(story.item(parsed, n, True) for n in parsed["done"] if n in covers)))
+        owed = read_notes.brief(top, f"{match['key']}/{match['task']}")
+        if owed:
+            on.add("owed")
         values.update(
+            owed=owed,
             title=doc["#"], what=doc.get("What changes for you", ""), why=doc.get("Why", ""),
             done="\n".join(story.item(parsed, n, n in covers) for n in parsed["done"]),
             risks=doc.get("Risks", ""), notes=doc.get("Notes", ""),
@@ -625,15 +660,21 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             row="\n".join(f"| {' | '.join(cells)} |" for cells in (
                 list(row), ["---"] * len(row), list(row.values()))),
             covers=row.get("Covers", ""), scope=row.get("Scope", ""), tests=row.get("Tests", ""),
-            existing_tests=_existing_tests(top, task.cell_list(row.get("Scope", ""))))
+            existing_tests=_existing_tests(top, f"{match['key']}/{match['task']}",
+                                           scope))
     else:
         on.add("fix")
-        user_facing = state.get("fix_kind") == "ui"
+        fix_kind = state.get("fix_kind")
+        user_facing = fix_kind == "ui"
+        # Older fixes may also have received the mechanical default without choosing it.
+        untyped_fix = fix_kind in (None, "mechanical") and not state.get("fix_kind_explicit")
         subject = state.get("why", "")
         values.update(why=subject, done=state.get("done_when", ""),
                       interfaces=", ".join(f"`{pattern}`" for pattern in
                                            repo.config(top)["interfaces"]) or "none",
                       allowance=state.get("allow_large") or "No recorded allowance")
+        known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
+        topic_text = "\n".join((values["why"], values["done"]))
     values["prototype_proof"] = ""
     sample_data = not match["task"] and repo.sample_data(top)
     if sample_data:
@@ -648,9 +689,11 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                 "<!-- sample-data-proof -->\n", 1)[0].strip()
     if user_facing:
         on.add("user-facing")
-    values["design_context"], owned_design = design_context(top, design_text, user_facing)
+    inline_design = user_facing or untyped_fix or continued
+    values["design_context"], owned_design = design_context(
+        top, design_text, user_facing, inline_design=inline_design)
     values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
-    if owned_design:
+    if owned_design and inline_design:
         on.add("screen-design")
         values["design_folder"] = owned_design
     values["summary"] = (f"Fix round {round_number} on {subject}." if round_number > 1 else
@@ -687,10 +730,12 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             brief += (f"\nScope: {values['scope']}\nTests: {values['tests']}\n"
                       f"Existing related tests: {values['existing_tests']}.\n"
                       f"\n## Current Done when\n\n{values['done']}\n")
+            if values["owed"]:
+                brief += f"\n{values['owed']}\n"
         brief += "\n" + values["delegation"] + "\n"
         brief += "\n" + FILE_OWNERSHIP + "\n"
         brief += "\n" + STORY_FILES + "\n"
-        brief += "\n" + SETTINGS + "\n"
+        brief += "\n" + settings_text + "\n"
         brief += "\nNever run `forge stop`: only a person can stop a run, after confirmation in the host.\n"
         brief += "\n" + REVIEW_LOOP + "\n"
         if user_facing:
@@ -712,9 +757,17 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             brief += (f"\n## Fix round\n\n### Open serious findings\n\n{values['findings']}\n"
                       f"\n### Failing checks\n\n{values['checks']}\n")
         return brief + changes + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
-    on.add("standards")
-    values["standards"] = (HERE / "standards.md").read_text(encoding="utf-8").strip()
+    values["standards"] = (HERE / "standards.md").as_posix()
+    values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
+    if re.search(r"\b(?:api[ -]+(?:types|contract)|openapi\.json)\b", topic_text, re.I):
+        on.add("api-types-move")
+    if not known_non_ui or re.search(
+            r"\b(?:playwright|cypress|checkscreen|browser[ -]+tests?)\b|\.spec\.|"
+            r"\b(?:apps/web|web|frontend)/", topic_text.replace("\\", "/"), re.I):
+        on.add("browser")
+    else:
+        on.add("browser-reference")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
@@ -737,7 +790,8 @@ def commit_nudge(top: Path) -> str:
     return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
 
-def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "") -> tuple[str, str]:
+def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
+                   inline_design: bool = True) -> tuple[str, str]:
     """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
     from forge import autoreview, roles, sync
 
@@ -757,7 +811,13 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
         files = sorted(path.relative_to(top).as_posix() for path in (top / folder).rglob("*") if path.is_file())
         parts.append("Screens, images and design files (open the images when checking screens):\n"
                      + "\n".join(f"- `{path}`" for path in files))
-    names = ["PRODUCT.md", "DESIGN.md", *([folder + "SCREENS.md"] if folder else [])]
+    names = ["PRODUCT.md", "DESIGN.md"] if inline_design else []
+    if not inline_design:
+        parts.append("Open `PRODUCT.md` for product goals and `DESIGN.md` for design rules if your work needs them.")
+        if folder:
+            parts.append(f"Open `{folder}SCREENS.md` if your work needs the screen requirements.")
+    elif folder:
+        names.append(folder + "SCREENS.md")
     generated = autoreview.generated_paths(top, review_base, "HEAD", [
         name for name in names if (top / name).is_file()]) if review_base else set()
     for name in names:
@@ -779,7 +839,7 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
     return "\n\n".join(parts), owned
 
 
-def _existing_tests(top: Path, scope: list[str]) -> str:
+def _existing_tests(top: Path, item: str, scope: list[str]) -> str:
     """The checkout's test files that name a Scope file or folder, listed for the brief."""
     # ponytail: a whole-word match on each entry's last plain name (`board` for `web/board.py`), so
     # a common name such as `index` lists more tests than it should; match imports if that's noisy.
@@ -788,7 +848,12 @@ def _existing_tests(top: Path, scope: list[str]) -> str:
     patterns = [arg for name in names for arg in ("-e", name)]
     found = repo.run("git", "grep", "-l", "-w", "-F", *patterns, "--", *TEST_PATHS,
                      cwd=top).stdout.splitlines() if names else []
-    return ", ".join(f"`{path}`" for path in found) or "none found"
+    listed = ", ".join(f"`{path}`" for path in found)
+    if len(listed) > RELATED_TEST_LIST_LIMIT:
+        path = codex._item_file(top, item, ".related-tests.txt", "Build")
+        path.write_text("\n".join(found) + "\n", encoding="utf-8")
+        return f"{len(found)} files listed in `{path.as_posix()}`"
+    return listed or "none found"
 
 
 def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str],
@@ -874,13 +939,16 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
     if problem := claude_sdk.sdk_problem():
         refuse(REFUSALS["claude_sdk"], problem=problem, top=repo.quote(top))
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
+    # Init writes the stock helper pair explicitly, so compare values here.
+    diagnostic_budget = repo.CLAUDE_GRILL_DEFAULT if budget == repo.SUBAGENT_DEFAULT else budget
     request = {"prompt": brief, "cwd": str(top),
                "model": models[models.index("--model") + 1],
                "effort": models[models.index("--effort") + 1],
                "permission_mode": "bypassPermissions", "add_dirs": [str(CONVENTIONS)],
                "resume": resume, "session_id": session_id,
-               "agents": {name: {"description": description, "prompt": instructions, **budget}
-                          for name, (_, description, instructions) in
+               "agents": {name: {"description": description, "prompt": instructions,
+                                 **(diagnostic_budget if kind == "review" else budget)}
+                          for name, (kind, description, instructions) in
                           {**roles.ROLES, "general-purpose": roles.ROLES["worker"]}.items()}}
     final_result = None
     with repo.record_run(top, item, "worker", family="claude",
@@ -919,7 +987,9 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
 COMMANDS = [{
     "words": "work", "run": "work", "changes_state": True,
     "help": "Run the configured worker on a task or fix",
-    "args": [(('item',), {}), (('--note',), {"metavar": "TEXT", "help": "guide this round of work"})],
+    "args": [(('item',), {}), (('--note',), {"metavar": "TEXT", "help": "guide this round of work"}),
+             (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                            "help": "build this item with this tool, now and in later rounds"})],
     "position": 130,
-    "listing": '| `forge work <item>` | Runs the worker on a task or fix: the first build, or a fix round (`--note "<text>"` guides that round) |',
+    "listing": '| `forge work <item>` | Runs the first build or a fix round; `--tool <family>` chooses the builder and `--note "<text>"` guides the round |',
 }]

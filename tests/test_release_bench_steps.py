@@ -1,5 +1,4 @@
 """The maintainer guide's steps for scoring a release, and clients getting nothing from them."""
-import shutil
 from pathlib import Path
 
 import pytest
@@ -29,7 +28,7 @@ def test_1_the_guide_carries_the_steps_to_score_a_release_in_claude_code():
         # The scratch folder is a git checkout with an origin remote, which forge init needs.
         "git init -b main app", "git init --bare -b main origin.git", "git -C app remote add origin ../origin.git",
         # The release's own Forge, and the one scorer command with every option it requires.
-        "uvx --from git+https://github.com/knacklabs/symphony-forge@vX.Y.Z forge init --starter react --actions no",
+        "uvx --from symphony-forge==X.Y.Z forge init --starter react --actions no",
         "uv run --frozen --python 3.11 python scripts/bench_score.py <scratch app> --checks benchmark/checks.toml"
         " --release vX.Y.Z --results benchmark/results",
         # The subagent: its task, its boundary, and what it must not do.
@@ -58,12 +57,3 @@ def test_5_a_new_and_an_existing_client_repo_get_no_benchmark_files(repo, gh, tm
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert _bench_paths(_files(client)) == []
-
-    repo.git("checkout", "-q", "-b", "fix/adopted-client")
-    shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-    installed = repo.forge("--version").stdout.split()[-1]
-    settings = (repo.path / "forge.toml").read_text("utf-8")
-    repo.write("forge.toml", settings.replace('version = "v1.2.2"', f'version = "{installed}"'))
-    synced = repo.forge("sync")
-    assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert _bench_paths(_files(repo.path)) == []

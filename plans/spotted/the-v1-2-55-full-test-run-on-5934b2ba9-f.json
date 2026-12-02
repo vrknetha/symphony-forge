@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_polish_parts.py\tGate: shared controls retain their pressed states\tFORGE-POLISH-1/PARTS",
+      "kind": "bug",
+      "path": "tests/test_polish_parts.py",
+      "line": 49,
+      "text": "Gate: shared controls retain their pressed states",
+      "from": "blocking",
+      "item": "FORGE-POLISH-1/PARTS",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-5934b2ba9-f"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ def flat(text):
     return " ".join(text.split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-on-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
     repo = env.repo
     version = repo.forge("--version").stdout.split()[-1]

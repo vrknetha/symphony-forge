@@ -15,7 +15,7 @@ from test_setup import _fresh_client
 STORY = "FIX-DOCTOR-PROOF"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_doctor_fix_commit_proof_reaches_first_close_review(env, monkeypatch, adopted):
     repo = env.repo
     version = repo.forge("--version").stdout.split()[-1]

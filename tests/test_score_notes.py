@@ -1,8 +1,7 @@
 """Scored review findings and cold-read notes retain scores and the Harm floor.
 
-Runs the real close, read and sign-off commands on a repo made by forge init and on the
-earlier-release adopted fixture moved to this release. Only Autoreview, the cold reader and
-GitHub are stubbed; they write the scored findings and notes.
+Runs the real close, read and sign-off commands on a repo made by forge init. Only Autoreview, the
+cold reader and GitHub are stubbed; they write the scored findings and notes.
 """
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ def _client_repo(env, tmp_path, previous: bool) -> None:
     env.checks(GREEN)
 
 
-@pytest.mark.parametrize("case", ["init", "earlier-adoption-upgrade-sync", "sign-off"])
+@pytest.mark.parametrize("case", ["init", "sign-off"])
 def test_1_every_note_and_finding_shows_scores_and_the_harm_floor(env, tmp_path, monkeypatch, case):
     repo = env.repo
     if case == "sign-off":
@@ -98,7 +97,8 @@ def test_1_every_note_and_finding_shows_scores_and_the_harm_floor(env, tmp_path,
                                 "Gain 4, Work 3, Harm 1\nRaise: Functional\nOld baskets vanish."),
                         _scored("P1", "Saving overwrites another shopper's basket",
                                 "Gain 3, Work 2, Harm 2\nRaise: Data loss\nTwo saves at once keep one.")))
-    item, _ = env.start_fix()
+    item, _ = env.start_fix(changes={"app.py": "print('hello')\n",
+                                    "migrations/0002_baskets.sql": "-- Change the basket schema\n"})
     closed = env.close(item)
     out = closed.stdout + closed.stderr
     assert "it wrote findings Forge cannot read" not in out

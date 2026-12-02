@@ -84,8 +84,8 @@ def test_2_next_puts_all_pending_choices_before_routine_steps(client):
         "One more round, split or accept?\n"
         "- One more round: repair these cases in its Done when and run one more round.\n"
         "- Split: move these cases into a new story or fix of their own; this one goes on without them.\n"
-        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason; close then goes on "
-        "to the checks, and merging is still a separate step.")
+        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason. Close saves your "
+        "choice and returns. The next close still requires passing checks before you can merge.")
     assert f"Waited 55 minutes.\nForge stopped The fix z-choice. Ask the human:\n{question}" in result.stdout
     assert ("Waited 14 minutes.\nClose stopped The fix y-review: its review reached the round limit with open findings.\n"
             + review_question) in result.stdout
@@ -128,7 +128,14 @@ def test_4_next_surfaces_approval_and_read_resolution_before_routine_advice(repo
     dispose_all(waiting / "plans/WAIT.read.md")
     (repo.bin / "claude-says.md").write_text(
         "2. Checkout discards the saved basket.\n   Case: normal use - Checkout loses all saved items.\n"
-        "   Gain 4, Work 1, Harm 3\n", encoding="utf-8")
+        "   Gain 4, Work 1, Harm 5\n", encoding="utf-8")
+    limited = repo.forge("read", "WAIT")
+    assert limited.returncode == 0, limited.stdout + limited.stderr
+    # Recreate an earlier-release stop after consecutive high-harm rounds.
+    notes = waiting / "plans/WAIT.read.md"
+    old = notes.read_text("utf-8").replace("Gain 4, Work 1, Harm 3", "Gain 4, Work 1, Harm 5", 1)
+    old = old.replace("read_bar: narrow\n", "")
+    notes.write_text(old, encoding="utf-8")
     stopped = repo.forge("read", "WAIT")
     assert stopped.returncode != 0 and "One more round, split or accept?" in stopped.stderr
     _records(repo, "events.jsonl", [
@@ -174,13 +181,16 @@ def test_5_size_stop_holds_on_first_pickup_on_another_machine(intake, tmp_path):
     assert tree.as_posix() in blocked.stderr.replace("\\", "/")
 
 
-def test_6_owner_can_narrow_a_size_stopped_fix_without_an_allowance(intake):
+def test_6_owner_can_narrow_a_size_stopped_fix_without_an_allowance(intake, monkeypatch):
     repo, top, item = _large_intake(intake)
     narrowed = repo.forge("fix", "amend", item, "--done", "Only the welcome label changes",
                           "--because", "The owner chose a smaller repair", cwd=top)
     assert narrowed.returncode == 0, narrowed.stdout + narrowed.stderr
     assert f"Next: forge work {item}" in narrowed.stdout
     log = install_claude(repo)
+    # Intake uses a native Claude session; build through the local SDK worker stub.
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     resumed = repo.forge("work", item, cwd=top)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     brief = calls(log)[-1]["brief"]

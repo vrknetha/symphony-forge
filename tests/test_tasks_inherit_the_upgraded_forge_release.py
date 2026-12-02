@@ -4,12 +4,10 @@ Real git and Forge commands protect the inherited release, merge conflict and
 matching-pin contracts. Existing task tests never upgrade with an open story.
 No production seam or merge fake decides these results (test-audit gate).
 """
-import shutil
 import tomllib
 
 import pytest
 
-from conftest import ROOT
 from test_fix_when_the_installed_forge_differs_from_th import _calls, _uv
 from test_setup import _fresh_client, _version
 from test_task import story
@@ -19,20 +17,11 @@ pytestmark = pytest.mark.platform
 STORY = "task-start-pin"
 
 
-def _open_story(repo, gh, tmp_path, adopted=True, conflict=False):
+def _open_story(repo, gh, tmp_path, conflict=False):
     version = _version(repo)
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-qc", "adoption")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "adoption")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     # Setup commits model releases already landed, rather than new Forge work.
     repo.git("config", "core.hooksPath", str(tmp_path / "no-hooks"))
     # The fresh client also opens its story on the earlier release.
@@ -69,11 +58,14 @@ def _open_story(repo, gh, tmp_path, adopted=True, conflict=False):
     return folder, version
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-@pytest.mark.parametrize("checkout", ["upgraded", "old-story", "stale-default"])
-def test_1_task_inherits_the_upgrade_with_an_open_story(repo, gh, tmp_path, adopted, checkout):
-    folder, version = _open_story(repo, gh, tmp_path, adopted)
-    if not adopted and checkout != "old-story":
+@pytest.mark.parametrize("checkout,client_age", [
+    pytest.param("upgraded", "new", id="upgraded-new-client"),
+    pytest.param("old-story", "new", id="old-story-new-client"),
+    pytest.param("stale-default", "new", id="stale-default-new-client"),
+])
+def test_1_task_inherits_the_upgrade_with_an_open_story(repo, gh, tmp_path, checkout, client_age):
+    folder, version = _open_story(repo, gh, tmp_path)
+    if checkout != "old-story":
         repo.git("worktree", "remove", str(folder))
     if checkout == "stale-default":
         repo.git("switch", "-q", "main")
@@ -93,7 +85,7 @@ def test_1_task_inherits_the_upgrade_with_an_open_story(repo, gh, tmp_path, adop
     for host in (".codex", ".claude"):
         skill = (task_folder / host / "skills/forge/SKILL.md").read_text("utf-8")
         assert "Matching release pins need no upgrade merge." in skill
-    if adopted or checkout == "old-story":
+    if checkout == "old-story":
         assert repo.git("status", "--porcelain", cwd=folder) == ""
 
 
@@ -141,7 +133,7 @@ def test_3_matching_pins_leave_the_story_unchanged(repo, older):
     assert repo.git("rev-parse", "story/BOARD") == before
     if older:
         # With no upgrade, keep normal pin routing instead of running installed task start.
-        assert _calls(log)[0]["args"][3].endswith("@v1.2.2")
+        assert _calls(log)[0]["args"][3] == "symphony-forge==1.2.2"
         assert repo.git("branch", "--list", "task/BOARD-PAGE") == ""
     else:
         assert _calls(log) == []

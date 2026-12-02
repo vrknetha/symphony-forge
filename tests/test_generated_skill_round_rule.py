@@ -37,13 +37,6 @@ def test_1_generated_skill_copies_share_the_review_round_rule(repo, gh, tmp_path
     assert local.read_bytes() == b"Team instructions\r\n"
     assert (client / ".agents/.gitignore").read_bytes() == b"*\n"
     skill = " ".join(template.decode("utf-8").split())
-    assert "An open P0 returns to the worker." in skill
-    assert ("When the same P0 stays open in two worker rounds in a row, Forge stops and asks the owner."
-            in skill)
-    assert ("At the round limit (the repo's setting, two by default), open findings below P0 "
-            "stop the item only when no P0 remains open." in skill)
-    assert ("Close stops at the round limit (the repo's setting, two by default) for a story part "
-            "or fix when findings below P0 remain open and no P0 is open."
-            in skill)
-    # Main now applies the same configured limit to parts and fixes.
-    assert "For a fix, only blocked reviews count toward this limit." in skill
+    assert "Ordinary open findings become named follow-ups at the round limit." in skill
+    assert ("After two reviews (two blocked reviews for a fix), an open P0 or unmet approved "
+            "requirement needs the owner's choice" in skill)

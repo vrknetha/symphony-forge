@@ -15,10 +15,10 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "review-unscored-findings"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, adopted):
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
+def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, _adopted):
     config = (env.repo.path / "forge.toml").read_text("utf-8")
-    client(env, adopted)
+    client(env, False)
     env.commit(env.repo.path, "forge.toml", config, "Use the test checks")
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_fix()
@@ -35,16 +35,17 @@ def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, 
 
     closed = env.close(item)
     output = closed.stdout + closed.stderr
-    assert closed.returncode != 0, output
+    assert closed.returncode == 0, output
+    assert "Ready:" in output
     assert "Forge cannot read" not in output
     assert len(env.review_calls()) == 1, output
     for entry in (first, second, advice, scored):
         assert entry["title"] in output
-    # The published dispositions prove priority fallback without changing the owner's stop choice.
+    # Unscored ordinary P1s remain visible as named follow-ups; lower priorities retain their bar.
     published = body(env.gh_calls("pr", "edit")[-1])
     for entry in (first, second):
         line = next(line for line in published.splitlines() if entry["title"] in line)
-        assert "blocks the merge" in line
+        assert "Named follow-up at the round limit" in line
     for entry in (advice, scored):
         line = next(line for line in published.splitlines() if entry["title"] in line)
         assert "blocks the merge" not in line

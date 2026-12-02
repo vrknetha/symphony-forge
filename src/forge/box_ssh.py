@@ -121,8 +121,8 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
         _refuse(f"Codex on {host} does not trust {clone}, so it would skip Forge's checks there.",
                 f'on {host}, add [projects."{clone}"] with trust_level = "trusted" to {config_path}, then {again}')
     box.save(top, {"provider": "ssh", "host": host, "clone": clone})
-    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). Codex build rounds start there "
-          "while it has room, and on this laptop when it has none.")
+    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). "
+          "Codex build rounds do not run there yet. They still run on this laptop.")
     return 0
 
 

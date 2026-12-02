@@ -79,7 +79,7 @@ def test_1_setup_checks_the_machine_and_says_what_is_missing(repo, monkeypatch, 
     host.trust(str(clone))
     done = _setup(repo, "--host", "devbox")
     assert done.returncode == 0, done.stderr
-    assert "devbox is set up for this repo (4 processors). Codex build rounds start there while it has room" in done.stdout
+    assert "devbox is set up for this repo (4 processors)." in done.stdout
     folders = sorted(p.name for p in host.home.glob("forge-host/*/*"))
     again = _setup(repo)  # the saved name
     assert again.returncode == 0 and "is set up for this repo" in again.stdout
@@ -133,6 +133,8 @@ def test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_fo
     host.git("-C", str(clone), "fetch", "-q", str(repo.path), "HEAD")
     host.git("-C", str(clone), "worktree", "add", "-q", "--detach", str(runs / "r0"), "FETCH_HEAD")
     (runs / "r0.py").write_text("", encoding="utf-8")  # the round's driver file, beside its folder
+    # turn-off uses the provider in the clone's box record, even after boxes is set to "off"
+    repo.write("forge.toml", 'boxes = "off"\n' + settings)
     for args in (["--box", "off"], ["--box", "off", "--yes"]):
         done = repo.forge("lanes", *args)
         assert done.returncode == 1 and folder.exists()
@@ -170,6 +172,7 @@ def test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_fo
     again = repo.forge("lanes", "--box", "off")
     assert "nothing to delete" in again.stdout
     # an unreachable machine keeps the record
+    repo.write("forge.toml", 'boxes = "ssh"\n' + settings)
     assert _setup(repo, "--host", "devbox").returncode == 0  # Codex's trust entry stayed
     folder = _clone(host).parent
     host.down()

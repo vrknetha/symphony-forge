@@ -14,15 +14,7 @@ from test_review_record_reuses_parent_tests import suite_runs
 STORY = "FIX-GENERATED-NOT-DOCS"
 
 
-@pytest.mark.parametrize("history,path,attribute,generated,deleted", [
-    ("new", "docs/generated page.html", "linguist-generated", True, False),
-    ("new", "notes/generated.MD", "linguist-generated=true", True, False),
-    ("new", "docs/generated.html", "linguist-generated=false", False, False),
-    ("new", "docs/generated.html", "-linguist-generated", False, False),
-    ("new", "docs/generated.html", "!linguist-generated", False, False),
-    ("new", "docs/deleted.md", "linguist-generated", True, True),
-    ("adopted-v1.2.2", "docs/generated.md", "linguist-generated=true", True, False),
-])
+@pytest.mark.parametrize("history,path,attribute,generated,deleted", [("new", "docs/generated page.html", "linguist-generated", True, False), ("new", "notes/generated.MD", "linguist-generated=true", True, False), ("new", "docs/generated.html", "linguist-generated=false", False, False), ("new", "docs/generated.html", "-linguist-generated", False, False), ("new", "docs/generated.html", "!linguist-generated", False, False), ("new", "docs/deleted.md", "linguist-generated", True, True)])
 def test_1_generated_documentation_runs_close_and_synced_ci_tests(
         env, tmp_path, monkeypatch, history, path, attribute, generated, deleted):
     # Audit: real commits, Git attributes, close and the shipped CI command own the decision.

@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { apiBaseUrl, credentials, csrfToken, invite, logEvents } from './helpers';
+import { apiBaseUrl, credentials, csrfToken, invite, resetTokenFromLog } from './helpers';
 
 const PROJECTS_HEADER = 'Name,Status,Created (UTC),Updated (UTC)';
 
@@ -108,16 +109,13 @@ describe('organisations', () => {
 
     const sentInvitee = credentials();
     const sentInviteToken = await invite(memberClient, memberCsrf, sentInvitee.email);
-    const resetLogCount = logEvents('api').length;
+    const resetCorrelationId = randomUUID();
     await request(apiBaseUrl)
       .post('/api/v1/auth/forgot-password')
+      .set('x-correlation-id', resetCorrelationId)
       .send({ email: invited.email })
       .expect(200);
-    const resetEvent = logEvents('api').slice(resetLogCount).reverse()
-      .find(({ context }) => typeof context?.resetUrl === 'string');
-    if (!resetEvent) throw new Error('The API did not log a test reset link.');
-    const resetToken = new URL(String(resetEvent.context?.resetUrl)).searchParams.get('token');
-    if (!resetToken) throw new Error('The reset link has no token.');
+    const resetToken = resetTokenFromLog(resetCorrelationId);
 
     const otherClient = request.agent(apiBaseUrl);
     const otherSignUp = await otherClient.post('/api/v1/auth/sign-up').send(credentials()).expect(201);

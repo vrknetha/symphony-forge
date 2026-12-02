@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_board_half_screen_width.py\tFollow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+      "kind": "edge",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 103,
+      "text": "Follow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+      "from": "review",
+      "item": "the-half-screen-board-test-failed-on-mai",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board_half_screen_width.py\tPromise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+      "kind": "edge",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 60,
+      "text": "Promise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+      "from": "review",
+      "item": "the-half-screen-board-test-failed-on-mai",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

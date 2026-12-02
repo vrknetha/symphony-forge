@@ -57,7 +57,9 @@ def test_7_next_lists_current_document_stop_and_spec_confirmation_with_matching_
     current_notes = where / f"docs/{folder}/{slug}.read.md"
     current_notes.write_text(
         _note("2026-10-09T11:00:00+00:00", current_hash, 2,
-              "1. Current read issue: The current review needs the owner's choice.\n   Gain 4, Work 1, Harm 3"),
+              "2. Current read issue: The current review needs the owner's choice.\n   Gain 4, Work 1, Harm 4")
+        .replace("## Round 2", "## Round 1\n\n1. Previous high-harm issue.\n"
+                 "   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n## Round 2"),
         encoding="utf-8")
     # A separate spec is ready for confirmation, another pending owner choice.
     confirm = where / "docs/specs/receipts.md"
@@ -82,7 +84,7 @@ def test_7_next_lists_current_document_stop_and_spec_confirmation_with_matching_
         "Invoices by email: Invoices arrive.\nIt still has these problems:\n"
         "| # | Problem, for whom | Gain | Work | Harm | Proposed |\n"
         "|---|---|---|---|---|---|\n"
-        "| 1 | Current read issue: The current review needs the owner's choice. | 4 | 1 | 3 | fix this round |\n"
+        "| 2 | Current read issue: The current review needs the owner's choice. | 4 | 1 | 4 | fix now |\n"
         "One more round, split or accept?\n"
         "- One more round: repair these cases in its Behaviour and Acceptance criteria and run one more round.\n"
         "- Split: move these cases into a new story or fix of their own; this one goes on without them.\n"
@@ -197,8 +199,8 @@ def test_10_next_lists_task_round_limit_with_its_owner_wait(env, monkeypatch):
         "One more round, split or accept?\n"
         "- One more round: repair these cases in its Done when and run one more round.\n"
         "- Split: move these cases into a new story or fix of their own; this one goes on without them.\n"
-        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason; close then goes on "
-        "to the checks, and merging is still a separate step.")
+        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason. Close saves your "
+        "choice and returns. The next close still requires passing checks before you can merge.")
     assert block in shown.stdout, shown.stdout
     assert shown.stdout.index(block) < shown.stdout.index("Step ")
     assert f'Next: forge close {item} --resolve <more|split|accept> --reason "<human\'s choice>"' in shown.stdout

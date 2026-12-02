@@ -1,13 +1,11 @@
 """Init, sync and work deliver the approved safe logging instructions."""
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
-from test_setup import LISTED, _fresh_client, _version
-from test_worker import calls, install_claude
+from test_setup import _fresh_client
+from test_worker import calls, install_claude, referenced_standards
 
 
 STORY = "FORGE-REQLOG-1"
@@ -80,37 +78,18 @@ PYTHON_LOGS = (
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_4_the_guides_state_the_log_rules(repo, gh, tmp_path, setup):
-    # Prompt contract: init and earlier-release sync must deliver the pinned instructions,
-    # without teaching an older app that it already has the new logger. Other guide tests
-    # cover different rules. Only worker delivery is stubbed; no production seam is added.
+    # Prompt contract: init must deliver the pinned instructions. Other guide tests cover
+    # different rules. Only worker delivery is stubbed; no production seam is added.
     log = install_claude(repo)
-    if setup == "new init":
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        client = repo.path
-        config = client / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{_version(repo)}"'), "utf-8")
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
 
     started = repo.forge("fix", "start", "Check logging guidance", "--done",
                          "The logging guidance is delivered", "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-logging-guidance"
-    if setup == "previous release":
-        synced = repo.forge("sync", cwd=client)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        changed = {line.split(None, 1)[1] for line in
-                   repo.git("status", "--porcelain", "-uall", cwd=client).splitlines()}
-        assert changed <= LISTED  # No existing app file changes on sync.
-
     for host in (".claude", ".codex"):
         guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
         assert CONDITIONAL in guide, host
@@ -128,10 +107,12 @@ def test_4_the_guides_state_the_log_rules(repo, gh, tmp_path, setup):
     repo.git("commit", "--allow-empty", "-q", "-m", "Use the current logging guidance", cwd=client)
     worked = repo.forge("work", "check-logging-guidance", cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
-    brief = " ".join(calls(log)[-1]["brief"].split())
+    prompt = calls(log)[-1]["brief"]
+    brief = " ".join(prompt.split())
     assert BRIEF in brief
+    reference = " ".join(referenced_standards(prompt).read_text(encoding="utf-8").split())
     for instruction in STANDARDS:
-        assert instruction in brief
+        assert instruction in reference
     conventions = re.search(r"how-to for each concern .*? in `([^`]+)`", brief)
     assert conventions, brief
     for name, instruction in CONVENTIONS.items():

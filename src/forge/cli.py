@@ -27,7 +27,7 @@ ROUTES = {
     "migrate": "migrate", "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
     "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
     "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
-    "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land",
+    "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
     "decision open": "open_decisions", "decision answer": "open_decisions",
@@ -137,6 +137,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
+        repo.refuse(REFUSALS["usage"], prog="forge close",
+                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
         from forge import worker
         holding.enter_context(worker.stop_signals(args))
@@ -147,9 +150,10 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
         from forge import review_skip
         return review_skip.show(args)
-    if args.changes and not args.words.startswith("hook "):
+    if args.changes and not args.words.startswith("hook ") and args.words != "release":
         named = getattr(args, "item", None) or ""
-        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""), words=args.words)
+        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                       words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
@@ -159,11 +163,36 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         function = None
     if function is None:
         repo.refuse(REFUSALS["not_built"], command=args.words)
+    wake_runner = args.words not in ("test", "release") and (
+        not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         result = function(args) or 0
+        # Give the command first use of its checkout. These commands and hooks own their cleanup.
+        if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+                and args.words not in ("doctor", "land", "next", "start", "release")):
+            from forge import doctor
+
+            requested = (args.item,) if args.words in ("close", "merge") else ()
+            if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
+                print(f"Removed {removed} finished folders.", file=sys.stderr)
         if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
             machine.remember(Path.cwd())
+        if result == 0 and wake_runner:
+            from forge import runner
+            runner.wake(Path.cwd())
         return result
+    except repo.Refused as refusal:
+        # A held part: start the runner, which waits for a passing full run and carries the part on.
+        if args.words in ("land", "merge"):
+            from forge import merge, runner, stops
+            if refusal.entry is merge.REFUSALS["red_default"]:
+                # An earlier notice would keep the runner off the part. Land's own lift skips the queued
+                # children of land --all, so lift here for every person's merge or land.
+                if not os.environ.get("FORGE_RUNNER"):
+                    for item in [args.item] if args.words == "merge" else args.item:
+                        stops.lift(Path.cwd(), item, keep_stop=True)
+                runner.wake(Path.cwd())
+        raise
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.
         repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),

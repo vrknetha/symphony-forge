@@ -13,7 +13,7 @@ from test_setup import _fresh_client, _version
 STORY = "FIX-TEST-AUDIT-FOLLOWUPS"
 
 
-@pytest.fixture(params=["new", "previous adoption"])
+@pytest.fixture(params=["new"])
 def guide_files(repo, gh, tmp_path, request):
     if request.param == "new":
         client, result = _fresh_client(repo, gh, tmp_path)
@@ -55,15 +55,24 @@ def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide
                      "standing rule or direction", "forge decision new <slug>",
                      "next fix", "one pull request per decision", "plans/ideas.md",
                      "short dated list", "forge start", "owner says later",
-                     "waiting entries", "Remove an entry", "do it now"):
+                     "saves discovery questions", "carries these entries into a new fix or story",
+                     "Answered` line", "Both lines stay in the file",
+                     "Remove a saved-for-later entry", "owner says to do it now"):
         assert contract in decisions, contract
-    # A clean read used to lead straight to approval, hiding choices made while
-    # answering notes. Both delivery paths must carry the questions before approval.
+    # Started stories now move through writing, reading and note answers in the
+    # background. Keep the owner choices and approval boundary in both guides.
     planning = " ".join(section(template, "Planning a story").split())
-    for contract in ("Handle cold-read rounds yourself", "amend the plan and write dispositions",
-                     "Once a read is clean, before Plan Mode approval",
-                     "all rounds", "behaviour, a limit, a refusal or a scope cut",
-                     "Grill the human one question at a time", "your recommendation first",
-                     "Record each answer in the plan, then ask for approval",
-                     "Plain factual corrections need no question"):
+    for contract in ("After a story starts, its runner writes the plan, cold-reads it",
+                     "answers blocking notes and records choices in Notes",
+                     "After the read passes, the runner sends one notice for the human to approve "
+                     "the plan.",
+                     "Forge never approves it.",
+                     "Specs and decisions keep their manual cold-read and confirmation flow.",
+                     "add the answer under the existing `Question for the owner` heading",
+                     "commit the plan and story record together",
+                     "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
+                     "show the plan unchanged from its title through `## For the builders`, "
+                     "along with the choices in Notes",
+                     "In Claude Code, exit Plan Mode with that text as the plan.",
+                     "In Codex, ask the owner to type the"):
         assert contract in planning, contract

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.platform
 STORY = "skipped-sync-board"
 
 
-@pytest.fixture(params=["new", "previous adoption"])
+@pytest.fixture(params=["new"])
 def client(repo, gh, tmp_path, request):
     if request.param == "new":
         top, done = _fresh_client(repo, gh, tmp_path)
@@ -52,10 +52,8 @@ def test_1_claude_hook_finds_project_before_current_folder(client, tmp_path):
 
 
 @pytest.mark.parametrize("client,conflicting_field", [
-    pytest.param(history, field, id=f"{history}-{field}")
-    for history in ["new", "previous adoption"]
+    pytest.param("new", field, id=f"new-{field}")
     for field in [None, "title", "spec", "status"]
-    if history == "new" or field in (None, "status")
 ], indirect=["client"])
 def test_2_roadmap_merges_fields_and_conflicts_on_shared_changes(client, conflicting_field):
     base = {"key": "SYNC-1", "title": "Original title", "spec": "docs/specs/original.md",

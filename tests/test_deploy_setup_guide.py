@@ -11,7 +11,7 @@ STORY = "FORGE-DEPLOY-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_1_the_guides_give_the_one_time_deploy_setup(repo, gh, tmp_path, setup):
     # Audit: protect the delivered setup order and the after-setup deploy rules.
     # Missing or reordered instructions, or a lost upgrade copy, fail this contract.

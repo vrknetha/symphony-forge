@@ -17,9 +17,12 @@ FLOORS = ((re.compile(r"^[ \t]*Raise:[ \t]*Security\b", re.I | re.M), "security"
 ADVISORY = re.compile(r"^[ \t]*Advisory:[ \t]*\S", re.I)
 RARE = re.compile(r"^[ \t]*Case:[ \t]*rare\b", re.I | re.M)
 ADDS_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*\S", re.I | re.M)
+RARE_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*(?:[^\r\n]*;[ \t]*)?F 1 x\b", re.I | re.M)
+READ_REPEAT = re.compile(r"^[ \t]*(?:Blocking:[ \t]*)?(?:Not fixed|Disputed keep) \d+:", re.I)
 MUST = re.compile(r"^Must:[ \t]*([^:]+):[ \t]*\S", re.I)
 ADDED_WORK_REASON = "Adds work below this repo's minimum Gain "
 DECLINED = "Declined as not worth the code: "
+PENDING = "Pending after merge"
 HOLD = ("block", "fix now")
 Scores = tuple[int, int, int]
 
@@ -30,7 +33,7 @@ def parse(text: str) -> Scores | None:
     return (int(found[2]), int(found[3]), int(found[4])) if found else None
 
 
-def normalise(title: str, body: str) -> tuple[Scores | None, str]:
+def normalise(title: str, body: str, *, migration: bool = True) -> tuple[Scores | None, str]:
     """Apply the Harm, constitution, shadcn, module tables, database and agents floors, except to work marked Later."""
     scores = parse(body)
     if not scores or title.startswith("Later:"):
@@ -43,7 +46,8 @@ def normalise(title: str, body: str) -> tuple[Scores | None, str]:
     agents = re.match(r"^(?:\d+\.[ \t]*)?(?:(?:Blocking|Advisory):[ \t]*)?Agents: ", title.strip())
     if constitution or shadcn or module_tables or database or agents:
         gain, work = max(gain, 4), min(work, 2)
-    why = next((name for pattern, name in FLOORS
+    floors = FLOORS if migration else FLOORS[:-1]
+    why = next((name for pattern, name in floors
                 if pattern.search(body if name != "migration" else f"{title}\n{body}")), "")
     line = f"Gain {gain}, Work {work}, Harm {harm}"
     if why and harm < 4:
@@ -73,7 +77,9 @@ def notes(said: str) -> str:
         if not body:
             return block
         scores, body = normalise(title, body)
-        if (outcome := "follow-up" if RARE.search(block) else bar(scores)) not in (None, *HOLD):
+        note = re.sub(r"^\d+\.[ \t]+", "", f"{title}\n{body}")
+        if (not READ_REPEAT.match(note) and not ADVISORY.match(note)
+                and (outcome := read_bar(note, scores)) not in (None, *HOLD)):
             kept = body.rstrip("\n")
             body = f"{kept}\n   Disposition: keep - below the bar ({outcome})" + body[len(kept):]
         return f"{title}\n{body}"
@@ -97,7 +103,7 @@ def bar(scores: Scores | None) -> str | None:
 
 def below_added_work_minimum(finding: dict[str, Any], minimum: int) -> bool:
     """Only an unfloored fix-now finding marked as added work can use the repo's minimum."""
-    scores, body = normalise(finding["title"], finding["body"])
+    scores, body = normalise(finding["title"], finding["body"], migration=False)
     line = LINE.search(body)
     return bool(scores and scores[0] < minimum and bar(scores) == "fix now"
                 and ADDS_WORK.search(body) and line and "(floor:" not in line[0])
@@ -127,8 +133,14 @@ def of(finding: dict[str, Any]) -> Scores | None:
     return (finding["gain"], finding["work"], finding["harm"]) if "harm" in finding else None
 
 
+def split(finding: dict[str, Any]) -> bool:
+    return str(finding.get("follow_up", "")).startswith("Split into")
+
+
 def holds(finding: dict[str, Any], level: str | None = "P1") -> bool:
     """P0 always holds; other findings use the bar, or priority when unscored."""
+    if split(finding):
+        return False
     if finding.get("priority") == "P0":
         return True
     if finding.get("follow_up") or RARE.search(finding.get("body", "")):
@@ -140,16 +152,33 @@ def holds(finding: dict[str, Any], level: str | None = "P1") -> bool:
 
 
 def priority(finding: dict[str, Any]) -> str:
-    """Show P0 when the score keeps this finding blocking past the round limit."""
+    """Treat score-based blockers as P0 for review history and stop rules."""
     return "P0" if holds(finding, "P0") else finding["priority"]
 
 
-def note_holds(note: str) -> bool:
-    """A read note (text after its number) holds by the bar, or unscored unless `Advisory:`."""
-    if RARE.search(note):
+def severity(finding: dict[str, Any]) -> str:
+    """The severity reported by the reviewer."""
+    return finding["priority"]
+
+
+def read_bar(note: str, scores: Scores | None) -> str | None:
+    """Apply the plan-only exceptions to the shared score bar."""
+    if not scores or scores[2] < 4:
+        if RARE.search(note) or RARE_WORK.search(note):
+            return "follow-up"
+        if scores and scores[0] == scores[2] == 3:
+            return "follow-up"
+    return bar(scores)
+
+
+def note_holds(note: str, round_number: int = 1) -> bool:
+    """A read note is evaluated in the round that raised it."""
+    if ADVISORY.match(note):
         return False
-    outcome = bar(parse(note))
-    return outcome in HOLD if outcome else not ADVISORY.match(note)
+    scores = parse(note)
+    if round_number >= 2:
+        return bool(READ_REPEAT.match(note) or (scores and scores[2] >= 4))
+    return read_bar(note, scores) in (None, *HOLD)
 
 
 def identity(file: Any, title: Any) -> tuple[str, str]:
@@ -157,9 +186,17 @@ def identity(file: Any, title: Any) -> tuple[str, str]:
     return " ".join(str(file).split()).casefold(), re.sub(r"^(?:(?:\[p[0-3]\]|not fixed:)\s*)+", "", title)
 
 
+ROUND_LIMIT_FOLLOW_UP = "Named follow-up at the round limit"
+
+
+def pending(finding: dict[str, Any]) -> bool:
+    """Whether a finding is a post-merge check that never blocks."""
+    return finding.get("follow_up") == PENDING
+
+
 def open_findings(result: dict[str, Any]) -> list[dict[str, Any]]:
     dismissed = {d.get("finding") for d in result.get("dismissals", []) if isinstance(d, dict)}
-    return [f for n, f in enumerate(result.get("findings", []), 1) if n not in dismissed]
+    return [f for n, f in enumerate(result.get("findings", []), 1) if n not in dismissed and not pending(f)]
 
 
 def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: int,
@@ -170,11 +207,13 @@ def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: 
     by = {identity(e["file"], e["title"]): e for e in known}
     raised = set()
     for n, f in enumerate(result.get("findings", []), 1):
+        if pending(f):
+            continue
         raised.add(key := identity(f["file"], f["title"]))
         reason = because.get(n, f.get("follow_up", ""))
         outcome = ("follow-up" if n in accepted else
                    "lived with" if reason.startswith(("settled area", "known:")) else "accepted" if n in because
-                   else "open" if f.get("required_done_when") or holds(f, result.get("blocking_level"))
+                   else "open" if not split(f) and (f.get("required_done_when") or holds(f, result.get("blocking_level")))
                    else "follow-up" if f.get("follow_up") or RARE.search(f.get("body", ""))
                    or bar(of(f)) == "follow-up" else "lived with")
         if key not in by:

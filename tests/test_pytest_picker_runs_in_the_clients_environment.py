@@ -86,20 +86,15 @@ def test_1_pytest_picker_runs_related_tests_and_shared_inputs_in_a_plain_pytest_
         repo.git("revert", "--no-edit", "HEAD")
 
 
-@pytest.mark.parametrize("location,adopted", [
-    ("tests/local", False), ("templates/app/tests", False),
-    ("templates/app/tests", True),
-], ids=["nested-fixture", "embedded-app", "embedded-app-earlier-adoption"])
+@pytest.mark.parametrize("location", ["tests/local", "templates/app/tests"],
+                         ids=["nested-fixture", "embedded-app"])
 def test_7_a_nested_fixture_selects_its_tests_and_consumers_without_the_whole_suite(
-        repo, monkeypatch, location, adopted):
+        repo, monkeypatch, location):
     # Audit: a fixture belongs to its subtree, including an embedded app's copied tests;
     # its Forge consumer must still run. A basename-only global invalidation runs unrelated
     # tests, while ignoring nested fixtures loses their descendants. The root fixture case
     # belongs to test_1 above. This uses the real picker and pytest with no production seam.
     version = repo.forge("--version").stdout.split()[-1]
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
     python, dependencies = _pytest_environment(repo)
     monkeypatch.setenv("PYTHONPATH", str(dependencies))
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)

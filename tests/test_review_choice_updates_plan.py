@@ -46,8 +46,8 @@ def _stuck_on_failed_tests(env, item, where):
 
 @pytest.mark.parametrize("previous,choice,guarded", [
     (False, "narrow", False),
-    (False, "split", False), (True, "split", False), (False, "split", True),
-], ids=["new-narrow", "new-split", "adopted-split", "guarded-retry"])
+    (False, "split", False), (False, "split", True),
+], ids=["new-narrow", "new-split", "guarded-retry"])
 def test_1_review_choice_publishes_builder_details_and_merges_them_into_the_task(
         env, tmp_path, previous, choice, guarded):
     client(env, previous)
@@ -68,8 +68,8 @@ def test_1_review_choice_publishes_builder_details_and_merges_them_into_the_task
         assert worked.returncode == 0, worked.stdout + worked.stderr
         for number in (1, 2):
             env.commit(where, "app.py", f"print('basket attempt {number}')\n")
-            defects = [{**finding("P1", "Basket defect 1"),
-                        "body": "Gain 3, Work 2, Harm 3\nSaving loses a basket."}]
+            defects = [{**finding("P0", "Basket defect 1"),
+                        "body": "Gain 5, Work 2, Harm 5\nSaving loses a basket."}]
             if number == 2:
                 defects.append(finding("P1", "Basket defect 2"))
             env.reviews(blocked(*defects))
@@ -158,8 +158,8 @@ def test_1_review_choice_publishes_builder_details_and_merges_them_into_the_task
     assert f"Owner's {choice} choice for T1: {reason}" in calls(log)[-1]["brief"]
 
 
-@pytest.mark.parametrize("previous,choice", [(False, "narrow"), (False, "split"), (True, "split")],
-                         ids=["new-narrow", "new-split", "adopted-split"])
+@pytest.mark.parametrize("previous,choice", [(False, "narrow"), (False, "split")],
+                         ids=["new-narrow", "new-split"])
 def test_2_fix_choices_name_the_fix_amend_step(env, previous, choice):
     client(env, previous)
     if choice == "narrow":

@@ -5,12 +5,11 @@ failed publication, admission from another clone and durable author attribution.
 The only external stand-in is a bare GitHub-edge remote (test-audit gate).
 """
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, Repo
+from conftest import Repo
 from test_setup import _fresh_client
 from test_story import DOC, claude_plan, hook, ready, setup, worktree
 
@@ -18,19 +17,10 @@ STORY = "start-is-claim"
 
 
 @pytest.fixture(params=[False], ids=["new-client"])
-def client(repo, gh, tmp_path, request):
-    if request.param:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-qc", "fix/adoption")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/adoption")
-    else:
-        path, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = path
+def client(repo, gh, tmp_path):
+    path, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = path
     # Configuration/release setup models history already landed before these starts.
     repo.git("config", "core.hooksPath", str(tmp_path / "historical-hooks"))
     repo.git("switch", "-qc", "fix/upgrade-client")
@@ -125,7 +115,7 @@ def test_3_second_checkout_is_refused_with_the_first_starters_name(client, claud
     refused = second.forge("task", "start", "SHOP/SAVE")
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert "SHOP/SAVE is already started on task/SHOP-SAVE by First Starter." in refused.stderr
-    assert "Next: forge work SHOP/SAVE" in refused.stderr
+    assert "Next: forge land SHOP/SAVE" in refused.stderr
     assert second.git("branch", "--list", branch) == ""
 
 

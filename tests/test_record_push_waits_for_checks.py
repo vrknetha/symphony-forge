@@ -68,7 +68,7 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
     # The remote observes actual pushes. Existing coverage covers clean reviews,
     # but misses blocked reviews bypassing the wait. No test-only seam is needed.
     env.reviews(CLEAN if conclusion == "net-empty" else
-                blocked(finding("P1", "The main action fails")))
+                blocked(finding("P0", "The main action fails")))
     # The record push must not cancel the code's queued or running tests.
     # This lifecycle boundary needs the remote push hook, which ordinary wait tests lack.
     lines = lambda rows: "".join(json.dumps(row) + "\n" for row in rows)  # noqa: E731

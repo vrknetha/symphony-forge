@@ -59,6 +59,31 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
+UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+SOURCE_PROJECT = """\
+forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
+if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
+  forge() { uv run --frozen --project "$forge_root" forge "$@"; }
+elif """
+CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
 
@@ -80,9 +105,11 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
   [ -d "$folder" ] && PATH="$folder:$PATH"
 done
 export PATH
-if command -v forge >/dev/null 2>&1; then :
+forge_pin=<version>
+<compatible-forge>
+<source>forge_compatible; then :
 elif command -v uvx >/dev/null 2>&1; then
-  forge() { uvx -q --from git+https://github.com/knacklabs/symphony-forge@v<version> forge "$@"; }
+  forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
   forge() { echo "Forge isn't installed, so this hook can't run; install it with <install>, then run forge doctor." >&2; return 2; }
 fi
@@ -108,7 +135,10 @@ forge_husky() {
 
 def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
-    return LAUNCHER_TEXT.replace("<install>", install_line(version)).replace("<version>", version)
+    source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
+    return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
+            .replace("<compatible-forge>", COMPATIBLE_FORGE)
+            .replace("<version>", version))
 
 
 HOSTS = githooks.HOSTS
@@ -147,7 +177,7 @@ SPOTTED_RULE = "plans/spotted.json merge=forge-roadmap"
 
 def install_line(version: str) -> str:
     """The command that installs the pinned Forge (the pin refusal's own Next line)."""
-    return repo.REFUSALS["pin"][1].format(pinned="v" + version.removeprefix("v"))
+    return repo.REFUSALS["pin"][1].format(package_version=version.removeprefix("v"))
 
 
 def read(path: Path) -> str:
@@ -239,6 +269,8 @@ def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
                 del hooks[event]
         for event, (matcher, hook) in events.items():
             group: dict[str, Any] = {"hooks": [{"type": "command", "command": command(hook)}]}
+            if event == "SessionEnd" and rel == ".codex/hooks.json":
+                group["hooks"][0]["timeout"] = CODEX_SESSION_END_TIMEOUT
             hooks.setdefault(event, []).append({"matcher": matcher, **group} if matcher else group)
         if allow:
             allowed = data.setdefault("permissions", {}).setdefault("allow", [])
@@ -477,8 +509,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs = {"AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
-    if githooks.ANTIGRAVITY_SKILLS in paths:
-        inputs.add(githooks.ANTIGRAVITY_SKILLS)
+    inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -612,7 +643,8 @@ def check_guides(top: Path, changed_files: list[str]) -> None:
     if not any(path.startswith(("src/forge/templates/", "src/forge/standards.md",
                                 "src/forge/release-notes/", ".claude/skills/", ".codex/skills/")) for path in changed_files):
         return
-    package = top / "src" if repo.config(top)["repo"] == "forge-source" else Path(__file__).resolve().parent.parent
+    is_source = repo.config(top)["repo"] == "forge-source"
+    package = top / "src" if is_source else Path(__file__).resolve().parent.parent
     script = f"""import sys, json
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
@@ -624,9 +656,10 @@ print(json.dumps(sync.differing(top, wanted)))
     result = repo.run(sys.executable, "-B", "-c", script, cwd=top)
     result.check_returncode()
     if changed := json.loads(result.stdout):
+        sync_cmd = "uv run --frozen forge sync" if is_source else "forge sync"
         repo.refuse(("Generated guides need updating: {paths}.",
-                     "in {folder}, run forge sync, then commit the generated guides and run close again."),
-                    paths=", ".join(changed), folder=top.as_posix())
+                     "in {folder}, run {sync_cmd}, then commit the generated guides and run close again."),
+                    paths=", ".join(changed), folder=top.as_posix(), sync_cmd=sync_cmd)
 
 
 def refresh_merged_guides(top: Path, before: str) -> None:
@@ -717,11 +750,12 @@ def sync(args: argparse.Namespace) -> None:
     top = repo.root()
     cfg = repo.config(top)
     raw_config = tomllib.loads((top / "forge.toml").read_text(encoding="utf-8"))
-    if (cfg["tools"] == "both" or cfg["tools"] == "codex"
-            and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
+    if (cfg.get("reviews") == "codex" or cfg["tools"] == "both"
+            or cfg["tools"] == "codex" and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
         if codex.sdk_problem():
             codex.install()
-    if cfg["tools"] == "both" or cfg["tools"] == "claude" and shutil.which("codex"):
+    if (cfg.get("reviews") == "claude" or cfg["tools"] == "both"
+            or cfg["tools"] == "claude" and shutil.which("codex")):
         if claude_sdk.sdk_problem():
             claude_sdk.install()
     uses_codex_default = raw_config.get("tools", repo.DEFAULTS["tools"]) != "claude" and any(
@@ -765,7 +799,20 @@ def sync(args: argparse.Namespace) -> None:
                   'run them in CI, write test_place = "ci".')
     release_notes.upgrade_notice(top, cfg)
     quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
+    quicktest.faster_checks(top)
     codex.preserve_chats(top)  # after every file is written, so a chat problem only warns
+
+
+_MOD = "symphony-forge@symphony-forge"
+_FORGE_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+
+
+def _from_forge(market: dict) -> bool:
+    """A marketplace row from Claude Code that comes from Forge's own GitHub repository."""
+    if market.get("source") == "github":
+        return market.get("repo") in _FORGE_REPOS
+    return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") in {
+        f"https://github.com/{name}" for name in _FORGE_REPOS}
 
 
 def install_mod(top: Path) -> None:
@@ -787,14 +834,46 @@ def install_mod(top: Path) -> None:
         installed = json.loads(run("list", "--json"))
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
-        if not any(isinstance(row, dict) and row.get("name") == "forge" for row in markets):
-            run("marketplace", "add", "knacklabs/symphony-forge")
-        run("marketplace", "update", "forge")
-        if any(isinstance(row, dict) and row.get("id") == "forge@forge"
-               and row.get("scope") == "user" for row in installed):
-            run("update", "forge@forge", "--scope", "user")
+        rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
+        old = rows.get("forge") or {}
+        # Only Forge's own old marketplace moves; another publisher's forge stays.
+        ours = _from_forge(old)
+        if "symphony-forge" in rows and not _from_forge(rows["symphony-forge"]):
+            print("- Warning: Forge did not install its pane plugin, because Claude Code already has a "
+                  "symphony-forge marketplace from another source. Remove that marketplace in Claude Code, "
+                  "then run forge sync.", file=sys.stderr)
+            return
+        if "symphony-forge" not in rows:
+            # Claude Code keeps the old name when the same GitHub shorthand is added again.
+            same = old.get("source") == "github" and old.get("repo") == "vrknetha/symphony-forge"
+            run("marketplace", "add", "https://github.com/vrknetha/symphony-forge.git" if same
+                else "vrknetha/symphony-forge")
+        run("marketplace", "update", "symphony-forge")
+        mine = [row for row in installed if isinstance(row, dict)]
+        if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
+            run("update", _MOD, "--scope", "user")
         else:
-            run("install", "forge@forge", "--scope", "user")
+            run("install", _MOD, "--scope", "user")
+        if ours:
+            mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
+            new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
+            if not new:
+                raise ValueError(f"Claude Code does not list {_MOD} after its install")
+            # Until the next release tag, the catalog can still deliver the previous release, whose
+            # files name the plugin forge; Claude Code would still load it as forge.
+            path = new.get("installPath")
+            manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
+            named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
+            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
+                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+                                 "release, so the old plugin stays")
+            old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
+            if old_user:
+                run("uninstall", "forge@forge", "--scope", "user")
+                # Removing a marketplace also removes every install from it. Remove only the user
+                # declaration: a project's own declaration of it stays in the project's settings.
+                if not any(str(row.get("id", "")).endswith("@forge") for row in mine if row not in old_user):
+                    run("marketplace", "remove", "forge", "--scope", "user")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

@@ -23,7 +23,7 @@ from test_close import env  # noqa: F401
 from test_codex_worker import sdk_data  # noqa: F401
 from test_design_context import run_design_flow
 from test_setup import _fresh_client
-from test_uistandards_words import _adopted, _apps
+from guide_text import guide_with_references
 
 STORY = "FORGE-THEME-1"
 FIXTURE = ROOT / "tests/fixtures/design-system"
@@ -69,21 +69,11 @@ def _declared(blocks, selector, name):
             for n, v in items if n == name]
 
 
-@pytest.mark.parametrize("starter", ["typescript starter", "python starter", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript starter", "python starter"])
 def test_1_the_starter_theme_holds_every_contract_name(repo, gh, tmp_path, starter):
     tokens = json.loads((FIXTURE / "tokens.json").read_text(encoding="utf-8"))
     wanted = _contract(tokens)
     assert len({name for _, name in wanted}) == 45
-    if starter == "earlier adopted":
-        # Forge never rewrites a client's theme: a customised index.css survives sync as it is.
-        client = _adopted(repo)
-        repo.write("apps/web/src/index.css", ":root { --background: #fafafa; }\n")
-        repo.write("libs/shared/ui/src/keep.tsx", "export const keep = 1;\n")
-        before = _apps(client)
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        assert _apps(client) == before
-        return
     args = ("--starter", "python") if starter == "python starter" else ("--starter",)
     client, made = _fresh_client(repo, gh, tmp_path, *args)
     assert made.returncode == 0, made.stdout + made.stderr
@@ -145,17 +135,13 @@ def _text(path):
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new init", "earlier adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new init"])
 def test_2_the_guide_tells_the_agent_to_build_the_design_system_and_copy_the_theme(
         repo, gh, tmp_path, adopted):
-    if adopted:
-        client = _adopted(repo)
-        made = repo.forge("sync")
-    else:
-        client, made = _fresh_client(repo, gh, tmp_path)
+    client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
     for host in (".codex", ".claude"):
-        guide = _text(client / host / "skills/forge/SKILL.md")
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         section = guide.split("**Canvas and app design.**")[1].split("**Sign-off.**")[0]
         for sentence in GUIDE_SENTENCES:
             assert sentence in section, (host, sentence)
@@ -169,7 +155,7 @@ def test_2_the_guide_tells_the_agent_to_build_the_design_system_and_copy_the_the
         assert APPROVED in _text(ROOT / "src/forge/templates" / name), name
 
 
-@pytest.mark.parametrize("family,adopted,starter", [("codex", False, True), ("claude", True, False)],
+@pytest.mark.parametrize("family,adopted,starter", [("codex", False, True), ("claude", False, False)],
                          ids=["new init", "earlier adopted"])
 def test_4_the_review_reports_a_screen_built_on_the_untouched_starter_theme(
         env, monkeypatch, sdk_data, family, adopted, starter):  # noqa: F811

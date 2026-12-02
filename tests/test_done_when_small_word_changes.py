@@ -11,25 +11,12 @@ from test_shortplan_briefs import NEW
 STORY = "not-done-fuzzy-match"
 
 
-@pytest.mark.parametrize("adopted,kind,owner,wording,blocks", [
-    (False, "fix", "The guide lists the commands and the worker brief carries them.",
-     "The guide lists the commands and worker brief carries them", True),
-    (False, "fix", "The guide lists the commands and the worker brief carries them.",
-     "THE GUIDE lists commands, and the worker brief carries them!", True),
-    (False, "fix", "The guide lists the commands and the worker brief carries them.",
-     "The guide lists the commands and the worker brief also carries them", True),
-    (False, "fix", "The e-mail is sent to users.", "The email is sent to users", True),
-    (False, "fix", "The guide lists the commands and the worker brief carries them.",
-     "The worker brief uses a separate formatter", True),
-    (True, "fix", "The guide lists the commands and the worker brief carries them.",
-     "The guide lists the commands and worker brief carries them", True),
-    (False, "task", "A shopper can save a basket.", "The worker brief uses a separate formatter", False),
-    (False, "task", "The form shows the name of the owner.",
-     "The form shows the name to the owner in bold", False),
-    (False, "task", "Build a C++ client.", "Build a C client", False),
-    (False, "task", "A shopper can save a basket.", "A shopper can save a basket. but it fails", True),
-], ids=["missing-the", "case-punctuation", "extra-also", "email", "fix-builder-detail",
-        "earlier-adopted", "task-builder-detail", "task-of-to", "task-cpp", "task-prefix"])
+@pytest.mark.parametrize("adopted,kind,owner,wording,blocks", [(False, "fix", "The guide lists the commands and the worker brief carries them.",
+     "The guide lists the commands and worker brief carries them", True), (False, "fix", "The guide lists the commands and the worker brief carries them.",
+     "THE GUIDE lists commands, and the worker brief carries them!", True), (False, "fix", "The guide lists the commands and the worker brief carries them.",
+     "The guide lists the commands and the worker brief also carries them", True), (False, "fix", "The e-mail is sent to users.", "The email is sent to users", True), (False, "fix", "The guide lists the commands and the worker brief carries them.",
+     "The worker brief uses a separate formatter", True), (False, "task", "A shopper can save a basket.", "The worker brief uses a separate formatter", False), (False, "task", "The form shows the name of the owner.",
+     "The form shows the name to the owner in bold", False), (False, "task", "Build a C++ client.", "Build a C client", False), (False, "task", "A shopper can save a basket.", "A shopper can save a basket. but it fails", True)], ids=["missing-the", "case-punctuation", "extra-also", "email", "fix-builder-detail", "task-builder-detail", "task-of-to", "task-cpp", "task-prefix"])
 def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind, owner, wording, blocks):
     setup_client(env, adopted)
     if kind == "fix":

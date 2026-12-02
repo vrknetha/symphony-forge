@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tforge-next.yml installed-forge timeout-minutes: 15 breaks tests/test_rules.py::test_31_speed",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 68,
+      "text": "forge-next.yml installed-forge timeout-minutes: 15 breaks tests/test_rules.py::test_31_speed",
+      "from": "review",
+      "item": "claude-code-desktop-can-start-without-fo",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/mod/hooks/pane.test.ts\tTest: The stop action uses the same lookup",
+      "kind": "edge",
+      "path": "src/forge/mod/hooks/pane.test.ts",
+      "line": 366,
+      "text": "Test: The stop action uses the same lookup",
+      "from": "review",
+      "item": "claude-code-desktop-can-start-without-fo",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/run-reference.md\tFollow-up: run-reference.md still states the old 0.3 s / 0.6 s timeout and generic failure message",
+      "kind": "edge",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 294,
+      "text": "Follow-up: run-reference.md still states the old 0.3 s / 0.6 s timeout and generic failure message",
+      "from": "review",
+      "item": "claude-code-desktop-can-start-without-fo",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

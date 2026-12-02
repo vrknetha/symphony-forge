@@ -45,7 +45,7 @@ createdChats  AssistantChat[] @relation("ChatCreatedBy")
 modifiedChats AssistantChat[] @relation("ChatModifiedBy")
 ```
 
-Add `@app/assistant-server` as a `workspace:*` dependency in `apps/api/package.json`. Add `../../libs/assistant/server` to the references in `apps/api/tsconfig.json`. Add the assistant scope rule to `eslint.config.mjs`. Permit assistant code to use assistant, core, shared and contracts libraries.
+Add `@app/assistant-server` as a `workspace:*` dependency in `apps/api/package.json`. Add `../../libs/assistant/server` to the references in `apps/api/tsconfig.json`. Add the assistant scope rule to `.oxlintrc.json`, or to `eslint.config.mjs` if the app still uses ESLint. Permit assistant code to use assistant, core, shared and contracts libraries.
 
 Add `@langchain/langgraph-checkpoint-postgres` at version `1.1.2` to the root and `apps/api/package.json`. Import `AssistantModule` from `@app/assistant-server` in `apps/api/src/app.module.ts` and add it to `imports`. The module provides the chat service, clean-up timer and Postgres checkpointer. It closes the checkpointer connection when the app stops.
 

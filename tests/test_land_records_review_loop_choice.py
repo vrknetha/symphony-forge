@@ -11,9 +11,9 @@ STORY = "three-rounds-ask"
 @pytest.mark.parametrize("choice", ["more", "accept"])
 def test_3_land_records_the_humans_review_loop_choice(land, choice):
     ITEM, where = land.start_approved_task(STORY_DOC)
-    # Round one gets one repair; its unresolved P1 then waits for the owner's choice.
-    defect = {**finding("P1", "Opening the page loses saved work", "work-1.txt"),
-              "body": "Gain 4, Work 1, Harm 2\nNormal page loads lose saved work."}
+    # Round one gets one repair; an unresolved P0 at round two waits for the owner.
+    defect = {**finding("P0", "Opening the page loses saved work", "work-1.txt"),
+              "body": "Gain 5, Work 1, Harm 4\nCase: normal use - Page loads lose saved work."}
     land.reviews(blocked(defect), blocked(defect))
     stopped = _land(land, ITEM)
     assert stopped.returncode == 3, stopped.stdout + stopped.stderr
@@ -38,7 +38,9 @@ def test_3_land_records_the_humans_review_loop_choice(land, choice):
     assert len(land.review_calls()) == 2
     assert len(_workers(land)) == workers
     if choice == "accept":
-        assert f"Ready: {ITEM}" in recorded.stdout
+        continued = _land(land, ITEM)
+        assert continued.returncode == 0, continued.stdout + continued.stderr
+        assert f"{ITEM} is ready; a human merges" in continued.stdout
     else:
         assert f"Next: forge work {ITEM}" in recorded.stdout
         land.commit(where, "app.py", "print('greeting')\n", "Make the agreed change")

@@ -13,6 +13,7 @@ import re
 import shlex
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 REFUSALS = {
     "payload": ("The hook input is not a JSON object, so Forge cannot check the command.",
@@ -55,6 +56,18 @@ def hook(args: argparse.Namespace | None) -> None:
     if blocked := _violation(str(command or "")):
         rule, found = blocked
         refuse(REFUSALS[rule], code=2, found=found)
+    from forge.contextsize import warning
+    from forge.stops import hook_line
+
+    cwd = payload.get("cwd", ".")
+    owner_line = None
+    if isinstance(cwd, str) and not payload.get("agent_id"):
+        owner_line = hook_line(Path(cwd), payload.get("session_id"))
+    lines = [warning(payload), owner_line]
+    if line := "\n".join(text for text in lines if text):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "additionalContext": line,
+        }}))
 
 
 def _antigravity_reason(tool: object) -> str:

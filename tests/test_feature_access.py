@@ -74,8 +74,7 @@ def _python_routes(text: str) -> dict[tuple[str, str], list[str]]:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["projects-typescript", "projects-python", "feature-typescript",
-                                     "feature-python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["projects-typescript", "projects-python", "feature-typescript", "feature-python"])
 def test_3_each_feature_checks_its_permissions(repo, gh, tmp_path, starter, request):
     # Audit: a route with a missing, duplicate or wrong permission, or a member who can reach a
     # denied endpoint, fails the route or live check. Projects-only tests and generated

@@ -17,8 +17,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (__version__, approval, board, board_facts, close, codex, gaps, githooks, machine, migration_warnings,
-                   intake, journey, land, native, owner_choices, records, release_notes, repo, review, routing, spotted, story, score, task, time_records, upgrade)
+from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, githooks, ideas, machine, migration_warnings,
+                   intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
+from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
 
@@ -26,8 +27,8 @@ COMMANDS = [
     {
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
-        "args": [], "position": 50,
-        "listing": "| `forge next` | Says where things stand and gives the exact next command |",
+        "args": [(("--wait",), {"action": "store_true", "help": "Wait for the first new stop"})], "position": 50,
+        "listing": "| `forge next [--wait]` | Says where things stand, or waits for the first new stop |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
@@ -49,12 +50,13 @@ GROUP_HELP = {
 
 # A task's or fix's status, as WORK and CLOSE write it: what it means and what to run next.
 STATUS = {
-    "started": ("{label} is started; its worker hasn't run yet.", "forge work {item}"),
+    "started": ("{label} is started; its worker hasn't run yet.", "forge land {item}"),
     "working": ("A worker is building {label}.", "wait for it to finish, then forge close {item}"),
     "reviewing": ("{label} is being reviewed.", "wait for the review, then forge close {item}"),
     "fixing": ("Close stopped on {label}: {reason}.", "forge work {item}"),
     "waiting for checks": ("{label} is waiting for its checks.", "forge close {item}"),
     "checks failed": ("{label}'s checks failed.", "forge work {item}"),
+    "conflict": ("{label} has a merge conflict.", "forge work {item}"),
     "ready": ("{label} is ready to merge.",
               "merge its pull request, then forge next"),
 }
@@ -143,7 +145,9 @@ def signoff(top: Path, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
 @repo.command_cache(snapshot=True)
 def next_step(args: Any) -> int:
     top = repo.root()
-    from forge import fullrun
+    if getattr(args, "wait", False):
+        return stops.wait_for_stop(top)
+    from forge import doctor, fullrun
 
     if (top / "forge.toml").is_file():
         try:
@@ -151,13 +155,14 @@ def next_step(args: Any) -> int:
         except repo.Refused as refusal:
             if refusal.entry == repo.REFUSALS["added_work_min_gain"]:
                 raise
+    removed = doctor.tidy_finished(top)
     shown, version = release_notes.once(top)
-    notice = upgrade.release_notice(top) + fullrun.notices(top) + shown
+    notice = native.coordinator_warnings(top) + upgrade.release_notice(top) + fullrun.notices(top) + shown
     # Populate shared facts before concurrent readers can race on their first lookup.
     repo.forge_dir(top)
     repo.default_branch(top)
     story.worktrees(top)
-    # Independent network reads overlap each other and the bulk local history.
+    # Other network reads run while the migration warning check refreshes Git refs.
     with ThreadPoolExecutor(max_workers=6) as pool:
         open_fields = "headRefName,headRefOid,body,url,isDraft"
         open_read = pool.submit(board_facts._listing, top, "open", fields=open_fields)
@@ -172,8 +177,8 @@ def next_step(args: Any) -> int:
                    "checks": pool.submit(checks), "github": github_read}
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
-        history = board._machine_history(top)
         warnings = warning_read.result()
+        history = board._machine_history(top)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     lines = warnings + _report(
@@ -181,6 +186,8 @@ def next_step(args: Any) -> int:
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
     print("\n".join(owner_choices.first(top, step + notice + lines, (facts["github"] or {}).get("open", []))))
+    if removed:
+        print(f"Removed {removed} finished folders.")
     if version:
         release_notes.mark(top, version)
     return 0
@@ -192,25 +199,25 @@ def startable(top: Path) -> list[str]:
             if line.startswith("Next: forge task start ")]
 
 
-def context_hook(args: Any) -> int:
+@agychat.context
+def context_hook(args: Any, payload: dict[str, Any]) -> int:
+    if native.coordinator_hook(payload):
+        return 0
     top = repo.root()
-    # Short and offline: no GitHub, story history or per-worktree settings. The step line needs
-    # every story's record, so it stays in forge next.
-    print("\n".join(_hotspots(top, {}, 3) + ["Run forge next for the full picture."]))
-    notes = story.show(top, story.landed_ref(top), "docs/handover.md") or ""
-    heading = "## Decisions and lessons\n"
-    if heading in notes:
-        section = notes.split(heading, 1)[1].split("\n## ", 1)[0].rstrip()
-        print(heading + section)
+    if line := stops.hook_line(top, payload.get("session_id"), at_start=True):
+        print(line)
+    # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
+    print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
+                     + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
+    _, heading, notes = (story.show(top, story.landed_ref(top), "docs/handover.md") or "").partition("## Decisions and lessons\n")
+    if heading:
+        print(heading + notes.split("\n## ", 1)[0].rstrip())
     return 0
 
 
 def handoff_hook(args: Any) -> int:
     top = repo.root()
     path = repo.forge_dir(top) / "handoff.md"
-    old = path.read_text(encoding="utf-8") if path.is_file() else ""
-    heading = "## Decisions and lessons\n"
-    notes = old[old.index(heading):] if heading in old else heading
     lines = _report(top)
     step = ([journey.step_line(top, _report_config(top, {}), idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
@@ -219,6 +226,9 @@ def handoff_hook(args: Any) -> int:
                                        prefix="handoff-", suffix=".tmp", delete=False)
     try:
         with temp:
+            old = path.read_text(encoding="utf-8") if path.is_file() else ""
+            heading = "## Decisions and lessons\n"
+            notes = old[old.index(heading):] if heading in old else heading
             temp.write(f"# Forge handoff\n\n## Current state ({repo.now()[:10]})\n\n"
                        f"{current}\n\n{notes}")
         os.replace(temp.name, path)
@@ -229,12 +239,9 @@ def handoff_hook(args: Any) -> int:
 
 def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
-            facts: dict[str, Any] | None = None) -> list[str]:
+            facts: dict[str, Any] | None = None,
+            story_lines_by_key: dict[str, list[str]] | None = None) -> list[str]:
     """The lines `forge next` prints."""
-    agents = machine.view()["agents"]
-    running = sum(run.get("version") == __version__ and run.get("kind") == "work"
-        and not run.get("free") and not run.get("suspended_by") and bool(
-            run.get("admitted") or run.get("started_at")) for run in agents["entries"])
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
     parts: list[tuple[str, dict[str, Any]]] = []
@@ -252,9 +259,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         if branch.startswith(board.PREFIXES):
             _report_config(path, refusals)
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
-    cached_prs = history is not None
-    github = (facts["github"] if facts is not None else board_facts.prs(top)) if cached_prs else None
-    if github is None and cached_prs:  # the board's one try failed: unknown, no live call per item
+    github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
+    if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
         merged_prs, opened = set(), []
     elif github is None:
         merged_prs = {pr["headRefName"] for pr in _prs(top, "merged", "headRefName")} if trees else set()
@@ -286,6 +292,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals, history, readiness)
+        if story_lines_by_key is not None:
+            story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
                      for state in tasks if state.get("branch"))
         if history is not None:
@@ -384,8 +392,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     item_states.update((f"The fix {state['branch'].partition('/')[2]}", state)
                        for state, _ in fixes if state.get("branch"))
     report = (build + _due(top, history) + pinned + [line for alert in alerts.values() for line in alert]
-            + _hotspots(top, trees) + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
-            + lines + [f"Builds running: {running} of {agents['size']}"])
+            + _overlaps(top, list(item_states.items()), prs, (history or {}).get("states", {}))
+            + lines + ideas.next_lines(top, history))
     ready = [(index, report[index - 1].split(" is ready to merge", 1)[0].removeprefix("The fix "), line)
              for index, line in enumerate(report) if line.startswith(("Next: forge merge ", "Next: merge "))
              and index and " is ready to merge" in report[index - 1]]
@@ -397,7 +405,9 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         commands = {line for _, _, line in ready}
         report = [line for line in report if line not in commands]
         report.insert(ready[0][0], "Next: forge land " + " ".join(item for _, item, _ in ready))
-    return report
+    from forge import runner
+
+    return report + machine.capacity_lines() + runner.next_action(report) + _hotspots(top, trees)
 
 
 def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
@@ -454,15 +464,14 @@ def _hotspots(top: Path, trees: dict[str, Path], cap: int | None = None) -> list
     except spotted.Unreadable as problem:
         return [f"{spotted.PATH} on the default branch can't be read, so no hotspots are "
                 f"listed: {problem}."]
-    hotspots = spotted.hotspots(items)
-    if not hotspots:
+    if not items:
         return []
     files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
     whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
             for branch, path in trees.items()
             if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
     lines: list[list[str]] = []
-    for hotspot in hotspots:
+    for hotspot in spotted.hotspots(items, files):
         path, count = hotspot["path"], hotspot["count"]
         why, done = spotted.fix_text(path, hotspot["texts"])
         if path not in files or why in whys:
@@ -796,12 +805,12 @@ def _approval(top: Path, key: str, path: Path, title: str, digest: str,
                                  if story.BUILDERS.search(text) else "")
     if readiness is not None:
         readiness["stage"] = "waiting for approval"
-    return [f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why
-                                                  else "."),
+    waiting = f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why else ".")
+    if agychat.here():
+        return [waiting, "Next: Open the same repo in Claude Code or Codex. Run forge next there to approve the plan."]
+    return [waiting,
             f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
-            f"Next: in Codex, show {shown}, then ask request_user_input with id approve_plan_{digest}, "
-            'question "Approve this plan?", header "Approve plan" and choices "Approve plan", '
-            '"Request changes", "Stop"']
+            *approval.codex_guidance(shown, key, digest)]
 
 
 def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, doc: str, top: Path) -> list[str]:
@@ -819,6 +828,8 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     limit = config["cold_read_rounds"]
     if story.stopped(record, findings, limit):
         return _read_loop(key, doc, text)
+    if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
+        return [f"The cold read of {title} reached its round limit.", f"Next: forge read {key}"]
     if not story.passed(record, findings):
         why = f"round {done} of its cold read had findings"
         wait = [f"Cold read round {done} of {limit}: {len(story._latest(record, findings))} notes to answer."]
@@ -830,15 +841,6 @@ def _next_round(key: str, text: str, doc_hash: str, title: str, required: bool, 
     return [f"Planning {title}: {why}, so round {done + 1} is next.", *wait,
             f"Next: {f'give finding {number} in {notes} a disposition, then ' if number else ''}"
             f"forge read {key}"]
-
-
-def _read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
-    """A stopped cold-read loop's lines: the stop, its ready-to-ask question and the next step,
-    run in `where` for a spec, which forge read finds only in its own checkout."""
-    cd = f"cd {repo.quote(str(where))} && " if where else ""
-    record, _ = story._record(notes)  # pyright: ignore[reportPrivateUsage]
-    return [line.format(target=target, round=record["round"], question=story.read_question(doc, notes)) for line in
-            (story.REFUSALS["read_loop"][0], "Next: " + cd + story.REFUSALS["read_loop"][1])]
 
 
 def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: set[str],
@@ -863,15 +865,12 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
                     checks: str = "unknown", runs: list[dict[str, Any]] | None = None,
                     pr: dict[str, Any] | None = None
                     ) -> tuple[str | None, dict[str, Any]]:
-    """A matching close receipt grants readiness unless the current checks failed."""
+    """Report current blockers before honoring a matching close receipt."""
     try:
-        receipt = json.loads(repo.ready_path(item, top).read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        receipt = {}
-    if not isinstance(receipt, dict):
+        receipt = story.json_of(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
         receipt = {}
     status, branch = state.get("status"), state.get("branch")
-    # A finished item is never ready, so its review ref would go unread.
     ref = review_ref(top, branch, pr) if branch and status not in ("merged", "done", "hotspot") else ""
     record = time_records.from_body((pr or {}).get("body") or "") if ref else {}
     evidence = {}
@@ -893,6 +892,9 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
                 and ("round" not in state or run.get("round") == state["round"])]
         if live:
             status = "reviewing" if live[-1]["kind"] == "review" else "working"
+        elif any(e["open"] and e.get("reason") == "merge conflict"
+                 for e in wait_records(top, item, (pr or {}).get("body") or "")):
+            status = "conflict"
         elif checks == "fail":
             status = "checks failed"
         elif evidence:
@@ -944,8 +946,8 @@ def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None) -> str:
     head = (pr or {}).get("headRefOid") or _commit(top, f"refs/remotes/origin/{branch}")
     if re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
         repo.run("git", "fetch", "-q", "origin", head, cwd=top)
-    remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith("fix/") else ""
-    # A cached pull request can precede a drop or restoration already fetched from its branch.
+    remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith(("fix/", "task/")) else ""
+    # A cached pull request can precede a choice or other state already fetched from its branch.
     if remote and remote != head and (not head or repo.run(
             "git", "merge-base", "--is-ancestor", head, remote, cwd=top).returncode == 0):
         head = remote
@@ -1072,24 +1074,23 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
     if question := owner_choices.worker_question(top, item, pr):
         return [f"The worker on {label} asked a question. Ask the human:", question,
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
-    if not path and status not in ("ready", "merged", "done"):  # its checkout is on another machine
+    if not path and status not in ("ready", "merged", "done", "conflict"):  # its checkout is on another machine
         if pr or _commit(top, f"refs/remotes/origin/{state.get('branch', '')}"):
             return [f"{label} has no checkout on this machine.", f"Next: forge work {item}"]
         starter = board._starters(top).get(repo.state_path(item)) or "the person who started it"
         return [f"{label} was started by {starter} and runs on their machine."]
     if receipt.get("tidied") is True:
         return []
-    if status == "ready" and not path and repo.merge_setting(top) == "agent":
+    if status == "ready" and (not path or receipt.get("shared")) and repo.merge_setting(top) == "agent" and (
+            not path or repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]):
         return [f"{label} is ready to merge.", f"Next: forge merge {item}"]
     if status == "ready" and path and receipt.get("shared"):
-        if repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]:  # close here writes the receipt
-            if repo.merge_setting(top) == "agent":
-                return [f"{label} is ready to merge.", f"Next: forge merge {item}"]
-            return [f"{label} was closed clean on another machine; close it here to check it again.",
-                    f"Next: forge close {item}"]
         if repo.merge_setting(top) == "agent":
             return [f"{label} is ready to merge, but this worktree is behind its pull request.",
                     f"Next: git -C {repo.quote(str(path))} pull, then forge close {item}"]
+        if repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]:
+            return [f"{label} was closed clean on another machine; close it here to check it again.",
+                    f"Next: forge close {item}"]
     if status == "merged" and path:
         if repo.merge_setting(top) == "agent" and receipt.get("review") == "clean":
             return [f"{label} is merged; Forge needs to finish tidying up.",
@@ -1145,9 +1146,11 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         next_step = (step.format(**values) if step == "forge merge {item}"
                      else f"merge {url}, then forge next")
         return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
-    built = _builder(item, state, path or top, refusals) if step == "forge work {item}" else ""
-    if step == "forge work {item}" and not built and state.get("tool"):
-        built = f"  # {state['tool'].title()} builds it"
+    built = ""
+    if step in ("forge work {item}", "forge land {item}"):
+        built = _builder(item, state, path or top, refusals)
+        if not built and state.get("tool"):
+            built = f"  # {state['tool'].title()} builds it"
     wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
                              pr, checks, "build")
     return answered + [sentence.format(**values), *([wait] if wait else []),
@@ -1165,7 +1168,7 @@ def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) ->
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """The worker beside a forge work line, chosen as forge work chooses it, with where its
+    """The worker beside a build step, chosen as forge work chooses it, with where its
     settings came from, when a forge.local.toml sets any; "" otherwise."""
     cfg = _report_config(folder, refusals)
     if "local" not in cfg:

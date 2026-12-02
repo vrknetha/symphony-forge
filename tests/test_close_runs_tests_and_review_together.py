@@ -181,8 +181,8 @@ with socket.create_connection({address!r}) as connection:
                 left = _end_left(env.tmp)
                 assert not left, f"Close left processes running: {left}"
         assert roles == {b"tests", b"review"}, f"Started: {roles!r}\n" + output + errors
-    # Both P1 and P0 hold the fix; a P1 reaches the owner review stop.
-    blocked_review = priority in ("P1", "P0")
+    # A P0 needs a repair; an ordinary P1 becomes a named follow-up after its full review.
+    blocked_review = priority == "P0"
     assert process.returncode == (1 if red or blocked_review else 0), output + errors
     assert ("Ready:" in output) == (not red and not blocked_review)
     assert ("client test failed" if red else "client tests passed") in output + errors
@@ -218,6 +218,8 @@ def test_2_accepting_findings_still_refuses_failed_tests(env):
     item, where = _stop_with_remaining_findings(env)
     before = len(env.review_calls())
     result = env.close(item, "--resolve", "accept", "--reason", "Owner accepts the findings")
+    assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "client test failed" in result.stdout
     assert "Ready:" not in result.stdout

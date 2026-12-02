@@ -3,12 +3,54 @@ import json
 import os
 import re
 import shutil
+import sys
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 
 from forge import repo, review, story
 
 STATUS = "forge-full-suite"
+
+
+@contextmanager
+def release_trace(top: Path, sha: str):
+    from forge import __version__
+
+    output = os.environ.get("FORGE_MAP_OUTPUT")
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    if (not output or not run_id or os.environ.get("GITHUB_SHA") != sha
+            or os.environ.get("GITHUB_REF") != f"refs/heads/{repo.default_branch(top)}"
+            or repo.config(top)["repo"] != "forge-source"
+            or repo.run("git", "show-ref", "--verify", "--quiet", f"refs/tags/v{__version__}",
+                        cwd=top).returncode == 0):
+        yield None
+        return
+    group = int(os.environ.get("FORGE_GROUP", "1"))
+    folder = Path(output).resolve() / str(group)
+    folder.mkdir(parents=True, exist_ok=True)
+    sources = {path: sha256((top / path).read_bytes()).hexdigest()
+               for path in repo.git("ls-files", "src/forge", cwd=top).splitlines()
+               if path.endswith(".py")}
+    meta = dict(run=run_id, commit=sha, python=".".join(map(str, sys.version_info[:3])),
+                group=group, groups=int(os.environ.get("FORGE_GROUPS", "1")), sources=sources)
+    descriptor = folder / "run.json"
+    if descriptor.exists() and json.loads(descriptor.read_text("utf-8")) != meta:
+        raise repo.Refused("The trace folder contains a different full run.",
+                           "Use an empty trace folder and run the full suite again.")
+    descriptor.write_text(json.dumps(meta), "utf-8")
+    plugins = ",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"), "forge.function_map"]))
+    old_plugins = os.environ.get("PYTEST_PLUGINS")
+    os.environ.update(_FORGE_MAP_TRACE=str(folder), PYTEST_PLUGINS=plugins)
+    try:
+        yield folder
+    finally:
+        os.environ.pop("_FORGE_MAP_TRACE", None)
+        if old_plugins is None:
+            os.environ.pop("PYTEST_PLUGINS", None)
+        else:
+            os.environ["PYTEST_PLUGINS"] = old_plugins
 
 
 def next_run(top: Path) -> str:
@@ -31,10 +73,12 @@ def latest(top: Path) -> str:
     return repo.git("rev-parse", f"origin/{default}", cwd=top)
 
 
-def green(top: Path, *, reuse: bool = False) -> str:
-    sha = latest(top)
+def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
+    sha = exact if exact is not None else latest(top)
+    reuse = reuse and exact is None
     default = repo.default_branch(top)
-    missing = f"The latest commit on {default} has no green full test run."
+    subject = f"latest commit on {default}" if exact is None else "release commit"
+    missing = f"The {subject} has no green full test run."
 
     def forge_only(base: str, target: str) -> bool:
         from forge import sync
@@ -63,8 +107,7 @@ def green(top: Path, *, reuse: bool = False) -> str:
         except (ValueError, TypeError, AttributeError):
             return missing
         if status and status.get("state") == "failure":
-            return (f"The full test run on the latest commit on {default} failed."
-                    if commit == sha else missing)
+            return f"The full test run on the {subject} failed." if commit == sha else missing
         if reuse and not forge_only(commit, sha):
             return missing
         if status and status.get("state") == "success":
@@ -78,10 +121,14 @@ def run(top: Path) -> int:
         print("The full run ran no tests. Set test in forge.toml to run the whole suite.")
         return 1
     default = repo.default_branch(top)
-    scheduled = (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
-                 and bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ)
-    sha = repo.git("rev-parse", "HEAD", cwd=top) if scheduled else latest(top)
-    if not scheduled and repo.git("rev-parse", "HEAD", cwd=top) != sha:
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    generated = bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ
+    event_checkout = generated and (event == "schedule" or (
+        event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
+        and os.environ.get("GITHUB_SHA") == head))
+    sha = head if event_checkout else latest(top)
+    if head != sha:
         raise repo.Refused(
             f"The full run must use the latest commit on {default}. Next: "
             f"git switch {default} && git pull, then forge test --full.", "")
@@ -90,7 +137,8 @@ def run(top: Path) -> int:
             "The full run must use only committed files. Next: commit or set aside the changes, "
             "then forge test --full.", "")
     print(f"Full run command: {repo.grouped(top, command)}", flush=True)
-    status, report = review.test_run(top, command, sha, always=True)
+    with release_trace(top, sha) as trace:
+        status, report = review.test_run(top, command, sha, always=True)
     print(report)
     results = review.results_path(top)
     evidence = results.read_text("utf-8") if results.is_file() else ""
@@ -106,6 +154,9 @@ def run(top: Path) -> int:
                             or not pytest_run and runner_empty):
         print("The full run ran no tests. Set test in forge.toml to run the whole suite.")
         status = 1
+    if trace is not None and not status:
+        (trace / "passed").write_text(json.dumps(sorted(p.name for p in trace.glob("*.jsonl"))),
+                                      "utf-8")
     # The workflow publishes one result after every matrix group, including timed-out jobs.
     if os.environ.get("GITHUB_RUN_ID") and "FORGE_GROUP" in os.environ:
         return status

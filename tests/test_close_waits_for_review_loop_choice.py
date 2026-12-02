@@ -23,11 +23,11 @@ def stopped(env, kind="task"):
     doc = STORY_DOC.replace("Shoppers can save their basket with one click",
                             "Shoppers can **save** their basket at `app.py:3` with one click")
     item, where = env.start_approved_task(doc) if kind == "task" else env.start_fix()
-    # Both fixes and story parts use the configured two-review limit by default.
+    # An open P0 stops the item after its second review.
     final_round = 2
     for number in range(1, final_round + 1):
-        env.reviews(blocked({**finding("P1", "Round 1 defect", "src/a.py"),
-                             "body": "Gain 4, Work 1, Harm 2\nNormal saves lose the basket."}))
+        env.reviews(blocked({**finding("P0", "Round 1 defect", "src/a.py"),
+                             "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Normal saves lose the basket."}))
         env.commit(where, "app.py", f"print({number})\n")
         env.commit(where, "src/a.py", f"pass  # review round {number}\n")
         result = env.close(item)
@@ -121,11 +121,13 @@ def test_2_recorded_choice_unlocks_the_item(env, choice):
     env.commit(where, "src/a.py", "pass  # human choice implemented\n")
     # An accepted finding comes back only as a disputed keep with new evidence of harm.
     title = "Disputed keep 1: Round 1 defect loses saved baskets" if choice == "accept" else "A new defect"
-    new_finding = {**finding("P1", title, "src/a.py"), "body": "Gain 4, Work 1, Harm 2\nEvidence"}
+    new_finding = {**finding("P1" if choice == "more" else "P0", title, "src/a.py"),
+                   "body": "Gain 4, Work 1, Harm 2\nEvidence" if choice == "more" else
+                   "Gain 5, Work 1, Harm 5\nCase: normal use - A shopper loses their basket."}
     # More keeps the earlier blocker active; split and accept start from a clean review.
     if choice == "more":
-        earlier = {**finding("P1", "Round 1 defect", "src/a.py"),
-                   "body": "Gain 4, Work 1, Harm 2\nNormal saves lose the basket."}
+        earlier = {**finding("P0", "Round 1 defect", "src/a.py"),
+                   "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Normal saves lose the basket."}
         env.reviews(blocked(earlier, new_finding))
     else:
         env.reviews(blocked(new_finding))
@@ -148,7 +150,7 @@ def test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals(env
     assert env.close(item).returncode == 1
     evidence = "src/a.py:1 Proven harmless"
     assert env.close(item, "--dismiss", "1", "--because", evidence).returncode == 0
-    defect = {**finding("P1", "Unfixed defect", "src/a.py", line=2), "body": "Gain 4, Work 1, Harm 2\nEvidence for: Unfixed defect"}
+    defect = {**finding("P0", "Unfixed defect", "src/a.py", line=2), "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Evidence for: Unfixed defect"}
     env.commit(where, "app.py", "print(2)\n")
     env.commit(where, "src/a.py", "pass\npass  # unfixed defect\n")
     env.reviews(blocked(safe, defect))
@@ -165,7 +167,7 @@ def test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals(env
     assert reviewed.returncode == 0, reviewed.stderr
     assert len(env.review_calls()) == before + 1
     prompt = env.prompt()
-    assert "Unfixed defect (src/a.py:2): Gain 4, Work 1, Harm 2\nEvidence for: Unfixed defect" in prompt
+    assert "Unfixed defect (src/a.py:2): Gain 5, Work 1, Harm 5\nCase: normal use - Evidence for: Unfixed defect" in prompt
     # The owner's acceptance reaches the reviewer as known and accepted, not as a ruling.
     known = prompt.split("## Known and accepted", 1)[1].split("##", 1)[0]
     assert f"Unfixed defect (src/a.py): accepted by the owner: Human accepted the remaining finding: {reason}" in known
@@ -196,6 +198,8 @@ def test_6_live_story_changes_allow_owner_accept_and_keep_earlier_acceptance(env
     if phase == "before-accept":
         # The owner's current choice now applies after scope changes; later work still expires it.
         accepted = env.close(item, "--resolve", "accept", "--reason", reason)
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         assert "Ready:" in accepted.stdout
         assert len(env.review_calls()) == before

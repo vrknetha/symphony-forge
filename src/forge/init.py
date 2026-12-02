@@ -108,7 +108,7 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.explore.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.1-terra"
 effort = "medium"
 subagents = "gpt-6-luna"
 subagent_effort = "max"
@@ -116,6 +116,10 @@ subagent_effort = "max"
 [models.explore.claude]
 model = "claude-haiku-5-5"
 effort = "high"
+
+[models.explore.antigravity]
+model = "gemini-4-neon"
+effort = "low"
 
 [models.grill.codex]
 model = "gpt-6.1-terra"
@@ -237,6 +241,9 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
             next((command for marker, command in STACKS if (top / marker).is_file()), NODE_TEST))
     fast_test = ("node scripts/test.mjs {base}"
                  if starter and "scripts/affected.mjs" in _starter_files(starter) else "")
+    if starter == "react":
+        test += " --group {group}/{groups}"
+        fast_test += " --group {group}/{groups}"
     return {
         "forge.toml": (sync.read(top / "forge.toml") if (top / "forge.toml").exists() else
                        _settings("prototype", "ci" if actions == "yes" else "local", test,
