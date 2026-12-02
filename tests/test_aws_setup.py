@@ -193,7 +193,7 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
                   "tenancy,Value=Shared", "preInstalledSw,Value=NA", "capacitystatus,Value=Used"):
         assert f"Type=TERM_MATCH,Field={field}" in price, field
     # Both functions get Forge's packaged code after the stack is made, and each answers through
-    # index.handler with the inert bootstrap: nothing starts before the real handlers ship.
+    # index.handler. The public webhook remains inert until the intake part ships.
     uploads = [call[call.index("--function-name") + 1] for call in calls if call[:2] == ["lambda", "update-function-code"]]
     assert sorted(uploads) == [f"{STACK}-timer", f"{STACK}-webhook"]
     assert kinds.index("lambda update-function-code") > kinds.index("cloudformation create-stack")
@@ -203,7 +203,8 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         unpacked = tmp_path / function
         with zipfile.ZipFile(repo.bin / f"{function}.zip") as packed:
             packed.extractall(unpacked)
-        ran = subprocess.run([NODE, "-e", "require('./index.js').handler({}).then(r => console.log(JSON.stringify(r)))"],
+        ran = subprocess.run([NODE, "-e", "require('./index.js').handler({requestContext: {}, "
+                              "action: 'verify-installation'}).then(r => console.log(JSON.stringify(r)))"],
                              cwd=unpacked, capture_output=True, text=True, timeout=60)
         assert json.loads(ran.stdout) == answer, ran.stderr
     first_params = stack["params"]

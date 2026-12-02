@@ -339,6 +339,8 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         assert "so setup made no second one." in done.stdout
         assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
         assert ["lambda", "get-function"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert "Verified the GitHub App can reach only acme/demo." in done.stdout
         assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
     elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
