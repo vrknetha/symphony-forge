@@ -348,6 +348,9 @@ def test(args) -> int:
         from forge import review
         top = repo.root()
         cfg = repo.config(top)
+        place = repo.test_place(cfg)
+        closing = args.change and not (place == "ci" and os.environ.get("FORGE_WORKER") == "1"
+                                       and os.environ.get("GITHUB_ACTIONS") != "true")
         if not (cfg["fast_test"] or cfg["test"]):
             sample = repo.sample_data(top, cfg)
             if not args.change or sample:
@@ -360,20 +363,20 @@ def test(args) -> int:
         base = f"origin/{repo.default_branch(top)}"
         if repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
             raise repo.Refused(f"Fetch {base} first: run git fetch origin, then forge test.", "")
-        if args.change and repo.test_place(cfg) == "local":
+        if closing and place == "local":
             # Include incoming changes merged into this PR, even under Actions'
             # synthetic merge. Main's current tip alone hides their test files.
             merges = repo.git("rev-list", "--merges", f"{base}..HEAD", cwd=top).splitlines()
             if merges:
                 base = repo.git("merge-base", "--octopus", base,
                                 *(f"{commit}^1" for commit in merges), cwd=top)
-        command = review.close_test(top, base, closing=args.change)
-        if not args.change:
+        command = review.close_test(top, base, closing=closing)
+        if not closing:
             command = skip_browser(top, command)
         # CI groups reuse their own passes; explicit ungrouped commands always execute.
         status, report = review.test_run(top, command, base,
-                                        always=not (args.change and "FORGE_GROUPS" in os.environ),
-                                        closing=args.change)
+                                        always=not (closing and "FORGE_GROUPS" in os.environ),
+                                        closing=closing)
         print(report)
         return status
     from forge import review
