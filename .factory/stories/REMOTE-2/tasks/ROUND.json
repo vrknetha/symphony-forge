@@ -7,8 +7,121 @@
     "head": null,
     "start": "841e36393deffbd40b1502df9ff45e4936dccd2e"
   },
+  "known": [
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 117,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Remote Codex worktrees have no .codex/hooks.json in the host clone, bypassing Forge's deny hook",
+      "work": 1
+    },
+    {
+      "area": "_work() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 222,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge work refuses single-tool Codex repos from a terminal before dispatching to SSH",
+      "work": 1
+    },
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 115,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "SSH prepare omits origin/<default> from input.bundle, failing update-ref when default advances",
+      "work": 1
+    },
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 121,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "SSH prepare packs and uploads the entire Git history on every build round",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "63d3a9d49e59d6b15867bdb7d73b3a702720039317e04d2d068558abbcf160c6",
+    "changed": "6af9f1cf41f95a96448ad499c89bc1d714d4c1600d231d876d5adfd98016d436",
+    "commit": "d8dc7f61483817bdf923f005aba1ba1d8c015dff",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 4\nRaise: Security\nRemote Codex rounds run in a linked worktree (`$run/worktree`) under `$clone`, bypassing Forge's `PreToolUse` deny hook because `$clone` has no checked-out `.codex/hooks.json`.\n`src/forge/box_ssh.py:106` initializes `$clone` with `git init -q \"$C\"` (empty working tree), and `src/forge/box_ssh_rounds.py:113-117` fetches `input.bundle` into `refs/heads/forge-round/...` and adds `$run/worktree` without materializing `.codex/hooks.json` or `.codex/config.toml` in `$clone`. As documented in `src/forge/codex.py:68-69` and modeled in `tests/stubs/codex-app-server:109-113`, Codex `0.171.0` reads project hooks for linked worktrees from the main checkout (`$clone/.codex/hooks.json`), not from the linked worktree. Consequently `hooks/list` in `src/forge/codex_turn.py:197` returns no project hooks on the Linux host, so Forge's `deny` hook (`src/forge/deny.py`) blocking `rm -rf`, `git commit --no-verify`, and force pushes never runs there even though `box_ssh.py:121` required trusting `$clone` for Forge's checks. `tests/test_ssh_build_round.py::test_1_build_tests_logs_and_commits_follow_the_selected_tool` does not check that the host's `hooks/list` loaded Forge's hooks. Populate `$clone/.codex/hooks.json` and `$clone/.codex/config.toml` from `saved[\"base\"]` (without creating a branch in `refs/heads`) during `prepare()`, and assert in `test_1` that the host stub's `hooks/list` returns Forge's hooks.\nCase: normal use - running any Codex build round on the configured Linux host via `forge work`.",
+        "file": "src/forge/box_ssh_rounds.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 117,
+        "priority": "P1",
+        "title": "Remote Codex worktrees have no .codex/hooks.json in the host clone, bypassing Forge's deny hook",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nA repo configured with `tools = \"codex\"` and `boxes = \"ssh\"` refuses `forge work` from a terminal even when the Linux host is ready, because `worker.py` evaluates local native routing before remote dispatch.\nAt `src/forge/worker.py:219-224`, `remote = box_rounds.candidate(...)` succeeds, but line 222 unconditionally calls `repo.route(config, family, command=\"work\", item=item)`. In `src/forge/repo.py:852-858`, when `cfg[\"tools\"] != \"both\"` and `coordinator()` is `None` (a plain terminal outside a Codex session), `repo.route` refuses with `REFUSALS[\"no_session\"]` before the SSH round can launch. In addition, if `box_rounds.prepare` fails at `src/forge/worker.py:362-379` and falls back to native Codex (`is_native = True`), line 261 already skipped printing `building`, lines 232-234 computed `kind` with `is_native=False` (`\"Fix\"` instead of `\"Build\"`/`\"Lite\"` on later rounds), and line 372 commits `state` a second time when `land_rounds` is set. Defer `repo.route` until local execution (either when `candidate()` returns `None` or inside the fallback path after `prepare()` fails).\nCase: normal use - running `forge work <item>` from a terminal in a repo with `tools = \"codex\"` and `boxes = \"ssh\"` when the Linux host is ready.",
+        "file": "src/forge/worker.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 222,
+        "priority": "P1",
+        "title": "forge work refuses single-tool Codex repos from a terminal before dispatching to SSH",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\n`box_ssh_rounds.prepare` bundles only `HEAD` and then runs `git update-ref` for `saved[\"base\"]`, which fails with a nonexistent object error whenever `origin/<default>` moved after `worker.prepare()`.\nIn `src/forge/box_rounds.py:76-78`, `saved[\"base\"]` is resolved from `origin/<default>` after `worker.prepare()` has released the item lock and after `close.branch_pr` and `box_ssh_rounds.ready` network calls. `src/forge/box_ssh_rounds.py:121` creates `input.bundle` with only `HEAD`. When another worktree, `forge land --all`, or the background runner runs `git fetch origin <default>` on the shared `.git` object store in between, `saved[\"base\"]` is no longer an ancestor of `HEAD` and is missing from `input.bundle`. On the host, line 113 first creates `refs/heads/forge-round/<round_id>/<branch>` and then line 115 (`git -C \"$clone\" update-ref {base} {saved[\"base\"]}`) fails\u2014falling back to the laptop and leaving an orphan `forge-round/` branch and run directory on the host. Transfer both `HEAD` and `refs/remotes/origin/<default>` (or push both over SSH) so `saved[\"base\"]` is always present before `update-ref`.\nCase: normal use - another worktree or `forge land --all` fetches `origin/<default>` on the shared `.git` store between `worker.prepare()` and `box_rounds.prepare()`.",
+        "file": "src/forge/box_ssh_rounds.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 115,
+        "priority": "P1",
+        "title": "SSH prepare omits origin/<default> from input.bundle, failing update-ref when default advances",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Scale\n`src/forge/box_ssh_rounds.py:121` runs `git bundle create <bundle> HEAD` with no exclusion basis on every `forge work` round, re-packing and uploading the repository's entire Git history from root over SSH even though `$clone` on the host already holds prior commits.\nOn a realistic repository with 100 MB+ of history (code plus screenshots/design assets), every normal build round pays a full-clone pack and upload over SSH, whereas `collect()` at `src/forge/box_ssh_rounds.py:182-184` already uses incremental `git fetch` over SSH. Switching `prepare()` to `git push` over SSH (using the same `core.sshCommand` pattern as `collect()`) transfers only missing objects and avoids full-history uploads on every round.\nCase: normal use - running repeated `forge work` rounds over SSH on a repository with 100 MB+ of Git history.",
+        "file": "src/forge/box_ssh_rounds.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 121,
+        "priority": "P1",
+        "title": "SSH prepare packs and uploads the entire Git history on every build round",
+        "work": 2
+      }
+    ],
+    "id": "9359c3ea-0947-4ca0-b59f-390bdd32cf5f",
+    "last_finding_number": 4,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T15:26:22.688195+00:00",
@@ -18,6 +131,10 @@
       "at": "2026-12-02T15:26:51.205540+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:14:32.840939+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
