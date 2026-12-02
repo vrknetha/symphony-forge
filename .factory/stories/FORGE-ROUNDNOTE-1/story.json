@@ -7,11 +7,15 @@
     "start": "00c7dc2607ed5df82cbff2e8e66c5c653c48a224"
   },
   "doc": "plans/FORGE-ROUNDNOTE-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-02T09:03:22.903730+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:34:42.564383+00:00",
+      "step": "read"
     }
   ],
   "title": "Send coordinator notes to the current builder round",
