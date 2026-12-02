@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/release-notes/v1.2.56.md\tThe known issue \"AWS runner setup permissions need live verification\" has no Workaround, so tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on fails on main (0ffe33460) as well as on this branch.",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 1,
+      "text": "The known issue \"AWS runner setup permissions need live verification\" has no Workaround, so tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on fails on main (0ffe33460) as well as on this branch.",
+      "from": "worker",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/sync.py\tKeep legacy cleanup from removing a project\u2019s marketplace declaration\tFORGE-PLUGIN-1/RENAME",
       "kind": "bug",
       "path": "src/forge/sync.py",

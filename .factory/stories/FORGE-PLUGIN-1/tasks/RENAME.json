@@ -31,7 +31,7 @@
       "gain": 4,
       "harm": 4,
       "line": 848,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -93,28 +93,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b0eb6991a9113c44981d850727c97a8ec70fcf5ee159631854b37bb7cc5f0128",
-    "changed": "a806d4d112c6e36fc061812f70f00ba22c4ba0e8d45520f28c292b2b698ab5ed",
-    "commit": "afd378bf5f5532f989ea6df6cdc1657a9924c290",
+    "branch_diff": "f126f3fd47a139bd654dca34a31ce590b1f78efaa0aec324a7e174b494f96b51",
+    "changed": "731aabe87e524570da4959f6aa19fe269e4b86a0a21277944f4923a33b827136",
+    "commit": "0eda54aa5932202159d56ef448cdc6ddd109efaf",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - a user runs sync after the marketplace rename reaches main but before the release tag advances. The catalog still references v1.2.56, whose plugin was named `forge`. Line 859 checks only the catalog ID and user scope, so the old payload can pass verification and trigger removal of the legacy install. On reload, it still competes with another publisher\u2019s `forge` plugin for hooks. The real-CLI test creates a local v1.2.56 tag containing the renamed manifest, so it misses this release interval. Read `.claude-plugin/plugin.json` from the listed replacement\u2019s `installPath` and require its name to be `symphony-forge` before cleanup. If verification fails, keep the legacy install and issue the retry warning. [Claude Code\u2019s entry-name and manifest-name rules](https://code.claude.com/docs/en/plugins/loading#entry-name-and-manifest-name)",
-        "file": "src/forge/sync.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 859,
-        "priority": "P1",
-        "title": "Verify the installed plugin\u2019s manifest name before removing forge@forge",
-        "work": 2
-      }
-    ],
-    "id": "e9a0e723-6a7f-4f43-b4dc-c17d8e559b3f",
-    "status": "blocked"
+    "findings": [],
+    "id": "692e31af-2c18-46b9-9602-37e5d27678d7",
+    "status": "clean"
   },
   "reviewer": "codex",
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
@@ -163,6 +152,10 @@
       "at": "2026-12-02T04:52:10.248207+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:31:15.103461+00:00",
+      "step": "review"
     }
   ],
   "stop": {
