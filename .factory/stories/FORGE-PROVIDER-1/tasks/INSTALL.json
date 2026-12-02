@@ -347,7 +347,7 @@
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -362,13 +362,23 @@
     {
       "at": "2026-12-02T04:40:12.090434+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:48:38.477791+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "a89880be29a7bee113df3f6f5edcbe393c196f9c",
-    "keys": {},
-    "round": null
+    "close": "b5d1ff54-f897-4e2b-b04f-498924ed3d7d",
+    "head": "94f7ea5c99ef01a73b263f9c66c87656465ab48c",
+    "keys": {
+      "the open P0 not done: setup run again with the setting raised or removed lets machines start again in src/forge/aws_install.py": 1,
+      "the open P0 reverse only the budget action owned by the forge stack in src/forge/aws_install.py": 1,
+      "the open P0 stack updates discard existing owner and cost-allocation tags in src/forge/aws.py": 1,
+      "the open P0 the template fingerprint forces an update the shipped setup policy cannot perform in src/forge/aws.py": 1
+    },
+    "round": 1
   },
   "tool": "claude",
   "worker": "claude"
