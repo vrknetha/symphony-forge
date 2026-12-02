@@ -12,7 +12,7 @@ import pytest
 from aws_fakes import aws_calls, aws_client, aws_state, clear_aws_calls, install_fake_aws, set_aws_state
 
 STORY = "FORGE-PROVIDER-1"
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows")
+pytestmark = [pytest.mark.platform, pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows")]
 ACCOUNT, REGION, STACK = "123456789012", "ap-south-1", "forge-runners-42"
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/ForgeSetup/owner"}
 BOUNDARY = f"arn:aws:iam::{ACCOUNT}:policy/{STACK}-boundary"
