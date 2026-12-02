@@ -1,0 +1,16 @@
+{
+  "base": "542d5d86955c55d7e5c755119f0ccbf7b278b921",
+  "branch": "fix/codex-build-rounds-send-the-host-s-memor",
+  "done_when": "A Forge Codex run's request leaves out host memory and the skill list, and a live comparison on a signed-in Codex subscription shows fewer input tokens",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T14:49:18.722270+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Codex build rounds send the host's memory and skill list with every request, which wastes input tokens. Forge's own Codex runs should leave them out through Codex request config keys, each proven with a live comparison on a signed-in Codex subscription (no API key). The code was built and reviewed as part TOKENS-1 HOST, which the 25 Nov story split left out"
+}
