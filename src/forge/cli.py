@@ -184,8 +184,10 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     except repo.Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.
         if args.words in ("land", "merge"):
-            from forge import merge, runner
+            from forge import merge, runner, stops
             if refusal.entry is merge.REFUSALS["red_default"]:
+                if args.words == "merge":  # an earlier notice would keep the runner off the part; land lifts its own
+                    stops.lift(Path.cwd(), args.item, keep_stop=True)
                 runner.wake(Path.cwd())
         raise
     except subprocess.CalledProcessError as exc:

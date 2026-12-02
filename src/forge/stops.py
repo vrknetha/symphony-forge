@@ -83,13 +83,14 @@ def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | N
     return recorded is not None and recorded == _sig(top, item, tree)
 
 
-def lift(top: Path, item: str) -> None:
-    """Clear the owner's stop and parked state when a person runs forge land on this item."""
+def lift(top: Path, item: str, *, keep_stop: bool = False) -> None:
+    """Clear the owner's stop and parked state when a person runs forge land on this item;
+    with keep_stop, clear only the parked state."""
     path = _path(top)
     with codex._one_at_a_time(path):
         data = _read(path)
         changed = False
-        if item in data["stopped"]:
+        if item in data["stopped"] and not keep_stop:
             data["stopped"] = [x for x in data["stopped"] if x != item]
             changed = True
         if item in data["told"]:
