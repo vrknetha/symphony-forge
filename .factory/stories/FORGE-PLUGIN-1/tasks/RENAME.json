@@ -1,10 +1,24 @@
 {
   "branch": "task/FORGE-PLUGIN-1-RENAME",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T03:24:33.641948+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "98ccb75e519540d56947f242f9eeb0e2f6ae91d5",
+    "keys": {},
+    "round": null
+  },
+  "tool": "claude",
+  "worker": "claude"
 }
