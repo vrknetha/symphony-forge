@@ -1,0 +1,16 @@
+{
+  "base": "ac24cef1abf50ba3cbdc6df20e08c49b591c060d",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-worke",
+  "done_when": "src/forge/release-notes/v1.2.56.md tells agents that a worker's local change check in a CI-tested repo runs touched tests and type checks and the full suite runs once in CI",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T07:18:12.213242+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.56 release notes miss the worker change check fix: in a repo that tests in CI, a worker's local change check now runs only touched tests and type checks"
+}
