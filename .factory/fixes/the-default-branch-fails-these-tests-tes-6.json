@@ -1,0 +1,16 @@
+{
+  "base": "9c822ded3c6f6dbdc0ef4cb710130475daac984f",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-6",
+  "done_when": "These tests pass on the default branch: tests/test_settled_rounds.py::test_2_review_keeps_all_settlements_and_blocks_only_new_findings",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T10:23:12.143212+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_settled_rounds.py::test_2_review_keeps_all_settlements_and_blocks_only_new_findings"
+}
