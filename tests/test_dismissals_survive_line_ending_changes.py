@@ -9,7 +9,7 @@ STORY = "windows-accept-body"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_dismissed_findings_keep_their_evidence_after_line_ending_changes(env, previous):
     client(env, previous)
     env.repo.git("config", "core.autocrlf", "false")

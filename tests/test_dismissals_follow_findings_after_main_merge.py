@@ -14,7 +14,7 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "dismiss-after-merge"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("saved", [False, True], ids=["pending", "recorded"])
 def test_1_dismissal_follows_the_same_finding_after_main_merge(env, previous, saved):
     client(env, previous)

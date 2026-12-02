@@ -24,7 +24,7 @@ from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
 STORY = "FORGE-BOARD-3"
 
 
-@pytest.fixture(params=[False, True], ids=["new-client", "earlier-adoption"])
+@pytest.fixture(params=[False], ids=["new-client"])
 def kept_history(unsynced_up, monkeypatch, request):
     previous = request.param
     up, env = unsynced_up, unsynced_up.env

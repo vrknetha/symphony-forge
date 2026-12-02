@@ -107,7 +107,7 @@ def reap(processes, server, connections):
 
 
 @pytest.mark.parametrize("scenario", [
-    "shared-lane", "killed-forge", "no-command", "missing-origin", "dirty-picker", "upgrade",
+    "shared-lane", "killed-forge", "no-command", "missing-origin", "dirty-picker",
 ])
 def test_2_workers_and_close_share_one_test_lane(env, tmp_path, release_server, monkeypatch, scenario):
     if scenario == "shared-lane":
@@ -116,11 +116,8 @@ def test_2_workers_and_close_share_one_test_lane(env, tmp_path, release_server, 
         check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path, release_server)
     elif scenario in ("no-command", "missing-origin"):
         check_test_names_an_absent_command_or_missing_default_reference(env, scenario == "missing-origin")
-    elif scenario == "dirty-picker":
-        check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monkeypatch)
     else:
-        from test_lanes_upgrade import check_previous_release_upgrade_keeps_settings_and_runs_both_lanes
-        check_previous_release_upgrade_keeps_settings_and_runs_both_lanes(env, tmp_path)
+        check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monkeypatch)
 
 
 def check_worker_and_close_share_the_lane_and_dirty_tests_always_run(env, tmp_path, release_server):

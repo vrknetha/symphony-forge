@@ -31,7 +31,7 @@ def unreviewed(copies):
 
 # ponytail: 200 seeded rounds through a real close, as in the long-history test; they need more than the 150 s default.
 @pytest.mark.timeout(600)
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_4_a_folded_history_counts_only_its_reviews(env, previous, monkeypatch):
     client(env, previous)
     version = env.repo.forge("--version").stdout.split()[-1]

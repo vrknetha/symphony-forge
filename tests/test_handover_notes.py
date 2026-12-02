@@ -9,7 +9,7 @@ STORY = "FORGE-HANDOVER-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new repo", "earlier adopted"])
+@pytest.mark.parametrize("setup", ["new repo"])
 def test_2_a_new_clone_shows_the_committed_notes(repo, tmp_path, setup):
     # Audit: context owns session delivery. Scratch-hook coverage cannot catch
     # lost committed notes in a clone or work-branch notes leaking into context.

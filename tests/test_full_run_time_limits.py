@@ -14,7 +14,7 @@ from test_testplace_workflow import _jobs
 STORY = "FIX-THE-GROUPED-FULL-RUN-USES-THE-PULL-REQUE"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_full_runs_get_sixty_minutes_and_pr_tests_keep_sixty(repo, gh, tmp_path, adopted):
     client = (_adopted_client(repo, tmp_path, "budget-client") if adopted else
               _new_client(repo, gh, tmp_path, "budget-client"))

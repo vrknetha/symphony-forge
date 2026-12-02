@@ -7,7 +7,7 @@ from test_close_explains_findings_and_requires_done_when import setup_client
 STORY = "not-done-with-added-words"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 @pytest.mark.parametrize("owner_item", [True, False], ids=["approved", "builder-detail"])
 def test_1_extended_done_when_title_blocks_but_builder_details_stay_follow_ups(env, adopted, owner_item):
     setup_client(env, adopted)

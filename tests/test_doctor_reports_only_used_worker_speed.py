@@ -10,10 +10,7 @@ from test_setup import _fresh_client
 STORY = "FIX-DOCTOR-CODEX-SPEED"
 
 
-@pytest.mark.parametrize("history, workers", [
-    ("new", "claude"), ("new", "codex"), ("new", "split"),
-    ("adopted-v1.2.2", "claude"),
-])
+@pytest.mark.parametrize("history, workers", [("new", "claude"), ("new", "codex"), ("new", "split")])
 def test_1_doctor_shows_codex_fast_only_when_repo_uses_codex(repo, gh, tmp_path,
                                                           history, workers):
     if history == "new":

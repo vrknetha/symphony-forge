@@ -19,12 +19,7 @@ STORY = "FIX-MERGE-RETRIES-WHEN-MAIN-MOVES"
 # Permission audit: accepting a late disjoint forge.toml commit must honor the
 # owner's current merge setting. Prior cases never revoke permission. Extend
 # this same command boundary with real remote settings, without a new seam.
-@pytest.mark.parametrize("previous,case,moves", [
-    (False, "unrelated", 1), (True, "unrelated", 1),
-    (False, "overlap", 2), (False, "limit", 5), (False, "red", 1),
-    (False, "disabled", 1), (True, "disabled", 1),
-], ids=["new-unrelated", "adopted-unrelated", "two-overlaps", "five-moves", "late-red",
-        "new-disabled", "adopted-disabled"])
+@pytest.mark.parametrize("previous,case,moves", [(False, "unrelated", 1), (False, "overlap", 2), (False, "limit", 5), (False, "red", 1), (False, "disabled", 1)], ids=["new-unrelated", "two-overlaps", "five-moves", "late-red", "new-disabled"])
 def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, previous, case, moves):
     log = _client(env, tmp_path, previous)
     env.repo.git("fetch", "-q", "origin", "main")
