@@ -2347,15 +2347,17 @@ Land prints the owner's question, open findings and failing checks, then exits w
 (needs a choice). It does not wait or send the worker back while the stop is unanswered.
 Record the choice with
 `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
-Then run `forge land <item>` again. Land also prints open findings and failing checks when it
-stops for another reason or hands a round to a session subagent.
+Close saves the choice and returns while checks run. The runner resumes the item from the saved
+choice. If you run Forge by hand, use the next command that close prints.
+Land also prints open findings and failing checks when it stops for another reason or hands a
+round to a session subagent.
 More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
 Split creates one follow-up fix with
 every open finding's title and file:line in its why and Done-when. Close records the fix on the
 item, prints its name, and lets this item continue without those findings.
 Accept puts every remaining finding of the latest review in Known issues as a follow-up with
-the owner's reason. Close carries on without checking whether code or the default branch changed
-since that review. Close still requires green checks; later work needs another review.
+the owner's reason. The next close still requires green checks and reviews any later work.
+New repositories get this behavior at setup. Existing repositories get it on upgrade.
 A stop that asks the owner needs a recorded choice with `forge close --resolve`.
 A merge of the default branch or a clean review does not clear it. Close repeats the question.
 Land runs at most one fix round, including across session handbacks. If findings, tests or checks
@@ -2385,7 +2387,8 @@ choices. Ask the owner exactly that question. Record the choice with
 `forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
 `forge work <item>`. Use `--resolve switch --tool <family>` to choose Claude, Codex or Antigravity
 for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
-to Claude. `forge next` shows the builder. Every choice buys one more round before Forge asks again.
+to Claude. Close saves the choice and returns while checks run. `forge next` shows the builder.
+Every choice buys one more round before Forge asks again.
 
 At the cold-read round limit, Forge gives a Harm 4 or 5 note one more round if the previous round
 had no such note. When the read ends, open story notes become must-prove checks and the plan

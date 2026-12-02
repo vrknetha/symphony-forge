@@ -166,6 +166,10 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                                state["review"], sum(step["step"] == "review" for step in state.get("steps", [])), {})
             if choice == "accept":
                 result = state["review"]
+                base = f"origin/{repo.default_branch(top)}"
+                # Accept the current branch and plan. Changes after this choice need review.
+                result.update(changed=review.fingerprint("HEAD", item, top, state, base),
+                              branch_diff=review.fingerprint("HEAD", item, top, state, base, branch_diff=True))
                 dismissed = {d["finding"] for d in result["dismissals"]}
                 result["dismissals"].extend(
                     {"finding": number, "because": f"Human accepted the remaining finding: {reason}",
@@ -174,7 +178,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                     if number not in dismissed and not score.pending(finding)
                     and finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP)
                 result["status"] = "clean"
-                score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", result),
+                score.remember(_known(top, item, state, base, result),
                                result, sum(step["step"] == "review" for step in state.get("steps", [])), {})
             defaulted = state["stop"].get("by") == "default"
             # the next worker round hears the owner's choice, including one reversing the default
@@ -184,9 +188,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             _save(top, item, state, f"Record the human's review loop choice: {choice}")
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
-            if choice != "accept":  # acceptance publishes after the final review records
-                checks.push_after_checks(top, repo.current_branch(top))  # every machine's board sees the wait end
+            if choice != "accept" and checks.push_after_checks(top, repo.current_branch(top), wait=False):
                 _refresh_record(top, item, state)
+            if choice == "accept":
+                print(f"Recorded the human's choice.\nNext: forge land {item}")
+                return 0
         if choice in ("switch", "same", "more"):
             print(f"Recorded the human's choice.\nNext: forge work {item}")
             return 0
@@ -201,8 +207,6 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             else:
                 print(f'Next: forge fix amend {item} --done "<done when>" --because "<why>"')
             return 0
-        if not continued:
-            print("Recorded the human's choice.")
     if not switch:
         check_stop(item, state, top)
     question = owner_choices.worker_question(top, item, branch_pr(top, state))
@@ -884,7 +888,7 @@ def synced_changes(top: Path) -> list[str]:
     return [entry[3:] for entry in status.split("\0") if entry and not entry.startswith(f"?? {hooks}")]
 
 
-def _push_ready(top: Path, branch: str, *, reviewed: bool = False) -> None:
+def _push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True) -> bool:
     """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
     tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
                     "refs/tags/forge-start/", cwd=top).splitlines()
@@ -894,22 +898,22 @@ def _push_ready(top: Path, branch: str, *, reviewed: bool = False) -> None:
                         cwd=top).splitlines()
     tags = list(dict.fromkeys(tags + retained))
     if push_replay(top, branch, tags):
-        return
-    for wait in (1, 2, 4, None):
+        return True
+    for delay in (1, 2, 4, None):
         try:
             repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)
-            return
+            return True
         except subprocess.CalledProcessError as error:
             if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
                 if reviewed:
                     item = (review.branch_item(branch, top) or (branch, {}))[0]
                     repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
                 reconcile(top, branch)
-                checks.push_after_checks(top, branch)  # Recheck the newly fetched head before publishing records.
-                return
-            if wait is None:
+                return checks.push_after_checks(top, branch, wait=wait)
+            if delay is None:
                 raise
-            time.sleep(wait)
+            time.sleep(delay)
+    raise AssertionError("unreachable push retry")
 
 
 def _save(top: Path, item: str, state: dict[str, Any], message: str, *paths: str) -> None:

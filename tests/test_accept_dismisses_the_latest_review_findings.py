@@ -50,6 +50,8 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     reason = "Owner accepts the remaining risk"
     result = env.close(item, "--resolve", "accept", "--reason", reason)
     assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
+    assert result.returncode == 0, result.stdout + result.stderr
     assert "Ready:" in result.stdout
     assert len(env.review_calls()) == before
     shown = body(env.gh_calls("pr", "edit")[-1])
