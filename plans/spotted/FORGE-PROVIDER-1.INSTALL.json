@@ -221,6 +221,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/aws.py\tNot done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "kind": "edge",
+      "path": "src/forge/aws.py",
+      "line": 359,
+      "text": "Not done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/aws_install.py\tFollow-up: Make the Lambda package hash independent of the laptop OS",
       "kind": "edge",
       "path": "src/forge/aws_install.py",
@@ -237,6 +248,17 @@
       "path": "src/forge/aws_install.py",
       "line": 53,
       "text": "Follow-up: identical packages hash differently on Windows and Unix",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 154,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
       "from": "review",
       "item": "FORGE-PROVIDER-1/INSTALL",
       "status": "open",
