@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PROVIDER-1-APP",
+  "chat": {
+    "approval": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "claude": null,
+    "conversation": "01a236ee-19fb-7781-8185-344db2226ca9",
+    "head": null,
+    "start": "ecf0d43defbe25b6fddfb6a8e9d4d5daeecfd375"
+  },
   "round": 1,
   "status": "working",
   "steps": [
