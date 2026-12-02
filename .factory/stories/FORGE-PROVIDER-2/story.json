@@ -8,6 +8,13 @@
     "runtime": "claude",
     "session": "26518c53-7541-418c-a81e-9f4aa1925767"
   },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2342b-c9fa-7322-a541-5e391fd3c0dc",
+    "head": null,
+    "start": "5a952f4fceb0b57ac88d08e9cf8d8f9a4580ece6"
+  },
   "doc": "plans/FORGE-PROVIDER-2.md",
   "status": "approved",
   "steps": [
