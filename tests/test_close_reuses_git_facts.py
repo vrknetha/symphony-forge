@@ -1,15 +1,14 @@
 """One close reuses repository facts and reads worker commit messages in one batch."""
 
 import json
-import shutil
 import subprocess
 import sys
 
 import pytest
 
-from conftest import FORGE_SHIM, ROOT
+from conftest import FORGE_SHIM
 from test_close import body, env  # noqa: F401 (the shared command fixture)
-from test_close_keeps_reviews_for_unchanged_branch_diffs import client
+from test_close_keeps_reviews_for_unchanged_branch_diffs import client, legacy_forge_source
 
 STORY = "one-forge-close-looks-up-the-same-git-fa"
 
@@ -35,12 +34,7 @@ def test_1_close_looks_up_shared_git_facts_once_and_batches_commit_messages(env,
     if history != "unreviewed":
         # The pinned release produces the legacy review and its later bookkeeping commit;
         # neither the review's fingerprint nor the history to reuse is fabricated.
-        source = env.tmp / "base-src"
-        shutil.copytree(ROOT / "src/forge", source / "forge",
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
-        for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
-            shutil.copy(fixture / name, source / "forge" / name)
+        source = legacy_forge_source(env.tmp)
         command = env.tmp / "base-forge"
         command.write_text(FORGE_SHIM.format(python=sys.executable, src=str(source)),
                            encoding="utf-8")

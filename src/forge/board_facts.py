@@ -410,16 +410,19 @@ def full_workflow(cfg: Item) -> str | None:
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
 
 
-def finished_full_run(top: Path, run: Item) -> Item | None:
-    """The latest successful or failed attempt of a workflow run, including a full test run."""
+def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | None:
+    """The latest successful or failed attempt of a workflow run, including a full test run.
+    With strict, an attempt GitHub cannot return raises ValueError with what GitHub said."""
     if run.get("conclusion") in ("success", "failure"):
         return run
     for attempt in range(run["run_attempt"] - 1 if type(run.get("run_attempt")) is int else 0, 0, -1):
         got = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{run.get('id')}/attempts/{attempt}", cwd=top)
         try:
-            conclusion = json.loads(got.stdout).get("conclusion") if got.returncode == 0 else None
+            conclusion, read = (json.loads(got.stdout).get("conclusion"), True) if got.returncode == 0 else (None, False)
         except (ValueError, AttributeError):
-            conclusion = None
+            conclusion, read = None, False
+        if strict and not read:
+            raise ValueError(got.stderr.strip() or got.stdout.strip() or "no readable answer")
         if conclusion in ("success", "failure"):
             return {**run, "conclusion": conclusion, "run_attempt": attempt, "earlier": True}
     return None
