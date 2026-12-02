@@ -480,8 +480,10 @@ For code review on a single task or fix, run `forge close <item> --reviewer <fam
 of the item. The command choice takes priority over the saved item choice, then Forge uses the
 clone and repository settings and defaults. A valid choice stays with the item until you
 choose another. Forge uses it when another model review is needed, including in the background.
+If all three families built the item, Forge selects an installed family that did not build
+the latest round. If merge needs a new review, Forge uses the family that reviewed at close.
 Use the option separately from `--show`, `--no-review` and `--resolve`.
-New repos get this option at setup. Existing repos get it on upgrade.
+New repos get these rules at setup. Existing repos get them on upgrade.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
