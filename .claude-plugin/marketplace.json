@@ -1,10 +1,10 @@
 {
-  "name": "forge",
+  "name": "symphony-forge",
   "owner": {"name": "Knack Labs"},
   "description": "Forge's board and machine views inside Claude Code.",
   "plugins": [
     {
-      "name": "forge",
+      "name": "symphony-forge",
       "version": "1.2.56",
       "description": "Forge's board and machine views inside Claude Code.",
       "source": {

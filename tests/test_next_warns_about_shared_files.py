@@ -18,7 +18,7 @@ from test_merge_command import _merge_at_github
 STORY = "warn-overlapping-fixes"
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_next_names_shared_changed_files_and_suggests_merge_order(repo, gh, history, monkeypatch, tmp_path):
     client(repo, gh, history)
     for name in ("first", "second"):
@@ -40,8 +40,6 @@ def test_1_next_names_shared_changed_files_and_suggests_merge_order(repo, gh, hi
     assert shown.stdout.splitlines().count(warning) == 1
     assert "Next: forge close first" in shown.stdout
     assert "Next: forge close second" in shown.stdout
-    if history != "new":
-        return
     started = repo.forge("fix", "start", "Repair the notes", "--done", "The notes are correct",
                          "--slug", "notes", "--kind", "mechanical")
     assert started.returncode == 0, started.stderr

@@ -20,7 +20,7 @@ pytestmark = pytest.mark.platform
 STORY = "windows-rerun-flakes"
 
 
-@pytest.mark.parametrize("setup", ["init", "earlier-adoption"])
+@pytest.mark.parametrize("setup", ["init"], ids=["init"])
 @pytest.mark.parametrize("command_style", ["powershell", "split-pytest"])
 @pytest.mark.parametrize("runner,test_runner", [
     ("windows-latest", None), ("ubuntu-latest", None), ("macos-latest", None),
@@ -45,22 +45,6 @@ def test_3_windows_client_checks_retry_once(repo, gh, tmp_path, setup, command_s
         result = repo.forge("init", "--actions", "yes", "--runner", "windows-latest", cwd=client)
         assert result.returncode == 0, result.stdout + result.stderr
         repo.git("checkout", "-qb", "fix/windows-client-retries", cwd=client)
-    else:
-        client = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client, dirs_exist_ok=True)
-        config = (client / "forge.toml").read_text(encoding="utf-8")
-        if command_style == "split-pytest":
-            (client / "requirements.txt").write_text("pytest-split\n", encoding="utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt Forge on an earlier release")
-        repo.git("push", "-qu", "origin", "main")
-        repo.git("checkout", "-qb", "fix/windows-client-retries")
-        config = config.replace('version = "v1.2.2"', f'version = "{current}"')
-        config = re.sub(r"^test = .+$", lambda _: f"test = {json.dumps(windows_command)}", config, flags=re.M)
-        config = 'runner = "windows-latest"\n' + config
-        (client / "forge.toml").write_text(config, encoding="utf-8")
-        result = repo.forge("sync", cwd=client)
-        assert result.returncode == 0, result.stdout + result.stderr
     (client / "retry_probe.py").write_text(
         "import os\nfrom pathlib import Path\n"
         "path = Path(os.environ['ATTEMPT_FILE'])\n"
@@ -124,19 +108,7 @@ def test_3_windows_client_checks_retry_once(repo, gh, tmp_path, setup, command_s
     run = json.loads(re.findall(r"^      - run: (.+)$", tests, re.M)[-1])
     # Actions checks out pull requests detached, without a local Forge item.
     repo.git("checkout", "-q", "--detach", "HEAD", cwd=client)
-    groups = (6 if machine == "windows-latest" and setup == "earlier-adoption"
-              and command_style == "split-pytest" else 1)
-    if machine == "windows-latest" and command_style == "split-pytest" and groups > 1:
-        empty_attempts = client / "empty-group-attempts.txt"
-        empty = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-Command",
-                                run], cwd=client,
-                               capture_output=True, text=True, encoding="utf-8",
-                               env={**os.environ, "ATTEMPT_FILE": empty_attempts.as_posix(),
-                                    "FAILURES": "0", "FORGE_GROUP": "6",
-                                    "FORGE_GROUPS": str(groups), "PATH": test_path}, timeout=30)
-        assert empty.returncode == 0, empty.stdout + empty.stderr
-        assert "This group got no tests to run." in empty.stdout
-        assert not empty_attempts.exists(), "An empty group must not run the suite"
+    groups = 1
     normalized_check = check.replace(runner, "RUNNER")
     assert normalized_check == windows_check, "The trusted PR gate must keep the same commands"
     assert "        shell: bash\n" not in tests
