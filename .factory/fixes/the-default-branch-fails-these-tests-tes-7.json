@@ -1,6 +1,13 @@
 {
   "base": "9c822ded3c6f6dbdc0ef4cb710130475daac984f",
   "branch": "fix/the-default-branch-fails-these-tests-tes-7",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2364d-05ec-7910-8ce7-ca9c8bb6b259",
+    "head": null,
+    "start": "ae0db4bb10fc5a757da9345678c8a343ab333c9b"
+  },
   "done_when": "These tests pass on the default branch: tests/test_close.py::test_2_gates_check_outcomes[dismissal_of_replaced_finding]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
