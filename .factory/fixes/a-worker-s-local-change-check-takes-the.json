@@ -5,17 +5,30 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/fasttest.py",
     "src/forge/review.py",
     "tests/test_ci_worker_change_stays_narrow.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T05:57:44.731561+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:05:42.355598+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "A worker\u2019s local change check takes the CI test path, so a widely imported file can trigger a full suite run that waits behind other local jobs and then runs again in CI."
+  "stuck": {
+    "close": null,
+    "head": "c42f510b18e2a2d18f6eb2d4a779307e951ff57b",
+    "keys": {},
+    "round": null
+  },
+  "why": "A worker\u2019s local change check takes the CI test path, so a widely imported file can trigger a full suite run that waits behind other local jobs and then runs again in CI.",
+  "worker": "codex"
 }
