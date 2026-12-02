@@ -70,7 +70,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
   "status": "fixing",
   "steps": [
@@ -91,13 +91,20 @@
     {
       "at": "2026-12-02T15:28:21.022289+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T15:28:48.194832+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "97c82187aede4ebae927be1f245b211d5921c352",
-    "keys": {},
-    "round": null
+    "close": "4c339576-9039-45ed-ada0-e9f6e979f306",
+    "head": "4e9ff3aed9d8565b93b2be13372614ff31c44bf5",
+    "keys": {
+      "the open P0 review-tests.py resets one_group to true under forge's test_select = \"small\", bypassing function selection and widening in src/forge/templates/review-tests.py": 1
+    },
+    "round": 2
   },
   "tool": "claude",
   "worker": "claude"
