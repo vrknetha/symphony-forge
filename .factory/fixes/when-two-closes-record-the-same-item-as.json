@@ -1,6 +1,13 @@
 {
   "base": "886590f32f8fcac7645326bf10691e8f20be6267",
   "branch": "fix/when-two-closes-record-the-same-item-as",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23602-2de1-70b0-a286-f2582a70af34",
+    "head": null,
+    "start": "0f8a6c7dc34a10e6892552518f7ccccb49c13bbe"
+  },
   "done_when": "Two overlapping closes of the same item with passing checks finish without crashing and leave a complete ready record for the checked commit.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
