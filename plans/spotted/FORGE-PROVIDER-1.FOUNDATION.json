@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 74: verify the image authorized by an existing stack\u2019s boundary\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 285,
+      "text": "Not done: Plan check 74: verify the image authorized by an existing stack\u2019s boundary",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws.py\tRemember a verified existing stack in the clone that discovers it\tFORGE-PROVIDER-1/FOUNDATION",
       "kind": "bug",
       "path": "src/forge/aws.py",
@@ -149,6 +160,17 @@
       "path": "src/forge/repo.py",
       "line": 1,
       "text": "repo.py is at the 1,200-line limit, so the next setting needs a block moved out first.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/templates/skill.md\tThe shipped guide is now 6 characters under the size limit in tests/test_guide_loads_by_topic.py, so the next guide addition from any change will fail that test unless text moves to a topic reference.",
+      "kind": "improve",
+      "path": "src/forge/templates/skill.md",
+      "line": 490,
+      "text": "The shipped guide is now 6 characters under the size limit in tests/test_guide_loads_by_topic.py, so the next guide addition from any change will fail that test unless text moves to a topic reference.",
       "from": "worker",
       "item": "FORGE-PROVIDER-1/FOUNDATION",
       "status": "open",
