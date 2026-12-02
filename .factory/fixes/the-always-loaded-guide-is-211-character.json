@@ -1,6 +1,13 @@
 {
   "base": "2fa96aea8e3753f3b102750704e56b4cb0b4d566",
   "branch": "fix/the-always-loaded-guide-is-211-character",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237be-a89a-7aa0-a64c-c52c805d3c03",
+    "head": null,
+    "start": "c5eb465f1e94823ffa6306f438a2e627e2560818"
+  },
   "done_when": "New repos at setup and existing repos after upgrading and syncing get a guide at least 4,000 characters below the current limit, with the first upgrade step still in the guide, the detailed steps in a shipped reference linked from the action table, and the existing size and reference checks passing.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
