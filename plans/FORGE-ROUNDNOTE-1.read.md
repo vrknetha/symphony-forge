@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-02T09:34:42.544095+00:00
-seconds: 617.963
-read_hash: e4e325cb263793c775d5686b7aa859693e3b70ad
-round: 1
-passed: no
-doc_seen: e4e325cb263793c775d5686b7aa859693e3b70ad
+read_at: 2026-12-02T09:51:55.227658+00:00
+seconds: 82.977
+read_hash: 152cb580a09f69ddf6a19002c24c1d73742ba13b
+round: 2
+passed: yes
+doc_seen: 152cb580a09f69ddf6a19002c24c1d73742ba13b
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 83257e2988da43e1170c9bbd073365eacbd4bc70
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -65,3 +65,10 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `src/forge/codex.py` is already 1,200 lines (zero headroom) and `src/forge/repo.py` is 1,194 lines (six lines of headroom), while `tests/test_rules.py:62-67` fails any module over 1,200 lines. Note in the task or Notes that new lock/queue logic belongs in `src/forge/round_notes.py` so edits to `codex.py` and `repo.py` stay within the 1,200-line limit.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+6. Advisory: Release a pre-claimed `land-<item>.lock` before `repo.check_pin` spawns a child Forge process (and hand it off inside the same process for `land.land`).
+   Raise: Plan gap
+   Done-when details 1 now claims `land-<item>.lock` before release selection (`src/forge/cli.py:153-156`, `src/forge/repo.py:950-960`) when a single-item `--note` command falls through to the start path. If the parent still holds that lock when `repo.check_pin` spawns a child via `land.checkout_pin` (`src/forge/repo.py:957-960`, `src/forge/land.py:72-86` — hit whenever `forge land` runs from another checkout in `forge-source`) or `repo.run_release` (`src/forge/repo.py:999-1006`), the child process will fail to claim `land-<item>.lock` and refuse itself (the same reason `repo.resume_pin` calls `land._release_lock()` at `src/forge/repo.py:1022-1024`), and `land.land()` (`src/forge/land.py:124-129`) would also refuse a second open handle in the same process unless it reuses the claimed lock. Ensure the pre-claimed lock is released before any child-process handoff in `check_pin` and reused by `land.land()` in-process.
+   Gain 3, Work 1, Harm 2
