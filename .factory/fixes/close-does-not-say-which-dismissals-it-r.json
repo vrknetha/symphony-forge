@@ -1,0 +1,23 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/close-does-not-say-which-dismissals-it-r",
+  "done_when": "Close names the number and title of each recorded dismissal, and findings that remain open keep their numbers when a later review reorders or drops other findings.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/pr_block.py",
+    "src/forge/review.py",
+    "src/forge/review_skip.py",
+    "tests/test_close_dismiss_open_findings.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T09:09:51.101840+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Close does not say which dismissals it recorded, and a new review can reorder the list so an old number points to a different finding."
+}
