@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tplans/REMOTE-1.md\tThe FORGE-PROVIDER-1 replan on the story branch changes REMOTE-1's approved \"What changes for you\" line without a new approval, so any branch that merges the story branch fails the pull request check until that line is approved again or restored.",
+      "kind": "bug",
+      "path": "plans/REMOTE-1.md",
+      "line": 13,
+      "text": "The FORGE-PROVIDER-1 replan on the story branch changes REMOTE-1's approved \"What changes for you\" line without a new approval, so any branch that merges the story branch fails the pull request check until that line is approved again or restored.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws.py\tChanging the budget email requests replacement of a fixed-name budget\tFORGE-PROVIDER-1/INSTALL",
       "kind": "bug",
       "path": "src/forge/aws.py",
