@@ -87,10 +87,21 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ee85587d5bbb3b3fbdfca4cf609c75360f9dbd3ce0aaeb20ec7beed644a5852d",
-    "changed": "3d6589b2da079948cdde5e55183b3fae76c0156ff5aef639ae22f9b6c4762684",
-    "commit": "7525c9364ef2484880d83fd14f7db8c28ab64275",
-    "dismissals": [],
+    "branch_diff": "ad8ab9548329c0659272ef849c9c8f23daeb10a9009d864afaaf26841cff6427",
+    "changed": "8694d75f9c7a14e294e33257eb4f053eec44ccc5cb5bcd17bfc21ef9d59a5300",
+    "commit": "470800779581838bb687b4a18ac7ecdacd52864a",
+    "dismissals": [
+      {
+        "because": "known: Named follow-up at the round limit",
+        "carried": true,
+        "finding": 1
+      },
+      {
+        "because": "known: Named follow-up at the round limit",
+        "carried": true,
+        "finding": 2
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 4,
@@ -98,20 +109,18 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - the grouped PR job has already downloaded a release map when it runs this test. `_run` leaves the inherited map path and tag in place for a group with no explicit map. That group can report a provenance mismatch, failing the assertion for a missing download. Clear both variables for each group before applying its explicit settings so the test exercises the intended fallback.",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a grouped PR job has downloaded a release map before running this test. When `maps` omits group 1, `_run` leaves the parent job's map path and tag in the environment. Group 1 can then report a release mismatch, which fails the assertion that no map was downloaded. Clear `FORGE_FUNCTION_MAP_PATH` and `FORGE_FUNCTION_MAP_TAG` inside each group's environment before applying its explicit map settings.",
         "file": "tests/test_function_selection.py",
-        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 84,
+        "line": 83,
         "priority": "P1",
         "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
         "work": 1
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client runs the file picker with a configured required test. The client proof checks that both runs agree and that an unrelated test was skipped. Both assertions pass if neither run executes a test. Assert that both runs execute the required test and a test selected by the ordinary file picker. The one-group comparison at line 176 also runs the map case on the template change and the map-free case on the shop change. Run both against the same checkout so the map is the only difference.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client configures `tests/test_required.py::test_required` and runs `forge test --change`. The assertions at lines 215\u2013216 pass if both runs skip that required test, even if both receipt sets are empty. Give the fixture a test the ordinary file picker selects and assert that it and the required test ran both with and without the map. The one-group comparison at lines 176\u2013179 also changes the source under test between runs. Use the same source change for both so the comparison isolates the map setting.",
         "file": "tests/test_function_selection.py",
-        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
         "line": 215,
@@ -120,14 +129,14 @@
         "work": 2
       }
     ],
-    "id": "ccc08579-3c07-4fbb-ba5a-a8bdeae24dcb",
+    "id": "33bb7ae7-808d-4658-99f4-c552743a1327",
     "last_finding_number": 4,
     "status": "clean"
   },
   "reviewer": "codex",
   "round": 3,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -160,6 +169,10 @@
       "at": "2026-12-02T16:43:55.483240+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:58:29.501263+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
