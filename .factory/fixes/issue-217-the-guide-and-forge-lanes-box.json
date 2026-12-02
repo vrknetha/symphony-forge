@@ -1,6 +1,13 @@
 {
   "base": "adba7889d9b8e867f67396ceb410ea2dd00d12ba",
   "branch": "fix/issue-217-the-guide-and-forge-lanes-box",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2370f-f23b-7b72-adee-ff914162b67d",
+    "head": null,
+    "start": "a95f5f54f2b5c213f485bc88558009564f44239c"
+  },
   "done_when": "forge lanes --box setup's success line and the guide say build rounds do not run on the machine yet and run on the laptop",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
