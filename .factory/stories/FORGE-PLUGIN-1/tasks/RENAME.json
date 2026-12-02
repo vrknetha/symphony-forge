@@ -122,7 +122,7 @@
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -137,13 +137,22 @@
     {
       "at": "2026-12-02T03:47:23.882431+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T03:58:39.944000+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "98ccb75e519540d56947f242f9eeb0e2f6ae91d5",
-    "keys": {},
-    "round": null
+    "close": "24deca4d-0f2c-4491-a249-8703c6e2481b",
+    "head": "54f69e5842cf1aae969f3a9da621df4c9ba9e096",
+    "keys": {
+      "the open P0 keep legacy cleanup from removing a project\u2019s marketplace declaration in src/forge/sync.py": 1,
+      "the open P0 test the real rename with the old user settings intact in tests/test_mod_install.py": 1,
+      "the open P0 verify the replacement marketplace\u2019s publisher before installing from it in src/forge/sync.py": 1
+    },
+    "round": 1
   },
   "tool": "claude",
   "worker": "claude"
