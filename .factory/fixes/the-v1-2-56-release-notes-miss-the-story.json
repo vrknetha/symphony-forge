@@ -1,6 +1,13 @@
 {
   "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
   "branch": "fix/the-v1-2-56-release-notes-miss-the-story",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2355f-e4ad-7041-9526-22dc63d3e8e8",
+    "head": null,
+    "start": "0c34bd233a7e27be79aaae13d5f6f6ff2a743d18"
+  },
   "done_when": "src/forge/release-notes/v1.2.56.md tells agents that forge story drop drops a partly merged story",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
