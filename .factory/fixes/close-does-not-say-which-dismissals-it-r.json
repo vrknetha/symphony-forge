@@ -1,6 +1,13 @@
 {
   "base": "886590f32f8fcac7645326bf10691e8f20be6267",
   "branch": "fix/close-does-not-say-which-dismissals-it-r",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23604-f74e-75c1-b4ea-8367b723d7d4",
+    "head": null,
+    "start": "9fefa498ec31c0f88eceb49a3107fb80ae868115"
+  },
   "done_when": "Close names the number and title of each recorded dismissal, and findings that remain open keep their numbers when a later review reorders or drops other findings.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
