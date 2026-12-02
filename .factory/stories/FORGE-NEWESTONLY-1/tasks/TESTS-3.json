@@ -7,9 +7,92 @@
     "head": null,
     "start": "e7cf6c65e00ebedcd9c5dd634abfd4226ec01970"
   },
+  "known": [
+    {
+      "area": "test_1_a_waiting_record_shows_in_the_persons_list() in tests/test_notifications.py",
+      "file": "tests/test_notifications.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 40,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Kept new-repo notifications test now fails with NameError: Path import removed but still used",
+      "work": 1
+    },
+    {
+      "area": "test_1_a_python_backend_app_starts_from_the_fastapi_starter() in tests/test_python_starter.py",
+      "file": "tests/test_python_starter.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 292,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Python starter test uses `request` after the branch removed it from the signature",
+      "work": 1
+    },
+    {
+      "area": "tests/test_render_words.py",
+      "file": "tests/test_render_words.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 105,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "237e479ad1b50f7f31bb975464e085e491430cb32b71e796f7b0cf34dd8d6694",
+    "changed": "20a8f2d99f9dce313e9da47726241d6f3276cfc8cd999ae9a4db6b399f9d2be7",
+    "commit": "dea0dec6d6d970c563cd6152b5aca4f8e3a22db7",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate (a weakened/broken kept test) and Functional.\nCase: normal use - every full test run and CI group that collects tests/test_notifications.py::test_1_a_waiting_record_shows_in_the_persons_list[typescript].\nThe branch deleted `from pathlib import Path` together with the earlier-adopted branch, but the surviving TypeScript path still builds `expected = (Path(\"apps/api/prisma/schema/notifications.prisma\"), Path(\"apps/api/test/notifications.e2e-spec.ts\"))` at lines 39-42. The file's only imports are now `pytest`, `_fresh_client` and `LIVE, _require_cases, live_python_run, live_run` (lines 2-5), so the `[typescript]` case raises NameError after init succeeds. The `[python]` case returns at line 37 and still passes, which hides the break in a narrow run. The one remaining new-repo check of this rule for the React starter is therefore lost, which contradicts Done-when 1 (each ordinary rule checked on a new repo) and the proof list's claim that the suite stays green. Fix: restore `from pathlib import Path` (or use plain strings with `client / \"...\"`).",
+        "file": "tests/test_notifications.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 40,
+        "priority": "P1",
+        "title": "Kept new-repo notifications test now fails with NameError: Path import removed but still used",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Gate (a kept test broken by the cut) and Functional.\nCase: normal use - the live starter run (FORGE_STARTER_LIVE=1) of tests/test_python_starter.py::test_1_a_python_backend_app_starts_from_the_fastapi_starter[new].\nThe branch changed the signature to `(repo, gh, tmp_path, case)` (lines 213-215), dropping `request` along with the adopted case. The kept new-repo path still calls `live = request.getfixturevalue(\"live_python_starter\")` at line 292 under `if LIVE:`. With FORGE_STARTER_LIVE=1 this raises NameError before `_require_cases` runs, so the live API-security, organisation, CSV and browser-flow requirements for the new Python starter are no longer checked. Without the variable the branch is skipped, so ordinary local runs stay green and hide it. Fix: keep `request` in the signature. I did not verify which workflow sets FORGE_STARTER_LIVE; the file defines it at line 38.",
+        "file": "tests/test_python_starter.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 292,
+        "priority": "P1",
+        "title": "Python starter test uses `request` after the branch removed it from the signature",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 1\nRaise: Not done (Done-when 2).\nCase: normal use - every full run still pays for these cases in files n to r.\nNew evidence beyond the ruling on the 168-versus-150 count: these are concrete remaining cases, not a counting difference. They copy tests/fixtures/adopted-v1.2.2/client (or call `_repo_adopted_on_the_previous_release`) and re-check an ordinary rule whose new-repo case sits beside them:\n- tests/test_render_words.py:105 `test_4_new_and_existing_repos_...` still runs `CASES` with the adopted client (`_client(..., adopted)` at lines 81-86, extra assertions at 121-129). The same branch removed the equivalent adopted case of test_5 in this file.\n- tests/test_quick_test_suggestions.py:186 `test_2_upgrade_suggests_the_previously_adopted_clients_test_kind` (5 cases) and :206 `test_3_successful_upgrade_...`; test_1 and test_5 cover the new repo.\n- tests/test_python_guide.py:82 `test_5_an_existing_app_keeps_its_stack`.\n- tests/test_progress_updates_keep_history.py:74 `(45000, True, False)`: same assertions as `(45000, False, False)` on an adopted repo.\n- tests/test_one_plan.py:21 `adopted live app`; tests/test_pull_request_test_machines.py:21 `(\"adopted\", 1, ...)`; tests/test_repo_full_suite_workflow.py:26 `adopted-default`; tests/test_polish_parts.py:124; tests/test_prototype_build.py:176; tests/test_read_only_model_selection.py:84.\nNone of these has old record readers, a pinned-release run or forge migrate as its subject; they match the kind the branch did delete (for example `test_3_upgrade_ships_consistent_setup_to_a_previously_adopted_repo`). Uncertainty: I could not read the plan's four selection rules or its kept-ID list, so some of these may be named there as kept. If so, name them in the pull request; otherwise delete them and their timing keys.",
+        "file": "tests/test_render_words.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 3,
+        "harm": 1,
+        "line": 105,
+        "priority": "P1",
+        "title": "Not done: No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+        "work": 2
+      }
+    ],
+    "id": "786dd8e4-4ee3-465d-84d1-b6f1ee4b9297",
+    "status": "blocked"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T01:38:06.212933+00:00",
@@ -19,6 +102,10 @@
       "at": "2026-12-02T01:38:34.126180+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:24:32.407496+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
