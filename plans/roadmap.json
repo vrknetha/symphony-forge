@@ -872,6 +872,11 @@
       "order": 135
     },
     {
+      "key": "FORGE-PLUGIN-1",
+      "title": "Give Forge\u2019s Claude Code plugin a unique name",
+      "order": 136
+    },
+    {
       "key": "FORGE-REPAIRRUN-1",
       "title": "Run the full test suite after a default branch repair",
       "order": 136
