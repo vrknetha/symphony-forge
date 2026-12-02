@@ -5,16 +5,29 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_main_has_only_nightly_tests.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T06:31:54.109372+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:35:57.479137+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "A repair that names the failed full run in its own words can merge without starting a new run, leaving other merges on hold."
+  "stuck": {
+    "close": null,
+    "head": "84a73e6e7474463d394684b54ebcb6857ea7cf90",
+    "keys": {},
+    "round": null
+  },
+  "why": "A repair that names the failed full run in its own words can merge without starting a new run, leaving other merges on hold.",
+  "worker": "codex"
 }
