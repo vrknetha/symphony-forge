@@ -349,8 +349,13 @@ def test(args) -> int:
         top = repo.root()
         cfg = repo.config(top)
         place = repo.test_place(cfg)
-        closing = args.change and not (place == "ci" and os.environ.get("FORGE_WORKER") == "1"
-                                       and os.environ.get("GITHUB_ACTIONS") != "true")
+        closing = args.change
+        if closing and place == "ci" and os.environ.get("GITHUB_ACTIONS") != "true":
+            checkout = top.resolve().as_posix()
+            worker = os.environ.get("FORGE_WORKER") == "1" or any(
+                run["kind"] == "work" and machine._admitted(run)
+                and run.get("checkout_root") == checkout for run in machine.entries())
+            closing = not worker
         if not (cfg["fast_test"] or cfg["test"]):
             sample = repo.sample_data(top, cfg)
             if not args.change or sample:
@@ -370,7 +375,8 @@ def test(args) -> int:
             if merges:
                 base = repo.git("merge-base", "--octopus", base,
                                 *(f"{commit}^1" for commit in merges), cwd=top)
-        command = review.close_test(top, base, closing=closing)
+        # An explicit change check still selects runner-specific tests in a worker round.
+        command = review.close_test(top, base, closing=args.change)
         if not closing:
             command = skip_browser(top, command)
         # CI groups reuse their own passes; explicit ungrouped commands always execute.

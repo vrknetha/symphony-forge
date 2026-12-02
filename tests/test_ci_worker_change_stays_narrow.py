@@ -2,13 +2,16 @@
 
 The closest test is test_worker_tests_stay_bounded's broad case, which uses
 bare forge test and cannot catch --change bypassing worker selection.
+The native session case catches a worker going undetected without FORGE_WORKER.
 Real pytest runs record which files ran. No production test seam is needed.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
 from test_close import env  # noqa: F401
+from test_tools_session_hold import Session
 
 STORY = "FIX-CI-WORKER-CHANGE-STAYS-NARROW"
 
@@ -43,7 +46,7 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
     env.repo.git("add", "-A")
     env.repo.git("commit", "-qm", "Set up client checks")
     env.repo.git("push", "-q", "origin", "main")
-    _, where = env.start_fix({
+    item, where = env.start_fix({
         "shared.py": "def value() -> int:\n    return 2\n",
         "tests/test_0.py": "from shared import value\nfrom record_run import record\n"
                            "def test_value():\n    assert value() == 2\n    record('test-0')\n",
@@ -57,9 +60,34 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
     runs.unlink()
 
     monkeypatch.delenv("FORGE_WORKER")
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    monkeypatch.setenv("FORGE_GROUP", "1")
-    monkeypatch.setenv("FORGE_GROUPS", "1")
-    ci = env.repo.forge("test", "--change", cwd=where)
-    assert ci.returncode == 0, ci.stdout + ci.stderr
-    assert sorted(runs.read_text("utf-8").splitlines()) == ["test-0", "test-1", "test-2", "types"]
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("HOME", str(env.tmp))
+    monkeypatch.setenv("XDG_DATA_HOME", str(env.tmp / "without-sdk"))
+    host = Session(env.repo, env.tmp / "host", "claude-session")
+    try:
+        offered = host.forge("work", item, cwd=where)
+        assert offered.returncode == 0, offered.stdout + offered.stderr
+        round_number = re.search(rf"forge handback {re.escape(item)} --round (\d+)", offered.stdout)
+        assert round_number, offered.stdout
+
+        local = host.forge("test", "--change", cwd=where)
+        assert local.returncode == 0, local.stdout + local.stderr
+        assert runs.read_text("utf-8").splitlines() == ["types", "test-0"], local.stdout
+        runs.unlink()
+
+        # A CI run keeps its own selection even if this checkout holds a worker place.
+        with monkeypatch.context() as ci_env:
+            ci_env.setenv("GITHUB_ACTIONS", "true")
+            ci_env.setenv("FORGE_GROUP", "1")
+            ci_env.setenv("FORGE_GROUPS", "1")
+            ci = env.repo.forge("test", "--change", cwd=where)
+        assert ci.returncode == 0, ci.stdout + ci.stderr
+        assert sorted(runs.read_text("utf-8").splitlines()) == [
+            "test-0", "test-1", "test-2", "types"]
+
+        returned = host.forge("handback", item, "--round", round_number[1], "--subagent", "worker",
+                              "--text", "Checked the change.", cwd=where)
+        assert returned.returncode == 0, returned.stdout + returned.stderr
+    finally:
+        host.close()
