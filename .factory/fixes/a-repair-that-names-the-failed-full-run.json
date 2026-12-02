@@ -1,0 +1,20 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/a-repair-that-names-the-failed-full-run",
+  "done_when": "When a repair that identifies the failed scheduled full run merges under any fix name, GitHub starts exactly one full run on the default branch without manual action, while unrelated fixes start none.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_main_has_only_nightly_tests.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T06:31:54.109372+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A repair that names the failed full run in its own words can merge without starting a new run, leaving other merges on hold."
+}
