@@ -1,6 +1,13 @@
 {
   "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
   "branch": "fix/forge-stops-for-the-owner-even-when-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237b5-0c30-7bf3-8dc9-123761ea5e9f",
+    "head": null,
+    "start": "3e0b7df59ff4952cbae596bd7f656cad72708887"
+  },
   "done_when": "In new and upgraded client repos, forge land immediately gives the assigned worker the conflicting file list and one attempt, resumes normal checks after a repair, and asks the owner only when the worker needs a product decision or the same conflict remains.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
