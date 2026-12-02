@@ -76,39 +76,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "15bbe1e83465ff6eca0d2670195b557a545e6c1962b3233fe29194ebe4be9f95",
-    "changed": "91d3ef60cad1bf8a7a337ae0a04eea6f5736bf42bd7c868eccbcd4abca3ce116",
-    "commit": "95d5bd86650b3e17ddeb909f1885edef71a3c123",
+    "branch_diff": "6a7eab08bb3a9332706a41b8304eb76b1afb38f469bc81b51d9473c6e58ec57b",
+    "changed": "0291cc3dc8cff53892c192a3ef4c5ed11b2ad6afc26dda10a974f7d20323bd86",
+    "commit": "e6447e4e7269d84c2fb7430630627ded08be5132",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate (a weakened test)\nCase: normal use - a change breaks the default runner pin on sync, or the effort step for a repo that starts above low, and the suite stays green.\nTwo removed sets were labelled adopted but varied another input that no kept case covers:\n- `tests/test_default_ci_runner.py:12`: both cases ran on the adopted fixture. The removed `adopted` case was the only one where the second `forge.toml` has no `runner` line and the test expects `ubuntu-24.04` (line 34). The kept `explicit` case can only reach `ubuntu-latest`, so `test_1_default_runner_is_pinned_and_explicit_runner_is_preserved` no longer checks the first half of its name: a sync that replaces a generated `ubuntu-latest` with the pinned default.\n- `tests/test_effort_ladder.py:104`: the removed `adopted-codex-medium`, `adopted-claude-xhigh` and `adopted-required-matrix-check` cases were the only ones starting at `medium` or `xhigh` (lines 111-116). Every kept case starts at `low` (line 118), so the retry from a higher configured effort, and Claude staying at `xhigh`, is unchecked.\nFix: keep the varied input and run it on a new repo: drop the fixture copy in the runner test, and pass `history=\"new\"` with `effort=\"medium\"` or `\"xhigh\"` in the ladder test.",
-        "file": "tests/test_effort_ladder.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 104,
-        "priority": "P1",
-        "title": "Gate: weakened test - removed 'adopted' cases were the only check of a distinct input, not second runs",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 1\nRaise: Gate (a broken Standard)\nCase: rare - nothing fails at run time; a reader meets helpers and branches that no case can reach.\nRule: \"Remove what your own change left unused.\" The Approach line also says to \"remove code reached only by removed cases\". The branch narrows the parameters but leaves code that only the removed cases reached, in files it changes:\n- `tests/test_effort_defaults.py:79-84`: only `new` remains, so the `else` branch, the helper `_existing_forge_toml_is_not_changed` (lines 52-76) and the imports `RELEASE`, `_repo_adopted_on_the_previous_release` and `unsynced_up` (lines 9-10) are dead.\n- `tests/test_effort_ladder.py:110-116` and the `history == \"adopted\"` branch at 65-73.\n- `tests/test_fresh_clone_preserves_time_history.py:49-51` and `:106-108` (`if not checkpoint`).\n- `tests/test_live_lanes_survive_environment_changes.py:153-165` and `:171-177` (`if legacy`).\n- `tests/test_guides_agree.py:2`, `:4` and `:9`: `json`, `shutil` and `ROOT` are unused after the fixture rewrite.\n- `tests/test_fast_test_ignores_own_package_version.py:16`: the imports of `unsynced_up` and `_repo_adopted_on_the_previous_release` after `test_4` was deleted.\nThe single-value `adopted` and `previous` parameters, and shared helpers that other parts' files still call, are not part of this finding.\nAdds work: delete the listed dead code; F 1 x H 1 = 1; 2 x C = 4",
-        "file": "tests/test_effort_defaults.py",
-        "follow_up": "Rare case outside normal use",
-        "gain": 2,
-        "harm": 1,
-        "line": 79,
-        "priority": "P1",
-        "title": "Standard: Remove what your own change left unused",
-        "work": 2
-      }
-    ],
-    "id": "4e8d7989-efe4-47c8-954c-d57f9f16f726",
+    "findings": [],
+    "id": "8f8a4951-ecbb-473a-83ea-94d032be91c3",
     "status": "clean"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-27T03:51:39.928003+00:00",
@@ -127,6 +105,10 @@
       "at": "2026-12-02T01:02:20.936976+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T01:17:16.277085+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
