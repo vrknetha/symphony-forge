@@ -1,0 +1,17 @@
+{
+  "base": "714e1167037b056ec1b0bc9040be69f932c84f76",
+  "branch": "fix/review-findings-split-from-forge-provide-2",
+  "done_when": "A review no longer finds: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "stacked_on": "FORGE-PROVIDER-1/INSTALL",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T09:21:01.193659+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Review findings split from FORGE-PROVIDER-1/INSTALL: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)"
+}
