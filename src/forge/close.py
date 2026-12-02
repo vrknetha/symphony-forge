@@ -81,10 +81,13 @@ def close(args: argparse.Namespace) -> int:
 
 
 def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
-                   requested: str | None, skip: dict[str, str] | None) -> dict[str, Any]:
-    family = requested or state.get("reviewer")
+                   requested: str | None, skip: dict[str, str] | None,
+                   merge_reviewer: str | None = None) -> dict[str, Any]:
+    family = merge_reviewer or requested or state.get("reviewer")
     if family:
         cfg = {**cfg, "reviews": family}
+    if merge_reviewer:
+        cfg["_merge_reviewer"] = True
     if not skip and (family or not (state.get("review") or {}).get("skipped")):
         review.require_engine(cfg, state, item)
     return cfg
@@ -102,6 +105,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if retried_history:
         backfill.run(top)
         state, cfg = repo.read_state(item, top) or {}, repo.config(top)
+    merge_reviewer = ((state.get("review") or {}).get("family")
+                      if getattr(args, "retry_review", False) else None)
     refreshed = migration_warnings.before_close(top)
     switch = (item == ENABLE and state.get("kind") == "fix" and
               (state.get("why"), state.get("done_when")) == (WHY, DONE))
@@ -220,7 +225,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         return _merged(top, item)
 
     checks.required(top, default)
-    _review_config(routing.routed_reviews(top, cfg), state, item, reviewer, skip)
+    _review_config(routing.routed_reviews(top, cfg), state, item, reviewer, skip, merge_reviewer)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -270,7 +275,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
     cfg = _review_config(routing.routed_reviews(top, records.sample_data_off(top, item)),
-                         state, item, reviewer, skip)
+                         state, item, reviewer, skip, merge_reviewer)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
