@@ -66,7 +66,8 @@
     "id": "6e996053-4432-478a-9c39-fdd652b7aad2",
     "status": "clean"
   },
-  "status": "waiting for checks",
+  "round": 1,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T07:18:12.213242+00:00",
@@ -75,7 +76,19 @@
     {
       "at": "2026-12-02T07:23:38.631327+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T07:26:32.594861+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The v1.2.56 release notes miss the worker change check fix: in a repo that tests in CI, a worker's local change check now runs only touched tests and type checks"
+  "stuck": {
+    "close": "bb462d9c-40e0-4fb8-a63d-4401ddbd3156",
+    "head": "23d864792bd600a8893b13c0faa3b48aec64b489",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 release notes miss the worker change check fix: in a repo that tests in CI, a worker's local change check now runs only touched tests and type checks",
+  "worker": "codex"
 }
