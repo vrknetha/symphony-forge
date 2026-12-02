@@ -1,5 +1,16 @@
 {
   "branch": "task/FORGE-PLUGIN-1-RENAME",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7d25d10f-1a80-4016-bb78-d144cebc5853",
+      "rounds": 0,
+      "start": "c23f20dd8c209e796cc13bec0e3be245091373a8"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [
     {
       "area": "install_mod() in src/forge/sync.py",
