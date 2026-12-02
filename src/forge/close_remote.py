@@ -1,10 +1,8 @@
-"""Publish and reconcile remote branch work for close."""
+"""Reconcile remote branch work before close chooses its review head."""
 import json
 import os
-import re
 import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 from forge import checks, repo, review
@@ -76,34 +74,6 @@ def squash_replay(top: Path, baseline: str, original: str, target: str, tree: st
                      input="Replay the part's final changes\n\n" + "\n\n".join(reversed(messages)))
     saved.check_returncode()
     return saved.stdout.strip()
-
-
-def _push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True) -> bool:
-    """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
-    tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
-                    "refs/tags/forge-start/", cwd=top).splitlines()
-    # Replay and copied plans can detach ownership history from the work branch.
-    retained = repo.git("for-each-ref", "--format=%(refname)",
-                        f"refs/tags/forge-start/{branch}", f"refs/tags/forge-plan/{branch}",
-                        cwd=top).splitlines()
-    tags = list(dict.fromkeys(tags + retained))
-    if push_replay(top, branch, tags):
-        return True
-    for delay in (1, 2, 4, None):
-        try:
-            repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)
-            return True
-        except subprocess.CalledProcessError as error:
-            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
-                if reviewed:
-                    item = (review.branch_item(branch, top) or (branch, {}))[0]
-                    repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
-                reconcile(top, branch)
-                return checks.push_after_checks(top, branch, wait=wait)
-            if delay is None:
-                raise
-            time.sleep(delay)
-    raise AssertionError("unreachable push retry")
 
 
 def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
