@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 76,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,54 +50,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b6fed1017000d9ad09c404c074ff9d8dc77c66871e3c5f8a5796dd0f2b575381",
-    "changed": "94c167fd86e3bd281c00a6d1ad07e2b6d1a816720ba54be95bd5867af7ec3347",
-    "commit": "bb15c4c088d31edfdf2f7443fd50ef3ba6daee1f",
+    "branch_diff": "9518cdd23afe4cc37972941f9c5853cd9bf6f219dac6064744b8d4494465b5a7",
+    "changed": "a76fe805fd1ef877626d27e07cf59b4fdbb6699b870fb3d1def9ab138dca02f9",
+    "commit": "1b7e546b50e6f9e1de6d1ef567c4415ee12f9e0f",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the test suite (tests/test_aws_setup.py::test_2_setup_makes_the_stack_once) fails after webhook.mjs switches unsigned Function URL requests from 503 to 401.\n\nIn src/forge/templates/aws/webhook.mjs:76, handler() now routes any event containing requestContext to receiveJob(), which returns { statusCode: 401 } at lines 20-21 when event.body or X-Hub-Signature-256 is missing instead of the prior { statusCode: 503, body: 'AWS runners are not ready yet.' }. However, tests/test_aws_setup.py:201-209 still unpacks forge-runners-42-webhook.zip, invokes require('./index.js').handler({requestContext: {}, action: 'verify-installation'}), and asserts the result equals {\"statusCode\": 503, \"body\": \"AWS runners are not ready yet.\"} (commenting at line 196 that the webhook remains inert until the intake part ships). Updating tests/test_aws_setup.py is allowed outside Scope because this change breaks that existing test.",
-        "file": "src/forge/templates/aws/webhook.mjs",
-        "gain": 4,
-        "harm": 3,
-        "line": 76,
-        "priority": "P1",
-        "title": "Replacing the 503 webhook stub with 401 breaks tests/test_aws_setup.py::test_2_setup_makes_the_stack_once",
-        "work": 1
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\nDone-when item 3 requires that \"the App's one-job runners come from GitHub's own call.\" This branch (INTAKE) only records validated job events in DynamoDB at src/forge/templates/aws/webhook.mjs:51-67; the Tasks table in plans/FORGE-PROVIDER-1.md:95 assigns GitHub's JIT endpoint integration and its contract test to LAUNCH.",
-        "file": "src/forge/templates/aws/webhook.mjs",
-        "gain": 1,
-        "harm": 1,
-        "line": 51,
-        "priority": "P2",
-        "title": "Later: LAUNCH owns Done-when 3's GitHub JIT one-job runner call",
-        "work": 1
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\nDone-when item 3 requires that setup \"says it is verified only when the stack, the App key and a one-repo install are in place.\" Setup currently reports installation-scope verification while withholding full runner readiness (src/forge/aws.py:386, asserted at tests/test_aws_webhook.py:86); plans/FORGE-PROVIDER-1.md:99,101 assigns final verified-readiness reporting to STATUS.",
-        "file": "tests/test_aws_webhook.py",
-        "gain": 1,
-        "harm": 1,
-        "line": 86,
-        "priority": "P2",
-        "title": "Later: STATUS owns Done-when 3's full verified-readiness message",
-        "work": 1
-      }
-    ],
-    "id": "09a46ca0-a851-49f6-bb2c-247cbb00e7ed",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "96911af8-401c-4cd8-b98d-9aa2537840ce",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:25:35.430419+00:00",
@@ -116,6 +81,10 @@
       "at": "2026-12-02T17:37:01.840924+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:39:57.915640+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
