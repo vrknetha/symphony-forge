@@ -1,0 +1,25 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/forge-can-say-an-item-is-ready-despite-a",
+  "done_when": "Forge next names the merge conflict, forge merge finds the existing open pull request and reports any actual blocker, and Needs you clears the round-limit question once the answer is recorded.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/close.py",
+    "src/forge/merge.py",
+    "src/forge/nextstep.py",
+    "tests/test_machine_views.py",
+    "tests/test_merge_command.py",
+    "tests/test_next_batches_ready_merges.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T09:08:17.364711+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge can say an item is ready despite a merge conflict, ask for a pull request that is already open, or keep an answered review question in Needs you."
+}
