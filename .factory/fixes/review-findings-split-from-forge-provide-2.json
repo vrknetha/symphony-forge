@@ -1,6 +1,13 @@
 {
   "base": "714e1167037b056ec1b0bc9040be69f932c84f76",
   "branch": "fix/review-findings-split-from-forge-provide-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23611-eba6-7450-9c92-36090658f531",
+    "head": null,
+    "start": "ee41a1aab5518d773650b468c402089df6ae919c"
+  },
   "done_when": "A review no longer finds: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
