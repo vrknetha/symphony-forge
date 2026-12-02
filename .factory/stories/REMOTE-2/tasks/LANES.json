@@ -1,0 +1,12 @@
+{
+  "base": "467b4cc33b352bd5a7e7c1e9a3e9ff8145c1ff39",
+  "branch": "task/REMOTE-2-LANES",
+  "stacked_on": "REMOTE-2/RETURN",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T17:51:27.966888+00:00",
+      "step": "start"
+    }
+  ]
+}
