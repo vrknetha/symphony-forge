@@ -18,7 +18,7 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "help": "Drop or hold a story and keep its branches",
              "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
                       (("--undo",), {"action": "store_true"})],
-             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |\n'
+             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |\n'
                         '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
                         '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
 
@@ -312,9 +312,6 @@ def story_drop(args: Any) -> None:
                       for path in repo.git("ls-tree", "-r", "--name-only", part, "--",
                                            f".factory/stories/{key}/tasks/", cwd=top).splitlines()})
     merged = [path for path in records if repo.read_blob(top, f"{main}:{path}") is not None]
-    if merged and not (args.later or args.undo):
-        raise repo.Refused(f"{key} has started parts, so it cannot be dropped.",
-                           f"forge close {key}/{Path(merged[0]).stem}")
     if previous not in ("planning", "read", "approved", "dropped"):
         raise repo.Refused(f"{key} is no longer an unstarted plan, so it cannot be dropped.", "forge next")
     root = machine.main_checkout(top)
@@ -345,7 +342,7 @@ def story_drop(args: Any) -> None:
     drop = dict(state.get("drop") or {}) if previous == "dropped" else {"status": previous}
     pull_requests = list(drop.get("pull_requests", []))
     # Close the pull requests first: the published drop frees the parts' files.
-    for head in [branch, *(f"task/{key}-{Path(record).stem}" for record in records)]:
+    for head in [branch, *(f"task/{key}-{Path(record).stem}" for record in records if record not in merged)]:
         for pr in json.loads(close._gh(path, "pr", "list", "--head", head, "--state", "open", "--json", "number")):
             number = pr["number"]
             close._gh(path, "pr", "close", str(number), "--comment", reason)
