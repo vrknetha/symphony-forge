@@ -1,6 +1,13 @@
 {
   "base": "0ffe33460c946f853ea5348a497d0ac0239944b1",
   "branch": "fix/once-any-part-merges-the-owner-cannot-cl-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23540-ae33-7711-8671-b7bae928ed26",
+    "head": null,
+    "start": "6769c25506f45a6cc15f78bfca62ed1d1e447fec"
+  },
   "done_when": "forge story drop drops a partly merged story: its unmerged parts stop, their open pull requests close, merged work stays, and the story no longer shows as held or needing the owner",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
