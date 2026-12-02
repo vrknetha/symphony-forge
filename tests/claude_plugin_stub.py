@@ -3,7 +3,9 @@
 It keeps marketplace rows and installed plugins with their scopes in a state file, so a
 second sync sees the first one's results. Like Claude Code, adding a source that is already
 registered succeeds and keeps the old name, installing needs the marketplace, and removing
-a marketplace also removes the plugins installed from it.
+a marketplace also removes the plugins installed from it. A row's 'scopes' (user when absent)
+are the settings that declare it: removing with --scope drops only that declaration, and the
+row stays listed while another scope declares it. The listed rows do not show 'scopes'.
 """
 
 import json
@@ -34,7 +36,7 @@ if args == ['--version']:
 if args[:1] != ['plugin']:  # such as the claude update that forge upgrade runs
     sys.exit(0)
 if args == ['plugin', 'marketplace', 'list', '--json']:
-    print(json.dumps(markets))
+    print(json.dumps([{{k: v for k, v in row.items() if k != 'scopes'}} for row in markets]))
     sys.exit(0)
 if args == ['plugin', 'list', '--json']:
     print(json.dumps(plugins))
@@ -54,10 +56,16 @@ elif args[1:3] == ['marketplace', 'update']:
     if args[3] not in names:
         fail('Marketplace not found: ' + args[3])
 elif args[1:3] == ['marketplace', 'remove']:
-    if args[3:] != [args[3]] or args[3] not in names:
+    if args[3] not in names or args[4:] not in ([], ['--scope', 'user'], ['--scope', 'project']):
         fail('Cannot remove marketplace: ' + ' '.join(args[3:]))
-    markets[:] = [row for row in markets if row['name'] != args[3]]
-    plugins[:] = [row for row in plugins if not row['id'].endswith('@' + args[3])]
+    row = markets[names.index(args[3])]
+    scopes = row.get('scopes', ['user'])
+    if args[4:] and args[5] not in scopes:
+        fail('Marketplace ' + args[3] + ' is not declared in ' + args[5] + ' settings')
+    row['scopes'] = [scope for scope in scopes if args[4:] and scope != args[5]]
+    if not row['scopes']:
+        markets.remove(row)
+        plugins[:] = [row for row in plugins if not row['id'].endswith('@' + args[3])]
 elif args[1] in ('install', 'update', 'uninstall'):
     plugin, scope = args[2], args[args.index('--scope') + 1]
     mine = [row for row in plugins if row['id'] == plugin and row['scope'] == scope]

@@ -18,7 +18,7 @@ ADD = ["plugin", "marketplace", "add", "vrknetha/symphony-forge"]
 INSTALL = [["plugin", "marketplace", "update", "symphony-forge"],
            ["plugin", "install", "symphony-forge@symphony-forge", "--scope", "user"]]
 CLEANUP = [["plugin", "uninstall", "forge@forge", "--scope", "user"],
-           ["plugin", "marketplace", "remove", "forge"]]
+           ["plugin", "marketplace", "remove", "forge", "--scope", "user"]]
 SOURCES = {
     "vrknetha-github": {"source": "github", "repo": "vrknetha/symphony-forge"},
     "knacklabs-github": {"source": "github", "repo": "knacklabs/symphony-forge"},
@@ -35,12 +35,14 @@ def _sync(repo):
     return done, writes
 
 
-@pytest.mark.parametrize("case", [*SOURCES, "failed-replacement", "other-scope"])
+@pytest.mark.parametrize("case", [*SOURCES, "failed-replacement", "other-scope", "project-declared"])
 def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, case):
     _on_a_branch_with_forge_toml(repo)
     old = {"name": "forge", **SOURCES.get(case, SOURCES["vrknetha-github"])}
     other = {"id": "forge@forge", "version": "1.2.55", "scope": "project", "enabled": True}
-    _claude(repo, markets=[old], plugins=[OLD_INSTALL] + ([other] if case == "other-scope" else []),
+    # A team's project settings can also declare the old marketplace.
+    declared = {**old, "scopes": ["user", "project"]} if case == "project-declared" else old
+    _claude(repo, markets=[declared], plugins=[OLD_INSTALL] + ([other] if case == "other-scope" else []),
             offline="install" if case == "failed-replacement" else False)
     done, writes = _sync(repo)
     # Claude Code keeps the old name when the same GitHub shorthand is added again.
@@ -60,18 +62,34 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, case):
         return
     assert writes == [add, *INSTALL, *CLEANUP]
     assert _state(repo)["plugins"] == [REPLACEMENT]
-    assert [row["name"] for row in _state(repo)["markets"]] == ["symphony-forge"]
+    # Sync removes only the user declaration; the project's declaration keeps the row listed.
+    left = [{**old, "scopes": ["project"]}] if case == "project-declared" else []
+    assert [row for row in _state(repo)["markets"] if row["name"] != "symphony-forge"] == left
     # A second sync only updates the replacement.
     _, writes = _sync(repo)
     assert writes == [INSTALL[0], ["plugin", "update", "symphony-forge@symphony-forge", "--scope", "user"]]
 
 
-@pytest.mark.parametrize("case", ["another-publisher", "unknown-source"])
+@pytest.mark.parametrize("case", ["another-publisher", "unknown-source", "another-publisher-s-symphony-forge"])
 def test_3_another_publisher_s_forge_is_left_alone(repo, case):
     _on_a_branch_with_forge_toml(repo)
     theirs = [{"name": "forge", "source": "github", "repo": "someone-else/forge-tools"}]
     plugins = [OLD_INSTALL, {"id": "forge@claude-community", "version": "2.0.0", "scope": "user",
                              "enabled": True}]
+    if case == "another-publisher-s-symphony-forge":
+        # Forge's own old marketplace sits next to another publisher's symphony-forge, which could
+        # offer a plugin with the same ID. Sync installs nothing from it and removes nothing.
+        markets = [{"name": "forge", **SOURCES["vrknetha-github"]},
+                   {"name": "symphony-forge", "source": "github", "repo": "someone-else/symphony-forge"}]
+        _claude(repo, markets=markets, plugins=plugins)
+        done, writes = _sync(repo)
+        assert writes == []
+        warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
+        assert warnings == ["- Warning: Forge did not install its pane plugin, because Claude Code already "
+                            "has a symphony-forge marketplace from another source. Remove that marketplace "
+                            "in Claude Code, then run forge sync."], warnings
+        assert _state(repo)["markets"] == markets and _state(repo)["plugins"] == plugins
+        return
     # With no forge marketplace left, nothing shows who published forge@forge.
     _claude(repo, markets=theirs if case == "another-publisher" else [], plugins=plugins)
     _, writes = _sync(repo)

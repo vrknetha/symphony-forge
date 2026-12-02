@@ -109,7 +109,10 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
                 if not row["id"].endswith("@builtin")]
 
     # The machine has Forge's earlier forge@forge from the GitHub shorthand. The catalog then
-    # moves to the new name, as main does before the release.
+    # moves to the new name, as main does before the release. The user settings start empty,
+    # before the old install, so sync meets the declarations real Claude wrote for it.
+    patient(lambda: (home / ".claude").mkdir())
+    (home / ".claude/settings.json").write_text("{}", encoding="utf-8")
     claude("plugin", "marketplace", "add", "vrknetha/symphony-forge")
     assert [(row["name"], row.get("repo")) for row in json.loads(claude("plugin", "marketplace", "list", "--json"))] == [
         ("forge", "vrknetha/symphony-forge")]
@@ -117,7 +120,6 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
     assert [row["id"] for row in plugins()] == ["forge@forge"]
     (market / ".claude-plugin/marketplace.json").write_text(json.dumps(manifest), encoding="utf-8")
     repo.git("commit", "-q", "-am", "Rename the marketplace", cwd=market)
-    (home / ".claude/settings.json").write_text("{}", encoding="utf-8")
     current_path = os.environ["PATH"]
 
     def install():
@@ -136,6 +138,10 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
         claude("plugin", "validate", "--strict", entry["installPath"])
         names = [row["name"] for row in json.loads(claude("plugin", "marketplace", "list", "--json"))]
         assert names == ["symphony-forge"], names
+        # Neither the old enablement nor the old marketplace declaration is left in user settings.
+        settings = json.loads((home / ".claude/settings.json").read_text("utf-8"))
+        assert "forge@forge" not in settings.get("enabledPlugins", {}), settings
+        assert "forge" not in settings.get("extraKnownMarketplaces", {}), settings
 
     _reload_and_open_installed_mod(repo.path, home, "Nothing is running.", install)
     claude("plugin", "uninstall", "symphony-forge@symphony-forge", "--scope", "user")

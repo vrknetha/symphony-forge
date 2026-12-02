@@ -304,7 +304,9 @@ Forge's latest release at user scope, one per machine, independently of each rep
 Forge version. It needs Claude Code v2.1.287 or newer on PATH. When the `symphony-forge`
 marketplace is missing, sync runs `claude plugin marketplace add vrknetha/symphony-forge`
 (or `https://github.com/vrknetha/symphony-forge.git` when the old `forge` marketplace already
-uses that shorthand), then always runs `claude plugin marketplace update symphony-forge`. It runs
+uses that shorthand), then always runs `claude plugin marketplace update symphony-forge`. When a
+`symphony-forge` marketplace from another source is already there, sync changes nothing and
+prints one warning: remove that marketplace in Claude Code, then run `forge sync`. It runs
 `claude plugin install symphony-forge@symphony-forge --scope user` for a new user install, or
 `claude plugin update symphony-forge@symphony-forge --scope user` for an existing one.
 Sync writes no repo files for the mod; Codex's setup and workflow are unchanged.
@@ -313,7 +315,8 @@ Earlier releases called the plugin and its marketplace `forge`. After the new pl
 installed and listed, sync moves Forge's own old install: only when the `forge` marketplace
 comes from `vrknetha/symphony-forge` or `knacklabs/symphony-forge` (GitHub shorthand or its
 HTTPS URL), it runs `claude plugin uninstall forge@forge --scope user` and then
-`claude plugin marketplace remove forge` when no other install uses that marketplace. Another
+`claude plugin marketplace remove forge --scope user` when no other install uses that
+marketplace. A project's own declaration of that marketplace stays in its settings. Another
 publisher's `forge` plugin and marketplace, and a `forge@forge` whose marketplace is gone, stay
 as they are. The pane setting "When the Forge pane opens" goes back to "typed"; set "always"
 again in `/config`. Type `/reload-plugins` or restart Claude Code once after the move.
