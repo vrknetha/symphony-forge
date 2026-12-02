@@ -1,6 +1,13 @@
 {
   "base": "886590f32f8fcac7645326bf10691e8f20be6267",
   "branch": "fix/accept-continues-into-close-after-saving",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23601-8191-7621-8e35-fa84bf0a8ae4",
+    "head": null,
+    "start": "bf8b63005e910a4ca9400c2f999c25a0f57b5d8d"
+  },
   "done_when": "Every valid forge close resolution saves the choice and returns while checks are still pending, and the runner resumes the item from that saved choice.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
