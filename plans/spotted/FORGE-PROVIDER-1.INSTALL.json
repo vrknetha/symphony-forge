@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 361,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws.py\tPreserve existing account tags when updating the stack\tFORGE-PROVIDER-1/INSTALL",
       "kind": "bug",
       "path": "src/forge/aws.py",
@@ -100,6 +111,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/aws_install.py\tPreserve the spend block when actual cost already exceeds the raised limit\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 139,
+      "text": "Preserve the spend block when actual cost already exceeds the raised limit",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws_install.py\tRequire a successful Lambda code lookup before deciding to upload\tFORGE-PROVIDER-1/INSTALL",
       "kind": "bug",
       "path": "src/forge/aws_install.py",
@@ -116,6 +138,17 @@
       "path": "src/forge/aws_install.py",
       "line": 94,
       "text": "Reverse only the budget action owned by the Forge stack",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: Plan check 69: the guide omits the sponsor-change step for a fresh clone\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 490,
+      "text": "Not done: Plan check 69: the guide omits the sponsor-change step for a fresh clone",
       "from": "blocking",
       "item": "FORGE-PROVIDER-1/INSTALL",
       "status": "open",
