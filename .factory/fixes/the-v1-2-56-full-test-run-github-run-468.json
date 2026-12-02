@@ -1,0 +1,16 @@
+{
+  "base": "0ffe33460c946f853ea5348a497d0ac0239944b1",
+  "branch": "fix/the-v1-2-56-full-test-run-github-run-468",
+  "done_when": "tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on passes on the v1.2.56 notes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T05:13:35.694739+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.56 full test run (GitHub run 46812017416 on 0ffe33460) fails: the AWS runner setup known issue in the v1.2.56 notes has no Workaround"
+}
