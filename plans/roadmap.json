@@ -856,6 +856,47 @@
       "key": "FORGE-RELEASEBRANCH-1",
       "title": "Release from a separate production branch",
       "order": 135
+    },
+    {
+      "key": "FORGE-SANDBOX-1",
+      "title": "Close runs in a Mainline sandbox when the laptop's test lane is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 78
+    },
+    {
+      "key": "FORGE-SANDBOX-2",
+      "title": "Build rounds run in a Mainline sandbox when the laptop's agent line is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 79
+    },
+    {
+      "key": "FORGE-SANDBOX-3",
+      "title": "A team shares sandbox places, one live team board and its credits",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 80
+    },
+    {
+      "key": "FORGE-REPAIRRUN-1",
+      "title": "Run the full test suite after a default branch repair",
+      "order": 136
+    },
+    {
+      "key": "FORGE-RUNNER-3",
+      "title": "Keep approved work moving to merge with every chat closed",
+      "order": 135
+    },
+    {
+      "key": "FORGE-RUNNERS-1",
+      "title": "Choose CI runners by provider name",
+      "order": 136
+    },
+    {
+      "key": "FORGE-ITEMREVIEW-1",
+      "title": "Choose a reviewer for each item",
+      "order": 135
     }
   ],
   "epics": [

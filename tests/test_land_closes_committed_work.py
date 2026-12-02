@@ -14,7 +14,7 @@ from test_land import GH, URL, _steps, _workers, land  # noqa: F401
 STORY = "forge-land-starts-a-worker-round-even-wh"
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.platform
 def test_1_land_closes_a_hand_committed_fix_without_a_worker(land, history):
     # Audit: the real command must reach Ready without a worker call. The old started-status

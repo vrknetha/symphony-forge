@@ -52,7 +52,8 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
     assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
     jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)", workflow.split("\njobs:\n", 1)[1], re.M | re.S))
-    expected_jobs = {"tests", "forge-pr-check", "full-suite", "full-suite-result"}
+    # launch-full-suite starts the full run after a repair fix merges.
+    expected_jobs = {"tests", "forge-pr-check", "full-suite", "full-suite-result", "launch-full-suite"}
     if history == "new" and (groups > 1 or runner != test_runner):
         expected_jobs |= {"docs-check", "tests-passed"}
     assert set(jobs) == expected_jobs
@@ -71,7 +72,7 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
         assert bool(expression("${{ " + condition + " }}", event_name=event)) == expected
     if test_runner is None:
         assert re.findall(r"^    runs-on: (.+)$", workflow, re.M) == re.findall(
-            r"^    runs-on: (.+)$", before, re.M)
+            r"^    runs-on: (.+)$", before, re.M) + ['"ubuntu-24.04"']  # Sync adds launch-full-suite.
 
 
 @pytest.mark.parametrize("check_name,queued_label,started_label,missing", [

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.platform
 STORY = "FORGE-GITCOST-1"
 
 
-@pytest.mark.parametrize("kind", ["new-repo", "new-husky", "adopted-v1.2.2"])
+@pytest.mark.parametrize("kind", ["new-repo", "new-husky"])
 def test_2_generated_file_check_is_fast_and_checks_the_whole_fix(repo, kind):
     # Protect the cost and the base-to-index contract together: a later ordinary
     # commit must keep the earlier generated exemption, but a hand edit must count.

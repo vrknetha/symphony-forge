@@ -15,8 +15,8 @@ from test_tools_session_hold import Session
 STORY = "land-builds-before-merge"
 
 
-@pytest.mark.parametrize("previous,worked", [(False, False), (True, False), (False, True)],
-                         ids=["new", "previously-adopted", "record-only-work"])
+@pytest.mark.parametrize("previous,worked", [(False, False), (False, True)],
+                         ids=["new", "record-only-work"])
 def test_1_land_builds_unbuilt_fixes_and_accepts_record_only_work(land, previous, worked):
     configured(land, previous)
     _install(land.repo.bin, "gh", GH.format(

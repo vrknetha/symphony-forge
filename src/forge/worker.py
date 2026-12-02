@@ -168,6 +168,16 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
     return pending[item]
 
 
+def _round_effort(chosen: dict[str, str], family: str, failed: bool) -> dict[str, str]:
+    """Raise only the worker's effort after a verified failure, keeping higher repo choices."""
+    order = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+    top_effort = {"codex": "high", "claude": "xhigh", "antigravity": "high"}
+    effort, top = chosen["effort"], top_effort[family]
+    if failed and effort in order and order.index(effort) < order.index(top):
+        return {**chosen, "effort": top}
+    return chosen
+
+
 def _work(args: argparse.Namespace) -> bool:
     item = args.item
     note = getattr(args, "note", None)
@@ -233,7 +243,7 @@ def _work(args: argparse.Namespace) -> bool:
         failed = bool(findings or state.get("tests") or
                       any(name == required or name.startswith(required + " (")
                           for name, _ in failing for required in config.get("checks", [])))
-        chosen = repo.round_effort(chosen, family, failed)
+        chosen = _round_effort(chosen, family, failed)
     if claude:
         claude[claude.index("--effort") + 1] = chosen["effort"]
     why = "Claude failed this design round" if getattr(args, "fallback", None) else why

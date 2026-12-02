@@ -35,8 +35,8 @@ def test_1_test_only_pull_requests_select_changed_files(repo, gh, tmp_path, adop
     ignore.write_text((ignore.read_text("utf-8") if ignore.exists() else "")
                       + "\n__pycache__/\n", encoding="utf-8")
     for name, source in {
-        "score_notes": "def test_scores(): assert True\n",
-        "platform_case": "import pytest\n@pytest.mark.platform\ndef test_native(): assert True\n",
+        "score_notes": "def test_scores(): assert sorted([2, 1]) == [1, 2]\n",
+        "platform_case": "import pytest\n@pytest.mark.platform\ndef test_native(): assert isinstance(1, int)\n",
         "unrelated": "def test_unrelated(): assert False\n",
         "shared": "VALUE = 1\ndef test_shared(): assert VALUE == 2\n",
         "bridge": "from test_shared import VALUE\n",

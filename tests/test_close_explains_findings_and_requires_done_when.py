@@ -113,6 +113,7 @@ def earlier_close_command(env):
     fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
     for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
         shutil.copy(fixture / name, source / "forge" / name)
+    shutil.copy(fixture / "launcher.py", source / "forge/cli.py")
     shutil.copy(ROOT / "tests/fixtures/spotted-before-per-change.txt", source / "forge/spotted.py")
     command = env.tmp / "earlier-forge"
     command.write_text(FORGE_SHIM.format(python=sys.executable, src=source.as_posix()), encoding="utf-8")

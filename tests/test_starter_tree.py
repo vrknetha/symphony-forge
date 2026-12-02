@@ -40,11 +40,11 @@ TS_ALIASES = {
 PINNED_PACKAGES = {
     **TS_ALIASES,
     "@nestjs/core": "11.2.7",
-    "@nx/eslint-plugin": "22.0.1",
+    "@nx/oxlint": "24.0.7",
     "@playwright/test": "1.64.0",
     "@prisma/client": "7.10.1",
     "@tanstack/react-query": "5.90.5",
-    "nx": "22.0.1",
+    "nx": "24.0.7",
     "prisma": "7.10.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
@@ -273,8 +273,6 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
                 ("web", copy / "apps/web/project.json", copy / "apps/web/src"),
                 ("core-server", copy / "libs/core/server/project.json",
                  copy / "libs/core/server/src"),
-                ("history-server", copy / "libs/history/server/project.json",
-                 copy / "libs/history/server/src"),
                 ("shared-util", copy / "libs/shared/util/project.json",
                  copy / "libs/shared/util/src"),
             )

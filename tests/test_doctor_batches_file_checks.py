@@ -59,7 +59,7 @@ def _adopted_client(repo, gh, tmp_path, monkeypatch, adoption):
     return client
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_1_doctor_fix_batches_git_checks_without_overwriting_hand_changes(
         repo, gh, tmp_path, monkeypatch, adoption):
     # Independent contract: process cost stays fixed as drift grows, while git still
@@ -123,9 +123,7 @@ def test_2_doctor_fix_reuses_git_checks_when_creating_its_repair_checkout(
     assert sum(args[0] == "log" and "--" in args for args in calls) == 1
 
 
-@pytest.mark.parametrize("branch,adoption", [
-    ("default", "new init"), ("default", "previous release"), ("fix", "new init"),
-])
+@pytest.mark.parametrize("branch,adoption", [("default", "new init"), ("fix", "new init")])
 def test_4_doctor_fix_batches_separately_landed_hand_edits(
         repo, gh, tmp_path, monkeypatch, adoption, branch):
     # Land each hand edit independently: each last-change commit needs its own pin

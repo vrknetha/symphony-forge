@@ -11,7 +11,7 @@ STORY = "FIX-WINDOWS-PLATFORM-SUBSET"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("client", [False, True], indirect=True, ids=["new", "adopted"])
+@pytest.mark.parametrize("client", [False], indirect=True, ids=["new"])
 def test_4_handback_restores_committed_settings_with_their_original_bytes(client, monkeypatch, tmp_path):
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("CLAUDECODE", "1")

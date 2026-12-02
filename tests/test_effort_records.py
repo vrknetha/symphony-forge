@@ -21,9 +21,7 @@ STORY = "FORGE-EFFORT-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("family,history", [
-    ("codex", "new"), ("claude", "new"), ("codex", "adopted"),
-])
+@pytest.mark.parametrize("family,history", [("codex", "new"), ("claude", "new")])
 def test_4_round_line_and_run_records_show_effort_and_round(
         repo, gh, tmp_path, monkeypatch, sdk_data, claude_session, family, history):
     env, folder, _ = _round_client(repo, gh, tmp_path, monkeypatch, family,

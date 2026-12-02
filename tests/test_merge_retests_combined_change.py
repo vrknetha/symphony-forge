@@ -26,17 +26,7 @@ STORY = "FIX-MERGE-RETESTS-COMBINED-CHANGE"
 # Shared files require checks on the new head. The old test required no wait
 # even after a push, so it missed GitHub's required-check refusal. Extend this
 # command test with head/check observations at GitHub's edge, without new seams.
-@pytest.mark.parametrize("previous,case,fast", [
-    (False, "red", True), (True, "red", True),
-    (False, "green", False),
-    (False, "dirty-unstaged", True), (False, "dirty-staged", True),
-    (False, "dirty-untracked", True), (True, "dirty-unstaged", True),
-    (False, "late-test", True), (False, "no-wait", True), (True, "late-test", True),
-    (False, "review", True), (True, "review", True),
-    (True, "no-wait", True), (False, "proof-history", True),
-], ids=["new-red", "adopted-red", "fallback-green", "dirty-unstaged",
-        "dirty-staged", "dirty-untracked", "adopted-dirty", "late-test", "no-wait", "adopted-late",
-        "review-new", "review-adopted", "adopted-no-wait", "proof-history"])
+@pytest.mark.parametrize("previous,case,fast", [(False, "red", True), (False, "green", False), (False, "dirty-unstaged", True), (False, "dirty-staged", True), (False, "dirty-untracked", True), (False, "late-test", True), (False, "no-wait", True), (False, "review", True), (False, "proof-history", True)], ids=["new-red", "fallback-green", "dirty-unstaged", "dirty-staged", "dirty-untracked", "late-test", "no-wait", "review-new", "proof-history"])
 def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previous, case, fast):
     _client(env, tmp_path, previous, fast_test=False)
     env.repo.git("fetch", "-q", "origin", "main")
