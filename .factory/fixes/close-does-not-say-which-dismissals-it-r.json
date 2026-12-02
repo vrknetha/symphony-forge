@@ -97,7 +97,7 @@
     "id": "364233c4-e009-4429-96c0-241d8c912436",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "src/forge/pr_block.py",
@@ -105,7 +105,7 @@
     "src/forge/review_skip.py",
     "tests/test_close_dismiss_open_findings.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T09:09:51.101840+00:00",
@@ -119,13 +119,18 @@
     {
       "at": "2026-12-02T09:30:35.843254+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:34:49.478295+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "08a9ca1da28f4d6cf1fc3b8f6732029b59a373e1",
+    "close": "fe9a063c-bc3d-447e-9775-fc9021e88ff5",
+    "head": "d21697d81c8005ef270a5de97c2e7309363df5ba",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Close does not say which dismissals it recorded, and a new review can reorder the list so an old number points to a different finding.",
   "worker": "codex"
