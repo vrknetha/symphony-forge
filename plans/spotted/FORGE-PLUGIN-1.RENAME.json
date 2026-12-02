@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/sync.py\tKeep legacy cleanup from removing a project\u2019s marketplace declaration\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 855,
+      "text": "Keep legacy cleanup from removing a project\u2019s marketplace declaration",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/sync.py\tVerify the installed plugin\u2019s manifest name before removing forge@forge\tFORGE-PLUGIN-1/RENAME",
       "kind": "bug",
       "path": "src/forge/sync.py",
@@ -12,11 +23,33 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/sync.py\tVerify the replacement marketplace\u2019s publisher before installing from it\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 835,
+      "text": "Verify the replacement marketplace\u2019s publisher before installing from it",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/sync.py\tVerify the replacement marketplace\u2019s source before installing at user scope\tFORGE-PLUGIN-1/RENAME",
       "kind": "bug",
       "path": "src/forge/sync.py",
       "line": 835,
       "text": "Verify the replacement marketplace\u2019s source before installing at user scope",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_mod_install.py\tTest the real rename with the old user settings intact\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "tests/test_mod_install.py",
+      "line": 120,
+      "text": "Test the real rename with the old user settings intact",
       "from": "blocking",
       "item": "FORGE-PLUGIN-1/RENAME",
       "status": "open",
