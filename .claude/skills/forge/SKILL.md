@@ -228,7 +228,10 @@ client repos get this check from the installed Forge command.
 Send every new idea through `forge start "<their words>"`. Never ask the human whether it is a
 story or a fix. Forge uses the same tool as a non-design build. If that tool matches this
 session, run the explorer and hand back its reply as instructed. Otherwise, Forge runs the
-explorer and acts on its reply directly. If a prompt for this session is lost, run the same
+explorer and acts on its reply directly. After two unreadable Antigravity replies, Forge
+tries one other available agent family once. Without a valid reply, nothing starts.
+New and existing repos get this behavior from the installed Forge command.
+If a prompt for this session is lost, run the same
 `forge start "<idea>"` again or read `forge next` to see the prompt and handback command.
 Only the session that holds the prompt can hand back. When the answer is a fix, the background
 runner builds, checks and merges it automatically.
@@ -1950,16 +1953,7 @@ A test named for a must-prove plan note runs even when the change only updates d
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.
-Set `groups = 4` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`) to run four parallel jobs with any test runner. Each job runs the
-tests related to the pull request. In the same settings fix (with `--done` naming `forge.toml`), put `{group}` and `{groups}` in the `test` or `fast_test`
-command where the runner expects its shard number and total, for example
-`vitest run --shard={group}/{groups}`. Forge fills these values for each job and uses `1` for both
-outside CI. For a direct pytest command with pytest-split, Forge adds the split options automatically.
-The PR job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
-For starter browser tests and parallel groups, see [Slow CI](slow-ci-reference.md).
-When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,
-Forge uses one group. `forge doctor` and the generated workflow each show one warning.
-Add the runner's shard options to that command in a settings fix whose `--done` names `forge.toml` to use more groups.
+For starter browser tests and [parallel test groups](slow-ci-reference.md#parallel-test-groups), see Slow CI.
 With one group, the required `tests` job also checks for docs-only changes, without extra gate jobs.
 Init writes `groups = 1` for new and adopted repos. An upgrade adds no `groups` setting, so an
 existing repo with a direct pytest command and pytest-split keeps its six groups. Each group then
@@ -2352,15 +2346,17 @@ Land prints the owner's question, open findings and failing checks, then exits w
 (needs a choice). It does not wait or send the worker back while the stop is unanswered.
 Record the choice with
 `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
-Then run `forge land <item>` again. Land also prints open findings and failing checks when it
-stops for another reason or hands a round to a session subagent.
+Close saves the choice and returns while checks run. The runner resumes the item from the saved
+choice. If you run Forge by hand, use the next command that close prints.
+Land also prints open findings and failing checks when it stops for another reason or hands a
+round to a session subagent.
 More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
 Split creates one follow-up fix with
 every open finding's title and file:line in its why and Done-when. Close records the fix on the
 item, prints its name, and lets this item continue without those findings.
 Accept puts every remaining finding of the latest review in Known issues as a follow-up with
-the owner's reason. Close carries on without checking whether code or the default branch changed
-since that review. Close still requires green checks; later work needs another review.
+the owner's reason. The next close still requires green checks and reviews any later work.
+New repositories get this behavior at setup. Existing repositories get it on upgrade.
 A stop that asks the owner needs a recorded choice with `forge close --resolve`.
 A merge of the default branch or a clean review does not clear it. Close repeats the question.
 Land runs at most one fix round, including across session handbacks. If findings, tests or checks
@@ -2390,7 +2386,8 @@ choices. Ask the owner exactly that question. Record the choice with
 `forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
 `forge work <item>`. Use `--resolve switch --tool <family>` to choose Claude, Codex or Antigravity
 for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
-to Claude. `forge next` shows the builder. Every choice buys one more round before Forge asks again.
+to Claude. Close saves the choice and returns while checks run. `forge next` shows the builder.
+Every choice buys one more round before Forge asks again.
 
 At the cold-read round limit, Forge gives a Harm 4 or 5 note one more round if the previous round
 had no such note. When the read ends, open story notes become must-prove checks and the plan

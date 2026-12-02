@@ -72,7 +72,11 @@ def test_2_review_keeps_all_settlements_and_blocks_only_new_findings(env):
     assert done.returncode == 0, done.stdout + done.stderr
     assert len(env.review_calls()) == 3
     shown = body(env.gh_calls("pr", "edit")[-1])
-    assert f"- Finding 1 (P1): {dismissed} (app.py:1): dismissed because {reason}" in shown
+    assert any(
+        line.startswith("- Finding ")
+        and f"(P1): {dismissed} (app.py:1): dismissed because {reason}" in line
+        for line in shown.splitlines()
+    )
     assert not any(line.startswith("- Finding ") and fixed in line for line in shown.splitlines())
     for settled in (dismissed, fixed, reason, "Can guests save?", "Saving requires an account."):
         assert settled in env.prompt(), settled

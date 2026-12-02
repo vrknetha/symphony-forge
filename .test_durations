@@ -2496,7 +2496,7 @@
     "tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-merge-earlier-adopted]": 1.203321957999833,
     "tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-merge-fresh]": 1.3489641669998491,
     "tests/test_running_commands_follow_changed_forge_pin.py::test_2_land_keeps_its_one_fix_round_limit_after_the_worker_changes_the_pin": 10.940699249040335,
-    "tests/test_running_commands_follow_changed_forge_pin.py::test_3_close_continues_the_current_human_accept_choice_under_changed_pin": 2.7665569600003437,
+    "tests/test_running_commands_follow_changed_forge_pin.py::test_3_close_resumes_the_saved_human_accept_choice_under_changed_pin": 2.7665569600003437,
     "tests/test_runs_wait_for_machine_load.py::test_1_tests_and_reviews_wait_for_high_load_then_start[review-new]": 2.0728815849993225,
     "tests/test_runs_wait_for_machine_load.py::test_1_tests_and_reviews_wait_for_high_load_then_start[test-new]": 1.5128581670005588,
     "tests/test_runs_wait_for_machine_load.py::test_2_doctor_warns_that_self_hosted_runner_cpus_count_against_load[new]": 8.145469252000112,
