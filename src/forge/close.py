@@ -437,17 +437,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         state["status"] = "fixing" if failed or review.blocking(result) else "waiting for checks"
         _save(top, item, state, f"Tests of {item}: {'failed' if failed else 'passed'}")
     refreshed = review.number_findings(top, item, result, previous) or refreshed
-    recorded = []
-    for finding, because, from_base in requested:
-        number = next((n for n, current in enumerate(result["findings"], 1)
-                       if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
-        if not number or any(n == number and (f.get("required_done_when") or score.holds(f, "P0"))
-                             for n, f in review.blocking(result)):
-            continue  # The finding disappeared or now needs an owner choice.
-        result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
-        result["dismissals"].append({"finding": number, "because": because,
-                                     "from_base": from_base})
-        recorded.append((review.display_number(result, number), result["findings"][number - 1]["title"]))
+    recorded = review.record_dismissals(result, requested)
     refreshed = review.declines(top, review_ref, result) or refreshed
     round_number = sum(step["step"] == "review" for step in state.get("steps", []))
     serious, stopped, limited = owner_choices.review_limit(top, item, state, result, cfg, review_ref, round_number, fresh=fresh)
@@ -466,7 +456,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         if stopped:
             message += "; Forge stopped at the round limit with open findings"
         _save(top, item, state, message, *noted)
-        for number, title in dict.fromkeys(recorded):
+        for number, title in recorded.items():
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
     elif noted:  # a reused clean review still records what the worker spotted
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)

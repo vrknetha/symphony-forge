@@ -298,6 +298,20 @@ def blocking(result: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
              and n not in dismissed and not score.split(f))]
 
 
+def record_dismissals(result: dict[str, Any], requested: list[tuple[dict[str, Any], str, bool]]) -> dict[int, str]:
+    recorded = {}
+    for finding, because, from_base in requested:
+        number = next((n for n, current in enumerate(result["findings"], 1)
+                       if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
+        if not number or any(n == number and (f.get("required_done_when") or score.holds(f, "P0"))
+                             for n, f in blocking(result)):
+            continue  # The finding disappeared or now needs an owner choice.
+        result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
+        result["dismissals"].append({"finding": number, "because": because, "from_base": from_base})
+        recorded[display_number(result, number)] = result["findings"][number - 1]["title"]
+    return recorded
+
+
 def area(top: Path, commit: str, file: str, line: Any) -> str:
     """A finding's area: the qualified name of the innermost Python def holding its line at the
     commit, else (another language, no parse, a line outside every def) the file."""
