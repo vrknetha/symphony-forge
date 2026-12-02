@@ -186,8 +186,11 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         if args.words in ("land", "merge"):
             from forge import merge, runner, stops
             if refusal.entry is merge.REFUSALS["red_default"]:
-                if args.words == "merge":  # an earlier notice would keep the runner off the part; land lifts its own
-                    stops.lift(Path.cwd(), args.item, keep_stop=True)
+                # An earlier notice would keep the runner off the part. Land's own lift skips the queued
+                # children of land --all, so lift here for every person's merge or land.
+                if not os.environ.get("FORGE_RUNNER"):
+                    for item in [args.item] if args.words == "merge" else args.item:
+                        stops.lift(Path.cwd(), item, keep_stop=True)
                 runner.wake(Path.cwd())
         raise
     except subprocess.CalledProcessError as exc:

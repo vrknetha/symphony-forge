@@ -113,7 +113,7 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
 @pytest.mark.platform
 @pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
                                   "full_run_agent", "full_run_human", "full_run_merge", "full_run_behind",
-                                  "full_run_parked"])
+                                  "full_run_parked", "full_run_parked_all"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
     if wait == "reload":
         _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
@@ -122,8 +122,9 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
         _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload,
                                                              behind=wait == "full_run_behind")
         return
-    if wait == "full_run_parked":
-        _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload)
+    if wait in ("full_run_parked", "full_run_parked_all"):
+        _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload,
+                                                  command=("land", "--all") if wait.endswith("_all") else ("merge",))
         return
     if wait.startswith("full_run_"):
         _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
@@ -330,10 +331,11 @@ def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeyp
     _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
 
 
-def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload):
+def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload, command):
     # Test-audit: the runner parks a ready part after GitHub fails its merge three times. A person's later
     # forge merge hits the full-run hold; the runner must then wait for the suite and merge the part
     # (before, the old notice kept the part parked, so a passing suite never resumed it). Only GitHub is faked.
+    # command: forge merge <part>, or forge land --all, whose queued land child also hits the hold.
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
@@ -360,8 +362,9 @@ def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claud
     _full_runs(land, failed, passed)
     monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
-    merged = land.repo.forge("merge", item)
-    assert merged.returncode == 1 and "Forge starts the full suite" in merged.stderr, merged.stdout + merged.stderr
+    merged = land.repo.forge(*command, *(() if "--all" in command else (item,)))
+    assert merged.returncode == 1 and "Forge starts the full suite" in merged.stdout + merged.stderr, (
+        merged.stdout + merged.stderr)
     _wait_for(lambda: f"[{item}] The full run Main branch suite failed. Hold this task." in log(),
               timeout=60, detail=log)
     _full_runs(land, {"id": 3, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
