@@ -1,0 +1,21 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/a-worker-s-local-change-check-takes-the",
+  "done_when": "In a repo configured to test in CI, the worker\u2019s local change check runs touched tests and configured type checks after a widely imported file changes, and the full suite runs once in CI.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/fasttest.py",
+    "src/forge/review.py",
+    "tests/test_ci_worker_change_stays_narrow.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T05:57:44.731561+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A worker\u2019s local change check takes the CI test path, so a widely imported file can trigger a full suite run that waits behind other local jobs and then runs again in CI."
+}
