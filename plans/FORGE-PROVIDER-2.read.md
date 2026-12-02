@@ -1,18 +1,19 @@
 ---
-reader: codex (gpt-6.1-terra)
-read_at: 2026-11-28T04:29:11.488096+00:00
-seconds: 1058.094
-read_hash: 3cb445aafaae236807e779afa68164c5ab3a7fbe
-round: 2
-passed: no
-doc_seen: 3cb445aafaae236807e779afa68164c5ab3a7fbe
+reader: antigravity (gemini-4-neon)
+read_at: 2026-12-02T00:43:39.666900+00:00
+seconds: 42.258
+read_hash: b7d4502420ba711a47c9bc2b0410b21e0f42db5f
+round: 3
+passed: yes
+doc_seen: b7d4502420ba711a47c9bc2b0410b21e0f42db5f
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 932eb3183633ceadff48ba5020fadef1e29bd65e
+notes_seen: 950114bc49d627aff7cdb9a255c657cb874a894b
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-conversation: 01a21ff9-89ae-7901-913c-09e951d37fcb
+conversation:
 session:
 loop_choice: accept
-loop_reason: Owner accepted; the 7 open notes (#19-25) become must-fix lines in the covered Done-when details
+loop_reason: round limit: builders must prove the open notes
+read_bar: narrow
 ---
 # Cold read notes
 
@@ -257,3 +258,50 @@ Not checked: a live AWS run. I skipped `forge next` because it can change reposi
     [SETUP](/plans/FORGE-PROVIDER-2.md:83) restricts reads using `secretsmanager:VersionStage`, but [SHIP](/plans/FORGE-PROVIDER-2.md:77) does not specify sending `AWSCURRENT` in the read request. AWS has documented a [denied implicit-stage request](https://github.com/aws/aws-cli/issues/5031); the planned tests check the policy and fake read separately. A live AWS run was not checked.  
     Gain 3, Work 3, Harm 3
    Disposition: keep - below the bar (follow-up)
+
+## Round 3
+
+31. Blocking: The `forge-owner` tagging and `ssm:SendCommand` isolation rule breaks box runs across `SETUP`, `PLACES`, and `RUN`.
+   Raise: Security
+   Case: normal use - a developer runs a box test under the shipped policy, or two developers share a repo's AWS boxes.
+   [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L91) places the `forge-owner` requirement only in Done-when 3 (`SETUP`), while [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L58), [task.py](file:///src/forge/task.py#L218), and [brief.md](file:///src/forge/templates/brief.md#L250) give each builder only its covered Done-when details: neither `PLACES` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L92-L102)) nor `RUN` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L103-L108)) mentions `forge-owner` or `aws:userid`, and `SETUP` runs before `PLACES` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L124-L125)). Direct `aws lambda invoke` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L94)) does not expose the IAM caller's `aws:userid` in Lambda's `event` or `context`, and `claim` does not pass `UserId` from `sts get-caller-identity`. In addition, `fits` and `claim` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L93-L94)) place runs onto any box with free capacity without checking `forge-owner`, so a second developer is placed onto the first developer's box and rejected by IAM on `ssm:SendCommand`.
+   Not done: items 3, 4, and 5 require working, owner-isolated box command execution under the shipped policy.
+   Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+32. Blocking: Not fixed 24: The shipped AWS policy still omits the Secrets Manager permissions needed to find `AWSPREVIOUS` and to delete the test-files secret.
+   Raise: Security
+   Case: normal use - a developer uses `forge-setup-policy.json` to remove a de-approved file with `forge lanes --box files` or to turn boxes off with `forge lanes --box off`.
+   [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L87) and [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L90) grant only `secretsmanager:PutSecretValue` and `secretsmanager:UpdateSecretVersionStage` on `forge-tests-files-<RepoId>` ("and no more"). `SHIP` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L77)) runs `put-secret-value` and then `update-secret-version-stage --remove-from-version-id` to clear `AWSPREVIOUS`; AWS `PutSecretValue` returns only the new `AWSCURRENT` `VersionId`, so discovering the `AWSPREVIOUS` `VersionId` requires `secretsmanager:DescribeSecret` or `secretsmanager:ListSecretVersionIds`. `SHOW` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L112)) also runs `delete-secret --force-delete-without-recovery` on the test-files secret, which requires `secretsmanager:DeleteSecret` on it.
+   Not done: item 2 requires `forge lanes --box files` to remove de-approved secret versions, and item 6 requires `forge lanes --box off` to delete the test-files secret.
+   Gain 4, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+33. Blocking: `GUEST`'s boot-time IMDS firewall rule cannot match `run_box.sh`'s dynamically created `forge-run-*` users, leaving box credentials exposed.
+   Raise: Security
+   Case: normal use - two test runs share a box, or a test queries `169.254.169.254`.
+   [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L86) and Round 1 Note 1 ([FORGE-PROVIDER-2.read.md](file:///plans/FORGE-PROVIDER-2.read.md#L36-L42)) rely on the IMDS block to stop run users from reading `TestMachineRole` credentials (which can access all `runs/*/in/*`, `runs/*/out/*`, and the test-files secret). `GUEST` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L96)) runs at boot and specifies `iptables -m owner --uid-owner` for "the `forge-run-*` users that `run_box.sh` makes", but `SHIP` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L78)) creates and deletes `forge-run-<n>` per run. Those users do not exist at boot, `GUEST` and `SHIP` run in parallel ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L127-L128)) with neither a shared UID range nor `! --uid-owner 0` pinned, and `SHIP`'s `test_2` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L80)) must prove IMDS refusal without waiting for `GUEST`.
+   Not done: item 2's isolation of each run's upload and approved files on a shared box.
+   Gain 4, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+34. Advisory: `forge lanes --box off` cannot reach its recovery path when `boxes` is already `"off"`.
+   Raise: Plan gap
+   `SETUP` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L85)) dispatches `--box` choices to `aws.boxes` only when `boxes = "aws"`, leaving `box.json` for SSH only. In [box.py](file:///src/forge/box.py#L41-L54), when `boxes = "off"` and no `box.json` exists, `--box off` prints that nothing is set up and exits `0`, so the recovery step for missing `boxes` in `SHOW` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L112)) is unreachable and AWS resources stay alive.
+   Gain 3, Work 1, Harm 2
+
+35. Advisory: Inside a box, `review.test_run` still runs its pre-run proof check on the synthetic two-commit repo and fails `forge close` runs before tests start.
+   Raise: Functional
+   `RUN` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L104)) tells `test_run` to stop after the attempt loop when `FORGE_IN_BOX=1`, leaving the pre-run `proof.check(..., ran=False)` at [review.py](file:///src/forge/review.py#L424-L427) active. Because `run_box.sh` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L78)) builds two synthetic commits without the branch's `Proof list:` commit message, `proof.check` returns exit `1` before the attempt loop on local-test repos, and `run_box.sh` reports it as a test failure rather than running the tests.
+   Gain 3, Work 1, Harm 2
+
+36. Advisory: `Must fix (cold read note 20)` adds a network `git fetch` to every `forge test` even when `boxes = "off"`.
+   Raise: Scale
+   [FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L73) runs `git fetch --quiet origin <default branch>` before reading the default branch's settings, contradicting `aws.trusted(top)`'s `no network call` rule ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L62)) and hitting the network (or printing a fetch-failure line on offline/no-network checkouts) on every normal `forge test` even when `boxes` is `"off"`. Reading the local default ref first and fetching only when it says `boxes = "aws"` prevents both the stale-ref leak and the unconditional network cost.
+   Trap: no network in CI: item 1.
+   Gain 3, Work 1, Harm 2
+
+37. Advisory: `forge stop` polls AWS for up to 2 minutes before removing the box entry, holding the queue lock and letting the live `box_run.run` fall back to the laptop on `Cancelled`.
+   Raise: Functional
+   `SHOW` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L111)) calls `box_run.cancel(entry)` (up to 2 minutes of polling) before removing the row in [machine.py](file:///src/forge/machine.py#L647-L683). Doing so inside `_queue()` locks `agent-runs.json` machine-wide (exceeding the pane's 20 s timeout in [register.ts](file:///src/forge/mod/hooks/register.ts#L322)), and while `cancel` polls, the live local `box_run.run` can see `Cancelled` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L106)) and restart the stopped tests on the laptop; [machine.py](file:///src/forge/machine.py#L678) also skips killing the local process unless `join_remote` sets `started_at`.
+   Gain 3, Work 1, Harm 2
