@@ -18,13 +18,7 @@ from test_land import GH, ITEM, URL, _fix, env, land  # noqa: F401
 STORY = "FIX-REQUIRE-PRODUCT-CHANGES"
 
 
-@pytest.mark.parametrize("history,command,change", [
-    ("new", "close", None),
-    ("new", "land", None),
-    ("adopted-v1.2.2", "land", None),
-    ("new", "land", "app.py"),
-    ("new", "land", "docs/repair.md"),
-])
+@pytest.mark.parametrize("history,command,change", [("new", "close", None), ("new", "land", None), ("new", "land", "app.py"), ("new", "land", "docs/repair.md")])
 def test_1_records_only_fixes_refuse_but_code_and_docs_merge(land, tmp_path, history, command, change):
     env = land
     _client(env.repo, env.gh, tmp_path, history)

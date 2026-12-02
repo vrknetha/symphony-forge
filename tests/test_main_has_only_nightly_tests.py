@@ -1,14 +1,19 @@
-"""Automatic tests run on pull requests and nightly events; manual full runs stay.
+"""Pull requests use change tests, and a merged repair launches a full run.
 
 Audit: sync is the public delivery boundary. A restored push trigger repeats
 tests after merges. Existing workflow cases protected the opposite contract.
 Only GitHub setup is faked; no production seam is needed.
 """
+import base64
+import json
+import os
 import re
+import subprocess
 
 import pytest
 
 from test_setup import _fresh_client
+from test_runner_without_gh import github, read_job  # noqa: F401
 from test_testplace_workflow import _jobs
 
 STORY = "fewer-main-runs"
@@ -38,3 +43,91 @@ def test_1_sync_keeps_automatic_main_tests_only_in_the_nightly_run(repo, gh, tmp
     assert "  workflow_dispatch:" in workflow
     assert "forge test --full" in jobs["full-suite"]
     assert "github.event_name == 'pull_request'" in jobs["tests"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="The generated launch step uses bash")
+@pytest.mark.parametrize(("kind", "workflow", "squash"), [
+    ("scheduled", "forge.yml", False),
+    ("manual", "nightly.yml", True),
+    ("unrelated", "forge.yml", False),
+])
+def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github, tmp_path,
+                                                               kind, workflow, squash):
+    # Real fix start and Git merge produce the record. The API fixture only serves
+    # that blob and records requests from the generated step.
+    server, calls, answers = github
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    path = client / ".github/workflows/forge.yml"
+    job = "launch-full-suite"
+    assert job in _jobs(path.read_text("utf-8"))
+    title = f"Nightly tests ({workflow})"
+    why = f"The {kind} {title} run fails on main"
+    done = f"tests of the {kind} {title} workflow pass again on the next {kind} run on main"
+    if kind == "unrelated":
+        # A repair for a different scheduled workflow must not launch Forge's suite.
+        why = why.replace("unrelated", "scheduled").replace(workflow, "smoke.yml")
+        done = done.replace("unrelated", "scheduled").replace(workflow, "smoke.yml")
+    started = repo.forge("fix", "start", why, "--done", done, "--kind", "mechanical",
+                         "--slug", "repair", cwd=client)
+    assert started.returncode == 0, started.stdout + started.stderr
+    branch = "fix/repair"
+    merged = tmp_path / "github-merge"
+    repo.git("clone", "-q", str(client), str(merged))
+    if squash:
+        repo.git("merge", "--squash", f"origin/{branch}", cwd=merged)
+        repo.git("commit", "-m", "Merge repair as Forge does", cwd=merged)
+    else:
+        repo.git("merge", "--no-ff", "-m", "Merge repair in GitHub", f"origin/{branch}", cwd=merged)
+    sha = repo.git("rev-parse", "HEAD", cwd=merged)
+    record = repo.git("show", f"{sha}:.factory/fixes/repair.json", cwd=merged)
+
+    # Restore stale generated output on a work branch, then sync the selected target.
+    repo.git("switch", "-c", "fix/refresh-workflow", cwd=client)
+    path.write_text("name: stale\n", encoding="utf-8")
+    if workflow != "forge.yml":
+        config = client / "forge.toml"
+        config.write_text(f'full_suite_workflow = "{workflow}"\n' + config.read_text("utf-8"),
+                          encoding="utf-8")
+    synced = repo.forge("sync", cwd=client)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    generated = path.read_text("utf-8")
+    jobs = _jobs(generated)
+    permissions, steps = read_job(jobs[job])
+    assert permissions == {"contents": "read", "actions": "write"}
+    assert generated.count("actions: write") == 1
+    assert "types: [opened, synchronize, reopened, closed]" in generated
+    assert "github.event.action == 'closed'" in generated.split("permissions:", 1)[0]
+    assert "github.event.action != 'closed'" in jobs["forge-pr-check"]
+    [step] = [step for step in steps if "run" in step]
+    event_file = tmp_path / "event.json"
+    pr = {"merged": True, "merge_commit_sha": sha,
+          "head": {"ref": branch, "repo": {"id": 7}},
+          "base": {"ref": "main", "repo": {"id": 7}}}
+    event = {"action": "closed", "repository": {"id": 7, "default_branch": "main"},
+             "pull_request": pr}
+    env = {**os.environ, **step["env"], "GH_TOKEN": "test-token", "GITHUB_API_URL": server,
+           "FULL_WORKFLOW": json.loads(step["env"]["FULL_WORKFLOW"]),
+           "GITHUB_REPOSITORY": "acme/shop", "GITHUB_EVENT_PATH": str(event_file)}
+    record_path = "/repos/acme/shop/contents/.factory/fixes/repair.json"
+    answers[record_path] = {"encoding": "base64", "content": base64.b64encode(record.encode()).decode()}
+
+    def launch(attempt, payload):
+        event_file.write_text(json.dumps(payload), encoding="utf-8")
+        result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=client,
+                                env={**env, "GITHUB_RUN_ATTEMPT": attempt},
+                                capture_output=True, text=True, timeout=30)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    for rejected in ({"merged": False}, {"base": {**pr["base"], "ref": "other"}},
+                     {"head": {**pr["head"], "repo": {"id": 8}}}):
+        launch("1", {**event, "pull_request": {**pr, **rejected}})
+    assert calls == []
+
+    launch("1", event)
+    launch("2", event)
+    assert [url for method, url, _, _ in calls if method == "GET"] == [f"{record_path}?ref={sha}"]
+    dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
+    expected = (f"/repos/acme/shop/actions/workflows/{workflow}/dispatches",
+                "Bearer test-token", {"ref": "main"})
+    assert dispatched == ([] if kind == "unrelated" else [expected])

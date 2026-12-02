@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tWorker chat recovery follows symlinks outside the worktree\tforge-sync-can-treat-two-macos-paths-to",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 351,
+      "text": "Worker chat recovery follows symlinks outside the worktree",
+      "from": "blocking",
+      "item": "forge-sync-can-treat-two-macos-paths-to",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

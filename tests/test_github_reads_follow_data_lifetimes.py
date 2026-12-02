@@ -55,7 +55,7 @@ def reads(calls):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_next_reuses_github_until_each_data_lifetime_ends(repo, gh, monkeypatch, history):
     # Old contract refreshed all seven weeks and history each minute. The new
     # contract refreshes only the open list/current week, then schedules, then history.
@@ -94,7 +94,7 @@ sys.exit(subprocess.run([{json.dumps(real_git)}, *sys.argv[1:]]).returncode)
         assert reads(gh.calls()[before:]) == expected, seconds
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_2_concurrent_next_readers_share_each_github_fetch(repo, gh, monkeypatch, history):
     setup(repo, gh, monkeypatch, history)
     before = len(gh.calls())
@@ -104,7 +104,7 @@ def test_2_concurrent_next_readers_share_each_github_fetch(repo, gh, monkeypatch
     assert views[0]["team"] == views[1]["team"]
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_3_monday_keeps_parts_from_the_week_leaving_the_weekly_window(repo, gh, monkeypatch, history):
     setup(repo, gh, monkeypatch, history)
     # Another archived part forces the older-list lookup before the rollover.

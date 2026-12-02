@@ -68,8 +68,8 @@ def test_1_review_choice_publishes_builder_details_and_merges_them_into_the_task
         assert worked.returncode == 0, worked.stdout + worked.stderr
         for number in (1, 2):
             env.commit(where, "app.py", f"print('basket attempt {number}')\n")
-            defects = [{**finding("P1", "Basket defect 1"),
-                        "body": "Gain 3, Work 2, Harm 3\nSaving loses a basket."}]
+            defects = [{**finding("P0", "Basket defect 1"),
+                        "body": "Gain 5, Work 2, Harm 5\nSaving loses a basket."}]
             if number == 2:
                 defects.append(finding("P1", "Basket defect 2"))
             env.reviews(blocked(*defects))

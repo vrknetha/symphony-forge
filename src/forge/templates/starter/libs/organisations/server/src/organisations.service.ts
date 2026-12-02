@@ -181,7 +181,7 @@ export class OrganisationsService implements OrganisationsApi {
       where: { agentKeyHash: keyHash },
       include: { organisation: { select: { agentDeleteRestore: true, deletedAtUtc: true } } },
     });
-    if (!agent || !agent.isAgent || agent.deletedAtUtc || agent.organisation.deletedAtUtc) return null;
+    if (!agent?.isAgent || agent.deletedAtUtc || agent.organisation.deletedAtUtc) return null;
     return {
       principal: { id: agent.accountId, email: agent.email, organisationId: agent.organisationId, role: roleSchema.parse(agent.role) },
       deleteAndRestore: agent.organisation.agentDeleteRestore,

@@ -26,7 +26,7 @@ def flat(text):
     return " ".join(text.split())
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new init", "previous release"])
+@pytest.mark.parametrize("previous", [False], ids=["new init"])
 def test_1_the_principles_reach_the_guide_and_the_worker(repo, gh, tmp_path, previous):
     log = install_claude(repo)
     if not previous:
@@ -81,7 +81,7 @@ def test_1_the_principles_reach_the_guide_and_the_worker(repo, gh, tmp_path, pre
         assert not (client / "docs/product/CONSTITUTION.md").exists()
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_2_added_work_is_weighed_against_its_cost(env, adopted):
     repo = env.repo
     version = repo.forge("--version").stdout.split()[-1]

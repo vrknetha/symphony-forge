@@ -1,7 +1,7 @@
-"""Fixes use the configured review limit before they ask the owner.
+"""A fix stops after two blocked reviews with a P0, even if a clean review preceded them.
 
 Test audit: protects the close command's owner stop after two blocked reviews.
-The regression is the fixed one-round limit for fixes. Existing configurable-limit
+The regression is counting a clean review toward the owner stop. Existing configurable-limit
 coverage does not exercise a second fix review or a clean review before a repair.
 Only the external review service is faked; no production test seam is needed.
 """
@@ -18,7 +18,7 @@ STORY = "fix-review-rounds"
 @pytest.mark.parametrize("clean_before_conflict", [False, True], ids=["blocked-first", "clean-then-conflict"])
 def test_1_fix_reaches_second_blocked_review_before_owner_choice(env, clean_before_conflict):
     client(env, adopted=False)
-    finding = note("P1", "The readme loses its greeting")
+    finding = note("P0", "The readme loses its greeting")
     env.reviews(blocked(finding))
     item, where = env.start_fix()
     if clean_before_conflict:

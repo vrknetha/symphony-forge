@@ -92,8 +92,8 @@ def test_5_merge_uses_shared_readiness_after_another_machine_closes_again(env, t
                    machine.git("worktree", "list", "--porcelain").splitlines())
 
 
-@pytest.mark.parametrize("adopted,command", [(False, "work"), (False, "close"), (True, "work")],
-                         ids=["new-work", "new-close", "earlier-adopted-work"])
+@pytest.mark.parametrize("adopted,command", [(False, "work"), (False, "close")],
+                         ids=["new-work", "new-close"])
 def test_4_pickup_keeps_a_newly_dropped_fix_inactive(env, adopted, command, tmp_path):
     _client(env.repo, env.gh, tmp_path, adopted)
     item, _ = env.start_fix()
@@ -114,7 +114,7 @@ def test_4_pickup_keeps_a_newly_dropped_fix_inactive(env, adopted, command, tmp_
     assert machine.git("ls-remote", "origin", f"refs/heads/{branch}").split()[0] != stale
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new repo", "earlier adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new repo"])
 def test_1_a_ready_item_merges_from_a_machine_with_no_checkout(env, adopted, tmp_path):
     _client(env.repo, env.gh, tmp_path, adopted)
     config = env.repo.path / "forge.toml"

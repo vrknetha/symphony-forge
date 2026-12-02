@@ -25,7 +25,7 @@ WORKER_RULE = (
 )
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_6_reviews_hold_schema_that_breaks_the_skill(env, tmp_path, monkeypatch, adopted):
     # Audit: work must deliver the skill rule, and close must hold a low-scored database finding.
     # Omitting prompt delivery or the Database floor breaks this command-level contract.

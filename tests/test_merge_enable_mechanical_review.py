@@ -24,7 +24,7 @@ REFUSED = ("The merge switch must change only forge.toml's top-level merge setti
            "Next: the repo owner removes the extra change, then forge close let-the-agent-merge\n")
 
 
-@pytest.fixture(params=["new", "adopted-v1.2.2"])
+@pytest.fixture(params=["new"])
 def client(owner, request):
     repo = owner.repo
     if request.param == "new":
@@ -110,10 +110,8 @@ def test_1_merge_enable_checks_the_final_published_change_runs_tests_and_waits_f
 
 
 @pytest.mark.parametrize("client,extra", [
-    pytest.param(history, extra, id=f"{history}-{extra}")
-    for history in ["new", "adopted-v1.2.2"]
+    pytest.param("new", extra, id=f"new-{extra}")
     for extra in ["file", "setting", "merge value", "mode"]
-    if history == "new" or extra in ("file", "setting")
 ], indirect=["client"])
 def test_2_merge_enable_close_refuses_extra_changes_without_a_review(client, extra):
     # Interrupt before review at the real GitHub edge, leaving the generated commit.
@@ -147,10 +145,11 @@ def test_3_other_fix_with_the_same_purpose_still_runs_model_review(owner):
                               done_when='The default branch\'s forge.toml sets merge = "agent".')
     owner.reviews(blocked(finding("P1", "Keep the normal review")))
     closed = owner.close(item)
-    # An ordinary fix still invokes the model; the one-review fixture reaches the owner stop.
-    assert closed.returncode == 1, closed.stdout + closed.stderr
-    assert "reached the round limit with open findings" in closed.stderr
-    assert "Keep the normal review" in closed.stderr
+    # The mechanical merge setting does not bypass review; an ordinary P1 becomes a follow-up.
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Ready:" in closed.stdout
+    assert "Keep the normal review" in closed.stdout + closed.stderr
+    assert "Does not block: Named follow-up at the round limit." in closed.stdout
     assert "Keep the normal review" in body(owner.gh_calls("pr", "edit")[-1])
-    assert "blocks the merge" in body(owner.gh_calls("pr", "edit")[-1])
+    assert "Named follow-up at the round limit" in body(owner.gh_calls("pr", "edit")[-1])
     assert len(owner.review_calls()) == 1

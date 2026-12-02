@@ -15,6 +15,12 @@ def required_tests(top: Path) -> list[str]:
     return [line.strip() for line in listing.read_text("utf-8").splitlines() if line.strip()] if listing.is_file() else []
 
 
+def names_plan_test(proof: str) -> bool:
+    """Keep the test job when a plan note names a test. Forge checks the proof itself."""
+    entries = re.findall(r"^[ \t]*(?:-[ \t]*)?note[ \t]+\d+[ \t]*:(.*)$", proof, re.I | re.M)
+    return any(entry.strip() and not entry.lstrip().lower().startswith("check:") for entry in entries)
+
+
 def reads_file_relative(source: str, paths: set[str], added: set[str] = frozenset()) -> bool:
     """Match literals in file-relative paths, not unrelated content assertions. A test that
     scans a folder tree recursively also reads a file `added` anywhere inside it."""

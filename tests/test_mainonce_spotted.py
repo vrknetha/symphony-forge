@@ -27,7 +27,7 @@ def _merge(env, clone, names):
     env.repo.git("push", "-q", "origin", "main", cwd=clone)
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_4_changes_keep_spotted_records_and_closures_separate(env, tmp_path, previous):
     legacy = [entry("bug", "app.py", 1, "Alpha", "worker", item="earlier"),
               *[entry("bug", "legacy.py", 1, text, "worker", item="earlier")

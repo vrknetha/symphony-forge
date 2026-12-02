@@ -98,7 +98,10 @@ def test_2_close_refuses_an_always_test_it_cannot_run(env, monkeypatch, value, o
 
 
 def test_3_the_guides_name_always_test():
-    for rel in ("src/forge/templates/skill.md", ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for folder in ("src/forge/templates", ".claude/skills/forge", ".codex/skills/forge"):
+        rel = f"{folder}/slow-ci-reference.md"
         text = " ".join((ROOT / rel).read_text("utf-8").split())
-        assert ("List them in `always_test` in `forge.toml` (in a fix), as test files or pytest node IDs"
-                in text and "close runs them on every change" in text), rel
+        # FORGE-RUNNER-1 specifies settings fixes with --done naming forge.toml.
+        assert ("List them in `always_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), "
+                "as test files or pytest node IDs"
+                in text and "close runs them on every change that includes code or settings" in text), rel

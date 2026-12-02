@@ -34,7 +34,7 @@ def test_2_direct_and_fixed_commands_keep_configured_groups(repo, gh, tmp_path, 
     _settings(client, test=PYTEST, groups=4 if fixed_shards else 2,
               fast_test=fast_test)
     (client / "tests").mkdir(exist_ok=True)
-    (client / "tests/test_example.py").write_text("def test_it(): assert True\n", encoding="utf-8")
+    (client / "tests/test_example.py").write_text("def test_it(): assert isinstance(1, int)\n", encoding="utf-8")
     repo.git("add", "-A", cwd=client)
     repo.git("commit", "-qm", "Set up", cwd=client)
     synced = repo.forge("sync", cwd=client)

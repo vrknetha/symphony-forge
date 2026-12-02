@@ -35,15 +35,10 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, histo
     version = repo.forge("--version").stdout.split()[-1]
     command = f'"{sys.executable}" -m pytest tests -q'
     repo.write("forge.toml", f'version = "{version}"\ntest = {json.dumps(command)}\n')
-    required = [
-        "tests/test_platform_sensitive_selection.py",
-        "tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff",
-        "tests/test_rules.py::test_4_one_test_per_rule",
-        "tests/test_rules.py::test_5_forge_stays_small",
-        "tests/test_split_keeps_review_findings.py",
-        "tests/test_since_7_nov_review_noise.py",
-    ]
     repo.write(".forge/always-tests.txt", (ROOT / ".forge/always-tests.txt").read_text("utf-8"))
+    required = [line.strip() for line in
+                (repo.path / ".forge/always-tests.txt").read_text("utf-8").splitlines()
+                if line.strip()]
     for entry in required:
         file, _, node = entry.partition("::")
         node = node or Path(file).stem

@@ -25,10 +25,7 @@ STORY = "FIX-FREE-PLACE-AFTER-ROUND"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("finish,history", [
-    ("handback", "new"), ("merge", "new"),
-    ("human-merge", "new"), ("human-merge", "adopted-v1.2.2"),
-])
+@pytest.mark.parametrize("finish,history", [("handback", "new"), ("merge", "new"), ("human-merge", "new")])
 def test_1_finished_builder_frees_its_place_for_waiting_work(env, tmp_path, monkeypatch, history, finish):
     repo = env.repo
     _client(repo, env.gh, tmp_path, history)

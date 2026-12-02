@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import runpy
 import shutil
 import signal
@@ -109,22 +110,36 @@ def main() -> None:
 
     def validate_paths(report: Any, repo: Path, *args: Any) -> None:
         # Translate our disposable checkout paths before the helper rejects absolute paths.
+        dropped_all = False
         if isinstance(report, dict) and isinstance(report.get("findings"), list):
+            kept = []
             for finding in report["findings"]:
                 location = finding.get("code_location") if isinstance(finding, dict) else None
                 file = location.get("file_path") if isinstance(location, dict) else None
                 if isinstance(file, str):
+                    path = file.replace("\\", "/")
                     for root in roots:
                         prefix = root.as_posix().rstrip("/") + "/"
-                        if file.replace("\\", "/").startswith(prefix):
-                            location["file_path"] = file.replace("\\", "/")[len(prefix):]
+                        if path.startswith(prefix):
+                            location["file_path"] = path[len(prefix):]
                             break
+                    else:
+                        if path.startswith("/") or re.match(r"^[A-Za-z]:/", path):
+                            print("Forge dropped a review finding because its file is outside the review checkout.",
+                                  file=sys.stderr)
+                            continue
+                kept.append(finding)
+            dropped_all = bool(report["findings"]) and not kept
+            report["findings"] = kept
         try:
             validate(report, repo, *args)
         except (SystemExit, ValueError, RecursionError) as error:
             if refusal := getattr(review_pass, "tool_refusal", ""):
                 raise SystemExit(f"{refusal}. {' '.join(str(error).split())}") from None
             raise
+        if dropped_all and report["overall_correctness"] == "patch is incorrect":
+            report["overall_correctness"] = "patch is correct"
+            report["overall_explanation"] = "The review cited only files outside the review checkout."
 
     implementation["validate_report"] = validate_paths
     if os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity":

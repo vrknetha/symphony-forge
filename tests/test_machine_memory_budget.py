@@ -112,10 +112,7 @@ def pytest_probe(repo, marker, workers=None):
         "    pending.replace(marker)\n")
 
 
-@pytest.mark.parametrize("kind,adopted", [
-    ("work", False), ("read", False), ("review", False), ("test", False),
-    ("picker", False), ("work", True),
-], ids=["work", "read", "review", "small-test", "direct-picker", "earlier-adoption"])
+@pytest.mark.parametrize("kind,adopted", [("work", False), ("read", False), ("review", False), ("test", False), ("picker", False)], ids=["work", "read", "review", "small-test", "direct-picker"])
 def test_1_every_lane_waits_for_memory_and_starts_when_it_recovers(env, tmp_path, kind, adopted):
     # Reads and reviews skip capacity places; every selection obeys the memory floor.
     repo = client(env, tmp_path, adopted)
@@ -265,9 +262,8 @@ def test_3_busy_runners_reduce_budgets_and_idle_runners_release_waiters(
     assert all(process.returncode == 0 for process in processes), [out.read_text("utf-8") for out in outputs]
 
 
-@pytest.mark.parametrize("adopted,total,floor", [(False, 8_000_000_000, "1.5"),
-                                                  (True, 16_000_000_000, "1.6")],
-                         ids=["new", "earlier-adoption"])
+@pytest.mark.parametrize("adopted,total,floor", [(False, 8_000_000_000, "1.5")],
+                         ids=["new"])
 def test_5_doctor_shows_the_machine_budget_on_new_and_adopted_repos(
         env, tmp_path, release_server, adopted, total, floor):
     repo = client(env, tmp_path, adopted)

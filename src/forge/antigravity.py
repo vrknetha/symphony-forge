@@ -223,7 +223,7 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
     ran = {"model_kind": "review"}
     try:
         result = turn(top, item, prompt, cwd=copy, mode="read", model=model, effort=effort,
-                      again=f"forge close {item}", ran=ran, group=False)
+                      again=f"forge close {item}", ran=ran, group=False, extract_json=extract_json)
     except repo.Refused as error:
         problem, _, next_step = str(error).partition("\n")
         if next_step:
@@ -246,16 +246,8 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
             }) + "\n", encoding="utf-8")
     if tool := result.get("refused_tool"):
         refusal = f'{REVIEW_TOOL_REFUSED} "{tool}"'
-        if result["stop"] in ("end_turn", "cancelled"):
-            # Tool calls can interrupt the text stream. Let Autoreview recognize the
-            # report and validate its completion and findings as it normally does.
-            for text in (*reversed(result["messages"]), result["text"]):
-                try:
-                    completion = extract_json(text).get("review_completion")
-                except (SystemExit, ValueError, RecursionError):
-                    continue
-                if completion in ("complete", "incomplete"):
-                    return text, refusal
+        if result.get("report"):
+            return result["report"], refusal
         raise SystemExit(f"{refusal}.")
     return result["text"], ""
 
@@ -281,7 +273,8 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
-         kind: str = "grill", again: str | None = None) -> subprocess.CompletedProcess[str]:
+         kind: str = "grill", again: str | None = None,
+         exact_effort: bool = False) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review, story
     helper = Path(__file__).with_name("review_process.py")
@@ -304,7 +297,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
-                      again=again or f"forge read {target}", ran=ran)
+                      again=again or f"forge read {target}", ran=ran, exact_effort=exact_effort)
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
@@ -365,13 +358,16 @@ def _permission(params: dict, cwd: Path, mode: str, questions: list[str]) -> dic
 
 def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
-         probe: bool = False) -> dict:
+         probe: bool = False, extract_json: Callable[[str], dict] | None = None,
+         exact_effort: bool = False) -> dict:
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
     refused_tool, message_id = "", None
     message_starts = [0]
     tool_names: dict[str, str] = {}
+    shell_calls: set[str] = set()
+    shell_refusal = "Shell commands are unavailable in read-only mode."
     unfinished = (("{detail}", "") if probe else
                   ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
@@ -407,12 +403,16 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                         answer: dict[str, Any]
                         if name == "session/request_permission":
                             outcome = _permission(data, cwd, mode, questions)
-                            if kind == "review" and (outcome["outcome"] == "cancelled" or any(
+                            tool = data["toolCall"]
+                            tool_id = tool.get("toolCallId")
+                            id_only = (mode == "read" and tool_id and not tool.get("kind")
+                                       and not tool_id.startswith("interaction_"))
+                            if (kind == "review" or tool_id in shell_calls
+                                    or id_only or mode == "read" and tool.get("kind") == "execute") and (
+                                outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
                             )):
-                                tool = data["toolCall"]
-                                tool_id = tool.get("toolCallId")
                                 refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
                                                 or tool.get("name") or tool.get("kind") or "unknown tool")
                                 message_starts.append(len(chunks))
@@ -428,14 +428,17 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 message_starts.append(len(chunks))
                                 message_id = current_id
                             chunks.append(update.get("content", {}).get("text", ""))
-                        if kind == "review" and event in ("tool_call", "tool_call_update"):
+                        if mode == "read" and event in ("tool_call", "tool_call_update"):
                             tool_id = update.get("toolCallId")
+                            if tool_id and (update.get("kind") == "execute" or update.get("name") == "run_command"):
+                                shell_calls.add(tool_id)
                             if event == "tool_call":
                                 message_starts.append(len(chunks))
                                 if tool_id and (title := update.get("title") or update.get("name")):
                                     tool_names[tool_id] = title
                             raw_output = update.get("rawOutput")
-                            if (update.get("status") == "failed" and isinstance(raw_output, str)
+                            if ((kind == "review" or tool_id in shell_calls)
+                                    and update.get("status") == "failed" and isinstance(raw_output, str)
                                     and "permission check failed" in raw_output.lower()):
                                 refused_tool = (update.get("title") or tool_names.get(tool_id)
                                                 or update.get("name") or update.get("kind") or "unknown tool")
@@ -507,32 +510,76 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 model=model, values=", ".join(offered("model")), kind=kind, again=again)
                 select("model", model)
             current = options["model"]["currentValue"]
-            if effort and effort in offered("thought_level"):
+            levels = offered("thought_level")
+            if effort and effort in levels:
                 select("thought_level", effort)
+            elif exact_effort:
+                repo.refuse(("Antigravity's {model} cannot use thinking level {effort}. Available levels: {values}.",
+                             "run forge ask again with an available --effort level or omit --effort"),
+                            model=current, effort=effort, values=", ".join(levels) or "none")
             elif effort:
                 print(f"Antigravity's {current} has no thinking level {effort}; it runs at its own level.")
             level = options.get("thought_level", {}).get("currentValue")
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
-            result = call("session/prompt", {
-                "sessionId": chat, "prompt": [{"type": "text", "text": prompt}],
-            })
-            usage = result.get("usage") or {}
-            cached = (usage.get("cachedReadTokens") or 0) if usage else None
-            tokens = dict(input_tokens=(usage["inputTokens"] + cached) if "inputTokens" in usage else None,
-                          cached_input_tokens=cached, output_tokens=usage.get("outputTokens"),
-                          reasoning_output_tokens=usage.get("thoughtTokens"))
-            ran.update(tokens)
+            usage: dict[str, int] = {}
+            tokens: dict[str, int | None] = {}
+
+            def ask(text: str) -> dict:
+                result = call("session/prompt", {
+                    "sessionId": chat, "prompt": [{"type": "text", "text": text}],
+                })
+                for key, value in (result.get("usage") or {}).items():
+                    if isinstance(value, int):
+                        usage[key] = usage.get(key, 0) + value
+                cached = usage.get("cachedReadTokens", 0)
+                tokens.update(input_tokens=usage["inputTokens"] + cached if "inputTokens" in usage else None,
+                              cached_input_tokens=cached if usage else None, output_tokens=usage.get("outputTokens"),
+                              reasoning_output_tokens=usage.get("thoughtTokens"))
+                ran.update(tokens)
+                return result
+
+            def review_report(result: dict) -> str:
+                if not (extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled")):
+                    return ""
+                # Tool calls can interrupt the text stream. Autoreview validates the report.
+                messages = ["".join(chunks[start:end]) for start, end in
+                            zip(message_starts, message_starts[1:] + [len(chunks)]) if start < end]
+                for text in (*reversed(messages), "".join(chunks + questions)):
+                    try:
+                        completion = extract_json(text).get("review_completion")
+                    except (SystemExit, ValueError, RecursionError):
+                        continue
+                    if completion in ("complete", "incomplete"):
+                        return text
+                return ""
+
+            if mode == "read":
+                prompt = shell_refusal + "\n\n" + prompt
+            result = ask(prompt)
+            report = review_report(result)
+            # ACP permission requests can omit the tool kind.
             stop = result.get("stopReason")
-            if stop != "end_turn" and not refused_tool:
+            retry = (not report if extract_json else stop == "cancelled"
+                     or not "".join(chunks[message_starts[-1]:]).strip())
+            if refused_tool and stop in ("end_turn", "cancelled") and retry:
+                chunks.clear()
+                questions.clear()
+                message_starts[:] = [0]
+                message_id = None
+                result = ask(shell_refusal + " Continue the original request using the supplied evidence "
+                             "and the read-only file tools in the checkout copy."
+                             + (" Return the JSON review report specified in the original request." if extract_json else ""))
+                report = review_report(result)
+            stop = result.get("stopReason")
+            if stop != "end_turn" and not (extract_json and refused_tool):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
             response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
                         "model": current, "tokens": tokens}
             if refused_tool:
                 response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
-                response["messages"] = ["".join(chunks[start:end]) for start, end in
-                                        zip(message_starts, message_starts[1:] + [len(chunks)]) if start < end]
+                response["report"] = report
             return response
     except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)

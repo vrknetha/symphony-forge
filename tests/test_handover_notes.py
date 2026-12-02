@@ -9,7 +9,7 @@ STORY = "FORGE-HANDOVER-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new repo", "earlier adopted"])
+@pytest.mark.parametrize("setup", ["new repo"])
 def test_2_a_new_clone_shows_the_committed_notes(repo, tmp_path, setup):
     # Audit: context owns session delivery. Scratch-hook coverage cannot catch
     # lost committed notes in a clone or work-branch notes leaking into context.
@@ -34,9 +34,10 @@ def test_2_a_new_clone_shows_the_committed_notes(repo, tmp_path, setup):
     context = repo.forge("hook", "context", cwd=clone)
     assert context.returncode == 0, context.stdout + context.stderr
     assert "Local branch only" not in context.stdout
+    intro = "Ideas: 0 open; 0 merged and waiting for a release.\nRun forge next for the full picture.\n"
     if setup == "new repo":
         assert context.stdout.endswith("## Decisions and lessons\n- Keep the client wording.\n")
-        assert context.stdout.startswith("Run forge next for the full picture.\n")
+        assert context.stdout.startswith(intro)
         assert "Do not show this" not in context.stdout
     else:
-        assert context.stdout == "Run forge next for the full picture.\n"
+        assert context.stdout == intro

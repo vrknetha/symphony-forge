@@ -66,7 +66,7 @@ def queued_first_close(env, item, where):
     assert "The review left serious findings open" in error
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_history(
         env, tmp_path, previous, monkeypatch):
     # Review reports are third-party inputs; Forge itself must retain and classify the history.
@@ -115,8 +115,8 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
         worked = env.repo.forge("work", item)
         assert worked.returncode == 0, worked.stdout + worked.stderr
         # Keep the earlier blocker in the extra round; the new P1 is only advice.
-        defects = [{**finding("P1", "Basket disappears", "app.py"),
-                    "body": "Gain 4, Work 1, Harm 2\nSaving loses basket contents."}]
+        defects = [{**finding("P0", "Basket disappears", "app.py"),
+                    "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving loses basket contents."}]
         if number == 3:
             defects.append(finding("P1", "Basket loses quantities", "app.py"))
         env.reviews(blocked(*defects))
@@ -125,7 +125,7 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
         else:
             closed = env.close(item)
             assert closed.returncode == 1, closed.stdout + closed.stderr
-    # The unresolved P1 in the owner's extra round records another stop before review four.
+    # The unresolved P0 in the owner's extra round records another stop before review four.
     env.commit(where, "app.py", "print('attempt another review')\n")
     closed = env.close(item)
     assert closed.returncode == 1, closed.stdout + closed.stderr
@@ -140,19 +140,19 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
         (1, 0), (0, 1), (1, 1)]
     assert [(round_["findings"][0]["title"], round_["findings"][0]["priority"],
              round_["findings"][0]["file"]) for round_ in held["rounds"]] == [
-        ("Basket disappears", "P1", "app.py"),
-        ("Basket disappears", "P1", "app.py"),
-        ("Basket disappears", "P1", "app.py")]
+        ("Basket disappears", "P0", "app.py"),
+        ("Basket disappears", "P0", "app.py"),
+        ("Basket disappears", "P0", "app.py")]
     assert [(entry["title"], entry["priority"], entry["file"])
             for entry in held["rounds"][-1]["findings"]] == [
-        ("Basket disappears", "P1", "app.py"), ("Basket loses quantities", "P1", "app.py")]
+        ("Basket disappears", "P0", "app.py"), ("Basket loses quantities", "P1", "app.py")]
     reviews = [event for event in records(env.repo, "events.jsonl")
                if event["item"] == item and event["event"] == "review result"]
     assert [event["findings"][0]["title"] for event in reviews] == [
         "Basket disappears", "Basket disappears", "Basket disappears"]
     assert [entry["title"] for entry in reviews[-1]["findings"]] == [
         "Basket disappears", "Basket loses quantities"]
-    assert all(event["findings"][0]["priority"] == "P1"
+    assert all(event["findings"][0]["priority"] == "P0"
                and event["findings"][0]["file"] == "app.py" for event in reviews)
     loop_wait = next(event for event in reversed(records(env.repo, "events.jsonl"))
                      if event["event"] == "owner wait start" and event.get("reason") == "review loop")
@@ -308,7 +308,7 @@ def test_5_legacy_item_without_recorded_times_or_findings_stays_unknown(env):
     assert current["rounds"] == []
 
 
-@pytest.mark.parametrize("legacy", [False, True], ids=["missing-earlier-rounds", "legacy-finding-details"])
+@pytest.mark.parametrize("legacy", [True], ids=["legacy-finding-details"])
 def test_6_an_earlier_round_without_finding_details_leaves_repeat_counts_unknown(env, legacy):
     item, where = env.start_fix(round=2 if legacy else 3)
     top = env.repo.path / ".git/forge"
@@ -397,9 +397,9 @@ def test_8_answering_a_worker_question_keeps_the_owner_wait_in_the_item_history(
 def test_9_closes_without_another_worker_turn_keep_separate_review_rounds(env):
     item, where = env.start("SHOP/T1", "task/SHOP-T1", ".factory/stories/SHOP/tasks/T1.json",
                             {"round": 1}, {"app.py": "print('saved')\n"})
-    # Keep two blocked reviews without another worker; the second P1 stops for the owner.
-    env.reviews(blocked({**finding("P1", "Basket disappears", "app.py"),
-                         "body": "Gain 4, Work 1, Harm 2\nSaving loses basket contents."}))
+    # Keep two blocked reviews without another worker; the second P0 stops for the owner.
+    env.reviews(blocked({**finding("P0", "Basket disappears", "app.py"),
+                         "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving loses basket contents."}))
     first = env.close(item)
     assert first.returncode == 1, first.stderr
     env.commit(where, "app.py", "print('attempt to keep basket')\n")

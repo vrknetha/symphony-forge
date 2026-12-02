@@ -54,7 +54,8 @@ def test_15_human_touches(repo, claude_payload, codex_payload):
     context = repo.forge("hook", "context",
                          input=json.dumps(claude_payload("SessionStart")))
     assert context.returncode == 0, context.stderr
-    assert context.stdout == "Run forge next for the full picture.\n"
+    assert context.stdout.startswith("Ideas: "), context.stdout
+    assert context.stdout.rstrip().endswith("Run forge next for the full picture."), context.stdout
     # The hook lists no touches; forge next shows the measure.
     shown = repo.forge("next").stdout
     assert "a story usually needs a person 3 times" in shown, shown

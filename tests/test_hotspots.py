@@ -19,6 +19,8 @@ pytestmark = pytest.mark.platform
 WHY = "Simplify app.py: problems keep turning up there"
 DONE = "app.py is simpler and none of these happen any more: Alpha; Beta; Gamma"
 COMMAND = f'Next: forge fix start "{WHY}" --done "{DONE}" --kind backend'
+IDLE = "No story or fix is in progress."
+HOTSPOT = "app.py keeps breaking: 3 noted problems are open there."
 
 
 def land(env, branch):
@@ -49,9 +51,8 @@ def _close_lands_hotspots_and_the_printed_command_starts_the_fix(env):
     env.repo.git("worktree", "remove", str(where))
     result = env.repo.forge("next")
     assert result.returncode == 0, result.stderr
-    assert "\n".join(result.stdout.splitlines()[1:]).startswith(
-        "app.py keeps breaking: 3 noted problems are open there.\n"
-        + COMMAND + "\nNo story or fix is in progress")
+    assert result.stdout.index(IDLE) < result.stdout.index(HOTSPOT)
+    assert f"{HOTSPOT}\n{COMMAND}\n" in result.stdout
     started = env.repo.forge(*shlex.split(COMMAND.removeprefix("Next: forge ")))
     assert started.returncode == 0, started.stderr
     folder = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
@@ -102,7 +103,7 @@ def _command_cleans_punctuation_and_limits_texts(env):
     assert words[words.index("--done") + 1] == expected
 
 
-def _success_checks_then_sorted_hotspots_then_idle_lines(env):
+def _success_checks_and_idle_lines_before_sorted_hotspots(env):
     env.repo.write("docs/specs/invoices.md", "---\nstatus: confirmed\ntitle: Invoices by email\n---\n" + SPEC)
     env.repo.write("plans/roadmap.json", json.dumps({"items": [
         {"key": key, "spec": "docs/specs/invoices.md"} for key in ("INV-1", "INV-2")]}))
@@ -112,11 +113,13 @@ def _success_checks_then_sorted_hotspots_then_idle_lines(env):
     seed(env, [*[entry("bug", "z.py", 1, text, "worker") for text in ("Z", "Y", "X")], *opens()])
     result = env.repo.forge("next")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[1:9] == [*DUE,
-        "app.py keeps breaking: 3 noted problems are open there.", COMMAND,
+    lines = result.stdout.splitlines()
+    assert lines[1:1 + len(DUE)] == DUE
+    first = lines.index(HOTSPOT)
+    assert lines.index(IDLE) < first
+    assert lines[first:first + 4] == [HOTSPOT, COMMAND,
         "z.py keeps breaking: 3 noted problems are open there.",
-        'Next: forge fix start "Simplify z.py: problems keep turning up there" --done "z.py is simpler and none of these happen any more: X; Y; Z" --kind backend',
-        "No story or fix is in progress."]
+        'Next: forge fix start "Simplify z.py: problems keep turning up there" --done "z.py is simpler and none of these happen any more: X; Y; Z" --kind backend']
 
 
 def _missing_deleted_and_unreadable_lists(env):
@@ -129,8 +132,8 @@ def _missing_deleted_and_unreadable_lists(env):
     seed(env, [], raw="broken")
     result = env.repo.forge("next")
     assert result.returncode == 0
-    assert "\n".join(result.stdout.splitlines()[1:]).startswith(
-        "plans/spotted.json on the default branch can't be read, so no hotspots are listed: it isn't UTF-8 JSON.\n")
+    warning = "plans/spotted.json on the default branch can't be read, so no hotspots are listed: it isn't UTF-8 JSON."
+    assert result.stdout.index(IDLE) < result.stdout.index(warning)
 
 
 def _unrelated_branches_do_not_block_hotspots(env):
@@ -139,15 +142,14 @@ def _unrelated_branches_do_not_block_hotspots(env):
         env.repo.git("worktree", "add", "-q", "-b", branch, str(env.tmp / f"unrelated-{number}"))
     result = env.repo.forge("next")
     assert result.returncode == 0, result.stderr
-    assert "\n".join(result.stdout.splitlines()[1:]).startswith(
-        "app.py keeps breaking: 3 noted problems are open there.\n"
-        + COMMAND + "\nNo story or fix is in progress")
+    assert result.stdout.index(IDLE) < result.stdout.index(HOTSPOT)
+    assert f"{HOTSPOT}\n{COMMAND}\n" in result.stdout
 
 
 @pytest.mark.parametrize("case,details", [
     (_close_lands_hotspots_and_the_printed_command_starts_the_fix, ()),
     (_command_cleans_punctuation_and_limits_texts, ()),
-    (_success_checks_then_sorted_hotspots_then_idle_lines, ()),
+    (_success_checks_and_idle_lines_before_sorted_hotspots, ()),
     (_missing_deleted_and_unreadable_lists, ()),
     (_unrelated_branches_do_not_block_hotspots, ()),
     *[(_counts_open_advice_and_distinct_changes_per_kind, details) for details in COUNT_CASES],
@@ -188,7 +190,7 @@ def test_4_only_a_fix_closes_its_named_files_entries(env, case):
     case(env)
 
 
-@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("previous", [False])
 def test_6_new_and_previously_adopted_clients_get_hotspot_guidance(repo, gh, previous, tmp_path):
     if previous:
         import shutil

@@ -142,10 +142,13 @@ def test_2_earlier_green_run_is_read_without_gh(env, github, tmp_path, previous)
     env.commit(env.repo.path, "greeting.py", "GREETING = 'Hello'\n")
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix()
-    defect = finding("P1", "Greeting needs more detail", "greeting.py")
-    defect["body"] = "Gain 4, Work 1, Harm 2\nCase: normal use - Readers miss the detail."
+    defect = finding("P0", "Greeting needs more detail", "greeting.py")
+    defect["body"] = "Gain 5, Work 1, Harm 5\nCase: normal use - The app cannot show its greeting."
     env.reviews(blocked(defect))
     assert env.close(item).returncode == 1
+    env.commit(where, "app.py", "print('greeting repair in progress')\n")
+    held = env.close(item)
+    assert held.returncode == 1 and "One more round, split or accept?" in held.stderr
     parent = env.repo.git("rev-parse", "HEAD", cwd=where)
     assert env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now").returncode == 0
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
