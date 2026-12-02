@@ -1,6 +1,13 @@
 {
   "base": "0ffe33460c946f853ea5348a497d0ac0239944b1",
   "branch": "fix/the-v1-2-56-full-test-run-github-run-468",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23548-c3e2-75b1-99fd-8a9693917488",
+    "head": null,
+    "start": "38604e7e40ce711f0e7642497412c11c8a5a5a2b"
+  },
   "done_when": "tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on passes on the v1.2.56 notes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
