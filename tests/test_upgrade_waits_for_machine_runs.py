@@ -13,7 +13,7 @@ from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import finish, hold_agents, start
 from test_story import worktree
-from test_upgrade_command import RELEASE, up  # noqa: F401
+from test_upgrade_command import RELEASE, unsynced_up, up  # noqa: F401
 
 STORY = "upgrade-waits-for-running-work"
 pytestmark = pytest.mark.platform

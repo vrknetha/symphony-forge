@@ -34,6 +34,9 @@ def test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree(
     settings = (f'version = "{version}"\nrepo = "client"\n'
                 'tools = "both"\nworkers = "claude"\ntest = "git status --porcelain"\n'
                 'models.lite = { model = "sonnet", effort = "medium" }\n')
+    client = tmp_path / "client"
+    client.mkdir()
+    (client / "forge.toml").write_text(settings, encoding="utf-8")
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
