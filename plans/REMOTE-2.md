@@ -7,7 +7,7 @@
 - With SSH builds enabled, Forge uses your Linux machine as extra build capacity for Claude Code, Codex and Antigravity.
 - Sign in once per tool on the Linux machine with your own subscription, without API keys. (Source: your decision of 2 Dec 2026)
 - The laptop only coordinates. Build rounds, plan writing, cold reads and reviews can all run on your machine. (Source: your decision of 2 Dec 2026)
-- One design for every extra machine: `boxes = "ssh"` sends work to your machine through the same round code that `boxes = "aws"` uses for AWS boxes (story FORGE-PROVIDER-3), so the two never drift apart. Moving AWS reviews and planning onto boxes is a later change to that shared code. (Source: your decision of 2 Dec 2026)
+- One design for every extra machine: `boxes = "ssh"` sends work to your machine through the same round code that `boxes = "aws"` uses for AWS boxes (story FORGE-PROVIDER-3), so the two never drift apart. This story builds that shared round code first, with your ssh machine as its first provider, and does not wait for the AWS stories; story FORGE-PROVIDER-3 later adds AWS boxes as a second provider of the same code. Moving AWS reviews and planning onto boxes is a later change to that shared code. (Source: your decisions of 2 Dec 2026)
 
 ## Why
 
