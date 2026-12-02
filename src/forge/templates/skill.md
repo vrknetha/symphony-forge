@@ -119,7 +119,7 @@ the next merge.
 | "This fix is too big" | `forge story new <KEY> --from-fix <fix>` |
 | "Make it a story" (a fix) | Add the key to the fix's roadmap and commit it, then `forge story new <KEY> --from-fix <fix>` |
 | "Make it a fix" or "Just fix it" (a plan with no merged part) | `forge fix start "<its Problem>" --done "<its first Done-when>"`, then `forge story drop <KEY> --because "Moved to the fix <fix>"` |
-| "Stop the remaining parts" (even after a part merges) | `forge story drop <KEY> --because "<reason>"` keeps merged work and remote branches, closes open part pull requests, frees their files and blocks starts and restarts. Applies at setup and upgrade. |
+| "Stop the remaining parts" (even after a part merges) | `forge story drop <KEY> --because "<reason>"` keeps merged work, closes open part pull requests, frees their files and blocks starts and restarts. |
 | "Do it later" (a fix) | `forge fix drop <fix> --because "The owner wants it later"`, then `forge start "Do this later: <its why> (kept on fix <fix>)"`. `fix drop --undo` brings it back |
 | "Do it later" (a story) | `forge story drop <KEY> --later`. This keeps the branches, closes open pull requests and pauses the story's parts |
 | "Bring it back" (a held or dropped story) | `forge story drop <KEY> --undo` restores the plan, approval and started parts, and reopens pull requests Forge closed. Finish other work using their files first. For old drops, Forge lists pull requests to reopen by hand. |
@@ -483,7 +483,6 @@ choose another. Forge uses it when another model review is needed, including in 
 If all three families built the item, Forge selects an installed family that did not build
 the latest round. If merge needs a new review, Forge uses the family that reviewed at close.
 Use the option separately from `--show`, `--no-review` and `--resolve`.
-New repos get these rules at setup. Existing repos get them on upgrade.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
@@ -1990,9 +1989,8 @@ Earlier clients need no migration, and accepted sign-off records stay valid. Eve
 not wait for a full run.
 In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and merge freeze.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
-When you describe the repair in your own words, cite the failed full run as `GitHub run <number>`
-or paste its GitHub link in Why or Done when. Merging the repair requests one new full run on the
-default branch. New repos get this at setup. Existing repos get it on upgrade and sync.
+A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
+Done when. Merging the repair requests one new full run on the default branch.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
 Before the first committed review, this check stays pending. A stale or blocked review still
 fails. New repos get this rule at init. Existing repos get it after upgrade and sync.
