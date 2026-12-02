@@ -1951,16 +1951,7 @@ A test named for a must-prove plan note runs even when the change only updates d
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.
-Set `groups = 4` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`) to run four parallel jobs with any test runner. Each job runs the
-tests related to the pull request. In the same settings fix (with `--done` naming `forge.toml`), put `{group}` and `{groups}` in the `test` or `fast_test`
-command where the runner expects its shard number and total, for example
-`vitest run --shard={group}/{groups}`. Forge fills these values for each job and uses `1` for both
-outside CI. For a direct pytest command with pytest-split, Forge adds the split options automatically.
-The PR job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
-For starter browser tests and parallel groups, see [Slow CI](slow-ci-reference.md).
-When `groups` exceeds 1 and that command has no `{group}` placeholder or automatic pytest split,
-Forge uses one group. `forge doctor` and the generated workflow each show one warning.
-Add the runner's shard options to that command in a settings fix whose `--done` names `forge.toml` to use more groups.
+For starter browser tests and [parallel test groups](slow-ci-reference.md#parallel-test-groups), see Slow CI.
 With one group, the required `tests` job also checks for docs-only changes, without extra gate jobs.
 Init writes `groups = 1` for new and adopted repos. An upgrade adds no `groups` setting, so an
 existing repo with a direct pytest command and pytest-split keeps its six groups. Each group then
