@@ -354,6 +354,8 @@ def story_drop(args: Any) -> None:
         drop["pull_requests"] = pull_requests
     if args.later:
         drop["later"] = True
+    else:
+        drop.pop("later", None)
     state.update(status="dropped", drop=drop)
     repo.commit_state("Hold the story" if args.later else "Drop the plan",
                       repo.write_state(key, state, path), top=path)
