@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 44,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,44 +38,20 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e4d906c24d0d18a71becc5fa28b28034dad39582402a16c3e91927afea115f46",
-    "changed": "be3ca60d2a4a8b88a86075b919756f15e3f1e1624eb4f17183f1735d020b80c0",
-    "commit": "f3eaa15636fa1c8d939f9f1f5af7baf62d86cfea",
+    "branch_diff": "b1c57e41d7d53de91ec11941a7025d6614963f04fa24a9f3731f0e2197588136",
+    "changed": "434934f2ed6bb701af4ceb8624e13be1fe661226de5200b2d06ecd44126eb45f",
+    "commit": "ef24bd94d51fbf1668656dcfcdd199b48f44e75d",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the existing SSH build round test (tests/test_ssh_build_round.py::test_1_build_tests_logs_and_commits_follow_the_selected_tool) on Linux CI or macOS.\n\nIn src/forge/box_ssh_rounds.py:39-44, LAUNCHER moved the Linux /proc/self/stat field 19 value into the new `ticks` key and changed `started` to `codex.identity(pid)['started']` (a non-null `\"UTC ...\"` string). However, tests/test_ssh_build_round.py:143-150 was not updated and still asserts `marker[\"started\"] == expected_started` (the numeric `/proc/<pid>/stat` field 19) on Linux and `marker[\"started\"] is None` on non-Linux (macOS). As a result, `test_1_build_tests_logs_and_commits_follow_the_selected_tool` fails unconditionally on both Linux and macOS. Update tests/test_ssh_build_round.py to check the new `started` and `ticks` contract (updating an existing test broken by the change is permitted under Scope).",
-        "file": "src/forge/box_ssh_rounds.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 44,
-        "priority": "P1",
-        "title": "Changing process.json's started field breaks existing test_ssh_build_round.py",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - re-running `forge stop <item>` after stopping a remote build (before recovering it with `forge land`), or running `forge stop <item>` after a dropped connection whose remote build already ended on the host.\n\nIn src/forge/machine.py:734-737, when no lane entry is selected, `forge stop <item>` invokes `box_ssh_rounds.stop(saved, args.item)` whenever `box_rounds.pending(root, args.item)` is present. Because a verified stop intentionally preserves `box_round` for recovery and writes `.done`, `STOP` in src/forge/box_ssh_rounds.py:80-93 never checks whether `(run / '.done').exists()` before validating `process.json`; it sees the exited PID, exits with status 2, and refuses with `\"Forge cannot verify this run's process; nothing was stopped on <host>.\"`. Furthermore, its `Next:` instruction tells the user to run `forge work <item>`, which itself refuses after a stop (`src/forge/task.py:1001-1002` requires `forge land <item>`). Check `(run / '.done').exists()` in `STOP` (returning a distinct already-ended status without overwriting `.done`) so `forge stop <item>` reports `\"There is nothing to stop.\"` instead of a false verification failure.",
-        "file": "src/forge/box_ssh_rounds.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 82,
-        "priority": "P1",
-        "title": "Re-running forge stop on a stopped or finished pending SSH round falsely refuses",
-        "work": 1
-      }
-    ],
-    "id": "4209ee95-81f2-4f70-a50a-ac965f523aee",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "afdb0761-3856-405d-bbc7-4fbc5e9ecebd",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
   "stacked_on": "REMOTE-2/RETURN",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:51:27.966888+00:00",
@@ -99,6 +75,10 @@
       "at": "2026-12-02T18:17:33.592818+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T18:23:17.820025+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
