@@ -17,7 +17,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -156,6 +156,10 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
         default = repo.default_branch(top)
         first = ""
         with codex.hold(top, item, "Build"):
+            recovered = box_rounds.recover(top, item)
+            if recovered and (question := questions(recovered.output, recovered.nudged)):
+                identity = repo.record_event(top, item, "worker question", question=question)
+                box_rounds.record(top, item, question=question, question_id=identity)
             merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top)
             if merged.returncode and not merge_timings.resolve(top):
                 if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
@@ -212,10 +216,12 @@ def _work(args: argparse.Namespace) -> bool:
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
+    remote = box_rounds.candidate(top, config, family, merge_first)
     # Native Codex children inherit the coordinator's tier, even over role config.
     # The SDK can request normal speed without changing the coordinator.
-    is_native = (repo.route(config, family, command="work", item=item) == "native"
-                 and (not on_codex or config["codex_fast"] != "off"))
+    route_native = (repo.route(config, family, command="work", item=item) == "native"
+                    and (not on_codex or config["codex_fast"] != "off"))
+    is_native = not remote and route_native
     role = ("frontend" if design else "worker" if match["task"] else
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
@@ -230,7 +236,9 @@ def _work(args: argparse.Namespace) -> bool:
         kind = "Build" if state["fix_kind"] == "backend" else "Lite"
     # Readiness checks run before the round's status commit.
     approval = _approval(match["key"], item, top) if match["task"] else None
-    if on_agy:
+    if remote:
+        claude = []
+    elif on_agy:
         from forge import antigravity
         antigravity.ready(config, kind, design)
         claude = []
@@ -270,8 +278,9 @@ def _work(args: argparse.Namespace) -> bool:
         else:
             holding.enter_context(codex.hold(top, item, kind))
             admission = holding.enter_context(machine.agent_slot(
-                top, "work", item, chosen.get("model"), chosen.get("effort")))
-        if on_codex and not is_native:
+                top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
+        box_rounds.require_recovered(top, item)
+        if on_codex and not is_native and not remote:
             codex.recover(top, item)
         saved = codex.record(top, item)
         state = repo.read_state(item, top) or {}
@@ -290,9 +299,12 @@ def _work(args: argparse.Namespace) -> bool:
                           start=None, head=None, claude=None, antigravity=None)
         if is_native:
             session, (session_record, thread, fresh) = None, native.resumable(top, item, owner)
+            if saved.get("round_location"):
+                thread, fresh = None, "its last round ran on another machine"
         else:
             thread, fresh = (codex.conversation(top, item, approval) if on_codex
-                             and last == family else (None, "first turn"))
+                             and last == family and not remote and not saved.get("round_location")
+                             else (None, "first turn"))
             # A Claude worker continues the item's last session, including in a replacement checkout.
             session = None if on_codex else codex.record(top, item).get(family)
             if last != family:
@@ -346,8 +358,29 @@ def _work(args: argparse.Namespace) -> bool:
             message += "\n\nCoordinator note:\n" + ((question + "\n") if question else "") + "Answer: " + note
         repo.commit_state(message, repo.write_state(item, state, top),
                           top=top)
+        if remote:
+            remote = box_rounds.prepare(top, remote)
+            if not remote:
+                ready(top, config, kind, on_codex, design=design, native=route_native)
+                holding.close()
+                is_native = route_native
+                if is_native:
+                    owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
+                    thread, fresh = None, "the Linux machine did not accept the build"
+                    if getattr(args, "land_rounds", None) is not None:
+                        state["land"] = {"rounds": args.land_rounds, "stop": state.get("stop")}
+                        repo.commit_state(message, repo.write_state(item, state, top), top=top)
+                else:
+                    holding.enter_context(codex.hold(top, item, kind))
+                    admission = holding.enter_context(machine.agent_slot(
+                        top, "work", item, chosen["model"], chosen["effort"]))
+                    codex.recover(top, item)
+                box_rounds.require_recovered(top, item)
+                admission["round"] = round_number
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
+        if not remote and saved.get("round_location"):
+            box_rounds.record(top, item, round_location=None)
         if is_native:
             native.hand_out(top, item, owner, admission, round_number, role, brief,
                             fresh_brief or brief, thread, fresh, chosen, family)
@@ -430,25 +463,46 @@ def _work(args: argparse.Namespace) -> bool:
                 prefix = name[:59]
                 name = (prefix.rstrip() if name[59].isspace() else
                         prefix.rsplit(" ", 1)[0] or prefix) + "…"
-            result = codex.run(top, item, kind, name, brief, "full-access",
-                               thread, fresh, approval, note=note, fresh_prompt=fresh_brief,
-                               design=design,
-                               effort=chosen["effort"],
-                               on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
-            outcome = "completed" if result["status"] == "completed" else "failed"
-            final = (result.get("text") or "") if outcome == "completed" else None
-            _restore_settings(item, top, state)
-            if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
-                print(NUDGING, flush=True)
-                again = codex.run(top, item, kind, name, nudge, "full-access",
-                                  result["conversation"], "", approval, design=design,
-                                  effort=chosen["effort"])
-                if again["status"] != "completed":
-                    result, outcome = again, "failed"
-                else:
-                    nudged = (again.get("text") or "").strip()
+            if remote:
+                print(f"{building} on {remote['host']}", flush=True)
+                related = codex._item_file(top, item, ".related-tests.txt", "Build")
+                paths = {top.resolve().as_posix(): "{forge-checkout}",
+                         HERE.as_posix(): "{forge-install}",
+                         related.as_posix(): "{forge-related-tests}"}
+                for path in sorted(paths, key=len, reverse=True):
+                    brief = brief.replace(path, paths[path])
+                request = box_rounds.Request(
+                    "work", item, family, chosen["model"], chosen["effort"],
+                    remote["source"], remote["base"],
+                    {"kind": kind, "name": name, "brief": brief, "design": design,
+                     "approval": approval, "note": note,
+                     "related_tests": related.read_text(encoding="utf-8")
+                     if "{forge-related-tests}" in brief else ""})
+                remote_result = box_rounds.run(top, request, remote, admission)
+                result = {"status": remote_result.outcome}
+                outcome = remote_result.outcome
+                final = remote_result.output
+                nudged = remote_result.nudged
+            else:
+                result = codex.run(top, item, kind, name, brief, "full-access",
+                                   thread, fresh, approval, note=note, fresh_prompt=fresh_brief,
+                                   design=design, effort=chosen["effort"],
+                                   on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
+                outcome = "completed" if result["status"] == "completed" else "failed"
+                final = (result.get("text") or "") if outcome == "completed" else None
+                _restore_settings(item, top, state)
+                if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
+                    print(NUDGING, flush=True)
+                    again = codex.run(top, item, kind, name, nudge, "full-access",
+                                      result["conversation"], "", approval, design=design,
+                                      effort=chosen["effort"])
+                    if again["status"] != "completed":
+                        result, outcome = again, "failed"
+                    else:
+                        nudged = (again.get("text") or "").strip()
         finally:
-            _restore_settings(item, top, state)
+            if not remote:
+                _restore_settings(item, top, state)
             if final is not None:
                 asked = questions(final, nudged)
                 identity = repo.record_event(top, item, "worker question", question=asked) if asked else None

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +43,7 @@ env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", 
        and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}}
 env.update(HOME=home, XDG_CONFIG_HOME=home + "/.config", XDG_DATA_HOME=home + "/.local/share",
            CODEX_HOME=home + "/.codex", PATH=home + "/.local/bin" + os.pathsep + env["PATH"])
+env.pop("CODEX_BIN", None)
 child = subprocess.Popen(["sh", "-c", command], cwd=home, env=env, stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
 def feed():
@@ -78,7 +81,9 @@ class Host:
         self.kit = kit
         (self.home / ".local/bin").mkdir(parents=True)
         self.program("codex", 'if [ "$1 $2" = "login status" ]; then [ -f "$HOME/.codex/auth.json" ]; exit $?; fi; exit 0')
-        self.program("uv", 'echo "$*" >> "$HOME/uv.log"\n'
+        self.tool_dir = self.home / ".local/share/uv/tools"
+        self.program("uv", f'[ "$1 $2" = "tool dir" ] && {{ echo {shlex.quote(str(self.tool_dir))}; exit 0; }}\n'
+                           'echo "$*" >> "$HOME/uv.log"\n'
                            '[ "$1" = venv ] && { for last; do :; done; mkdir -p "$(dirname "$last")"; '
                            f'cp -a "{kit}" "$last"; }}\nexit 0')
         self.forge()
@@ -102,6 +107,22 @@ class Host:
             "from forge.cli import main", f"import os\nos.cpu_count = os.process_cpu_count = lambda: {cores}\n"
             "from forge.cli import main")
         _install(target.parent, "forge", text)
+
+    def install_round_runner(self) -> None:
+        """Install this checkout's Forge package in the isolated guest Python."""
+        env = self.tool_dir / "symphony-forge"
+        subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(env)],
+                       check=True, capture_output=True, timeout=60)
+        python = env / "bin/python"
+        site = Path(subprocess.run([python, "-I", "-c",
+                                    "import sysconfig; print(sysconfig.get_path('purelib'))"],
+                                   check=True, capture_output=True, text=True, timeout=10).stdout.strip())
+        shutil.copytree(ROOT / "src/forge", site / "forge")
+
+    def install_codex_app_server(self) -> None:
+        """Let the remote SDK find the same app-server stand-in through host PATH."""
+        _install(self.home / ".local/bin", "codex-app-server",
+                 (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
 
     def sign_in(self) -> None:
         (self.home / ".codex").mkdir(exist_ok=True)
@@ -144,3 +165,24 @@ def machine(repo, name: str = "devbox", kit: Path | None = None) -> Host:
     data = Path(kit or os.environ["XDG_DATA_HOME"])
     env = data / "forge" / "codex-sdk"
     return Host(repo, name, next(p for p in env.glob("openai-codex-*") if p.is_dir()))
+
+
+def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox") -> tuple[Host, Path]:
+    """Set up a signed-in test machine for a repo that already has boxes = "ssh" on main."""
+    program = repo.bin / "codex-app-server"
+    _install(repo.bin, "codex-app-server",
+             (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
+    monkeypatch.setenv("CODEX_BIN", str(program))
+    monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
+    host = machine(repo, name)
+    host.install_round_runner()
+    host.install_codex_app_server()
+    host.sign_in()
+
+    setup = repo.forge("lanes", "--box", "setup", "--host", name)
+    assert setup.returncode == 1 and f"Codex on {name} does not trust" in setup.stderr, setup.stderr
+    clone = next(host.home.glob("forge-host/*/clone"))
+    host.trust(str(clone))
+    setup = repo.forge("lanes", "--box", "setup", "--host", name)
+    assert setup.returncode == 0, setup.stderr
+    return host, clone
