@@ -1065,7 +1065,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, **result,
+    return {"id": identity, "commit": head, "family": engine, **result,
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
 
