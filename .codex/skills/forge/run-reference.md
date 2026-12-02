@@ -311,12 +311,15 @@ prints one warning: remove that marketplace in Claude Code, then run `forge sync
 `claude plugin update symphony-forge@symphony-forge --scope user` for an existing one.
 Sync writes no repo files for the mod; Codex's setup and workflow are unchanged.
 
-Earlier releases called the plugin and its marketplace `forge`. After the new plugin is
-installed and listed, sync moves Forge's own old install: only when the `forge` marketplace
-comes from `vrknetha/symphony-forge` or `knacklabs/symphony-forge` (GitHub shorthand or its
-HTTPS URL), it runs `claude plugin uninstall forge@forge --scope user` and then
+Earlier releases called the plugin and its marketplace `forge`. Sync moves Forge's own old
+install only when the `forge` marketplace comes from `vrknetha/symphony-forge` or
+`knacklabs/symphony-forge` (GitHub shorthand or its HTTPS URL), and only after the new plugin
+is installed and listed and its `.claude-plugin/plugin.json` names it `symphony-forge`. Then it
+runs `claude plugin uninstall forge@forge --scope user` and then
 `claude plugin marketplace remove forge --scope user` when no other install uses that
-marketplace. A project's own declaration of that marketplace stays in its settings. Another
+marketplace. A project's own declaration of that marketplace stays in its settings. Until a
+Forge release whose plugin files carry the new name, sync keeps the old install and prints one
+warning; a later sync finishes the move. Another
 publisher's `forge` plugin and marketplace, and a `forge@forge` whose marketplace is gone, stay
 as they are. The pane setting "When the Forge pane opens" goes back to "typed"; set "always"
 again in `/config`. Type `/reload-plugins` or restart Claude Code once after the move.

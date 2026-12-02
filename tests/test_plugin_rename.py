@@ -3,6 +3,8 @@
 Only Claude Code's plugin CLI is faked; its stub keeps marketplace and install rows, so the
 order of writes and what is left after each sync come from the real forge sync.
 """
+import json
+
 import pytest
 
 from claude_plugin_stub import NEW, _calls, _claude, _state
@@ -35,7 +37,8 @@ def _sync(repo):
     return done, writes
 
 
-@pytest.mark.parametrize("case", [*SOURCES, "failed-replacement", "other-scope", "project-declared"])
+@pytest.mark.parametrize("case", [*SOURCES, "failed-replacement", "other-scope", "project-declared",
+                                  "previous-release-files"])
 def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, case):
     _on_a_branch_with_forge_toml(repo)
     old = {"name": "forge", **SOURCES.get(case, SOURCES["vrknetha-github"])}
@@ -43,10 +46,29 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, case):
     # A team's project settings can also declare the old marketplace.
     declared = {**old, "scopes": ["user", "project"]} if case == "project-declared" else old
     _claude(repo, markets=[declared], plugins=[OLD_INSTALL] + ([other] if case == "other-scope" else []),
-            offline="install" if case == "failed-replacement" else False)
+            offline="install" if case == "failed-replacement" else False,
+            # Until the next release tag, the renamed catalog still delivers files named forge.
+            manifest="forge" if case == "previous-release-files" else "symphony-forge")
     done, writes = _sync(repo)
     # Claude Code keeps the old name when the same GitHub shorthand is added again.
     add = ADD_URL if old.get("repo") == "vrknetha/symphony-forge" else ADD
+    if case == "previous-release-files":
+        assert writes == [add, *INSTALL]
+        warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
+        assert warnings == ["- Warning: Could not update the Forge mod: the new plugin's files still carry "
+                            "the old name forge until the next Forge release, so the old plugin stays; "
+                            "run forge sync to retry."], warnings
+        assert _state(repo)["plugins"] == [OLD_INSTALL, REPLACEMENT]
+        assert old in _state(repo)["markets"]
+        # The next release's files carry the new name, so the next sync finishes the move.
+        state = _state(repo)
+        (repo.bin / "claude-state.json").write_text(json.dumps({**state, "manifest": "symphony-forge"}),
+                                                     encoding="utf-8")
+        _, writes = _sync(repo)
+        assert writes == [INSTALL[0], ["plugin", "update", "symphony-forge@symphony-forge", "--scope", "user"],
+                          *CLEANUP]
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        return
     if case == "failed-replacement":
         assert writes == [add, *INSTALL]
         warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]

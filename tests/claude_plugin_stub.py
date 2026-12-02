@@ -6,6 +6,8 @@ registered succeeds and keeps the old name, installing needs the marketplace, an
 a marketplace also removes the plugins installed from it. A row's 'scopes' (user when absent)
 are the settings that declare it: removing with --scope drops only that declaration, and the
 row stays listed while another scope declares it. The listed rows do not show 'scopes'.
+Each install or update writes the plugin's .claude-plugin/plugin.json under the installPath
+that the list shows; the symphony-forge files carry the name in the state's 'manifest'.
 """
 
 import json
@@ -39,7 +41,8 @@ if args == ['plugin', 'marketplace', 'list', '--json']:
     print(json.dumps([{{k: v for k, v in row.items() if k != 'scopes'}} for row in markets]))
     sys.exit(0)
 if args == ['plugin', 'list', '--json']:
-    print(json.dumps(plugins))
+    print(json.dumps([{{**row, 'installPath': str(here / 'claude-plugins' / row['id'].replace('@', '-'))}}
+                      for row in plugins]))
     sys.exit(0)
 if state['offline'] is True or state['offline'] == args[1]:
     fail('Network unavailable\\nretry later')
@@ -80,20 +83,27 @@ elif args[1] in ('install', 'update', 'uninstall'):
         mine[0]['version'] = state['release']
     else:
         plugins.remove(mine[0])
+    if args[1] != 'uninstall':
+        folder = here / 'claude-plugins' / plugin.replace('@', '-') / '.claude-plugin'
+        folder.mkdir(parents=True, exist_ok=True)
+        name = state['manifest'] if plugin == 'symphony-forge@symphony-forge' else plugin.split('@')[0]
+        (folder / 'plugin.json').write_text(json.dumps({{'name': name}}), encoding='utf-8')
 path.write_text(json.dumps(state), encoding='utf-8')
 """
 
 
 def _claude(repo, *, marketplace=False, installed='', offline=False, version='2.1.291',
-            markets=(), plugins=()):
+            markets=(), plugins=(), manifest='symphony-forge'):
     """marketplace and installed describe the current symphony-forge install; markets and
     plugins add other rows, such as Forge's old forge marketplace. offline fails every
-    write, or only the plugin subcommand it names."""
+    write, or only the plugin subcommand it names. manifest is the name in the plugin files
+    that the catalog delivers for symphony-forge."""
     (repo.bin / 'claude-state.json').write_text(json.dumps({
         'markets': ([NEW] if marketplace else []) + list(markets),
         'plugins': ([{'id': 'symphony-forge@symphony-forge', 'version': installed, 'scope': 'user',
                       'enabled': True}] if installed else []) + list(plugins),
-        'offline': offline, 'version': version, 'release': '9.9.9'}), encoding='utf-8')
+        'offline': offline, 'version': version, 'release': '9.9.9', 'manifest': manifest}),
+        encoding='utf-8')
     _install(repo.bin, 'claude', CLAUDE.format(python=sys.executable))
 
 

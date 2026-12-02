@@ -68,7 +68,8 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
     patient(lambda: shutil.copytree(ROOT / "src/forge/mod", release / "src/forge/mod"))
     plugin_json = release / "src/forge/mod/.claude-plugin/plugin.json"
     named = plugin_json.read_text("utf-8")
-    plugin_json.write_text(named.replace('"name": "symphony-forge"', '"name": "forge"'), encoding="utf-8")
+    plugin_json.write_text(named.replace('"name": "symphony-forge"', '"name": "forge"')
+                           .replace(f'"version": "{version}"', '"version": "1.2.55"'), encoding="utf-8")
     repo.git("init", "-q", "-b", "main", str(release))
     repo.git("add", "-A", cwd=release)
     repo.git("commit", "-q", "-m", "Earlier mod release", cwd=release)
@@ -118,6 +119,17 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
         ("forge", "vrknetha/symphony-forge")]
     claude("plugin", "install", "forge@forge", "--scope", "user")
     assert [row["id"] for row in plugins()] == ["forge@forge"]
+    # Until the next release tag, the renamed catalog still delivers the previous release, whose
+    # files name the plugin forge. Sync installs it but keeps the old plugin and warns.
+    interval = json.loads(json.dumps(manifest))
+    interval["plugins"][0]["version"] = "1.2.55"
+    interval["plugins"][0]["source"]["ref"] = "v1.2.55"
+    (market / ".claude-plugin/marketplace.json").write_text(json.dumps(interval), encoding="utf-8")
+    repo.git("commit", "-q", "-am", "Rename the catalog before the release tag", cwd=market)
+    early = repo.forge("sync")
+    assert early.returncode == 0, early.stdout + early.stderr
+    assert "still carry the old name forge" in early.stderr, early.stdout + early.stderr
+    assert sorted(row["id"] for row in plugins()) == ["forge@forge", "symphony-forge@symphony-forge"]
     (market / ".claude-plugin/marketplace.json").write_text(json.dumps(manifest), encoding="utf-8")
     repo.git("commit", "-q", "-am", "Rename the marketplace", cwd=market)
     current_path = os.environ["PATH"]

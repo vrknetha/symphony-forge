@@ -856,8 +856,17 @@ def install_mod(top: Path) -> None:
             run("install", _MOD, "--scope", "user")
         if ours:
             mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
-            if not any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
+            new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
+            if not new:
                 raise ValueError(f"Claude Code does not list {_MOD} after its install")
+            # Until the next release tag, the catalog can still deliver the previous release, whose
+            # files name the plugin forge; Claude Code would still load it as forge.
+            path = new.get("installPath")
+            manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
+            named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
+            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
+                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+                                 "release, so the old plugin stays")
             old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
             if old_user:
                 run("uninstall", "forge@forge", "--scope", "user")
