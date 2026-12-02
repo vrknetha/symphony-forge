@@ -1,18 +1,19 @@
 ---
-reader: codex (gpt-6.1-terra)
-read_at: 2026-11-28T04:26:01.879588+00:00
-seconds: 867.854
-read_hash: 68416d82fb376e9a8881add25d3d8359632c6cd3
-round: 2
-passed: no
-doc_seen: 68416d82fb376e9a8881add25d3d8359632c6cd3
+reader: antigravity (gemini-4-neon)
+read_at: 2026-12-02T00:48:20.748766+00:00
+seconds: 271.459
+read_hash: ff3e10e716b80f3cb58d32936db8cd12e72c8e9f
+round: 3
+passed: yes
+doc_seen: ff3e10e716b80f3cb58d32936db8cd12e72c8e9f
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 4274ead1d37000bd438f70c4b36806c2d3077075
+notes_seen: e0732d1f970e7e6a2bd7c68ee8ff90066d0b2bef
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-conversation: 01a21ff9-89ae-7012-a3e2-a0bb172d857a
+conversation:
 session:
 loop_choice: accept
-loop_reason: Owner accepted; note 22 becomes a must-fix line (owner tag on each box, commands allowed only on your own boxes)
+loop_reason: round limit: builders must prove the open notes
+read_bar: narrow
 ---
 # Cold read notes
 
@@ -284,3 +285,24 @@ Not checked: real AWS execution. `forge next` could not finish in the read-only 
 
 Not checked: real AWS execution. `forge next` could not finish in the read-only sandbox.
    Disposition: keep - Owner accepted; note 22 becomes a must-fix line (owner tag on each box, commands allowed only on your own boxes)
+
+## Round 3
+
+36. Blocking: Not fixed 22: The must-fix line for note 22 is unreachable by `SIGNIN`, outside `CLAUDE`'s Scope, and contradicted by line 64.
+    Raise: Security
+    Case: normal use - two developers share the AWS stack and builders implement `SIGNIN` and `CLAUDE` from their briefs.
+    The owner's acceptance condition ([plans/FORGE-PROVIDER-3.read.md](file:///plans/FORGE-PROVIDER-3.read.md#L15), [plans/FORGE-PROVIDER-3.read.md](file:///plans/FORGE-PROVIDER-3.read.md#L193)) turns note 22 into a must-fix line, added at [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L87) inside Done-when detail 2 (`CLAUDE` and `RESULT`). Because [src/forge/worker.py](file:///src/forge/worker.py#L636) includes Done-when details only for items in a task's `Covers` column, `SIGNIN` (which covers only item 1 and owns `src/forge/templates/aws/forge-setup-policy.json` and `tests/aws_fakes.py` at [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L120)) never sees line 87 and is still told at [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L64) that `IAM cannot tie a person to an instance here`. Meanwhile `CLAUDE` and `RESULT` ([plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L121-L122)) do not have `src/forge/templates/aws/forge-setup-policy.json` or `src/forge/templates/aws/stack.yml` in Scope (and [src/forge/worker.py](file:///src/forge/worker.py#L71-L74) forbids changing files owned by another task's Scope). Line 87 also attributes `forge-owner` tagging only to `story 2's PLACES`, without telling `CLAUDE`'s `round-claim` ([plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L75)) to tag new round boxes with the verified `requestContext.authorizer.iam.userId` or keeping the `ssm:resourceTag/forge-owner` policy in `SIGNIN` alongside its test.
+    Gain 5, Work 2, Harm 5
+   Disposition: keep - must prove all: add a test that proves it
+
+37. Blocking: Not done: item 4: `TRIAL`'s third launch template (`round-big`, `m7i.2xlarge`) is not added to story 1's permissions boundary.
+    Raise: Functional
+    Case: normal use - `TRIAL` adds the `round-big` launch template and runs the bigger trial box under story 1's permissions boundary.
+    The 2026-12-02 update in [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L64) places `RoundMachineRole` under story 1's permissions boundary and extends the boundary's shipped text only for `launch from the round template` so story 1's boundary text check passes. In `TRIAL` ([plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L98-L99), [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L125)), the builder adds a third launch template for `round-big` (`m7i.2xlarge`) and updates the role's `ec2:InstanceType` condition in `stack.yml`, but Done-when detail 4 (the only detail `TRIAL`'s builder receives per [src/forge/worker.py](file:///src/forge/worker.py#L636)) never updates the permissions boundary or its shipped text check for the third launch template and `m7i.2xlarge`, and `TRIAL`'s Scope omits `src/forge/templates/aws/forge-setup-policy.json` if the boundary text lives there. Either story 1's boundary check fails or IAM denies launching `round-big`.
+    Gain 5, Work 1, Harm 3
+
+38. Advisory: Plan gap: `aws_spend_stop` handling in `round-claim` is stated only in `SIGNIN` and never reaches `CLAUDE`.
+    Raise: Plan gap
+    Case: normal use - a repo enables story 1's optional `aws_spend_stop` and a build round runs after the stop triggers.
+    The 2026-12-02 update puts the spend-stop behaviour (`round-claim` answers `none` with `the AWS spend stop is on`, and the round stays on the laptop with that line) only in Done-when detail 1 ([plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L64), [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L67)). `SIGNIN` does not implement `round-claim` (`admit.mjs` is not in `SIGNIN`'s Scope at [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L120)), while `CLAUDE` (which builds `round-claim` and writes `box_round` before calling it at [plans/FORGE-PROVIDER-3.md](file:///plans/FORGE-PROVIDER-3.md#L75)) receives only Done-when detail 2 ([src/forge/worker.py](file:///src/forge/worker.py#L636)), which omits both the `none`/spend-stop return and clearing the pre-written `box_round` record before falling back to the laptop, and neither `test_1` nor `test_2` tests it.
+    Gain 3, Work 1, Harm 2
