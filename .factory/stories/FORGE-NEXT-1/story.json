@@ -5,7 +5,14 @@
     "hash": "d0ef3e2ed63c97687ef588fab517952b293e136183efd3cc25d8896e37f03326"
   },
   "doc": "plans/FORGE-NEXT-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-02T05:54:53.506600+00:00",
+    "because": "Forge v1 shipped long ago; the owner dropped the myclaw move and the remaining parts are stale",
+    "by": "vrknetha <vrknetha@gmail.com> 1796190893 +0530",
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-09-26T03:29:50+00:00",
