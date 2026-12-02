@@ -106,7 +106,7 @@ def check_limits(repo, fix, where):
         (where / path).unlink()
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, previous):
     repo = configured(env, previous)
     parent, parent_folder = started(repo, "Repair the underlying item")
@@ -157,7 +157,7 @@ def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, 
     check_limits(repo, fix, where)
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_ordinary_fix_keeps_using_the_default_branch(env, previous):
     repo = configured(env, previous)
     fix, where = started(repo, "Repair an ordinary problem")

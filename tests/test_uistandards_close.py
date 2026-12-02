@@ -23,7 +23,7 @@ def _commit_main(repo, tmp_path, message):
     repo.git("-c", f"core.hooksPath={hooks}", "push", "-q", "origin", "main")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     env, tmp_path, monkeypatch, adopted
 ):

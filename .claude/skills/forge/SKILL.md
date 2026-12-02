@@ -2096,7 +2096,9 @@ outcome. Dismiss only a finding outside the boundary or factually wrong, with
 `forge close <item> --dismiss <n> --because "<file:line> <why>"`, where the why names the Leave
 out line it falls under or the Raise line it lacks, or the file:line is the code that disproves it.
 Use the number of an open finding in the item's saved review. Close checks the number and
-evidence before tests or review. A repair review can omit an earlier finding without refusing the request.
+evidence before tests or review, then prints the number and title of each dismissal it records.
+A finding keeps its number when a later review lists it again, even if other findings move or drop out.
+A repair review can omit an earlier finding without refusing the request.
 Close fetches the default branch but merges it in only for a trial-merge clash, or when GitHub
 reports the pull request conflicting or behind under its up-to-date rule. Unrelated main changes
 add no merge. Close checks GitHub's clash state at every look, even with green checks; a clash
@@ -2274,7 +2276,8 @@ cores from the budget until they finish. Close and worker tests share the separa
 test files, with one place per four available cores
 (at least one), so no private slot loop is needed.
 
-If close refuses a conflicted merge, it has aborted the merge. In the item's worktree:
+After close reports a merge conflict, `forge next` reports the conflict and points to
+`forge work <item>`. When close aborts a conflicted merge, follow these steps in the item's worktree:
 
 1. Rerun the merge command close printed. Resolve team-owned content and `forge.toml` first.
    Keep the team's notes outside Forge's blocks in shared files such as `AGENTS.md`; never take

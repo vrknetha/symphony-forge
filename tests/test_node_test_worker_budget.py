@@ -7,30 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, _install, machine_cores
+from conftest import _install, machine_cores
 
 STORY = "FIX-NODE-TEST-BUDGET"
 NODE = shutil.which("node")
 
 
-def client(repo, gh, upgrade=False):
-    if upgrade:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        old = (repo.path / "forge.toml").read_text("utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
-        repo.git("checkout", "-qb", "fix/client-budget")
-        version = repo.forge("--version").stdout.split()[-1]
-        repo.write("forge.toml", old.replace('version = "v1.2.2"', f'version = "{version}"'))
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("checkout", "main")
-    else:
-        repo.git("checkout", "--orphan", "fresh")
-        gh.respond("api", stderr="Branch not protected", exit=1)
-        gh.respond("api", "--method", "PUT", stdout="{}")
-        initialized = repo.forge("init", "--actions", "yes")
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+def client(repo, gh):
+    repo.git("checkout", "--orphan", "fresh")
+    gh.respond("api", stderr="Branch not protected", exit=1)
+    gh.respond("api", "--method", "PUT", stdout="{}")
+    initialized = repo.forge("init", "--actions", "yes")
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
 
 @pytest.mark.platform

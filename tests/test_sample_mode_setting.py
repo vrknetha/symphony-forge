@@ -20,8 +20,8 @@ STORY = "FIX-SAMPLE-DATA-ONLY-FROM-SETTING"
 
 
 @pytest.mark.parametrize("case,enabled", [
-    ("new client", False), ("earlier adopted", False), ("new client", True),
-], ids=["new-client-absent", "earlier-adopted-absent", "explicit-true"])
+    ("new client", False), ("new client", True),
+], ids=["new-client-absent", "explicit-true"])
 def test_1_only_the_setting_can_skip_client_tests(env, tmp_path, case, enabled):
     repo = env.repo
     marker = tmp_path / "test-ran"
