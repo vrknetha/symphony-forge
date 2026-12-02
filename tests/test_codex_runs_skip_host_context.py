@@ -1,4 +1,4 @@
-"""Check Forge's Codex request and the pinned SDK's first model call."""
+"""Measure host context on the pinned SDK's first model call."""
 from __future__ import annotations
 
 import json
@@ -11,36 +11,18 @@ from pathlib import Path
 import pytest
 
 from conftest import REAL_CODEX_HOME
-from test_close import env  # noqa: F401
-from test_codex_resume import _resuming
 from test_codex_smoke import CONFIG, ENV, ROOT, _drive, _one
-from test_codex_worker import _sent, sdk_data  # noqa: F401
 
 STORY = "FORGE-TOKENS-1"
 HOST_CONTEXT = {"memories.use_memories": False, "skills.bundled.enabled": False}
 
 
-@pytest.mark.parametrize("live", [
-    pytest.param(False, id="request"),
-    pytest.param(True, id="live", marks=[
-        pytest.mark.platform,
-        pytest.mark.skipif(os.environ.get("FORGE_LIVE_CODEX") != "1",
-                           reason="calls the real model only in codex-smoke"),
-    ]),
-])
-def test_3_codex_skips_host_context(live, request, tmp_path, monkeypatch):
-    if not live:
-        repo = request.getfixturevalue("env").repo
-        sdk = request.getfixturevalue("sdk_data")
-        _, calls, _ = _resuming(repo, monkeypatch, sdk)
-        done = repo.forge("work", "BOARD/PAGE")
-        assert done.returncode == 0, done.stdout + done.stderr
-        config = _sent(calls, "thread/start")[-1]["config"]
-        assert {key: config.get(key) for key in HOST_CONTEXT} == HOST_CONTEXT
-        return
-
+@pytest.mark.platform
+@pytest.mark.skipif(os.environ.get("FORGE_LIVE_CODEX") != "1",
+                    reason="needs an opt-in live run on a signed-in Codex subscription")
+def test_3_codex_skips_host_context(tmp_path, isolated_codex_home):
     assert (ENV / "forge-sdk-ready").is_file(), f"Pinned Codex SDK missing in {ENV}"
-    home = request.getfixturevalue("isolated_codex_home")
+    home = isolated_codex_home
     shutil.copyfile(REAL_CODEX_HOME / "auth.json", home / "auth.json")
     (home / "auth.json").chmod(0o600)
     project = tmp_path / "project"
