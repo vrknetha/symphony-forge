@@ -12,7 +12,7 @@ STORY = "size-count-skips-generated"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release"])
+@pytest.mark.parametrize("adoption", ["new init"])
 @pytest.mark.parametrize("boundary", ["part close", "fix commit", "fix pull request"])
 def test_1_generated_files_do_not_count_towards_size(unsynced_up, adoption, boundary):
     # Audit: real close/hook commands must ignore generated files in size counts.

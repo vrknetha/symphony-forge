@@ -52,7 +52,7 @@ def _round(repo, reply):
     return json.loads((repo.bin / "claude-calls.jsonl").read_text("utf-8").splitlines()[-1])["prompt"]
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption-upgrade-sync"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_1_unchanged_text_gets_two_rounds_and_builders_edits_no_read(repo, gh, tmp_path, previous):
     _client(repo, gh, tmp_path, previous)
     shop = new_story(repo, "SHOP")

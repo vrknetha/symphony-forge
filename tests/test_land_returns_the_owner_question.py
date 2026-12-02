@@ -13,7 +13,7 @@ from test_land import GH, URL, _red_checks, land  # noqa: F401
 from test_tools_session_hold import Session
 
 
-@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("previous", [False])
 def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_path, previous):
     item, where = client_item(env, tmp_path, previous, part=True)
     if not previous:

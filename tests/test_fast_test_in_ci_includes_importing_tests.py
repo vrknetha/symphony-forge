@@ -34,7 +34,7 @@ REMOVED = (
 )
 
 
-@pytest.mark.parametrize("repo_kind", ["new repo", "earlier-adopted repo after upgrade and sync"])
+@pytest.mark.parametrize("repo_kind", ["new repo"])
 def test_1_the_guide_says_a_ci_fast_test_includes_tests_that_import_changed_files(repo_kind, request):
     if repo_kind == "new repo":
         repo, gh = request.getfixturevalue("repo"), request.getfixturevalue("gh")

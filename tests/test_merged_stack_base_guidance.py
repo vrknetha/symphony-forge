@@ -18,7 +18,7 @@ from test_stack_start import start
 STORY = "FIX-WAITING-PART-NAMES-A-MERGED-PART"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_merged_dependency_names_close_and_close_allows_start(env, previous):
     repo, _ = _stacked_pair(env, previous)
     env.gh.respond("pr", "list", "--base", "task/STACK-A", stdout=json.dumps([

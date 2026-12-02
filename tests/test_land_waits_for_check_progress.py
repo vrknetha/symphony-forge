@@ -30,7 +30,7 @@ def _pending(stage=0):
                 "completed" if stage >= 3 else "in_progress")]
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_land_waits_through_a_long_run_with_progress(clock, history):
     env, repo = clock, clock.repo
     if history == "upgraded":

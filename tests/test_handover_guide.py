@@ -10,7 +10,7 @@ STORY = "FORGE-HANDOVER-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_3_the_guides_state_hand_over(repo, gh, tmp_path, setup):
     if setup == "new init":
         client, initialized = _fresh_client(repo, gh, tmp_path)

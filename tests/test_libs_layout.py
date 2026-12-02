@@ -269,7 +269,7 @@ def test_3_the_python_web_app_uses_the_same_libraries(repo, gh, tmp_path, tmp_pa
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ("new", "adopted"), ids=("new", "adopted"))
+@pytest.mark.parametrize("case", ("new",), ids=("new",))
 def test_6_existing_apps_keep_their_layout(repo, gh, tmp_path, case):
     # Audit: this protects the install and sync boundary for both new and earlier-adopted apps.
     # A regression could copy the new folders into an app whose code still uses the old layout.

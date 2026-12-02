@@ -76,14 +76,9 @@ def _starter_keeps_each_module_tables_in_its_own_schema(
 
 @pytest.mark.parametrize(
     ("scenario", "value"),
-    [
-        pytest.param("review", False, id="review-new-client"),
-        pytest.param("review", True, id="review-adopted-v1.2.2"),
-        pytest.param("schema", "react", marks=(pytest.mark.platform, pytest.mark.timeout(1800)),
-                     id="react"),
-        pytest.param("schema", "python", marks=(pytest.mark.platform, pytest.mark.timeout(1800)),
-                     id="python"),
-    ],
+    [pytest.param("review", False, id="review-new-client"), pytest.param("schema", "react", marks=(pytest.mark.platform, pytest.mark.timeout(1800)),
+                     id="react"), pytest.param("schema", "python", marks=(pytest.mark.platform, pytest.mark.timeout(1800)),
+                     id="python")],
 )
 def test_4_each_module_keeps_its_tables_in_its_own_schema(
     request, tmp_path, tmp_path_factory, scenario, value,

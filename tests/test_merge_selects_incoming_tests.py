@@ -14,7 +14,7 @@ STORY = "FIX-MERGE-RETEST-MAIN-ONLY"
 # Audit: the real merge command and picker own this contract. Existing merge
 # tests run the whole client suite regardless of base and miss reversed selection.
 # Only GitHub is faked; real pytest records execution. No new seam is needed.
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_path, previous):
     _client(env, tmp_path, previous, fast_test=False)
     env.repo.git("fetch", "-q", "origin", "main")

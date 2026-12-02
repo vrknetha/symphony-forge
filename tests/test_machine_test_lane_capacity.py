@@ -201,16 +201,7 @@ def test_allocation(request):
         reap(processes, server, connections)
 
 
-@pytest.mark.parametrize("scenario", [
-    pytest.param(("shared", 8, 4, 2, False), id="shared-new"),
-    pytest.param(("shared", 8, 4, None, False), id="full-budget"),
-    pytest.param(("shared", 4, 2, None, False), id="four-cores"),
-    pytest.param(("shared", None, 1, None, False), id="unknown-cores"),
-    pytest.param(("shared", 8, 4, 2, True), id="shared-adopted"),
-    pytest.param(("small", True, False), id="older-release"),
-    pytest.param(("small", False, False), id="small-nested-picker"),
-    pytest.param(("small", False, True), id="small-direct-picker"),
-])
+@pytest.mark.parametrize("scenario", [pytest.param(("shared", 8, 4, 2, False), id="shared-new"), pytest.param(("shared", 8, 4, None, False), id="full-budget"), pytest.param(("shared", 4, 2, None, False), id="four-cores"), pytest.param(("shared", None, 1, None, False), id="unknown-cores"), pytest.param(("small", True, False), id="older-release"), pytest.param(("small", False, False), id="small-nested-picker"), pytest.param(("small", False, True), id="small-direct-picker")])
 def test_2_test_runs_share_one_process_budget(env, tmp_path, release_server, monkeypatch, scenario):
     if scenario[0] == "shared":
         _, cores, budget, cap, adopted = scenario

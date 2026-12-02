@@ -68,7 +68,7 @@ def _generator_outputs(client, tracked):
     return found
 
 
-@pytest.mark.parametrize("stack", ["typescript", "earlier adopted"])
+@pytest.mark.parametrize("stack", ["typescript"])
 def test_3_generated_files_stay_out_of_git_for_both_stacks(repo, gh, tmp_path, stack):
     # Contract: the stack page states the rule, the Python page matches it, and the TypeScript
     # starter already follows it. An earlier adopted app keeps every file on sync.

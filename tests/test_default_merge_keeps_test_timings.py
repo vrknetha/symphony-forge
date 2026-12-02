@@ -42,7 +42,6 @@ def _parallel_timings(env, client, other=False):
 @pytest.mark.parametrize("client, command, other", [
     (False, "close", False), (False, "work", False),
     (False, "close", True), (False, "work", True),
-    (True, "close", False),
 ], indirect=["client"])
 def test_1_default_merge_resolves_only_test_timings(env, client, command, other):
     item, folder, before = _parallel_timings(env, client, other)

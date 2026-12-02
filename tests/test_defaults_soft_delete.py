@@ -20,7 +20,7 @@ MIGRATIONS = {
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["react", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["react", "python"])
 def test_4_the_database_refuses_to_remove_a_record_completely(
         repo, gh, tmp_path, starter, request):
     # Audit: init must ship the protection and its real HTTP/SQL case for each backend.

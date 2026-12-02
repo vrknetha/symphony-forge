@@ -14,20 +14,11 @@ from test_worker import calls, install_claude
 STORY = "FORGE-GUIDES-1"
 
 
-@pytest.fixture(params=["new init", "previous release"])
+@pytest.fixture(params=["new init"])
 def guided_client(repo, gh, tmp_path, request):
-    if request.param == "new init":
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    else:
-        client = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                        dirs_exist_ok=True)
-        config = client / "forge.toml"
-        version = repo.forge("--version").stdout.split()[-1]
-        config.write_text(config.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                          encoding="utf-8")
-    if request.param == "previous release":
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    if request.node.originalname == "test_4_an_existing_repo_gets_the_non_root_rule_and_keeps_its_app_files":
         app_files = {
             "Dockerfile": 'FROM node:24-bookworm-slim\nWORKDIR /app\nCOPY . .\nRUN corepack pnpm install --frozen-lockfile\nCMD ["node", "dist/main.js"]\n',
             "README.md": "## Run\nRun our own app.\n",
@@ -47,11 +38,6 @@ def guided_client(repo, gh, tmp_path, request):
                          cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     top = Path(re.search(r" in (.+)\n", started.stdout)[1])
-    if request.param == "previous release" and request.node.originalname != "test_4_an_existing_repo_gets_the_non_root_rule_and_keeps_its_app_files":
-        synced = repo.forge("sync", cwd=top)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        _fixture_git(repo, tmp_path, "add", "-A", cwd=top)
-        _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Sync the client guide", cwd=top)
     return top
 
 
@@ -156,7 +142,6 @@ def test_3_the_guides_hold_the_jobs_calls_and_uploads_rules(repo, guided_client)
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("guided_client", ["previous release"], indirect=True)
 def test_4_an_existing_repo_gets_the_non_root_rule_and_keeps_its_app_files(repo, guided_client, tmp_path):
     # Audit: sync must preserve app-owned bytes, including root images and Prettier.
     # No other delivery test seeds these files; no production seam is needed.

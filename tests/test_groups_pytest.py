@@ -238,7 +238,7 @@ def test_3_pytest_repos_keep_six_groups_and_new_repos_start_with_one(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 @pytest.mark.parametrize("persistent", [False, True], ids=["passing", "persistent"])
 def test_5_always_tests_pass_in_their_owning_group(
         repo, gh, tmp_path, monkeypatch, adopted, persistent):

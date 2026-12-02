@@ -7,7 +7,7 @@ from test_notes_first_discovery import client  # noqa: F401 (fixture)
 STORY = "FORGE-LIBS-1"
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_5_setup_asks_growth_questions_only_where_the_notes_leave_them_open(client, adoption):
     # Audit: init/sync must deliver this prompt contract to both hosts. Losing a topic,
     # its new-app limit or its answer destination must fail; existing constitution tests

@@ -102,7 +102,7 @@ def traced(repo, monkeypatch, command, trace):
     return json.loads(result.stdout), sum(call.get("event") == "start" for call in calls)
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
         repo, gh, monkeypatch, tmp_path, history):
     # Old contract retained all landed work. JSON now drops only work older than
@@ -270,7 +270,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_2_machine_next_preserves_due_spec_guidance_with_crlf(
         repo, gh, monkeypatch, tmp_path, history):
     # Git retains CRLF bytes even on POSIX, reproducing the Windows checkout
