@@ -1,12 +1,25 @@
 {
   "base": "467b4cc33b352bd5a7e7c1e9a3e9ff8145c1ff39",
   "branch": "task/REMOTE-2-LANES",
+  "round": 1,
   "stacked_on": "REMOTE-2/RETURN",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T17:51:27.966888+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:51:58.264527+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "92d439e6d98626782453e23b4105d93795c1ce61",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
