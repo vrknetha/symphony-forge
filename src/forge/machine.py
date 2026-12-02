@@ -1,4 +1,5 @@
 """The repos this machine has used with Forge, and its line of Forge agent runs."""
+import argparse
 import contextlib
 import csv
 import json
@@ -28,12 +29,14 @@ COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
     "args": [(("--json",), {"action": "store_true"}),
              (("--box",), {"choices": ["setup", "off"], "help": "Set up or turn off your own Linux machine"}),
              (("--host",), {"metavar": "NAME"}), (("--yes",), {"action": "store_true"}),
-             (("--aws",), {"choices": ["setup", "off", "status"], "help": "Set up, check or turn off AWS Actions runners"}),
+             (("--runners",), {"choices": ["setup", "status", "off"],
+                               "help": "Set up, check or turn off CI runners from the provider forge.toml's runners names"}),
+             (("--aws",), {"nargs": "?", "const": "", "help": argparse.SUPPRESS}),  # retired: refused with its replacement
              (("--max-machines",), {"type": int, "metavar": "N"}),
              (("--budget",), {"type": int, "metavar": "USD"}),
              (("--email",), {"metavar": "ADDRESS"}),
              (("--region",), {"metavar": "NAME"})],
-    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--aws setup|off|status` manages private-repo AWS Actions runners |"},
+    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |"},
     {"words": "stop", "run": "stop", "changes_state": False,
     "help": "Stop a running or waiting run (only a person)", "position": 61,
     "args": [(("item",), {"nargs": "?"}), (("--repo",), {"metavar": "ROOT"}),
@@ -284,6 +287,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
     kind = entry["kind"]
     unblocks = bool(entry.get("unblocks"))
     waiting_since = time.monotonic()
+    pressure_since: float | None = None
+    notified = False
     try:
         said: int | str | tuple = 0
         while True:
@@ -317,8 +322,22 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                     mine["admitted"] = entry["admitted"] = True
             if place <= 0 and busy is None and not low_memory:
                 _lane_event(entry, "lane admitted")
+                if notified:
+                    from forge import stops
+
+                    stops._notify("Forge", f"{entry.get('item') or 'This run'} starts.")
                 return entry
+            if not low_memory and busy is None:
+                pressure_since = None
             if low_memory or busy is not None:
+                now = time.monotonic()
+                if pressure_since is None:
+                    pressure_since = now
+                if kind != "test" and not notified and now - pressure_since >= 300:
+                    from forge import stops
+
+                    stops._notify("Forge", f"{entry.get('item') or 'This run'} waits for the machine load to fall.")
+                    notified = True
                 full_holders = holders if occupied >= size else []
                 pressure = ("memory" if low_memory else "busy",
                             tuple(run["id"] for run in full_holders), False)
@@ -563,11 +582,15 @@ def _pressed(agents: list[dict[str, Any]]) -> bool:
 
 def lanes(args: Any) -> int:
     """Show every release's runs, while all of them count towards queue admission."""
-    if args.box and args.aws:
-        raise repo.Refused("Use --box or --aws, not both.", "forge lanes --aws setup")
-    if (args.max_machines is not None or args.budget is not None or args.email or args.region) and args.aws != "setup":
-        raise repo.Refused("Use --max-machines, --budget, --email and --region only with --aws setup.",
-                           "forge lanes --aws setup")
+    if args.aws is not None:
+        action = args.aws if args.aws in ("setup", "status", "off") else "setup|status|off"
+        raise repo.Refused("forge lanes no longer has --aws; --runners replaces it and uses the provider "
+                           "that forge.toml's runners names.", f"forge lanes --runners {action}")
+    if args.box and args.runners:
+        raise repo.Refused("Use --box or --runners, not both.", "forge lanes --runners setup")
+    if (args.max_machines is not None or args.budget is not None or args.email or args.region) and args.runners != "setup":
+        raise repo.Refused("Use --max-machines, --budget, --email and --region only with --runners setup.",
+                           "forge lanes --runners setup")
     if args.host and args.box != "setup":
         raise repo.Refused("Use --host only with --box setup.", "forge lanes --box setup --host <name>")
     if args.yes and args.box != "off":
@@ -575,9 +598,9 @@ def lanes(args: Any) -> int:
     if args.box:
         from forge import box
         return box.command(repo.root(), args)
-    if args.aws:
-        from forge import aws
-        return aws.main(args)
+    if args.runners:
+        from forge import box
+        return box.runners(repo.root(), args)
     result = view()
     now = datetime.fromisoformat(repo.now())
     live = _live_steps([run for lane in result.values() for run in lane["entries"]])

@@ -293,7 +293,7 @@ def test_5_typescript_starter_selects_its_affected_parts(repo, gh, tmp_path):
     _assert_browser_selection(client, package_change.stdout, False)
     _assert_no_duplicate_test_inputs(client, package_change.stdout)
 
-    # Every library owns its lint target. The three initial test owners also keep
+    # Every library owns its lint target. The unit test owners also keep
     # their own source filters; the real Vitest file partition is checked live.
     for library in sorted((client / "libs").glob("*/*")):
         package = json.loads((library / "package.json").read_text(encoding="utf-8"))
@@ -305,8 +305,8 @@ def test_5_typescript_starter_selects_its_affected_parts(repo, gh, tmp_path):
         source.write_bytes(original)
         assert listed.returncode == 0, listed.stdout + listed.stderr
         assert f"run {package['name']}:lint" in listed.stdout, listed.stdout
-        assert f"eslint {relative}" in listed.stdout, listed.stdout
-        if relative in ("libs/core/server", "libs/history/server", "libs/shared/util"):
+        assert f"oxlint {relative}" in listed.stdout, listed.stdout
+        if relative in ("libs/core/server", "libs/shared/util"):
             assert f"run {package['name']}:test" in listed.stdout, listed.stdout
             assert f"{relative}/src" in listed.stdout, listed.stdout
 

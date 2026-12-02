@@ -31,7 +31,9 @@ async function freePort() {
   const server = createServer();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const port = server.address().port;
-  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  await new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
   return port;
 }
 environment.APP_TEST_PORT = String(await freePort());
@@ -69,7 +71,7 @@ try {
       for (const suite of ['test:imports', 'test:api']) run(corepack, ['pnpm', 'run', suite]);
     }
     if (web) {
-      run(corepack, ['pnpm', 'exec', 'eslint', 'apps/web', 'libs']);
+      run(corepack, ['pnpm', 'exec', 'oxlint', 'apps/web', 'libs']);
       run(corepack, ['pnpm', 'exec', 'tsc', '--build', ...globSync('libs/*/*/tsconfig.json'), 'apps/web/tsconfig.json']);
       run(corepack, ['pnpm', 'exec', 'vitest', 'run', '--config', 'apps/web/vitest.config.ts', '--changed', base, '--passWithNoTests']);
     }

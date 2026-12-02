@@ -79,12 +79,12 @@ def copy_assistant(app: Path) -> None:
             ),
         })
     _edit_json(root_package, edit_root_package)
-    eslint_config = app / "eslint.config.mjs"
+    oxlint_config = app / ".oxlintrc.json"
     _replace_once(
-        eslint_config,
-        "          { sourceTag: 'scope:notifications', onlyDependOnLibsWithTags: ['scope:notifications', 'scope:core', 'scope:shared', 'type:contracts'] },\n",
-        "          { sourceTag: 'scope:notifications', onlyDependOnLibsWithTags: ['scope:notifications', 'scope:core', 'scope:shared', 'type:contracts'] },\n"
-        "          { sourceTag: 'scope:assistant', onlyDependOnLibsWithTags: ['scope:assistant', 'scope:core', 'scope:shared', 'type:contracts'] },\n",
+        oxlint_config,
+        '          { "sourceTag": "scope:notifications", "onlyDependOnLibsWithTags": ["scope:notifications", "scope:core", "scope:shared", "type:contracts"] },\n',
+        '          { "sourceTag": "scope:notifications", "onlyDependOnLibsWithTags": ["scope:notifications", "scope:core", "scope:shared", "type:contracts"] },\n'
+        '          { "sourceTag": "scope:assistant", "onlyDependOnLibsWithTags": ["scope:assistant", "scope:core", "scope:shared", "type:contracts"] },\n',
     )
     dockerfile = app / "Dockerfile"
     _replace_once(

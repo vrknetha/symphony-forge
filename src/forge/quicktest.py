@@ -44,6 +44,42 @@ def _scripts(top: Path) -> dict[str, str]:
     return json.loads(package.read_text("utf-8")).get("scripts", {}) if package.is_file() else {}
 
 
+def _packages(top: Path) -> dict[str, Any]:
+    package_path = top / "package.json"
+    if not package_path.is_file():
+        return {}
+    try:
+        package = json.loads(package_path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(package, dict):
+        return {}
+    packages = {}
+    for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+        section_packages = package.get(section, {})
+        if isinstance(section_packages, dict):
+            packages.update(section_packages)
+    return packages
+
+
+def faster_checks(top: Path) -> None:
+    """Name faster checks that fit this repo without changing its setup."""
+    packages = _packages(top)
+    if "@typescript/native" not in packages and isinstance(packages.get("typescript"), str):
+        match = re.match(r"^[~^>=v]*(\d+(?:\.\d+){0,2})(?:\b|$)", packages["typescript"].strip())
+        if match and int(match[1].split(".", 1)[0]) < 7:
+            print("Faster type checks: TypeScript 7's native compiler can replace TypeScript "
+                  f"{match[1]} here. Follow \"Faster checks for an existing app\" in the Forge guide, "
+                  "then ask the owner.", flush=True)
+    if "eslint" in packages and "oxlint" not in packages:
+        print("Faster lint: Oxlint can replace ESLint here. Follow \"Faster checks for an existing app\" "
+              "in the Forge guide, then ask the owner.", flush=True)
+    if "oxlint" in packages and "@interfere/landmines" not in packages:
+        print("Honest tests: the landmines testing rules can stop mocks, fixed sleeps and retries in tests "
+              "here. Follow \"Faster checks for an existing app\" in the Forge guide, then ask the owner.",
+              flush=True)
+
+
 # Programs that only start another program, and the one word after Playwright or Cypress that runs tests.
 LAUNCHERS = {"npx", "npm", "pnpm", "yarn", "bun", "bunx", "corepack", "exec", "dlx", "cross-env"}
 BROWSER_RUNNERS = {"playwright": "test", "cypress": "run"}

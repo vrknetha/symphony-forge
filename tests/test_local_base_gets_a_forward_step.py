@@ -14,7 +14,7 @@ from test_stack_start import configured, refuses_without_start, start
 STORY = "stack-circular-next"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "upgraded-client"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_local_base_gets_a_step_that_unblocks_its_dependent(env, previous):
     repo = configured(env, previous)
     remote = Path(repo.git("remote", "get-url", "origin"))

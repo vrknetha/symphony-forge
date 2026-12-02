@@ -15,8 +15,13 @@ it('the empty part shows its title, description and action', () => {
 });
 
 it('the error part is an alert and its retry button calls onRetry once', () => {
-  const onRetry = vi.fn();
-  render(<ErrorState message="The server is busy. Try again in a minute." onRetry={onRetry} />);
+  const page = {
+    retry() {
+      return undefined;
+    },
+  };
+  const onRetry = vi.spyOn(page, 'retry');
+  render(<ErrorState message="The server is busy. Try again in a minute." onRetry={() => page.retry()} />);
   expect(screen.getByRole('alert').textContent).toContain('The server is busy. Try again in a minute.');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(onRetry).toHaveBeenCalledTimes(1);
@@ -29,9 +34,14 @@ it('the error part has no retry button without onRetry', () => {
 });
 
 it('the retry button inside a form does not submit it', () => {
-  const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+  const form = {
+    onSubmit(event: { preventDefault: () => void }) {
+      event.preventDefault();
+    },
+  };
+  const onSubmit = vi.spyOn(form, 'onSubmit');
   render(
-    <form onSubmit={onSubmit}>
+    <form onSubmit={(event) => form.onSubmit(event)}>
       <ErrorState message="Saving failed. Try again." onRetry={() => undefined} />
     </form>,
   );

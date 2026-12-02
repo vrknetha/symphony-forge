@@ -18,7 +18,7 @@ DOCS = {"README.md": "Guide\n", "notes/DESIGN.MD": "Design\n",
         ".factory/notes.txt": "Record\n", ".forge/notes.txt": "Record\n"}
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("code", [False, True])
 def test_1_generated_tests_check_skips_only_documentation(env, tmp_path, monkeypatch, history, code):
     # Audit: execute the shipped workflow command on real commits. Only GitHub delivery

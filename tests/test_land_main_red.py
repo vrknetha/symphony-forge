@@ -60,7 +60,7 @@ def _shared(env, *, human_merges=False):
              ("test group 1 of 2", LINK.format(10), "\n".join(
                  "test group 1 of 2\tRun tests\t" + timestamp + line for line in _report(FIRST).splitlines())),
              ("test group 2 of 2", LINK.format(11), ""), attempts=(), unavailable_logs={"11"})
-    env.gh.respond("run", "view", "5", "--json", "attempt", stdout='{"attempt": 2}')
+    _queue(env, ["run", "view", "5", "--json", "attempt"], '{"attempt": 1}', '{"attempt": 2}')
     env.gh.respond("api", "repos/{owner}/{repo}/actions/jobs/11/logs", stdout="\n".join(
         timestamp + line for line in _report(SECOND).splitlines()))
     done = env.repo.forge("land", "--all")

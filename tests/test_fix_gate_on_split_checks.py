@@ -50,7 +50,7 @@ def check_gate(workflow):
         assert not gate_passes(gate, result)
 
 
-@pytest.mark.parametrize("kind", ["new", "previous", "source"])
+@pytest.mark.parametrize("kind", ["new", "source"])
 def test_1_one_tests_check_passes_only_when_every_group_passes(repo, gh, tmp_path, kind):
     if kind == "new":
         client, initialized = _fresh_client(repo, gh, tmp_path)

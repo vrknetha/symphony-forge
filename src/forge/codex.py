@@ -835,7 +835,7 @@ def _json(path: Path) -> dict[str, Any]:
     """A record or lock, or {} when it is missing or unreadable."""
     try:
         data = json.loads(sync.read(path) or "{}")
-    except ValueError:
+    except (FileNotFoundError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 

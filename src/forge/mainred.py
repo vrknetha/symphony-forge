@@ -129,7 +129,7 @@ def hold(top: Path, item: str, failing: list[tuple[str, str]]) -> bool:
 
 
 def ended(top: Path, base: str, fix: str) -> bool:
-    if stops.stopped(top, fix) or task._merged(base, fix, top):
+    if stops.stopped(top, fix) or stops.parked(top, fix) or task._merged(base, fix, top):
         return True
     for ref in (f"fix/{fix}", f"origin/fix/{fix}"):
         text = task.show(ref, repo.state_path(fix), top)

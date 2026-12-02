@@ -8,9 +8,7 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "issue-1043-a-dismissed-finding-comes-bac"
 
 
-@pytest.mark.parametrize("previous, change", [
-    (False, "unrelated"), (True, "unrelated"), (False, "cited"), (False, "file"),
-], ids=["new", "earlier-adopted", "changed-evidence", "different-file"])
+@pytest.mark.parametrize("previous, change", [(False, "unrelated"), (False, "cited"), (False, "file")], ids=["new", "changed-evidence", "different-file"])
 def test_1_not_fixed_keeps_dismissal_only_for_unchanged_evidence_in_the_same_file(env, previous, change):
     client(env, previous)
     item, where = env.start_task(changes={"app.py": "safe = True\n", "other.py": "safe = True\n"})

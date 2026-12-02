@@ -589,14 +589,15 @@ def _tests_timeout(top: Path, item: str, sha: str, names: list[str],
 
 def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]],
                      runs: list[dict[str, Any]], names: list[str]) -> bool:
-    """Recover cancellations and test-only failures once per workflow run, sharing run_attempt.
-    A newer run of the same workflow and event takes precedence; a second attempt stays red."""
+    """Retry cancellations twice and test-only failures once, sharing run_attempt.
+    A newer run of the same workflow and event takes precedence."""
     cancelled = [index for index, run in enumerate(runs)
                  if run.get("status") == "completed" and run.get("conclusion") == "cancelled"]
     groups = [index for index, run in enumerate(runs)
               if re.fullmatch(r"test group \d+ of \d+", str(run.get("name", "")))]
     failed = [index for index in groups if seen[index][1] == RED]
     retry_suites = {runs[index].get("check_suite", {}).get("id") for index in cancelled + failed}
+    cancelled_suites = {runs[index].get("check_suite", {}).get("id") for index in cancelled}
     # A retry's dependent aggregate can show its earlier failure until the workflow ends.
     suites = {runs[index].get("check_suite", {}).get("id") for index in groups} - {None}
     failed += [index for index, run in enumerate(runs)
@@ -621,18 +622,20 @@ def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]]
                      and run.get("event") == current.get("event")
                      and (run.get("run_number") or 0) > (current.get("run_number") or 0)]
             decided[suite] = None
+            attempt = current.get("run_attempt") or 1
             if newer:  # The newer run's own checks decide; until they finish, the check is not done.
                 decided[suite] = PASS if all(run.get("status") == "completed" for run in newer) else PENDING
             elif current.get("status") != "completed":
                 decided[suite] = PENDING  # A rerun is already going; GitHub keeps the run and counts attempts.
-            elif (current.get("run_attempt") or 1) == 1 and (suite not in suites or suite in retry_suites):
+            elif ((attempt == 1 and (suite not in suites or suite in retry_suites))
+                  or (attempt == 2 and suite in cancelled_suites)):
                 from forge import land
-                late = land._restart(top, [str(current["id"])])
+                late = land._restart(top, [str(current["id"])], starting_attempt=attempt)
                 if late and late != "gh":
                     repo.refuse(REFUSALS["not_green"], item=item,
                                 reason="GitHub has not started the failed test jobs again")
                 if not late:
-                    if suite in suites:
+                    if suite in suites and attempt == 1:
                         print("Started the failed test jobs again once; waiting for them.", flush=True)
                     else:
                         print(f"Run {current['id']} was cancelled. Started it again; waiting for it.", flush=True)

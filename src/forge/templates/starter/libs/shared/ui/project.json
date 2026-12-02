@@ -4,7 +4,7 @@
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
-      "options": { "command": "eslint libs/shared/ui" }
+      "options": { "command": "oxlint libs/shared/ui" }
     }
   },
   "sourceRoot": "libs/shared/ui/src",

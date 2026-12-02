@@ -162,8 +162,9 @@ the next merge.
 | "Use both" | Ask, then start a settings fix with `--done` naming `forge.toml` to set `tools = "both"` |
 | "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
-| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus lint). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest. For browser tests, parallel groups and small pytest selections, see [Slow CI](slow-ci-reference.md) |
+| "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest. For browser tests, parallel groups and small pytest selections, see [Slow CI](slow-ci-reference.md) |
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
+| "Choose a reviewer for this task or fix" | Run `forge close <item> --reviewer <family>`. Forge saves the choice for this item. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`; Upgrade Forge, below |
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
@@ -175,7 +176,13 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
-When Forge prints `<item> waits for <fix>`, leave it waiting. The runner resumes it when the default branch repair merges.
+It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
+When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
+merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
+runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
+work folders through the usual cleanup. If machine load or low memory keeps a run waiting for
+five minutes, Forge sends a notice and sends another when the run starts. New repos get these
+behaviours at setup. Existing repos get them on upgrade.
 It takes work with recorded activity in the last seven days. Approving or restoring a story, or
 taking a step on any of its parts, counts as activity. While work remains, the runner checks
 about every 30 seconds for parts that can start. It polls pull requests waiting for a human
@@ -187,7 +194,12 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
-Check progress with `forge board` and `forge next`. In an open coordinator chat, keep one
+The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
+Claude Code, Codex, and Antigravity show the list at chat start. Claude Code and Codex show changes at the next shell command.
+Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
+No host can wake an idle chat.
+
+Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
 `forge next --wait` command active in the background. It returns on the first new stop, even
 while other runs continue. Tell the owner in one line what the item needs. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
@@ -364,12 +376,16 @@ workflow at setup; existing repos get it on upgrade or `forge sync`.
 The newest finished full run on the default branch, scheduled or started by hand, of
 `full_suite_workflow`, or `forge.yml` when unset, decides whether
 merges stop. If its conclusion is failure, `forge merge` refuses a story part, says to hold it,
-and names the run and the repair step on a `Next:` line. Start a fix for that failure and merge
-the fix. After the repair, start a full run by hand on the default branch. A green full run
-clears the hold without a wait for the next scheduled run. Fixes can still merge
-so the repair can reach the default branch. A green result or no finished full run
-does not stop merges. When a person merges, land holds the story part with the same repair advice.
-`forge land --all` lists the held part under Needs you.
+and names the run and the repair step on a `Next:` line. Merge the repair fix that `forge next`
+shows. Forge starts the full suite on the default branch after that fix merges. A green full run
+clears the hold without a wait for the next scheduled run. A queued, running or cancelled run does
+not clear it. Fixes can still merge so the repair can reach the default branch. A green result or
+no finished full run does not stop merges. When a person merges, land holds the story part with
+the same repair advice. `forge land <part>` exits 1 at the hold, and `forge land --all` lists the
+held part under Needs you. The hold in `forge merge` or `forge land` starts the background runner if
+none is running. The runner waits on a held part instead of stopping for you: when a newer full run
+passes, it continues the part to its normal merge step, or to the ready-to-merge handoff when a
+person merges. It leaves a part in close to a running `forge land --all` until that run ends.
 Forge cannot stop a merge on GitHub. No saved records change on upgrade.
 
 If the default branch moved after close, `forge merge` compares its new changed files with the item's changed files.
@@ -458,13 +474,20 @@ A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go
 When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
 the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
 for this clone in `forge.local.toml`. Follow the reviewer Forge names.
+For code review on a single task or fix, run `forge close <item> --reviewer <family>` with
+`claude`, `codex` or `antigravity`. Choose an installed family that did not build any round
+of the item. The command choice takes priority over the saved item choice, then Forge uses the
+clone and repository settings and defaults. A valid choice stays with the item until you
+choose another. Forge uses it when another model review is needed, including in the background.
+Use the option separately from `--show`, `--no-review` and `--resolve`.
+New repos get this option at setup. Existing repos get it on upgrade.
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
 it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
 does not support Ubuntu 26.04. Sync preserves explicit runner settings.
 Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs,
 with one group or several groups. All other jobs use `runner`.
 Without `test_runner`, all jobs use `runner`. Set the label in `forge.toml` in a settings fix whose `--done` names `forge.toml`, then run `forge sync`.
-AWS Actions runners are off by default (`aws_runners` unset) in new and upgraded repos, and work for private repos with Linux tests only. To turn them on, ask the owner, set `aws_runners = "<12-digit account>/<region>"` in a first settings fix whose `--done` names `forge.toml`, and have a person run `forge lanes --aws setup` (accepts `--max-machines`, `--budget`, `--email` and `--region`; never combined with `--box`). Only after setup reports verified should a second settings fix set `test_runner = "forge-aws"`.
+`runners` names the provider of CI runners: `"off"` (the default when it is absent, in new and upgraded repos) or `"aws"`. AWS runners work for private repos with Linux tests only. To use them, ask the owner, then set `runners = "aws"` and `aws_account = "<12-digit account>/<region>"` in a first settings fix whose `--done` names `forge.toml`. A person then runs `forge lanes --runners setup` (accepts `--max-machines`, `--budget`, `--email` and `--region`; never combined with `--box`). Setup checks the private origin, the Linux settings and the AWS sign-in against `aws_account`, and creates nothing yet. `forge lanes --runners status` and `forge lanes --runners off` say that nothing is created yet. With `runners = "off"`, all three refuse. `runners` does not change the workflow labels: only after setup reports verified should a second settings fix set `test_runner = "forge-aws"` for the test jobs. This release refuses the retired `aws_runners` setting, even an empty one, and the retired `forge lanes --aws` flag. Before you upgrade, remove the `aws_runners` line in a settings fix and keep its account and region for `aws_account` if the owner wants AWS. If the newer release is already installed, start that settings fix from the default checkout, which still pins the older release.
 For self-hosted Linux runners, initialise with
 `forge init --runner self-hosted`, or set `runner = "self-hosted"` (or a custom label) in an
 existing repo's fix whose `--done` names `forge.toml`, then run `forge sync`. New repos get it at init; earlier adopted repos get
@@ -1369,7 +1392,8 @@ forge task feature jobs --one job --field 'name:text' --field 'description?:long
   permission mapping. A non-starter or older starter missing the required parts gets a refusal
   naming what is missing; build that feature by hand in its existing layout.
 - A plan that removes a feature names its plural and follows [Removing a feature](prototype-reference.md#removing-a-feature):
-  the check, the fixed list, then the check again and the app's tests.
+  the check, the fixed list (including the feature's `scope:<plural>` tag in `.oxlintrc.json`, or
+  `eslint.config.mjs` when an existing app still uses ESLint), then the check again and the app's tests.
 - In a starter app, each feature's agent tools are in its one tools file
   (`libs/<plural>/server/src/<plural>.tools.ts`, Python `apps/api/app/<plural>/tools.py`),
   and the feature command writes it. When a story adds a route that agents need, the part
@@ -1445,7 +1469,7 @@ Busy local CI jobs reduce the available budget until they finish. Within the rem
 first, first-come within each group; runs print their place and why when they start waiting and
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
-run is normal. The background runner continues even if the chat is closed. In an open chat,
+run is normal. The background runner continues even if the chat is closed. In an open Claude Code chat,
 use the single `forge next --wait` command to hear about the first new stop.
 When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
@@ -1765,6 +1789,11 @@ A fix that was ready needs `forge close` again for its new commit. Teammates see
 restore after they fetch.
 
 ## Closing
+
+Close refuses a branch with only Forge records if the scope names code or tests.
+Run the work command that close shows, then commit the changes.
+
+Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
 
 In `forge.toml`, `cold_read_rounds` sets the cold-read limit and `task_review_rounds` sets the story part review limit. Each accepts 1 or 2 and defaults to 2. A fix gets one full review.
 
@@ -2142,6 +2171,39 @@ When GitHub has not started that
 re-run in time, land stops; run `forge land <item>` again, which closes again and runs a fix
 round if the check is still red.
 
+## Faster checks for an existing app
+
+`forge doctor` and `forge sync` name TypeScript 7, Oxlint and the testing rules when an app does not
+have them. These lines are advice only. Ask the owner before changing the app, then apply each
+agreed change in one fix. Existing apps keep their setup until that fix merges.
+
+### TypeScript 7
+
+In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
+`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
+need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
+the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
+run the app's type checks, build and tests.
+
+### Oxlint
+
+Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
+seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
+custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
+plugin so the existing module rules still run. Move the shared-format, React and import rules to
+Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
+root scripts and project targets to run `oxlint`.
+
+### Testing rules
+
+Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
+`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
+no other plugin from that package. Turn on
+`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
+errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
+cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
+cases.
+
 ## Keeping work moving
 
 Use `forge land <item>` for build, close, fix rounds and merge where agent merges are allowed;
@@ -2187,66 +2249,13 @@ still stops for a pending question and gives open findings or failing tests a wo
 
 ### Keep CI fast
 
-- Run one `forge land` command for Ready items together. This saves repeated CI runs. See the table's merge rows.
-- Do not rerun close while checks are queued. This saves duplicate check waits.
-- Do not merge main by hand just before a merge. This saves another CI run.
+- Use `forge land <item> <item> ...` for a chosen group of ready items.
+  Where enabled, a merge train tests the changes together.
+- Use `forge land --all` for the ready queue. Queued checks keep their place.
+  Forge lists conflicts and active claims that keep a change out.
+- Do not rerun close while checks are queued or merge main by hand just before a merge.
 
-To land a chosen set, name the items: `forge land <item> <item> ...` runs the same queue and merge
-train for exactly those items and leaves every other item alone. It refuses a name that is no task or
-fix. When two or more tasks or fixes are ready to merge and this checkout pins v1.2.43 or later,
-follow `forge next`: run one `forge land <item> <item> ...` command with those names. Where agent
-merges are allowed, they share one combined check. With human merges, land lists the ready pull
-requests for the human to merge. With one ready item or an older pin, follow the usual next step.
-New and existing repos get this advice on upgrade. Use `forge land --all` in place of a hand-made
-merge lane. It takes every task and fix whose
-status is reviewing, fixing, waiting for checks or ready, and leaves out, by name, one still with
-its builder, one already merged and one another command works on. It starts them oldest first,
-several at a time up to this machine's agent places, and merges each one when it passes.
-A child that waits only for GitHub checks releases its place so another close can start.
-It takes a place again before it continues. Queued checks keep their place to limit new CI work.
-A stacked
-fix follows its base even when its start date is earlier. Where Forge merges, it waits for its
-base to merge, including a base whose builder or another command still works on it. If the base
-stops, the stacked fix stops with it. A base outside the run must merge before the stacked fix
-can enter close. Among changes whose bases are ready, the oldest starts first. A change
-not yet ready that changes a file an older change in the run also changes waits until that one
-merges or stops; Forge's own `plans/spotted.json` and `.factory/` files never count. Where the agent
-merges and CI runs the tests (read from the newest default branch, with `tests` as a required check),
-two to five ready changes form a merge train: Forge tests them together once on a temporary draft
-pull request, then merges each in order with no new run of its own. Each change still needs its
-existing checks green. A change that clashes with the default branch or with a change in the train,
-builds on a change that has not merged, changes `forge.toml`, was ready before the default branch
-changed `forge.toml`, or has no ready record from its own close stays out, and Forge names it and
-why. Two changes that edit a file Forge merges with its own rule, such as the roadmap, count as a
-clash. Other changes in the run close at the same time but merge after the train ends. Forge
-closes the draft pull request and deletes its branch (`forge-merge-train/<code>`) when the train
-ends, but only a branch it made in this run: if that name already exists, even at the same commit,
-Forge runs no train and leaves the branch and its pull request alone. If the run itself stops,
-close that pull request by hand; it never merges. A moved default branch, a changed
-pull request or GitHub's rule that each pull request must be up to date sends the changes back to
-one at a time, as before, with a `Train:` line that says why. Forge checks this again at each
-merge: the default branch must hold what the train tested so far, and the pull request the tested
-commit. When the combined check is red, Forge waits until every job has finished. If the failed
-logs name the files of exactly one change, that change leaves and merges last, one at a time, with
-its own check, and the rest run once more as a new train when two or more remain. If the check of
-the change that left fails, it stops under Needs you with the failure and gets no fix round. If the
-logs name no change and show runner loss, cancellation or timeout, Forge runs the failed jobs again once,
-and waits for every job of that run too; if they stay red, or the logs name several
-changes, each change goes one at a time. New repos get this at init; existing repos get the train
-on upgrade, with no workflow change, and this guide on sync. Only one run
-works in a repo at a time. When two closes in the run collide on git's ref lock while fetching,
-the run starts that change again once and says so. A failed CI check gets one fix round on
-that change's builder thread, then close runs again. Other worker or owner stops affect only
-that change, and the others go on. The run ends with `Merged (n): ... · Ready to merge (n): ... · Needs
-you (n): ...` (it reports Merged only when the pull request merged), then each stopped change with its reason and next step: `forge land <item>` for
-its next run, or, for a stopped change, close's own question and next step, which only the owner
-answers. Close waits for the owner's recorded choice. A failed
-CI job gets one retry before the fix round only for runner loss, cancellation or timeout.
-If CI still fails after the fix round, the change stops with its reason.
-Forge's review check follows review recovery instead. Where a human merges, the run closes
-every change, holds none and merges none, and lists the ready ones oldest first, with stacked fixes after their bases,
-with their pull request links: merge them
-in that order.
+See [full queue and merge-train rules](slow-ci-reference.md#keep-ci-fast).
 
 After approval (or `forge fix start`), the background runner starts ready parts and runs
 `forge land <item>` automatically. Run `forge task start <KEY>/<TASK>` or `forge land <item>` by

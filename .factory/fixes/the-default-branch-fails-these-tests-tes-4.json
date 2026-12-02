@@ -1,0 +1,83 @@
+{
+  "base": "867057d5d1d03bc70204f41b771b87cd6f8890e7",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-4",
+  "done_when": "These tests pass on the default branch: tests/test_contracts.py::test_3_every_refusal_is_tested[unknown_setting]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "check_pin() in src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 976,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the older-pin handoff for quoted `aws_runners` keys",
+      "work": 2
+    },
+    {
+      "area": "check_pin() in src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 976,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Detect the retired aws_runners key using TOML parsing",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d0157460c6ca002f0c4ffed9a594862ab522fd658965ecb95024e7be53dec464",
+    "changed": "94ae67aa848dd56d50307e6ba1799c67b3087a36febf16beeee43f680140c258",
+    "commit": "a9ccec32660ea45e12ba55f177f2c716d735218b",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A repository pinned to an older Forge release uses `\"aws_runners\"` as a quoted TOML key. It means the same thing as `aws_runners`, but the regex at line 976 misses it. Line 977 then calls `config(top)`, which rejects the retired setting before the pinned release can run. The regex can also match `aws_runners=` inside a multiline `test` command and skip validation of an unrelated unknown setting. Check for the top-level key in the parsed TOML.",
+        "file": "src/forge/repo.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 976,
+        "priority": "P1",
+        "title": "Detect the retired aws_runners key using TOML parsing",
+        "work": 2
+      }
+    ],
+    "id": "ba5c56bd-26ed-4a5c-bebf-daf7b2936b25",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T13:11:23.961895+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T13:11:54.916945+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T13:19:15.542175+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c19053f7b003d69785ba8d39a573de6d838f222f",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_contracts.py::test_3_every_refusal_is_tested[unknown_setting]",
+  "worker": "claude"
+}

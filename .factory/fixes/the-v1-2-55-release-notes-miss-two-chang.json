@@ -1,0 +1,80 @@
+{
+  "base": "5934b2ba9c4f4407314e0be53ed2c4207b7f084c",
+  "branch": "fix/the-v1-2-55-release-notes-miss-two-chang",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "68193395-0fa4-4874-bd4e-d06cc0029e90",
+      "rounds": 0,
+      "start": "3025be106fb1f3d132f7e08975ce720e39f9b280"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "done_when": "src/forge/release-notes/v1.2.55.md tells client agents what the Oxlint change gives new and existing client repos (leave out the starter smoke repair if it changes nothing a client sees); .github/release-notes-check.py passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.55.md",
+      "file": "src/forge/release-notes/v1.2.55.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 30,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Clarify that only the Oxlint suggestions are read-only",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "758c52becd914be239f273a16e26b6f84e11b00c5293e8e16f55550124507eb0",
+    "changed": "46dac306d7bf6acb309f1be2e870b0c3ae2adb562597bf68691de88493d939f2",
+    "commit": "e7d0ebf495e38b279c245b8f49f525d6d52785aa",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\n\u201cThey change no file\u201d tells client agents that `forge doctor` and `forge sync` are both read-only. The supplied review rules confirm that `forge sync` writes files it manages. Narrow the claim to what the suggestions leave alone, such as the app\u2019s lint configuration.\nCase: normal use - An agent runs `forge sync` to inspect the suggestions and gets unexpected working-tree changes.",
+        "file": "src/forge/release-notes/v1.2.55.md",
+        "gain": 3,
+        "harm": 2,
+        "line": 30,
+        "priority": "P1",
+        "title": "Clarify that only the Oxlint suggestions are read-only",
+        "work": 1
+      }
+    ],
+    "id": "7877d844-f563-4f48-9b40-6bc59afc0ce6",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T11:06:50.891258+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T11:13:15.791755+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T11:14:53.879645+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "38e6a7b563d6a4701487bb223dd70ce7e08e72ee",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.55 release notes miss two changes merged after the notes fix: Oxlint in the starters and in Forge's CI suggestions (FORGE-FASTCI-1/OXLINT, pull request 138), and the scheduled starter smoke repair",
+  "worker": "claude"
+}

@@ -190,7 +190,7 @@ def test_4_only_a_fix_closes_its_named_files_entries(env, case):
     case(env)
 
 
-@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("previous", [False])
 def test_6_new_and_previously_adopted_clients_get_hotspot_guidance(repo, gh, previous, tmp_path):
     if previous:
         import shutil

@@ -17,6 +17,5 @@
   "apps/web/src/shared-states.test.tsx": 0.252966552734375,
   "libs/core/server/src/common/json-logger.test.ts": 0.00410791015625,
   "libs/core/server/src/common/tools.test.ts": 0.161585693359375,
-  "libs/history/server/src/history.service.test.ts": 0.002288818359375,
   "libs/shared/util/src/format.test.ts": 0.047512451171875
 }

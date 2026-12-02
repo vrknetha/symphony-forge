@@ -16,7 +16,7 @@ describe('JSON logger', () => {
   // 3. Existing tests cover API responses and config validation, not logger output filtering.
   // 4. Uses the public logger and captures stdout; it needs no production test seam.
   it('the logger writes nothing below LOG_LEVEL', () => {
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const write = vi.spyOn(process.stdout, 'write');
     try {
       validateEnvironment({ ...validEnvironment, LOG_LEVEL: 'warn' });
       const logger = new JsonLogger();
@@ -37,6 +37,7 @@ describe('JSON logger', () => {
       });
       expect(levels).toEqual(['warn', 'error', 'fatal']);
     } finally {
+      write.mockRestore();
       validateEnvironment({ ...validEnvironment, LOG_LEVEL: 'info' });
     }
   });
@@ -47,7 +48,7 @@ describe('JSON logger', () => {
   // 3. Existing API tests do not supply arbitrary nested log details or inspect logger output.
   // 4. Uses the public logger and captures its written JSON; it needs no production test seam.
   it('the logger removes password, token, secret, key and authorization values', () => {
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const write = vi.spyOn(process.stdout, 'write');
     const context = {
       password: 'p',
       resetToken: 't',
@@ -89,6 +90,7 @@ describe('JSON logger', () => {
         expect(output).not.toContain(JSON.stringify(secretValue));
       }
     } finally {
+      write.mockRestore();
       validateEnvironment({ ...validEnvironment, LOG_LEVEL: 'info' });
     }
   });

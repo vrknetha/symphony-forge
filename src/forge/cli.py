@@ -137,6 +137,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
+        repo.refuse(REFUSALS["usage"], prog="forge close",
+                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
         from forge import worker
         holding.enter_context(worker.stop_signals(args))
@@ -178,6 +181,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             from forge import runner
             runner.wake(Path.cwd())
         return result
+    except repo.Refused as refusal:
+        # A held part: start the runner, which waits for a passing full run and carries the part on.
+        if args.words in ("land", "merge"):
+            from forge import merge, runner
+            if refusal.entry is merge.REFUSALS["red_default"]:
+                runner.wake(Path.cwd())
+        raise
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.
         repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
