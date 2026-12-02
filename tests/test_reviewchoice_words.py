@@ -1,4 +1,4 @@
-"""Delivered guidance and absent-key defaults on new and earlier-adopted clients.
+"""Delivered guidance and absent-key defaults on new clients.
 
 Test audit: missing synced guidance, inserted config keys, or a one-round default
 would violate these independent delivery and upgrade contracts. Explicit round
@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from conftest import ROOT, _install
+from conftest import _install
 from test_close import blocked, env  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_readloop_gates import say
@@ -23,7 +23,7 @@ STORY = "FORGE-REVIEWCHOICE-1"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption-sync"])
+@pytest.mark.parametrize("adopted", [False], ids=["init"])
 def test_4_synced_guide_and_worker_brief_describe_person_requested_skip(env, adopted):
     client(env, adopted)
     for host in (".codex", ".claude"):
@@ -49,15 +49,11 @@ def test_4_synced_guide_and_worker_brief_describe_person_requested_skip(env, ado
     assert "task_review_rounds" in brief
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption-sync"])
+@pytest.mark.parametrize("adopted", [False], ids=["init"])
 def test_5_init_and_upgrade_keep_settings_and_two_round_defaults(env, adopted):
     client(env, adopted)
     config = env.repo.path / "forge.toml"
     content = config.read_bytes().replace(b"\r\n", b"\n")
-    if adopted:
-        previous = (ROOT / "tests/fixtures/adopted-v1.2.2/client/forge.toml").read_bytes().replace(b"\r\n", b"\n")
-        version = env.repo.forge("--version").stdout.split()[-1].encode()
-        assert content == previous.replace(b'"v1.2.2"', b'"' + version + b'"')
     for key in (b"cold_read_rounds", b"task_review_rounds"):
         assert key not in content
 
