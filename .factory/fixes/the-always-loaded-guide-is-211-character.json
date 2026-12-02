@@ -1,0 +1,22 @@
+{
+  "base": "2fa96aea8e3753f3b102750704e56b4cb0b4d566",
+  "branch": "fix/the-always-loaded-guide-is-211-character",
+  "done_when": "New repos at setup and existing repos after upgrading and syncing get a guide at least 4,000 characters below the current limit, with the first upgrade step still in the guide, the detailed steps in a shipped reference linked from the action table, and the existing size and reference checks passing.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/story.py",
+    "tests/test_guide_loads_by_topic.py",
+    "tests/test_setup.py",
+    "tests/test_split_ships.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T17:07:06.944573+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The always-loaded guide is 211 characters below its 193,740-character limit in this checkout, so small additions can fail checks and require repair fixes."
+}
