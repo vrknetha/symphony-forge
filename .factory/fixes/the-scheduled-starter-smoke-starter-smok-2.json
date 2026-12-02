@@ -1,6 +1,13 @@
 {
   "base": "68a862453e9d58f9297d639f51b5db9dbcde17c2",
   "branch": "fix/the-scheduled-starter-smoke-starter-smok-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23512-2e22-7c62-abc3-5928553388be",
+    "head": null,
+    "start": "9750063a6f0d4ace2cf4db9e4e955445aa006f49"
+  },
   "done_when": "starter-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
