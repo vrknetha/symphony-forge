@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PROVIDER-1-INTAKE",
+  "chat": {
+    "approval": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "claude": null,
+    "conversation": "01a237ca-fb33-7750-b37c-f0189078a579",
+    "head": null,
+    "start": "5ecb80e05a4a7400a91ea29a98cebad09a6a4b97"
+  },
   "round": 1,
   "status": "working",
   "steps": [
