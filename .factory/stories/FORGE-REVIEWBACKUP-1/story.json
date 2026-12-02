@@ -7,11 +7,15 @@
     "start": "57f617226a2fb0495be9e25dc13f34a4f3a7be6d"
   },
   "doc": "plans/FORGE-REVIEWBACKUP-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-02T17:02:20.210206+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:40:09.651119+00:00",
+      "step": "read"
     }
   ],
   "title": "Let owners name a backup reviewer",
