@@ -42,14 +42,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a7ac4220a0565c4445f761bf14516f76e030980b178dd3403609b8f29d767646",
-    "changed": "46695ae46c40d107f90e882a55391c4ffb913574f23f0ebfb7b2a649a4b43005",
-    "commit": "37e30c4acc1c3859db3866f8e538ee8f517acace",
+    "branch_diff": "ea68f8d891c9e5a0be6f26bdfef277da57b2c9c65e9eea60cdd1515e536dc984",
+    "changed": "86d5fef4e92188faf42648e7fae1e4bb77acfd9238b80406f77cee843a307686",
+    "commit": "2c5696787c25b16e6afac0d3ef3a8f0856926a72",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "29f0ea42-f6fc-49f5-8641-67aea3e796b3",
+    "id": "84537a11-43a7-452f-9041-88763d849026",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -77,7 +77,7 @@
     "tests/test_runner_without_gh.py",
     "tests/test_running_commands_follow_changed_forge_pin.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T09:05:40.544452+00:00",
@@ -110,6 +110,10 @@
       "at": "2026-12-02T10:10:45.020567+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:17:35.348148+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

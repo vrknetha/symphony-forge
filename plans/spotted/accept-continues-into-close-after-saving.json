@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_close.py\tThe dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 503,
+      "text": "The dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "from": "worker",
+      "item": "accept-continues-into-close-after-saving",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/close.py\tAccepting findings on a stacked task fingerprints origin/<default> instead of the stacked review base",
       "kind": "edge",
       "path": "src/forge/close.py",
