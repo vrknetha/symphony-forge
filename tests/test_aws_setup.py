@@ -252,32 +252,60 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     assert kinds.index("service-quotas get-service-quota") < kinds.index("cloudformation update-stack")
     assert ["cloudformation", "wait", "stack-update-complete", "--stack-name", STACK] in [c[:5] for c in aws_calls(repo.bin)]
 
-    # A stack made from an older template is updated to the shipped one, with the same settings.
+    # A stack made from an older template is updated to the shipped one, with the same settings. The
+    # update sends no stack tags: CloudFormation would copy them onto every resource, which the setup
+    # policy allows only at creation, and the sponsor's own tags on the stack stay.
     saved = aws_state(repo.bin)
-    saved["stacks"][STACK]["tags"] = [tag for tag in saved["stacks"][STACK]["tags"] if tag["Key"] != "forge-template"]
+    saved["stacks"][STACK]["template"]["Resources"]["Timer"]["Properties"]["Timeout"] = 30
+    saved["stacks"][STACK]["tags"].append({"Key": "cost-centre", "Value": "ops"})
     set_aws_state(repo.bin, saved)
     clear_aws_calls(repo.bin)
     assert setup().returncode == 0
     [update] = updates()
-    assert any(tag["Key"] == "forge-template" for tag in json.loads(update[update.index("--tags") + 1]))
+    assert "--tags" not in update
+    assert {"Key": "cost-centre", "Value": "ops"} in aws_state(repo.bin)["stacks"][STACK]["tags"]
     assert aws_state(repo.bin)["stacks"][STACK]["params"] == {**first_params, "MachineLimit": "3"}
     clear_aws_calls(repo.bin)
     assert setup().returncode == 0 and updates() == []
+
+    # AWS cannot change the budget's email through the stack, so a new --email is refused before any write.
+    clear_aws_calls(repo.bin)
+    refused(setup("--email", "new@example.com"),
+            f"AWS cannot change the email of the budget {STACK} through its stack, so setup keeps owner@example.com.",
+            "Next: run forge lanes --runners setup without --email")
+    assert not [call for call in aws_calls(repo.bin) if " ".join(call[:2]) in WRITES]
 
     # Changed code is uploaded; an upload that fails part way is finished by the next setup.
     saved = aws_state(repo.bin)
     saved["code"] = {f"{STACK}-webhook": "older", f"{STACK}-timer": "older"}
     set_aws_state(repo.bin, {**saved, "upload_fail": f"{STACK}-timer"})
     clear_aws_calls(repo.bin)
-    refused(setup(), f"AWS did not take Forge's code for {STACK}-timer",
+    refused(setup(), f"Forge could not check or upload its code for {STACK}-timer",
             "Next: run forge lanes --runners setup again")
     set_aws_state(repo.bin, {**aws_state(repo.bin), "upload_fail": ""})
+
+    def uploaded():
+        return [call[call.index("--function-name") + 1] for call in aws_calls(repo.bin)
+                if call[:2] == ["lambda", "update-function-code"]]
+
     clear_aws_calls(repo.bin)
     retried = setup()
     assert retried.returncode == 0, retried.stderr
-    assert [call[call.index("--function-name") + 1] for call in aws_calls(repo.bin)
-            if call[:2] == ["lambda", "update-function-code"]] == [f"{STACK}-timer"]
+    assert uploaded() == [f"{STACK}-timer"]
     assert ["lambda", "wait", "function-updated-v2", "--function-name", f"{STACK}-timer"] in [c[:5] for c in aws_calls(repo.bin)]
+    # A lookup that fails uploads nothing. Code with the right hash whose update is still running is
+    # waited for, and an update that failed is uploaded again.
+    set_aws_state(repo.bin, {**aws_state(repo.bin), "errors": {"lambda get-function": "An error occurred (TooManyRequestsException)"}})
+    clear_aws_calls(repo.bin)
+    refused(setup(), f"Forge could not check or upload its code for {STACK}-webhook: An error occurred (TooManyRequestsException).")
+    assert uploaded() == []
+    for status, uploads in (("InProgress", []), ("Failed", [f"{STACK}-timer"])):
+        set_aws_state(repo.bin, {**aws_state(repo.bin), "errors": {}, "update_status": {f"{STACK}-timer": status}})
+        clear_aws_calls(repo.bin)
+        assert setup().returncode == 0, status
+        assert uploaded() == uploads, status
+        assert ["lambda", "wait", "function-updated-v2", "--function-name", f"{STACK}-timer"] in [c[:5] for c in aws_calls(repo.bin)]
+        assert aws_state(repo.bin)["update_status"][f"{STACK}-timer"] == "Successful"
 
     # A stack already marked as serving AWS boxes keeps that use when runner setup changes the limit.
     saved = aws_state(repo.bin)
@@ -337,19 +365,21 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     refused(failed, f"AWS could not make the stack {STACK} (ROLLBACK_COMPLETE)",
             f"delete-stack --stack-name {stack_id} --region {REGION}, then")
 
-    # Setup in another account refuses before any AWS call while the record names the first one.
+    # Setup in another account, or in another region of the same account, refuses before any AWS call
+    # while the record names the first one.
     toml = client / "forge.toml"
-    toml.write_text(toml.read_text("utf-8").replace(f"{ACCOUNT}/{REGION}", f"999999999999/{REGION}"), "utf-8")
-    clear_aws_calls(repo.bin)
-    refused(setup(*FIRST), f"This repo's AWS runners are still in account {ACCOUNT} ({REGION}), so setup in "
-            f"999999999999 ({REGION}) would leave them running.",
-            "Next: set aws_account back, then run forge lanes --runners off.")
-    assert aws_calls(repo.bin) == []
+    original = toml.read_text("utf-8")
+    for account, region in (("999999999999", REGION), (ACCOUNT, "eu-west-1")):
+        toml.write_text(original.replace(f"{ACCOUNT}/{REGION}", f"{account}/{region}"), "utf-8")
+        clear_aws_calls(repo.bin)
+        refused(setup(*FIRST), f"This repo's AWS runners are still in account {ACCOUNT} ({REGION}), so setup in "
+                f"{account} ({region}) would leave them running.",
+                "Next: set aws_account back, then run forge lanes --runners off.")
+        assert aws_calls(repo.bin) == []
 
     # With aws_spend_stop set, the budget gets one automatic action that attaches a deny policy for
     # new machines to the timer's role, run by a Budgets role inside the boundary.
-    toml.write_text("aws_spend_stop = 100\n" + toml.read_text("utf-8").replace(
-        f"999999999999/{REGION}", f"{ACCOUNT}/{REGION}"), "utf-8")
+    toml.write_text("aws_spend_stop = 100\n" + original, "utf-8")
     record.unlink()
     set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY})
     stopped = setup(*FIRST)
@@ -378,21 +408,36 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     def blocked():
         return aws_state(repo.bin).get("attached", {}).get(f"{STACK}-timer", [])
 
-    # A stop that never ran needs no reversal: a raise only moves the amount.
+    def executed(kinds, step):
+        return [index for index, kind in enumerate(kinds) if kind == f"budgets execute-budget-action {step}"]
+
+    # IT ops' own action on the same budget, already run, is not Forge's: setup never reverses or resets it.
+    saved = aws_state(repo.bin)
+    saved["actions"]["it-guard"] = {"ActionId": "it-guard", "BudgetName": STACK, "Status": "EXECUTION_SUCCESS", "Definition": {
+        "IamActionDefinition": {"PolicyArn": f"arn:aws:iam::{ACCOUNT}:policy/it-guard", "Roles": ["it-role"]}}}
+    set_aws_state(repo.bin, saved)
+
+    # A stop that never ran needs no reversal: a raise only moves the amount, and setup reads the action
+    # after the update.
     done, kinds = stop_at(150)
     assert not [kind for kind in kinds if kind.startswith("budgets execute-budget-action")]
     assert aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "150"
-    assert "New machines can start again" in done.stdout
+    assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
+    assert len(kinds) - 1 - kinds[::-1].index("budgets describe-budget-action") > kinds.index("cloudformation update-stack")
     # AWS Budgets blocks new machines at the actual cost of the stop.
     cross_budget(repo.bin, 140)
     assert blocked() == []
     cross_budget(repo.bin, 160)
     assert blocked() == [stop_arn]
-    # A raise reverses the action (which detaches the deny policy), resets it, then updates the
-    # amount, and says starts are restored only when AWS shows the action back in STANDBY.
+    # A raise reverses the action (which detaches the deny policy), waits for AWS to finish, resets it
+    # and updates the amount. AWS still sees the old amount during the update and runs the action
+    # again, so after the update setup reverses and resets it once more, now at the new amount, and
+    # says starts are restored only when AWS shows the action back in STANDBY.
     done, kinds = stop_at(200)
-    assert (kinds.index("budgets execute-budget-action REVERSE_BUDGET_ACTION")
-            < kinds.index("budgets execute-budget-action RESET_BUDGET_ACTION") < kinds.index("cloudformation update-stack"))
+    update = kinds.index("cloudformation update-stack")
+    [first_reverse, second_reverse], [first_reset, second_reset] = (
+        executed(kinds, "REVERSE_BUDGET_ACTION"), executed(kinds, "RESET_BUDGET_ACTION"))
+    assert first_reverse < first_reset < update < second_reverse < second_reset
     assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
     assert blocked() == [] and aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "200"
     # The block applies again when the cost crosses the new, higher amount.
@@ -400,18 +445,27 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     assert blocked() == []
     cross_budget(repo.bin, 210)
     assert blocked() == [stop_arn]
-    # An action that AWS cannot reset is not reported as restored.
+    # An action that AWS cannot reset is not reported as restored, and the amount stays.
     set_aws_state(repo.bin, {**aws_state(repo.bin), "reset_fails": True})
     toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 200", "aws_spend_stop = 300"), "utf-8")
     stuck = setup()
     refused(stuck, "AWS shows the spend stop's action as REVERSE_SUCCESS, not STANDBY, so new machines may still not start.")
     assert "can start again" not in stuck.stdout
     assert aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "200"
+    # The next setup finishes the reset.
     set_aws_state(repo.bin, {**aws_state(repo.bin), "reset_fails": False})
-    # Removing the stop lifts the block before the stack deletes the action and its policy.
+    done, kinds = stop_at(300)
+    assert "New machines can start again" in done.stdout and aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "300"
+    # Removing a stop that has run lifts the block before the stack deletes the action and its policy.
+    # It reverses the action and does not reset it, so AWS cannot run it again before the deletion.
+    cross_budget(repo.bin, 310)
+    assert blocked() == [stop_arn]
     done, kinds = stop_at(None)
-    assert kinds.index("budgets execute-budget-action RESET_BUDGET_ACTION") < kinds.index("cloudformation update-stack")
-    assert "New machines can start again" in done.stdout and "Spend stop: none." in done.stdout
+    assert executed(kinds, "REVERSE_BUDGET_ACTION")[0] < kinds.index("cloudformation update-stack")
+    assert executed(kinds, "RESET_BUDGET_ACTION") == []
+    assert "New machines can start again: AWS shows no spend stop on the budget." in done.stdout
+    assert "Spend stop: none." in done.stdout
     stack = aws_state(repo.bin)["stacks"][STACK]
     assert stack["params"]["SpendStop"] == "0" and blocked() == []
     assert not {"StopPolicy", "BudgetsRole", "SpendStopAction"} & set(stack["resources"])
+    assert aws_state(repo.bin)["actions"]["it-guard"]["Status"] == "EXECUTION_SUCCESS"

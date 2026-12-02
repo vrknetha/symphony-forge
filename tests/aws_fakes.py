@@ -3,14 +3,18 @@
 It plays CloudFormation and IAM only as far as Forge reads them: create-stack keeps the
 parameters and the resources whose conditions hold, renders each managed policy's text and
 each role's boundary, update-stack renders them again, describe-stacks and wait follow a stack's
-status, and simulate-custom-policy evaluates the policy it is given (actions, resources, the
-String/Arn condition operators and explicit deny). Lambda keeps each function's code hash and the
-last zip uploaded; Budgets keeps the spend-stop action's state, and cross_budget plays AWS Budgets
-crossing an amount. SSM, Pricing and Service Quotas answer only the names Forge needs."""
+status, get-template gives back the template as the AWS CLI does (already read as JSON), an update
+without --tags keeps the stack's tags, and simulate-custom-policy evaluates the policy it is given
+(actions, resources, the String/Arn condition operators and explicit deny). Lambda keeps each
+function's code hash, its last update's state and the last zip uploaded. Budgets keeps each action by
+its ID; a reverse or reset is in progress until the next describe-budget-action, cross_budget plays
+AWS Budgets seeing an actual cost, and AWS Budgets checks that cost again, at the old amount, while an
+update is in progress. SSM, Pricing and Service Quotas answer only the names Forge needs."""
 from __future__ import annotations
 
 import json
 import stat
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,8 +24,9 @@ import base64, fnmatch, hashlib, json, pathlib, re, shutil, sys, uuid
 
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
-with (here / "aws-calls.jsonl").open("a", encoding="utf-8") as out:
-    out.write(json.dumps(args) + "\n")
+if args[:2] != ["budgets", "fake-evaluate"]:  # the test playing AWS Budgets is not a call Forge made
+    with (here / "aws-calls.jsonl").open("a", encoding="utf-8") as out:
+        out.write(json.dumps(args) + "\n")
 
 state_path = here / "aws-state.json"
 state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
@@ -120,6 +125,24 @@ def decide(policy, action, resource, context):
 stacks = state.setdefault("stacks", {})
 name = opt("--stack-name")
 
+
+def evaluate():
+    # AWS Budgets at the actual cost it last saw: an armed (STANDBY) Forge stop at or below it runs and
+    # attaches its deny policy to the timer's role. A reversed action runs again only after a reset.
+    for action in state.get("actions", {}).values():
+        stack = stacks.get(action.get("stack"))
+        if stack and action["Status"] == "STANDBY" and state.get("cost", 0) >= float(stack["params"]["SpendStop"]):
+            action["Status"] = "EXECUTION_SUCCESS"
+            state.setdefault("attached", {})[f"{action['stack']}-timer"] = [
+                action["Definition"]["IamActionDefinition"]["PolicyArn"]]
+
+
+if command == ("budgets", "fake-evaluate"):
+    state["cost"] = float(opt("--cost"))
+    evaluate()
+    save()
+    sys.exit(0)
+
 if command == ("cloudformation", "validate-template"):
     reply({"Parameters": [{"ParameterKey": key} for key in body().get("Parameters", {})]})
 
@@ -172,12 +195,16 @@ def render(stack, template, params):
             props = sub(res["Properties"], values)
             roles[props["RoleName"]] = props.get("PermissionsBoundary")
     actions = state.setdefault("actions", {})
-    if "SpendStopAction" in resources:
-        actions.setdefault(name, {"ActionId": str(uuid.uuid4()), "Status": "STANDBY"})
-    else:
-        actions.pop(name, None)
-    stack.update({"params": params, "resources": sorted(resources), "tags": json.loads(opt("--tags", "[]")),
-                  "capabilities": opt("--capabilities"), "template": template})
+    mine = [key for key, action in actions.items() if action.get("stack") == name]
+    if "SpendStopAction" not in resources:
+        for key in mine:
+            del actions[key]
+    elif not mine:
+        key = str(uuid.uuid4())
+        actions[key] = {"ActionId": key, "BudgetName": name, "Status": "STANDBY", "stack": name,
+                        "Definition": sub(resources["SpendStopAction"]["Properties"]["Definition"], values)}
+    stack.update({"params": params, "resources": sorted(resources), "capabilities": opt("--capabilities"),
+                  "template": template, "tags": json.loads(opt("--tags")) if "--tags" in args else stack.get("tags", [])})
 
 
 if command == ("cloudformation", "create-stack"):
@@ -192,6 +219,7 @@ if command == ("cloudformation", "create-stack"):
 if command == ("cloudformation", "update-stack"):
     stack = stacks[name]
     params = {p["ParameterKey"]: p["ParameterValue"] for p in json.loads(opt("--parameters"))}
+    evaluate()  # AWS Budgets can still see the old amount until CloudFormation changes it.
     if ("StopPolicy" in stack["resources"] and params.get("SpendStop", "0") == "0"
             and state.get("attached", {}).get(f"{name}-timer")):
         # IAM refuses to delete a policy that is still attached, so CloudFormation rolls the update back.
@@ -212,6 +240,9 @@ if command == ("cloudformation", "wait"):
     if name in stacks and stacks[name].get("status", "CREATE_COMPLETE") == done:
         sys.exit(0)
     fail("Waiter failed: Waiter encountered a terminal failure state", 255)
+
+if command == ("cloudformation", "get-template"):
+    reply({"TemplateBody": stacks[name]["template"], "StagesAvailable": ["Original", "Processed"]})
 
 if command == ("cloudformation", "describe-stack-events"):
     reply({"StackEvents": [{**event, **extra} for event in stacks[name].get("events", [])]})
@@ -239,9 +270,10 @@ if command == ("pricing", "get-products"):
     reply({"FormatVersion": "aws_v1", "PriceList": [json.dumps(product)]})
 
 function = opt("--function-name")
+updating = state.setdefault("update_status", {})
 if command == ("lambda", "get-function"):
     # A function made from the template's inline code has a hash no Forge zip has.
-    reply({"Configuration": {"FunctionName": function, "LastUpdateStatus": "Successful",
+    reply({"Configuration": {"FunctionName": function, "LastUpdateStatus": updating.get(function, "Successful"),
                              "CodeSha256": state.get("code", {}).get(function, "inline-bootstrap"), **extra}})
 
 if command == ("lambda", "update-function-code"):
@@ -252,27 +284,47 @@ if command == ("lambda", "update-function-code"):
     (here / f"{function}.zip").write_bytes(data)
     digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
     state.setdefault("code", {})[function] = digest
+    updating[function] = "InProgress"
     save()
     reply({"FunctionName": function, "CodeSha256": digest, "LastUpdateStatus": "InProgress"})
 
 if args[:3] == ["lambda", "wait", "function-updated-v2"]:
+    if updating.get(function) == "Failed":
+        fail("Waiter FunctionUpdatedV2 failed: Waiter encountered a terminal failure state", 255)
+    updating[function] = "Successful"
+    save()
     sys.exit(0)
 
+
+def shown(action):
+    # An action as AWS shows it, with unknown fields at each level Forge reads.
+    definition = {**action["Definition"], "IamActionDefinition": {**action["Definition"]["IamActionDefinition"], **extra},
+                  **extra}
+    return {**action, "ActionType": "APPLY_IAM_POLICY", "Definition": definition, **extra}
+
+
 budget = opt("--budget-name")
-action = state.get("actions", {}).get(budget)
+action = state.get("actions", {}).get(opt("--action-id"))
 if command == ("budgets", "describe-budget-actions-for-budget"):
-    reply({"Actions": [{**action, "BudgetName": budget, "ActionType": "APPLY_IAM_POLICY", **extra}] if action else []})
+    reply({"Actions": [shown(each) for each in state.get("actions", {}).values() if each["BudgetName"] == budget]})
 
 if command == ("budgets", "describe-budget-action"):
-    reply({"AccountId": opt("--account-id"), "BudgetName": budget, "Action": {**action, "BudgetName": budget, **extra}})
+    # AWS has finished a reverse or a reset by the time Forge looks again.
+    if action["Status"] == "REVERSE_IN_PROGRESS":
+        action["Status"] = "REVERSE_SUCCESS"
+        if "stack" in action:
+            state.setdefault("attached", {})[f"{action['stack']}-timer"] = []
+    elif action["Status"] == "RESET_IN_PROGRESS":
+        action["Status"] = "STANDBY"
+    save()
+    reply({"AccountId": opt("--account-id"), "BudgetName": budget, "Action": shown(action)})
 
 if command == ("budgets", "execute-budget-action"):
-    kind, attached = opt("--execution-type"), state.setdefault("attached", {})
+    kind = opt("--execution-type")
     if kind == "REVERSE_BUDGET_ACTION" and action["Status"] == "EXECUTION_SUCCESS":
-        action["Status"] = "REVERSE_SUCCESS"
-        attached[f"{budget}-timer"] = []
+        action["Status"] = "REVERSE_IN_PROGRESS"
     elif kind == "RESET_BUDGET_ACTION" and action["Status"] == "REVERSE_SUCCESS" and not state.get("reset_fails"):
-        action["Status"] = "STANDBY"
+        action["Status"] = "RESET_IN_PROGRESS"
     else:
         fail(f"An error occurred (InvalidParameterException) when calling the ExecuteBudgetAction operation: "
              f"Action status {action['Status']} does not allow {kind}")
@@ -334,10 +386,4 @@ def clear_aws_calls(bin_dir: Path) -> None:
 def cross_budget(bin_dir: Path, cost: float) -> None:
     """Play AWS Budgets seeing this actual cost: an armed (STANDBY) spend-stop action at or below it
     runs, attaching its deny policy to the timer's role."""
-    state = aws_state(bin_dir)
-    for budget, action in state.get("actions", {}).items():
-        if action["Status"] == "STANDBY" and cost >= float(state["stacks"][budget]["params"]["SpendStop"]):
-            action["Status"] = "EXECUTION_SUCCESS"
-            account = state.get("identity", {}).get("Account", "123456789012")
-            state.setdefault("attached", {})[f"{budget}-timer"] = [f"arn:aws:iam::{account}:policy/{budget}-stop"]
-    set_aws_state(bin_dir, state)
+    subprocess.run([str(bin_dir / "aws"), "budgets", "fake-evaluate", "--cost", str(cost)], check=True)

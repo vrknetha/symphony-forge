@@ -325,12 +325,13 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         client = aws_client(repo, env.gh, repo.path.parent / "aws-client", "123456789012/ap-south-1")
         toml = client / "forge.toml"
         toml.write_text("aws_spend_stop = 100\n" + toml.read_text("utf-8"), "utf-8")
-        for run in range(2):  # the first run makes the stack; the second reads it back and raises the stop
+        for attempt in range(2):  # the first run makes the stack; the second reads it back and raises the stop
             done = repo.forge("lanes", "--runners", "setup", "--budget", "50", "--email", "owner@example.com",
                               cwd=client)
             assert done.returncode == 0, done.stdout + done.stderr
-            if run == 0:
-                # Pricing's product text, the function's code hash and the Budgets action carry extra fields.
+            if attempt == 0:
+                # Pricing's product text, the function's code hash, the deployed template and the Budgets
+                # action (its definition too) carry extra fields.
                 assert "about $0.210 an hour each" in done.stdout
                 cross_budget(repo.bin, 120)
                 toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 100", "aws_spend_stop = 200"), "utf-8")

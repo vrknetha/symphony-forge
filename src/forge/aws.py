@@ -125,8 +125,13 @@ REFUSALS = {
         "forge lanes --runners setup again",
     ),
     "upload": (
-        "AWS did not take Forge's code for {function}: {detail}.",
+        "Forge could not check or upload its code for {function}: {detail}.",
         "run forge lanes --runners setup again",
+    ),
+    "email_fixed": (
+        "AWS cannot change the email of the budget {budget} through its stack, so setup keeps {email}.",
+        "run forge lanes --runners setup without --email; to send the budget email elsewhere, change the "
+        "budget's alert in the AWS Budgets console",
     ),
     "stop_stuck": (
         "AWS shows the spend stop's action as {status}, not STANDBY, so new machines may still not start.",
@@ -295,7 +300,6 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
         repo.refuse(REFUSALS["create"], stack=stack, detail=error)
     current = ({p["ParameterKey"]: p["ParameterValue"] for p in found["Stacks"][0].get("Parameters", [])}
                if found else {})
-    tags = {t["Key"]: t["Value"] for t in found["Stacks"][0].get("Tags", [])} if found else {}
     if found:
         status = found["Stacks"][0].get("StackStatus", "")
         if status == "CREATE_IN_PROGRESS":
@@ -315,11 +319,12 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
               **({"MachineLimit": str(args.max_machines)} if args.max_machines else {}),
               **({"BudgetAmount": str(args.budget)} if args.budget else {}),
               **({"BudgetEmail": args.email} if args.email else {})}
+    if found and args.email and args.email != current.get("BudgetEmail"):
+        # CloudFormation replaces a budget to change its email, and the budget's fixed name stops that.
+        repo.refuse(REFUSALS["email_fixed"], budget=stack, email=current.get("BudgetEmail"))
     limit = int(params["MachineLimit"])
     template = f"file://{TEMPLATES / 'stack.yml'}"
-    stack_tags = json.dumps([{"Key": "forge-stack", "Value": stack}, {"Key": "forge-repo-id", "Value": repo_id},
-                             {"Key": "forge-template", "Value": aws_install.fingerprint()}])
-    changed = not found or params != current or tags.get("forge-template") != aws_install.fingerprint()
+    changed = not found or params != current or aws_install.template_changed(top, region, stack, repo_id)
     if changed:
         _prechecks(top, region, account, repo_id, limit)
     if not found:
@@ -331,10 +336,11 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
     print(f"Budget email at ${params['BudgetAmount']} a month to {params['BudgetEmail']}. "
           f"Spend stop: {f'${stop} a month' if stop else 'none'}.")
     write = ("--stack-name", stack, "--template-body", template, "--capabilities", "CAPABILITY_NAMED_IAM",
-             "--parameters", json.dumps([{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()]),
-             "--tags", stack_tags)
+             "--parameters", json.dumps([{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()]))
     if not found:
-        made, error = _aws(top, region, "cloudformation", "create-stack", *write)
+        # Only a new stack gets tags: an update without --tags keeps the stack's tags, the sponsor's too.
+        made, error = _aws(top, region, "cloudformation", "create-stack", *write, "--tags", json.dumps(
+            [{"Key": "forge-stack", "Value": stack}, {"Key": "forge-repo-id", "Value": repo_id}]))
         if made is None:
             repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
         _save_record(top, account, region, stack)
@@ -344,13 +350,16 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
         print(f"Made the AWS stack {stack} in {account} ({region}).")
     elif changed:
         old_stop = int(float(current.get("SpendStop", "0")))
-        if old_stop and (not stop or stop > old_stop):
-            aws_install.lift_stop(top, region, account, stack)
+        lifting = bool(old_stop) and (not stop or stop > old_stop)
+        if lifting:
+            aws_install.lift_stop(top, region, account, stack, keep=bool(stop))
         made, error = _aws(top, region, "cloudformation", "update-stack", *write)
         if made is None:
             repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
         _wait(top, region, stack, "stack-update-complete")
         print(f"Updated the AWS stack {stack} in {account} ({region}).")
+        if lifting:
+            aws_install.stop_lifted(top, region, account, stack, stop)
     aws_install.sync_code(top, region, repo_id)
     _check_boundary(top, region, account, stack, params)
     _check_roles(top, region, account, stack, params)
