@@ -107,10 +107,10 @@ the next merge.
 |---|---|
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
-| "Ask Codex, Claude or Gemini a question" | `forge ask "<question>" [--model <model>] [--effort <level>]`: one read-only turn in an agent place. The model name picks the family (`--model` wins over `[models.ask]`). With no model, Forge asks the other family of the session. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
+| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>]` runs one read-only turn in an agent place. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. Effort applies to this turn. Gemini defaults to high. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
-| "I've amended a story plan" | Commit the plan and story record; the runner continues on the next Forge use. Use `forge read <slug>` for the next spec or decision round |
+| "I've amended a plan" | Commit the story plan and record for the runner. For a spec or decision, use `forge read <slug>` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
 | "Give this story or part to a developer" | `forge assign <KEY or KEY/TASK> <login>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --slug <name>` |
@@ -119,20 +119,20 @@ the next merge.
 | "This fix is too big" | `forge story new <KEY> --from-fix <fix>` |
 | "Make it a story" (a fix) | Add the key to the fix's roadmap and commit it, then `forge story new <KEY> --from-fix <fix>` |
 | "Make it a fix" or "Just fix it" (a plan with no merged part) | `forge fix start "<its Problem>" --done "<its first Done-when>"`, then `forge story drop <KEY> --because "Moved to the fix <fix>"` |
-| "Stop the remaining parts" (a story, including after a part merges) | `forge story drop <KEY> --because "<reason>"`. This keeps merged work and remote branches, closes the remaining parts' open pull requests, frees their files and stops them from starting or resuming. New repos get this at setup and existing repos get it on upgrade |
+| "Stop the remaining parts" (even after a part merges) | `forge story drop <KEY> --because "<reason>"` keeps merged work and remote branches, closes open part pull requests, frees their files and blocks starts and restarts. Applies at setup and upgrade. |
 | "Do it later" (a fix) | `forge fix drop <fix> --because "The owner wants it later"`, then `forge start "Do this later: <its why> (kept on fix <fix>)"`. `fix drop --undo` brings it back |
 | "Do it later" (a story) | `forge story drop <KEY> --later`. This keeps the branches, closes open pull requests and pauses the story's parts |
-| "Bring it back" (a held or dropped story) | `forge story drop <KEY> --undo`. This restores the plan and its approval, restores started parts, and reopens the pull requests Forge closed. If other work took their files, finish that work first. For old drops, Forge lists pull requests to reopen by hand |
-| "Do it now" (an idea-list entry) | `forge start "<the owner's new words>: <the entry's idea without its deferral words>"`, for example `forge start "Do it now: add dark mode"`. Then remove the entry from the main checkout's file while it is waiting, or else in the new item's branch |
+| "Bring it back" (a held or dropped story) | `forge story drop <KEY> --undo` restores the plan, approval and started parts, and reopens pull requests Forge closed. Finish other work using their files first. For old drops, Forge lists pull requests to reopen by hand. |
+| "Do it now" (an idea-list entry) | Use the owner’s new words and the idea without its deferral, as in `forge start "Do it now: add dark mode"`. Remove the entry from the main checkout while it waits, or from the new item’s branch once it starts. |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |
 | "Build it" | Run `forge land <item>` in the background after the item starts. Let the runner handle it if it is already running |
 | "Run one build round" | `forge work <item>` when land prints it as the next step or a person asks for one round |
 | "Choose a builder for one item" | Add `--tool claude`, `--tool codex` or `--tool antigravity` to `forge work <item>`, `forge land <item>`, `forge task start <KEY>/<TASK>` or `forge fix start` |
-| "Tell the worker this round" | `forge land <item> --note "<text>"` to resume a stopped land run, or `forge work <item> --note "<text>"` for a single requested round |
+| "Tell the worker this round" | Resume with `forge land <item> --note "<text>"`. For one round, use `forge work <item> --note "<text>"` |
 | "Ask about this code" | Hand the question to the session's `explorer` subagent role |
 | "Close it" or "Is it ready?" | `forge close <item>` when land prints it as the next step or a person asks for one close |
-| "What were the review findings?" after a close | `forge close <item> --show` in the item's checkout prints the latest saved review in full, with each finding's state; never close again just to read it |
+| "What were the review findings?" | In the item checkout, `forge close <item> --show` reads the full latest saved review and all finding states without running close. |
 | "A person asks to skip the model review" | For a task or fix, run `forge close <item> --no-review --by "<name>" --reason "<why>"` only when a person asks |
 | "Land it" | Run `forge land <item>` in the background if the runner has not picked it up, or to continue a stopped run |
 | "Land everything that's ready" | `forge land --all`, run in the background; never a hand-made merge lane |
