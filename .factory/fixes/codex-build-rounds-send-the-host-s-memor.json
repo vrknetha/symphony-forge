@@ -1,6 +1,13 @@
 {
   "base": "542d5d86955c55d7e5c755119f0ccbf7b278b921",
   "branch": "fix/codex-build-rounds-send-the-host-s-memor",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23744-1a45-76c2-b800-c30d65109982",
+    "head": null,
+    "start": "c4b8b26cda935137d28224c2243ab24c83a5b7c8"
+  },
   "done_when": "A Forge Codex run's request leaves out host memory and the skill list, and a live comparison on a signed-in Codex subscription shows fewer input tokens",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
