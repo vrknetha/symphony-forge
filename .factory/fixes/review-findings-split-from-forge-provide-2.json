@@ -5,13 +5,26 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T09:21:01.193659+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:24:28.511224+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Review findings split from FORGE-PROVIDER-1/INSTALL: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)"
+  "stuck": {
+    "close": null,
+    "head": "cd3c58aef0b0f2a184f6cc68f99e4ed50e737eae",
+    "keys": {},
+    "round": null
+  },
+  "why": "Review findings split from FORGE-PROVIDER-1/INSTALL: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
+  "worker": "codex"
 }
