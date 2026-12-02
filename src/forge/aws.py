@@ -5,6 +5,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -147,6 +150,10 @@ REFUSALS = {
         "{expected_account}/{expected_region}, which pays for this repo's runners.",
         "sign in to {expected_account}, or ask the owner to change aws_account",
     ),
+    "app": (
+        "Forge could not verify the GitHub App: {detail}",
+        "check the App and install it on this repo only, then run forge lanes --runners setup again",
+    ),
 }
 
 
@@ -229,6 +236,8 @@ def setup(top: Path, args: Any, cfg: dict[str, Any]) -> int:
                     detail=f"GitHub answered for {full_name or 'another repo'}, not {origin_slug}")
     if not info["private"]:
         repo.refuse(REFUSALS["public_repo"], owner_repo=full_name)
+    if origin_host.lower() != "github.com":
+        repo.refuse(REFUSALS["app"], detail="AWS runner App setup uses github.com.")
 
     if shutil.which("aws") is None:
         repo.refuse(REFUSALS["no_aws"])
@@ -259,7 +268,10 @@ def setup(top: Path, args: Any, cfg: dict[str, Any]) -> int:
         repo.refuse(REFUSALS["wrong_account"], account=account, region=region or "no region",
                     expected_account=expected_account, expected_region=expected_region)
     print(f"AWS account {account}, region {region}.")
-    return _make_stack(top, args, cfg, account, region, str(info["id"]))
+    if type(info.get("id")) is not int or info["id"] <= 0:
+        repo.refuse(REFUSALS["gh_failed"], owner_repo=origin_slug, detail="GitHub did not send a repo number")
+    return _make_stack(top, args, cfg, account, region, str(info["id"]), full_name,
+                       (info.get("owner") or {}).get("type", ""))
 
 
 def _record(top: Path) -> dict[str, str] | None:
@@ -294,7 +306,8 @@ def _boundary_text(params: dict[str, str]) -> Any:
     return sub(template["Resources"]["Boundary"]["Properties"]["PolicyDocument"])
 
 
-def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region: str, repo_id: str) -> int:
+def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region: str, repo_id: str,
+                slug: str, owner_type: str) -> int:
     """Make the repo's one stack after read-only checks, or update it when its settings, template or
     code differ from what this repo asks for; an unchanged stack gets no write."""
     from forge import aws_install
@@ -369,8 +382,73 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
     aws_install.sync_code(top, region, repo_id)
     _check_boundary(top, region, account, stack, params)
     _check_roles(top, region, account, stack, params)
+    _verify_app(top, region, stack, slug, owner_type)
     print("AWS runners are not ready yet: this Forge release starts no machines, so keep test_runner unset.")
     return 0
+
+
+def _verify_app(top: Path, region: str, stack: str, slug: str, owner_type: str) -> None:
+    secret_id = f"{stack}-app"
+    found, _ = _aws(top, region, "secretsmanager", "get-secret-value", "--secret-id", secret_id)
+    try:
+        app = json.loads(found["SecretString"])
+    except (TypeError, KeyError, ValueError):
+        repo.refuse(REFUSALS["app"], detail="AWS did not return the App secret. Check access to Secrets Manager.")
+    if app == {}:
+        if os.name == "nt":
+            repo.refuse(REFUSALS["app"], detail="Create the App from macOS or Linux so Forge can pipe its key to AWS.")
+        stacks, _ = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
+        try:
+            webhook = next(row["OutputValue"] for row in stacks["Stacks"][0]["Outputs"]
+                           if row["OutputKey"] == "WebhookUrl")
+        except (TypeError, KeyError, IndexError, StopIteration):
+            repo.refuse(REFUSALS["app"], detail="AWS did not return the webhook address.")
+        print("GitHub allows up to 100 Apps per user or organization.", flush=True)
+        created = subprocess.run(["node", str(TEMPLATES.parent / "github_app.mjs"), slug, owner_type, webhook],
+                                 cwd=top, stdout=subprocess.PIPE, text=True, check=False)
+        try:
+            app = json.loads(created.stdout) if created.returncode == 0 else None
+        except ValueError:
+            app = None
+        if app is None:
+            repo.refuse(REFUSALS["app"], detail="GitHub App registration did not finish.")
+        saved = repo.run("aws", "secretsmanager", "put-secret-value", "--secret-id", secret_id,
+                         "--secret-string", "file:///dev/stdin", "--region", region, "--output", "json",
+                         cwd=top, input=created.stdout)
+        if saved.returncode != 0:
+            repo.refuse(REFUSALS["app"], detail="AWS did not save the App key. Check access to Secrets Manager.")
+    app_slug = app.get("slug", "") if isinstance(app, dict) else ""
+    if not isinstance(app_slug, str) or not re.fullmatch(r"[A-Za-z0-9-]+", app_slug):
+        repo.refuse(REFUSALS["app"], detail="The AWS App secret has no GitHub App name.")
+
+    deadline = None
+    with tempfile.TemporaryDirectory() as folder:
+        result = Path(folder) / "installation.json"
+        while True:
+            reply, _ = _aws(top, region, "lambda", "invoke", "--function-name", f"{stack}-webhook",
+                            "--cli-binary-format", "raw-in-base64-out", "--payload",
+                            '{"action":"verify-installation"}', str(result))
+            try:
+                checked = json.loads(result.read_text(encoding="utf-8")) if reply and not reply.get("FunctionError") else {}
+            except (OSError, ValueError):
+                checked = {}
+            if not isinstance(checked, dict):
+                checked = {}
+            verified_repo = checked.get("repository")
+            if (checked.get("verified") is True and isinstance(verified_repo, str)
+                    and verified_repo.casefold() == slug.casefold()):
+                print(f"Verified the GitHub App can reach only {slug}.")
+                return
+            if checked.get("pending") is not True:
+                repo.refuse(REFUSALS["app"], detail=checked.get("error") or "AWS did not confirm access to this repo.")
+            if deadline is None:
+                deadline = time.monotonic() + 600
+                print(f"Open https://github.com/apps/{app_slug}/installations/new. "
+                      f"Choose Only select repositories and select {slug}.", flush=True)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                repo.refuse(REFUSALS["app"], detail="The App installation is still pending.")
+            time.sleep(min(10, remaining))
 
 
 def _prechecks(top: Path, region: str, account: str, repo_id: str, limit: int) -> None:

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 AWS_SCRIPT = r"""#!@PYTHON@
-import base64, fnmatch, hashlib, json, pathlib, re, shutil, sys, uuid
+import base64, fnmatch, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, uuid, zipfile
 
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
@@ -210,6 +210,8 @@ def render(stack, template, params):
     ids = [key for key, action in actions.items() if action.get("stack") == name]
     stack["outputs"] = {key: ids[0] for key, out in template.get("Outputs", {}).items()
                         if out["Value"] == {"Fn::GetAtt": ["SpendStopAction", "ActionId"]} and ids}
+    if "WebhookUrl" in template.get("Outputs", {}):
+        stack["outputs"]["WebhookUrl"] = "https://webhook.example.test/"
     stack.update({"params": params, "resources": sorted(resources), "capabilities": opt("--capabilities"),
                   "template": template, "tags": json.loads(opt("--tags")) if "--tags" in args else stack.get("tags", [])})
 
@@ -279,6 +281,43 @@ if command == ("pricing", "get-products"):
 
 function = opt("--function-name")
 updating = state.setdefault("update_status", {})
+if command == ("secretsmanager", "get-secret-value"):
+    reply({"SecretString": json.dumps(state.get("app_secret", {"slug": "forge-test"}))})
+
+if command == ("secretsmanager", "put-secret-value"):
+    if opt("--secret-string") != "file:///dev/stdin":
+        fail("Expected the secret on stdin")
+    state["app_secret"] = json.load(sys.stdin)
+    save()
+    reply({"VersionId": "app-version"})
+
+if command == ("lambda", "invoke"):
+    function = opt("--function-name")
+    if fixture := state.get("github_fixture"):
+        with tempfile.TemporaryDirectory() as tmp:
+            with zipfile.ZipFile(here / f"{function}.zip") as packed:
+                packed.extractall(tmp)
+            sdk = pathlib.Path(tmp) / "node_modules/@aws-sdk/client-secrets-manager"
+            sdk.mkdir(parents=True)
+            (sdk / "index.js").write_text(
+                "exports.GetSecretValueCommand = class { constructor(input) { this.input = input; } };"
+                "exports.SecretsManagerClient = class { async send(cmd) {"
+                "if (cmd.input.SecretId !== 'forge-runners-42-app') throw Error('Wrong secret');"
+                "return { SecretString: process.env.STORED_APP }; } };", encoding="utf-8")
+            run = subprocess.run([state["real_node"], "--import", pathlib.Path(fixture).as_uri(), "-e",
+                                  "require('./index.js').handler(JSON.parse(process.argv[1]))"
+                                  ".then(r => console.log(JSON.stringify(r)))",
+                                  opt("--payload")], cwd=tmp, capture_output=True, text=True, timeout=40,
+                                 env={**os.environ, "REPO_ID": "42", "GITHUB_CASE": state.get("app_scope", ""),
+                                      "STORED_APP": json.dumps(state["app_secret"])})
+            if run.returncode:
+                reply({"StatusCode": 200, "FunctionError": "Unhandled"})
+            answer = json.loads(run.stdout)
+    else:
+        answer = {"verified": True, "repository": "acme/demo"}
+    pathlib.Path(args[args.index("--region") - 1]).write_text(json.dumps(answer), encoding="utf-8")
+    reply({"StatusCode": 200})
+
 if command == ("lambda", "get-function"):
     # A function made from the template's inline code has a hash no Forge zip has.
     reply({"Configuration": {"FunctionName": function, "LastUpdateStatus": updating.get(function, "Successful"),
