@@ -12,12 +12,24 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "504383bdd84fcedc629ca1c0e36b81f776c55b3b0e4fe0d5c0d16e27d12ee318",
+    "changed": "dc29449019c2b5ae3faed675cfbdebbcb32e1aa0e767c1df64f84fe21d8510a2",
+    "commit": "00d5975e6ee93fd93c853b02e68d99295f873bcc",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "557056af-1927-485c-8e73-7a30da79f344",
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/close.py",
     "tests/test_merge_ready.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T09:06:36.341649+00:00",
@@ -27,6 +39,10 @@
       "at": "2026-12-02T09:07:19.634943+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:16:06.898743+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
