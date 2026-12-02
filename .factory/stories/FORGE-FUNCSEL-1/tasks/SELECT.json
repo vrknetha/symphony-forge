@@ -1,17 +1,6 @@
 {
   "base": "3223100097d8169454217930fa62394a03ca6454",
   "branch": "task/FORGE-FUNCSEL-1-SELECT",
-  "chat": {
-    "approval": null,
-    "claude": {
-      "id": "f83b9ef0-f089-41d5-a81a-a2e8e71f1104",
-      "rounds": 0,
-      "start": "d3f343b81641df78cf6074d81d01ea92ac442f4e"
-    },
-    "conversation": null,
-    "head": null,
-    "start": null
-  },
   "known": [
     {
       "area": "src/forge/templates/review-tests.py",
@@ -38,6 +27,58 @@
       "security": false,
       "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
       "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 71,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+      "work": 2
+    },
+    {
+      "area": "_functions.visit() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 51,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "work": 3
+    },
+    {
+      "area": "test_4_client_keeps_file_selection() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New and existing client repositories keep their current test selection behavior.",
+      "work": 2
+    },
+    {
+      "area": "_run() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "work": 1
     }
   ],
   "land": {
@@ -48,40 +89,64 @@
     "blocking_level": "P1",
     "branch_diff": "38ce462e96a0d6005f686afbe42fc4a250ba354fe42f5da5c1235272dcf4cba8",
     "changed": "0c28608367f3f7a434992e6a38d8b6d77a601680bd7050a4979fc3976c9c87a7",
-    "commit": "b948b906999667cc363691415aab4d76dd0b3acb",
+    "commit": "8d3fc3f680f32edea629e67028156481e7b54283",
     "dismissals": [],
-    "family": "antigravity",
+    "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2
+      "2": 2,
+      "3": 3,
+      "4": 4
     },
     "findings": [
       {
-        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nIn Forge's own repository, `docs-check` still outputs `one-group=true` for `src/forge/*.py` changes and disables both function-level test selection (Done-when 2) and full-suite widening (Done-when 3).\n\n`src/forge/templates/review-tests.py:280-283` and its synced copy `.forge/review-tests.py:461-464` clear `one_group` for `repo == \"forge-source\"` when a `src/forge/.*\\.py` file changes, but lines 301-314 (`.forge/review-tests.py:482-495`) run immediately afterward whenever `cfg.get(\"test_select\") == \"small\"` and unconditionally overwrite `one_group = short_pytest_selection(os.environ[\"BASE_SHA\"], cfg)`. Forge's own `forge.toml:3,6,7,9,10` sets both `repo = \"forge-source\"` and `test_select = \"small\"` with `fast_test` matching `PYTEST_PICKER`, and commits `.test_durations` containing all 11 entries in `.forge/always-tests.txt` (well under the 8-minute limit in `src/forge/fasttest.py:514-537`). Because `short_pytest_selection` only sums `related(base, small=True)` (changed test files only) plus `always_tests` and `pytest_proof_tests`, it returns `True`, setting `FORGE_GROUPS=1` in `.github/workflows/forge.yml:61,66` and bypassing `function_selection.select(base)` at `src/forge/fasttest.py:1001-1007`. `tests/test_selected_tests_choose_groups.py:108-115` misses this because `_selection_repo` does not set `test_select = \"small\"` or `.test_durations`. Move the `forge-source` `src/forge/.*\\.py` check after the `test_select == \"small\"` block in both `review-tests.py` files and cover `test_select = \"small\"` with `.test_durations` in `test_2_forge_source_change_keeps_groups`.\nCase: normal use - a Forge pull request in this repo edits one mapped function body or adds/changes a function signature in `src/forge/*.py` while modifying existing tests or no test file.",
-        "file": "src/forge/templates/review-tests.py",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a PR adds a test to Forge's Python starter. Line 71 treats every `test_*.py` or `*_test.py` file as a test in Forge's own suite. A file under `src/forge/templates/starter-python/` can instead be input copied into a generated client. The `continue` bypasses the added-file and coverage checks, so a grouped run can skip the tests that exercise the generated client through the CLI. Restrict the exemption to Forge's own test files and widen for unaccounted template changes.",
+        "file": "src/forge/function_selection.py",
         "gain": 5,
-        "harm": 4,
-        "line": 280,
+        "harm": 3,
+        "line": 71,
         "priority": "P1",
-        "title": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
-        "work": 1
+        "title": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+        "work": 2
       },
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nEditing a shipped starter test template such as `src/forge/templates/starter-python/apps/api/tests/test_auth.py` neither widens to the full suite nor selects any Forge test under `tests/`, silently dropping starter coverage.\n\nIn `src/forge/function_selection.py:70`, `_changed()` skips every file whose basename starts with `test_` or ends with `_test.py` (`if path.name.startswith(\"test_\") or name.endswith(\"_test.py\"): continue`) before checking whether the file is under `src/forge/` (line 72), and `select()` uses the same unscoped pattern at line 123. Unlike other Python files under `src/forge/templates/`, which fall through to lines 78-91 and widen because no coverage is recorded for them, `src/forge/templates/starter-python/apps/api/tests/test_auth.py` is skipped by `_changed()`. When `select()` then calls `fasttest.related(cut)` (`src/forge/function_selection.py:116`), `src/forge/fasttest.py:411-413,442,490` treats that template file as a pytest test file (excluding it from `modules` and non-Python `inputs`), and `source_root` (`src/forge/fasttest.py:33-37`) stops at `src/forge/templates/starter-python/apps/api/pyproject.toml`, so `docskip.test_readers` (`src/forge/fasttest.py:495`) picks no test under `tests/`. Because `forge.toml:6` runs `pytest tests`, none of the selected template paths are collected, so the PR runs zero tests for the changed starter template instead of widening. Restrict the test-file bypass in `src/forge/function_selection.py:70,123` to Forge's own test tree (`tests/`) so template `test_*.py` files under `src/forge/templates/` widen.\nCase: normal use - a Forge pull request changes a shipped Python starter test template under `src/forge/templates/starter-python/apps/api/tests/`.",
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a mapped callback is defined inside a command, or a mapped function is defined inside a platform conditional. The AST visitor records only functions directly in module and class bodies. An edit to the callback is looked up under the enclosing function's key, so unrelated tests that invoke the command can run and the callback's own unsafe flag is never checked. A body edit under a conditional is classified as a change outside function bodies and runs the full suite. Compare these definitions using their own release identities and consult their own coverage records.",
         "file": "src/forge/function_selection.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
         "gain": 4,
         "harm": 3,
-        "line": 70,
+        "line": 51,
         "priority": "P1",
-        "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+        "title": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a new client runs its file picker with a configured required test. The client proof compares two runs and checks that one unrelated test was skipped. Both assertions pass if both runs execute zero tests, even though `tests/test_required.py::test_required` was configured to run. The one-group proof at line 169 has the same blind spot. Assert a positive receipt for the required test and include a file the ordinary picker should select, so disabling client selection makes the proof fail.",
+        "file": "tests/test_function_selection.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 206,
+        "priority": "P1",
+        "title": "Test: New and existing client repositories keep their current test selection behavior.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - the grouped PR job downloads a release map and then runs this test. `_run` sets the two map variables for groups with an entry, but leaves inherited values in place for a group with no entry. Group 1 can therefore read the outer job's map and report a provenance mismatch instead of the asserted missing-download reason. Clear both variables in each group's environment before applying its explicit map settings. This also makes the client comparison exercise a genuinely map-free second run.",
+        "file": "tests/test_function_selection.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 81,
+        "priority": "P1",
+        "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
         "work": 1
       }
     ],
-    "id": "e20ef0f6-27d5-416b-b12c-b70de449c7f1",
-    "last_finding_number": 2,
+    "id": "dbd76465-1657-426e-971f-f1a13b455fab",
+    "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 3,
+  "reviewer": "codex",
+  "round": 2,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
   "status": "fixing",
   "steps": [
@@ -100,22 +165,20 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-02T15:28:21.022289+00:00",
+      "at": "2026-12-02T15:33:48.262860+00:00",
       "step": "review"
     },
     {
-      "at": "2026-12-02T15:28:48.194832+00:00",
-      "round": 3,
+      "at": "2026-12-02T15:33:48.410793+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
   "stuck": {
-    "close": "4c339576-9039-45ed-ada0-e9f6e979f306",
-    "head": "4e9ff3aed9d8565b93b2be13372614ff31c44bf5",
-    "keys": {
-      "the open P0 review-tests.py resets one_group to true under forge's test_select = \"small\", bypassing function selection and widening in src/forge/templates/review-tests.py": 1
-    },
-    "round": 2
+    "close": null,
+    "head": "97c82187aede4ebae927be1f245b211d5921c352",
+    "keys": {},
+    "round": null
   },
   "tool": "claude",
   "worker": "claude"

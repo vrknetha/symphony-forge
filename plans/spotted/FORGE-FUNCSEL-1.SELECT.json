@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/function_selection.py\tNot done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/function_selection.py",
+      "line": 71,
+      "text": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/function_selection.py\tTemplate test files under src/forge/templates/ are skipped as Forge tests instead of widening\tFORGE-FUNCSEL-1/SELECT",
       "kind": "bug",
       "path": "src/forge/function_selection.py",
@@ -18,6 +29,39 @@
       "line": 280,
       "text": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
       "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_function_selection.py\tGate: test_3_pull_request_widens_when_the_map_is_unsafe\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "tests/test_function_selection.py",
+      "line": 81,
+      "text": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_function_selection.py\tTest: New and existing client repositories keep their current test selection behavior.\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "tests/test_function_selection.py",
+      "line": 206,
+      "text": "Test: New and existing client repositories keep their current test selection behavior.",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/function_selection.py\tNot done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "kind": "edge",
+      "path": "src/forge/function_selection.py",
+      "line": 51,
+      "text": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "from": "review",
       "item": "FORGE-FUNCSEL-1/SELECT",
       "status": "open",
       "closed_by": null
