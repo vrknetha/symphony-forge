@@ -29,7 +29,7 @@ test('the pane shows the titles and the end of the output of a real Forge run', 
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: data.lanes, stderr: '' } }))
   const props = { title: 'Forge', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
-  const pane = (requestId: string) => ({ plugin: 'forge', surface: 'terminal', component: 'Pane', requestId, props }) as const
+  const pane = (requestId: string) => ({ plugin: 'symphony-forge', surface: 'terminal', component: 'Pane', requestId, props }) as const
   await $.session.start({ cwd: data.root, surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(pane('forge'))
   await clock.advance(1000)

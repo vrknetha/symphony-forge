@@ -27,7 +27,7 @@ def test_1_forge_version_is_1_2_27_everywhere_it_is_recorded(repo):
     plugin = json.loads((ROOT / "src/forge/mod/.claude-plugin/plugin.json").read_text(encoding="utf-8"))
     assert plugin["version"] == "1.2.56"
     marketplace = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
-    entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "forge")
+    entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "symphony-forge")
     assert entry["version"] == "1.2.56"
     assert entry["source"]["ref"] == "v1.2.56"
     assert "symphony-forge==1.2.56" in (ROOT / ".forge/hooks.sh").read_text(encoding="utf-8")
