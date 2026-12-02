@@ -42,53 +42,80 @@ def start(args: Any) -> int:
         here = native.session()["id"].split(":", 1)[0]
     cfg = routing.routed(top, repo.config(top))
     family = repo.worker_family(cfg, design=False)
-    models = repo.worker_models(cfg, "explore", family)
     prototype = repo.is_prototype(top, cfg)
     prompt = _prompt(top, args.idea, prototype)
     target = "intake-" + hashlib.sha256(args.idea.encode("utf-8")).hexdigest()
     if here == "antigravity" and native.pending_offer(top, args.idea):
         repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
     if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
+        models = repo.worker_models(cfg, "explore", family)
         return native.offer(top, target, {"intake": args.idea, "prototype": prototype,
                                          "reader": family, "round": 1}, prompt, prompt,
                             "sort this idea", models)
 
-    from forge import antigravity, story, worker
+    from forge import antigravity, init, story, worker
 
     again = f"forge start {repo.quote(args.idea)}"
-    if family == "antigravity":
-        antigravity.ready(cfg, "explore", False)
-    else:
-        flags = worker.ready(top, cfg, "Explore", family == "codex")
-    with codex.hold(top, target, "Grill"), machine.agent_slot(
-            top, "read", target, models["model"], models["effort"]):
-        for attempt in (1, 2):
-            if family == "codex":
-                turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
-                                 model=models["model"], effort=models["effort"], echo=False)
-                if turn["status"] != "completed":
-                    log = repo.work_log(top, target)
-                    ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
-                              if line.startswith("Codex ended the turn:")] if turn["status"] else [])
-                    detail = ended[-1] if ended else "Codex did not report the end of the turn."
-                    repo.refuse(("{detail} See {log} for details.", "{again}"),
-                                detail=detail, log=log, again=again)
-                said = turn["text"]
-            elif family == "claude":
-                done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
-                                       lambda _: None)
-                if done.returncode:
-                    repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
-                                detail=doctor._last(done), again=again)
-                said = done.stdout
-            else:
-                said = antigravity.read(top, target, models, prompt, prompt,
-                                        kind="explore", again=again).stdout
-            if fields := _reply(said or "", prototype):
-                act(top, fields, args.idea)
-                return 0
-            prompt += "\n\n" + RETRY
+    candidates = (family, "codex", "claude") if family == "antigravity" else (family,)
+    with codex.hold(top, target, "Grill"):
+        for candidate in candidates:
+            alternate = candidate != family
+            if alternate and (cfg["tools"] not in ("both", candidate)
+                              or not init.signed_in(candidate, top)):
+                continue
+            try:
+                flags = []
+                if candidate == "antigravity":
+                    antigravity.ready(cfg, "explore", False)
+                else:
+                    flags = worker.ready(top, cfg, "Explore", candidate == "codex")
+            except repo.Refused:
+                if alternate:
+                    continue
+                raise
+            chosen = repo.worker_models(cfg, "explore", candidate)
+            with machine.agent_slot(top, "read", target, chosen["model"], chosen["effort"]):
+                fields = _explore(top, target, candidate, chosen, flags, prompt, again,
+                                  prototype, 1 if alternate else 2)
+                if fields:
+                    act(top, fields, args.idea)
+                    return 0
+            if alternate:
+                repo.refuse(("Forge cannot read the other explorer's reply. Nothing started.", "{again}"),
+                            again=again)
         repo.refuse(REFUSALS["bad_reply"], idea=repo.quote(args.idea))
+
+
+def _explore(top: Path, target: str, family: str, models: dict[str, str], flags: list[str],
+             prompt: str, again: str, prototype: bool, attempts: int) -> dict[str, list[str]] | None:
+    from forge import antigravity, doctor, story
+
+    for attempt in range(1, attempts + 1):
+        if family == "codex":
+            turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
+                             model=models["model"], effort=models["effort"], echo=False)
+            if turn["status"] != "completed":
+                log = repo.work_log(top, target)
+                ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
+                          if line.startswith("Codex ended the turn:")] if turn["status"] else [])
+                detail = ended[-1] if ended else "Codex did not report the end of the turn."
+                repo.refuse(("{detail} See {log} for details.", "{again}"),
+                            detail=detail, log=log, again=again)
+            said = turn["text"]
+        elif family == "claude":
+            done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
+                                   lambda _: None)
+            if done.returncode:
+                repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
+                            detail=doctor._last(done), again=again)
+            said = done.stdout
+        else:
+            said = antigravity.read(top, target, models, prompt, prompt,
+                                    kind="explore", again=again).stdout
+        if fields := _reply(said or "", prototype):
+            return fields
+        prompt += "\n\n" + RETRY
+    return None
 
 
 def _prompt(top: Path, idea: str, prototype: bool) -> str:
