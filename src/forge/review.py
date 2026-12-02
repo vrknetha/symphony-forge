@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
@@ -238,15 +239,41 @@ _DISMISSAL_REFUSALS = {
 
 def dismissals(numbers: list[int] | None, reasons: list[str] | None, item: str, previous: dict[str, Any]) -> list[tuple[int, str]]:
     numbers, reasons = numbers or [], reasons or []
-    open_numbers = {n for n, f in enumerate(previous.get("findings", []), 1)
-                    if f in score.open_findings(previous) and not score.split(f)}
-    if (len(numbers) != len(reasons) or not set(numbers) <= open_numbers
+    locations = {display_number(previous, n): n for n, f in enumerate(previous.get("findings", []), 1)
+                 if f in score.open_findings(previous) and not score.split(f)}
+    if (len(numbers) != len(reasons) or not set(numbers) <= locations.keys()
             or not all(re.match(r"\S+:\d+\s+\S", r) for r in reasons)):
         repo.refuse(_DISMISSAL_REFUSALS["bad_dismiss"], item=item)
+    positions = [locations[number] for number in numbers]
     if any(f.get("required_done_when") or score.holds(f, "P0")
-           for n, f in enumerate(previous.get("findings", []), 1) if n in numbers):
+           for n, f in enumerate(previous.get("findings", []), 1) if n in positions):
         repo.refuse(_DISMISSAL_REFUSALS["protected"], item=item)
-    return list(zip(numbers, reasons))
+    return list(zip(positions, reasons))
+
+
+def display_number(result: dict[str, Any], position: int) -> int:
+    return result.get("finding_numbers", {}).get(str(position), position)
+
+
+def number_findings(top: Path, item: str, result: dict[str, Any], previous: dict[str, Any]) -> bool:
+    """Keep public numbers independent of the positions used by saved dismissals."""
+    old: dict[tuple[str, str], deque[int]] = defaultdict(deque)
+    highest = previous.get("last_finding_number", 0)
+    for position, finding in enumerate(previous.get("findings", []), 1):
+        number = display_number(previous, position)
+        old[score.identity(finding["file"], finding["title"])].append(number)
+        highest = max(highest, number)
+    changed = read_notes.add_pending(top, item, result)
+    numbers = {}
+    for position, finding in enumerate(result["findings"], 1):
+        matches = old[score.identity(finding["file"], finding["title"])]
+        if matches:
+            numbers[str(position)] = matches.popleft()
+        else:
+            highest += 1
+            numbers[str(position)] = highest
+    result.update(finding_numbers=numbers, last_finding_number=highest)
+    return changed
 
 
 def dismissal_line(top: Path, item: str, commit: str, base: str, where: str) -> bool:
@@ -269,6 +296,20 @@ def blocking(result: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
             if not isinstance(f, dict) or
             ((f.get("required_done_when") or score.holds(f, result.get("blocking_level")))
              and n not in dismissed and not score.split(f))]
+
+
+def record_dismissals(result: dict[str, Any], requested: list[tuple[dict[str, Any], str, bool]]) -> dict[int, str]:
+    recorded = {}
+    for finding, because, from_base in requested:
+        number = next((n for n, current in enumerate(result["findings"], 1)
+                       if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
+        if not number or any(n == number and (f.get("required_done_when") or score.holds(f, "P0"))
+                             for n, f in blocking(result)):
+            continue  # The finding disappeared or now needs an owner choice.
+        result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
+        result["dismissals"].append({"finding": number, "because": because, "from_base": from_base})
+        recorded[display_number(result, number)] = result["findings"][number - 1]["title"]
+    return recorded
 
 
 def area(top: Path, commit: str, file: str, line: Any) -> str:
@@ -343,7 +384,7 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
     result = state.get("review") or {}
     opened = [id(finding) for finding in score.open_findings(result)
               if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
-    rows = [(n, plain(finding["title"], finding.get("body", "")), score.of(finding))
+    rows = [(display_number(result, n), plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
     return question(name, delivers, score.table(rows), score.who(rows, (
                         "Ask the human to choose one more round, split or accept the remaining findings, "
