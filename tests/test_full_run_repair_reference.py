@@ -20,7 +20,7 @@ pytestmark = pytest.mark.platform
     ("setup", "Restore setup after https://github.com/acme/shop/actions/runs/123 failed", True),
     ("smoke", "Repair the runner from GitHub run 456", False),
     ("readme", "Correct a typo in README", False),
-])
+], ids=["run-number", "run-link", "other-workflow", "unrelated"])
 def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, github, tmp_path,
                                                                 slug, why, dispatch):
     # Real fix start and Git merge produce the record. The API fixture only serves
