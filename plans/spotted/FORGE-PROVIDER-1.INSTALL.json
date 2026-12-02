@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 359,
+      "text": "Not done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed\tFORGE-PROVIDER-1/INSTALL",
       "kind": "bug",
       "path": "src/forge/aws.py",
@@ -94,6 +105,17 @@
       "path": "src/forge/aws_install.py",
       "line": 98,
       "text": "Not done: Plan check 75: a raised spend stop may not be armed again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 154,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
       "from": "blocking",
       "item": "FORGE-PROVIDER-1/INSTALL",
       "status": "open",
@@ -215,6 +237,17 @@
       "path": "src/forge/aws_install.py",
       "line": 53,
       "text": "Follow-up: identical packages hash differently on Windows and Unix",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/aws_fakes.py\tTest: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "kind": "edge",
+      "path": "tests/aws_fakes.py",
+      "line": 231,
+      "text": "Test: spend-stop removal succeeds in the fake while IT's role still uses the policy",
       "from": "review",
       "item": "FORGE-PROVIDER-1/INSTALL",
       "status": "open",
