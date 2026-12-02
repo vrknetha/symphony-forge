@@ -193,12 +193,12 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
                   "tenancy,Value=Shared", "preInstalledSw,Value=NA", "capacitystatus,Value=Used"):
         assert f"Type=TERM_MATCH,Field={field}" in price, field
     # Both functions get Forge's packaged code after the stack is made, and each answers through
-    # index.handler. The public webhook remains inert until the intake part ships.
+    # index.handler. Signed intake now rejects unsigned URL events with 401.
     uploads = [call[call.index("--function-name") + 1] for call in calls if call[:2] == ["lambda", "update-function-code"]]
     assert sorted(uploads) == [f"{STACK}-timer", f"{STACK}-webhook"]
     assert kinds.index("lambda update-function-code") > kinds.index("cloudformation create-stack")
     assert NODE, "The packaged handlers need Node.js"
-    for function, answer in ((f"{STACK}-webhook", {"statusCode": 503, "body": "AWS runners are not ready yet."}),
+    for function, answer in ((f"{STACK}-webhook", {"statusCode": 401}),
                              (f"{STACK}-timer", {"started": 0})):
         unpacked = tmp_path / function
         with zipfile.ZipFile(repo.bin / f"{function}.zip") as packed:

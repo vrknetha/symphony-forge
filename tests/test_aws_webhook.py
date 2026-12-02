@@ -1,4 +1,6 @@
 """FORGE-PROVIDER-1: setup verifies the App's full installation scope."""
+import base64
+import hmac
 import html
 import json
 import os
@@ -14,7 +16,7 @@ from urllib.request import urlopen
 
 import pytest
 
-from aws_endpoints import APP_REPO, NODE, github_fixture
+from aws_endpoints import APP_REPO, NODE, deliver_jobs, github_fixture
 from aws_fakes import aws_calls, aws_client, aws_state, install_fake_aws, set_aws_state
 
 STORY = "FORGE-PROVIDER-1"
@@ -103,3 +105,68 @@ def test_3_only_a_signed_private_aws_job_event_counts(repo, gh, tmp_path, monkey
         assert "runner-app-test-secret" not in refused.stdout + refused.stderr
     assert "runner-app-test-secret" not in narrow.stdout + narrow.stderr
     assert "runner-app-test-secret" not in repr(aws_calls(repo.bin))
+
+    def delivery(action="queued", *, repo_id=42, private=True, label="forge-aws",
+                 event_type="workflow_job", encoded=False, signature=True, **job_fields):
+        body = json.dumps({
+            "action": action, "installation": {"id": 70},
+            "repository": {"id": repo_id, "private": private, "full_name": "acme-corp/renamed"},
+            "workflow_job": {"id": 91, "labels": [label], "head_branch": "café", **job_fields},
+        }, ensure_ascii=False).encode()
+        digest = hmac.digest(stored["webhook_secret"].encode(), body, "sha256").hex()
+        return {
+            "requestContext": {}, "isBase64Encoded": encoded,
+            "body": base64.b64encode(body).decode() if encoded else body.decode(),
+            "headers": {"X-GitHub-Event": event_type,
+                        "X-Hub-Signature-256": f"sha256={digest if signature else '0' * 64}"},
+        }
+
+    queued = delivery(encoded=True)
+    assigned = delivery("in_progress", runner_id=12, runner_name="forge-89-1")
+    complete = delivery("completed", runner_id=12, runner_name="forge-89-1")
+    events = [
+        {"event": {**queued, "action": "verify-installation", "headers": {}}},
+        {"event": {"action": "queued", "workflow_job": {"id": 91}}},
+        {"event": delivery(signature=False)},
+        {"event": queued, "emptySecret": True},
+        {"event": delivery(repo_id=43)},
+        {"event": delivery(repo_id="42")},
+        {"event": delivery(private=False)},
+        {"event": delivery(label="ubuntu-latest")},
+        {"event": delivery(event_type="workflow_run")},
+        {"event": queued, "failWrite": True},
+        {"event": queued},
+        {"event": queued},
+        {"event": assigned},
+        {"event": queued},
+        {"event": complete},
+        {"event": queued},
+        {"event": assigned},
+        {"event": delivery("completed", id=92)},
+        {"event": delivery(id=92)},
+    ]
+    package = repo.bin / "forge-runners-42-webhook.zip"
+    unsigned, direct, bad, empty, *ignored, failed, waiting, duplicate, running, delayed, done, replay, late, early_done, early_replay = (
+        deliver_jobs(tmp_path / "webhook", package, stored, events))
+    for rejected in (unsigned, bad, empty):
+        assert rejected == {"reply": {"statusCode": 401}, "rows": {}}
+    assert "error" in direct["reply"] and direct["rows"] == {}
+    for result in ignored:
+        assert result == {"reply": {"statusCode": 204}, "rows": {}}
+    assert failed == {"writeFailed": True, "rows": {}}
+    assert waiting["reply"]["statusCode"] == 204
+    assert set(waiting["rows"]) == {"wait#91"}
+    job = waiting["rows"]["wait#91"]
+    assert job["status"] == {"S": "queued"} and job["installationId"] == {"N": "70"}
+    assert job["branch"] == {"S": "café"}
+    assert duplicate == waiting
+    job = running["rows"]["wait#91"]
+    assert job["status"] == {"S": "in_progress"}
+    assert job["runnerId"] == {"N": "12"} and job["runnerName"] == {"S": "forge-89-1"}
+    assert delayed == running
+    job = done["rows"]["wait#91"]
+    assert job["status"] == {"S": "completed"}
+    assert int(job["ttl"]["N"]) > int(job["receivedAt"]["N"])
+    assert replay == late == done
+    assert early_done["rows"]["wait#92"]["status"] == {"S": "completed"}
+    assert early_replay == early_done
