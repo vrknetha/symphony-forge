@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-PROVIDER-1-INTAKE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T17:25:35.430419+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:26:17.330491+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "7068eecbab4dec1242d309129e63093385c29418",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
