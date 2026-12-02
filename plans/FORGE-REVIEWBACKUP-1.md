@@ -1,10 +1,12 @@
 # Let owners name a backup reviewer
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- Owners can name a backup reviewer once in Forge settings, and close can use it even when the primary reviewer is explicitly selected.
+- Owners can set `review_backup` once in `forge.toml`. Close can use that backup even when the owner has chosen the primary reviewer for the repo or for an individual item. (Source: the owner's request on 2 Dec 2026)
+
+Design: none (the existing close command gains an optional setting and a clearer stop message)
 
 ## Why
 
@@ -18,49 +20,34 @@ Forge can already try another reviewer after unreadable replies, but it disables
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Reuse the retry path in `review.py` and `review_retry.py` for task and fix reviews.
+   - For an opted-in repo, wait for two replies with the existing `invalid body` failure signal from the primary family. Primary rate-limit and capacity waits keep their existing behavior and do not spend either attempt. A valid review with findings and a different failure do not trigger the named backup. This works with the default primary, `reviews` from either settings file, and `--reviewer` or the saved item choice.
+   - Launch the named family once on the same review snapshot with its usual model and effort. The one-launch limit also applies if the backup is Codex and reports model capacity, so bypass Forge's inner capacity retry for the named backup in `autoreview.py`. Apply the normal review rules to its findings. If it fails, name the backup and its failure, preserve the available output, and stop. A later review starts with the original primary.
+   - `test_1_close_uses_the_named_backup_once` checks the launch order and ready result with a repo primary and a per-item primary. It closes the per-item case again after a change, without `--reviewer`, to check the saved choice. Use a Codex backup reporting capacity to prove the failed outcome and single launch. A valid finding and a mixed pair of failures prove that neither triggers the named backup.
+2. Check the named family only when close needs it.
+   - It must differ from the primary, be allowed by `tools`, and pass `roles.review_family`'s checks for installation and whether it built any round of the item. Use the existing family sign-in probes. Check the same executable that the review will launch, including `CODEX_BIN` for Codex. A missing install, a signed-out account, or an unknown sign-in status makes it unavailable.
+   - If close cannot use the backup, name the family and the actual reason, and give a next step to fix the setting, installation, or sign-in before rerunning close. No other family is tried. `test_2_close_explains_why_the_backup_cannot_review` checks these reasons and that only the two primary attempts ran, including when the backup built an earlier round.
+3. Add `review_backup` as an optional top-level string in `forge.toml` with the same three family names as `reviews` (`codex`, `claude`, and `antigravity`).
+   - Use the existing settings validation for invalid values. For close, use the existing landed review settings lookup so a backup added or removed on the default branch reaches an open item whose branch has not changed the setting. A branch's own permitted change to the setting takes priority. Resolve the backup independently of any `reviews` override from `forge.local.toml`.
+   - New repos and adopted apps can opt in after setup. Existing repos can opt in after upgrade. Init, upgrade and sync write no backup value or review-record conversion, and the synced Forge guide tells both groups how to add or remove the setting.
+   - `test_3_close_uses_the_repository_backup_setting` checks a backup added and removed on the default branch after an item was opened, with a clone override choosing the primary. It verifies invalid values are refused. With the key absent, an explicit primary still prevents automatic fallback and an implicit primary still uses the current eligible-family search and retry rules. The existing `test_2_unreadable_review_can_use_an_independent_family` and `test_3_review_fallback_requires_the_helpers_invalid_body_reason` in `tests/test_land_recovers_routine_stops.py` keep the no-setting rule covered.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BACKUP | Use the named backup reviewer | Read the opt-in setting, try the eligible backup once and explain a stop | 1, 2, 3 | `src/forge/repo.py`, `src/forge/routing.py`, `src/forge/close.py`, `src/forge/review.py`, `src/forge/review_retry.py`, `src/forge/autoreview.py`, `src/forge/init.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_close_backup_reviewer.py` | `tests/test_close_backup_reviewer.py::test_1_close_uses_the_named_backup_once`, `tests/test_close_backup_reviewer.py::test_2_close_explains_why_the_backup_cannot_review`, `tests/test_close_backup_reviewer.py::test_3_close_uses_the_repository_backup_setting` | | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- The owner sets one backup for the repo. The existing per-item and clone choices still select the primary. The backup applies to close, including when land calls it. Plan reads, client sign-off and skipped or reused reviews stay on their existing paths.
+- Use the `test_close.py` fixture and stub reviewer to prove the behavior through `forge close` on fresh test repos. The existing land tests prove implicit fallback and explicit selection with no backup. The item-reviewer tests prove that close saves the primary choice. Add only the configured-backup cases those tests lack, with no test-only code in Forge.
+- Put eligibility and stop reasons in `review_retry.py`. Keep `repo.py` and `review.py` under the 1,200-line limit. Run the two cheap repo checks in `AGENTS.md` before the build round ends.
