@@ -57,7 +57,7 @@
       "gain": 5,
       "harm": 4,
       "line": 835,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -70,7 +70,7 @@
       "gain": 4,
       "harm": 4,
       "line": 855,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -83,7 +83,7 @@
       "gain": 3,
       "harm": 4,
       "line": 120,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -93,48 +93,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "28f238ecb9c903783320d61287ba1f14221ca186f073f11fc91b64b269a908af",
-    "changed": "3214a8e1ee35c07611d4dea660684c9117dec21b6bf98ada49952195fe980a3f",
-    "commit": "75fbc6a3e4a4f1fe21a859ee397d5c8b94eecdf0",
+    "branch_diff": "61e5b99de082f76699c5058d5dbe87b74d36e177d4b079f3d774ea083474e11b",
+    "changed": "0ea63a009e75561ae03e0c0018d4d2da273fd12c55cdc044108b22c1a444216c",
+    "commit": "cb4dd31dddfb19e9c974cb9e12c8af9c88ab4f1f",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a machine already has a marketplace named `symphony-forge` registered from a different repository. Sync skips adding Forge\u2019s source, updates that marketplace, and installs its plugin at user scope. If it offers the same plugin ID, the subsequent list check also passes and sync removes the genuine legacy install. Check the replacement marketplace\u2019s source before updating or installing from it. On a mismatch, warn and leave both installations alone. Claude exposes the source in the marketplace list. [Claude Code CLI reference](https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-list)",
-        "file": "src/forge/sync.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 835,
-        "priority": "P1",
-        "title": "Verify the replacement marketplace\u2019s publisher before installing from it",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - a team declares the Forge marketplace in project settings, while the developer has only the old user-scoped plugin installed. After uninstalling it, sync sees no remaining plugin and runs an unscoped marketplace removal. Claude documents that this removes the declaration from every scope, so sync can edit the project\u2019s `.claude/settings.json` during a machine-wide plugin move. The installed-plugin list cannot establish that a project declaration is absent. Limit removal to the user declaration on CLIs that support it, and preserve shared declarations when scope cannot be established. [Claude Code CLI reference](https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-remove)",
-        "file": "src/forge/sync.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 855,
-        "priority": "P1",
-        "title": "Keep legacy cleanup from removing a project\u2019s marketplace declaration",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 4\nRaise: Test\nCase: normal use - the first sync starts with the old plugin enabled in the developer\u2019s Claude settings. The real-CLI test installs that plugin, then overwrites `~/.claude/settings.json` with `{}` immediately before sync. This erases the declarations the real CLI just wrote. The test can therefore pass even if cleanup leaves the old enablement or marketplace declaration behind on an existing machine. Initialize the empty settings before registering the old marketplace, then exercise the move with the settings Claude produced.",
-        "file": "tests/test_mod_install.py",
-        "gain": 3,
-        "harm": 4,
-        "line": 120,
-        "priority": "P1",
-        "title": "Test the real rename with the old user settings intact",
-        "work": 1
-      }
-    ],
-    "id": "221a80f2-ba97-4eba-8242-75f592253ab0",
-    "status": "blocked"
+    "findings": [],
+    "id": "7f296f6e-8888-455a-aadc-73aa4f0199c8",
+    "status": "clean"
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
@@ -153,6 +122,10 @@
       "at": "2026-12-02T03:58:39.944000+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:15:52.820685+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
