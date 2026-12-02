@@ -12,6 +12,9 @@ from pathlib import Path
 
 import pytest
 
+from types import SimpleNamespace
+
+from claude_plugin_stub import _claude, _state
 from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
@@ -56,7 +59,19 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         _until(lambda: reader.poll() is not None or marker.exists(), "the reader")
         assert reader.poll() is None, output.read_text("utf-8")
 
-        result = upgrade.run(release)
+        if adopted:
+            result = upgrade.run(release)
+        else:
+            # Upgrade runs the new release's sync, which moves Forge's old plugin.
+            plugins = SimpleNamespace(bin=tmp_path / "claude-plugins")
+            plugins.bin.mkdir()
+            _claude(plugins, markets=[{"name": "forge", "source": "github", "repo": "knacklabs/symphony-forge"}],
+                    plugins=[{"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}])
+            with monkeypatch.context() as local:
+                local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
+                result = upgrade.run(release)
+            assert [row["id"] for row in _state(plugins)["plugins"]] == ["symphony-forge@symphony-forge"]
+            assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),

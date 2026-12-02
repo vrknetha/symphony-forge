@@ -8,7 +8,7 @@ const REFUSED = new Error('forge: $.command.register: "/forge" refused: it is th
 const WORDS = /unknown|undefined|null|NaN|\b0 ?s\b|[0-9a-f]{8}-[0-9a-f]{4}|[0-9a-f]{12,}|\p{Extended_Pictographic}/u
 const props = (placement: 'dock' | 'inline') => ({ title: 'Forge', isFocused: true, bodyColumns: 80, placement, scroll: { offset: 0, bodyRows: 40 }, view: {} }) as const
 const pane = (surface: 'terminal' | 'desktop' | 'vscode' | 'mobile', placement: 'dock' | 'inline' = 'dock', requestId = 'forge') =>
-  ({ plugin: 'forge', surface, component: 'Pane', requestId, props: props(placement) }) as const
+  ({ plugin: 'symphony-forge', surface, component: 'Pane', requestId, props: props(placement) }) as const
 
 const run = (o: Record<string, unknown>) => ({
   id: 'run', kind: 'work', repo_root: '/repo', repo_name: 'repo', item: 'item', title: 'Title', model: 'claude-sonnet-5-5',
