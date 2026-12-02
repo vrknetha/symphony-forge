@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-NEWESTONLY-1-TESTS-4",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T04:47:05.106911+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:47:38.922111+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "161ddf66acc0ffd706d4299795738e445879a80a",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
