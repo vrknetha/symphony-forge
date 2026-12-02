@@ -563,7 +563,9 @@ hold. Stop the subagent in your session too. Stale rounds record nothing.
 `frontend`), model, checkout and brief.
 For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
 or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
-handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
+handback uses the release that opened the round, restores `forge.toml` and records a `Question:`.
+Then run `forge land` or `forge close`. For a new `forge work` round, Forge refreshes the work branch
+from the default branch before selecting the release and reading the shared review setting.
 Antigravity builds return from `agy acp`.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`. Init and upgrade sync this guide.
