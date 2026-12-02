@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_short_task_names_run_tests.py\tFunctional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter\tFORGE-NEWESTONLY-1/TESTS-4",
+      "kind": "bug",
+      "path": "tests/test_short_task_names_run_tests.py",
+      "line": 17,
+      "text": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_short_task_names_run_tests.py\tGate: run_task lost its `adopted` argument but test_short_task_names_run_tests.py still passes it\tFORGE-NEWESTONLY-1/TESTS-4",
       "kind": "bug",
       "path": "tests/test_short_task_names_run_tests.py",
@@ -61,6 +72,17 @@
       "path": "tests/test_uistandards_words.py",
       "line": 32,
       "text": "Simpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_upgrade_skips_model_review.py\tSimpler (existing): dead earlier-adopted branches remain in kept tests",
+      "kind": "simplify",
+      "path": "tests/test_upgrade_skips_model_review.py",
+      "line": 69,
+      "text": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
       "from": "review",
       "item": "FORGE-NEWESTONLY-1/TESTS-4",
       "status": "open",

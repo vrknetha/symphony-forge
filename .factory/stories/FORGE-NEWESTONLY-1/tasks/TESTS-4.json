@@ -46,6 +46,32 @@
       "security": false,
       "title": "Simpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
       "work": 1
+    },
+    {
+      "area": "test_1_short_names_run_matching_tests() in tests/test_short_task_names_run_tests.py",
+      "file": "tests/test_short_task_names_run_tests.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 17,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
+      "work": 1
+    },
+    {
+      "area": "test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review() in tests/test_upgrade_skips_model_review.py",
+      "file": "tests/test_upgrade_skips_model_review.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 69,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
+      "work": 1
     }
   ],
   "review": {
@@ -56,37 +82,27 @@
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate (a kept new-repo test is broken by the helper change).\nCase: normal use - every CI run and every local run of tests/test_short_task_names_run_tests.py.\nThe branch changes `run_task` in tests/test_task_test_notes_select_tests.py:29 to `run_task(env, monkeypatch, notes, expected, keyword, *, empty=False, extra=\"\")`, five positional parameters. Its two other callers were not updated:\n- tests/test_short_task_names_run_tests.py:17 still calls `run_task(env, monkeypatch, adopted, \"tests/test_case_1.py::test_2\", {...}, \"\", extra=...)`, six positional arguments.\n- tests/test_short_task_names_run_tests.py:25 still calls `run_task(env, monkeypatch, False, \"tests/test_case_1.py::test_missing\", set(), \"\", empty=True)`, six positional arguments.\nBoth raise `TypeError: run_task() takes 5 positional arguments but 6 were given` before any Forge command runs. So `test_1_short_names_run_matching_tests[new]` (the kept new-repo case of this rule) and `test_2_empty_selections_fail_plainly` fail, and the short-name rule is no longer checked on any repo. This conflicts with Done-when 1 (each ordinary rule is checked on a new repo) and with the builder proof of a green suite.\nFix: drop the third argument in both calls (and the now-unused `adopted` parameter on line 14-15). I did not run the tests; this is from reading both files at the branch head.",
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - every local or CI run of tests/test_short_task_names_run_tests.py.\nThis branch changed the shared helper to `run_task(env, monkeypatch, notes, expected, keyword, *, empty=False, extra=\"\")` (tests/test_task_test_notes_select_tests.py:29), but its other caller was not updated. tests/test_short_task_names_run_tests.py:17 still calls `run_task(env, monkeypatch, adopted, \"tests/test_case_1.py::test_2\", {...}, \"\", extra=...)` and line 25 still calls `run_task(env, monkeypatch, False, \"tests/test_case_1.py::test_missing\", set(), \"\", empty=True)`. Each passes six positional arguments to a function that accepts five, so both `test_1_short_names_run_matching_tests[new]` and `test_2_empty_selections_fail_plainly` raise `TypeError` before any Forge command runs. The kept new-repo case of this rule is therefore red, and the suite is not green as the part's proof requires.\nFix: drop the third positional argument at lines 17 and 25 (and the now-unused `adopted` parametrize on test_1, or keep only its id).",
         "file": "tests/test_short_task_names_run_tests.py",
         "gain": 4,
         "harm": 2,
         "line": 17,
         "priority": "P1",
-        "title": "Gate: run_task lost its `adopted` argument but test_short_task_names_run_tests.py still passes it",
+        "title": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
         "work": 1
       },
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate (a kept new-repo test is broken by removing its setup).\nCase: normal use - CI runs `test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree[bundled-cli-new]` and `[design-preflight-new]`.\nBefore this branch the `new` path created `tmp_path/client`, wrote `settings` to its forge.toml, and then called `_fresh_client`. `forge init` keeps an existing forge.toml (src/forge/init.py:248), so the client ran with `workers = \"claude\"`, `test = \"git status --porcelain\"` and `models.lite = { model = \"sonnet\", effort = \"medium\" }`. The branch deletes those three lines (tests/test_tools_agent_sdk.py:37), so init now writes its default settings, whose Claude worker models are `claude-sonnet-5-5` with effort `low` (src/forge/init.py:82-108).\nThe unchanged assertions still expect the old settings: tests/test_tools_agent_sdk.py:265-266 assert `fresh[\"options\"][\"model\"] == \"sonnet\"` and `effort == \"medium\"`, and line 281 expects init model `sonnet`. Nothing between lines 37 and 259 writes `models.lite` again; `settings` is now used only in the `read` branch (line 70). These two cases should therefore fail on the model assertion, and the client's test command also silently changes to the default.\nI did not run the test; the failure is inferred from the code read. The durations file keeps both ids, so the cases are expected to stay collected and pass.\nFix: restore the three removed lines (`client = tmp_path / \"client\"; client.mkdir(); (client / \"forge.toml\").write_text(settings, ...)`) before `_fresh_client`.",
-        "file": "tests/test_tools_agent_sdk.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 37,
-        "priority": "P1",
-        "title": "Gate: test_6 Claude SDK worker cases lose the settings their assertions depend on",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nThis part is meant to remove \"the helper branches no kept test uses\". Several changed tests now parametrize only `[False]` but keep the earlier-adopted branch, which can never run:\n- tests/test_uistandards_words.py:34-37 (`if adopted: client = _adopted(repo) ...`; `_adopted` itself is still used by test_4).\n- tests/test_uistandards_close.py:45 (`if adopted:` block that seeds an earlier screen).\n- tests/test_worker_runs_wait_for_machine_load.py:33-37 (`_release`'s `if adopted:` copy of the adopted-v1.2.2 fixture; both callers now pass False).\nThese do not run a second case, so they do not break the Done-when items, but they keep reads of `tests/fixtures/adopted-v1.2.2` that the later fixture-deletion part's `git grep` will trip over, and they make the tests read as if an adopted case still exists. Remove the branches and the single-valued parameters.",
-        "file": "tests/test_uistandards_words.py",
+        "body": "Gain 2, Work 1, Harm 1\nThe part is meant to remove the helper branches no kept test uses, but some unreachable branches stay. tests/test_uistandards_words.py:32 is parametrized with `[False]` only, yet the body still has `if adopted: client = _adopted(repo)`. tests/test_upgrade_skips_model_review.py:65 now has only the `starter-pnpm` and `new-client-npm` cases, yet lines 69-72 and 82-85 still branch on `\"nested\"` and `\"engines\"`. Nested-lockfile rendering itself stays covered by tests/test_pnpm_ready_in_ci.py:45-52, so this is dead code only, not lost coverage.",
+        "file": "tests/test_upgrade_skips_model_review.py",
         "gain": 2,
         "harm": 1,
-        "line": 32,
-        "priority": "P2",
-        "title": "Simpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
+        "line": 69,
+        "priority": "P3",
+        "title": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
         "work": 1
       }
     ],
-    "id": "714ddcf8-fd3e-4144-8417-40059a8ab0a5",
+    "id": "355af30b-1ef5-4f62-a0ac-edc460e95842",
     "status": "blocked"
   },
   "reviewer": "claude",
@@ -103,7 +119,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-02T06:14:52.442225+00:00",
+      "at": "2026-12-02T06:15:38.568211+00:00",
       "step": "review"
     }
   ],
