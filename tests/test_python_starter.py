@@ -211,7 +211,7 @@ def live_python_starter(tmp_path_factory):
     [pytest.param("new", id="new"), pytest.param("wheel", id="wheel")],
 )
 def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
-    repo, gh, tmp_path, case,
+    repo, gh, tmp_path, request, case,
 ):
     # Audit: init must create the Python app as its first commit, packaged installs must carry
     # every starter file. Regressions include a missing init option or omitted wheel data.

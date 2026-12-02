@@ -1,4 +1,6 @@
 """The waiting-list API ships to new apps."""
+from pathlib import Path
+
 import pytest
 
 from test_setup import _fresh_client
