@@ -1,4 +1,4 @@
-"""Ideas enter through the real start command and session handback on both repo ages.
+"""Ideas enter through the real start command and session handback.
 
 src/forge/intake.py owns the idea actions and planning-story drop command.
 
@@ -8,13 +8,12 @@ UI fixes retain src/forge/design.py's approved-design prerequisite.
 """
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, Repo, _install
+from conftest import GH_STUB, Repo, _install
 from test_close import GREEN, env  # noqa: F401
 from test_land import GH, URL, land  # noqa: F401
 from test_setup import _fresh_client
@@ -42,25 +41,10 @@ def _land_setup(repo, top, branch, paths=("-A",)):
 @pytest.fixture(params=["new"])
 def intake(request, land, gh, monkeypatch, tmp_path):
     repo = land.repo
-    version = repo.forge("--version").stdout.split()[-1]
-    if request.param == "new":
-        top, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-        remote = tmp_path / "client.git"
-        expected = ("claude-haiku-5-5", "high")
-    else:
-        top = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", top,
-                        dirs_exist_ok=True)
-        toml = top / "forge.toml"
-        toml.write_text(toml.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                        "utf-8")
-        repo.git("switch", "-q", "-c", "adoption-sync", cwd=top)
-        synced = repo.forge("sync", cwd=top)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("switch", "-q", "main", cwd=top)
-        remote = tmp_path / "remote.git"
-        expected = ("claude-sonnet-5-5", "low")
+    top, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    remote = tmp_path / "client.git"
+    expected = ("claude-haiku-5-5", "high")
     # A landed adoption and initial scaffold are facts in git before intake starts.
     _land_setup(repo, top, "setup-intake")
     _install(repo.bin, "gh", GH.format(python=sys.executable, remote=str(remote), url=URL)

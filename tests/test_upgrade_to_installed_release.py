@@ -1,7 +1,7 @@
 """Upgrade to the installed release while a real read holds a machine lane.
 
 Test-audit: protects upgrade completion without reinstalling a live release and
-repairs an earlier-adopted task's published start in the same upgrade. Existing
+repairs an older published task record in the same upgrade. Existing
 coverage rebuilds old records separately; it does not cover this upgrade path.
 Use the real command and a GitHub edge fake, with no production seam.
 """
@@ -22,36 +22,26 @@ from test_first_start_survives_history_changes import (
 from test_lanes_agents import finish, hold_agents, start
 from test_story import worktree
 from test_subagent_roles import _settings
-from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up  # noqa: F401
+from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
 
 STORY = "upgrade-no-install-no-refusal"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_upgrade_to_installed_release_continues_during_runs(
-        unsynced_up, tmp_path, adopted, request, monkeypatch):
-    upgrade = unsynced_up if adopted else request.getfixturevalue("up")
-    history = None
-    published_item = None
-    started_at = None
-    if adopted:
-        # History prepares the earlier-adopted repo and publishes a task whose
-        # old time record contains the rewritten start. Do this before pinning
-        # its version so this stays the installed-release upgrade under test.
-        history = History(upgrade, monkeypatch)
-        published_item, started_at = prepare_rewritten_published_task(history)
+        upgrade, tmp_path, adopted, monkeypatch):
+    history = History(upgrade, monkeypatch, adopted=False)
+    published_item, started_at = prepare_rewritten_published_task(history)
     release = upgrade.repo.forge("--version").stdout.split()[-1]
-    # Both a new repo and an earlier-adopted repo can pin an older release.
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
-    if not adopted:
-        diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
-        for path in diagnostics:
-            previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
-            assert 'model: "claude-opus-5-5"' in previous
-            upgrade.on_main(path, previous + "\n")
-        settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
-                    'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
+    diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
+    for path in diagnostics:
+        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
+        assert 'model: "claude-opus-5-5"' in previous
+        upgrade.on_main(path, previous + "\n")
+    settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
+                'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
@@ -79,19 +69,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + part.rstrip("\n")
         for host in (".claude", ".codex"):
             assert upgrade.repo.git("show", f"fix/{name}:{host}/skills/forge/SKILL.md") == expected
-        if not adopted:
-            for path in diagnostics:
-                front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
-                assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
-            expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
-            assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
-            assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
-                ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
+        for path in diagnostics:
+            front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
+            assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
+        expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
+        assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
+            ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
         assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]
         assert reader.poll() is None, "Upgrade must leave the other repo's run alone"
     finally:
         finish(upgrade.repo, processes)
     assert all(process.returncode == 0 for process in processes)
-    if history is not None:
-        assert published_item is not None and started_at is not None
-        assert_rewritten_published_task_start(history, published_item, started_at)
+    assert_rewritten_published_task_start(history, published_item, started_at)

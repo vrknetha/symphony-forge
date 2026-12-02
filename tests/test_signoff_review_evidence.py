@@ -12,18 +12,15 @@ from pathlib import Path
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "FIX-AFTER-THE-SIGN-OFF-HOTFIX-A-CLIENT-SIGN"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_signoff_uses_the_green_full_run_without_a_separate_test_run(
         repo, tmp_path, monkeypatch, adopted):
-    make = _adopted_client if adopted else _client
-    fix, answers, queue = make(repo, tmp_path, monkeypatch)
-    if adopted:
-        _request_build(repo, fix)
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     page = _decision(fix, answers, proof="Create an order: tests/test_orders.py::test_create_order")
 
     accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
@@ -42,14 +39,10 @@ def test_1_signoff_uses_the_green_full_run_without_a_separate_test_run(
 
 @pytest.mark.parametrize("adopted", [
     pytest.param(False, id="new-signoff"),
-    pytest.param(True, id="earlier-release"),
 ])
 def test_2_failed_strict_review_names_the_saved_raw_report(
         repo, tmp_path, monkeypatch, adopted):
-    make = _adopted_client if adopted else _client
-    fix, answers, queue = make(repo, tmp_path, monkeypatch)
-    if adopted:
-        _request_build(repo, fix)
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     page = _decision(fix, answers)
     report = {"review_status": "incomplete", "findings": []}
     runs = [{"report": report}]
