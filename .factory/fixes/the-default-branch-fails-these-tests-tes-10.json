@@ -12,8 +12,22 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0b1d359f94ecb5875eefbcdf59562488c0434fa930831415d75b1af5e0ac75a5",
+    "changed": "f950887abde58abd839afc79e93b7cffc6b7582186bd65b95ac2367e74d24465",
+    "commit": "3a444b42d826947ab146f5b6da001227744b8aed",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "030ba22a-607f-4277-9ad6-26bd68603f3c",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T16:26:36.400161+00:00",
@@ -23,6 +37,10 @@
       "at": "2026-12-02T16:27:17.784495+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:35:49.574596+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
