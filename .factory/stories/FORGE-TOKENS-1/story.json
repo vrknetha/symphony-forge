@@ -17,7 +17,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-11-25T03:37:48.737446+00:00",
@@ -50,6 +50,10 @@
     {
       "at": "2026-11-25T07:36:52.413663+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-02T14:01:58.833227+00:00",
+      "step": "restore"
     }
   ],
   "title": "Builder rounds send fewer input tokens",
