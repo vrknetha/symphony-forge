@@ -458,6 +458,10 @@ try:
                                                 json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
         one_group = small_change(os.environ["BASE_SHA"],
                                  json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), tests_only)
+        if one_group and tomllib.loads(Path("forge.toml").read_text("utf-8")).get("repo") == "forge-source":
+            # Forge's grouped run selects by the release test map, which one group never reads.
+            one_group = not any(re.fullmatch(r"src/forge/.*\.py", name) for name in run(
+                "git", "diff", "--name-only", "--no-renames", f"{os.environ['BASE_SHA']}...HEAD").splitlines())
         documentation = only_docs(Path.cwd(), os.environ["BASE_SHA"],
                                    json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), allow_required=True)
         plan_tests = documentation and names_plan_test(effective_proof(

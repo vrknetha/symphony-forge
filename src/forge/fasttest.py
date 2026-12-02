@@ -997,6 +997,14 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
             changed += git_files("ls-files", "--others", "--exclude-standard")
             picked = [path for path in tests if path in changed]
         shared_changed = False
+    mapped = None
+    if (not worker and cfg.get("repo") == "forge-source"
+            and int(os.environ.get("FORGE_GROUPS", "1")) > 1):
+        from forge import function_selection
+
+        # Text of the ID filter, or "" when the full suite runs. One group keeps file selection.
+        mapped = function_selection.select(base)
+        shared_changed = True
     if not shared_changed:
         if not picked and not always and not named:
             print("No tests ran: no changed or module-related test files were selected.")
@@ -1005,10 +1013,10 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         # Keep shell setup, test roots and pytest settings in the repo's full command.
         listed = {entry.split("::")[0] for entry in always + named}
         excluded = [path for path in tests if path not in picked and path not in listed]
-    if shared_changed:
+    if mapped is None and shared_changed:
         print("Shared test inputs changed; running " +
               ("all Python tests." if mixed else "the full test command."), flush=True)
-    else:
+    elif mapped is None:
         print("Related tests: " + ", ".join(picked + always + named), flush=True)
     # A temporary pytest hook supports pre-8.2 clients without filling cmd.exe's command line.
     with tempfile.TemporaryDirectory(prefix="forge-pytest-") as folder:
@@ -1016,8 +1024,13 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         selection = Path(folder) / "_forge_pytest_selection.py"
         files = list(dict.fromkeys((Path.cwd() / name.split("::", 1)[0]).as_posix() for name in named))
         selection.write_text(SELECTION.format(repr(excluded), repr(None if shared_changed else picked),
-                                              repr(always), repr(required), repr(named), repr(files)),
+                                              repr(always), repr(required), repr(named), repr(files))
+                             + (mapped + f"MAP_REASON = {(Path(folder) / 'map.txt').as_posix()!r}\n"
+                                if mapped else ""),
                              "utf-8")
         environment["PYTHONPATH"] = os.pathsep.join(
             [folder, environment.get("PYTHONPATH", "")])
-        return run_logged(narrow_command(command, excluded, workers, always), environment, entry)
+        status = run_logged(narrow_command(command, excluded, workers, always), environment, entry)
+        if (Path(folder) / "map.txt").is_file():
+            print("Running the full test suite: " + (Path(folder) / "map.txt").read_text("utf-8"))
+        return status
