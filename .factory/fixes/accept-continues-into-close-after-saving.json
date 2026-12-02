@@ -74,7 +74,7 @@
     "id": "a368253d-49e9-4f8d-95a3-2b60f3006578",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -98,7 +98,7 @@
     "tests/test_runner_without_gh.py",
     "tests/test_running_commands_follow_changed_forge_pin.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T09:05:40.544452+00:00",
@@ -112,13 +112,18 @@
     {
       "at": "2026-12-02T09:37:29.309063+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:50:49.095219+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "bf6059e6d7d30d7b82ff6ad4bbaf24b2bd7efa67",
+    "close": "617014ec-2a81-40ee-9944-162fb49c1142",
+    "head": "3150c8e9f5e4e7cb9098237414fa77ce57d8207f",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Accept continues into close after saving the choice, and switch shares a record publishing step that can wait for CI before returning.",
   "worker": "codex"
