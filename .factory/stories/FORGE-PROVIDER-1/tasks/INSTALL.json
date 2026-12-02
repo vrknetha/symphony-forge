@@ -1,10 +1,24 @@
 {
   "branch": "task/FORGE-PROVIDER-1-INSTALL",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T04:20:32.040690+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:20:50.212742+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a89880be29a7bee113df3f6f5edcbe393c196f9c",
+    "keys": {},
+    "round": null
+  },
+  "tool": "claude",
+  "worker": "claude"
 }
