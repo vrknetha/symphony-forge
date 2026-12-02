@@ -199,7 +199,7 @@
     "id": "995efa38-597d-4dfb-9611-c56775fc757e",
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
   "status": "fixing",
   "steps": [
@@ -220,13 +220,24 @@
     {
       "at": "2026-12-02T04:58:40.125777+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T05:33:32.151104+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "c89719b821f9d99dc78f365fc6df46104ab36b8c",
-    "keys": {},
-    "round": null
+    "close": "000118ce-6cc8-4b1c-9d42-8e0128a4532d",
+    "head": "3b3131a5e852d9651bb6f7613cf02813e59f98c4",
+    "keys": {
+      "the open P0 gate: remove unrelated forge-provider-1/install changes from this fix in src/forge/aws_install.py": 1,
+      "the open P0 lift_stop requests reset before asynchronous reverse completes in src/forge/aws_install.py": 1,
+      "the open P0 reverse only the budget action owned by the forge stack in src/forge/aws_install.py": 1,
+      "the open P0 stack updates discard existing user and cost-allocation tags in src/forge/aws.py": 1,
+      "the open P0 the forge-template stack tag update fails under the shipped setup policy in src/forge/aws.py": 1
+    },
+    "round": 2
   },
   "why": "The scheduled Starter smoke (starter-smoke.yml) run fails on main",
   "worker": "codex"
