@@ -188,6 +188,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/templates/skill.md\tThe default branch's coordinator guide is 193,994 characters, 254 over the 193,740 limit in tests/test_guide_loads_by_topic.py, after merges that came after the last size repair, so every branch that runs this test fails it.",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1,
+      "text": "The default branch's coordinator guide is 193,994 characters, 254 over the 193,740 limit in tests/test_guide_loads_by_topic.py, after merges that came after the last size repair, so every branch that runs this test fails it.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_aws_setup.py\tNot done: Plan check 69: the proof omits a sponsor-region change\tFORGE-PROVIDER-1/INSTALL",
       "kind": "bug",
       "path": "tests/test_aws_setup.py",
