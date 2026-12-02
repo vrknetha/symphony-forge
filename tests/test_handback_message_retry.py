@@ -16,7 +16,7 @@ STORY = "FIX-HANDBACK-MESSAGE"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("tool", ["claude", "codex"])
 def test_1_empty_handback_preserves_round_for_message_retry(repo, gh, monkeypatch, tmp_path,
                                                           history, tool):

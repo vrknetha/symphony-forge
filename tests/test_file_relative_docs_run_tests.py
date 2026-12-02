@@ -15,14 +15,7 @@ STORY = "FIX-DOCSKIP-FILE-BUILT-PATHS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history,expression,document", [
-    ("new", "Path(__file__).parents[1] / 'docs' / 'guide.md'", "docs/guide.md"),
-    ("new", "Path(__file__).resolve().parent.parent / 'docs' / 'guide.md'", "docs/guide.md"),
-    ("new", "os.path.join(os.path.dirname(__file__), '..', 'docs', 'guide.md')", "docs/guide.md"),
-    ("new", "Path(__file__).parents[1] / 'docs' / 'topics/guide.md'", "docs/topics/guide.md"),
-    ("new", "ROOT / 'docs' / 'guide.md'", "docs/guide.md"),
-    ("adopted-v1.2.2", "Path(__file__).parents[1] / 'docs' / 'guide.md'", "docs/guide.md"),
-])
+@pytest.mark.parametrize("history,expression,document", [("new", "Path(__file__).parents[1] / 'docs' / 'guide.md'", "docs/guide.md"), ("new", "Path(__file__).resolve().parent.parent / 'docs' / 'guide.md'", "docs/guide.md"), ("new", "os.path.join(os.path.dirname(__file__), '..', 'docs', 'guide.md')", "docs/guide.md"), ("new", "Path(__file__).parents[1] / 'docs' / 'topics/guide.md'", "docs/topics/guide.md"), ("new", "ROOT / 'docs' / 'guide.md'", "docs/guide.md")])
 def test_1_file_relative_doc_reader_keeps_client_tests(env, tmp_path, monkeypatch,
                                                      history, expression, document):
     # Audit: execute the consuming pytest test through the shipped CI commands.

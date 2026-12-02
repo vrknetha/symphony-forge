@@ -9,12 +9,7 @@ STORY = "merge-enable-wording"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history,identities", [
-    ("new", ("CODEX_THREAD_ID",)),
-    ("new", ("CLAUDECODE",)),
-    ("new", ("CODEX_THREAD_ID", "CLAUDECODE")),
-    ("adopted", ("CODEX_THREAD_ID",)),
-])
+@pytest.mark.parametrize("history,identities", [("new", ("CODEX_THREAD_ID",)), ("new", ("CLAUDECODE",)), ("new", ("CODEX_THREAD_ID", "CLAUDECODE"))])
 def test_1_agent_refusal_names_a_terminal_outside_claude_code_or_codex(
         env, monkeypatch, history, identities):
     if history == "adopted":

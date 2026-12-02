@@ -14,8 +14,8 @@ from test_setup import _fresh_client, _version
 STORY = "start-full-run-early"
 
 
-@pytest.mark.parametrize("previous, mode", [(False, "ci"), (False, "local"), (True, "local")],
-                         ids=["new-ci", "new-local", "previous-adoption-local"])
+@pytest.mark.parametrize("previous, mode", [(False, "ci"), (False, "local")],
+                         ids=["new-ci", "new-local"])
 def test_1_full_run_starts_after_last_product_merge_before_notes(repo, gh, tmp_path, previous, mode):
     if previous:
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)

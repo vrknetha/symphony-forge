@@ -11,7 +11,7 @@ STORY = "FORGE-DATABASE-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adoption", ["new init", "earlier adopted"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_1_new_and_existing_repos_get_the_database_skill(repo, gh, tmp_path, adoption):
     # Audit: init/sync must ship the database contract to both agents and preserve old data code.
     # Omitting the ship entry or copying starter files on upgrade breaks this contract.

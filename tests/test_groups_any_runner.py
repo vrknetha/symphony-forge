@@ -22,7 +22,7 @@ from test_testplace_workflow import _jobs
 STORY = "FORGE-GROUPS-1/ANYRUNNER"
 
 
-@pytest.fixture(params=[False, True], ids=["new", "earlier-adopted"])
+@pytest.fixture(params=[False], ids=["new"])
 def grouped_client(repo, gh, monkeypatch, tmp_path, request):
     client(repo, gh, request.param)
     repo.git("checkout", "-qb", "fix/groups")

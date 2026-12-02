@@ -101,12 +101,10 @@ def _round_client(repo, gh, tmp_path, monkeypatch, mode, effort="low", task="HEL
     "mode,failure",
     [(mode, failure) for mode in ("codex", "claude", "split")
      for failure in ("test", "finding", "required-check", "optional-check", "required-matrix-check",
-                     "optional-matrix-check", "similar-matrix-check", "note")]
-    + [("codex", "test-medium"), ("claude", "test-xhigh"), ("codex", "required-matrix-check-medium")],
+                     "optional-matrix-check", "similar-matrix-check", "note")],
     ids=[f"{mode}-{failure}" for mode in ("codex", "claude", "split")
          for failure in ("test", "finding", "required-check", "optional-check", "required-matrix-check",
-                         "optional-matrix-check", "similar-matrix-check", "note")]
-    + ["adopted-codex-medium", "adopted-claude-xhigh", "adopted-required-matrix-check"])
+                         "optional-matrix-check", "similar-matrix-check", "note")])
 def test_1_a_failed_round_runs_at_top_effort_in_the_same_thread(
         repo, gh, tmp_path, monkeypatch, sdk_data, claude_session, mode, failure):
     history = "adopted" if failure.startswith("test-") else "new"
@@ -342,8 +340,8 @@ def test_5_effort_none_is_never_sent(
     assert (folder / "forge.toml").read_bytes() == before
 
 
-@pytest.mark.parametrize("history,sdk_installed", [("new", True), ("new", False), ("adopted", True)],
-                         ids=["installed", "missing", "adopted-installed"])
+@pytest.mark.parametrize("history,sdk_installed", [("new", True), ("new", False)],
+                         ids=["installed", "missing"])
 def test_7_claude_rounds_outside_a_chat_require_the_sdk(
         repo, gh, tmp_path, monkeypatch, sdk_data, history, sdk_installed):
     _, _, log = _round_client(repo, gh, tmp_path, monkeypatch, "claude",

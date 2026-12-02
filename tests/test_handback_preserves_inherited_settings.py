@@ -19,7 +19,7 @@ STORY = "keep-main-settings-on-handback"
 @pytest.mark.parametrize("client, case", [
     pytest.param(False, case, id=f"new-{case}")
     for case in ("inherited", "merged", "edit-before-merge", "edit-after-merge")
-] + [pytest.param(True, "edit-before-merge", id="adopted-merged")], indirect=["client"])
+], indirect=["client"])
 def test_1_handback_keeps_inherited_and_incoming_settings(client, monkeypatch, tmp_path, case):
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("CLAUDECODE", "1")

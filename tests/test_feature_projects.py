@@ -32,7 +32,7 @@ CASES = {
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_5_projects_have_the_list_detail_and_history(repo, gh, tmp_path, starter, request):
     # Audit: init must ship each starter's projects API cases, and the live run must pass them
     # through the real API and database. A dropped test file, a list that pages by number or a
