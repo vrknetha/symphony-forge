@@ -229,8 +229,9 @@ if command == ("cloudformation", "update-stack"):
     stack = stacks[name]
     params = {p["ParameterKey"]: p["ParameterValue"] for p in json.loads(opt("--parameters"))}
     evaluate()  # AWS Budgets can still see the old amount until CloudFormation changes it.
+    stop_policy = f"arn:aws:iam::{account}:policy/{name}-stop"
     if ("StopPolicy" in stack["resources"] and params.get("SpendStop", "0") == "0"
-            and state.get("attached", {}).get(f"{name}-timer")):
+            and any(stop_policy in policies for policies in state.get("attached", {}).values())):
         # IAM refuses to delete a policy that is still attached, so CloudFormation rolls the update back.
         stack.update({"status": "UPDATE_ROLLBACK_COMPLETE", "events": [{
             "LogicalResourceId": "StopPolicy", "ResourceStatus": "DELETE_FAILED",
