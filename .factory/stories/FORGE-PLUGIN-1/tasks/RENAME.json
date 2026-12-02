@@ -114,7 +114,7 @@
   },
   "reviewer": "codex",
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
@@ -151,12 +151,23 @@
       "at": "2026-12-02T04:42:46.700024+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-02T04:49:40.639490+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-02T04:42:46.700024+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/sync.py",
-    "wait_id": "cb1e7986-eabb-48a7-b522-9feb4f90bc76"
+    "reason": "Owner chose one more round: verify the installed plugin's manifest name before removing forge@forge",
+    "wait_id": "cb1e7986-eabb-48a7-b522-9feb4f90bc76",
+    "worker_round": 3
   },
   "stuck": {
     "close": "09de6380-a014-4177-a0ba-c2c2e28b8bc5",
