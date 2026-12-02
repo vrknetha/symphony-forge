@@ -405,7 +405,8 @@ If the file sets overlap, Forge keeps the local merge, reuses the existing revie
 It pushes that commit, waits for its required checks, then merges.
 In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
 With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests; see [Slow CI](slow-ci-reference.md) for its selection rules.
-The full suite still follows the repo's `test_place`.
+The full suite still follows the repo's `test_place`. Forge's own full run records a test map
+for each release. Client repos keep their test selection.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
 It uses the already checked head when the changed files do not overlap. It publishes the combined
 change and waits for its checks when files overlap, the merge repairs a generated guide, or GitHub

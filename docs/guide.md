@@ -907,6 +907,20 @@ Hold merges from the cut until you push the tag and check the installed version.
    Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
    If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
+   The same run records the release function map for an unreleased Forge version. The map is
+   only for Forge's own tests. New and existing client repos keep their current test selection.
+   Use the Actions run linked from the passing full-run status. Check its `headSha` and
+   `conclusion` with `gh run view <run ID> --json headSha,conclusion`. They must match the cut
+   commit and `success`. In a fresh scratch folder, download the shards and build the map
+   with the code from the cut checkout:
+
+   ```sh
+   gh run download <run ID> --pattern 'forge-function-traces-*' --dir <scratch>/shards
+   uv run --frozen --python 3.11 python -m forge.function_map <full cut SHA> 6 <scratch>/shards <scratch>/forge-function-map.json.gz
+   ```
+
+   If the map cannot be built, wait for a complete passing Linux run on the cut commit.
+   For the first recorded release, compare its Linux group timings with an ordinary full run.
 3. Before you create the tag, run `uv run --frozen --python 3.11 python
    .github/release-notes-check.py vX.Y.Z <full cut SHA>`. When it fails, do not tag: add the
    missing change to the notes in a fix, merge it, and use its merge commit as the cut.
@@ -917,7 +931,7 @@ Hold merges from the cut until you push the tag and check the installed version.
    Confirm that run is green too.
 4. Install from the tag and check that `forge --version` prints `vX.Y.Z`. Then allow merges again.
    Publish the GitHub release from the cut commit's notes file, not the local one:
-   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z --notes-file -`.
+   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz --notes-file -`.
 5. Score the release. Nothing else starts this, a pull request never does, and it never holds the
    release. Use Claude only, in your own Claude Code session. Use no model whose id contains
    `fable` or `astra`.
