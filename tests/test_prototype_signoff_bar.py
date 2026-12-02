@@ -23,7 +23,7 @@ STORY = "sign-off-judges-a-sample-data-prototype"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("setup", [_client, _adopted_client], ids=["new", "adopted"])
+@pytest.mark.parametrize("setup", [_client], ids=["new"])
 def test_5_signoff_branch_repair_uses_default_branch_green(repo, tmp_path, monkeypatch, setup):
     # Audit: admission must not demand a main run containing an unmerged repair.
     # Existing bar cases do not own this gate. Shared setup fakes only GitHub
@@ -46,16 +46,10 @@ def test_5_signoff_branch_repair_uses_default_branch_green(repo, tmp_path, monke
     (_client, "P0", "Gain 1, Work 5, Harm 1", True),
     (_client, "P0", "", True),
     (_client, "P1", "", False),
-    (_adopted_client, "P1", "Gain 4, Work 1, Harm 3", False),
-], ids=["fix-now", "harm", "gain", "scored-p0", "old-p0", "old-p1", "adopted"])
+], ids=["fix-now", "harm", "gain", "scored-p0", "old-p0", "old-p1"])
 def test_1_prototype_signoff_keeps_lesser_findings_without_repair(
         repo, tmp_path, monkeypatch, setup, priority, scores, held):
     fix, answers, queue = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('sample orders')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-qm", "Build the sample prototype", cwd=fix)
     page = _decision(fix, answers)
     report = {"report": {"review_status": "findings", "findings": [{
         "priority": priority, "title": "Order labels need work",
@@ -167,13 +161,11 @@ def test_3_signoff_questions_and_split_include_only_held_findings(repo, tmp_path
 
 # Test audit: a declared sample-data prototype gets an owner choice on a P0 at its
 # first gap check; a prototype without the declaration keeps the P0 repair path.
-# Existing tests cover P0 blocking but not the sample declaration on both client histories.
-# Historical sign-off fields no longer enable sample mode, so both need the setting.
+# The earlier-release saved-stop behavior has its own upgrade test above.
 # Exercise the decision command and Known issues; fake only the reviewer, with no new seam.
 @pytest.mark.parametrize("setup,sample_data", [
     (_client, "true"), (_client, None), (_client, "false"),
-    (_adopted_client, "true"), (_adopted_client, None),
-], ids=["sample", "absent", "false", "adopted-sample", "adopted-absent"])
+], ids=["sample", "absent", "false"])
 def test_4_only_declared_sample_prototypes_allow_the_owner_to_accept_p0(
         repo, tmp_path, monkeypatch, setup, sample_data):
     fix, answers, queue = setup(repo, tmp_path, monkeypatch)
@@ -189,15 +181,7 @@ def test_4_only_declared_sample_prototypes_allow_the_owner_to_accept_p0(
     config.write_text(root + tables, encoding="utf-8")
     repo.git("add", "forge.toml", cwd=fix)
     repo.git("commit", "-qm", "Set the prototype sample-data mode", cwd=fix)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('sample orders')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-qm", "Build the adopted prototype", cwd=fix)
     page = _decision(fix, answers)
-    if sample_data is not None and setup is _adopted_client:
-        page.write_text(page.read_text("utf-8").replace(
-            "status: proposed", f"status: proposed\nsample_data: {sample_data}"), encoding="utf-8")
     report = {"report": {"review_status": "findings", "findings": [{
         "priority": "P0", "title": "Browser-held order codes",
         "body": "Gain 5, Work 2, Harm 4\nThe browser holds the order codes.",

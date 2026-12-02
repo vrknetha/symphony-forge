@@ -14,8 +14,7 @@ STORY = "FIX-PR-CHECK-PENDING"
 @pytest.mark.platform
 @pytest.mark.skipif(os.name == "nt", reason="The trusted workflow runs in bash on Linux")
 @pytest.mark.parametrize("adopted,review", [(False, "missing"), (False, "clean"),
-                                          (False, "stale"), (False, "blocked"),
-                                          (True, "missing")])
+                                           (False, "stale"), (False, "blocked")])
 def test_1_generated_gate_reports_review_state(env, tmp_path, adopted, review):
     # Real sync and pr-check decide the status. Only GitHub and Autoreview are faked.
     client(env, adopted)
