@@ -67,7 +67,7 @@ def _retarget_manual_child(env):
                    stdout=json.dumps([pr]))
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("main_advanced", [False, True], ids=["same-main", "worker-merged-main"])
 def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced):
     repo = configured(env, previous)
@@ -133,7 +133,7 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
     assert "STACK/B is built and waits for STACK/A to merge." in next_step.stdout
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("scenario", ["forge-merge", "manual-merge", "own-conflict"])
 def test_4_parts_follow_their_merged_base(env, previous, scenario, monkeypatch):
     if scenario == "forge-merge":

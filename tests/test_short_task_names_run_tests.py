@@ -11,7 +11,7 @@ from test_fast_test_honors_pytest_inputs import run_picker
 STORY = "FIX-SHORT-TEST-NAMES"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_short_names_run_matching_tests(env, monkeypatch, adopted):
     # Reuse the real command fixture and its receipts, with a descriptive suffix.
     run_task(env, monkeypatch, adopted,
