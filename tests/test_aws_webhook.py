@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 import pytest
 
-from aws_endpoints import NODE, github_fixture
+from aws_endpoints import APP_REPO, NODE, github_fixture
 from aws_fakes import aws_calls, aws_client, aws_state, install_fake_aws, set_aws_state
 
 STORY = "FORGE-PROVIDER-1"
@@ -29,8 +29,10 @@ def test_3_only_a_signed_private_aws_job_event_counts(repo, gh, tmp_path, monkey
     fixture = github_fixture(tmp_path)
     install_fake_aws(repo.bin, {"region": "ap-south-1", "app_secret": {}, **fixture})
     client = aws_client(repo, gh, tmp_path / "client", "123456789012/ap-south-1")
-    gh.respond("api", "repos/acme/demo", stdout=json.dumps({
-        "id": 42, "full_name": "acme/demo", "private": True, "owner": {"type": "Organization"},
+    repo_url = f"https://github.com/{APP_REPO}"
+    repo.git("remote", "set-url", "origin", f"{repo_url}.git", cwd=client)
+    gh.respond("api", f"repos/{APP_REPO}", stdout=json.dumps({
+        "id": 42, "full_name": APP_REPO, "private": True, "owner": {"type": "Organization"},
     }))
     preload = Path(fixture["github_fixture"]).as_uri()
     (repo.bin / "node").write_text(f'#!/bin/sh\nexec {shlex.join([NODE, "--import", preload])} "$@"\n',
@@ -42,14 +44,18 @@ def test_3_only_a_signed_private_aws_job_event_counts(repo, gh, tmp_path, monkey
         try:
             assert select.select([run.stderr], [], [], 30)[0], "Forge did not open the setup page"
             line = run.stderr.readline()
-            match = re.fullmatch(r"Open (http://127\.0\.0\.1:\d+/) to create the GitHub App for acme/demo\.\n", line)
+            match = re.fullmatch(r"Open (http://127\.0\.0\.1:\d+/) to create the GitHub App for "
+                                 + re.escape(APP_REPO) + r"\.\n", line)
             assert match, line
             base = match[1]
             with urlopen(base, timeout=5) as page:
                 form = page.read().decode()
-            state = re.search(r"/organizations/acme/settings/apps/new\?state=([0-9a-f]+)", form)
+            owner = APP_REPO.split("/")[0]
+            state = re.search(rf"/organizations/{re.escape(owner)}/settings/apps/new\?state=([0-9a-f]+)", form)
             assert state and "<button>Continue to GitHub</button>" in form
             manifest = json.loads(html.unescape(re.search(r'name="manifest" value="([^"]+)"', form)[1]))
+            assert 0 < len(manifest["name"]) <= 34, manifest["name"]
+            assert manifest["url"] == repo_url
             assert manifest["public"] is False
             assert manifest["default_events"] == ["workflow_job"]
             assert manifest["default_permissions"] == {"administration": "write", "actions": "read"}
@@ -63,7 +69,7 @@ def test_3_only_a_signed_private_aws_job_event_counts(repo, gh, tmp_path, monkey
                 assert "Return to Forge" in completed.read().decode()
             stdout, stderr = run.communicate(timeout=30)
             assert run.returncode == 0, stdout + stderr
-            assert "Verified the GitHub App can reach only acme/demo." in stdout
+            assert f"Verified the GitHub App can reach only {APP_REPO}." in stdout
             assert "runner-app-test-secret" not in stdout + stderr
         finally:
             if run.poll() is None:
@@ -74,7 +80,7 @@ def test_3_only_a_signed_private_aws_job_event_counts(repo, gh, tmp_path, monkey
     assert stored["webhook_secret"] == "runner-app-test-secret"
     narrow = repo.forge(*args, cwd=client)
     assert narrow.returncode == 0, narrow.stdout + narrow.stderr
-    assert "Verified the GitHub App can reach only acme/demo." in narrow.stdout
+    assert f"Verified the GitHub App can reach only {APP_REPO}." in narrow.stdout
     assert "AWS runners are ready and verified" not in narrow.stdout
     commands = [call[:2] for call in aws_calls(repo.bin)]
     assert commands.index(["secretsmanager", "get-secret-value"]) < commands.index(["lambda", "invoke"])

@@ -2,6 +2,7 @@
 import shutil
 
 NODE = shutil.which("node")
+APP_REPO = "acme-corp/customer-account-management-backend"
 
 GITHUB = """
 import { generateKeyPairSync } from 'node:crypto';
@@ -14,7 +15,7 @@ process.env.TEST_APP = JSON.stringify({
 });
 const scenario = process.env.GITHUB_CASE;
 const repo = { id: scenario === 'wrong-repo' ? 43 : 42, private: scenario !== 'public',
-  full_name: 'acme/demo', extra: true };
+  full_name: '__APP_REPO__', extra: true };
 const permissions = { administration: 'write', actions: scenario === 'wrong-permissions' ? 'write' : 'read',
   metadata: 'read' };
 const install = { id: 70, repository_selection: scenario === 'all' ? 'all' : 'selected', permissions };
@@ -41,7 +42,7 @@ globalThis.fetch = async (url, options) => {
     return Response.json({ repositories: searchParams.has('page') ? [{ id: 43 }] : [repo] },
       { headers: more ? { Link: '<https://api.github.com/installation/repositories?page=2>; rel="next"' } : {} });
   }
-  if (auth === 'Bearer full-scope' && pathname === '/repos/acme/demo' && listed) {
+  if (auth === 'Bearer full-scope' && pathname === '/repos/' + repo.full_name && listed) {
     return Response.json(repo);
   }
   throw Error('Unexpected GitHub call');
@@ -51,5 +52,5 @@ globalThis.fetch = async (url, options) => {
 
 def github_fixture(tmp_path):
     path = tmp_path / "github.mjs"
-    path.write_text(GITHUB, encoding="utf-8")
+    path.write_text(GITHUB.replace("__APP_REPO__", APP_REPO), encoding="utf-8")
     return {"github_fixture": str(path), "real_node": NODE}

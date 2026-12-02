@@ -1,4 +1,4 @@
-import { randomBytes, sign } from 'node:crypto';
+import { createHash, randomBytes, sign } from 'node:crypto';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -82,6 +82,13 @@ async function register(slug, ownerType, webhook) {
   const state = randomBytes(32).toString('hex');
   const owner = slug.split('/')[0];
   const settings = ownerType === 'Organization' ? `/organizations/${owner}/settings` : '/settings';
+  const repoName = slug.replace('/', '-');
+  let name = `Forge runners for ${repoName}`;
+  if (name.length > 34) {
+    // GitHub requires globally unique App names, including names shortened to fit its limit.
+    const suffix = '-' + createHash('sha256').update(slug.toLowerCase()).digest('hex').slice(0, 8);
+    name = `Forge ${repoName}`.slice(0, 34 - suffix.length) + suffix;
+  }
   const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
   let base;
   let server;
@@ -106,7 +113,7 @@ async function register(slug, ownerType, webhook) {
       const url = new URL(`http://${base.host}${req.url.startsWith('/') ? req.url : '/invalid'}`);
       if (url.pathname === '/') {
         const manifest = JSON.stringify({
-          name: `Forge runners for ${slug.replace('/', '-')}`,
+          name,
           url: `https://github.com/${slug}`, hook_attributes: { url: webhook, active: true },
           redirect_url: new URL('/callback', base).href, public: false,
           default_events: ['workflow_job'], default_permissions: permissions,
