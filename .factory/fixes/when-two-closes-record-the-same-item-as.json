@@ -24,12 +24,12 @@
     "id": "557056af-1927-485c-8e73-7a30da79f344",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "tests/test_merge_ready.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T09:06:36.341649+00:00",
@@ -43,13 +43,18 @@
     {
       "at": "2026-12-02T09:16:06.898743+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:20:23.084159+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "ab707ca4f1e2b7ff66e36c0fbcf370686d11393b",
+    "close": "20534a42-a1f2-45f2-81c9-5b147af1e3ed",
+    "head": "a702ed46362bf3a5cb2150cf18d83bc307f1bc51",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "When two closes record the same item as ready, one can move the shared temporary file before the other uses it, causing the second close to crash.",
   "worker": "codex"
