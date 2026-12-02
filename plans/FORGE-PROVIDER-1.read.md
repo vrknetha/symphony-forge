@@ -494,7 +494,7 @@ No live AWS or GitHub setup was tested.
     Raise: Security  
     Case: normal use - An engineer has the scoped setup permissions but cannot delete another team’s production objects. The [plan](/plans/FORGE-PROVIDER-1.md:63) makes the boundary part of the stack, so first deployment must permit its creation. The engineer can supply a different stack template that creates the expected boundary ARN with permission to delete those objects, then put that permission on a Forge function’s role and run its code. The ARN check still passes. AWS accepts the [initial policy document when the policy is created](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreatePolicy.html); denying later changes does not establish that the first document was the intended one. This adds a data-loss path beyond note 68’s secret-reading example.  
     Gain 5, Work 3, Harm 5
-   Disposition: keep - must prove FOUNDATION: the boundary is one named managed policy written from the shipped text; setup denies changing its versions, compares the deployed text with the shipped text before saying verified, and the setup test proves a substituted boundary is not verified and a role without the boundary is refused.
+   Disposition: keep - must prove FOUNDATION-FOLLOWUP-2: the boundary is one named managed policy written from the shipped text; setup denies changing its versions, compares the deployed text with the shipped text before saying verified, and the setup test proves a substituted boundary is not verified and a role without the boundary is refused.
 
 75. **Blocking: Unproven: a raised spend stop may not be armed again.**  
     Raise: Cost  
