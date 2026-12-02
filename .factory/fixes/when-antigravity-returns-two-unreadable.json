@@ -5,16 +5,29 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/intake.py",
     "tests/test_start_uses_builder_explorer.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T10:40:00.059631+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T10:40:15.854560+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "When Antigravity returns two unreadable replies, Forge stops sorting the idea even when another agent family is available."
+  "stuck": {
+    "close": null,
+    "head": "4489687143633849135f9fea832584b644d1dd77",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Antigravity returns two unreadable replies, Forge stops sorting the idea even when another agent family is available.",
+  "worker": "codex"
 }
