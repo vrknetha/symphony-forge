@@ -646,6 +646,8 @@ def test_18_close(env, kind):
         assert stopped.returncode == 1 and "reached the round limit with open findings" in stopped.stderr
         accepted = env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now")
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         [create] = env.gh_calls("pr", "create")
         published = body(env.gh_calls("pr", "edit")[-1])
         # Close publishes a draft before review; the clean fix then becomes ready.
