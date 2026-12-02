@@ -1,0 +1,24 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/if-codex-claude-and-antigravity-each-bui",
+  "done_when": "An item built by all three families closes with an installed reviewer that did not build the latest round, and if merge requires another review, it uses the family that actually reviewed at close even after the shared setting changes.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/merge.py",
+    "src/forge/review.py",
+    "src/forge/roles.py",
+    "tests/test_merge_refreshes_behind_base.py",
+    "tests/test_personal_review_choice.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T06:33:53.660989+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "If Codex, Claude and Antigravity each built a round, the reviewer rule can rule out every family, and a merge retry can use a different reviewer because close saves only a family chosen by hand."
+}
