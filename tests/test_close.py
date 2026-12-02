@@ -500,7 +500,7 @@ def _dismissal_of_replaced_finding(env):
     env.close(item)
     env.commit(where, "app.py", "print('hello again')\n")
     return {"item": item, "args": ["--dismiss", "1", "--because", "app.py:1 it greets here"],
-            "problem": "The review left serious findings open: finding 1 (A different defect).",
+            "problem": "The review left serious findings open: finding 2 (A different defect).",
             "next": 'forge work tidy-readme, or forge close tidy-readme --dismiss <n> '
                     '--because "<file:line> <reason>"'}
 
