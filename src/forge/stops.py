@@ -118,6 +118,8 @@ def _still_waiting(top: Path, item: str, landed: str) -> bool:
         return approval.waiting_digest(item, tree) is not None
     if task._merged(landed, item, top):
         return False
+    if "/" in item and task._dropped(item.split("/", 1)[0], top, None):
+        return False
     state = repo.read_state(item, tree)
     return bool(state and state.get("status") != "dropped")
 

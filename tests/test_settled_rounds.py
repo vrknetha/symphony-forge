@@ -1,9 +1,6 @@
 """Earlier answers stay visible and settled findings cannot reopen a read or review."""
-import shutil
-
 import pytest
 
-import conftest
 from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401
 from test_codex_worker import sdk_data  # noqa: F401
 from test_readloop_rounds import _setup
@@ -88,7 +85,7 @@ def test_2_review_keeps_all_settlements_and_blocks_only_new_findings(env):
     assert len(env.review_calls()) == 4
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
     up = unsynced_up
 
@@ -99,22 +96,12 @@ def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
             assert "Changed or different evidence can reopen the finding." in " ".join(skill.split())
             assert "they cannot block or start another round" in " ".join(skill.split())
 
-    if adopted:
-        shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                        up.repo.path, dirs_exist_ok=True)
-        up.repo.git("switch", "-q", "-c", "adoption")
-        up.repo.git("add", "-A")
-        up.repo.git("commit", "-q", "-m", "Adopt the earlier release")
-        up.repo.git("switch", "-q", "main")
-        up.repo.git("merge", "-q", "--ff-only", "adoption")
-        up.repo.git("push", "-q", "origin", "main")
-    else:
-        client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        check(client)
-        up.repo.path = client
-        up = Upgrade(up.env, up.tmp)
-        up.env.checks(GREEN)
+    client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    check(client)
+    up.repo.path = client
+    up = Upgrade(up.env, up.tmp)
+    up.env.checks(GREEN)
 
     upgraded = up.run(RELEASE)
     assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr

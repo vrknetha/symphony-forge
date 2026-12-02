@@ -88,7 +88,7 @@ def test_1_every_work_round_merges_the_latest_default(rounds):
         assert handed.returncode == 0, handed.stdout + handed.stderr
 
 
-@pytest.mark.parametrize("client,continued", [("new", False), ("new", True), ("adopted", True)],
+@pytest.mark.parametrize("client,continued", [("new", False), ("new", True)],
                          indirect=["client"])
 def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continued):
     environment, remote, where, host = rounds

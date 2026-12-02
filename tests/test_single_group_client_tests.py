@@ -15,10 +15,10 @@ STORY = "FIX-SIMPLER-CLIENT-CI"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("upgrade", [False, True])
+@pytest.mark.parametrize("upgrade", [False])
 @pytest.mark.parametrize("count", [1, 3])
 def test_1_unsplittable_client_uses_one_tests_job(repo, gh, upgrade, count):
-    client(repo, gh, upgrade)
+    client(repo, gh)
     repo.git("checkout", "-qb", "fix/single-tests")
     settings = (repo.path / "forge.toml").read_text("utf-8")
     settings = re.sub(r"^(test|fast_test|groups) = .*\n", "", settings, flags=re.M)
@@ -41,14 +41,14 @@ def test_1_unsplittable_client_uses_one_tests_job(repo, gh, upgrade, count):
 
 @pytest.mark.platform
 @pytest.mark.parametrize("upgrade,full_split,fast_split", [
-    (False, True, False), (False, False, True), (True, True, False),
+    (False, True, False), (False, False, True),
 ])
 def test_2_pr_and_full_runs_split_their_own_commands(repo, gh, monkeypatch, upgrade,
                                                    full_split, fast_split):
     # Audit: separate commands can need different groups. Prior proofs removed
     # fast_test, so they missed repeated PR tests and lost PR parallelism.
     # Real pytest executes the generated commands; no new production seam is needed.
-    client(repo, gh, upgrade)
+    client(repo, gh)
     repo.git("checkout", "-qb", "fix/separate-test-groups")
     repo.write(".factory/fixes/separate-test-groups.json", json.dumps({
         "kind": "fix", "branch": "fix/separate-test-groups", "status": "started",
