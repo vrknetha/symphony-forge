@@ -1,6 +1,13 @@
 {
   "base": "9c822ded3c6f6dbdc0ef4cb710130475daac984f",
   "branch": "fix/the-default-branch-fails-these-tests-tes-6",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23649-037b-7ac0-b73a-354001d0e42f",
+    "head": null,
+    "start": "80270c7d65601da8688a25834d3bb940913f185f"
+  },
   "done_when": "These tests pass on the default branch: tests/test_settled_rounds.py::test_2_review_keeps_all_settlements_and_blocks_only_new_findings",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
