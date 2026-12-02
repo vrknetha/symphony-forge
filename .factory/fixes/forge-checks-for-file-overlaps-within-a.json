@@ -12,12 +12,54 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_writer_sees_paths_owned_by_started_parts() in tests/test_planner_sees_owned_paths.py",
+      "file": "tests/test_planner_sees_owned_paths.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 32,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "New test omits reader sequence and notifier stub, causing a 40s retry crash loop and host pop-ups",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "aea03b5d4497882bf32fc4cb04a2d885c36d5d63a029f9bc95995b69d5233f72",
+    "changed": "625509e2fa5911109cbc1e43cf22e14db51860b97bee34eaba871cc611e0fa4c",
+    "commit": "beca1fe2bbe5b9e70dcd7080c9287451b33738ad",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Scale\nCase: normal use - every run of tests/test_planner_sees_owned_paths.py::test_1_writer_sees_paths_owned_by_started_parts crashes the plan answer turn three times, sleeps 40s in runner retry backoff, and invokes the real host desktop notifier.\n\nAt tests/test_planner_sees_owned_paths.py:32, the test installs `_plan_stub(land)` without calling `_reader_sequence(bin_dir, tmp_path / \"repo-story-PLAN\", [\"No findings.\\n\"])` or `_install_notifier(land)`. In tests/test_runner_plans_a_story_to_approval.py:57,114-129, `_plan_stub` initializes `result` to `\"stub claude: built it\\n\"` and replaces the final `ResultMessage` yield with `result=result`, so when `reader-sequence.json` does not exist the cold-read turn (`permission_mode == \"plan\"`) returns `\"stub claude: built it\\n\"` instead of `\"No findings.\\n\"`. `story.read_result` (src/forge/story.py:427-438) records that as an unscored blocking finding (`1. stub claude: built it` with no `Gain ` line), `planrun._step` (src/forge/planrun.py:112-114) enters `step = \"answer\"`, and `_plan_stub` (tests/test_runner_plans_a_story_to_approval.py:100-107) raises `StopIteration` searching for a `Gain ` line. `worker._run` (src/forge/worker.py:1039-1040) exits non-zero, and `runner.py:288-289,486-495,565-572` retries twice with 10s + 30s backoff before giving up, wasting 40+ seconds on every run of this `@pytest.mark.platform` test and leaving little headroom under the 60s `_wait_for` timeout at line 45 on Windows or loaded CI runners. Because `_install_notifier(land)` (tests/test_runner_stops_one_item_and_tells_the_owner.py:37-42) is also omitted, `stops.ended` and `stops.summary` (src/forge/stops.py:296-312) invoke real `osascript`/`notify-send` on macOS/Linux. Install `_install_notifier(land)` and seed `_reader_sequence(bin_dir, tmp_path / \"repo-story-PLAN\", [\"No findings.\\n\"])` before waking the runner.",
+        "file": "tests/test_planner_sees_owned_paths.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 32,
+        "priority": "P1",
+        "title": "New test omits reader sequence and notifier stub, causing a 40s retry crash loop and host pop-ups",
+        "work": 1
+      }
+    ],
+    "id": "844d48e2-6706-4fbd-b747-be8c03c5b019",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/planrun.py",
     "tests/test_runner_plans_a_story_to_approval.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:05:19.935373+00:00",
@@ -27,6 +69,10 @@
       "at": "2026-12-02T17:08:50.904889+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:25:13.933816+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
