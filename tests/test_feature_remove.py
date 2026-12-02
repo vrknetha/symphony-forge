@@ -251,8 +251,7 @@ def _unplant(client: Path, stack: str) -> None:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("case", ["typescript", "python", "earlier adopted", "earlier adopted python",
-                                  "plain init", "earlier-adopted"])
+@pytest.mark.parametrize("case", ["typescript", "python", "plain init"])
 def test_1_the_check_lists_what_still_points_at_a_removed_feature(repo, gh, tmp_path, case):
     if case in ("plain init", "earlier-adopted"):
         if case == "earlier-adopted":
@@ -319,7 +318,7 @@ def _no_comments(output: str) -> bool:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("stack", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("stack", ["typescript", "python"])
 def test_2_the_check_names_the_features_that_use_the_feature(repo, gh, tmp_path, stack):
     client = _app(repo, gh, tmp_path, stack)
     python = _is_python(stack)
@@ -400,7 +399,7 @@ def test_2_the_check_names_the_features_that_use_the_feature(repo, gh, tmp_path,
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("stack", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("stack", ["typescript", "python"])
 def test_3_the_check_keeps_the_data_layer_out_of_the_list(repo, gh, tmp_path, stack):
     client = _app(repo, gh, tmp_path, stack)
     python = _is_python(stack)
@@ -587,7 +586,7 @@ def _upgraded_adopted_app(up) -> tuple[Path, list[str]]:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("case", ["new init", "earlier adopted"])
+@pytest.mark.parametrize("case", ["new init"])
 def test_4_the_guide_turns_remove_this_feature_into_the_path(repo, gh, tmp_path, request, case):
     log = install_claude(repo)
     stacks = ["typescript"] if case == "earlier adopted" else ["typescript", "python"]

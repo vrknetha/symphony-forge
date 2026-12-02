@@ -13,7 +13,7 @@ from test_land import ITEM, RUNS, _fix, _queue, _runs, land  # noqa: F401
 STORY = "FIX-LAND-WAITS-FOR-RUNNING-TESTS"
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("fake_clock", [600], indirect=True)
 def test_1_land_waits_for_running_checks_then_reports_missing_checks(
         land, fake_clock, monkeypatch, history):

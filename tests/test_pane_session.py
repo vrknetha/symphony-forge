@@ -86,7 +86,7 @@ def test_1_a_real_session_answers_slash_forge_with_or_without_the_guide_skill(re
 def test_2_real_lane_rows_reach_the_real_pane_and_a_new_session_with_no_forge_shows_none_of_them(env, tmp_path, monkeypatch):
     if not REAL_CLAUDE:
         pytest.skip("Real Claude Code is not installed; the plugin CI job installs its pinned version.")
-    client(env, False)
+    client(env)
     repo = env.repo
     # Something waits for the person: a worker's question.
     asked, _ = make_work(repo, "Asks about parsers")

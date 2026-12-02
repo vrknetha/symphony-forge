@@ -544,7 +544,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     """Items on this laptop that wait for a person: a worker's open question, a stop that waits
     for the owner's choice, or a cold read stopped at its round limit. An item with a build round
     that runs or waits is left out. Only files on this laptop are read."""
-    from forge import codex, story
+    from forge import codex, story, task
 
     found: dict[tuple[str, str], dict[str, str]] = {}
     for root in remembered():
@@ -562,7 +562,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
                 else:
                     waits = bool(codex._json(root / ".git" / "forge" / "threads" / ("task" if "/" in item else "fix") / f"{item}.json").get("question")
                                  or stop and not stop.get("choice"))
-                if waits:
+                if waits and ("/" not in item or not task._dropped(item.split("/", 1)[0], root, None)):
                     found[(root.as_posix(), item)] = {"title": _title(path, item, state, True) or item,
                                                       "repo_name": root.name, "repo_root": root.as_posix()}
         except (OSError, CalledProcessError, repo.Refused):

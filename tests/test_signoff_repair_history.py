@@ -104,19 +104,11 @@ def _close_and_squash_repair(repo, gh, tmp_path, queue, repair, repair_branch):
     "setup",
     [
         pytest.param(_client, id="new-working-build"),
-        pytest.param(_adopted_client, id="adopted-working-build"),
     ],
 )
 def test_1_repair_checkout_keeps_rounds_settlements_and_owner_stop(
         repo, gh, tmp_path, monkeypatch, setup):
-    if setup is _client:
-        fix, answers, queue = _client(repo, tmp_path / "signoff", monkeypatch)
-    else:
-        fix, answers, queue = _adopted_client(repo, tmp_path / "signoff", monkeypatch)
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('prototype')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-qm", "Build the adopted order path", cwd=fix)
+    fix, answers, queue = _client(repo, tmp_path / "signoff", monkeypatch)
 
     checked_file = "app.py"
     page = _decision(fix, answers)

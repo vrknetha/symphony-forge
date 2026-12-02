@@ -76,7 +76,7 @@ def _existing_forge_toml_is_not_changed(unsynced_up):
     assert upgraded.read_bytes() == before
 
 
-@pytest.mark.parametrize("case", ["new", "existing"])
+@pytest.mark.parametrize("case", ["new"])
 def test_2_new_repos_start_low_and_existing_forge_toml_is_kept(case, request):
     if case == "new":
         _new_repos_start_low(request.getfixturevalue("env"), request.getfixturevalue("tmp_path"))

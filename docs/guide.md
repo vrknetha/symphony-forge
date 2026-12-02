@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.55
+uv tool install symphony-forge==1.2.56
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -599,6 +599,8 @@ Normal, light and prototype sign-off reviews run through Autoreview. A one-tool 
 own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
 keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
+If all three families built the item, close selects an installed family that did not build
+the latest round. If merge needs another review, it uses the family that reviewed at close.
 New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
 settings. Unset model or effort values use Autoreview's defaults.
 

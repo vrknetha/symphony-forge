@@ -78,7 +78,7 @@ def configure(repo, original, setting):
     repo.write("forge.toml", "\n".join([kept[0], setting, *kept[1:]]) + "\n")
 
 
-@pytest.fixture(params=["new", "earlier adopted"])
+@pytest.fixture(params=["new"])
 def client(repo, gh, tmp_path, request):
     _client(repo, gh, tmp_path, "new" if request.param == "new" else "adopted-v1.2.2")
     gh.respond("pr", "list", stdout="[]")

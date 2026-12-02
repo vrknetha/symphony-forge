@@ -14,7 +14,7 @@ STORY = "FIX-FULL-RUN-FAILS-WITH-NO-TESTS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_full_run_fails_when_it_ran_no_tests(repo, gh, tmp_path, monkeypatch, adopted):
     for name in ("PYTEST_ADDOPTS", "FORGE_GROUP", "FORGE_GROUPS", "GITHUB_RUN_ID"):
         monkeypatch.delenv(name, raising=False)

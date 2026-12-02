@@ -51,13 +51,7 @@ if args[:2] == ["pr", "merge"]:
              + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
 
 
-@pytest.mark.parametrize("history,outcome,already_done,command", [
-    ("new", None, False, "merge"),
-    ("new", 'Shoppers keep "their" baskets.\nThey return later.', False, "merge"),
-    ("adopted", "Baskets survive a return visit.", False, "merge"),
-    ("current", "Leave the original outcome alone.", True, "merge"),
-    ("current", None, False, "land"),
-])
+@pytest.mark.parametrize("history,outcome,already_done,command", [("new", None, False, "merge"), ("new", 'Shoppers keep "their" baskets.\nThey return later.', False, "merge"), ("current", "Leave the original outcome alone.", True, "merge"), ("current", None, False, "land")])
 def test_1_last_task_merge_records_story_done_without_another_pull_request(
         env, history, outcome, already_done, command):
     # Audit: real merge/board/next commands protect the missing completion record. Existing

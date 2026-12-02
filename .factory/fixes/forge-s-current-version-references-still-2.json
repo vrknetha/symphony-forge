@@ -1,0 +1,52 @@
+{
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
+  "base": "d5380e941df4ffb988b548ef511269cfb0107a98",
+  "branch": "fix/forge-s-current-version-references-still-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2327d-a3fe-7943-b0f3-950c7d8c4a96",
+    "head": null,
+    "start": "c5a5389c133319f25223e9afe56ca38c59fd7fc0"
+  },
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.56, older minimum-version references are preserved, and src/forge/release-notes/v1.2.56.md gives agents one actionable line per merged change, including that repos with an aws_runners line must remove it in a settings fix on their pinned release before upgrading. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "018a15f4a48c0ad8faf8b50b4855323eb5ec0c10a68e4e8f4043de9e6bc80454",
+    "changed": "fe12c4275975c47f1ca2936d2caabe6321ac6b8a0148e7920aa0ee741bb26957",
+    "commit": "a8a6a6a01a2d5f0d6b40f7e95081b4f1e1ab16d5",
+    "dismissals": [],
+    "findings": [],
+    "id": "3a36f53d-e4f2-4fb6-90d6-7ffb19c481ab",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T16:43:04.414118+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T16:43:36.971909+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:53:59.703886+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d21a6b1b5328f7138f4bcda6bdac5143d83900b7",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge's current version references still point to v1.2.55, and agents need release notes explaining what merged since v1.2.55: choose CI runners by provider name (runners setting; aws_runners and --aws refused), choose a reviewer for each item (forge close --reviewer), full suite starts after a default-branch repair merges and held work continues when it passes, always-true test checks refused and tests without assertions flagged, the Windows background runner console windows fix (issue 173), and close refusing a part whose branch holds no work",
+  "worker": "codex"
+}

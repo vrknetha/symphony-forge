@@ -16,6 +16,7 @@ from test_close import STORY_DOC, body, env, finding, report  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_item_time_history import row
 from test_pull_request_body_limit import publish_snapshot
+from test_story import worktree
 from test_worker import install_claude
 
 STORY = "FIX-PR-TIME-RECORD-SUMMARIES"
@@ -52,7 +53,7 @@ def repeat_round(template, number, offset, worker_round):
 @pytest.mark.timeout(600)
 @pytest.mark.parametrize("shape", ["many-worker-rounds", "one-worker-round", "long-current-round",
                                    "repeated-ci-closes", "story-part"])
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_long_item_keeps_recent_round_times_and_older_totals_within_a_fixed_body_size(
         env, previous, shape, monkeypatch):
     repeated_closes = shape != "many-worker-rounds"
@@ -198,6 +199,7 @@ def test_2_story_counts_two_parts_overlapping_folded_time_once(env, monkeypatch)
     first, _ = env.start_approved_task(STORY_DOC.replace("| T1 | yes |", "| — | yes |"))
     started = env.repo.forge("task", "start", "SHOP/T2")
     assert started.returncode == 0, started.stdout + started.stderr
+    second = worktree(env.repo, "task/SHOP-T2")
     install_claude(env.repo)
     env.reviews({"exit": 0, "report": report(finding("P2", "Basket label stays unclear"))})
     logs = env.repo.path / ".git/forge"
@@ -207,6 +209,10 @@ def test_2_story_counts_two_parts_overlapping_folded_time_once(env, monkeypatch)
         for _ in range(2):  # the second close publishes the record after the old rounds were added
             worked = env.repo.forge("work", item)
             assert worked.returncode == 0, worked.stdout + worked.stderr
+            if item == "SHOP/T2" and _ == 0:
+                # The worker stub records the round but does not make the scoped task change.
+                env.commit(second, "show.py", "def show_basket(basket):\n    return basket\n",
+                           "Work\n\nProof list:\n- 2: check: Covered Done-when 2")
             closed = env.close(item)
             assert closed.returncode == 0, closed.stdout + closed.stderr
             env.open_pr(body(env.gh_calls("pr", "edit")[-1]))

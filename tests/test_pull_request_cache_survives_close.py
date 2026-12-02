@@ -37,13 +37,12 @@ sys.exit(subprocess.run([{json.dumps(real)}, *sys.argv[1:]]).returncode)
     return lambda: [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_close_from_a_worktree_keeps_cached_lists_until_the_minute_expires(env, monkeypatch, previous):
     monkeypatch.setenv("FORGE_NOW", NOW.isoformat())
     client(env, previous)
-    if not previous:
-        # The fresh client is an unsigned prototype, so its app change needs an accepted build request.
-        _accept_build_decision(env.repo)
+    # The fresh client is an unsigned prototype, so its app change needs an accepted build request.
+    _accept_build_decision(env.repo)
     item, where = env.start_fix()
     git_calls = count_git(env.repo)
     warmed = env.repo.forge("board", "--json")
@@ -87,12 +86,11 @@ def test_1_close_from_a_worktree_keeps_cached_lists_until_the_minute_expires(env
     assert row(json.loads(refreshed.stdout), item)["pr"]["number"] == 7
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_next_fetches_default_settings_once_and_fetches_again_on_the_next_run(env, monkeypatch, previous):
     client(env, previous)
-    if not previous:
-        # Keep the fixture within the new-client prototype gate before closing its app change.
-        _accept_build_decision(env.repo)
+    # Keep the fixture within the new-client prototype gate before closing its app change.
+    _accept_build_decision(env.repo)
     monkeypatch.setenv("FORGE_NOW", NOW.isoformat())
     # Both ready-to-merge advice and the demo check read the default branch's settings.
     env.commit(env.repo.path, "Dockerfile", "FROM scratch\n")

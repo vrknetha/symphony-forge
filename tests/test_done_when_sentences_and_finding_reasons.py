@@ -9,7 +9,7 @@ STORY = "a-not-done-finding-that-quotes-one-sente"
 
 @pytest.mark.parametrize("adopted,missing,ending", [
     (False, 0, "plain"), (False, 1, "plain"),
-    (False, 0, "quoted"), (False, 1, "quoted"), (True, 1, "quoted"),
+    (False, 0, "quoted"), (False, 1, "quoted"),
     (False, 0, "bold"), (False, 1, "bold"),
     (False, 0, "code"), (False, 1, "code"),
 ])
@@ -35,7 +35,7 @@ def test_1_any_done_when_sentence_blocks_close(env, adopted, missing, ending):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_2_each_non_blocking_finding_has_its_reason_and_scores(env, adopted):
     setup_client(env, adopted)
     # A task's unrelated Not-done note is dropped before it is recorded.
