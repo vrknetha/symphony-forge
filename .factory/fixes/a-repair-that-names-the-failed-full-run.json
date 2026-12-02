@@ -23,12 +23,12 @@
     "id": "0822603e-11f4-4699-aa94-717dd28beb67",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_main_has_only_nightly_tests.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T06:31:54.109372+00:00",
@@ -42,13 +42,18 @@
     {
       "at": "2026-12-02T06:51:42.864772+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T06:56:31.724568+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "84a73e6e7474463d394684b54ebcb6857ea7cf90",
+    "close": "c88b6de6-e11f-4d9a-983f-35fb072d5175",
+    "head": "c1ef99734082ff27bb66466afb6ad107f7f101f0",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "A repair that names the failed full run in its own words can merge without starting a new run, leaving other merges on hold.",
   "worker": "codex"
