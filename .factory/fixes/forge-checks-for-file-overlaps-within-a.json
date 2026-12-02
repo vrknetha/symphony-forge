@@ -1,6 +1,13 @@
 {
   "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
   "branch": "fix/forge-checks-for-file-overlaps-within-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237bb-07eb-7b00-b8fd-5c0e6e89f64c",
+    "head": null,
+    "start": "1b9397a25a99063cc1113a96dd849fc721601442"
+  },
   "done_when": "Before writing a plan, the planner sees which files started, unmerged parts of other stories own and uses that information to narrow its file list, give a shared edit one owner, or put independent work first.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
