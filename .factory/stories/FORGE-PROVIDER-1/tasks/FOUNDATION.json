@@ -1,5 +1,16 @@
 {
   "branch": "task/FORGE-PROVIDER-1-FOUNDATION",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "08822de0-93d7-4018-8581-9dcbf78b4292",
+      "rounds": 0,
+      "start": "db8590b4a7871cf3b404c7e8a26ac4cb4d8816df"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [
     {
       "area": "src/forge/templates/aws/forge-setup-policy.json",
