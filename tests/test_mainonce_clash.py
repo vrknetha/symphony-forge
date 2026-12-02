@@ -151,6 +151,8 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep the greeting for this version")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "Ready:" in accepted.stdout
     content = body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1])
     assert "Greeting needs the final text" in content

@@ -295,6 +295,8 @@ def _blocked_history(env, tmp_path, resolution):
         assert "One more round, split or accept?" in stopped.stderr
         resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this change")
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+        resolved = env.close(item)
+        assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     if stale is not None:
         # This clone had no review event when created; reconciliation must still find the block.
