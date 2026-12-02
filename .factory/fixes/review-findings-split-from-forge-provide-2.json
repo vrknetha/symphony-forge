@@ -24,9 +24,9 @@
     "id": "24d48f46-c2b4-4f57-9af7-5bcb22244853",
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T09:21:01.193659+00:00",
@@ -40,13 +40,18 @@
     {
       "at": "2026-12-02T09:31:38.906420+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:34:32.353253+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "cd3c58aef0b0f2a184f6cc68f99e4ed50e737eae",
+    "close": "5d9923df-2b07-40cc-9a44-4ff3d43ed0a8",
+    "head": "1d240ba24bcf4175d34ea84e744c5abf8218676d",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Review findings split from FORGE-PROVIDER-1/INSTALL: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
   "worker": "codex"
