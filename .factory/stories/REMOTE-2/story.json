@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a23713-f5a1-7f10-b52b-03fbe547bcf2",
+    "conversation": "01a2372c-8a92-7c40-b74f-e74cf301413a",
     "head": null,
-    "start": "cb5f13c5a9bfa23d3a5199b28759f03432f6ffa6"
+    "start": "81cbe14ebd0732ccbbb4766f668f885c8766c8ce"
   },
   "doc": "plans/REMOTE-2.md",
   "status": "read",
