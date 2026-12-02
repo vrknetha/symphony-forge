@@ -1,0 +1,12 @@
+{
+  "doc": "plans/REMOTE-2.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-02T14:02:47.158511+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Run all three build tools on your own Linux machine",
+  "touches": 0
+}
