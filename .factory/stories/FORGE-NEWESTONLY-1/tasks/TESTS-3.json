@@ -100,7 +100,7 @@
     "status": "blocked"
   },
   "reviewer": "claude",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -115,13 +115,18 @@
     {
       "at": "2026-12-02T04:29:55.472234+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:32:00.758214+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "1cc2837e59040c3bc25432b0de5b1a903470e85f",
+    "close": "c7a494bf-240e-47be-a510-cdb7e5c5e2b5",
+    "head": "297d678651b1fed32a33fa51e020067821c498a4",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "worker": "codex"
 }
