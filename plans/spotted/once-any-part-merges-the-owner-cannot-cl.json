@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/intake.py\tDropping a held partly merged story leaves it marked as held for later",
+      "kind": "edge",
+      "path": "src/forge/intake.py",
+      "line": 342,
+      "text": "Dropping a held partly merged story leaves it marked as held for later",
+      "from": "review",
+      "item": "once-any-part-merges-the-owner-cannot-cl",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
