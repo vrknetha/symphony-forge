@@ -12,9 +12,21 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "617061e3e4735a15d56c27a4789e6b2025c5f43e798b3202ea0959012a3e181a",
+    "changed": "2571fa36dd18b5d46b40563f4e90f202ce44dfe8b4a2273b281467616ded4caf",
+    "commit": "331f1978b0e01566eeac020ad4cae47d402e38f3",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "24d48f46-c2b4-4f57-9af7-5bcb22244853",
+    "status": "clean"
+  },
   "round": 1,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T09:21:01.193659+00:00",
@@ -24,6 +36,10 @@
       "at": "2026-12-02T09:24:28.511224+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:31:38.906420+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
