@@ -1,0 +1,16 @@
+{
+  "base": "9c822ded3c6f6dbdc0ef4cb710130475daac984f",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-7",
+  "done_when": "These tests pass on the default branch: tests/test_close.py::test_2_gates_check_outcomes[dismissal_of_replaced_finding]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T10:28:02.107005+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_close.py::test_2_gates_check_outcomes[dismissal_of_replaced_finding]"
+}
