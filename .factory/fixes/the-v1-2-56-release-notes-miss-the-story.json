@@ -1,0 +1,16 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-story",
+  "done_when": "src/forge/release-notes/v1.2.56.md tells agents that forge story drop drops a partly merged story",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T06:02:34.086755+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.56 release notes miss the story drop change: forge story drop now drops a partly merged story"
+}
