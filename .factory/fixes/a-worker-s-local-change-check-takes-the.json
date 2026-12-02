@@ -1,6 +1,13 @@
 {
   "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
   "branch": "fix/a-worker-s-local-change-check-takes-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2355b-f2df-7b43-a344-856b344a1d4f",
+    "head": null,
+    "start": "7a0f316fc2f73d91347dcfed24c2a787eab6216a"
+  },
   "done_when": "In a repo configured to test in CI, the worker\u2019s local change check runs touched tests and configured type checks after a widely imported file changes, and the full suite runs once in CI.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
