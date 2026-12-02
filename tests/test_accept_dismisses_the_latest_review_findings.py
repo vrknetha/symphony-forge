@@ -83,5 +83,5 @@ def test_5_clients_receive_the_choice_and_clean_review_rules(repo, gh, tmp_path,
         text = " ".join((folder / host / "skills/forge/SKILL.md").read_text(encoding="utf-8").split())
         assert "every remaining finding" in text
         assert "owner's reason" in text
-        assert "without checking whether code or the default branch changed" in text
+        assert "Close saves the choice and returns while checks run." in text
         assert "A merge of the default branch or a clean review does not clear it." in text
