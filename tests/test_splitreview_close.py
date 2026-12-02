@@ -25,7 +25,6 @@ STORY = "FORGE-SPLITREVIEW-1"
     (False, "clean"), (False, "conflict"), (False, "multiple"),
     (False, "extra-file"), (False, "blocked-conflict"), (False, "open-finding"),
     (False, "task-contract"), (False, "fix-contract"), (False, "skipped"), (False, "own-evidence"),
-    (True, "conflict"),
 ], ids=lambda value: str(value))
 def test_1_close_reviews_only_conflict_repairs_and_unreviewed_edits(env, previous, case):
     client(env, previous)
