@@ -1,0 +1,39 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/accept-continues-into-close-after-saving",
+  "done_when": "Every valid forge close resolution saves the choice and returns while checks are still pending, and the runner resumes the item from that saved choice.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_accept_dismisses_the_latest_review_findings.py",
+    "tests/test_acceptance_publishes_final_review_once.py",
+    "tests/test_accepted_records_reuse_green_ci.py",
+    "tests/test_accepted_review_passes_first_pr_check.py",
+    "tests/test_board_how_it_went.py",
+    "tests/test_board_runway.py",
+    "tests/test_close.py",
+    "tests/test_close_runs_tests_and_review_together.py",
+    "tests/test_close_waits_for_review_loop_choice.py",
+    "tests/test_item_builder_choice.py",
+    "tests/test_item_time_history.py",
+    "tests/test_land_records_review_loop_choice.py",
+    "tests/test_machine_views.py",
+    "tests/test_mainonce_clash.py",
+    "tests/test_record_push_rechecks_remote.py",
+    "tests/test_review_pending_after_merge.py",
+    "tests/test_reviewchoice_skip.py",
+    "tests/test_runner_without_gh.py",
+    "tests/test_running_commands_follow_changed_forge_pin.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T09:05:40.544452+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Accept continues into close after saving the choice, and switch shares a record publishing step that can wait for CI before returning."
+}
