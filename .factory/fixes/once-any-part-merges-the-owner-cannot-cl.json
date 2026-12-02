@@ -9,6 +9,13 @@
     "start": "ea57c169eb26628e78b4bf9f8b4c4dc6237a8e55"
   },
   "done_when": "Dropping a partly merged story keeps its merged work, closes open pull requests for its unmerged parts, and stops those parts from starting or resuming.",
+  "drop": {
+    "at": "2026-12-02T04:51:47.593928+00:00",
+    "because": "Started from the INSTALL branch by mistake; restarted from main with the same code",
+    "by": "vrknetha <vrknetha@gmail.com> 1796187107 +0530",
+    "pull_request": 182,
+    "status": "waiting for checks"
+  },
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
@@ -45,7 +52,7 @@
     "tests/test_idea_list.py"
   ],
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-02T04:27:46.209756+00:00",
@@ -63,6 +70,10 @@
     {
       "at": "2026-12-02T04:50:40.522747+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:51:47.594448+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
