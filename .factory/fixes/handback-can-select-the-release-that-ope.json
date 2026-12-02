@@ -1,6 +1,13 @@
 {
   "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
   "branch": "fix/handback-can-select-the-release-that-ope",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237ba-0816-7da0-9ee2-96a8a9b0a0a7",
+    "head": null,
+    "start": "6fe23d8fb3061e8eb076bf6a12536d939b9ff741"
+  },
   "done_when": "After an upgrade, a pending worker round completes handback with the release that opened it, and the next round starts only after refreshing the work branch and accepting the shared reviews setting.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
