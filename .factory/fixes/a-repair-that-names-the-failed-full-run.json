@@ -1,6 +1,13 @@
 {
   "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
   "branch": "fix/a-repair-that-names-the-failed-full-run",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23577-a2cd-7853-bfd8-70764e7552a6",
+    "head": null,
+    "start": "2282bcf1d9884361ba841b639e11c7e6d187b905"
+  },
   "done_when": "When a repair that identifies the failed scheduled full run merges under any fix name, GitHub starts exactly one full run on the default branch without manual action, while unrelated fixes start none.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
