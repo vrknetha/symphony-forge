@@ -74,10 +74,9 @@ def prepare(top: Path, remote: dict[str, Any]) -> dict[str, Any] | None:
     from forge import box_ssh_rounds
 
     saved = {**remote, "source": repo.git("rev-parse", "HEAD", cwd=top),
-             "base": repo.git("rev-parse", f"origin/{repo.default_branch(top)}", cwd=top),
              "branch": repo.current_branch(top)}
     try:
-        box_ssh_rounds.prepare(top, saved)
+        saved["base"] = box_ssh_rounds.prepare(top, saved)
     except (box.ProviderError, OSError, subprocess.CalledProcessError) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         print(f"Forge will build on this laptop because it could not send the build to {saved['host']}: {reason}.",

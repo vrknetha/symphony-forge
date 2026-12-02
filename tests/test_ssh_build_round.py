@@ -1,14 +1,18 @@
 """SSH build rounds through `forge work`.
 
 Test audit:
-- Protects that a Codex build runs `forge test` in its remote worktree, streams progress, and
-  returns the resulting commit; fallback keeps the same Codex worker on the laptop.
-- Regressions include ignoring SSH setup, losing the remote commit, hiding the test command, or
-  falling back without telling the developer why.
-- Both cases are new. The closest tests are
-  test_codex_worker.test_1_codex_builds_on_a_named_conversation and
-  test_host_setup.test_1_setup_checks_the_machine_and_says_what_is_missing; neither proves a
-  remote work round or local fallback after remote admission fails.
+- Protects that a Codex build uses the host's Forge deny hook, reaches SSH from a terminal in a
+  Codex-only repo, includes a newly advanced default commit in the host worktree, and falls back
+  to the native Codex session with the build model when remote preparation fails.
+- Regressions include an empty host hook list, routing refusal before SSH dispatch, omitting a
+  default commit fetched after worker preparation, or keeping the remote round's model and banner
+  after fallback.
+- Extend `test_1_build_tests_logs_and_commits_follow_the_selected_tool`: it already proves the
+  remote command boundary and commit return, but does not cover hooks, terminal routing, or a
+  default branch that advances between preparation and transfer. Extend
+  `test_2_unavailable_host_explains_laptop_fallback`: it owns fallback from SSH and covers a
+  native-session fallback that `test_tools_native_work.test_3_build_rounds_run_as_session_subagents`
+  does not exercise.
 - No production seam is needed; tests use `forge work` and stub only SSH and the Codex app-server.
 """
 from __future__ import annotations
@@ -25,7 +29,8 @@ import pytest
 
 from ssh_host import setup_machine
 from test_codex_worker import _codex_repo
-from test_task import story
+from test_task import DOC, story
+from test_tools_session_hold import Session
 
 pytestmark = [pytest.mark.platform,
               pytest.mark.skipif(os.name == "nt", reason="the test machine runs shell scripts")]
@@ -34,23 +39,34 @@ STORY = "REMOTE-2"
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _task(repo, monkeypatch, sdk_data):
+def _task(repo, monkeypatch, sdk_data, tools="both", codex_fast=None, distinct_models=False,
+          user_facing=True):
     _codex_repo(repo, monkeypatch, sdk_data, client=True, start_task=False)
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
     head, models, tail = settings.partition("\n[models.")
     assert models, "the Codex worker fixture must keep its model settings"
-    repo.write("forge.toml", head + '\nboxes = "ssh"\ntest_place = "local"\n'
-               'test = "python3 remote_test.py"\n\n[models.' + tail)
+    fast = f'codex_fast = "{codex_fast}"\n' if codex_fast else ""
+    if distinct_models:
+        old = '[models.fix]\nmodel = "gpt-6-sol"\neffort = "medium"'
+        assert old in tail
+        tail = tail.replace(old, '[models.fix]\nmodel = "gpt-6-luna"\neffort = "low"', 1)
+    repo.write("forge.toml", head + f'\nboxes = "ssh"\ntools = "{tools}"\n' + fast +
+               'test_place = "local"\ntest = "python3 remote_test.py"\n\n[models.' + tail)
+    for path in (".codex/config.toml", ".codex/hooks.json"):
+        repo.write(path, (ROOT / path).read_text(encoding="utf-8"))
     repo.write("remote_test.py", "import json, os\nfrom pathlib import Path\n"
                "Path('remote-proof.json').write_text(json.dumps({"
                "'cwd': str(Path.cwd()), 'worker': os.environ.get('FORGE_WORKER')}))\n"
                "print('Forge test ran in the Codex worktree')\n")
-    repo.git("add", "forge.toml", "remote_test.py")
+    repo.git("add", "forge.toml", "remote_test.py", ".codex/config.toml", ".codex/hooks.json")
     repo.git("commit", "-q", "-m", "Enable SSH build round tests")
     repo.git("push", "-q", "origin", "main")
 
     host, clone = setup_machine(repo, monkeypatch, sdk_data)
-    story(repo)
+    doc = DOC if user_facing else DOC.replace(
+        "| PAGE | The page | The board page | 1 | `web/board.py`, `web/templates/` | `tests/test_board.py` | none | yes |",
+        "| PAGE | The page | The board page | 1 | `web/board.py`, `web/templates/` | `tests/test_board.py` | none | no |")
+    story(repo, doc=doc, approved=doc)
     started = repo.forge("task", "start", "BOARD/PAGE")
     assert started.returncode == 0, started.stderr
     task = repo.path.parent / f"{repo.path.name}-BOARD-PAGE"
@@ -61,12 +77,25 @@ def _stub(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
 
 
-def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypatch, sdk_data):
-    host, clone, task, local_log = _task(repo, monkeypatch, sdk_data)
+@pytest.mark.parametrize(("case", "tools"), [
+    ("hooks", "both"),
+    ("terminal_codex", "codex"),
+    ("advanced_base", "both"),
+], ids=("hooks", "terminal_codex", "advanced_base"))
+def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
+        repo, monkeypatch, sdk_data, case, tools):
+    host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, tools)
+    if case == "terminal_codex":
+        monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
     monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
     gate = host.home / "release-codex-turn"
     monkeypatch.setenv("STUB_CODEX_WAIT_FOR", str(gate))
+    advanced = None
+    lanes_release = None
+    if case == "advanced_base":
+        host.pause_lanes()
+        lanes_release = host.home / "lanes-release"
     command = [sys.executable, str(repo.bin / "forge"), "work", "BOARD/PAGE"]
     process = subprocess.Popen(command, cwd=repo.path, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
@@ -79,6 +108,21 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypat
     run_directory = None
     output = ""
     try:
+        if lanes_release is not None:
+            lanes_ready = host.home / "lanes-ready"
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline and not lanes_ready.exists() and process.poll() is None:
+                time.sleep(0.05)
+            assert lanes_ready.exists(), "the SSH readiness check did not reach the host"
+            repo.write("default-advanced.txt", "the default branch advanced after preparation\n")
+            repo.git("add", "default-advanced.txt")
+            repo.git("commit", "-q", "-m", "Advance the default branch during SSH readiness")
+            repo.git("push", "-q", "origin", "main")
+            advanced = repo.git("rev-parse", "HEAD")
+            repo.git("fetch", "origin", "main", cwd=task)
+            assert repo.git("rev-parse", "origin/main", cwd=task) == advanced
+            lanes_release.touch()
+            deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             if work_log.exists() and progress in work_log.read_text(encoding="utf-8"):
                 progress_received = True
@@ -90,21 +134,25 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypat
             still_running = process.poll() is None
             final_before_release = final in work_log.read_text(encoding="utf-8")
             lanes = json.loads(repo.forge("lanes", "--json").stdout)
-            entry = next(run for run in lanes["agents"]["entries"] if run["item"] == "BOARD/PAGE")
-            assert entry["provider"] == "ssh" and entry["host"] == "devbox"
-            assert entry["round_id"] and entry["free"] is True
-            run_directory = clone.parent / "runs" / entry["round_id"]
-            marker = json.loads((run_directory / "process.json").read_text(encoding="utf-8"))
-            assert marker["pid"] > 0 and marker["pgid"] == marker["pid"]
-            proc_stat = Path(f"/proc/{marker['pid']}/stat")
-            if proc_stat.is_file():
-                expected_started = proc_stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[19]
-                assert marker["started"] == expected_started
-            else:
-                assert marker["started"] is None
-            assert not (run_directory / ".done").exists()
+            entry = next((run for run in lanes["agents"]["entries"]
+                          if run["item"] == "BOARD/PAGE"), None)
+            if entry and entry.get("provider") == "ssh":
+                assert entry["provider"] == "ssh" and entry["host"] == "devbox"
+                assert entry["round_id"] and entry["free"] is True
+                run_directory = clone.parent / "runs" / entry["round_id"]
+                marker = json.loads((run_directory / "process.json").read_text(encoding="utf-8"))
+                assert marker["pid"] > 0 and marker["pgid"] == marker["pid"]
+                proc_stat = Path(f"/proc/{marker['pid']}/stat")
+                if proc_stat.is_file():
+                    expected_started = proc_stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[19]
+                    assert marker["started"] == expected_started
+                else:
+                    assert marker["started"] is None
+                assert not (run_directory / ".done").exists()
     finally:
         gate.touch()
+        if lanes_release is not None:
+            lanes_release.touch()
         try:
             output = process.communicate(timeout=60)[0]
         except subprocess.TimeoutExpired:
@@ -115,12 +163,16 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypat
                 process.kill()
                 output = process.communicate(timeout=5)[0]
             pytest.fail("the SSH build did not finish after releasing the Codex stub: " + output)
+    built = subprocess.CompletedProcess(command, process.returncode, output, "")
+
+    if case == "advanced_base":
+        assert "could not send the build to devbox" not in built.stdout, built.stdout
+    assert built.returncode == 0, built.stdout + built.stderr
+
     assert progress_received, "the laptop did not receive forge test progress before the remote turn ended"
     assert still_running, "the remote turn ended before the laptop received progress"
     assert not final_before_release, "the final result reached the laptop before progress was checked"
-    built = subprocess.CompletedProcess(command, process.returncode, output, "")
 
-    assert built.returncode == 0, built.stdout + built.stderr
     assert run_directory is not None and (run_directory / ".done").read_text(encoding="utf-8") == "0"
     assert "Building BOARD/PAGE with Codex" in built.stdout and "on devbox" in built.stdout
     assert "Codex app-server: process" in built.stdout
@@ -136,6 +188,15 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypat
     assert proof["worker"] == "1"
     remote_head = host.git("-C", str(run_worktree), "rev-parse", "HEAD")
     assert repo.git("rev-parse", "HEAD", cwd=task) == remote_head
+    if case == "hooks":
+        remote_calls = _stub(host.home / ".local/bin/codex-app-server.jsonl")
+        listed = [entry for call in remote_calls for entry in call.get("listed", [])]
+        hooks = [hook for entry in listed for hook in entry["hooks"]]
+        assert any(hook["eventName"] == "preToolUse" and "forge hook deny" in hook["command"]
+                   for hook in hooks), remote_calls
+    if case == "advanced_base":
+        assert advanced is not None
+        assert host.git("-C", str(run_worktree), "rev-parse", "origin/main") == advanced
     assert repo.git("status", "--porcelain", cwd=task) == ""
     assert any("uv tool dir" in call for call in host.calls())
     assert any("-I -m forge.box_rounds --version" in call for call in host.calls())
@@ -145,8 +206,10 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(repo, monkeypat
     assert clone.exists()
 
 
-def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data):
-    host, _, task, local_log = _task(repo, monkeypatch, sdk_data)
+def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data, tmp_path):
+    host, _, task, local_log = _task(repo, monkeypatch, sdk_data, codex_fast="needed",
+                                     distinct_models=True, user_facing=False)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
     monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
 
@@ -177,6 +240,23 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert len([call for call in _stub(local_log) if "pid" in call]) == 3
     assert not (host.home / ".local/bin/codex-app-server.jsonl").exists()
     assert not any("nohup" in call for call in host.calls())
+
+    codex_home = Path(os.environ["CODEX_HOME"])
+    with (codex_home / "config.toml").open("a", encoding="utf-8") as trusted:
+        trusted.write(f'[projects.{json.dumps(str(task))}]\ntrust_level = "trusted"\n')
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+    host.fail("input.bundle")
+    session = Session(repo, tmp_path / "codex-session", "codex-session")
+    try:
+        native = session.forge("work", "BOARD/PAGE")
+    finally:
+        session.close()
+    assert native.returncode == 0, native.stdout + native.stderr
+    assert "could not send the build to devbox" in native.stdout
+    assert "Building BOARD/PAGE with Codex (gpt-6-sol, medium" in native.stdout, native.stdout
+    assert "Start it on gpt-6-sol at medium effort" in native.stdout
+    assert "background worker subagent of this session" in native.stdout
+
     proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
     assert Path(proof["cwd"]).resolve() == task.resolve()
     assert proof["worker"] == "1"

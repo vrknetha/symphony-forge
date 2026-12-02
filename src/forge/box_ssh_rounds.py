@@ -100,30 +100,34 @@ forge lanes --json || exit 5''')
         raise box.ProviderError("busy", f"{host} is busy")
 
 
-def prepare(top: Path, saved: dict[str, Any]) -> None:
+def prepare(top: Path, saved: dict[str, Any]) -> str:
     directory = shlex.quote(folder(saved))
     clone = shlex.quote(saved["clone"])
     branch = shlex.quote(_branch(saved))
-    base = shlex.quote(f"refs/remotes/origin/{repo.default_branch(top)}")
-    script = f'''set -e
+    base = f"refs/remotes/origin/{repo.default_branch(top)}"
+    with tempfile.TemporaryDirectory(prefix="forge-round-") as temporary:
+        bundle = Path(temporary) / "input.bundle"
+        repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
+        # Another checkout can fetch while we prepare. Use the actual base sent in this bundle.
+        base_tip = repo.git("bundle", "list-heads", str(bundle), base, cwd=top).partition(" ")[0]
+        # Codex finds the linked worktree's project hooks at the clone root.
+        script = f'''set -e
 umask 077
 run={directory}; clone={clone}
 mkdir "$run"
 cat > "$run/input.bundle"
-git -C "$clone" fetch -q "$run/input.bundle" HEAD:refs/heads/{branch}
+git -C "$clone" fetch -q --atomic "$run/input.bundle" HEAD:refs/heads/{branch} {shlex.quote(f"+{base}:{base}")}
 rm "$run/input.bundle"
-git -C "$clone" update-ref {base} {shlex.quote(saved["base"])}
-git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {base}
+git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
+git -C "$clone" restore --source={shlex.quote(base_tip)} --worktree -- .codex/hooks.json .codex/config.toml
 git -C "$clone" worktree add -q "$run/worktree" {branch}
 '''
-    with tempfile.TemporaryDirectory(prefix="forge-round-") as temporary:
-        bundle = Path(temporary) / "input.bundle"
-        repo.run("git", "bundle", "create", str(bundle), "HEAD", cwd=top).check_returncode()
         with bundle.open("rb") as source:
             sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
                                   stdin=source, capture_output=True)
     if sent.returncode:
         raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
+    return base_tip
 
 
 def launch(request: Request, saved: dict[str, Any], started: Callable[[int], None],

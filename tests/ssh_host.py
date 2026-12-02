@@ -124,6 +124,27 @@ class Host:
         _install(self.home / ".local/bin", "codex-app-server",
                  (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
 
+    def pause_lanes(self) -> None:
+        """Hold the readiness probe so a test can advance the default during preparation."""
+        executable = self.home / ".local/bin/forge"
+        original = self.home / ".local/bin/forge-original"
+        executable.rename(original)
+        _install(self.home / ".local/bin", "forge", f'''#!{sys.executable}
+import os, sys, time
+from pathlib import Path
+
+if sys.argv[1:] == ["lanes", "--json"]:
+    home = Path(os.environ["HOME"])
+    ready, release = home / "lanes-ready", home / "lanes-release"
+    ready.touch()
+    deadline = time.monotonic() + 60
+    while not release.exists() and time.monotonic() < deadline:
+        time.sleep(.05)
+    if not release.exists():
+        sys.exit(1)
+os.execv({json.dumps(str(original))}, [{json.dumps(str(original))}, *sys.argv[1:]])
+''')
+
     def sign_in(self) -> None:
         (self.home / ".codex").mkdir(exist_ok=True)
         (self.home / ".codex/auth.json").write_text("{}", encoding="utf-8")

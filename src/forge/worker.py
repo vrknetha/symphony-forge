@@ -217,11 +217,13 @@ def _work(args: argparse.Namespace) -> bool:
     on_codex = family == "codex"
     on_agy = family == "antigravity"
     remote = box_rounds.candidate(top, config, family, merge_first)
-    # Native Codex children inherit the coordinator's tier, even over role config.
-    # The SDK can request normal speed without changing the coordinator.
-    route_native = (repo.route(config, family, command="work", item=item) == "native"
-                    and (not on_codex or config["codex_fast"] != "off"))
-    is_native = not remote and route_native
+
+    def local_native() -> bool:
+        # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
+        return (repo.route(config, family, command="work", item=item) == "native"
+                and (not on_codex or config["codex_fast"] != "off"))
+
+    is_native = not remote and local_native()
     role = ("frontend" if design else "worker" if match["task"] else
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
@@ -231,9 +233,8 @@ def _work(args: argparse.Namespace) -> bool:
     # round: it continues the item's conversation.
     later = not is_native and (on_codex or design) and bool(codex.record(top, item).get("start") or
                                            state.get("status", "started") != "started")
-    kind = "Fix" if later else "Build" if match["task"] else "Lite"
-    if not match["task"] and state.get("fix_kind"):
-        kind = "Build" if state["fix_kind"] == "backend" else "Lite"
+    native_kind = "Build" if match["task"] or state.get("fix_kind") == "backend" else "Lite"
+    kind = "Fix" if later and (match["task"] or not state.get("fix_kind")) else native_kind
     # Readiness checks run before the round's status commit.
     approval = _approval(match["key"], item, top) if match["task"] else None
     if remote:
@@ -244,20 +245,23 @@ def _work(args: argparse.Namespace) -> bool:
         claude = []
     else:
         claude = ready(top, config, kind, on_codex, design=design, native=is_native)
-    _, chosen, why = repo.worker(config, kind.lower(), design, tool)
     review.bound_review(top, item, state, state.get("review") or {})
     findings, failing = _fix_round(state)
-    if not design:
-        failed = bool(findings or state.get("tests") or
-                      any(name == required or name.startswith(required + " (")
-                          for name, _ in failing for required in config.get("checks", [])))
-        chosen = _round_effort(chosen, family, failed)
+    failed = not design and bool(findings or state.get("tests") or
+                                 any(name == required or name.startswith(required + " (")
+                                     for name, _ in failing for required in config.get("checks", [])))
+
+    def build_choice(kind: str, native: bool) -> tuple[dict[str, str], str]:
+        _, choice, reason = repo.worker(config, kind.lower(), design, tool)
+        choice = _round_effort(choice, family, failed)
+        reason = "Claude failed this design round" if getattr(args, "fallback", None) else reason
+        requested = " requested" if native else ""
+        return choice, (f"Building {item} with {family.title()} ({choice['model']}, "
+                        f"{choice['effort']}{requested}) because {reason}")
+
+    chosen, building = build_choice(kind, is_native)
     if claude:
         claude[claude.index("--effort") + 1] = chosen["effort"]
-    why = "Claude failed this design round" if getattr(args, "fallback", None) else why
-    requested = " requested" if is_native else ""
-    building = (f"Building {item} with {family.title()} ({chosen['model']}, {chosen['effort']}{requested}) "
-                f"because {why}")
     if not on_codex or is_native:
         print(building, flush=True)
     answered = note is not None and ((asked_open or [{}])[-1].get("id") or codex.record(top, item).get("question_id"))
@@ -351,8 +355,8 @@ def _work(args: argparse.Namespace) -> bool:
             state["tool"] = selected
         state["round"] = round_number
         admission["round"] = round_number
-        if is_native and getattr(args, "land_rounds", None) is not None:
-            state["land"] = {"rounds": args.land_rounds, "stop": state.get("stop")}  # land's next run
+        if (is_native or remote) and getattr(args, "land_rounds", None) is not None:
+            state["land"] = {"rounds": args.land_rounds, "stop": state.get("stop")}  # a resumed land
         message = f"{item} is {state['status']}"
         if note is not None:
             message += "\n\nCoordinator note:\n" + ((question + "\n") if question else "") + "Answer: " + note
@@ -361,15 +365,16 @@ def _work(args: argparse.Namespace) -> bool:
         if remote:
             remote = box_rounds.prepare(top, remote)
             if not remote:
-                ready(top, config, kind, on_codex, design=design, native=route_native)
-                holding.close()
-                is_native = route_native
+                is_native = local_native()
                 if is_native:
+                    kind = native_kind
+                    chosen, building = build_choice(kind, is_native)
+                ready(top, config, kind, on_codex, design=design, native=is_native)
+                holding.close()
+                if is_native:
+                    print(building, flush=True)
                     owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
                     thread, fresh = None, "the Linux machine did not accept the build"
-                    if getattr(args, "land_rounds", None) is not None:
-                        state["land"] = {"rounds": args.land_rounds, "stop": state.get("stop")}
-                        repo.commit_state(message, repo.write_state(item, state, top), top=top)
                 else:
                     holding.enter_context(codex.hold(top, item, kind))
                     admission = holding.enter_context(machine.agent_slot(
