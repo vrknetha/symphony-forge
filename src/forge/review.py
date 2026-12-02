@@ -390,8 +390,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
                         "Ask the human to choose one more round, split or accept the remaining findings, "
                         "in these words:")),
                                accept or f"the {len(rows)} findings listed become follow-ups in Known issues with "
-                               "your reason; close then goes on to the checks, and merging "
-                               "is still a separate step.")
+                               "your reason. Close saves your choice and returns. The next close "
+                               "still requires passing checks before you can merge.")
 
 
 # --- the instructions ------------------------------------------------------------------
