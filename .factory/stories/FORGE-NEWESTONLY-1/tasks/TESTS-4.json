@@ -53,7 +53,7 @@
       "gain": 4,
       "harm": 2,
       "line": 17,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -72,42 +72,70 @@
       "security": false,
       "title": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
       "work": 1
+    },
+    {
+      "area": "tests/test_upgrade_waits_for_machine_runs.py",
+      "file": "tests/test_upgrade_waits_for_machine_runs.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 16,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Functional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "work": 1
+    },
+    {
+      "area": "test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree() in tests/test_tools_agent_sdk.py",
+      "file": "tests/test_tools_agent_sdk.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 37,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Functional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e947d07b712fdaf1527d74707e9595382d178a46a066758d2717db88c60dfa36",
-    "changed": "c02d7be61ecd9d9e674bf4e75ccdc6efa338073a3a9629bc205b735a428af4c9",
-    "commit": "a837e24375ea30b08e935489a28f9b3991b42638",
+    "branch_diff": "aa0862a7c358815dd32b12c63c7046cfb8ec71252bebfaebcebf9a036c7bdf93",
+    "changed": "16bc0217666b848944c5fea07a2de1fd80629b900ff4586418a5e35e605d1e60",
+    "commit": "78333366afe94eadd1bf1fa92afa0c2d20eba48b",
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - every local or CI run of tests/test_short_task_names_run_tests.py.\nThis branch changed the shared helper to `run_task(env, monkeypatch, notes, expected, keyword, *, empty=False, extra=\"\")` (tests/test_task_test_notes_select_tests.py:29), but its other caller was not updated. tests/test_short_task_names_run_tests.py:17 still calls `run_task(env, monkeypatch, adopted, \"tests/test_case_1.py::test_2\", {...}, \"\", extra=...)` and line 25 still calls `run_task(env, monkeypatch, False, \"tests/test_case_1.py::test_missing\", set(), \"\", empty=True)`. Each passes six positional arguments to a function that accepts five, so both `test_1_short_names_run_matching_tests[new]` and `test_2_empty_selections_fail_plainly` raise `TypeError` before any Forge command runs. The kept new-repo case of this rule is therefore red, and the suite is not green as the part's proof requires.\nFix: drop the third positional argument at lines 17 and 25 (and the now-unused `adopted` parametrize on test_1, or keep only its id).",
-        "file": "tests/test_short_task_names_run_tests.py",
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - every local or CI run of tests/test_upgrade_waits_for_machine_runs.py.\nThe branch changed the import on line 16 from `RELEASE, unsynced_up, up` to `RELEASE, up` and now requests `up` directly on line 23. `up` is defined as `def up(unsynced_up)` (tests/test_upgrade_command.py:185-186), and `unsynced_up` is defined only in that module (line 173-174); tests/conftest.py does not define or import it. Pytest resolves a fixture's own arguments from the requesting test's module, so `test_1_upgrade_names_runs_in_both_machine_lanes_before_install[new]` should end in a setup error, `fixture 'unsynced_up' not found`, before any Forge command runs. Every other module that uses `up` imports both names (for example tests/test_upgrade_removes_merged_worktree.py:7 and tests/test_upgrade_version.py:10), and tests/test_upgrade_to_installed_release.py:25 on this branch does too.\nThe kept new-repo case of this rule is therefore red, the id stays in .test_durations, and the suite is not green as the part's proof requires.\nI did not run the test; this is from reading both files and conftest.py at the branch head. It is not a repeat of an earlier finding.\nFix: import `unsynced_up` again on line 16 (`from test_upgrade_command import RELEASE, unsynced_up, up  # noqa: F401`).",
+        "file": "tests/test_upgrade_waits_for_machine_runs.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
         "gain": 4,
         "harm": 2,
-        "line": 17,
+        "line": 16,
         "priority": "P1",
-        "title": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
+        "title": "Functional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
         "work": 1
       },
       {
-        "body": "Gain 2, Work 1, Harm 1\nThe part is meant to remove the helper branches no kept test uses, but some unreachable branches stay. tests/test_uistandards_words.py:32 is parametrized with `[False]` only, yet the body still has `if adopted: client = _adopted(repo)`. tests/test_upgrade_skips_model_review.py:65 now has only the `starter-pnpm` and `new-client-npm` cases, yet lines 69-72 and 82-85 still branch on `\"nested\"` and `\"engines\"`. Nested-lockfile rendering itself stays covered by tests/test_pnpm_ready_in_ci.py:45-52, so this is dead code only, not lost coverage.",
-        "file": "tests/test_upgrade_skips_model_review.py",
-        "gain": 2,
-        "harm": 1,
-        "line": 69,
-        "priority": "P3",
-        "title": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - CI runs `test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree[bundled-cli-new]` and `[design-preflight-new]`.\nNew evidence the settlement did not weigh: the round-1 finding on this file is marked `fixed: absent from a later review`, but the code at the branch head is unchanged from what that finding described. The mark comes only from the second review not repeating it.\nThe branch diff still removes the three lines that created `tmp_path/client` and wrote `settings` into its forge.toml before `_fresh_client`. At head, lines 34-37 build `settings` and then call `_fresh_client(repo, gh, tmp_path)` without writing it. `forge init` uses an existing forge.toml only when one exists (src/forge/init.py:248); otherwise it writes its defaults, where `[models.lite.claude]` is `claude-sonnet-5-5` with effort `low` (src/forge/init.py:104-106). Nothing between line 37 and line 259 sets `models.lite`; `settings` is now read only in the `read` branch (line 70).\nThe unchanged assertions still expect the removed settings: line 265 `fresh[\"options\"][\"model\"] == \"sonnet\"`, line 266 `effort == \"medium\"`, line 281 init model `sonnet`, line 283 assistant model `sonnet`. The SDK stub echoes `options.model` unchanged (tests/stubs/claude_agent_sdk.py:105, 137). Both cases should fail at line 265, and both ids stay in .test_durations as kept cases.\nI did not run the test; the failure is inferred from the code read.\nFix: restore the removed lines before `_fresh_client` (`client = tmp_path / \"client\"; client.mkdir(); (client / \"forge.toml\").write_text(settings, encoding=\"utf-8\")`).",
+        "file": "tests/test_tools_agent_sdk.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
+        "harm": 2,
+        "line": 37,
+        "priority": "P1",
+        "title": "Functional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
         "work": 1
       }
     ],
-    "id": "355af30b-1ef5-4f62-a0ac-edc460e95842",
-    "status": "blocked"
+    "id": "a7c23317-9ef1-40e6-82c1-abbd0dc8fa2e",
+    "status": "clean"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T04:47:05.106911+00:00",
@@ -126,6 +154,10 @@
       "at": "2026-12-02T06:28:57.451824+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:38:08.896373+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

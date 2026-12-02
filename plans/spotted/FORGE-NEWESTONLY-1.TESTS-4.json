@@ -34,6 +34,28 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_tools_agent_sdk.py\tFunctional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "kind": "edge",
+      "path": "tests/test_tools_agent_sdk.py",
+      "line": 37,
+      "text": "Functional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_upgrade_waits_for_machine_runs.py\tFunctional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "kind": "edge",
+      "path": "tests/test_upgrade_waits_for_machine_runs.py",
+      "line": 16,
+      "text": "Functional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "improve\ttests/test_combined_script_quick_test.py\tThe earlier-adopted guide case repeats the new-repo assertions outside this part's file range.",
       "kind": "improve",
       "path": "tests/test_combined_script_quick_test.py",
