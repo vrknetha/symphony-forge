@@ -1,6 +1,6 @@
 # Run all three build tools on your own Linux machine
 
-<n> parts · Risks: ... · New moving parts: ...
+7 parts · Risks: worker access on the Linux machine and deletion when turning it off · New moving parts: one shared remote round runner
 
 ## What changes for you
 
@@ -8,6 +8,8 @@
 - Sign in once per tool on the Linux machine with your own subscription, without API keys. (Source: your decision of 2 Dec 2026)
 - The laptop only coordinates. Build rounds, plan writing, cold reads and reviews can all run on your machine. (Source: your decision of 2 Dec 2026)
 - One design for every extra machine: `boxes = "ssh"` sends work to your machine through the same round code that `boxes = "aws"` uses for AWS boxes (story FORGE-PROVIDER-3), so the two never drift apart. This story builds that shared round code first, with your ssh machine as its first provider, and does not wait for the AWS stories; story FORGE-PROVIDER-3 later adds AWS boxes as a second provider of the same code. Moving AWS reviews and planning onto boxes is a later change to that shared code. (Source: your decisions of 2 Dec 2026)
+
+Design: none (the setup, work and stop commands stay the same, and the existing running row shows the machine name)
 
 ## Why
 
@@ -19,52 +21,54 @@ Forge can set up a developer’s Linux machine, but REMOTE-1’s unfinished ROUN
 2. **On a real Linux machine, each tool completes a normal Forge build round using the developer’s subscription. The worker’s tests run there, logs appear on the laptop, and commits return to the laptop’s branch.**
 3. **Forge shows which machine is running the build, uses no laptop build slot for it, and can stop it through the usual command.**
 4. **If the Linux machine cannot take a round, Forge explains why and runs it on the laptop. After a dropped connection, Forge brings back any remote commits before the item’s next round.**
+5. **Forge can write plans, read them cold and review changes on the Linux machine with the same sign-ins. Approval still belongs to you.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+- A build worker can read and change what your Linux login can access. Use a login with only the files and access the work needs.
+- Confirming turn-off deletes Forge’s folder on that machine. Forge first lists the work still there, including uncommitted changes, ignored files, stashes and commits that have yet to come back.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. **Existing setup and shared round code.**
+   - ROUND pins the contract in `src/forge/box_rounds.py`. One coordinator owns a round request, the decision to start or run locally, log and result handling, and the distinction between a refused start and a lost connection after a possible start. The request identifies the operation, item, tool, model and effort, starting Git commit and required base, and carries the prepared brief and only the inputs that operation needs. The result carries the outcome, output and the operation’s returned changes. Keep admission and sign-in checks, checkout transfer and process control in the SSH provider. The guest uses the existing Forge tool drivers. Keep host and transport details out of tool execution so PROVIDER-3 can plug in AWS without replacing that execution or adding another worker dispatch path.
+   - ROUND proves the contract through `forge work` with Codex on the SSH test machine. It pins the lane entry fields for provider and host so LANES can show and stop that run. TOOLS uses the same path for Claude Code and Antigravity. Reuse `forge lanes --box setup --host <name>`, `box.json` and the existing per-clone folder. TOOLS checks each tool on Linux independently. A missing tool, expired sign-in or missing trust affects only that tool. Keep the pinned Forge and tool checks, including the Codex kit and trust. Return readiness and the next step without sending credential or trust files. The developer signs in through each tool on Linux. Forge sends no API keys, sign-in files or laptop tool environment to the machine.
+   - Preserve the existing off-by-default behavior and confirmation before deletion. A new client repo opts in through the existing setting and setup command. An existing client repo gets the same behavior after upgrade and sync. If it already has an SSH setup, reuse its saved host and clone without converting the record or signing in again. Use the existing setup test to show that an available family can start even when another cannot, and keep its turn-off witness.
+2. **A normal build on Linux.**
+   - Prepare the approved task or fix on the laptop with the usual branch, brief, model, effort, notes and scope. Dispatch before local tool readiness or a native laptop handoff. Run in a new worktree in the saved clone from the exact prepared commit and default-branch base. Send the commits directly over SSH, so there is no GitHub sign-in step on Linux. Keep commit hooks and run the worker’s ordinary `forge test` in that worktree using the machine’s test lane. Use a full brief when switching machines, with tool sessions staying where they were created. Keep the existing worker question and answer flow and the worker’s committed proof. The laptop follows the ordinary work log while the round runs and checks the returned commits before updating its item branch. Close still validates the result through its existing checks.
+   - The SSH command test must see the chosen tool, a real `forge test` invocation with the worker environment in the Linux worktree, a log line before the round ends, and a commit from that worktree at the laptop branch tip. Use the same test for the three families. Before accepting ROUND and TOOLS, run a normal `forge work <item>` once for each family they add, with the candidate Forge build on both machines and a real developer subscription sign-in on Linux. Record the tool, Forge version, the host’s test output, the streamed log line, and the matching Git tips on both machines. Redact sign-in details. The SSH test machine proves the workflow. The real runs prove subscription use and Linux support.
+3. **Place and stop.**
+   - ROUND registers the remote run with its named host in the existing lane entry and leaves the laptop’s build places free. LANES surfaces that entry in `forge lanes` and `forge lanes --json` and labels the existing pane row with the same name. Use the row’s existing output and stop controls. Remote work uses the host’s build capacity. Keep the laptop row and capacity count for work that runs locally.
+   - `forge stop <item>` and the pane’s existing stop by run ID stop the recorded remote process tree by verified identity. A lost SSH connection or an unverifiable identity cannot produce a stop confirmation. Keep its pending round available for recovery. The command test holds a remote build open, starts a local build with its laptop slot, then stops exactly the remote build. Reuse the pane’s existing row, meter and stop tests.
+4. **Fallback and recovery.**
+   - When SSH is enabled but the host is missing, busy, unreachable, on the wrong Forge version, or unready for the selected tool, explain the reason and use the same tool and brief on the laptop. Do the same when the build checkout has local changes or the repo has submodules. Apply the existing host load and build-place limits before sending work. Transfer committed build input only. Prove an unreachable host, a busy host and an unavailable family through `forge work`, and show that laptop fallback keeps the existing local behavior and settings.
+   - Record the host, round ID and source commit locally before launch in the existing per-item runtime state. After a possible start, keep that identity through disconnects. On the next `forge work` (including work driven by `forge land`), under the item lock, check that round before merging the default branch or starting another turn. If it is still running or Forge cannot tell, give the next action. For an ended round, fetch its result into a private ref and bring its commits back by a fast-forward. On divergence or local edits that would be displaced, keep both sides, name the checkout and stop for resolution. Check the pending result even after `boxes` is turned off. Close and merge in the coordinating clone wait for this check before using a branch with a pending build. Keep the round folder and name any uncommitted work. The existing off preview and confirmation check the same active-round markers and refs that the provider writes, so they still see active rounds and unreturned work.
+   - Prove the lost connection through the command with a host commit already made. Show that close and merge cannot pass the pending round, that the next work recovers it before opening a new round even with SSH off, and that a retry cannot duplicate or overwrite the result. Exercise the same recovery on the real Linux machine before accepting RETURN.
+5. **Planning and independent checks.**
+   - PLAN routes the runner’s plan-writing and note-answering turns at `planrun._turn`. Pin the prepared-input transfer and result checks that READ and REVIEW reuse. Send the brief and exact current draft and read notes, including a saved owner edit during a resumed turn. Apply returned edits only to regular files at the named plan and read-note paths, after checking that their input bytes and story tip still match locally. Leave the existing runner in charge of committing the edit, recording a question and waiting for a person’s approval. The runner command test starts a draft, records an owner answer and checks that both turns used the host and that an intervening edit survives a late result.
+   - READ routes `forge read`, including the background runner’s cold read. Give the existing reader the same document, linked context and earlier answers it would see locally, using the current bytes. Keep the reader selection and read-only restrictions, including Antigravity’s filtered checkout. Use the readiness of the machine that will run the turn when selecting an eligible reader. Return findings through the current read-result checks. Write the notes on the laptop only if they still match the read inputs. The command test shows that a host reader sees the current plan and that a result for a changed plan or an attempted edit does not replace local work.
+   - REVIEW routes the model turn inside `forge close` through the same runner. Give the chosen reviewer the existing isolated review snapshot, including its filtered diff, base, head and rules. Use the same checks on returned findings and preserve family exclusions, retries, fallback family selection and gates for serious findings. Keep approval, review records and close tests with the existing coordinator. The close command test has the host reviewer flag a finding on the current change, shows that it blocks close, and verifies that the snapshot and branch are protected from reviewer edits.
+   - For all three operations use the same per-tool host sign-in, placement and explanation on fallback as for build rounds. Select the host before checking laptop tool readiness or handing off to a laptop session. Fall back only before a possible start. Bind returned text and files to the request and inputs. Accept findings from read and review, with no file edits. Reuse the turn-off check for active operations. Before accepting each part, record the host and result from a real Linux plan write and note answer, cold read or close review, respectively.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| ROUND | Start a Codex build on the Linux machine | Shared request, guest execution and result path with SSH as its first provider. Use the saved setup, stream logs, run tests and bring commits back. Register the host row without taking a laptop place. | 1, 2, 4 | `src/forge/box_rounds.py`, `src/forge/box_ssh_rounds.py`, `src/forge/worker.py`, `src/forge/machine.py`, `tests/ssh_host.py`, `tests/stubs/codex-app-server`, `tests/test_ssh_build_round.py` | `tests/test_ssh_build_round.py::test_1_build_tests_logs_and_commits_follow_the_selected_tool` (Codex), `tests/test_ssh_build_round.py::test_2_unavailable_host_explains_laptop_fallback` (unreachable and busy), `tests/test_work_rounds_merge_default.py`, real Linux Codex build and tests | REMOTE-1/HOST | no | |
+| RETURN | Bring back work even if the connection drops | Finish the shared pending-round check and the SSH recovery path. Wire recovery into work before branch updates and hold close and merge until the result is known. | 4 | `src/forge/box_rounds.py`, `src/forge/box_ssh_rounds.py`, `src/forge/worker.py`, `src/forge/close.py`, `src/forge/merge.py`, `src/forge/box_ssh.py`, `tests/ssh_host.py`, `tests/test_ssh_round_recovery.py`, `tests/test_host_setup.py` | `tests/test_ssh_round_recovery.py::test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off`, `tests/test_host_setup.py::test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_folder`, real Linux disconnect and return | ROUND | no | |
+| LANES | See and stop the run from the laptop | Show the host and keep the laptop slot free in the existing CLI and pane. Stop the verified remote process through the usual command and preserve recovery. | 3 | `src/forge/machine.py`, `src/forge/box_ssh_rounds.py`, `src/forge/mod/hooks/register.ts`, `src/forge/mod/hooks/pane.test.ts`, `tests/ssh_host.py`, `tests/test_ssh_round_lanes.py` | `tests/test_ssh_round_lanes.py::test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops`, `tests/test_stop_releases_abandoned_item.py`, `src/forge/mod/hooks/pane.test.ts` (host label, meter and existing stop controls) | RETURN | yes | |
+| TOOLS | Add Claude Code and Antigravity builds | Check readiness per tool and run all three through the same build path. Update the shipped build and setup guidance and the command listing. | 1, 2, 4 | `src/forge/box_ssh.py`, `src/forge/box_ssh_rounds.py`, `src/forge/box_rounds.py`, `src/forge/machine.py`, `src/forge/templates/skill.md`, `src/forge/templates/brief.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `docs/commands.md`, `tests/ssh_host.py`, `tests/test_host_setup.py`, `tests/test_ssh_build_round.py` | Extend `tests/test_ssh_build_round.py::test_1_build_tests_logs_and_commits_follow_the_selected_tool` to Claude and Antigravity and `::test_2_unavailable_host_explains_laptop_fallback` to one unavailable family. Update `tests/test_host_setup.py::test_1_setup_checks_the_machine_and_says_what_is_missing`. Run `tests/test_trim_skills.py`, `tests/test_split_page.py::test_4_sync_keeps_the_command_page_current`, and real Linux Claude and Antigravity builds and tests. | LANES | no | |
+| PLAN | Write plans on the Linux machine | Run the existing planner’s write and answer turns there and take back only the plan and its notes. | 5 | `src/forge/planrun.py`, `src/forge/box_rounds.py`, `src/forge/box_ssh_rounds.py`, `tests/ssh_host.py`, `tests/test_ssh_plan_round.py` | `tests/test_ssh_plan_round.py::test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit`, `tests/test_runner_plans_a_story_to_approval.py::test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit`, real Linux plan write and note answer | TOOLS | no | |
+| READ | Read plans cold on the Linux machine | Run the independent reader with the existing read-only inputs and accept its findings through the normal read command. Keep family selection aware of where the model will run. | 5 | `src/forge/story.py`, `src/forge/roles.py`, `tests/ssh_host.py`, `tests/test_ssh_read_round.py` | `tests/test_ssh_read_round.py::test_6_the_host_reads_the_current_plan_without_writing_it`, `tests/test_story.py::test_12_cold_read`, `tests/test_readloop_rounds.py::test_1_the_same_reader_reads_again`, real Linux cold read | PLAN | no | |
+| REVIEW | Review changes on the Linux machine | Run the existing reviewer against the prepared snapshot and return findings to close. Document that plan writing, cold reads and reviews now use SSH. | 5 | `src/forge/close.py`, `src/forge/roles.py`, `src/forge/review.py`, `src/forge/review_retry.py`, `src/forge/review_process.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/ssh_host.py`, `tests/test_ssh_review_round.py` | `tests/test_ssh_review_round.py::test_7_a_host_review_blocks_close_on_the_current_change`, `tests/test_antigravity_review.py::test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refused`, `tests/test_trim_skills.py`, real Linux close review | READ | no | |
 
-New moving parts: none
+New moving parts: one shared remote round runner (1, 2, 4, 5).
 
 ## Notes
+
+- REMOTE-1/HOST is already in the repo. When handing over to the builders, retire the unfinished REMOTE-1/ROUND through the existing story-drop command and record that REMOTE-2 replaces it. That command keeps the merged setup work. `plans/REMOTE-1.md` records the SSH fixture, Codex stub and existing setup checks that the new build test can reuse.
+- The owner’s 2 Dec 2026 decisions put SSH first and keep all three tools on the developer’s own subscription sign-ins. FORGE-PROVIDER-3 should reuse the working round request, guest execution and result contract from this story when it adds AWS. AWS provisioning, leases and credentials belong to its provider. AWS planning and reviews are later work.
+- TOOLS updates the SSH section of the coordinator guide, the worker brief and the lanes command listing, then refreshes the checked-in copies. Cover the setting, per-tool sign-in, where tests run, fallback and recovery, the existing stop control, and the turn-off preview. REVIEW adds the three planning and review operations to the same guide section once they work.
+- Keep each part near 400 changed lines by reusing the existing tool drivers, test machine and command fixtures. `close.py` and `review.py` are already at or near the 1,200-line limit, so put new round handling in the scoped modules and keep their calls small. New automated checks use Forge commands on a new repo and label their rule numbers with `STORY = "REMOTE-2"`. Keep the cheap one-test-per-rule and file-size checks in each builder round.
