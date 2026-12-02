@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/function_map.py\tA program a session-scoped fixture starts during a test's setup (here `python -m venv` for the empty SDK environment) marks only that worker's first test as required, though its coverage belongs to shared setup.",
+      "kind": "edge",
+      "path": "src/forge/function_map.py",
+      "line": 104,
+      "text": "A program a session-scoped fixture starts during a test's setup (here `python -m venv` for the empty SDK environment) marks only that worker's first test as required, though its coverage belongs to shared setup.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/function_map.py\tRecorder.profile records its own hooks for every test, disabling the unreached-test guard",
       "kind": "edge",
       "path": "src/forge/function_map.py",

@@ -14,7 +14,7 @@
       "gain": 5,
       "harm": 4,
       "line": 99,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 2,
       "security": false,
@@ -63,27 +63,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ddfc8c300fe66ded783e28d723b73168f760aa9819ac31c515592811709af4ca",
-    "changed": "0462540038dec1c5120cf2d8ae9b95e5b27a46054137c9b6565f86f294f105a6",
-    "commit": "05ede7aab62710951c7b40e4328e74f46ba020f6",
+    "branch_diff": "f69ecd767b85c834fb80a853c4356cca645fe20e8d83ed29deda5fa553293eef",
+    "changed": "c6cdd7c01b350ec168ce1909ef009503b8b112bc8e806c3bbd998aa24a75eae9",
+    "commit": "937c50ffeb961948642548527185b967f4b42d79",
     "dismissals": [],
-    "findings": [
-      {
-        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nCase: normal use - every test in Forge's real Linux full suite that uses the repo fixture (or any fixture depending on it) runs _sdk_ready during setup, which invokes python -I -c pass.\n\nNot fixed: `Recorder.launch` in `src/forge/function_map.py:90-104` and `tests/test_function_map_release.py:24-27` are unchanged since the previous review, so every `repo`-fixture test in Forge's suite is still marked `mandatory`, preventing the recorded release map from narrowing pull request tests by function.\n\nDuring setup of every test using `repo` (or dependent fixtures such as `gh`, `claude_session`, `fake_clock`, `claude_payload`, `codex_payload`), `pytest_runtest_protocol` (`src/forge/function_map.py:166-175`) holds `record.node = item.nodeid`. The function-scoped `repo` fixture (`tests/conftest.py:617-670`) copies `empty_claude_sdk` (which already contains `forge-sdk-ready`, created via `tests/conftest.py:551-555,148`) into `data` (line 663) and calls `_install_claude_sdk(bin_dir, data)` (line 670) -> `_claude_sdk_env(data, pin)` (`tests/conftest.py:184`) -> `_cached_sdk(env, pin)` (`tests/conftest.py:175`) -> `_sdk_ready(env)` (`tests/conftest.py:141`), which unconditionally runs `subprocess.run([python, \"-I\", \"-c\", \"pass\"], capture_output=True, timeout=10)` (`tests/conftest.py:131-132`). In `Recorder.launch` (`src/forge/function_map.py:90-104`), `program` is `\"python\"` and `words[1:2]` is `[\"-I\"]`, so `direct` is `False` (lines 94-95), `\"python\"` is not in the read-only tool set (lines 99-100), and lines 102-104 match `program not in {\"git\", \"gh\"}` and add `self.node` to `self.mandatory`. `tests/test_function_map_release.py:24-27` still only runs `ps`/`tasklist` in its temporary `tests/conftest.py` and does not exercise `_sdk_ready` or the real shared `repo` fixture.",
-        "file": "src/forge/function_map.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 102,
-        "priority": "P1",
-        "title": "Recorder.launch marks every test in Forge's suite as mandatory",
-        "work": 1
-      }
-    ],
-    "id": "feea9f87-a904-4ef2-adb1-b12b71a49017",
-    "status": "blocked"
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e09992bd-ca7a-4a2a-a70e-99bf3d0467ff",
+    "last_finding_number": 1,
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T14:02:15.685435+00:00",
@@ -155,6 +147,10 @@
       "at": "2026-12-02T10:22:37.336760+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:33:19.221549+00:00",
+      "step": "review"
     }
   ],
   "stop": {
