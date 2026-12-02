@@ -228,7 +228,10 @@ client repos get this check from the installed Forge command.
 Send every new idea through `forge start "<their words>"`. Never ask the human whether it is a
 story or a fix. Forge uses the same tool as a non-design build. If that tool matches this
 session, run the explorer and hand back its reply as instructed. Otherwise, Forge runs the
-explorer and acts on its reply directly. If a prompt for this session is lost, run the same
+explorer and acts on its reply directly. After two unreadable Antigravity replies, Forge
+tries one other available agent family once. Without a valid reply, nothing starts.
+New and existing repos get this behavior from the installed Forge command.
+If a prompt for this session is lost, run the same
 `forge start "<idea>"` again or read `forge next` to see the prompt and handback command.
 Only the session that holds the prompt can hand back. When the answer is a fix, the background
 runner builds, checks and merges it automatically.
