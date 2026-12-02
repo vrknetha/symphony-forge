@@ -173,6 +173,20 @@ and adoption name such a script, and step 9 of [Adopt a live app](adopt-referenc
 Set `fast_test` in a settings fix whose `--done` names `forge.toml` for a different selection. Supported runners with no related tests run none locally. A red CI still sends
 the item back to the worker.
 
+### Parallel test groups
+
+Set `groups = 4` in `forge.toml` to run four parallel jobs with any test runner. Each job runs its
+share of the tests related to the pull request. In the same settings fix, put `{group}` and
+`{groups}` in the `test` or `fast_test` command where the runner expects its shard number and total,
+for example `vitest run --shard={group}/{groups}`. The fix's `--done` names `forge.toml`.
+Forge fills these values per job and uses `1` for both outside CI. For a direct pytest command
+with pytest-split, Forge adds the split options automatically.
+
+The pull request job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
+When `groups` exceeds 1 and the command has no `{group}` placeholder or automatic pytest split,
+Forge uses one group. `forge doctor` and the generated workflow each show one warning. Add the
+runner's shard options in a settings fix whose `--done` names `forge.toml` to use more groups.
+
 ### Fast checks and always-run pytest files
 
 To include fast checks or a wider selection, set `fast_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), with
