@@ -1,0 +1,97 @@
+{
+  "branch": "task/FORGE-PROVIDER-1-INTAKE",
+  "chat": {
+    "approval": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "claude": null,
+    "conversation": "01a237ca-fb33-7750-b37c-f0189078a579",
+    "head": null,
+    "start": "5ecb80e05a4a7400a91ea29a98cebad09a6a4b97"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/aws/webhook.mjs",
+      "file": "src/forge/templates/aws/webhook.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 76,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Replacing the 503 webhook stub with 401 breaks tests/test_aws_setup.py::test_2_setup_makes_the_stack_once",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/aws/webhook.mjs",
+      "file": "src/forge/templates/aws/webhook.mjs",
+      "gain": 1,
+      "harm": 1,
+      "line": 51,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: LAUNCH owns Done-when 3's GitHub JIT one-job runner call",
+      "work": 1
+    },
+    {
+      "area": "test_3_only_a_signed_private_aws_job_event_counts() in tests/test_aws_webhook.py",
+      "file": "tests/test_aws_webhook.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 86,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: STATUS owns Done-when 3's full verified-readiness message",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9518cdd23afe4cc37972941f9c5853cd9bf6f219dac6064744b8d4494465b5a7",
+    "changed": "a76fe805fd1ef877626d27e07cf59b4fdbb6699b870fb3d1def9ab138dca02f9",
+    "commit": "1b7e546b50e6f9e1de6d1ef567c4415ee12f9e0f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "96911af8-401c-4cd8-b98d-9aa2537840ce",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T17:25:35.430419+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:26:17.330491+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:36:37.708813+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T17:37:01.840924+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:39:57.915640+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9ad36fc3-730f-400a-aca6-388b2f6f06f0",
+    "head": "e8874544ed044147c1b0d277491dd7aaabbfc5ba",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}
