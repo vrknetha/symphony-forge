@@ -1,6 +1,13 @@
 {
   "base": "ac24cef1abf50ba3cbdc6df20e08c49b591c060d",
   "branch": "fix/the-v1-2-56-full-test-run-github-run-468-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2359b-5e36-7412-bc37-f9f545652b2c",
+    "head": null,
+    "start": "36b62eab3d7d2fbc6aceee031af419aeb05fbb5a"
+  },
   "done_when": "tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references passes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
