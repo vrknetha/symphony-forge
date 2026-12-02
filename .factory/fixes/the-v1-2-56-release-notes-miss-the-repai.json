@@ -5,11 +5,100 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Release note omits required GitHub run reference format for custom repairs",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 9,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing approach-before-code commit \u2192 record Before coding lines",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "472bdb5bd49ffa550af687ab994759362c5e93d4c5b20fa34721ab9bb75e7837",
+    "changed": "90acf9bd991e01785f32d29fba61d3ac19ab96bfdb1e20f904273226f776392a",
+    "commit": "3a506677b8c7aec91102319ea8bf7273873101aa",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an agent upgraded to v1.2.56 follows the release notes and starts a custom repair fix naming the failed run in prose without `GitHub run <id>` or its Actions run URL, so the full suite never starts after merge and held story parts stay blocked.\n\n`src/forge/release-notes/v1.2.56.md:9` tells agents to merge \"the one `forge next` shows, or your own fix that names the failed run\" and says \"so no hand-started run is needed\". However, `launch-full-suite` in `src/forge/prcheck.py:294-315` (and `.github/workflows/forge.yml:375-396`) only dispatches the full suite for a non-`forge next` fix when its `why` or `done_when` matches `(?:\bGitHub run\\s+|{run_link})([0-9]+)\b` (that is, `GitHub run <id>` or the run's `.../actions/runs/<id>` URL) for a failed `schedule` or `workflow_dispatch` run of the full workflow on the default branch. A custom fix that names the run by display or workflow name (such as \"Full test suite\" or \"forge (forge.yml)\"), writes \"run <id>\" without \"GitHub\", or puts the reference only in the PR title/body silently exits 0 at `src/forge/prcheck.py:301` without starting the full suite. Update line 9 to specify that a custom fix must cite `GitHub run <id>` or the failed run's GitHub Actions URL in its Why or Done-when.",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 9,
+        "priority": "P1",
+        "title": "Release note omits required GitHub run reference format for custom repairs",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - `forge-pr-check` runs `proof.check` on this pull request and fails when the fix's Done-when has no `Proof list:` entry.\n\nThe branch commits contain no `Proof list:` paragraph (`Proof list` is `missing`). Because `forge.toml:9` sets `test_place = \"ci\"` and `src/forge/release-notes/v1.2.56.md` is not a `forge sync`-generated file, `src/forge/prcheck.py:656-663` and `src/forge/proof.py:282-303` require a `- Done when:` entry in a `Proof list:` commit paragraph (such as `- Done when: check: ...` for a docs-only fix) and fail `forge-pr-check` without one.",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 9,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\n`Approach before code` is missing from this branch's commit history (`Before coding:` with `Need`, `Simplest option`, and `Existing code reused` was not recorded in an empty commit before edits, per `src/forge/templates/brief.md:530-538`).",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "gain": 1,
+        "harm": 1,
+        "line": 9,
+        "priority": "P2",
+        "title": "Simpler: missing approach-before-code commit \u2192 record Before coding lines",
+        "work": 1
+      }
+    ],
+    "id": "5535ab9a-c0ce-45b6-9771-411b82c73d8f",
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T07:43:35.725760+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T07:50:47.462826+00:00",
+      "step": "review"
     }
   ],
   "why": "The v1.2.56 release notes miss the repair fix: a repair named in its own words now starts the full run after it merges"
