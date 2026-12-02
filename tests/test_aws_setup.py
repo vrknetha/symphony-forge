@@ -318,6 +318,16 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         **first_params, "MachineLimit": "4", "BoxesEnabled": "true", "RunnersEnabled": "true"}
     assert len(updates()) == 1 and len(creates()) == 0
 
+    # A substituted image without the approved owner must stop setup before a stack update.
+    saved = aws_state(repo.bin)
+    changed_image = aws_state(repo.bin)
+    changed_image["stacks"][STACK]["params"]["ImageId"] = "ami-aaaaaaaaaaaaaaaaa"
+    set_aws_state(repo.bin, {**changed_image, "ami_owner": "123456789012"})
+    clear_aws_calls(repo.bin)
+    refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa belongs to 123456789012, not Canonical")
+    assert updates() == []
+    set_aws_state(repo.bin, saved)
+
     # A role that AWS shows with another boundary, or none, is not verified.
     saved = aws_state(repo.bin)
     set_aws_state(repo.bin, {**saved, "role_boundaries": {f"{STACK}-timer": None}})
