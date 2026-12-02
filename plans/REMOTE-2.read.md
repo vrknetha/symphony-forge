@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-02T14:27:41.870811+00:00
-seconds: 329.901
-read_hash: 22aa2952ef99f679b9aa5ba7690ba635249e09bd
-round: 1
+read_at: 2026-12-02T14:45:03.664841+00:00
+seconds: 82.053
+read_hash: 89b247d5e9dbf6b01c73729ab9be45a5ee594182
+round: 2
 passed: no
-doc_seen: 22aa2952ef99f679b9aa5ba7690ba635249e09bd
+doc_seen: 89b247d5e9dbf6b01c73729ab9be45a5ee594182
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 67e37a73ce349722eb047fe34ec2ccb6cd1df27d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -77,3 +77,11 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - shipping LANES without updating run-reference.md leaves the documented lanes JSON, pane, and stop contract stale, and TOOLS adds a third shared-file dependency on machine.py for one listing line.
    Gain 4, Work 1, Harm 2
    Disposition: keep the guidance with the work it describes. LANES owns the run reference and listing, and TOOLS tells workers where to test and commit their proof.
+
+## Round 2
+
+7. Blocking: Sharing one remote Antigravity profile across writable and read-only turns leaves stale `config/skills.json` pointing at a prior build worktree during cold reads and reviews
+   Raise: Security
+   [REMOTE-2.md](file:///plans/REMOTE-2.md#L40) now shares one Antigravity profile folder per saved clone across builds, planning, cold reads, and reviews, and states "Apply the existing full-mode settings for builds and planning and the existing strict read settings and path guard for cold reads and reviews." In [antigravity.py](file:///src/forge/antigravity.py#L58-L60) and [antigravity.py](file:///src/forge/antigravity.py#L89-L96), `profile()` writes `config/skills.json` pointing to `checkout / ".codex/skills"` in `mode == "full"` and never deletes `config/skills.json` in `mode == "read"` because local runs use a separate `read-profile` directory. Reusing one profile directory across modes without explicitly removing `config/skills.json` when preparing a `read` turn leaves the previous build worktree's `.codex/skills` configured during independent cold reads and code reviews, bypassing the instruction/skill isolation enforced by [antigravity.py](file:///src/forge/antigravity.py#L170-L175). Pin removal of `config/skills.json` on `read` turns in the shared profile and test a `read` turn after a `full` turn.
+   Case: normal use - running a remote Antigravity cold read or code review in the shared clone profile after a remote Antigravity build or plan turn.
+   Gain 4, Work 1, Harm 4
