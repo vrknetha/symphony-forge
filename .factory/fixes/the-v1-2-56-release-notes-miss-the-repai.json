@@ -1,0 +1,16 @@
+{
+  "base": "8adec849a023f1ff34a18a260762f376ac119d66",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-repai",
+  "done_when": "src/forge/release-notes/v1.2.56.md tells agents that any merged repair of a failed full run starts the full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T07:43:35.725760+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The v1.2.56 release notes miss the repair fix: a repair named in its own words now starts the full run after it merges"
+}
