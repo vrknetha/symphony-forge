@@ -1,8 +1,90 @@
 {
   "branch": "task/FORGE-PLUGIN-1-RENAME",
+  "known": [
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 835,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Verify the replacement marketplace\u2019s source before installing at user scope",
+      "work": 2
+    },
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 848,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Verify the installed plugin\u2019s manifest name before removing forge@forge",
+      "work": 2
+    },
+    {
+      "area": "real_claude_sync_installs_from_local_release_tag() in tests/test_mod_install.py",
+      "file": "tests/test_mod_install.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 120,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Reload the replacement in a session with the old plugin enabled",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "28f238ecb9c903783320d61287ba1f14221ca186f073f11fc91b64b269a908af",
+    "changed": "3214a8e1ee35c07611d4dea660684c9117dec21b6bf98ada49952195fe980a3f",
+    "commit": "75fbc6a3e4a4f1fe21a859ee397d5c8b94eecdf0",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a client project has already registered a marketplace named `symphony-forge` from another repository.\nLine 835 accepts that registration by name alone. Sync then refreshes it and installs or updates its plugin at user scope. If it offers the matching entry, the later ID check also passes and sync can remove the genuine Forge install. Check the destination registration\u2019s source before updating or installing anything. On a mismatch, warn and leave both installations alone. Claude exposes the repository or URL in the [marketplace list output](https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-list).",
+        "file": "src/forge/sync.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 835,
+        "priority": "P1",
+        "title": "Verify the replacement marketplace\u2019s source before installing at user scope",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - sync runs between the catalog rename and the separate release cut.\nThe renamed catalog still points to the earlier release. Claude derives the listed ID from the catalog entry, while it uses the installed manifest\u2019s name for component namespaces and name conflicts. An old payload can therefore be listed as `symphony-forge@symphony-forge` while its tools still conflict under `forge`. Line 848 accepts that row and proceeds to uninstall the legacy copy. Verify the manifest name at the replacement\u2019s reported install path before cleanup. If it is still `forge`, keep the old install and issue the retry warning. [Claude Code\u2019s entry-name and manifest-name rules](https://code.claude.com/docs/en/plugins/loading#entry-name-and-manifest-name)",
+        "file": "src/forge/sync.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 848,
+        "priority": "P1",
+        "title": "Verify the installed plugin\u2019s manifest name before removing forge@forge",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a developer has the old pane loaded, runs sync, then types `/reload-plugins` and `/forge`.\nAfter installing `forge@forge`, the real-CLI test overwrites its isolated user settings with `{}`. That erases the enablement and marketplace declarations before the terminal session starts. The test can pass even if reloading a session that already registered the old `/forge` command fails. Initialize empty settings before registering the old marketplace, then keep the CLI-written settings through the reload test. [Claude Code\u2019s plugin loading stages](https://code.claude.com/docs/en/plugins/loading#check-which-stage-a-plugin-reached)",
+        "file": "tests/test_mod_install.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 120,
+        "priority": "P1",
+        "title": "Test: Reload the replacement in a session with the old plugin enabled",
+        "work": 1
+      }
+    ],
+    "id": "65239780-97db-48df-bed7-361a23900ded",
+    "status": "blocked"
+  },
   "reviewer": "codex",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
@@ -12,6 +94,10 @@
       "at": "2026-12-02T03:24:33.641948+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T03:46:47.866515+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
