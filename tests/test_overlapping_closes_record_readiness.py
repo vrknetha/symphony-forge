@@ -6,11 +6,14 @@ import sys
 import time
 from threading import Event
 
+import pytest
+
 from test_close import env  # noqa: F401
 
 STORY = "FIX-WHEN-TWO-CLOSES-RECORD-THE-SAME-ITEM-AS"
 
 
+@pytest.mark.platform
 def test_1_overlapping_closes_leave_a_complete_ready_record(env, tmp_path, monkeypatch):
     item, where = env.start_fix()
     env.open_pr("")
