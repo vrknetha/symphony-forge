@@ -5,6 +5,7 @@
     "rounds": 0,
     "stop": null
   },
+  "reviewer": "codex",
   "round": 2,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
   "status": "working",
