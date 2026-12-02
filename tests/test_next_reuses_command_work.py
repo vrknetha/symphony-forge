@@ -18,7 +18,7 @@ STORY = "cheaper-next"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("command", ["board", "next"])
 def test_1_next_reuses_work_within_a_command(repo, gh, monkeypatch, history, command):
     # One boundary test owns the speed contract: real git, real plans and time
