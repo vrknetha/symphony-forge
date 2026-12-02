@@ -1,6 +1,13 @@
 {
   "base": "8a9c649007e52366c39693d1e14123d105ffb3e8",
   "branch": "fix/the-default-branch-fails-these-tests-tes-10",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23794-faf6-78f2-a2ef-d7620959a47c",
+    "head": null,
+    "start": "0753002981baee28dbe261136cd4a9d106879489"
+  },
   "done_when": "These tests pass on the default branch: tests/test_fix_merging_the_default_branch_into_a_task_m.py::test_3_close_carries_dismissal_to_same_file_and_title_in_later_review, tests/test_lanes_ci.py::test_3_slow_tests_run_only_when_ci_opts_in",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
