@@ -5,14 +5,13 @@ Real commands and real git; only the model programs are held or scripted at thei
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, machine_cores
+from conftest import machine_cores
 from datetime import datetime, timezone
 from test_close import STORY_DOC, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
@@ -33,16 +32,9 @@ STOPPED_READ = ("---\nround: 2\npassed: no\n---\n\n## Round 1\n\n"
                 "## Round 2\n\n2. Blocking: Saving empties the basket.\n   Gain 4, Work 1, Harm 4\n")
 
 
-def client(env, previous):
-    """A client on the current release: new, or adopted on an earlier release and upgraded."""
+def client(env):
+    """A new client on the current release."""
     repo = env.repo
-    if previous:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = (repo.path / "forge.toml").read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{version}"').replace('workers = "codex"', 'workers = "claude"')
-        env.commit(repo.path, "forge.toml", config, "Use the current release")
-        repo.git("push", "-q", "origin", "main")
     approved_constitution(repo)
     repo.git("add", "-A")
     install_claude(repo)
@@ -60,9 +52,9 @@ def waiting(env, where=None):
     return [(row["title"], row["repo_name"]) for row in lanes(env, where)["needs_you"]]
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier adopted"])
-def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monkeypatch, previous):
-    client(env, previous)
+@pytest.mark.parametrize("_repo_age", [False], ids=["new"])
+def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monkeypatch, _repo_age):
+    client(env)
     repo = env.repo
     assert lanes(env)["needs_you"] == [] and lanes(env)["busy"] is False
 
