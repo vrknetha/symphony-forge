@@ -71,14 +71,24 @@ def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
 
 
 def push_after_checks(top: Path, branch: str, *, reviewed: bool = False,
-                      slot: Callable[[bool], None] | None = None) -> None:
+                      slot: Callable[[bool], None] | None = None, wait: bool = True) -> bool:
     """Wait before record pushes, but flush saved records even when the wait stops."""
     from forge import close, review
+    item = (review.branch_item(branch, top) or (branch, {}))[0]
+    if not wait:
+        try:
+            idle = after_code_ci(top, item, branch, repo.config(top), wait=False)
+        except repo.Refused:
+            # Keep the choice local if GitHub cannot confirm the code run is idle.
+            return False
+        if not idle:
+            return False
+        return close._push_ready(top, branch, reviewed=reviewed, wait=False)
     try:
-        after_code_ci(top, (review.branch_item(branch, top) or (branch, {}))[0],
-                      branch, repo.config(top), slot)
+        after_code_ci(top, item, branch, repo.config(top), slot)
     finally:
         close._push_ready(top, branch, reviewed=reviewed)
+    return True
 
 
 def _notice(message: str) -> None:
@@ -180,7 +190,8 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
 
 
 def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
-                slot: Callable[[bool], None] | None, admit: Callable[[], None]) -> None:
+                slot: Callable[[bool], None] | None, admit: Callable[[], None],
+                *, wait: bool = True) -> bool:
     explicit = "FORGE_CHECKS_WAIT" in os.environ
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     deadline = time.monotonic() + timeout
@@ -193,13 +204,14 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             seen = [(name, PASS if name in ("forge-pr-check", "Review pull request") else state)
                     for name, state in seen]
             failed = False
-            try:
-                _recover(top, item, sha, names, runs, seen)
-                _pending(item, [name for name in names if name != "forge-pr-check"], seen)
-            except repo.Refused as error:
-                if error.entry not in (REFUSALS["red"], REFUSALS["timeout"]):
-                    raise
-                failed = True  # Still let an earlier same-code retry finish before publishing.
+            if wait:
+                try:
+                    _recover(top, item, sha, names, runs, seen)
+                    _pending(item, [name for name in names if name != "forge-pr-check"], seen)
+                except repo.Refused as error:
+                    if error.entry not in (REFUSALS["red"], REFUSALS["timeout"]):
+                        raise
+                    failed = True  # Still let an earlier same-code retry finish before publishing.
             states = [] if failed else [state for _, state in seen]
             # Active jobs already keep the wait open. Recovery also reads their workflow;
             # another read here can get ahead of its still-stale aggregate check.
@@ -229,8 +241,8 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             active = any(state in (PENDING, QUEUED) for state in states)
             # Missing checks belong to the final gate after push. Only existing
             # queued or running CI can be cancelled by publishing these records.
-            if not active:
-                return
+            if not wait or not active:
+                return not active
             now = time.monotonic()
             if explicit and timeout > 0 and QUEUED in states:
                 deadline = now + timeout
@@ -249,7 +261,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
 
 
 def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
-                  slot: Callable[[bool], None] | None = None) -> None:
+                  slot: Callable[[bool], None] | None = None, *, wait: bool = True) -> bool:
     """Let the code's CI run end before close pushes only Forge's records on top of it."""
     from forge import close
     # Three dots: a replayed branch, whose remote head is no ancestor, shows its code and is skipped.
@@ -259,11 +271,14 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
     if (changed.returncode
             or any(path and not path.startswith((".factory/", "plans/spotted/"))
                    for path in paths)):
-        return
+        return True
     remote, head = repo.git("rev-parse", f"origin/{branch}", "HEAD", cwd=top).splitlines()
     if remote == head or close._pull_request(top, branch) is None:
-        return
+        return True
+    if not wait:
+        return _let_finish(top, item, remote, cfg["checks"], branch, None, lambda: None, wait=False)
     let_finish(top, item, remote, cfg["checks"], branch, slot)
+    return True
 
 
 def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progress: bool,
