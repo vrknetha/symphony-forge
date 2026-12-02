@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_effort_defaults.py\tStandard: Remove what your own change left unused",
+      "kind": "edge",
+      "path": "tests/test_effort_defaults.py",
+      "line": 79,
+      "text": "Standard: Remove what your own change left unused",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\ttests/test_effort_defaults.py\tSimpler: dead earlier-adopted branches, helpers and imports \u2192 delete the code only the removed cases reached",
       "kind": "simplify",
       "path": "tests/test_effort_defaults.py",

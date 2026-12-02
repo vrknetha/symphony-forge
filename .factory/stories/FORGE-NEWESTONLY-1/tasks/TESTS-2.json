@@ -39,6 +39,32 @@
       "security": false,
       "title": "Simpler: dead earlier-adopted branches, helpers and imports \u2192 delete the code only the removed cases reached",
       "work": 2
+    },
+    {
+      "area": "tests/test_effort_ladder.py",
+      "file": "tests/test_effort_ladder.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 104,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: weakened test - removed 'adopted' cases were the only check of a distinct input, not second runs",
+      "work": 2
+    },
+    {
+      "area": "tests/test_effort_defaults.py",
+      "file": "tests/test_effort_defaults.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 79,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Remove what your own change left unused",
+      "work": 2
     }
   ],
   "review": {
@@ -49,43 +75,33 @@
     "dismissals": [],
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - the close run and every CI run collect tests/test_ci_timing_inventory.py, which is the first entry of this part's Proof list.\n\nThe branch removes about 208 parametrized cases but does not change `.test_durations` (it is absent from the diffstat, although Scope allows it and the recorded approach says \"drop removed keys from .test_durations\"). At the branch head the file still names the removed ids, for example:\n- `.test_durations:806` `tests/test_database_review.py::test_6_reviews_hold_schema_that_breaks_the_skill[adopted-v1.2.2]` (case removed at this line)\n- `.test_durations:1710` `tests/test_lanes_tests.py::test_2_workers_and_close_share_one_test_lane[upgrade]`\n- `.test_durations:1517` `tests/test_guides_agree.py::test_4_...[previous release]` (the id is now `[new init]`)\n- `.test_durations:1597` `...test_6_...[missing-earlier-rounds]`, and roughly 200 more in the `test_d*` to `test_m*` range.\n\n`tests/test_ci_timing_inventory.py:26-27` asserts `not sorted(timings.keys() - nodeids)`, so it fails with \"Refresh .test_durations: N obsolete tests\". The plan's own proof for Done-when 1 requires `tests/test_ci_timing_inventory.py` to pass. Fix: delete the keys of every removed or renamed id from `.test_durations` in this branch.",
-        "file": "tests/test_database_review.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 28,
-        "priority": "P1",
-        "title": "Gate: proof list - test_1_recorded_timings_name_existing_tests fails because .test_durations keeps the removed ids",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 1\nRaise: Not done\nCase: normal use - every pull request still pays for these runs, and the proof after TESTS-4 (rules 1 and 3 select no collected id) cannot pass for this range.\n\nSecond runs on the v1.2.2 adopted fixture remain in this part's `test_d*` to `test_m*` range:\n\n- `tests/test_default_ci_runner.py:12-15`: the branch removed `adopted` and kept `explicit`, but both cases copy `tests/fixtures/adopted-v1.2.2/client` (line 15), so the kept case is still an earlier-adopted run and the test has no new-repo case. The removed case was the only one that checked the default pin here (`ubuntu-24.04`, line 34); the test's name still claims it. The explicit-runner rule on a new repo is already in `tests/test_ci_runner_selection.py:75-76`, so delete the test or make it a new-repo case.\n- `tests/test_design_context.py:77` `(\"claude\", True, False, False)`: `adopted=True` copies the fixture at line 26 (collected as `claude-True-False-False`, a rule-3 bare `True`).\n- `tests/test_init_uses_signed_in_tools.py:53` `(\"split\", False, True, True)`: `adopted=True` reads `fixtures/adopted-v1.2.2/client/forge.toml` at line 59.\n- `tests/test_fullcap_start.py:24`: `previous=True` is kept for `behind`, through `configured(env, previous)`, the same helper whose `[upgraded-client]` case this branch removed in `tests/test_local_base_gets_a_forward_step.py:17`.\n- `tests/test_fix_reviews_and_reads_record_their_cost.py:82` `existing_repo`: calls `_repo_adopted_on_the_previous_release` (line 125), the imported-helper pattern of plan rule (38).\n\nThe Proof list's check reports only rule 1 (\"only the 5 Rule 2 exceptions match Rule 1\"); rule 3's bare-`True` ids and rule 4's readers were not rerun for this range. Fix: remove these cases with the code only they reach, or state in the pull request why each is kept.",
-        "file": "tests/test_default_ci_runner.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate (a weakened test)\nCase: normal use - a change breaks the default runner pin on sync, or the effort step for a repo that starts above low, and the suite stays green.\nTwo removed sets were labelled adopted but varied another input that no kept case covers:\n- `tests/test_default_ci_runner.py:12`: both cases ran on the adopted fixture. The removed `adopted` case was the only one where the second `forge.toml` has no `runner` line and the test expects `ubuntu-24.04` (line 34). The kept `explicit` case can only reach `ubuntu-latest`, so `test_1_default_runner_is_pinned_and_explicit_runner_is_preserved` no longer checks the first half of its name: a sync that replaces a generated `ubuntu-latest` with the pinned default.\n- `tests/test_effort_ladder.py:104`: the removed `adopted-codex-medium`, `adopted-claude-xhigh` and `adopted-required-matrix-check` cases were the only ones starting at `medium` or `xhigh` (lines 111-116). Every kept case starts at `low` (line 118), so the retry from a higher configured effort, and Claude staying at `xhigh`, is unchecked.\nFix: keep the varied input and run it on a new repo: drop the fixture copy in the runner test, and pass `history=\"new\"` with `effort=\"medium\"` or `\"xhigh\"` in the ladder test.",
+        "file": "tests/test_effort_ladder.py",
         "gain": 3,
-        "harm": 1,
-        "line": 12,
+        "harm": 2,
+        "line": 104,
         "priority": "P1",
-        "title": "Not done: 2. No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+        "title": "Gate: weakened test - removed 'adopted' cases were the only check of a distinct input, not second runs",
         "work": 2
       },
       {
-        "body": "Gain 2, Work 2, Harm 1\n\nThe recorded approach says \"remove code reached only by removed cases\", and the standard says \"Remove what your own change left unused\". Most files only narrow the parameter list and leave the adopted path in place, so a reader still sees an earlier-adopted flow that can never run. Examples:\n\n- `tests/test_effort_defaults.py:52-76` `_existing_forge_toml_is_not_changed`, the `else` at lines 83-84 and the `test_upgrade_command` imports at lines 9-10 are unreachable with `[\"new\"]`; the test name still says \"existing_forge_toml_is_kept\".\n- `tests/test_effort_ladder.py:65-73` (the `history == \"adopted\"` setup) and lines 110-116 (`test-medium`, `test-xhigh`, `required-matrix-check-medium`).\n- `tests/test_libs_layout.py:285` onward: the whole adopted half of `test_6_existing_apps_keep_their_layout`.\n- `tests/test_feature_remove.py:47-50`, `:256-258`, `:561-582` (`_upgraded_adopted_app`) and `:592-595`.\n- `tests/test_guides_agree.py:2,4,9`: `json`, `shutil` and `ROOT` are now unused.\n- `tests/test_fast_test_ignores_own_package_version.py:16`: the `unsynced_up` and `_repo_adopted_on_the_previous_release` imports after `test_4` was deleted.\n- `if adopted:` / `if previous:` branches behind single-value `[False]` parameters across the range (for example `tests/test_design_first.py:29-30`, `tests/test_four_principles.py:88-91`, `tests/test_hotspots.py:195-200`).\n\nSeparately, several edits only join a multi-line parameter list onto one very long line (for example `tests/test_done_when_small_word_changes.py:14-19`, `tests/test_machine_test_lane_capacity.py:204`), which the standard says is not a reduction.",
+        "body": "Gain 2, Work 2, Harm 1\nRaise: Gate (a broken Standard)\nCase: rare - nothing fails at run time; a reader meets helpers and branches that no case can reach.\nRule: \"Remove what your own change left unused.\" The Approach line also says to \"remove code reached only by removed cases\". The branch narrows the parameters but leaves code that only the removed cases reached, in files it changes:\n- `tests/test_effort_defaults.py:79-84`: only `new` remains, so the `else` branch, the helper `_existing_forge_toml_is_not_changed` (lines 52-76) and the imports `RELEASE`, `_repo_adopted_on_the_previous_release` and `unsynced_up` (lines 9-10) are dead.\n- `tests/test_effort_ladder.py:110-116` and the `history == \"adopted\"` branch at 65-73.\n- `tests/test_fresh_clone_preserves_time_history.py:49-51` and `:106-108` (`if not checkpoint`).\n- `tests/test_live_lanes_survive_environment_changes.py:153-165` and `:171-177` (`if legacy`).\n- `tests/test_guides_agree.py:2`, `:4` and `:9`: `json`, `shutil` and `ROOT` are unused after the fixture rewrite.\n- `tests/test_fast_test_ignores_own_package_version.py:16`: the imports of `unsynced_up` and `_repo_adopted_on_the_previous_release` after `test_4` was deleted.\nThe single-value `adopted` and `previous` parameters, and shared helpers that other parts' files still call, are not part of this finding.\nAdds work: delete the listed dead code; F 1 x H 1 = 1; 2 x C = 4",
         "file": "tests/test_effort_defaults.py",
+        "follow_up": "Rare case outside normal use",
         "gain": 2,
         "harm": 1,
         "line": 79,
-        "priority": "P2",
-        "title": "Simpler: dead earlier-adopted branches, helpers and imports \u2192 delete the code only the removed cases reached",
+        "priority": "P1",
+        "title": "Standard: Remove what your own change left unused",
         "work": 2
       }
     ],
-    "id": "37bd46c2-ec9a-49da-971a-7a1b02fe9de7",
-    "status": "blocked"
+    "id": "4e8d7989-efe4-47c8-954c-d57f9f16f726",
+    "status": "clean"
   },
   "reviewer": "claude",
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-11-27T03:51:39.928003+00:00",
@@ -97,7 +113,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-02T00:27:58.203270+00:00",
+      "at": "2026-12-02T00:28:14.807466+00:00",
       "step": "review"
     }
   ],
