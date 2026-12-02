@@ -833,8 +833,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         continue
                     # ponytail: a running land --all owns every part in close, named or not;
                     # record the names it took if that wait ever hurts.
-                    if not _lock_free(top, item) or (state.get("status") in land.IN_CLOSE
-                                                     and not _lock_free(top, "all")):
+                    # The queue reads the pushed state, which a teammate's close can move ahead of this checkout.
+                    if not _lock_free(top, item) or (not _lock_free(top, "all") and nextstep.at_ref(
+                            top, item, state).get("status") in land.IN_CLOSE):
                         pending_repos.add(top)
                         continue
                     retries.pop(key, None)
