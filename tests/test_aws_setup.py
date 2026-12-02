@@ -421,6 +421,7 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     saved = aws_state(repo.bin)
     saved["actions"] = {"it-guard": {"ActionId": "it-guard", "BudgetName": STACK, "Status": "EXECUTION_SUCCESS", "Definition": {
         "IamActionDefinition": {"PolicyArn": stop_arn, "Roles": ["it-role"]}}}, **saved["actions"]}
+    saved.setdefault("attached", {})["it-role"] = [stop_arn]
     set_aws_state(repo.bin, saved)
 
     # A stop that never ran needs no reversal: a raise only moves the amount, and setup reads the action
@@ -492,9 +493,22 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     # It reverses the action and does not reset it, so AWS cannot run it again before the deletion.
     cross_budget(repo.bin, 310)
     assert blocked() == [stop_arn]
+    toml.write_text(re.sub(r"^aws_spend_stop = .*\n", "", toml.read_text("utf-8"), flags=re.M), "utf-8")
+    clear_aws_calls(repo.bin)
+    refused(setup(), "StopPolicy failed: Cannot delete a policy attached to entities.")
+    calls = aws_calls(repo.bin)
+    reversals = [index for index, call in enumerate(calls) if "REVERSE_BUDGET_ACTION" in call]
+    update = next(index for index, call in enumerate(calls) if call[:2] == ["cloudformation", "update-stack"])
+    assert len(reversals) == 1 and reversals[0] < update
+    assert not any("RESET_BUDGET_ACTION" in call for call in calls)
+    saved = aws_state(repo.bin)
+    assert blocked() == [] and saved["attached"]["it-role"] == [stop_arn]
+    assert saved["stacks"][STACK]["params"]["SpendStop"] == "405"
+    # IT detaches its policy before Forge retries the removal.
+    del saved["attached"]["it-role"]
+    set_aws_state(repo.bin, saved)
     done, kinds = stop_at(None)
-    assert executed(kinds, "REVERSE_BUDGET_ACTION")[0] < kinds.index("cloudformation update-stack")
-    assert executed(kinds, "RESET_BUDGET_ACTION") == []
+    assert not executed(kinds, "RESET_BUDGET_ACTION")
     assert "New machines can start again: AWS shows no spend stop on the budget." in done.stdout
     assert "Spend stop: none." in done.stdout
     stack = aws_state(repo.bin)["stacks"][STACK]
