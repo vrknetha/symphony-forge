@@ -120,7 +120,7 @@
     "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -135,13 +135,20 @@
     {
       "at": "2026-12-02T16:14:32.840939+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T16:14:58.637575+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "2dfc6f09186b6372b46b4fd45470319f4100d649",
-    "keys": {},
-    "round": null
+    "close": "af4a254a-8331-46eb-95ea-ee20a9ffa437",
+    "head": "4e776aa9a03017221f552a8eabc09407ca2ec6d7",
+    "keys": {
+      "the open P0 remote codex worktrees have no .codex/hooks.json in the host clone, bypassing forge's deny hook in src/forge/box_ssh_rounds.py": 1
+    },
+    "round": 1
   },
   "worker": "codex"
 }
