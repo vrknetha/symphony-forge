@@ -7,8 +7,67 @@
     "head": null,
     "start": "12b7151d0b47860b4be14a3e6417645f6cfb6c72"
   },
+  "known": [
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 189,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queued forge land --all leaves parked parts parked on a full-run hold",
+      "work": 1
+    },
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 189,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Approach before code commit \u2192 record the three-line approach before code",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a65c4ee2334bd228630030ff002e0b087b0ab48145d2a1eb2e1229bdb0a4a90e",
+    "changed": "9b4b0eda2087bb64d19281ada11fc6fa49f83ec01d51d869c2ba206cefb119a5",
+    "commit": "6a58318fe26b05555c3a8872fd38922b3dae0dc1",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a ready part already has a runner notice in `told` (from exhausted GitHub merge retries in agent-merge mode, or from an earlier ready-to-merge handoff in human-merge mode), a full run fails, and the owner runs `forge land --all` (or multi-item `forge land <a b>`).\n`src/forge/cli.py:189` only calls `stops.lift(..., keep_stop=True)` when `args.words == \"merge\"`, assuming `land` lifts its own notice (`# an earlier notice would keep the runner off the part; land lifts its own`). That assumption does not hold for queued `land` children: `_child` in `src/forge/land.py:1091-1092` (called from `_queue` at `src/forge/land.py:705` and `_train` at `src/forge/land.py:1033`) invokes `forge land <item>` with `FORGE_LAND_QUEUED=1`, so `src/forge/land.py:113` sets `queued = True` and `src/forge/land.py:137-138` (`if not queued and not os.environ.get(\"FORGE_RUNNER\"):`) skips `stops.lift`. When the queued child hits `merge.REFUSALS[\"red_default\"]` (`src/forge/merge.py:238` or `src/forge/land.py:289`), `src/forge/cli.py:189` skips `stops.lift` too and calls `runner.wake`, while `forge land --all` tells the user that the task continues when the suite passes. Because `data[\"told\"][item]` remains set, the woken runner hits `stops.parked(top, item, tree)` at `src/forge/runner.py:815-826`: in agent-merge mode it skips the part and never merges it after a passing suite; in human-merge mode it polls for a manual merge instead of waiting on `full_run`. Lift `told` with `keep_stop=True` in `src/forge/cli.py:189-190` for non-runner `land` refusals as well as `merge` (e.g., when `not os.environ.get(\"FORGE_RUNNER\")`, lifting each item in `[args.item]` for `merge` or `args.item` for `land`).",
+        "file": "src/forge/cli.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 189,
+        "priority": "P1",
+        "title": "Queued forge land --all leaves parked parts parked on a full-run hold",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe branch has no `Approach before code` empty commit (`Approach before code: missing`). While the diff itself is small and reuses `stops.lift` and `nextstep.at_ref` cleanly, the three-line pre-code approach record was omitted.",
+        "file": "src/forge/cli.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 189,
+        "priority": "P2",
+        "title": "Simpler: missing Approach before code commit \u2192 record the three-line approach before code",
+        "work": 1
+      }
+    ],
+    "id": "a230e13b-ab9f-40bb-918b-42262ac0506a",
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T16:19:49.846369+00:00",
@@ -23,6 +82,10 @@
       "at": "2026-12-02T04:43:39.368580+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T05:43:01.201039+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
