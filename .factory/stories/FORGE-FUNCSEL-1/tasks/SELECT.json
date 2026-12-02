@@ -1,6 +1,17 @@
 {
   "base": "3223100097d8169454217930fa62394a03ca6454",
   "branch": "task/FORGE-FUNCSEL-1-SELECT",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "f83b9ef0-f089-41d5-a81a-a2e8e71f1104",
+      "rounds": 0,
+      "start": "d3f343b81641df78cf6074d81d01ea92ac442f4e"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [
     {
       "area": "src/forge/templates/review-tests.py",
