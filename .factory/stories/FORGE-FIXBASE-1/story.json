@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-FIXBASE-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-02T17:01:19.614327+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Start independent fixes from the default branch",
+  "touches": 0
+}
