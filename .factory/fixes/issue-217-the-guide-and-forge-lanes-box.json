@@ -1,0 +1,16 @@
+{
+  "base": "adba7889d9b8e867f67396ceb410ea2dd00d12ba",
+  "branch": "fix/issue-217-the-guide-and-forge-lanes-box",
+  "done_when": "forge lanes --box setup's success line and the guide say build rounds do not run on the machine yet and run on the laptop",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T14:01:32.391795+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Issue 217: the guide and forge lanes --box setup say Codex build rounds start on the ssh machine, but no code sends a round there (REMOTE-1 part ROUND was never built). Until the machine runs rounds, setup's success line and the guide's 'Build rounds on a machine you own' section must say rounds do not run there yet and still run on the laptop"
+}
