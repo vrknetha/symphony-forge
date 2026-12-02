@@ -12,6 +12,98 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "ships() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Shipping upgrade-reference.md breaks existing sync and init inventory tests",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 169,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Moving upgrade details out of SKILL.md breaks four existing guide tests",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 1110,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: New/upgraded guides stay 4,000 chars below limit with shipped upgrade-reference.md",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bf5726beb242b9bcef38b383592d529ffd90aee28cec0c45872fac988f809916",
+    "changed": "08335647d3fd7537a83bcb83396db577f24b128abe7c4fd4056bfef3a3edf7c9",
+    "commit": "7f5d6300d42132ee412e0f7fa3e8dc10d1f260b7",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository test suite and pull request CI after forge init and forge sync start shipping upgrade-reference.md.\n\nAdding \"upgrade\" to the shipped reference list in src/forge/story.py:99-102 causes forge init and forge sync to write .claude/skills/forge/upgrade-reference.md and .codex/skills/forge/upgrade-reference.md, which breaks two exact-inventory test files that were not updated:\n- tests/test_setup.py:59-60 defines LISTED with only (\"run\", \"slow-ci\", \"prototype\", \"adopt\"), so test_28_sync (tests/test_setup.py:152-154, assert changed == LISTED) and test_29_doctor[fresh-rows0] (tests/test_setup.py:385-386, assert set(...) == (LISTED | SCAFFOLD)) both fail.\n- tests/test_split_ships.py:23-26 omits skills/forge/upgrade-reference.md from SOURCES, so test_3_sync_keeps_previous_output_and_gathers_new_owner (tests/test_split_ships.py:76, both plain and claude_node cases) fails on assert set(files) == {\"AGENTS.md\", *SOURCES, *GENERATED[case]}.\n\nAdd \"upgrade\" to tests/test_setup.py:60 and \"skills/forge/upgrade-reference.md\": \"src/forge/templates/upgrade-reference.md\" to SOURCES in tests/test_split_ships.py.",
+        "file": "src/forge/story.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 102,
+        "priority": "P1",
+        "title": "Shipping upgrade-reference.md breaks existing sync and init inventory tests",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running the repository test suite and pull request CI after moving detailed upgrade commands and guidance from SKILL.md into upgrade-reference.md.\n\nTrimming the action-table row and ## Upgrade Forge section in src/forge/templates/skill.md:169 and 1104-1110 (and synced .claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md) moved the exact strings asserted by four existing test files into src/forge/templates/upgrade-reference.md:45,59-64,80 without updating those tests:\n- tests/test_upgrade_command.py:591-594 (_repo_adopted_on_the_previous_release) and 636-642 (test_2_the_release_writes_both_hosts_files_whoever_runs_it) assert `forge upgrade <release>` is in SKILL.md's ## Upgrade Forge section (section.split(\"\\n## \", 1)[0] at line 641) and action table (line 642).\n- tests/test_board_guide.py:32-37 (test_14_synced_guides_explain_upgrade_time_backfill) splits SKILL.md on ## Upgrade Forge and asserts \"backfill\", \"as part of the upgrade\", \"next close\", \"opens the board\", \"reports what is still missing\", and \"nothing extra to type\" appear there.\n- tests/test_upgrade_advice_uses_fetched_default.py:40-42 (test_6_upgrade_advice_merges_the_fetched_default) asserts \"merge `origin/<default>` into your branch\" in SKILL.md alone.\n- tests/test_old_branches_explain_their_forge_pin.py:30-32,84-86 (test_1_old_branches_explain_the_pin_after_a_fetched_upgrade) asserts \"merge `origin/<default>` into\" in SKILL.md alone.\n\nAlso note tests/guide_text.py:7-9 (guide_with_references) only reads slow-ci, prototype, and adopt references; include \"upgrade\" there and update these four tests to check the shipped upgrade-reference.md (or guide_with_references).",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 169,
+        "priority": "P1",
+        "title": "Moving upgrade details out of SKILL.md breaks four existing guide tests",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - proving the Done-when item (\"New repos at setup and existing repos after upgrading and syncing get a guide at least 4,000 characters below the current limit, with the first upgrade step still in the guide, the detailed steps in a shipped reference linked from the action table, and the existing size and reference checks passing.\") through an end-to-end pytest test that fails without this fix.\n\nThis branch changes runtime behaviour in src/forge/story.py:99-102 and src/forge/templates/skill.md:169,1104-1110, yet maps Done-when to a manual check: entry in the Proof list and adds or updates no test. Every test cited in the Proof list would still pass if the Done-when line were false (and already passed before this fix):\n- tests/test_guide_loads_by_topic.py:6,17 only checks len(guide_body) <= PREVIOUS_GUIDE_SIZE - 50_000 (193,740), which passed at 193,529 characters before this fix and does not assert at least 4,000 characters of headroom (<= 189,740).\n- tests/test_guide_loads_by_topic.py:20-26 only verifies slow-ci-reference.md, prototype-reference.md, and adopt-reference.md; it never checks that upgrade-reference.md is shipped, linked from the action table, or holds the detailed upgrade steps, nor that the first upgrade step remains in SKILL.md.\n- tests/test_guide_loads_by_topic.py:9-10 only exercises forge init (not an existing repo after upgrading and syncing), while tests/test_upgrade_to_installed_release.py:81-86 only checks template equality for SKILL.md without checking guide size or upgrade-reference.md.\n\nUpdate tests/test_guide_loads_by_topic.py (or add a command-level test) to verify both forge init and an existing repo upgrade + sync produce both hosts' guides <= 189,740 chars with the first upgrade step in SKILL.md, the action-table link to upgrade-reference.md, and the detailed steps in the shipped upgrade-reference.md.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 1110,
+        "priority": "P1",
+        "title": "Test: New/upgraded guides stay 4,000 chars below limit with shipped upgrade-reference.md",
+        "work": 2
+      }
+    ],
+    "id": "6fd589c8-58ea-443d-bc15-9f7d167dfd95",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/story.py",
@@ -19,7 +111,7 @@
     "tests/test_setup.py",
     "tests/test_split_ships.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:07:06.944573+00:00",
@@ -29,6 +121,10 @@
       "at": "2026-12-02T17:12:47.832608+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:25:36.411454+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
