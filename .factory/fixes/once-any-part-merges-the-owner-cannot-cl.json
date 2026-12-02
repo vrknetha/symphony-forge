@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/ideas.py",
     "src/forge/intake.py",
@@ -12,12 +13,24 @@
     "tests/test_idea_list.py"
   ],
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T04:27:46.209756+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:28:04.666489+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Once any part merges, the owner cannot close the story if they no longer want its remaining parts."
+  "stuck": {
+    "close": null,
+    "head": "e1471029082e231df5a547d13e8192b4d6eff570",
+    "keys": {},
+    "round": null
+  },
+  "why": "Once any part merges, the owner cannot close the story if they no longer want its remaining parts.",
+  "worker": "codex"
 }
