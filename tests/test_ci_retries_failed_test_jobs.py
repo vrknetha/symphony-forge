@@ -3,6 +3,9 @@
 Audit: protects close/merge recovery and the shared attempt limit. Existing
 cancelled-run tests never supply failed groups. Only GitHub and time are fake;
 the command must request the retry and wait for later check results. No seam.
+If GitHub cancels the runner-loss retry, the commands wait for the third
+attempt and stop if it too is cancelled. The plain cancellation cases do
+not exercise this transition from runner loss. No new test seam is needed.
 Early progress failures extend this same command boundary: a quiet pytest run
 can fail before a later hang prevents its traceback. The earlier complete
 tracebacks do not cover this interrupted-output contract.
@@ -56,10 +59,19 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
     clock.gh.respond("run", "view", stdout='{"attempt": 2}')
     conclusion = "failure" if failure in ("runner-loss", "mixed", "pytest-timeout-2.3",
                                            "pytest-timeout-2.4", "fixture-error") else failure
-    clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": [
+    jobs = [
         {"name": "test group 1 of 2", "conclusion": conclusion, "databaseId": 701},
         {"name": "tests", "conclusion": "failure", "databaseId": 702},
-    ]}))
+    ]
+    if second == "cancelled":
+        _queue(clock, ["run", "view", "77", "--json", "jobs"],
+               json.dumps({"jobs": jobs}),
+               json.dumps({"jobs": [{**jobs[0], "conclusion": "cancelled"}, jobs[1]]}))
+        clock.gh.respond("run", "view", "77", "--job", "701", "--log", stdout="")
+        _queue(clock, ["run", "view", "77", "--json", "attempt"],
+               '{"attempt": 2}', '{"attempt": 3}')
+    else:
+        clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": jobs}))
     group_log = {
         "runner-loss": "",
         "mixed": "The runner has lost communication with the server.\nFAILED tests/test_app.py::test_total\n",
@@ -102,12 +114,18 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
         looks.append([_group("success"), _check("test group 2 of 2", "success"),
                       _check("tests", "failure"), OTHER])
         workflows.append(_workflow(5, 77, None, "in_progress", attempt=2))
+    last_attempt = 2
+    if second == "cancelled":
+        looks.extend([final, retrying])
+        workflows.extend([_workflow(5, 77, "cancelled", attempt=2),
+                          _workflow(5, 77, None, "in_progress", attempt=3)])
+        last_attempt = 3
     if failure in ("failure", "mixed", "timed_out", "cancelled", "fixture-error"):
         _queue(clock, RUNS, *_runs(failed))
         _queue(clock, RUN_LIST, _workflow(5, 77, "failure"))
     else:
         _queue(clock, RUNS, *_runs(*looks, final))
-        _queue(clock, RUN_LIST, *workflows, _workflow(5, 77, second, attempt=2))
+        _queue(clock, RUN_LIST, *workflows, _workflow(5, 77, second, attempt=last_attempt))
     clock.gh.respond("run", "rerun")
 
     done = clock.repo.forge(command, ITEM)
@@ -117,7 +135,9 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
         assert done.returncode == 1, done.stdout + done.stderr
         assert "Started the failed test jobs again once" not in done.stdout
         return
-    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]], done.stdout + done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * (last_attempt - 1), (
+        done.stdout + done.stderr
+    )
     assert "Started the failed test jobs again once; waiting for them." in done.stdout
     if second == "success":
         assert done.returncode == 0, done.stdout + done.stderr

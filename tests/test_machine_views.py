@@ -134,10 +134,14 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     assert ends and all(e["id"] in occurrences for e in ends)
     stub.write_text(source, "utf-8")
     assert repo.forge("work", item, "--note", "Yes").returncode == 0
-    problem = finding(priority, "Parser drops input")
+    problem = finding(priority, "Not done: Parser keeps input" if priority == "P1" else "Parser drops input")
     env.reviews(blocked(problem) if priority == "P1" else {"exit": 0, "report": report(problem)})
     # A finding has a review occurrence until the owner accepts it.
     closed = env.close(item)
+    if priority == "P1":
+        assert closed.returncode == 1, closed.stdout + closed.stderr
+        env.commit(folder, "app.py", "print('parser repair in progress')\n")
+        closed = env.close(item)
     row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
     result = [e for e in records(repo, "events.jsonl") if e["event"] == "review result"][-1]
     assert result["id"] in {o["id"] for o in row["occurrences"]}
@@ -196,12 +200,12 @@ def _next_rejects_the_first_placeholder_before_a_later_runnable_step(repo, gh):
     steps = [line for line in plain.stdout.splitlines() if line.startswith("Next: ")]
     # Outcome advice now refreshes remote merges before the command reads them.
     assert steps[0] == 'Next: git fetch origin, then forge story done BOARD "<outcome sentence>"'
-    assert "Next: forge work polish" in steps[1:]
+    assert "Next: forge land polish" in steps[1:]
     assert "record its outcome" in plain.stdout
     rows = {r["id"]: r for r in view(repo, "board")["items"]}
     assert rows["BOARD"]["next"]["command"] is None
     assert "record its outcome" in rows["BOARD"]["next"]["line"]
-    assert rows["polish"]["next"]["command"] == "forge work polish"
+    assert rows["polish"]["next"]["command"] == "forge land polish"
 
 
 def view(repo, command, cwd=None):
@@ -279,7 +283,7 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
     assert plain_next(repo)[0] == "forge task start BOARD/PAGE"
     assert repo.forge("task", "start", "BOARD/PAGE").returncode == 0
     folder = worktree(repo, "task/BOARD-PAGE")
-    assert plain_next(repo)[0] == "forge work BOARD/PAGE"
+    assert plain_next(repo)[0] == "forge land BOARD/PAGE"
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
     file = folder / ".factory/stories/BOARD/tasks/PAGE.json"
@@ -451,9 +455,9 @@ def _skipped_checks_fail_only_when_required(repo, gh, conclusion, required):
 
 
 @pytest.mark.parametrize("status,merge,command", [
-    ("started", "human", "forge work polish"),
+    ("started", "human", "forge land polish"),
     ("ready", "human", "forge close polish"), ("ready", "agent", "forge close polish"),
-    ("reviewing", "human", None), ("", "human", "forge work polish"),
+    ("reviewing", "human", None), ("", "human", "forge land polish"),
     ("stages passed", "human", None), ("stages failed", "human", None),
     ("stages skipped", "human", None), ("placeholder", "human", None)])
 def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merge, command, monkeypatch):
@@ -574,7 +578,7 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     event = rows["first"]["occurrences"][0]
     assert event["id"] == "check-run:111371488290:2026-10-04T10:00:00Z"
     assert rows["first"]["next"]["command"] == "forge work first"
-    assert rows["second"]["next"]["command"] == "forge work second"
+    assert rows["second"]["next"]["command"] == "forge land second"
     # A later completion under the same id is a different occurrence; status ids are GitHub's.
     prs[0] = pull(30, "fix/first", None, None)
     github(gh, prs)
@@ -663,8 +667,8 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     row = next(r for r in view(repo, "board")["items"] if r["id"] == "SHOP")
     # Approval is a gate; the visible stage follows the current next-step derivation.
     assert row["stage"] == "building"
-    assert row["children"][0]["next"]["command"] == "forge work SHOP/T1"
-    assert plain_next(repo)[0] == "forge work SHOP/T1"
+    assert row["children"][0]["next"]["command"] == "forge land SHOP/T1"
+    assert plain_next(repo)[0] == "forge land SHOP/T1"
     # The shipped views consume the same real run producers on new and upgraded clients.
     from test_worker import install_claude
     install_claude(repo)

@@ -8,6 +8,7 @@ import pytest
 from test_close import CLEAN, GREEN, env  # noqa: F401 (env is a fixture)
 from test_score_notes import _client_repo as setup_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-EXPAND-1"
 
@@ -146,7 +147,7 @@ def test_1_close_holds_a_migration_the_previous_release_cannot_run(
     # These checks follow the runtime refusal so the first red result identifies a missing gate.
     for host in (".claude", ".codex"):
         database = " ".join((repo.path / host / "skills/database/SKILL.md").read_text("utf-8").split())
-        forge_skill = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        forge_skill = " ".join(guide_with_references(repo.path / host / "skills/forge/SKILL.md").split())
         assert "Expand, then contract." in database
         assert "Migrations work with the previous release still running: expand, then contract." in forge_skill
 

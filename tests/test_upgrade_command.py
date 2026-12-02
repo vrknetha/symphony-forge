@@ -376,7 +376,7 @@ def _rerun_after_the_commit(up):
 
 
 def _close_refuses(up):
-    # A P1 at the bar proves that upgrade returns close's refusal and owner question. A pure
+    # An open P0 proves that upgrade returns close's refusal and owner question. A pure
     # upgrade skips the model review, so a hand edit in the fix brings the review back.
     assert up.run(RELEASE).returncode == 0
     (up.folder / "docs").mkdir(exist_ok=True)
@@ -384,8 +384,8 @@ def _close_refuses(up):
     up.repo.git("add", "docs/notes.md", cwd=up.folder)
     up.repo.git("-c", f"core.hooksPath={up.tmp / 'no-hooks'}", "commit", "-q", "-m", "Add a note",
                 cwd=up.folder)
-    blocker = blocked({**finding("P1", "The launcher pins the wrong release", ".forge/hooks.sh"),
-                       "body": "Gain 4, Work 1, Harm 2\nThe launcher runs the wrong release."})
+    blocker = blocked({**finding("P0", "The launcher pins the wrong release", ".forge/hooks.sh"),
+                       "body": "Gain 5, Work 1, Harm 5\nCase: normal use - The launcher runs the wrong release."})
     up.env.reviews(blocker, blocker)
 
     first = up.run(RELEASE)
@@ -403,7 +403,7 @@ def _close_refuses(up):
     steps = ours(up, started=False, installed=False, committed=False)
     assert done.returncode == 1  # close's own refusal code
     assert [line for line in done.stdout.splitlines() if line in steps] == steps
-    assert "1. P1, blocks the merge. The launcher pins the wrong release (.forge/hooks.sh:1)" in done.stdout
+    assert "1. P0, blocks the merge. The launcher pins the wrong release (.forge/hooks.sh:1)" in done.stdout
     assert "reached the round limit with open findings, so Forge stopped." in done.stderr
     assert "Ask the human" in done.stderr
     assert done.stderr.endswith(
@@ -438,7 +438,17 @@ def _hooks_inside_the_checkout(up):
 def _stale_forge_shadows_the_install(up, monkeypatch):
     stale = up.tmp / "stale"
     stale.mkdir()
-    conftest._install(stale, "forge", f"#!{sys.executable}\nprint('forge v1.0.0')\n")
+    # The adoption commit runs before the install. Keep real Forge available until
+    # the installer has put the new release behind the stale executable.
+    conftest._install(stale, "forge", f"""#!{sys.executable}
+import subprocess, sys
+from pathlib import Path
+
+if Path({str(up.tmp / 'uvbin' / 'forge')!r}).exists():
+    print("forge v1.0.0")
+else:
+    sys.exit(subprocess.call([sys.executable, {str(up.repo.bin / 'forge')!r}, *sys.argv[1:]]))
+""")
     monkeypatch.setenv("PATH", f"{stale}{os.pathsep}{os.environ['PATH']}")
 
     done = up.run(RELEASE)

@@ -199,7 +199,7 @@ def test_1_server_code_is_split_by_module(tmp_path_factory, lint_starter):
             added_file.unlink(missing_ok=True)
         output = result.stdout + result.stderr
         assert result.returncode != 0, output
-        assert "@nx/enforce-module-boundaries" in output, output
+        assert "@nx(enforce-module-boundaries)" in output, output
 
     _require_cases(live_run(tmp_path_factory)["api"], API_SECURITY_TESTS + API_ZOD_CASES)
 
@@ -217,7 +217,7 @@ def test_2_a_new_module_web_library_cannot_import_another_modules_server(lint_st
             pytest.skip(skip_reason)
         return
     copy, env, corepack = live
-    _check_module_web_boundary(copy, corepack, env, "@nx/enforce-module-boundaries")
+    _check_module_web_boundary(copy, corepack, env, "@nx(enforce-module-boundaries)")
 
 
 @pytest.mark.platform
@@ -231,8 +231,10 @@ def test_3_the_python_web_app_uses_the_same_libraries(repo, gh, tmp_path, tmp_pa
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
+    web_config = Path("apps/web/vitest.config.ts")
     for relative in PYTHON_REACT_PATHS:
-        _assert_first_commit_has(client, STARTER / relative, relative)
+        _assert_first_commit_has(client, STARTER / relative, relative, excluded=(web_config,))
+    _assert_first_commit_has(client, PYTHON_STARTER / web_config, web_config)
 
     for module in ("auth", "history", "organisations", "projects"):
         relative = Path("libs") / module / "contracts"
@@ -322,7 +324,7 @@ def test_6_existing_apps_keep_their_layout(repo, gh, tmp_path, case):
     _fixture_git(repo, tmp_path, "add", "-A", cwd=top)
     _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Sync the app guide", cwd=top)
     log = install_claude(repo)
-    item = re.search(r"Next: forge work ([^\s]+)", started.stdout)[1]
+    item = re.search(r"Next: forge land ([^\s]+)", started.stdout)[1]
     worked = repo.forge("work", item, cwd=top)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]

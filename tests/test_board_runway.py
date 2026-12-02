@@ -136,12 +136,16 @@ def test_7_first_screen(env, monkeypatch, previous):
                     (env.repo.path / "forge.toml").read_text("utf-8"))
     env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.repo.git("push", "-q", "origin", "main")
-    # Six fixes; the owner accepts the first P1 before the human merge wait.
+    # Six fixes; the owner accepts a repeated P0 before the human merge wait.
     for n in range(6):
         started = env.repo.forge("fix", "start", f"Speed up page {n + 1}", "--done", "It is fast", "--slug", f"speed-{n}")
         assert started.returncode == 0, started.stderr
     tree = worktree(env.repo, "fix/speed-0")
     env.commit(tree, "speed.txt", "fast\n", "Speed up the page")
+    env.reviews(blocked(finding("P0", "The page crashes on load")))
+    first = env.repo.forge("close", "speed-0", cwd=tree)
+    assert first.returncode == 1, first.stdout + first.stderr
+    env.commit(tree, "speed.txt", "faster\n", "Try a repair")
     closed = env.repo.forge("close", "speed-0", cwd=tree)
     assert closed.returncode == 1 and "reached the round limit" in closed.stderr, closed.stdout + closed.stderr
     accepted = env.repo.forge("close", "speed-0", "--resolve", "accept", "--reason",

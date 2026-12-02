@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from test_feature_command import _adopted_starter
+from test_feature_command import _adopted_starter, _lint_config
 from test_setup import _fresh_client
 
 STORY = "feature-keeps-projecttype"
@@ -28,4 +28,5 @@ def test_1_feature_keeps_nx_keys_and_renames_project_names(repo, gh, tmp_path, a
         assert project["name"] == f"@app/notes-{kind}"
         assert project["sourceRoot"] == f"libs/notes/{kind}/src"
         assert project["tags"] == [f"type:{kind}", "scope:notes"]
-        assert project["targets"]["lint"]["options"]["command"] == f"eslint libs/notes/{kind}"
+        linter = "oxlint" if _lint_config(client) == ".oxlintrc.json" else "eslint"
+        assert project["targets"]["lint"]["options"]["command"] == f"{linter} libs/notes/{kind}"

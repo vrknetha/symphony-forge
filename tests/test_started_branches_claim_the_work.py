@@ -125,7 +125,7 @@ def test_3_second_checkout_is_refused_with_the_first_starters_name(client, claud
     refused = second.forge("task", "start", "SHOP/SAVE")
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert "SHOP/SAVE is already started on task/SHOP-SAVE by First Starter." in refused.stderr
-    assert "Next: forge work SHOP/SAVE" in refused.stderr
+    assert "Next: forge land SHOP/SAVE" in refused.stderr
     assert second.git("branch", "--list", branch) == ""
 
 

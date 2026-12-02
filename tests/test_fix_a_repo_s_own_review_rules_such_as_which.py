@@ -5,6 +5,7 @@ import json
 
 from test_close import env  # noqa: F401 (pytest fixture)
 from test_proto_signoff import SOL_HIGH, _client, _decision, _green_full_run
+from guide_text import guide_with_references
 
 STORY = "FIX-A-REPO-S-OWN-REVIEW-RULES-SUCH-AS-WHICH"
 
@@ -58,7 +59,7 @@ def test_3_the_skill_and_agents_template_tell_clients_the_section_exists(env):
     assert ("Put the rules every review of this repo must follow under `## Review rules`, outside "
             "the forge:begin and forge:end lines") in agents
     for host in (".claude", ".codex"):
-        skill = flat((env.repo.path / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        skill = flat(guide_with_references(env.repo.path / host / "skills/forge/SKILL.md"))
         assert ("A rule every review must follow, such as which tests a kind of change needs, goes "
                 "under `## Review rules` in AGENTS.md, outside Forge's block") in skill
 

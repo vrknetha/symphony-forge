@@ -92,7 +92,7 @@ def test_6_the_constitution_lists_the_built_in_defaults_and_existing_apps_keep_t
     for host in (".claude", ".codex"):
         skills = top / host / "skills/forge"
         guide = (skills / "SKILL.md").read_text("utf-8")
-        constitution = guide.split("\n## App constitution\n")[1].split("\n## Adopt a live app\n")[0]
+        constitution = guide.split("\n## App constitution\n")[1].split("\n## Upgrade Forge\n")[0]
         assert outline_sentence in " ".join(constitution.split())
         outline = constitution.split("```markdown\n")[1].split("```", 1)[0]
         for rule in fixed_rules.splitlines():

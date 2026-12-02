@@ -75,7 +75,7 @@ def test_2_fix_kind_selects_the_same_worker_on_every_round(repo, gh, tmp_path, m
     shown = repo.forge("next", cwd=folder)
     assert shown.returncode == 0, shown.stdout + shown.stderr
     line = next(line for line in shown.stdout.splitlines()
-                if line.startswith("Next: forge work repair-the-app"))
+                if line.startswith("Next: forge land repair-the-app"))
     assert f"{family.title()} builds it" in line and f"models.{model_kind}" in line, line
     # Changing the allowance must not change the kind the start command recorded.
     for round_number in range(2):

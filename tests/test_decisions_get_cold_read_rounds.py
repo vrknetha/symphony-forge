@@ -33,11 +33,13 @@ def test_1_decisions_get_cold_read_rounds(repo, gh, tmp_path, previous):
     assert held.returncode == 1 and "has no disposition" in held.stderr
     dispose_all(notes)
     doc.write_text(doc.read_text("utf-8") + "\nDelete records after thirty days.\n", encoding="utf-8")
-    say(repo, "No findings.\n")
+    say(repo, "1. Not fixed 1: The decision lacks an exception for disputes.\n")
     second = repo.forge("read", "private-storage", cwd=where)
     assert second.returncode == 0, second.stdout + second.stderr
     assert "round: 2\n" in notes.read_text("utf-8")
     assert "passed: yes\n" in notes.read_text("utf-8")
+    assert "Disposition: keep - round limit, no builders" in notes.read_text("utf-8")
+    assert "Next: forge next" in second.stdout
     assert "status: proposed\n" in doc.read_text("utf-8")
     assert repo.git("status", "--porcelain", cwd=where) == ""
     assert {doc.relative_to(where).as_posix(), notes.relative_to(where).as_posix()} <= set(

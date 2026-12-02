@@ -136,7 +136,7 @@ def test_4_doctor_fix_batches_separately_landed_hand_edits(
                        for path in (synced / ".codex" / "skills").rglob("*.md"))
     assert len(generated) > 5
     current = {path.relative_to(synced).as_posix(): path.read_text(encoding="utf-8")
-               for directory in (".codex", ".claude", ".github", ".forge")
+               for directory in (".agents", ".codex", ".claude", ".github", ".forge")
                for path in (synced / directory).rglob("*") if path.is_file()}
     for name in ("AGENTS.md", "CLAUDE.md", ".gitattributes", ".gitignore"):
         if (synced / name).exists():

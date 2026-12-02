@@ -313,7 +313,7 @@ Cover invalid input, missing sign-in, CSRF and another account's records through
 Playwright walks new and changed UI flows as testing.md says, with zero retries and no sleeps.
 Fake only third-party services at their edge. Unit tests are only for pure logic with many cases.
 
-The type check and the root test script run api-types first, then typecheck, lint (ESLint, `ruff check` and
+The type check and the root test script run api-types first, then typecheck, lint (Oxlint, `ruff check` and
 `ruff format --check`), `mypy` with `strict = true`, `lint-imports`, pytest, hooks and
 Playwright. Run `node scripts/test.mjs` to install, build and run the whole check, as forge.toml's
 test command does.

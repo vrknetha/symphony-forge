@@ -35,7 +35,7 @@ def _pages(repo, gh, tmp_path, adopted):
     assert _apps(client) == before
     assert not [p for p in client.rglob("prospect-research.md") if ".git" not in p.parts]
     pages = {}
-    for name in ("SKILL.md", "fde.md"):
+    for name in ("SKILL.md", "prototype-reference.md", "fde.md"):
         copies = {(client / host / "skills/forge" / name).read_text(encoding="utf-8")
                   for host in HOSTS}
         assert len(copies) == 1, name
@@ -43,7 +43,7 @@ def _pages(repo, gh, tmp_path, adopted):
     skill = pages["SKILL.md"]
     return {
         "discovery": skill.split(" ## Discovery ")[1].split(" ## ")[0],
-        "prototype": skill.split(" ## Prototype ")[1].split(" ## ")[0],
+        "prototype": pages["prototype-reference.md"].removeprefix("## Prototype "),
         "step 1": skill.split("1. **Ideas and client notes.**")[1].split(" 2. **Brief.**")[0],
         "sales": skill.split("For a sales demo, save transcripts")[1].split("When the customer converts")[0],
         "fde": pages["fde.md"],

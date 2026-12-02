@@ -126,21 +126,21 @@ def test_5_the_guide_and_the_brief_give_the_move_over_steps(repo, client, adopti
             assert _flat(piece) in skill, (host, piece[:60])
         assert "git clean" not in skill, host
 
+    # Both clients get the guide. The brief now gives the same recipe only to work
+    # that names the API contract, regardless of how the client installed Forge.
+    if adoption != "new init":
+        return
     log = install_claude(repo)
-    if adoption == "new init":
-        started = repo.forge("fix", "start", "Read the move-over steps", "--done",
-                             "The worker reads the steps", "--kind", "mechanical", cwd=client)
-        assert started.returncode == 0, started.stdout + started.stderr
-        client = Path(re.search(r" in (.+)\n", started.stdout)[1])
-        item = "read-the-move-over-steps"
-    else:
-        item = "sync-the-discovery-guide"
+    started = repo.forge("fix", "start", "Move the API contract out of git", "--done",
+                         "The API contract is generated", "--kind", "mechanical", cwd=client)
+    assert started.returncode == 0, started.stdout + started.stderr
+    client = Path(re.search(r" in (.+)\n", started.stdout)[1])
     config = client / "forge.toml"
     config.write_text(re.sub(r'^workers = ".*"$', 'workers = "claude"', config.read_text("utf-8"),
                              flags=re.M), encoding="utf-8")
     repo.git("add", "-A", cwd=client)
     repo.git("commit", "-q", "--allow-empty", "-m", "Use Claude for the worker check", cwd=client)
-    worked = repo.forge("work", item, cwd=client)
+    worked = repo.forge("work", "move-the-api-contract-out-of-git", cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = _flat(calls(log)[-1]["brief"])
     for piece in STEPS + BRIEF_ONLY:

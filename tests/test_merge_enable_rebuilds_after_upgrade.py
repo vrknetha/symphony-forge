@@ -47,6 +47,10 @@ def test_1_merge_enable_rebuilds_same_fix_on_upgraded_default(unsynced_up, monke
         settings = 'merge = "human"\n' + settings
     current = repo.forge("--version").stdout.split()[-1]
     up.on_main("forge.toml", settings.replace(current, "v1.2.2"))
+    if not adopted:
+        hooks = ".forge/hooks.sh"
+        launcher = (repo.path / hooks).read_text("utf-8")
+        up.on_main(hooks, launcher.replace(f"forge_pin={current[1:]}\n", "forge_pin=1.2.2\n"))
     installed = up.tmp / "uvbin" / "forge"
     subprocess.run([sys.executable, str(repo.bin / "uv"), *install("v1.2.2")],
                    check=True, capture_output=True)

@@ -13,6 +13,7 @@ import subprocess
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from forge import repo, review
 
@@ -47,11 +48,11 @@ name: forge
 
 on:
   pull_request:
-  pull_request_target:
+  pull_request_target:<target-activities>
 <full-triggers>
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.action == 'closed' && '-closed' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'pull_request_target' && github.event.action != 'closed') }}
 
 permissions:
   contents: read
@@ -139,7 +140,7 @@ jobs:
         run: "echo 'docs only: tests skipped'"
 
   forge-pr-check:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request_target' && github.event.action != 'closed'
     name: Review pull request
     permissions:
       contents: read
@@ -213,7 +214,89 @@ jobs:
         run: |
           stats=$(git diff --numstat "$BASE_SHA...$HEAD_SHA")
           echo "$stats" | awk '{a += $1; d += $2} END {printf "Net lines: %+d (%d added, %d removed)\\n", a - d, a, d}' >> "$GITHUB_STEP_SUMMARY"
-<full-suite-job>"""
+<full-suite-job><repair-launch>"""
+
+# The privileged job runs the default branch's workflow with no checkout. The
+# merged fix record is data read from GitHub at the merge commit.
+REPAIR_LAUNCH = """\
+
+  launch-full-suite:
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action == 'closed'
+      && github.event.pull_request.merged
+      && github.event.pull_request.head.repo.id == github.event.repository.id
+      && github.event.pull_request.base.ref == github.event.repository.default_branch
+      && startsWith(github.event.pull_request.head.ref, 'fix/')
+    runs-on: <runner>
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Start the full test suite after a repair
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_WORKFLOW: "<dispatch-workflow>"
+        run: |
+          python -I - <<'PY'
+          import base64, json, os, re
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.parse import unquote
+          from urllib.request import Request, urlopen
+
+          env = os.environ
+          # GitHub reuses this run on reruns. A dispatch may have succeeded
+          # even if the first attempt did not receive GitHub's response.
+          if env["GITHUB_RUN_ATTEMPT"] != "1":
+              raise SystemExit(0)
+          event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          pr = event["pull_request"]
+          branch = event["repository"]["default_branch"]
+          slug = re.fullmatch(r"fix/([a-z0-9][a-z0-9-]*)", pr["head"]["ref"])
+          sha = re.fullmatch(r"[0-9a-f]{40}", pr["merge_commit_sha"] or "")
+          if (event["action"] != "closed" or not pr["merged"] or pr["base"]["ref"] != branch
+                  or (pr["head"]["repo"] or {}).get("id") != event["repository"]["id"]
+                  or not slug or not sha):
+              raise SystemExit(0)
+
+          api = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
+          headers = {"Authorization": "Bearer " + env["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json", "Content-Type": "application/json"}
+          try:
+              with urlopen(Request(f"{api}/contents/.factory/fixes/{slug[1]}.json?ref={sha[0]}",
+                                   headers=headers), timeout=30) as response:
+                  blob = json.load(response)
+          except HTTPError as error:
+              if error.code == 404:
+                  raise SystemExit(0)
+              raise
+          record = json.loads(base64.b64decode(blob["content"]))
+          # Match the text forge next saved, including its display-name cleanup.
+          def clean(value):
+              return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
+
+          branch_text = clean(branch)
+          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text),
+                             record.get("why", ""))
+          workflow = env["FULL_WORKFLOW"]
+          file = f"({clean(unquote(workflow))})"
+          if (record.get("kind") != "fix" or not why
+                  or not (why[2] == file or why[2].endswith(" " + file))
+                  or not record.get("done_when", "").endswith(
+                      f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}")):
+              raise SystemExit(0)
+
+          # One POST only. A rejected or uncertain response fails this job.
+          with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
+                               data=json.dumps({"ref": branch}).encode(), headers=headers), timeout=30):
+              print("GitHub accepted the request to start the full test suite.")
+          PY
+"""
 
 # A client's check runs the Forge release its default branch pins. A pull request that changes
 # that pin (an upgrade) is checked by the release it pins instead, installed from Forge's own
@@ -239,7 +322,7 @@ CHOOSE = r"""          pin() {
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import quicktest, sync
+    from forge import board_facts, quicktest, sync
 
     if repo.sample_data(top, cfg):
         return {}
@@ -303,6 +386,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                    else 6 if repo.pytest_split(top, cfg["test"]) else 1)
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
     test = "forge test --change" if ci_tests else cfg["test"]
+    dispatch_workflow = board_facts.full_workflow(cfg)
     full_run = repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
     test_install = ("      - run: " + ("uv tool install ." if source else sync.install_line(cfg["version"]))
                     + "\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
@@ -447,6 +531,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     workflow = (template.replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
+                .replace("<target-activities>", "\n    types: [opened, synchronize, reopened, closed]"
+                         if dispatch_workflow else "")
+                .replace("<repair-launch>", REPAIR_LAUNCH if dispatch_workflow else "")
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -491,7 +578,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<groups>", str(groups))
                 .replace("<group-list>", str(list(range(1, groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
-                .replace("<runner>", json.dumps(cfg.get("runner", repo.DEFAULTS["runner"]))))
+                .replace("<runner>", json.dumps(cfg.get("runner", repo.DEFAULTS["runner"])))
+                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
     if not ci_tests:
         start = workflow.index("  docs-check:\n" if "  docs-check:\n" in workflow else "  tests:\n")
         end = workflow.index("  forge-pr-check:\n")
@@ -552,8 +640,10 @@ def pr_check(args: argparse.Namespace) -> int:
             return 1
         if "tests" in cfg.get("checks", []):
             head_cfg = repo._config_text(story.show(top, head, "forge.toml") or "")
-            if docskip.only_docs(top, base, review.DOC_EXCLUDES,
-                                 allow_settings=not head_cfg["always_test"], head=head):
+            if (docskip.only_docs(top, base, review.DOC_EXCLUDES,
+                                  allow_settings=not head_cfg["always_test"], head=head)
+                    and not docskip.names_plan_test(review.commit_paragraph(
+                        top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):

@@ -59,7 +59,7 @@ def test_1_merge_waits_for_combined_ci_without_laptop_tests(env, tmp_path, previ
     remote = env.repo.git("remote", "get-url", "origin")
     other = tmp_path / "incoming"
     env.repo.git("clone", "-q", remote, str(other))
-    env.commit(other, "README.md" if previous else "incoming.txt",
+    env.commit(other, "README.md",
                "Original greeting\n\nKeep this paragraph.\n\nOther closing\n")
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
