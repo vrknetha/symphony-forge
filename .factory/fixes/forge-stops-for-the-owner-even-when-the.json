@@ -1,0 +1,23 @@
+{
+  "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
+  "branch": "fix/forge-stops-for-the-owner-even-when-the",
+  "done_when": "In new and upgraded client repos, forge land immediately gives the assigned worker the conflicting file list and one attempt, resumes normal checks after a repair, and asks the owner only when the worker needs a product decision or the same conflict remains.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "src/forge/worker.py",
+    "tests/test_land.py",
+    "tests/test_merge_refreshes_behind_base.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T17:00:12.097715+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge stops for the owner even when the worker could resolve an ordinary merge conflict, and the audit recorded waits of 46 minutes to 11 hours."
+}
