@@ -1,5 +1,6 @@
 {
   "branch": "task/FORGE-NEWESTONLY-1-TESTS-2",
+  "reviewer": "claude",
   "round": 1,
   "status": "working",
   "steps": [
