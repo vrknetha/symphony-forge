@@ -55,46 +55,13 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6012b6844b45487c464887441eda0cca432f3120071d8689d074931d37e5ee51",
-    "changed": "6176b5e693656d02e7d29bc1eab47158c75a562a1a3403e6a3a6976995241612",
-    "commit": "c6e68c2ec0b4e0c17839d2efe9f5b05e7e6054e4",
+    "branch_diff": "305cd64c04466cb42e5c3cd7fe7250add7abe09827ae6abbfbce0e19ede4a697",
+    "changed": "c854073edadffddc8a069b65fd09be44ef0c6ec0a8cc370fac103e95a986e4e1",
+    "commit": "f23fe2f5eb61da077865934b2dc9ecbee57b353e",
     "dismissals": [],
     "family": "antigravity",
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - A finding from round 1 is omitted in a clean, skipped, or repair round 2 and reappears in round 3.\n\n`review.number_findings` (`src/forge/review.py:258-276`) only seeds `old` from `previous.get(\"findings\", [])` while carrying forward `highest = previous.get(\"last_finding_number\", 0)`. Whenever an intervening round omits an earlier finding\u2014such as a clean round, a mechanical/skipped review (`findings = []`), or a repair review that omits a previously seen finding\u2014`previous[\"findings\"]` no longer contains that finding's identity. When a later round reports the same finding again (including when `review.run` restores an earlier dismissal from `review_history`), `old` misses it and `number_findings` allocates `highest + 1` instead of preserving its original number.\n\nThis breaks the existing test `tests/test_settled_rounds.py::test_2_review_keeps_all_settlements_and_blocks_only_new_findings` (`tests/test_settled_rounds.py:53-75`): round 1 records `[dismissed (#1), fixed (#2)]` (`last_finding_number=2`), round 2 is `CLEAN` (`findings=[]`, `last_finding_number=2`), and round 3 re-reports both findings so `review.run` carries `dismissed` forward. Because `previous[\"findings\"]` is empty, `number_findings` assigns `dismissed` number `3` instead of `1`, causing `src/forge/pr_block.py:50` to render `- Finding 3 (P1): ...` and fail the assertion for `- Finding 1 (P1): ...` at `tests/test_settled_rounds.py:75`.\n\nFix: build `old` and `highest` from prior review rounds (for example via `review_history.history(top, item)` or by persisting the identity-to-number history on `result`), not only the immediately preceding `previous` dict.",
-        "file": "src/forge/review.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 262,
-        "priority": "P1",
-        "title": "Functional: number_findings drops earlier numbers after an intervening round",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the repository test suite on this branch fails two existing close/dismissal tests that still assert pre-change finding numbers.\n\nThe branch updated `tests/test_dismissals_follow_findings_after_main_merge.py:48-49` for the new stable-numbering behavior in `review.number_findings` (`src/forge/review.py:268-275`), but left two existing tests asserting the old per-round renumbering from 1:\n1. `tests/test_close.py:495-506` (`test_2_gates_check_outcomes[dismissal_of_replaced_finding]`): round 1 has `\"The greeting is missing\"` (`#1`), and round 2 replaces it with `\"A different defect\"`. Because `#1` is now reserved and the new finding gets `#2`, `src/forge/close.py:508` emits `\"The review left serious findings open: finding 2 (A different defect).\"`, failing `tests/test_close.py:503` which expects `finding 1 (A different defect)`.\n2. `tests/test_fix_merging_the_default_branch_into_a_task_m.py:40-62` (`test_3_close_carries_dismissal_to_same_file_and_title_in_later_review`): round 1 dismisses `\"Saving loses the basket\"` (`#1`), and round 2 returns `[P2 \"Simpler: remove the cache\", P1 \"Saving loses the basket\"]`. Because `\"Saving loses the basket\"` now keeps `#1` (and the new P2 gets `#2`), `src/forge/pr_block.py:50` renders `- Finding 1 (P1): Saving loses the basket (app.py:2): dismissed because ...`, failing `tests/test_fix_merging_the_default_branch_into_a_task_m.py:61` which still asserts `- Finding 2 (P1): ...`.\n\nUpdate both existing tests to assert the new stable finding numbers so CI passes.",
-        "file": "src/forge/review.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 271,
-        "priority": "P1",
-        "title": "Functional: Existing tests in test_close and main-merge suite fail under stable numbering",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Gate\nCase: normal use - A user or agent adopting Forge in a new client repo or upgrading an existing client repo checks the Forge skill documentation for what each repo gets from this change.\n\nUnder this repository's review rules, a change to Forge must state what a new client repo (init or adoption of a live app) and an existing client repo (on upgrade to the new release) each get, and a change that omits this is a P1 Gate finding. `src/forge/templates/skill.md:2096-2099` (and the synced `.claude/skills/forge/SKILL.md:2096-2099` and `.codex/skills/forge/SKILL.md:2096-2099`) documents the new dismissal confirmation output and stable finding numbers, but does not state what a new client repo (init or adoption) and an existing client repo (on upgrade, including how pre-upgrade saved reviews without `finding_numbers` behave) each get. Compare `src/forge/templates/skill.md:2220-2222,2237,2253`.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 3,
-        "harm": 2,
-        "line": 2097,
-        "priority": "P1",
-        "title": "Gate: Change does not state what new and existing client repos each get",
-        "work": 1
-      }
-    ],
-    "id": "364233c4-e009-4429-96c0-241d8c912436",
+    "findings": [],
+    "id": "7c39374e-716c-421b-ad85-b8cedcc75ab5",
     "status": "clean"
   },
   "round": 2,
@@ -105,7 +72,7 @@
     "src/forge/review_skip.py",
     "tests/test_close_dismiss_open_findings.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T09:09:51.101840+00:00",
@@ -124,6 +91,10 @@
       "at": "2026-12-02T09:34:49.478295+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:41:29.788795+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
