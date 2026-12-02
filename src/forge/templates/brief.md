@@ -354,7 +354,11 @@ its record files for this choice. Selection reads paths and settings without loa
 A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
 groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
 init; existing repos get it on upgrade and sync.
-In CI-test repos, `forge test --change` selects the pull request's own source changes
+In CI-test repos, a worker's local `forge test --change` uses the same test selection as bare
+`forge test`. If a pytest change reaches more than a third of the test files, the worker runs
+the item's tests and required tests with the configured checks. GitHub Actions still runs
+its pull request selection. New repos get this at setup, and existing repos get it on upgrade.
+In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
 (`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
 counts only the pull request's own changes. Local-test repos keep all incoming changes in
 test selection and keep all groups after a merge. New and existing repos get this rule on
