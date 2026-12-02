@@ -1,6 +1,13 @@
 {
   "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
   "branch": "fix/if-codex-claude-and-antigravity-each-bui",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23578-13e2-79a3-b515-4c458266baf2",
+    "head": null,
+    "start": "4a20cc07316d2b26901d53eea4956e6e5e8ef083"
+  },
   "done_when": "An item built by all three families closes with an installed reviewer that did not build the latest round, and if merge requires another review, it uses the family that actually reviewed at close even after the shared setting changes.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
