@@ -1,6 +1,13 @@
 {
   "base": "fde463b0a9207da84d885837a664fa3e0e41e44b",
   "branch": "fix/the-default-branch-fails-these-tests-tes-8",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23671-69d0-79c1-a249-74247f9d2d08",
+    "head": null,
+    "start": "d512f0a72ad04d1c1a04e926ba16b69fba082b08"
+  },
   "done_when": "These tests pass on the default branch: tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
