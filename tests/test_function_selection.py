@@ -21,6 +21,8 @@ TESTS = {"tests/test_shop.py": ["test_a", "test_b", "test_other"],
          "tests/test_plain.py": ["test_one", "test_two", "test_three"]}
 ALL = {f"{file}::{name}" for file, names in TESTS.items() for name in names}
 REQUIRED = {"tests/test_required.py::test_required", "tests/test_mandatory.py::test_m"}
+# A shipped starter's test: Forge source that Forge's own tests do not collect.
+TEMPLATE = "src/forge/templates/starter-python/apps/api/tests/test_auth.py"
 
 
 def _tests(log: Path, file: str, names: list[str], comment: str = "") -> str:
@@ -59,6 +61,7 @@ def _source_repo(repo, tmp_path, log: Path, *, source: bool = True) -> str:
                'always_test = ["tests/test_required.py::test_required"]\n')
     repo.write(".gitignore", "__pycache__/\n.pytest_cache/\n")
     repo.write("src/forge/shop.py", SHOP)
+    repo.write(TEMPLATE, "def test_auth():\n    assert 1\n")
     _write_tests(repo.write, log)
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Release")
@@ -162,6 +165,12 @@ def test_3_pull_request_widens_when_the_map_is_unsafe(repo, tmp_path, monkeypatc
     stale = _map(tmp_path / "stale.json.gz", cut, tests=ALL - {"tests/test_plain.py::test_one"})
     ran, output = _run(repo, monkeypatch, log, 2, {1: stale, 2: stale})
     assert "tests/test_plain.py::test_one" in output and ran[1] | ran[2] == ALL
+
+    # A changed starter test template has no recorded tests, so it widens too.
+    _branch(repo, "template", cut, {TEMPLATE: "def test_auth():\n    assert 2\n"})
+    ran, output = _run(repo, monkeypatch, log, 2, {1: release_map, 2: release_map})
+    assert f"Running the full test suite: no test is recorded for {TEMPLATE} test_auth" in output
+    assert ran[1] | ran[2] == ALL
 
     # One group keeps the file-level selection, with or without a map.
     one_map, _ = _run(repo, monkeypatch, log, 1, {1: release_map})

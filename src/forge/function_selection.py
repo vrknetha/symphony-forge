@@ -8,6 +8,8 @@ from pathlib import Path
 from forge import fasttest, function_map, review
 
 WIDEN = "Running the full test suite: "
+# Forge's own tests. A starter's test template under src/forge/ is Forge source with no map entry.
+TEST_FILE = re.compile(r"tests/(.*/)?(test_[^/]*|[^/]*_test)\.py")
 
 # Appended to fasttest.SELECTION. The wrapper sees the full collection before pytest-split and
 # filters by test ID after it, so each group keeps the shard it has without the map.
@@ -67,7 +69,7 @@ def _changed(cut: str, data: dict) -> tuple[set[str], str]:
         path = Path(name)
         if name.startswith(review.BOOKKEEPING) or path.suffix != ".py" and name != "forge.toml":
             continue  # The file-level picker selects the tests that read other files.
-        if path.name.startswith("test_") or name.endswith("_test.py"):
+        if TEST_FILE.fullmatch(name):
             continue
         if not name.startswith("src/forge/"):
             return set(), f"{name} changed, and its effect on tests is not recorded."
@@ -120,7 +122,7 @@ def select(base: str) -> str:
         return ""
     changed = [name for name in _git("diff", "--no-renames", "--name-only", cut).splitlines()
                + _git("ls-files", "--others", "--exclude-standard").splitlines()
-               if re.search(r"(^|/)(test_[^/]*|[^/]*_test)\.py$", name)]
+               if TEST_FILE.fullmatch(name)]
     print(f"Function selection from release {tag}: {len(ids)} recorded tests, "
           f"{len(data['mandatory'])} always-run tests and {len(picked)} test files.", flush=True)
     return PLUGIN + "".join(f"{key} = {value!r}\n" for key, value in dict(

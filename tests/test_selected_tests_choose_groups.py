@@ -18,7 +18,7 @@ from test_merged_default_branch_pull_requests_run_normal_groups import _commit
 STORY = "FIX-ONE-GROUP-BY-SELECTION"
 
 
-def _selection_repo(repo, gh, tmp_path, command, *, source=True, name="client"):
+def _selection_repo(repo, gh, tmp_path, command, *, source=True, name="client", small=False):
     """A client with 12 related and 48 unrelated test files; return it, its base and the CI command."""
     client = _new_client(repo, gh, tmp_path, name)
     _branch(repo, client, "selected-groups")
@@ -26,7 +26,10 @@ def _selection_repo(repo, gh, tmp_path, command, *, source=True, name="client"):
             "full": PYTEST, "mixed": "forge test --pytest {base} && vitest run",
             "required": "forge test --pytest {base}"}[command]
     _settings(client, test=PYTEST, fast_test=fast, groups=4,
-              always_test=[f"tests/test_case_{i}.py" for i in range(3)] if command == "required" else [])
+              always_test=[f"tests/test_case_{i}.py" for i in range(3)] if command == "required" else [],
+              **({"test_select": "small"} if small else {}))
+    if small:
+        (client / ".test_durations").write_text("{}\n", "utf-8")
     if source:
         config = (client / "forge.toml").read_text("utf-8")
         config = re.sub(r'^repo = .*\n', '', config, flags=re.M)
@@ -106,10 +109,11 @@ def test_1_selected_test_share_chooses_groups(repo, gh, tmp_path, command):
 
 
 def test_2_forge_source_change_keeps_groups(repo, gh, tmp_path):
-    # Forge's grouped run reads the release test map, so its own src/forge/ change keeps all groups.
+    # Forge's grouped run reads the release test map, so its own src/forge/ change keeps all groups,
+    # also under Forge's own test_select = "small", whose time estimate picks one group.
     # A client with the same small change keeps its one-group choice.
     change = {"src/forge/leaf.py": "VALUE = 2\n"}
     for source, expected in ((True, "false"), (False, "true")):
         client, base, select, excludes, _, _ = _selection_repo(
-            repo, gh, tmp_path, "picker", source=source, name=f"client-{source}")
+            repo, gh, tmp_path, "picker", source=source, name=f"client-{source}", small=True)
         assert _one_group(repo, client, tmp_path, base, select, excludes, change) == expected
