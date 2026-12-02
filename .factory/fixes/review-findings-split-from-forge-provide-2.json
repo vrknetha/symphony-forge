@@ -15,20 +15,20 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6bae2c449d3c7e44b9d906766b7e3b3cf677e8beb11d90aeebd6bccf2eed6103",
+    "branch_diff": "cbaca31ebded73d0f3da58687b35b23b225a83e705e67c52c26667b904cb14fa",
     "changed": "af7dc34ec98c3bed0b832da9e292899396aa794e26eec7300c12b826e911e2c6",
-    "commit": "4899bf46c75566d748565bec0e543b26e91da0e1",
+    "commit": "5418fe68860ff1adf50e539bd3c83dd205774f41",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "5664cb98-b08a-4e13-baac-3dca1e92d9af",
+    "id": "768d93b2-8dcb-4fff-a8a4-4a2886447f7e",
     "last_finding_number": 0,
     "status": "clean"
   },
   "round": 9,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T09:21:01.193659+00:00",
@@ -110,6 +110,10 @@
       "at": "2026-12-02T12:14:48.438485+00:00",
       "round": 9,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T12:20:40.481369+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
