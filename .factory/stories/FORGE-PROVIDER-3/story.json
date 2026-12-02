@@ -11,9 +11,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a2342b-c9fa-77d1-a978-675f48728d80",
+    "conversation": "01a234c7-6dce-7062-be7c-b0d2c65c274e",
     "head": null,
-    "start": "9b510ae1d689d0af99c682e6b26db06ba493457c"
+    "start": "8c2849e6bbb423f2de43589bc265c5a2d1153f88"
   },
   "doc": "plans/FORGE-PROVIDER-3.md",
   "status": "approved",
