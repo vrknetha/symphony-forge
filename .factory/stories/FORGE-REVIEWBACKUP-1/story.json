@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-REVIEWBACKUP-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-02T17:02:20.210206+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Let owners name a backup reviewer",
+  "touches": 0
+}
