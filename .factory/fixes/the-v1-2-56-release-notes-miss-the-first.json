@@ -1,6 +1,13 @@
 {
   "base": "b509b0c7e2ef2977cb1a285533b74cc514414e2e",
   "branch": "fix/the-v1-2-56-release-notes-miss-the-first",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a234fc-b9ea-7381-9314-f49b4f4980a7",
+    "head": null,
+    "start": "8ce2eefc80f4fc855a84c523a4f12a02d65d1a2e"
+  },
   "done_when": "src/forge/release-notes/v1.2.56.md tells client agents what this part gives new and existing client repos (off unless runners = \"aws\"; setup makes the stack but no runner works until later parts ship) and names the open setup-permission findings as a known issue with a Workaround line; python3 .github/release-notes-check.py v1.2.56 HEAD passes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
