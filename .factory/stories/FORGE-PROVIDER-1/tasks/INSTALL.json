@@ -1,5 +1,16 @@
 {
   "branch": "task/FORGE-PROVIDER-1-INSTALL",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7b427c0f-cb5d-4e94-b093-9b32969f89e2",
+      "rounds": 0,
+      "start": "b22876ce3d440b90fd55d4c7bbb91b80197ef111"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
   "known": [
     {
       "area": "lift_stop() in src/forge/aws_install.py",
