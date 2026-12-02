@@ -1,0 +1,20 @@
+{
+  "base": "c0d7fc3cd8b1f0342ac3620e640146c835caa757",
+  "branch": "fix/when-antigravity-returns-two-unreadable",
+  "done_when": "After two unreadable Antigravity replies, forge start tries one other available agent family once, acts on a valid reply, and starts nothing if no valid reply is obtained.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/intake.py",
+    "tests/test_start_uses_builder_explorer.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T10:40:00.059631+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "When Antigravity returns two unreadable replies, Forge stops sorting the idea even when another agent family is available."
+}
