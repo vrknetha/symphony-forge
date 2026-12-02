@@ -83,4 +83,4 @@ def test_2_init_delivers_the_board_plugin(repo, gh, tmp_path, history):
     _claude(repo)
     done = repo.forge("init", "--actions", "yes", *args, cwd=client)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert ["plugin", "install", "forge@forge", "--scope", "user"] in _calls(repo), done.stdout
+    assert ["plugin", "install", "symphony-forge@symphony-forge", "--scope", "user"] in _calls(repo), done.stdout

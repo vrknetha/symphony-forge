@@ -897,6 +897,11 @@
       "key": "FORGE-ITEMREVIEW-1",
       "title": "Choose a reviewer for each item",
       "order": 135
+    },
+    {
+      "key": "FORGE-PLUGIN-1",
+      "title": "Give Forge\u2019s Claude Code plugin a unique name",
+      "order": 136
     }
   ],
   "epics": [
