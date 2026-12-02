@@ -1,0 +1,24 @@
+{
+  "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
+  "branch": "fix/handback-can-select-the-release-that-ope",
+  "done_when": "After an upgrade, a pending worker round completes handback with the release that opened it, and the next round starts only after refreshing the work branch and accepting the shared reviews setting.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/native.py",
+    "src/forge/repo.py",
+    "src/forge/worker.py",
+    "tests/test_tools_native_work.py",
+    "tests/test_work_rounds_merge_default.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T17:03:57.222208+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Handback can select the release that opened the round and still run the current checkout\u2019s code, while fresh work can reach an older release before refreshing the work branch and fail on the shared reviews setting."
+}
