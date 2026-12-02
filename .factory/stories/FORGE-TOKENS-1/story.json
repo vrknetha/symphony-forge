@@ -9,7 +9,15 @@
     "session": "defc2e85-5a69-4ec7-8d30-1a66f4aa5ff6"
   },
   "doc": "plans/FORGE-TOKENS-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-02T13:58:38.011375+00:00",
+    "because": "The owner holds it until the OPENAI_API_KEY secret exists for its live Codex proof; REMOTE-1 ROUND (issue 217) needs codex.py first",
+    "by": "vrknetha <vrknetha@gmail.com> 1796219918 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-25T03:37:48.737446+00:00",
