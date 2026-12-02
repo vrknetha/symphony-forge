@@ -148,7 +148,7 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str]:
+def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
@@ -168,7 +168,7 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
                 git("merge", "--abort", cwd=top)
                 first = (f"First, finish the merge of origin/{default}: run git merge origin/{default}, "
                          "resolve conflicts, and commit it before other work.\n\n")
-        pending[item] = match, top, first
+        pending[item] = match, top, first, recovered
     return pending[item]
 
 
@@ -188,8 +188,11 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, merge_first = prepare(item, selected)
+    match, top, merge_first, recovered = prepare(item, selected)
     repo.command_fact("prepared work", top, dict).pop(item)
+    if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
+            and not merge_first and note is None and not codex.record(top, item).get("question")):
+        return False  # Land can close the completed build without spending another repair round.
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module

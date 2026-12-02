@@ -127,12 +127,12 @@ def recover(top: Path, item: str) -> Result | None:
             or repo.run("git", "merge-base", "--is-ancestor", saved["source"], ref, cwd=top).returncode):
         raise repo.Refused(f"The build on {host} returned an unexpected commit. Forge kept it in {ref}.",
                            f"check {top} before running {retry}")
-    if head != result.head:
-        if (repo.current_branch(top) != saved["branch"]
-                or git("status", "--porcelain", "-uall", cwd=top)
-                or repo.run("git", "merge", "--ff-only", ref, cwd=top).returncode):
-            raise repo.Refused(f"Forge kept the build from {host} in {ref} because it could not update {top} safely.",
-                               f"resolve the changes there, then run {retry}")
+    if (repo.current_branch(top) != saved["branch"]
+            or repo.run("git", "merge-base", "--is-ancestor", ref, head, cwd=top).returncode
+            and (git("status", "--porcelain", "-uall", cwd=top)
+                 or repo.run("git", "merge", "--ff-only", "--no-overwrite-ignore", ref, cwd=top).returncode)):
+        raise repo.Refused(f"Forge kept the build from {host} in {ref} because it could not update {top} safely.",
+                           f"resolve the changes there, then run {retry}")
     if result.uncommitted:
         print(f"The build left uncommitted changes on {host} in {box_ssh_rounds.folder(saved)}/worktree:\n"
               f"{result.uncommitted}", flush=True)

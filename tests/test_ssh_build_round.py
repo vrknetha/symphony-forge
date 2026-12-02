@@ -229,6 +229,13 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert "Forge test ran in the Codex worktree" in busy.stdout
 
     host.forge(load=0)
+    (host.home / ".codex/auth.json").unlink()
+    signed_out = repo.forge("work", "BOARD/PAGE")
+    assert signed_out.returncode == 0, signed_out.stdout + signed_out.stderr
+    assert "Forge will build on this laptop because devbox has no signed-in Codex." in signed_out.stdout
+    assert "Forge test ran in the Codex worktree" in signed_out.stdout
+    host.sign_in()
+
     host.fail("input.bundle")
     transfer = repo.forge("work", "BOARD/PAGE")
     assert transfer.returncode == 0, transfer.stdout + transfer.stderr
@@ -237,7 +244,7 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert "Codex ended the turn: completed" in transfer.stdout
     assert "Forge test ran in the Codex worktree" in transfer.stdout
 
-    assert len([call for call in _stub(local_log) if "pid" in call]) == 3
+    assert len([call for call in _stub(local_log) if "pid" in call]) == 4
     assert not (host.home / ".local/bin/codex-app-server.jsonl").exists()
     assert not any("nohup" in call for call in host.calls())
 

@@ -168,14 +168,15 @@ def collect(top: Path, saved: dict[str, Any]) -> tuple[Result, str]:
 test -d "$run" || exit 1
 if test -f "$run/.done" && test "$(cat "$run/.done")" = 0; then
     cat "$run/result.json"
-elif test -f "$run/.done" || ! test -f "$run/request.json"; then
+elif test -f "$run/.done"; then
     git -C {clone} rev-parse refs/heads/{shlex.quote(branch)}
     git -C "$run/worktree" status --porcelain -uall
 else
     exit 1
 fi''')
     if ended.returncode:
-        raise box.ProviderError("pending", f"the round may still run at {folder(saved)}")
+        raise box.ProviderError("pending", f"the round may still run at {folder(saved)}. "
+                                "Check the round on the Linux machine before retrying")
     try:
         result = Result(**json.loads(ended.stdout))
     except (ValueError, TypeError):
