@@ -1,6 +1,13 @@
 {
   "base": "886590f32f8fcac7645326bf10691e8f20be6267",
   "branch": "fix/forge-can-say-an-item-is-ready-despite-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23603-88f6-7162-90d2-40841dc1c1a0",
+    "head": null,
+    "start": "343d51629fa5a798a91ced074117e3958e15f1ea"
+  },
   "done_when": "Forge next names the merge conflict, forge merge finds the existing open pull request and reports any actual blocker, and Needs you clears the round-limit question once the answer is recorded.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
