@@ -66,7 +66,7 @@ jobs:
       - name: Run the real starter stack and browser flows
         env:
           FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.starter_smoke_args }}
+        run: uv run --frozen --python 3.11 pytest -o verbosity_assertions=2 ${{ needs.select.outputs.starter_smoke_args }}
 
   organisation-invites-smoke:
     needs: select
