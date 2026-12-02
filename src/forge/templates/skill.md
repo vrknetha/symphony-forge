@@ -1990,6 +1990,9 @@ Earlier clients need no migration, and accepted sign-off records stay valid. Eve
 not wait for a full run.
 In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and merge freeze.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
+When you describe the repair in your own words, cite the failed full run as `GitHub run <number>`
+or paste its GitHub link in Why or Done when. Merging the repair requests one new full run on the
+default branch. New repos get this at setup. Existing repos get it on upgrade and sync.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
 Before the first committed review, this check stays pending. A stale or blocked review still
 fails. New repos get this rule at init. Existing repos get it after upgrade and sync.
