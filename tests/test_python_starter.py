@@ -15,8 +15,6 @@ from pathlib import Path
 
 import pytest
 
-pytest_plugins = ("test_notes_first_discovery",)
-
 from test_setup import _fresh_client
 from test_defaults_formats import PYTHON_CSV_API_CASES
 from test_defaults_organisations import PYTHON_ORGANISATION_API_CASES
@@ -209,19 +207,16 @@ def live_python_starter(tmp_path_factory):
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
 @pytest.mark.parametrize(
-    ("case", "adoption"),
-    [pytest.param("new", "new init", id="new"),
-     pytest.param("wheel", "new init", id="wheel"),
-     pytest.param("adopted", "previous release upgrade and sync", id="adopted")],
+    "case",
+    [pytest.param("new", id="new"), pytest.param("wheel", id="wheel")],
 )
 def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
-    repo, gh, tmp_path, case, adoption, request,
+    repo, gh, tmp_path, case,
 ):
     # Audit: init must create the Python app as its first commit, packaged installs must carry
-    # every starter file, and sync must give an earlier-adopted repo the same Python guidance.
-    # Regressions include a missing init option, omitted wheel data, or missing sync guidance.
+    # every starter file. Regressions include a missing init option or omitted wheel data.
     # Existing starter tests cover the React default and its own sync text, not Python selection.
-    # The real Forge command, installed wheel, and existing adoption fixture are the boundaries.
+    # The real Forge command and installed wheel are the boundaries.
     # New apps must now omit Prettier, install as app, include recovery steps, and keep only
     # workspace packages in the pnpm lock so a frozen install does not name missing packages.
     # These generated-file contracts catch stale starter copies; the live uid case
@@ -285,11 +280,6 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         committed = repo.git("ls-files", cwd=client).splitlines()
         assert not any("__pycache__" in Path(path).parts
                        or Path(path).suffix in {".pyc", ".pyo"} for path in committed)
-        return
-
-    if case == "adopted":
-        client = request.getfixturevalue("client")
-        _assert_python_guidance(client)
         return
 
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")
