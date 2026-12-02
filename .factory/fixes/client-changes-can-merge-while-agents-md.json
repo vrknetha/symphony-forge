@@ -1,0 +1,19 @@
+{
+  "base": "23d489239745720842655f0526aefc06fd364590",
+  "branch": "fix/client-changes-can-merge-while-agents-md",
+  "done_when": "After setup or upgrade, Forge reviews in client repos report P1 when a change leaves affected instructions outdated in the same pull request.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "tests/test_fix_a_repo_s_own_review_rules_such_as_which.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-02T11:25:03.184135+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Client changes can merge while AGENTS.md, skill files or docs still describe the old command, setting, workflow or behaviour."
+}
