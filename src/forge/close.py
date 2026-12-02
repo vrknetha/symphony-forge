@@ -548,13 +548,17 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         pending = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
         if not pending:
             repo.record_event(top, item, "owner wait start", reason="merge", commit=head)
-    tmp = path.with_suffix(".tmp")
     ready = {"commit": head, "review": "clean", "size": {"lines": size_lines, "files": size_files},
              **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
         ready["base"] = base
-    tmp.write_text(json.dumps(ready) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False)
+    try:
+        with temp:
+            temp.write(json.dumps(ready) + "\n")
+        os.replace(temp.name, path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
     _publish(top, item, state, branch, default, pr, result, evidence)
     proof = "no tests or CI in sample-data mode" if repo.sample_data(top, cfg) else "its tests passed on this machine" if local_tests else "green checks"
     if merge == "agent":
