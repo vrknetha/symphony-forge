@@ -431,8 +431,11 @@ def root(cwd: str | os.PathLike[str] | None = None) -> Path:
 
 
 def current_branch(cwd: str | os.PathLike[str] | None = None) -> str:
-    """The checked-out branch, or "" on a detached HEAD."""
-    return git("branch", "--show-current", cwd=cwd)
+    """The item branch in a remote worktree, the checked-out branch otherwise."""
+    branch = git("branch", "--show-current", cwd=cwd)
+    if os.environ.get("FORGE_BOX_GUEST") == "1" and branch.startswith("forge-round/"):
+        return branch.split("/", 2)[-1]
+    return branch
 
 
 def replayed_tags(branch: str) -> str:
