@@ -225,9 +225,13 @@ def pre_commit(args: argparse.Namespace) -> None:
         heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
         _promote(item, state, repo.config(top), _base(state, *heads), "")
     if not merging:
-        from forge import testlint
+        paths = run("git", "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=AM",
+                    "-z", "--", *repo.TEST_PATHS, cwd=top)
+        paths.check_returncode()
+        if paths.stdout:
+            from forge import testlint
 
-        testlint.check(top)
+            testlint.check(top, paths.stdout.split("\0"))
 
 
 def pre_push(args: argparse.Namespace) -> None:

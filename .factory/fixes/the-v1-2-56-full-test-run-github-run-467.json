@@ -1,0 +1,51 @@
+{
+  "base": "01c9b1e39ca2de9e7ad669762a30c6afe4be4f5d",
+  "branch": "fix/the-v1-2-56-full-test-run-github-run-467",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a233f2-1cf3-78c3-a210-528d401e7792",
+    "head": null,
+    "start": "2b9bbe506c3b0c9fbb4e4c08792ac4cebf0435a7"
+  },
+  "done_when": "Every test that failed in GitHub run 46711639037 passes on the fix branch, fixing the code or the out-of-date test without weakening what each test's rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e387656afd5efa64229ba0d1d6116ab239acb6e3a777f65db0a539959ed76f05",
+    "changed": "fa835c75a8b93a12fc46d827e6bd79a579b72299c48a2b678c5736d51c642611",
+    "commit": "b9a8498c62e7c20b8d7e5a8be2f5a4ee5bc52617",
+    "dismissals": [],
+    "findings": [],
+    "id": "5b3cbb3c-65b7-4cd4-96d5-c414c6bb0124",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T23:30:09.231836+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T23:30:31.003600+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T23:58:43.737189+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c53e20094f92f6bcc6d4d7af4e7e70fd473c403d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 full test run (GitHub run 46711639037 on 01c9b1e39) fails about 17 tests in: tests/test_accept_dismisses_the_latest_review_findings.py tests/test_ci_cancels_superseded_pull_request_runs.py tests/test_ci_timing_inventory.py tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py tests/test_close_reuses_git_facts.py tests/test_commands_load_only_their_owner.py tests/test_default_ci_runner.py tests/test_fix_agent_runs_wait_in_line.py tests/test_pull_request_time_summaries.py tests/test_thinreview_record.py  (log ~/Workdir/forge-handoff-files/fullrun56-failed.log is not in the repo; use gh run view 46711639037 --log-failed)",
+  "worker": "codex"
+}
