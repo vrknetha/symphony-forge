@@ -5,11 +5,76 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 13,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 13,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a959279098101a276b258726c8048ba658f10bf8afd104b673d238cff2b61f9a",
+    "changed": "565e68ff2b985e9b7b75c1912d95945be45c7a5cc7618e6a967682d0eda7ba1e",
+    "commit": "98493f25bd846ccde308584455e36d7efa58afc2",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - closing a docs fix in a CI-tested repo whose commit messages omit the Proof list paragraph.\nThe branch's Proof list is missing, which violates the review gate and causes forge-pr-check to fail on this pull request. Because forge.toml:9 sets `test_place = \"ci\"` and `src/forge/release-notes/v1.2.56.md` is not a `forge sync`-generated file, `src/forge/prcheck.py:633-640` calls `proof.check(..., ran=False)` and exits 1 at `src/forge/proof.py:296-303` with `Done-when proof: The fix's Done-when line names no test in the Proof list.` Add a `Proof list:` paragraph in a commit message with a `- Done when: check: ...` entry verifying `src/forge/release-notes/v1.2.56.md:13`.",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 13,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe branch has no `Before coding:` commit paragraph (`Approach before code` is `missing`). While the one-line addition at `src/forge/release-notes/v1.2.56.md:13` adds no unnecessary complexity, the review rules ask for missing approach lines to be reported under the Simpler rule as non-blocking advice.",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "gain": 1,
+        "harm": 1,
+        "line": 13,
+        "priority": "P2",
+        "title": "Simpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+        "work": 1
+      }
+    ],
+    "id": "6e996053-4432-478a-9c39-fdd652b7aad2",
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T07:18:12.213242+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T07:23:38.631327+00:00",
+      "step": "review"
     }
   ],
   "why": "The v1.2.56 release notes miss the worker change check fix: in a repo that tests in CI, a worker's local change check now runs only touched tests and type checks"
