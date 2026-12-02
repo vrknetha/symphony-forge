@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-02T00:43:39.666900+00:00
-seconds: 42.258
-read_hash: b7d4502420ba711a47c9bc2b0410b21e0f42db5f
-round: 3
+read_at: 2026-12-02T00:54:50.264241+00:00
+seconds: 52.7
+read_hash: 5c2d1f2de07019a569188702d740c06cd071ae6a
+round: 4
 passed: yes
-doc_seen: b7d4502420ba711a47c9bc2b0410b21e0f42db5f
+doc_seen: 5c2d1f2de07019a569188702d740c06cd071ae6a
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 950114bc49d627aff7cdb9a255c657cb874a894b
+notes_seen: 9c9e759583849fa5296672e444865594f5b287c3
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice: accept
-loop_reason: round limit: builders must prove the open notes
+loop_choice:
+loop_reason:
 read_bar: narrow
 ---
 # Cold read notes
@@ -309,3 +309,7 @@ Not checked: a live AWS run. I skipped `forge next` because it can change reposi
    `SHOW` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L111)) calls `box_run.cancel(entry)` (up to 2 minutes of polling) before removing the row in [machine.py](file:///src/forge/machine.py#L647-L683). Doing so inside `_queue()` locks `agent-runs.json` machine-wide (exceeding the pane's 20 s timeout in [register.ts](file:///src/forge/mod/hooks/register.ts#L322)), and while `cancel` polls, the live local `box_run.run` can see `Cancelled` ([FORGE-PROVIDER-2.md](file:///plans/FORGE-PROVIDER-2.md#L106)) and restart the stopped tests on the laptop; [machine.py](file:///src/forge/machine.py#L678) also skips killing the local process unless `join_remote` sets `started_at`.
    Gain 3, Work 1, Harm 2
    Disposition: cut - Done-when 6's stop bullet now ends the local process and removes the row first, then cancels outside the queue lock.
+
+## Round 4
+
+No findings.
