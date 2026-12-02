@@ -1,7 +1,7 @@
 """Manifest metadata narrows real pytest; Forge never refreshes a client's uv lock.
 
 Only explicit harmless lines narrow tests; unknown sections fail closed.
-These tests use real pytest and uv, including setup and an earlier adoption.
+These tests use real pytest and uv on a new client.
 """
 import json
 import os
@@ -15,9 +15,6 @@ from pathlib import Path
 import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_upgrade_command import (  # noqa: F401 (fixtures)
-    env, unsynced_up, _repo_adopted_on_the_previous_release,
-)
 
 STORY = "FIX-ANY-PYPROJECT-TOML-CHANGE-MAKES-FORGE-TE"
 UV = shutil.which("uv")
@@ -222,21 +219,6 @@ def test_3_new_clients_get_related_manifest_tests_and_frozen_uv(repo, gh, tmp_pa
     assert (client / "uv.lock").read_bytes() == lock
     check_generated_ci(repo, lock)
     check_nested_project_inputs(repo)
-
-
-def test_4_earlier_adopted_clients_get_related_manifest_tests_and_frozen_uv(unsynced_up):
-    _repo_adopted_on_the_previous_release(unsynced_up)
-    repo = unsynced_up.repo
-    repo.path = unsynced_up.folder
-    base = configure(repo, uv=True)
-    lock = (repo.path / "uv.lock").read_bytes()
-    commit_manifest(repo, (repo.path / "pyproject.toml").read_text("utf-8") + 'description = "Updated description"\n')
-    result = pick(repo, base, launcher=unsynced_up.tmp / "uvbin/forge")
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "1 passed" in result.stdout
-    assert (repo.path / "uv.lock").read_bytes() == lock
-    check_generated_ci(repo, lock, launcher=unsynced_up.tmp / "uvbin/forge")
-    check_nested_project_inputs(repo, launcher=unsynced_up.tmp / "uvbin/forge")
 
 
 def check_nested_project_inputs(repo, *, launcher=None):

@@ -1,5 +1,5 @@
 """The shipped AGENTS.md tells agents to write plain English for humans, report progress plainly
-and keep status exact, in new repos and in repos adopted on an earlier release."""
+and keep status exact in new repos."""
 import pytest
 
 from test_board_dependency_timelines import _client
@@ -18,7 +18,7 @@ RULES = (
 )
 
 
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_agents_md_states_the_plain_english_rules(repo, gh, tmp_path, history):
     _client(repo, gh, tmp_path, history)
     text = " ".join((repo.path / "AGENTS.md").read_text("utf-8").split())

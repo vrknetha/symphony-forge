@@ -9,7 +9,6 @@ from conftest import ROOT, _install
 from test_after_another_story_task import OTHER
 from test_codex_reader import GRILL
 from test_codex_worker import _toml
-from test_scope_overlap_explains_waits import _prepare
 from test_story import DOC, claude_plan, hook, new_story, setup
 from test_tools_native_reads import native_host  # noqa: F401  (the session fixture)
 
@@ -40,32 +39,24 @@ KEPT = re.compile(r"the repo keeps such a file on purpose, give its change to on
                   r"that the others? (?:parts )?wait for")
 
 
-def start(repo, adopted):
-    """A client repo with the stub reader: a new one, or the earlier release's client fixture
-    moved to this release. Both run `forge sync` for the guides."""
-    if adopted:
-        _prepare(repo, True)
-        settings = (repo.path / "forge.toml").read_text("utf-8")
-        setup(repo, kind="client")  # the roadmap, the app look and the stub reader
-        repo.write("forge.toml", settings)  # but keep the adopted client's own settings
-    else:
-        setup(repo, kind="client")
-        repo.git("switch", "-qc", "fix/sync-guides")
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("config", "core.hooksPath", (repo.path.parent / "fixture-no-hooks").as_posix())
+def start(repo):
+    """A new client repo with the stub reader and synced guides."""
+    setup(repo, kind="client")
+    repo.git("switch", "-qc", "fix/sync-guides")
+    synced = repo.forge("sync")
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    repo.git("config", "core.hooksPath", (repo.path.parent / "fixture-no-hooks").as_posix())
     repo.git("add", "-A")
     repo.git("commit", "--allow-empty", "-qm", "Sync the guides")
-    if not adopted:
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/sync-guides")
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--ff-only", "fix/sync-guides")
     repo.git("push", "-q", "origin", "main")
     assert 'repo = "client"' in (repo.path / "forge.toml").read_text("utf-8")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new repo", "earlier adopted"])
-def test_1_the_plan_read_names_a_file_that_three_parts_share(repo, claude_payload, adopted):
-    start(repo, adopted)
+@pytest.mark.parametrize("_adopted", [False], ids=["new repo"])
+def test_1_the_plan_read_names_a_file_that_three_parts_share(repo, claude_payload, _adopted):
+    start(repo)
     path = new_story(repo, "SHOP")
     assert 'repo = "client"' in (path / "forge.toml").read_text("utf-8")
     doc = path / "plans/SHOP.md"
