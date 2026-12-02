@@ -37,6 +37,7 @@ Only a genuine trade-off goes to the human, as a question with options.
 ## Round 1
 
 1. Blocking: Clarify whether `review_backup = "antigravity"` is exempt from `tools` in single-tool repos (`tools = "claude"` or `"codex"`).
+   Disposition: cut Antigravity can serve as the backup only with `tools = "both"`, following the existing automatic retry rule. The planned stop test covers the single-tool case.
    Raise: Plan gap
    `plans/FORGE-REVIEWBACKUP-1.md:34,36` accepts `review_backup = "antigravity"` and requires the named backup to "be allowed by `tools`", while reusing `src/forge/review_retry.py`. In the codebase, `tools` accepts only `("both", "claude", "codex")` (`src/forge/repo.py:578-581`), and `forge init` writes `tools = "claude"` or `tools = "codex"` when only one of those two is signed in even if Antigravity is installed (`src/forge/init.py:186-197`). Existing explicit selectors allow `"antigravity"` regardless of `tools` (`src/forge/task.py:262`, `src/forge/repo.py:813`, `src/forge/roles.py:109`), whereas `src/forge/review_retry.py:22` checks `cfg["tools"] not in ("both", family)` and rejects `"antigravity"` unless `tools = "both"`. Pin which rule applies to `review_backup = "antigravity"` in Done-when details 2 and cover it in `test_2_close_explains_why_the_backup_cannot_review`.
    Case: normal use - a repo initialized with `tools = "claude"` or `"codex"` where Antigravity is installed sets `review_backup = "antigravity"`
