@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 109,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -63,65 +63,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6f042be198012e0dee4dbfda9efa9fe474b4906610eb0c2b136e7d17600e4d67",
-    "changed": "d46f0063aadf3d97b7bdd70fd77360be818ad3513869d05aaf82b4916ced73fd",
-    "commit": "7d72d989e482730fd9286343b7937490d6cd2e0a",
+    "branch_diff": "906450ca5f355479ed6749b8be3eada7173e57598a3159b0749bd0188f5bfeca",
+    "changed": "b81a25db8756088b09885b390a662120e08cd464e0243d0c0a4a4b968b6b366b",
+    "commit": "0e36a98c11a547d48513d9e56c474e61d3fa1d33",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running forge lanes --runners setup on any private repo whose owner/repo is longer than 16 characters (for example, vrknetha/symphony-forge or acme-corp/backend-api)\n\n`src/forge/templates/github_app.mjs:109` sets the GitHub App manifest `name` to `` `Forge runners for ${slug.replace('/', '-')}` ``. GitHub enforces a 34-character maximum on GitHub App names in the manifest flow (`POST /settings/apps/new` and `POST /organizations/{org}/settings/apps/new`), rejecting longer names with \"Name is too long\". Because `\"Forge runners for \"` already uses 18 characters, any `owner/repo` longer than 16 characters fails owner-led App registration. `tests/test_aws_webhook.py:33` only tests the 9-character slug `acme/demo` (27 characters total), so it misses this failure. Shorten or cap the manifest `name` to at most 34 characters and assert the length bound on a longer `owner/repo` slug.",
-        "file": "src/forge/templates/github_app.mjs",
-        "gain": 4,
-        "harm": 2,
-        "line": 109,
-        "priority": "P1",
-        "title": "App manifest name exceeds GitHub's 34-character limit for most repos",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Test\nCase: normal use - a newly registered GitHub App starts with zero installations until the owner installs it from the link Forge prints\n\nDone-when item 3 requires that setup says it is verified only when the stack, the App key and a one-repo install are in place. In `tests/aws_endpoints.py:29-33`, `GET /app/installations` always returns `[install]` immediately after App registration and never returns `[]`. As a result, neither `verifyInstallation`'s empty-install branch (`src/forge/templates/github_app.mjs:52`) nor the install-link handoff, polling loop, and pending timeout refusal (`src/forge/aws.py:442-451`) are exercised by `tests/test_aws_webhook.py::test_3_only_a_signed_private_aws_job_event_counts`. A regression that prints a broken install URL, refuses immediately on `pending: true`, or fails to withhold verification when no installation exists would still pass the test.",
-        "file": "tests/aws_endpoints.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 31,
-        "priority": "P1",
-        "title": "Test: pending GitHub App installation path is never exercised",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\n\n`src/forge/templates/github_app.mjs:144` guards CLI execution with `import.meta.url === pathToFileURL(process.argv[1]).href`, while `src/forge/aws.py:18,407` invokes `str(TEMPLATES.parent / \"github_app.mjs\")` without resolving symlinks. Node.js resolves symlinks in `import.meta.url` but leaves `process.argv[1]` unresolved, so if Forge is installed under a symlinked path (such as a symlinked virtual environment or `/var` -> `/private/var` on macOS), the guard evaluates to `false`, `register()` never runs, and setup fails with \"GitHub App registration did not finish.\" Comparing against `pathToFileURL(realpathSync(process.argv[1])).href` avoids this.",
-        "file": "src/forge/templates/github_app.mjs",
-        "gain": 2,
-        "harm": 1,
-        "line": 144,
-        "priority": "P2",
-        "title": "Follow-up: symlinked install path skips CLI entry in github_app.mjs",
-        "work": 1
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\n\nDone-when item 3 also covers validating signed `workflow_job` deliveries for this private repo and AWS label, deduplicating repeated deliveries, and creating one-job runners via GitHub's JIT endpoint. Per `plans/FORGE-PROVIDER-1.md:94-95`, those clauses belong to the `INTAKE` and `LAUNCH` tasks, so `src/forge/templates/aws/webhook.mjs:4-6` intentionally keeps public Function URL events inert (`503`) during `APP`.",
-        "file": "src/forge/templates/aws/webhook.mjs",
-        "gain": 1,
-        "harm": 1,
-        "line": 4,
-        "priority": "P2",
-        "title": "Later: INTAKE and LAUNCH own signed job event intake, deduplication, and JIT runners for item 3",
-        "work": 1
-      }
-    ],
-    "id": "7f664f18-6e7d-4c52-8313-940fa95eca24",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f2777eb0-5649-4a52-acd4-74d23b1c2c8f",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T13:24:34.551293+00:00",
@@ -140,6 +94,10 @@
       "at": "2026-12-02T13:46:50.053084+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:53:02.135352+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
