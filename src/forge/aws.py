@@ -138,6 +138,10 @@ REFUSALS = {
         "wait a few minutes, then run forge lanes --runners setup again; if it stays, ask IT ops to look at "
         "the budget action of {budget}",
     ),
+    "spend": (
+        "Forge could not read the actual spend of the budget {budget}, so it keeps the spend stop's block: {detail}.",
+        "run forge lanes --runners setup again; if it stays, ask IT ops for budgets:ViewBudget on {budget}",
+    ),
     "wrong_account": (
         "This AWS sign-in is account {account} in {region}; forge.toml names "
         "{expected_account}/{expected_region}, which pays for this repo's runners.",
@@ -337,6 +341,7 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
           f"Spend stop: {f'${stop} a month' if stop else 'none'}.")
     write = ("--stack-name", stack, "--template-body", template, "--capabilities", "CAPABILITY_NAMED_IAM",
              "--parameters", json.dumps([{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()]))
+    lifting = False
     if not found:
         # Only a new stack gets tags: an update without --tags keeps the stack's tags, the sponsor's too.
         made, error = _aws(top, region, "cloudformation", "create-stack", *write, "--tags", json.dumps(
@@ -351,15 +356,16 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
     elif changed:
         old_stop = int(float(current.get("SpendStop", "0")))
         lifting = bool(old_stop) and (not stop or stop > old_stop)
-        if lifting:
-            aws_install.lift_stop(top, region, account, stack, keep=bool(stop))
+        lifted = aws_install.lift_stop(top, region, account, stack, stop) if lifting else ""
         made, error = _aws(top, region, "cloudformation", "update-stack", *write)
         if made is None:
             repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
         _wait(top, region, stack, "stack-update-complete")
         print(f"Updated the AWS stack {stack} in {account} ({region}).")
-        if lifting:
-            aws_install.stop_lifted(top, region, account, stack, stop)
+        if lifted and not stop:
+            aws_install.stop_removed(top, region, account, stack, lifted)
+    if found and stop:
+        aws_install.stop_settled(top, region, account, stack, stop, lifting)
     aws_install.sync_code(top, region, repo_id)
     _check_boundary(top, region, account, stack, params)
     _check_roles(top, region, account, stack, params)

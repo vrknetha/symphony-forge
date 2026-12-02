@@ -217,6 +217,7 @@
   "Outputs": {
     "WebhookUrl": {"Value": {"Fn::GetAtt": ["WebhookUrl", "FunctionUrl"]}},
     "TableName": {"Value": {"Ref": "Table"}},
-    "TimerRole": {"Value": {"Ref": "TimerRole"}}
+    "TimerRole": {"Value": {"Ref": "TimerRole"}},
+    "SpendStopActionId": {"Condition": "HasSpendStop", "Value": {"Fn::GetAtt": ["SpendStopAction", "ActionId"]}}
   }
 }

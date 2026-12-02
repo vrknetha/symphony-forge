@@ -376,6 +376,11 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
                 f"{account} ({region}) would leave them running.",
                 "Next: set aws_account back, then run forge lanes --runners off.")
         assert aws_calls(repo.bin) == []
+    # Only a clone that made or found the stack has that record, so the guide tells the owner to turn
+    # runners off before changing aws_account: setup from a fresh clone cannot see the old stack.
+    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+        assert ("Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account"
+                in (client / rel).read_text("utf-8")), rel
 
     # With aws_spend_stop set, the budget gets one automatic action that attaches a deny policy for
     # new machines to the timer's role, run by a Budgets role inside the boundary.
@@ -411,10 +416,11 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     def executed(kinds, step):
         return [index for index, kind in enumerate(kinds) if kind == f"budgets execute-budget-action {step}"]
 
-    # IT ops' own action on the same budget, already run, is not Forge's: setup never reverses or resets it.
+    # IT ops' own action on the same budget reuses Forge's stop policy for another role, has already run
+    # and is listed first. It is not the stack's action, so setup never reverses or resets it.
     saved = aws_state(repo.bin)
-    saved["actions"]["it-guard"] = {"ActionId": "it-guard", "BudgetName": STACK, "Status": "EXECUTION_SUCCESS", "Definition": {
-        "IamActionDefinition": {"PolicyArn": f"arn:aws:iam::{ACCOUNT}:policy/it-guard", "Roles": ["it-role"]}}}
+    saved["actions"] = {"it-guard": {"ActionId": "it-guard", "BudgetName": STACK, "Status": "EXECUTION_SUCCESS", "Definition": {
+        "IamActionDefinition": {"PolicyArn": stop_arn, "Roles": ["it-role"]}}}, **saved["actions"]}
     set_aws_state(repo.bin, saved)
 
     # A stop that never ran needs no reversal: a raise only moves the amount, and setup reads the action
@@ -456,6 +462,32 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     set_aws_state(repo.bin, {**aws_state(repo.bin), "reset_fails": False})
     done, kinds = stop_at(300)
     assert "New machines can start again" in done.stdout and aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "300"
+    # AWS Budgets sees a cost late and runs the action at the old amount during the next raise; that setup
+    # stops after the update, between the reverse and the reset. The next setup, with nothing to update,
+    # finishes the reset, and the block applies when the cost crosses the new amount.
+    set_aws_state(repo.bin, {**aws_state(repo.bin), "cost": 310, "reset_fails": True})
+    toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 300", "aws_spend_stop = 400"), "utf-8")
+    refused(setup(), "AWS shows the spend stop's action as REVERSE_SUCCESS, not STANDBY")
+    assert aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "400" and blocked() == []
+    set_aws_state(repo.bin, {**aws_state(repo.bin), "reset_fails": False})
+    done, kinds = stop_at(400)
+    assert "cloudformation update-stack" not in kinds and executed(kinds, "RESET_BUDGET_ACTION")
+    assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
+    cross_budget(repo.bin, 410)
+    assert blocked() == [stop_arn]
+    # A raise to an amount the actual spend has already reached keeps the block. Setup reads the budget's
+    # actual spend before it lifts anything, and lifts nothing when it cannot read it.
+    set_aws_state(repo.bin, {**aws_state(repo.bin), "errors": {"budgets describe-budget": "AccessDeniedException"}})
+    toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 400", "aws_spend_stop = 405"), "utf-8")
+    refused(setup(), f"Forge could not read the actual spend of the budget {STACK}, so it keeps the spend stop's "
+            "block: AccessDeniedException.")
+    assert blocked() == [stop_arn] and aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "400"
+    set_aws_state(repo.bin, {**aws_state(repo.bin), "errors": {}})
+    done, kinds = stop_at(405)
+    assert not executed(kinds, "REVERSE_BUDGET_ACTION") and blocked() == [stop_arn]
+    assert aws_state(repo.bin)["stacks"][STACK]["params"]["SpendStop"] == "405"
+    assert ("New machines stay blocked: AWS's actual spend this month has already reached the spend stop of $405."
+            in done.stdout) and "can start again" not in done.stdout
     # Removing a stop that has run lifts the block before the stack deletes the action and its policy.
     # It reverses the action and does not reset it, so AWS cannot run it again before the deletion.
     cross_budget(repo.bin, 310)

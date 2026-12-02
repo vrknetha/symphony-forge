@@ -98,51 +98,79 @@ def sync_code(top: Path, region: str, repo_id: str) -> None:
         print(f"Uploaded Forge's code to {name}.")
 
 
-def _action(top: Path, region: str, account: str, budget: str) -> dict | None:
-    """Forge's own spend-stop action: the one on the stack's budget that attaches the stack's stop policy.
-    Another action on the same budget, such as IT ops' own control, is never read or run."""
+def _action_id(top: Path, region: str, stack: str) -> str:
+    """Forge's own spend-stop action: the ID its stack reports. Another action on the same budget, such as
+    IT ops' own control, is never read or run, even when it reuses the stack's stop policy."""
+    found, error = aws._aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
+    try:
+        action_id = next(output["OutputValue"] for output in found["Stacks"][0]["Outputs"]
+                         if output["OutputKey"] == "SpendStopActionId")
+    except (TypeError, KeyError, IndexError, StopIteration):
+        action_id = None
+    if not isinstance(action_id, str):
+        repo.refuse(aws.REFUSALS["stop_stuck"], status=f"unreadable ({error})" if error else "missing", budget=stack)
+    return action_id
+
+
+def lift_stop(top: Path, region: str, account: str, budget: str, stop: float) -> str:
+    """Before an update that raises or removes the stop, settle the action at the new amount, because a
+    stack update does not undo an action that ran. Returns the action's ID for the check after a removal."""
+    action_id = _action_id(top, region, budget)
+    _settle(top, region, account, budget, action_id, stop)
+    return action_id
+
+
+def stop_settled(top: Path, region: str, account: str, budget: str, stop: float, lifting: bool) -> None:
+    """On every setup with a stop, after any update, settle the action again: AWS can run it at the old
+    amount while the update is in progress, and an earlier setup can stop between a reverse and its reset.
+    Starts are restored only when AWS shows the action as STANDBY."""
+    before, after = _settle(top, region, account, budget, _action_id(top, region, budget), stop)
+    if after == "EXECUTION_SUCCESS":
+        print(f"New machines stay blocked: AWS's actual spend this month has already reached the spend stop of ${stop}.")
+    elif lifting or before != after:
+        print("New machines can start again: AWS shows the spend stop's action as STANDBY.")
+
+
+def stop_removed(top: Path, region: str, account: str, budget: str, action_id: str) -> None:
+    """After the update that removes the stop, its action must be gone from the budget."""
     found, error = aws._aws(top, region, "budgets", "describe-budget-actions-for-budget",
                             "--account-id", account, "--budget-name", budget)
     actions = found.get("Actions") if isinstance(found, dict) else None
     if not isinstance(actions, list):
         repo.refuse(aws.REFUSALS["stop_stuck"], status=f"unreadable ({error})", budget=budget)
-    policy = f"arn:aws:iam::{account}:policy/{budget}-stop"
-    return next((action for action in actions if isinstance(action, dict) and isinstance(action.get("ActionId"), str)
-                 and ((action.get("Definition") or {}).get("IamActionDefinition") or {}).get("PolicyArn") == policy),
-                None)
-
-
-def lift_stop(top: Path, region: str, account: str, budget: str, keep: bool) -> None:
-    """Undo a spend stop that ran, because a stack update does not undo it: reverse the action (which
-    detaches the deny policy) and, for a stop that stays, reset it, because AWS runs a reversed action
-    again only after a reset. A removed stop is not reset, so it cannot run again at the old amount before
-    the stack deletes it. Each step waits for AWS to finish the one before. An action that never ran is
-    already STANDBY."""
-    action = _action(top, region, account, budget)
-    if action is None:
-        repo.refuse(aws.REFUSALS["stop_stuck"], status="missing", budget=budget)
-    base = ("--account-id", account, "--budget-name", budget, "--action-id", action["ActionId"])
-    status = _settled(top, region, base)
-    if status not in ("STANDBY", "REVERSE_SUCCESS"):
-        status = _run(top, region, base, "REVERSE_BUDGET_ACTION")
-    if keep and status == "REVERSE_SUCCESS":
-        status = _run(top, region, base, "RESET_BUDGET_ACTION")
-    if status not in (("STANDBY",) if keep else ("STANDBY", "REVERSE_SUCCESS")):
-        repo.refuse(aws.REFUSALS["stop_stuck"], status=status, budget=budget)
-
-
-def stop_lifted(top: Path, region: str, account: str, budget: str, stop: float) -> None:
-    """After the stack update, check the stop's final state. A raised stop's action must be STANDBY:
-    if AWS ran it at the old amount between the reset and the update, setup reverses and resets it once
-    more, now at the new amount. A removed stop must have no action left."""
-    if stop:
-        lift_stop(top, region, account, budget, keep=True)
-        print("New machines can start again: AWS shows the spend stop's action as STANDBY.")
-        return
-    action = _action(top, region, account, budget)
-    if action is not None:
-        repo.refuse(aws.REFUSALS["stop_stuck"], status=action.get("Status") or "unreadable", budget=budget)
+    if left := next((a for a in actions if isinstance(a, dict) and a.get("ActionId") == action_id), None):
+        repo.refuse(aws.REFUSALS["stop_stuck"], status=left.get("Status") or "unreadable", budget=budget)
     print("New machines can start again: AWS shows no spend stop on the budget.")
+
+
+def _settle(top: Path, region: str, account: str, budget: str, action_id: str, stop: float) -> tuple[str, str]:
+    """Reverse an action that ran (which detaches the deny policy) and, for a stop that stays, reset it,
+    because AWS runs a reversed action again only after a reset. A stop that stays keeps its block when the
+    budget's actual spend has already reached it. A removed stop is not reset, so it cannot run again at the
+    old amount before the stack deletes it. Each step waits for AWS to finish the one before; an action
+    that never ran is already STANDBY. Returns the action's state before and after."""
+    base = ("--account-id", account, "--budget-name", budget, "--action-id", action_id)
+    before = status = _settled(top, region, base)
+    if status not in ("STANDBY", "REVERSE_SUCCESS"):
+        if stop and _spend(top, region, account, budget) >= stop:
+            if status != "EXECUTION_SUCCESS":
+                repo.refuse(aws.REFUSALS["stop_stuck"], status=status, budget=budget)
+            return before, status
+        status = _run(top, region, base, "REVERSE_BUDGET_ACTION")
+    if stop and status == "REVERSE_SUCCESS":
+        status = _run(top, region, base, "RESET_BUDGET_ACTION")
+    if status not in (("STANDBY",) if stop else ("STANDBY", "REVERSE_SUCCESS")):
+        repo.refuse(aws.REFUSALS["stop_stuck"], status=status, budget=budget)
+    return before, status
+
+
+def _spend(top: Path, region: str, account: str, budget: str) -> float:
+    """The budget's actual spend this month, as AWS Budgets reports it."""
+    found, error = aws._aws(top, region, "budgets", "describe-budget", "--account-id", account, "--budget-name", budget)
+    try:
+        return float(found["Budget"]["CalculatedSpend"]["ActualSpend"]["Amount"])
+    except (TypeError, KeyError, ValueError):
+        repo.refuse(aws.REFUSALS["spend"], budget=budget, detail=error or "AWS sent no actual spend")
 
 
 def _run(top: Path, region: str, base: tuple[str, ...], step: str) -> str:

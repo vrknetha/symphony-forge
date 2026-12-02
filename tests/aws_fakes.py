@@ -3,13 +3,15 @@
 It plays CloudFormation and IAM only as far as Forge reads them: create-stack keeps the
 parameters and the resources whose conditions hold, renders each managed policy's text and
 each role's boundary, update-stack renders them again, describe-stacks and wait follow a stack's
-status, get-template gives back the template as the AWS CLI does (already read as JSON), an update
-without --tags keeps the stack's tags, and simulate-custom-policy evaluates the policy it is given
-(actions, resources, the String/Arn condition operators and explicit deny). Lambda keeps each
-function's code hash, its last update's state and the last zip uploaded. Budgets keeps each action by
-its ID; a reverse or reset is in progress until the next describe-budget-action, cross_budget plays
-AWS Budgets seeing an actual cost, and AWS Budgets checks that cost again, at the old amount, while an
-update is in progress. SSM, Pricing and Service Quotas answer only the names Forge needs."""
+status, describe-stacks gives the one output Forge reads (the spend-stop action's ID), get-template
+gives back the template as the AWS CLI does (already read as JSON), an update without --tags keeps
+the stack's tags, and simulate-custom-policy evaluates the policy it is given (actions, resources,
+the String/Arn condition operators and explicit deny). Lambda keeps each function's code hash, its
+last update's state and the last zip uploaded. Budgets keeps each action by its ID; a reverse or
+reset is in progress until the next describe-budget-action, cross_budget plays AWS Budgets seeing an
+actual cost, describe-budget reports the last cost as the actual spend, and AWS Budgets checks that
+cost again, at the old amount, while an update is in progress. SSM, Pricing and Service Quotas
+answer only the names Forge needs."""
 from __future__ import annotations
 
 import json
@@ -174,7 +176,9 @@ if command == ("cloudformation", "describe-stacks"):
     stack = stacks[name]
     reply({"Stacks": [{"StackName": name, "StackId": stack["id"], "StackStatus": stack.get("status", "CREATE_COMPLETE"),
                        "Parameters": [{"ParameterKey": k, "ParameterValue": v, **extra} for k, v in stack["params"].items()],
-                       "Tags": [{**tag, **extra} for tag in stack.get("tags", [])], **extra}]})
+                       "Tags": [{**tag, **extra} for tag in stack.get("tags", [])],
+                       "Outputs": [{"OutputKey": k, "OutputValue": v, **extra} for k, v in stack.get("outputs", {}).items()],
+                       **extra}]})
 
 
 def render(stack, template, params):
@@ -203,6 +207,9 @@ def render(stack, template, params):
         key = str(uuid.uuid4())
         actions[key] = {"ActionId": key, "BudgetName": name, "Status": "STANDBY", "stack": name,
                         "Definition": sub(resources["SpendStopAction"]["Properties"]["Definition"], values)}
+    ids = [key for key, action in actions.items() if action.get("stack") == name]
+    stack["outputs"] = {key: ids[0] for key, out in template.get("Outputs", {}).items()
+                        if out["Value"] == {"Fn::GetAtt": ["SpendStopAction", "ActionId"]} and ids}
     stack.update({"params": params, "resources": sorted(resources), "capabilities": opt("--capabilities"),
                   "template": template, "tags": json.loads(opt("--tags")) if "--tags" in args else stack.get("tags", [])})
 
@@ -305,6 +312,10 @@ def shown(action):
 
 budget = opt("--budget-name")
 action = state.get("actions", {}).get(opt("--action-id"))
+if command == ("budgets", "describe-budget"):
+    spend = {"Amount": str(float(state.get("cost", 0))), "Unit": "USD", **extra}
+    reply({"Budget": {"BudgetName": budget, "CalculatedSpend": {"ActualSpend": spend, **extra}, **extra}})
+
 if command == ("budgets", "describe-budget-actions-for-budget"):
     reply({"Actions": [shown(each) for each in state.get("actions", {}).values() if each["BudgetName"] == budget]})
 
