@@ -1,6 +1,13 @@
 {
   "base": "c0d7fc3cd8b1f0342ac3620e640146c835caa757",
   "branch": "fix/when-antigravity-returns-two-unreadable",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23657-4815-7132-be48-e9105c57482d",
+    "head": null,
+    "start": "9d2ea2ef350baf51ab8b4ffbc9eab07047cf273e"
+  },
   "done_when": "After two unreadable Antigravity replies, forge start tries one other available agent family once, acts on a valid reply, and starts nothing if no valid reply is obtained.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
