@@ -9,6 +9,13 @@
     "start": "9750063a6f0d4ace2cf4db9e4e955445aa006f49"
   },
   "done_when": "starter-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
+  "drop": {
+    "at": "2026-12-02T10:06:14.403029+00:00",
+    "because": "Started from the INSTALL branch by mistake; restarted from main",
+    "by": "vrknetha <vrknetha@gmail.com> 1796205974 +0530",
+    "pull_request": 184,
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
@@ -129,7 +136,7 @@
   },
   "round": 3,
   "stacked_on": "FORGE-PROVIDER-1/INSTALL",
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-02T04:44:46.154259+00:00",
@@ -157,6 +164,10 @@
     {
       "at": "2026-12-02T05:38:43.288141+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-02T10:06:14.403365+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
