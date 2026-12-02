@@ -690,7 +690,9 @@ back. Run `forge lanes --box off --yes` only after the developer agrees; it dele
 
 ## The Forge pane
 
-`/forge` opens a small live pane in Claude Code, in the terminal and in the desktop app. It shows
+`/forge` opens a small live pane in Claude Code, in the terminal and in the desktop app, from
+Forge's Claude Code plugin `symphony-forge`; `forge sync` installs it (see "Installing the mod"
+in [the run reference](run-reference.md#installing-the-mod)). It shows
 the builds, tests and reviews that run on this laptop, with the round and the time of each, and
 one line at the top that says if anything needs the person. When the pane cannot show, `/forge`
 answers with the same lines as text. The pane starts no agent turn and shows no next command: use
