@@ -436,7 +436,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             state.pop("tests", None)
         state["status"] = "fixing" if failed or review.blocking(result) else "waiting for checks"
         _save(top, item, state, f"Tests of {item}: {'failed' if failed else 'passed'}")
-    refreshed = read_notes.add_pending(top, item, result) or refreshed
+    refreshed = review.number_findings(top, item, result, previous) or refreshed
+    recorded = []
     for finding, because, from_base in requested:
         number = next((n for n, current in enumerate(result["findings"], 1)
                        if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
@@ -446,6 +447,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
         result["dismissals"].append({"finding": number, "because": because,
                                      "from_base": from_base})
+        recorded.append((review.display_number(result, number), result["findings"][number - 1]["title"]))
     refreshed = review.declines(top, review_ref, result) or refreshed
     round_number = sum(step["step"] == "review" for step in state.get("steps", []))
     serious, stopped, limited = owner_choices.review_limit(top, item, state, result, cfg, review_ref, round_number, fresh=fresh)
@@ -464,6 +466,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         if stopped:
             message += "; Forge stopped at the round limit with open findings"
         _save(top, item, state, message, *noted)
+        for number, title in dict.fromkeys(recorded):
+            print(f"Dismissal recorded for finding {number}. {title}", flush=True)
     elif noted:  # a reused clean review still records what the worker spotted
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
     checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
@@ -473,7 +477,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
 
     print(f"Review: {review_skip.label(result)}.", flush=True)
     for number, finding in serious:
-        print(f"{number}. {score.severity(finding)}, blocks the merge. {finding['title']} "
+        print(f"{review.display_number(result, number)}. {score.severity(finding)}, blocks the merge. {finding['title']} "
               f"({finding['file']}:{finding['line']})\n{finding['body']}\n")
     if pending := pr_block.pending_lines(result["findings"]):
         print("Pending after merge:\n" + "\n".join(pending) + "\n")
@@ -489,7 +493,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                 "Rare case outside normal use" if score.RARE.search(finding["body"]) else
                 "Light review holds only P0 findings" if result.get("blocking_level") == "P0"
                 and score.holds(finding) else "Below the review bar")
-            print(f"{number}. {priority}{finding['title']} "
+            print(f"{review.display_number(result, number)}. {priority}{finding['title']} "
                   f"({finding['file']}:{finding['line']})\n"
                   f"Does not block: {reason.rstrip('.')}.\n{finding['body']}\n")
     if failed:
@@ -501,7 +505,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             repo.refuse(REFUSALS["hotspot"], item=item, round=round_number,
                         question=review.stop_question(top, item, state), **stopped)
         repo.refuse(REFUSALS["blocked"], item=item, findings="; ".join(
-            f"finding {n} ({f['title'].rstrip('.')})" for n, f in serious))
+            f"finding {review.display_number(result, n)} ({f['title'].rstrip('.')})" for n, f in serious))
     # forge-pr-check runs from the base branch, which has no Forge until migrate's or adopt's PR merges.
     try:
         if (not local_tests or checks.required(top, default, head) is not None) and not stacked_waiting:
