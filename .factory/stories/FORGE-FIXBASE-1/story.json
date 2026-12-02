@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237b7-9fd3-7b82-b98e-571958485c6c",
+    "head": null,
+    "start": "dc75fb1042f750a01e65efcd1c69d34e3aae2f47"
+  },
   "doc": "plans/FORGE-FIXBASE-1.md",
   "status": "planning",
   "steps": [
