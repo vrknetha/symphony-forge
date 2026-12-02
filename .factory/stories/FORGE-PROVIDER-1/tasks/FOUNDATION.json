@@ -231,8 +231,8 @@
     "status": "clean"
   },
   "reviewer": "codex",
-  "round": 4,
-  "status": "fixing",
+  "round": 5,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-01T13:45:41.174501+00:00",
@@ -329,6 +329,11 @@
       "choice": "split",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-02T03:26:45.019146+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -341,10 +346,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "31be2d6d-1a63-4be0-a606-86703290321b",
-    "head": "b86bc73cf331d1b9d057ff0ffd12694e013a2bae",
+    "close": "6da079f1-93b7-4334-8435-fc7380a0eb11",
+    "head": "71b3fc04492edaeb3c22b38898ec6de9408567b4",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "tool": "claude",
   "worker": "claude"
