@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/close.py",
     "src/forge/merge.py",
@@ -13,12 +14,24 @@
     "tests/test_merge_refreshes_behind_base.py",
     "tests/test_personal_review_choice.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T06:33:53.660989+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:36:27.478417+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "If Codex, Claude and Antigravity each built a round, the reviewer rule can rule out every family, and a merge retry can use a different reviewer because close saves only a family chosen by hand."
+  "stuck": {
+    "close": null,
+    "head": "9e1a16d8495520c5896ca655d699a0ff1bd7fc37",
+    "keys": {},
+    "round": null
+  },
+  "why": "If Codex, Claude and Antigravity each built a round, the reviewer rule can rule out every family, and a merge retry can use a different reviewer because close saves only a family chosen by hand.",
+  "worker": "codex"
 }
