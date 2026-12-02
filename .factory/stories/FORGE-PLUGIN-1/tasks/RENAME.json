@@ -93,17 +93,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3497bfd6b967ebe35ed2a8702f924c651b0f1c479909d35193cbbbf096edad40",
-    "changed": "b22e8306f8c6823471006b0044d383f93b163e9bc5275cf5d07900ce5536bd03",
+    "branch_diff": "5edc49515a48464921d142a8fcfd45d1435862c1dde88988925fd52b40e3acca",
+    "changed": "5059c86d2ccb9f2e7c92172dbe78bf051c2cf29597cc69b66626128cee0aec9b",
     "commit": "0eda54aa5932202159d56ef448cdc6ddd109efaf",
     "dismissals": [],
+    "finding_numbers": {},
     "findings": [],
     "id": "692e31af-2c18-46b9-9602-37e5d27678d7",
+    "last_finding_number": 0,
     "status": "clean"
   },
   "reviewer": "codex",
   "round": 5,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T03:24:14.398873+00:00",
