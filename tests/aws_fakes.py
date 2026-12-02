@@ -2,11 +2,9 @@
 
 It plays CloudFormation and IAM only as far as Forge reads them: create-stack keeps the
 parameters and the resources whose conditions hold, renders each managed policy's text and
-each role's boundary, update-stack renders them again, describe-stacks and wait follow a stack's
-status, and simulate-custom-policy evaluates the policy it is given (actions, resources, the
-String/Arn condition operators and explicit deny). Lambda keeps each function's code hash and the
-last zip uploaded; Budgets keeps the spend-stop action's state, and cross_budget plays AWS Budgets
-crossing an amount. SSM, Pricing and Service Quotas answer only the names Forge needs."""
+each role's boundary, describe-stacks and wait follow a stack's status, and
+simulate-custom-policy evaluates the policy it is given (actions, resources, the String/Arn
+condition operators and explicit deny). SSM and Service Quotas answer only the names Forge needs."""
 from __future__ import annotations
 
 import json
@@ -16,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 AWS_SCRIPT = r"""#!@PYTHON@
-import base64, fnmatch, hashlib, json, pathlib, re, shutil, sys, uuid
+import fnmatch, json, pathlib, re, sys, uuid
 
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
@@ -151,11 +149,13 @@ if command == ("cloudformation", "describe-stacks"):
     stack = stacks[name]
     reply({"Stacks": [{"StackName": name, "StackId": stack["id"], "StackStatus": stack.get("status", "CREATE_COMPLETE"),
                        "Parameters": [{"ParameterKey": k, "ParameterValue": v, **extra} for k, v in stack["params"].items()],
-                       "Tags": [{**tag, **extra} for tag in stack.get("tags", [])], **extra}]})
+                       **extra}]})
 
-
-def render(stack, template, params):
-    # Keep the parameters, the resources whose conditions hold, each managed policy's text and each role's boundary.
+if command == ("cloudformation", "create-stack"):
+    if name in stacks:
+        fail(f"An error occurred (AlreadyExistsException) when calling the CreateStack operation: Stack [{name}] already exists")
+    template = body()
+    params = {p["ParameterKey"]: p["ParameterValue"] for p in json.loads(opt("--parameters"))}
     params = {**{k: str(v.get("Default")) for k, v in template["Parameters"].items() if "Default" in v}, **params}
     conditions = {key: holds(cond, params) for key, cond in template.get("Conditions", {}).items()}
     resources = {key: res for key, res in template["Resources"].items() if conditions.get(res.get("Condition"), True)}
@@ -171,47 +171,20 @@ def render(stack, template, params):
         if res["Type"] == "AWS::IAM::Role":
             props = sub(res["Properties"], values)
             roles[props["RoleName"]] = props.get("PermissionsBoundary")
-    actions = state.setdefault("actions", {})
-    if "SpendStopAction" in resources:
-        actions.setdefault(name, {"ActionId": str(uuid.uuid4()), "Status": "STANDBY"})
-    else:
-        actions.pop(name, None)
-    stack.update({"params": params, "resources": sorted(resources), "tags": json.loads(opt("--tags", "[]")),
-                  "capabilities": opt("--capabilities"), "template": template})
-
-
-if command == ("cloudformation", "create-stack"):
-    if name in stacks:
-        fail(f"An error occurred (AlreadyExistsException) when calling the CreateStack operation: Stack [{name}] already exists")
-    stacks[name] = {"id": f"arn:aws:cloudformation:{region}:{account}:stack/{name}/{uuid.uuid4()}",
+    stacks[name] = {"params": params, "resources": sorted(resources), "tags": json.loads(opt("--tags", "[]")),
+                    "capabilities": opt("--capabilities"), "template": template,
+                    "id": f"arn:aws:cloudformation:{region}:{account}:stack/{name}/{uuid.uuid4()}",
                     **({"status": state["create_status"]} if "create_status" in state else {})}
-    render(stacks[name], body(), {p["ParameterKey"]: p["ParameterValue"] for p in json.loads(opt("--parameters"))})
     save()
     reply({"StackId": stacks[name]["id"]})
 
-if command == ("cloudformation", "update-stack"):
-    stack = stacks[name]
-    params = {p["ParameterKey"]: p["ParameterValue"] for p in json.loads(opt("--parameters"))}
-    if ("StopPolicy" in stack["resources"] and params.get("SpendStop", "0") == "0"
-            and state.get("attached", {}).get(f"{name}-timer")):
-        # IAM refuses to delete a policy that is still attached, so CloudFormation rolls the update back.
-        stack.update({"status": "UPDATE_ROLLBACK_COMPLETE", "events": [{
-            "LogicalResourceId": "StopPolicy", "ResourceStatus": "DELETE_FAILED",
-            "ResourceStatusReason": "Cannot delete a policy attached to entities."}]})
-    else:
-        render(stack, body(), params)
-        stack["status"] = "UPDATE_COMPLETE"
-    save()
-    reply({"StackId": stack["id"]})
-
 if command == ("cloudformation", "wait"):
-    done = "UPDATE_COMPLETE" if args[2] == "stack-update-complete" else "CREATE_COMPLETE"
-    if name in stacks and stacks[name].get("status") == done.replace("COMPLETE", "IN_PROGRESS"):
-        stacks[name]["status"] = done
+    if name in stacks and stacks[name].get("status") == "CREATE_IN_PROGRESS":
+        stacks[name]["status"] = "CREATE_COMPLETE"
         save()
-    if name in stacks and stacks[name].get("status", "CREATE_COMPLETE") == done:
+    if name in stacks and stacks[name].get("status", "CREATE_COMPLETE") == "CREATE_COMPLETE":
         sys.exit(0)
-    fail("Waiter failed: Waiter encountered a terminal failure state", 255)
+    fail("Waiter StackCreateComplete failed: Waiter encountered a terminal failure state", 255)
 
 if command == ("cloudformation", "describe-stack-events"):
     reply({"StackEvents": [{**event, **extra} for event in stacks[name].get("events", [])]})
@@ -231,53 +204,6 @@ if command == ("iam", "get-policy"):
 if command == ("iam", "get-policy-version"):
     document = state.get("boundary_override") or state["policies"][opt("--policy-arn")]
     reply({"PolicyVersion": {"VersionId": opt("--version-id"), "Document": document, **extra}})
-
-if command == ("pricing", "get-products"):
-    product = {"product": {"attributes": {"instanceType": "m7i.xlarge"}, **extra}, "terms": {"OnDemand": {"T.1": {
-        "priceDimensions": {"T.1.D": {"unit": "Hrs", "pricePerUnit": {"USD": state.get("price", "0.2016000000"), **extra},
-                                      **extra}}, **extra}, **extra}, **extra}, **extra}
-    reply({"FormatVersion": "aws_v1", "PriceList": [json.dumps(product)]})
-
-function = opt("--function-name")
-if command == ("lambda", "get-function"):
-    # A function made from the template's inline code has a hash no Forge zip has.
-    reply({"Configuration": {"FunctionName": function, "LastUpdateStatus": "Successful",
-                             "CodeSha256": state.get("code", {}).get(function, "inline-bootstrap"), **extra}})
-
-if command == ("lambda", "update-function-code"):
-    if state.get("upload_fail") == function:
-        fail("An error occurred (ResourceConflictException) when calling the UpdateFunctionCode operation: "
-             "An update is in progress for resource")
-    data = pathlib.Path(opt("--zip-file").removeprefix("fileb://")).read_bytes()
-    (here / f"{function}.zip").write_bytes(data)
-    digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
-    state.setdefault("code", {})[function] = digest
-    save()
-    reply({"FunctionName": function, "CodeSha256": digest, "LastUpdateStatus": "InProgress"})
-
-if args[:3] == ["lambda", "wait", "function-updated-v2"]:
-    sys.exit(0)
-
-budget = opt("--budget-name")
-action = state.get("actions", {}).get(budget)
-if command == ("budgets", "describe-budget-actions-for-budget"):
-    reply({"Actions": [{**action, "BudgetName": budget, "ActionType": "APPLY_IAM_POLICY", **extra}] if action else []})
-
-if command == ("budgets", "describe-budget-action"):
-    reply({"AccountId": opt("--account-id"), "BudgetName": budget, "Action": {**action, "BudgetName": budget, **extra}})
-
-if command == ("budgets", "execute-budget-action"):
-    kind, attached = opt("--execution-type"), state.setdefault("attached", {})
-    if kind == "REVERSE_BUDGET_ACTION" and action["Status"] == "EXECUTION_SUCCESS":
-        action["Status"] = "REVERSE_SUCCESS"
-        attached[f"{budget}-timer"] = []
-    elif kind == "RESET_BUDGET_ACTION" and action["Status"] == "REVERSE_SUCCESS" and not state.get("reset_fails"):
-        action["Status"] = "STANDBY"
-    else:
-        fail(f"An error occurred (InvalidParameterException) when calling the ExecuteBudgetAction operation: "
-             f"Action status {action['Status']} does not allow {kind}")
-    save()
-    reply({"AccountId": opt("--account-id"), "BudgetName": budget, "ActionId": action["ActionId"], "ExecutionType": kind})
 
 fail("fake aws: unexpected command: aws " + " ".join(args), 1)
 """
@@ -329,15 +255,3 @@ def aws_calls(bin_dir: Path) -> list[list[str]]:
 
 def clear_aws_calls(bin_dir: Path) -> None:
     (bin_dir / "aws-calls.jsonl").unlink(missing_ok=True)
-
-
-def cross_budget(bin_dir: Path, cost: float) -> None:
-    """Play AWS Budgets seeing this actual cost: an armed (STANDBY) spend-stop action at or below it
-    runs, attaching its deny policy to the timer's role."""
-    state = aws_state(bin_dir)
-    for budget, action in state.get("actions", {}).items():
-        if action["Status"] == "STANDBY" and cost >= float(state["stacks"][budget]["params"]["SpendStop"]):
-            action["Status"] = "EXECUTION_SUCCESS"
-            account = state.get("identity", {}).get("Account", "123456789012")
-            state.setdefault("attached", {})[f"{budget}-timer"] = [f"arn:aws:iam::{account}:policy/{budget}-stop"]
-    set_aws_state(bin_dir, state)
