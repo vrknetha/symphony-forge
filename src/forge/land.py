@@ -198,13 +198,15 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
         head = repo.git("rev-parse", "HEAD", cwd=top)
         # A completed session round handed back at this HEAD made no commit; it goes to close.
         handed = codex.record(top, item).get("native") or {}
-        if not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
+        from forge import box_rounds
+        remote_round = box_rounds.pending(top, item)
+        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
                 step.note is not None or (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
                 repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
                 (handed.get("head"), handed.get("outcome")) != (head, "completed")))):
-            if released:
+            if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
                 say(f"Fix round {rounds} of 1: the worker fixes the failing checks.")
