@@ -1,14 +1,78 @@
 {
   "base": "3223100097d8169454217930fa62394a03ca6454",
   "branch": "task/FORGE-FUNCSEL-1-SELECT",
+  "known": [
+    {
+      "area": "src/forge/templates/review-tests.py",
+      "file": "src/forge/templates/review-tests.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 280,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+      "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 70,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+      "work": 1
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
-  "reviewer": "codex",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "38ce462e96a0d6005f686afbe42fc4a250ba354fe42f5da5c1235272dcf4cba8",
+    "changed": "0c28608367f3f7a434992e6a38d8b6d77a601680bd7050a4979fc3976c9c87a7",
+    "commit": "b948b906999667cc363691415aab4d76dd0b3acb",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nIn Forge's own repository, `docs-check` still outputs `one-group=true` for `src/forge/*.py` changes and disables both function-level test selection (Done-when 2) and full-suite widening (Done-when 3).\n\n`src/forge/templates/review-tests.py:280-283` and its synced copy `.forge/review-tests.py:461-464` clear `one_group` for `repo == \"forge-source\"` when a `src/forge/.*\\.py` file changes, but lines 301-314 (`.forge/review-tests.py:482-495`) run immediately afterward whenever `cfg.get(\"test_select\") == \"small\"` and unconditionally overwrite `one_group = short_pytest_selection(os.environ[\"BASE_SHA\"], cfg)`. Forge's own `forge.toml:3,6,7,9,10` sets both `repo = \"forge-source\"` and `test_select = \"small\"` with `fast_test` matching `PYTEST_PICKER`, and commits `.test_durations` containing all 11 entries in `.forge/always-tests.txt` (well under the 8-minute limit in `src/forge/fasttest.py:514-537`). Because `short_pytest_selection` only sums `related(base, small=True)` (changed test files only) plus `always_tests` and `pytest_proof_tests`, it returns `True`, setting `FORGE_GROUPS=1` in `.github/workflows/forge.yml:61,66` and bypassing `function_selection.select(base)` at `src/forge/fasttest.py:1001-1007`. `tests/test_selected_tests_choose_groups.py:108-115` misses this because `_selection_repo` does not set `test_select = \"small\"` or `.test_durations`. Move the `forge-source` `src/forge/.*\\.py` check after the `test_select == \"small\"` block in both `review-tests.py` files and cover `test_select = \"small\"` with `.test_durations` in `test_2_forge_source_change_keeps_groups`.\nCase: normal use - a Forge pull request in this repo edits one mapped function body or adds/changes a function signature in `src/forge/*.py` while modifying existing tests or no test file.",
+        "file": "src/forge/templates/review-tests.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 280,
+        "priority": "P1",
+        "title": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nEditing a shipped starter test template such as `src/forge/templates/starter-python/apps/api/tests/test_auth.py` neither widens to the full suite nor selects any Forge test under `tests/`, silently dropping starter coverage.\n\nIn `src/forge/function_selection.py:70`, `_changed()` skips every file whose basename starts with `test_` or ends with `_test.py` (`if path.name.startswith(\"test_\") or name.endswith(\"_test.py\"): continue`) before checking whether the file is under `src/forge/` (line 72), and `select()` uses the same unscoped pattern at line 123. Unlike other Python files under `src/forge/templates/`, which fall through to lines 78-91 and widen because no coverage is recorded for them, `src/forge/templates/starter-python/apps/api/tests/test_auth.py` is skipped by `_changed()`. When `select()` then calls `fasttest.related(cut)` (`src/forge/function_selection.py:116`), `src/forge/fasttest.py:411-413,442,490` treats that template file as a pytest test file (excluding it from `modules` and non-Python `inputs`), and `source_root` (`src/forge/fasttest.py:33-37`) stops at `src/forge/templates/starter-python/apps/api/pyproject.toml`, so `docskip.test_readers` (`src/forge/fasttest.py:495`) picks no test under `tests/`. Because `forge.toml:6` runs `pytest tests`, none of the selected template paths are collected, so the PR runs zero tests for the changed starter template instead of widening. Restrict the test-file bypass in `src/forge/function_selection.py:70,123` to Forge's own test tree (`tests/`) so template `test_*.py` files under `src/forge/templates/` widen.\nCase: normal use - a Forge pull request changes a shipped Python starter test template under `src/forge/templates/starter-python/apps/api/tests/`.",
+        "file": "src/forge/function_selection.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 70,
+        "priority": "P1",
+        "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+        "work": 1
+      }
+    ],
+    "id": "e20ef0f6-27d5-416b-b12c-b70de449c7f1",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 2,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -23,6 +87,10 @@
       "at": "2026-12-02T13:48:56.325635+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:28:21.022289+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/function_selection.py\tTemplate test files under src/forge/templates/ are skipped as Forge tests instead of widening\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/function_selection.py",
+      "line": 70,
+      "text": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/review-tests.py\treview-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/templates/review-tests.py",
+      "line": 280,
+      "text": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
