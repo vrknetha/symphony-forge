@@ -191,7 +191,7 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
 
 @repo.command_cache(snapshot=True)
 def machine_board(top: Path, history: Item | None = None, trim: bool = True, cache: Item | None = None,
-                  reads: tuple[Any, Any] | None = None) -> Item:
+                  reads: tuple[Any, Any] | None = None, *, summary: bool = False) -> Item:
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
@@ -389,9 +389,22 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         if kind != "story" and branch in merged_prs:
             state = {**state, "status": "merged"}
         tree = trees.get(branch)
-        cfg = configuration(tree or top)
         pr = by_branch.get(branch)
         state = nextstep.at_ref(top, item, state, pr) if kind != "story" else state
+        finished = state.get("status") in ("done", "merged")
+        finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
+                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
+        read_key = item.split("/")[0] if kind != "fix" else None
+        plan_read, assignments = story_read(read_key) if read_key else ("none", {})
+        owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
+        if summary and finished:
+            blocked = nextstep.review.blocking(state.get("review") or {})
+            return {"id": item, "kind": kind, "title": title, "stage": state["status"], "children": [],
+                    "owner": owner, "developer_login": board_facts.person(owner, names=names)["login"],
+                    "merged_at": finished_at, "waits_on": None, "activity": {"status": "idle"},
+                    "gates": {"plan_read": {"status": plan_read}, "ci": {"status": "none"},
+                              "review": {"status": "blocked" if blocked else "none"}}}
+        cfg = configuration(tree or top)
         checks, events, failures = _checks(pr, cfg["checks"])
         plan_text = ""
         if state.get("status") == "done" or (state.get("status") == "merged" and not tree):
@@ -418,7 +431,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
         worker = None
-        finished = state.get("status") in ("done", "merged")
         if not finished and native.lock_alive(codex._item_file(
                 top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False:
             family = state.get("worker")
@@ -562,8 +574,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                            "title": "Ready to merge"})
         doc = (tree / "plans" / f"{item}.md" if kind == "story" and stage != "done" and tree
                and approval.waiting_digest(item, tree) else None)
-        read_key = item.split("/")[0] if kind != "fix" else None
-        plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         ci = {"status": {"pass": "green", "fail": "red", "running": "running"}.get(checks, "none")}
         if checks == "running":
             starts = [c.get("startedAt") for c in _rollup(pr or {}) if _when(c.get("startedAt")) and board_facts.busy(c)]
@@ -575,8 +585,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         status = ({"done": "Finished", "merged": "Finished", "planning": "Planning",
                    "waiting for approval": "Waiting for approval", "approved": "Approved",
                    "checks failed": "Checks failed"}.get(stage) or STATUS.get(stage, "Not started yet"))
-        finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
-                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
         if finished and _when(finished_at):
             status += " on " + _day(_when(finished_at))
         if worker:
@@ -588,9 +596,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             if tests.get("elapsed") is not None:
                 status += " for " + time_records.plain(tests["elapsed"])
         idle_seconds = elapsed(idle_since)
-        developer = board_facts.person(
-            (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None)
-            or owners.get(read_key), names=names)
+        developer = board_facts.person(owner, names=names)
         people_pr = people_branches.get(branch) or pr or {}
         recorded_people = time_records.view_body(people_pr.get("body") or "")
         author = people_pr.get("author") or {}
@@ -605,13 +611,12 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 starter = board_facts.person(name=_starters(top).get(repo.state_path(item)))
         approver = board_facts.person(recorded_people, field="approved_by", names=names)
         if not approver["name"] and read_key:
-            approver = board_facts.person(_approver(top, read_key), names=names)
+            approver = board_facts.person(approval.author(top, read_key), names=names)
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
                 "developer": developer["name"], "developer_login": developer["login"],
-                "owner": (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None)
-                         or owners.get(read_key),
+                "owner": owner,
                 "outcome": " ".join(str(state.get("outcome") or "").split()) or None if kind == "story" else None,
                 "took": [("Checks" if s["name"] == "CI" else s["name"]) + ": "
                          + time_records.plain(_stage_seconds(s)) for s in stages
@@ -710,7 +715,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             ended_at=by_branch.get(branch, {}).get("mergedAt")))
     notes_by_story = {key: _read(top, landed if key in completed else story.plan_ref(top, key, history),
                                  f"plans/{key}.read.md", history)
-                      for key, current in items.items() if current["kind"] == "story"}
+                      for key, current in items.items() if not summary and current["kind"] == "story"}
     past_notes = history["past notes"]  # read with every plan read, in the same one git process
     for key, notes in notes_by_story.items():
         current = items[key]
@@ -753,7 +758,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             item = f"{key}/{tid}"
             waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
             current = active_parts.get(item, {})
-            task_state = nextstep._task(top, key, tid, trees, merged_prs, history)
+            task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))
             status = ("Merged" if key in completed or task_state.get("status") == "merged" else
                       "Running" if current.get("activity", {}).get("status") == "running"
@@ -812,7 +817,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
               for e in recorded if e.get("event") in (*event_lines, "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
-            "daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer),
+            **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
             **releases.collect(top, history, maps, items, tag_refs),
             "known_issues": known_issues.collect(top, {
                 "/".join(filter(None, (match["key"] or match["fix"], match["task"]))): (state, where)
@@ -1117,19 +1122,6 @@ def _starters(top: Path) -> dict[str, str]:
                     found.setdefault(rel, names.get(email.casefold(), name))
         return found
     return repo.command_fact("board starter authors", top, read)
-
-
-def _approver(top: Path, key: str) -> Item | None:
-    """The approval commit's own author, independent of the plan's assignee."""
-    def read():
-        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
-                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
-        found = {}
-        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
-            for rel in paths.splitlines():
-                found.setdefault(rel, {"name": name, "email": email})
-        return found
-    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
 
 
 def _read_rounds(notes: str) -> list[Item]:
