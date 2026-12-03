@@ -1,0 +1,21 @@
+{
+  "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
+  "branch": "fix/a-failed-git-staging-step-can-leave-a-re",
+  "done_when": "In new client repos and existing repos after upgrade, forge land commits and pushes a valid saved review before waiting for checks, or stops and names forge close <item> as the next step.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_land_refreshes_stale_review.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T12:56:46.106300+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A failed Git staging step can leave a review saved locally but absent from the pushed commit, so GitHub keeps forge-pr-check pending and forge land waits indefinitely."
+}
