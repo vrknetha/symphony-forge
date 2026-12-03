@@ -1,0 +1,20 @@
+{
+  "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
+  "branch": "fix/pull-request-checks-can-skip-tests-that",
+  "done_when": "In newly set up client repos and existing client repos after upgrade, changing the workflow generator or any Forge-generated workflow runs every pytest test that reads those workflows before merge.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/fasttest.py",
+    "tests/test_fast_test_selects_tests_that_read_a_changed_folder.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T13:00:15.544020+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Pull request checks can skip tests that read another generated workflow, so moving a job between workflow files can leave a failure undetected until after merge."
+}
