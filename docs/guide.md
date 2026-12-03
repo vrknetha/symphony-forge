@@ -563,7 +563,7 @@ no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design d
 Ask your agent to change these settings in a fix.
 
 `forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.1-terra` at max effort.
+It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
 Claude design keeps Sonnet at xhigh. Claude grill and review use Sonnet at high in new repos.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
@@ -601,7 +601,7 @@ keeps its Codex review until Claude passes the recorded cases. A missing reviewe
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
-New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
+New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
 settings. Unset model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"

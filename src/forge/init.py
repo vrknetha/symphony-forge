@@ -122,20 +122,20 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.review.claude]
 model = "claude-sonnet-5-5"
