@@ -1,0 +1,24 @@
+{
+  "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
+  "branch": "fix/a-killed-or-crashed-process-can-leave-a",
+  "done_when": "New client repos and existing repos after upgrade record one end for every run that starts, including killed or crashed runs, and stop counting a wait when the run leaves the line, with any time that cannot be verified shown as unmeasured.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/event_log.py",
+    "src/forge/machine.py",
+    "src/forge/native.py",
+    "src/forge/repo.py",
+    "src/forge/time_records.py",
+    "tests/test_item_time_history.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T12:58:28.413811+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A killed or crashed process can leave a run start without an end, and Forge can then count the run or its wait through the end of the item."
+}
