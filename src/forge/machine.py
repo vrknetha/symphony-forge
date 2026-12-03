@@ -281,8 +281,12 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                 if (run["kind"] == "work" and _admitted(run)
                         and run.get("checkout_root") == entry["checkout_root"]):
                     run["suspended_by"] = entry["id"]
-    _lane_event(entry, "lane joined", at=entry["joined_at"])
-    return entry if remote else _wait(entry)
+    _lane_event(entry, "lane joined", at=entry["joined_at"],
+                process={key: me[key] for key in ("pid", "started") if key in me})
+    if remote:
+        _lane_event(entry, "lane admitted", at=entry["joined_at"])
+        return entry
+    return _wait(entry)
 
 
 def _wait(entry: dict[str, Any]) -> dict[str, Any]:

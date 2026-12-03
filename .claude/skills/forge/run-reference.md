@@ -188,6 +188,10 @@ times. Values remain null where the producer has not recorded them.
 
 `time_breakdown` separates building, own tests, reviewing, fixing findings, waiting for CI,
 waiting in line and waiting for the owner. Time without a recorded activity stays unmeasured.
+When Forge reads local history and finds that a run's process has ended, it records one end for
+the interrupted run. It counts queue time through a recorded admission or departure. If Forge
+cannot verify when a run or wait ended, the unverified time stays unmeasured. New repos get this
+behavior at setup. Existing repos get it on upgrade.
 The legacy `nothing_running` field stays null for new observations. Overlapping steps count once:
 tests and recorded waits come out of the enclosing worker's time. `rounds` retains each round's
 plain `line`, its finding titles, priorities and files, and its new and repeated finding counts.
