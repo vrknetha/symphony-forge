@@ -1,6 +1,13 @@
 {
   "base": "ee02421d1604adc12a753b991d8f10b0e96a1728",
   "branch": "fix/insights-and-releases-rebuild-detailed-r",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c12-900c-77d2-8fa2-422c5d6525ad",
+    "head": null,
+    "start": "ae2810596ed7373bac78dd0364f8caab1ae0fd77"
+  },
   "done_when": "On a repo with about 1,000 finished items, Insights and Releases show their data within five seconds from a cold start and while builders push, with the same counts and release history on new repos and existing repos after upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
