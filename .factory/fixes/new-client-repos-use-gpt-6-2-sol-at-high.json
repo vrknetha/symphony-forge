@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-03T11:15:48.880799+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-03T11:16:12.343230+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "New client repos use gpt-6.2-sol at high effort for Codex code reviews (review and light_review) and cold reads (grill), instead of gpt-6.1-terra at max. The owner chose this on 3 Dec 2026 without a replay trial. Change the MODELS defaults that forge init writes in src/forge/init.py, the guide lines in src/forge/templates/skill.md and docs/guide.md, and the tests that assert the init defaults. Leave explore and existing repos' settings unchanged (upgrade and sync keep model settings). New client repo: gets Sol high for reviews and cold reads. Existing client repo: keeps its current forge.toml models on upgrade."
+  "stuck": {
+    "close": null,
+    "head": "af824ad41d52b48e82ded01bf5cf7ccb0f69362f",
+    "keys": {},
+    "round": null
+  },
+  "why": "New client repos use gpt-6.2-sol at high effort for Codex code reviews (review and light_review) and cold reads (grill), instead of gpt-6.1-terra at max. The owner chose this on 3 Dec 2026 without a replay trial. Change the MODELS defaults that forge init writes in src/forge/init.py, the guide lines in src/forge/templates/skill.md and docs/guide.md, and the tests that assert the init defaults. Leave explore and existing repos' settings unchanged (upgrade and sync keep model settings). New client repo: gets Sol high for reviews and cold reads. Existing client repo: keeps its current forge.toml models on upgrade.",
+  "worker": "codex"
 }
