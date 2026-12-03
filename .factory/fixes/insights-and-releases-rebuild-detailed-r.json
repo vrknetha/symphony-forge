@@ -12,6 +12,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "reviewer": "claude",
   "round": 1,
   "scope": [
     "src/forge/board.py",
