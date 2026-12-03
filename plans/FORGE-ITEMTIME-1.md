@@ -1,6 +1,6 @@
 # See where every minute of an item went
 
-<n> parts · Risks: ... · New moving parts: ...
+6 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
@@ -20,49 +20,37 @@ Only 49% of elapsed item time had a recorded cause across 168 items finished in 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Use the existing interval calculation for fixes, parts and stories. Mark the start of full accounting in the existing item record. Use the recorded completion for a finished item and the snapshot time for an open one. A recorded dependency wait can begin before the part's work branch starts. Clip intervals to the item's bounds and assign overlapping seconds once, with tests and queue waits taking precedence over the build they interrupt. Apply the same calculation to a story's own intervals and its parts' intervals together. Count time between Forge steps when the records show that no step was active. Use unmeasured time where the records cannot establish a cause. Check exact sums for a fix, a part and a story with concurrent parts through `forge board --json`. Read a finished item again later and check that its total stays fixed.
+2. Report build rounds, agent reviews, cold reads, local tests, CI, laptop queue time, each kind of wait for a person, earlier parts, default-branch checks and gaps. Record cold reads through the direct reader and coordinator session paths. Match starts and results to the same round and handle interrupted reads. Bound the approval wait with the passing read of the current plan and its recorded approval. Reuse the worker question and merge boundaries. Count dependency waits while the approved plan and the existing stacking rules block the part. Bound a default-branch wait with the recorded hold and its release. Check a native read and handback, plan approval, a question and its answer, merge, a blocked part that becomes runnable, and a default-branch hold through the relevant Forge commands and board JSON.
+3. Match CI observations to the item's commit and the check attempt. End CI time at the recorded terminal boundary and account for the interval through the next build round or close result using the evidence for each intervening step. Check a retry and a close that finishes after CI while a review overlaps it. Separate queued time from running time using recorded lane and run identities. Close known cancellations at their recorded ends. When a run or queue entry disappears without an end, use the last confirmed activity and mark uncertain time as unmeasured. Check cancellation before admission, interruption after admission, and process loss without a normal end. Read the board again later and verify that stopped entries accrue no further test or queue time.
+4. Use the same category seconds and elapsed denominator for the item display and the range report. Select by recorded completion date using inclusive UTC dates. Sum each selected item's full duration. If a story is selected, include it once and omit its parts from that total. Include eligible parts whose parent is outside the range or still open. Sum seconds before computing percentages and round only for display. Use existing git and pull request history for ranges outside the recent board views. Show incomplete source coverage separately from unmeasured time within known item durations. At the board HTTP boundary, check both date boundaries, a story and its selected parts, a part of an open story, parallel fixes, older records, an empty range and a range with missing records. Check the figures and date selection in the browser using the owner's design.
+5. Use the same reporter in Forge and client repos. New and newly adopted repos get full accounting from their first newly tracked item. Existing repos get it for newly tracked items after upgrade and continue to show evidence from earlier and in-flight items. Preserve published pull request history and read it in a fresh clone. Show unsupported causes as unmeasured, including when old folded records establish only a total. Report items whose elapsed totals cannot be recovered separately. Exercise the existing earlier-release and fresh-clone checks. Use the regular board entry point in Forge, a newly initialized client and a newly adopted live client.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| ACCOUNT | Account for elapsed seconds | Establish the measurement boundary and shared report fields and span inputs. Prove exact accounting from overlapping and legacy records through the board command and published history. | 1, 5 | `src/forge/repo.py`, `src/forge/time_records.py`, `src/forge/item_time.py`, `src/forge/board.py`, `tests/test_item_time_history.py`, `tests/test_fresh_clone_preserves_time_history.py` | `tests/test_item_time_history.py` for exact sums and legacy gaps. `tests/test_fresh_clone_preserves_time_history.py` for published records with and without new fields. Run the existing `tests/test_outstanding_adopted_item_time.py` and `tests/test_upgrade_to_installed_release.py` checks. | | No | |
+| WAITS | Record cold reads and blocked steps | Track cold reads and waits for people, earlier parts and default-branch checks through the board. | 2 | `src/forge/story.py`, `src/forge/native.py`, `src/forge/approval.py`, `src/forge/task.py`, `src/forge/mainred.py`, `src/forge/land.py`, `src/forge/item_time.py`, `tests/test_tools_native_reads.py`, `tests/test_board_dependency_timelines.py`, `tests/test_land_main_red.py`, `tests/test_recorded_wait_and_resume_times.py` | `tests/test_tools_native_reads.py` for read and handback. `tests/test_board_dependency_timelines.py` for approval, dependency wait and stacking. `tests/test_land_main_red.py` for hold and release. Re-run the question and merge cases in `tests/test_recorded_wait_and_resume_times.py`. | ACCOUNT | No | |
+| LOCAL | End test and queue time | Record test process and lane ends and use existing liveness evidence on abrupt loss. Prove stopped time through the board command. | 3 | `src/forge/machine.py`, `src/forge/review.py`, `src/forge/fasttest.py`, `src/forge/event_log.py`, `src/forge/stops.py`, `tests/test_recorded_wait_and_resume_times.py` | `tests/test_recorded_wait_and_resume_times.py` for queued cancellation, interruption after admission and process loss without a normal end, including a later board read. | ACCOUNT | No | |
+| CI | Account for time after CI | Bound check attempts by their recorded ends and account for the rest of the item's time through retry or close. | 3 | `src/forge/checks.py`, `src/forge/close.py`, `tests/test_close_overlaps_review_and_ci.py`, `tests/test_land_waits_for_running_checks.py` | `tests/test_close_overlaps_review_and_ci.py` for a later close result and overlapping review. `tests/test_land_waits_for_running_checks.py` for terminal checks followed by another build round. Check exact board time on both sides of the CI boundary. | ACCOUNT | No | |
+| RANGE | Total a selected range | Serve the range totals using the same item records and existing history lookups. Prove selection, counting and source coverage through board HTTP. | 4, 5 | `src/forge/board.py`, `src/forge/board_server.py`, `src/forge/board_facts.py`, `src/forge/board_item_time.py`, `tests/test_board_server.py` | `tests/test_board_server.py` for the range cases in item 4, including a range beyond recent history and access with the board token. | ACCOUNT | No | |
+| REPORT | Show time on the board | Show each item's breakdown and the selected range totals according to the supplied design. Explain the date and measurement rules in the Forge guide that ships to clients. | 4, 5 | `src/forge/board_app/app.js`, `src/forge/board_app/item.js`, `src/forge/board_app/insights.js`, `src/forge/board_app/item.css`, `src/forge/board_app/pages.css`, `src/forge/templates/skill.md`, `tests/test_board_item_page.py`, `tests/test_board_releases_insights.py` | `tests/test_board_item_page.py` for item durations and percentages. `tests/test_board_releases_insights.py` for date selection and totals, keyboard use, and empty and incomplete data. Check the regular board flow in Forge, a new client and a newly adopted live client. | WAITS, LOCAL, CI, RANGE | Yes | |
 
 New moving parts: none
 
 ## Notes
+
+- ACCOUNT owns the shared span inputs and report fields and proves their round trip through board JSON and published history before the later parts use them. WAITS adds the story and dependency evidence through those inputs. Any build with only part of the recording in place must leave unsupported time unmeasured. RANGE reuses the board history cache and loads older records when needed for the requested dates. Keep each part to about 400 changed lines and respect the repository's module line limit.
+- Use the existing in-flight upgrade and earlier-record checks for compatibility. The added fields fit the existing records and require no migration.
+- The current Insights design uses a fixed window. Link the supplied design in What changes for you before the cold read.
+
+### Question for the owner
+
+Could you add the board design for the item time breakdown and for choosing a date range and viewing its totals?
