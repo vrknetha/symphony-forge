@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-03T14:21:29.558098+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-03T14:24:33.907509+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Forge's own forge.toml pins Claude code reviews to claude-sonnet-5-5 at high effort, so a Claude review never falls back to the Claude CLI's default model (Fable). Today [models.review] has only the gpt-6.1-terra max entry. Split it into [models.review.codex] (gpt-6.1-terra, max, unchanged) and [models.review.claude] (claude-sonnet-5-5, high). This repo only; client defaults already write a Claude review entry. New client repo: no change. Existing client repo: no change."
+  "stuck": {
+    "close": null,
+    "head": "62cd5b1da102d2bb919143c2691695ea4d9cd7dc",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge's own forge.toml pins Claude code reviews to claude-sonnet-5-5 at high effort, so a Claude review never falls back to the Claude CLI's default model (Fable). Today [models.review] has only the gpt-6.1-terra max entry. Split it into [models.review.codex] (gpt-6.1-terra, max, unchanged) and [models.review.claude] (claude-sonnet-5-5, high). This repo only; client defaults already write a Claude review entry. New client repo: no change. Existing client repo: no change.",
+  "worker": "codex"
 }
