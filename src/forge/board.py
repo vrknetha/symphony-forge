@@ -663,10 +663,11 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             text = (_read(top, plan_where, f"plans/{key}.md", history)
                     if key in completed or story.plan_ref(top, key, history) == landed
                     else story._plan(top, key, history=history))
-            specs = task.rows(task.sections(text))
-            specs = {cell.strip("` "): spec for cell, spec in specs.items()}
-            title = (specs.get(tid) or {}).get("Name") or "A part with no name yet"
-            children.setdefault(key, []).append(row(f"{key}/{tid}", "task", title, state, where))
+            title, position = board_facts.part_identity(top, key, tid, text, where, history)
+            part = row(f"{key}/{tid}", "task", title, state, where)
+            if part["stage"] == "merged" and position:
+                part["part_position"] = position
+            children.setdefault(key, []).append(part)
         else:
             key = match["key"]
             completion = history["stories"].get(key, {})
