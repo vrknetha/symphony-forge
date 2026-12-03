@@ -1953,6 +1953,9 @@ A test named for a must-prove plan note runs even when the change only updates d
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.
+When the workflow generator or either generated workflow changes, the shipped pytest picker
+includes tests that read either workflow, even with `test_select = "small"`.
+New repos get this at setup. Existing repos get it on upgrade.
 For starter browser tests and [parallel test groups](slow-ci-reference.md#parallel-test-groups), see Slow CI.
 With one group, the required `tests` job also checks for docs-only changes, without extra gate jobs.
 Init writes `groups = 1` for new and adopted repos. An upgrade adds no `groups` setting, so an
