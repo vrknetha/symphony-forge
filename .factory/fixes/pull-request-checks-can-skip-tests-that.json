@@ -79,7 +79,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/fasttest.py",
     "tests/test_fast_test_selects_tests_that_read_a_changed_folder.py"
@@ -98,13 +98,18 @@
     {
       "at": "2026-12-03T13:13:25.302111+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-03T13:13:49.309335+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "524f842f9ffcf235918a4f4d859d1b6eec1bb0a6",
+    "close": "6f57b872-4cb4-4475-906f-66623575bb65",
+    "head": "d25041297eb02bc90fc7e9cfd3ec06a7cdeebb5e",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Pull request checks can skip tests that read another generated workflow, so moving a job between workflow files can leave a failure undetected until after merge.",
   "worker": "codex"
