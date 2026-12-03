@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-CHATWAKE-1-WAKE",
+  "chat": {
+    "approval": "2ae3ff3bdeaacb6f1350e87ce1254145dd7622b828ed8d2684c84f13d585a09d",
+    "claude": null,
+    "conversation": "01a239d1-34ea-74e1-b098-ef4337377514",
+    "head": null,
+    "start": "621bd246292313a871b2c84a2d1a3c6c26364869"
+  },
   "round": 1,
   "status": "working",
   "steps": [
