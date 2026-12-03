@@ -138,7 +138,7 @@ model = "gpt-6.2-sol"
 effort = "high"
 
 [models.review.claude]
-model = "claude-sonnet-5-5"
+model = "claude-opus-5-5"
 effort = "high"
 
 [models.design.claude]

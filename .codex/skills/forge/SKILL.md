@@ -542,7 +542,8 @@ a helper's final message.
 With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
 stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
-their settings. Unset entries use Autoreview's default model and effort.
+their settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex review settings use Autoreview's defaults.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,
@@ -1647,7 +1648,7 @@ that same pair when set, so their worker model does not override the subagent bu
 Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
 Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
 entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
-`forge init` writes Sonnet at high for Claude plan reads and reviews.
+`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -1666,13 +1667,14 @@ builder model and effort, token lines for build, review and plan read, the chang
 ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
-use the selected tool's `models.review` entry, or Autoreview's defaults when unset.
+use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
+`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
-Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` and
-`[models.review.claude]` to Sonnet at high.
+Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
+at high and `[models.review.claude]` to Opus at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
