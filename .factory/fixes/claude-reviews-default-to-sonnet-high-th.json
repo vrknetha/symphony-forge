@@ -1,6 +1,13 @@
 {
   "base": "689b924b1fa6e4e29d03f7648130bcba5af42e3c",
   "branch": "fix/claude-reviews-default-to-sonnet-high-th",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23cef-b1c9-7a03-95c1-7c9244b2f290",
+    "head": null,
+    "start": "061826701936f9ccc67482c4ab3f772509a957b6"
+  },
   "done_when": "A new repo's forge init writes claude-opus-5-5 at high for Claude reviews, and a Claude review in a repo with no Claude review entry runs on claude-opus-5-5 at high.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
