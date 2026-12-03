@@ -77,6 +77,8 @@ def close(args: argparse.Namespace) -> int:
     if tool and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     top = _worktree(args.item, tool=tool)
+    from forge import box_rounds
+    box_rounds.require_recovered(top, args.item)
     return checks.publish_on_exit(top, lambda: _close(args, top))
 
 

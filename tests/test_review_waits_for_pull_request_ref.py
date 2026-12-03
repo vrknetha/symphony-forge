@@ -19,7 +19,7 @@ STORY = "FIX-FORGE-PR-CHECK-FAILS-WITH-NO-MESSAGE-WHE"
 def test_1_review_waits_for_pull_request_ref_and_explains_a_safe_rerun(
         repo, gh, tmp_path, _adopted):
     client = _new_client(repo, gh, tmp_path, "ref-client")
-    check = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))[
+    check = _jobs((client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8"))[
         "forge-pr-check"]
     # Seven fetches with six five-second pauses allow 30 seconds for the ref to catch up.
     assert 'for attempt in 1 2 3 4 5 6 7; do' in check

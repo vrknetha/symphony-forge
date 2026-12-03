@@ -696,7 +696,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     _record(record, conversation=said["thread"], checkout=str(checkout),
                             approval=approval, pending=pending, **ended,
                             **({"start": begun} if not said["continued"] else {}))
-                    if kind in ("Build", "Fix", "Lite"):
+                    if kind in ("Build", "Fix", "Lite") and os.environ.get("FORGE_BOX_GUEST") != "1":
                         remember(checkout, item, _json(record))
                     if on_thread is not None:
                         on_thread(said["thread"])

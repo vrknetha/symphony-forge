@@ -11,7 +11,7 @@ pytestmark = [pytest.mark.platform, pytest.mark.skipif(os.name == "nt", reason="
 STORY = "FIX-217"
 
 
-def test_1_ssh_setup_says_build_rounds_still_run_on_the_laptop(repo, monkeypatch, sdk_data):
+def test_1_ssh_setup_says_codex_builds_can_run_there(repo, monkeypatch, sdk_data):
     _repo(repo, monkeypatch, sdk_data)
     host = machine(repo)
     host.sign_in()
@@ -21,4 +21,4 @@ def test_1_ssh_setup_says_build_rounds_still_run_on_the_laptop(repo, monkeypatch
     done = _setup(repo, "--host", "devbox")
 
     assert done.returncode == 0, done.stderr
-    assert "Codex build rounds do not run there yet. They still run on this laptop." in done.stdout
+    assert "Codex build rounds can run there." in done.stdout

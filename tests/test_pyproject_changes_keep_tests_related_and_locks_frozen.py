@@ -16,6 +16,8 @@ import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-ANY-PYPROJECT-TOML-CHANGE-MAKES-FORGE-TE"
 UV = shutil.which("uv")
 MANIFEST = '[project]\nname = "shop"\nversion = "2.0"\ndependencies = []\n'
@@ -191,7 +193,7 @@ def check_generated_ci(repo, lock, *, launcher=None):
         assert "every change triggers the full command unless all changed lines are known-harmless" in guide
         assert "`include`, `exclude` and `force-include`" in guide
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    tests_job = workflow.split("  tests:\n", 1)[1].split("  forge-pr-check:\n", 1)[0]
+    tests_job = _jobs(workflow)["tests"]
     frozen = re.search(r"^      UV_FROZEN: '([^']+)'$", tests_job, re.M)
     assert frozen, tests_job
     command = json.loads(re.search(r'^      - run: (".*")$', tests_job, re.M)[1])
