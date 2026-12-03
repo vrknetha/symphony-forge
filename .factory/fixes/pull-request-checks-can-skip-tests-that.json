@@ -1,6 +1,13 @@
 {
   "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
   "branch": "fix/pull-request-checks-can-skip-tests-that",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23bfe-4382-7103-9fcb-8121f358e40c",
+    "head": null,
+    "start": "fef513ae2a0a20b1dd44bed5c4ccb3c4cf660aa6"
+  },
   "done_when": "In newly set up client repos and existing client repos after upgrade, changing the workflow generator or any Forge-generated workflow runs every pytest test that reads those workflows before merge.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
