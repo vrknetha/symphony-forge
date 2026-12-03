@@ -1,0 +1,68 @@
+{
+  "base": "befcb09dc2aebb8f0778abead6e523ed931334ba",
+  "branch": "fix/forge-s-own-forge-toml-pins-claude-code",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c4a-faa1-7303-a5de-79a944541d2b",
+    "head": null,
+    "start": "84481b59448c6b5076b9e5b28d577644f7881fcf"
+  },
+  "done_when": "forge.toml on the default branch has [models.review.codex] with gpt-6.1-terra at max and [models.review.claude] with claude-sonnet-5-5 at high, and forge close --reviewer claude runs claude-sonnet-5-5.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "43322e5db9b2dfbb33a093c8a344e088e904c61bc60c7ec7495ecc91cb5d6e8d",
+    "changed": "66ccd5af095a1d910188ee32739312863606a8dddb86f7823a04a8a50cd33a0b",
+    "commit": "80a5ec45dc2803de2184eef9fed5b7596ef3d7d5",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe full Done-when item: \"forge.toml on the default branch has [models.review.codex] with gpt-6.1-terra at max and [models.review.claude] with claude-sonnet-5-5 at high, and forge close --reviewer claude runs claude-sonnet-5-5.\" The title is shortened because of the 140-character limit.\nThe branch's forge.toml has the right entries (forge.toml:71-77). Two parts of the item can only be proven after the merge: that the default branch carries these settings, and that a live Claude-reviewer close runs claude-sonnet-5-5. Review settings come from the landed branch (`repo.review_settings` reads `story.landed_ref`, src/forge/repo.py:702-707). The proof list's check entry also leaves this for after the merge. The code path is already in place. `repo.models(cfg, \"review\", \"claude\")` returns the `claude` sub-table (repo.py:770-774). `review_retry.command` then adds `--model claude=claude-sonnet-5-5 --thinking claude=high` (review_retry.py:43,56-59). `_models_problem` accepts the per-family form (repo.py:875-896).\nCheck: after merge, run `git show origin/<default>:forge.toml` and confirm both tables. Then run `forge close --reviewer claude` on the next item and confirm the review command or log shows `--model claude=claude-sonnet-5-5` and `--thinking claude=high`.\nOwner: the Forge maintainer who merges this fix.",
+        "file": "forge.toml",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 75,
+        "priority": "P2",
+        "title": "After merge: forge.toml on the default branch has the codex/claude review pins, and forge close --reviewer claude runs claude-sonnet-5-5",
+        "work": 1
+      }
+    ],
+    "id": "4c33ce72-46ca-4e78-a6b6-ee10d553fa51",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T14:21:29.558098+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T14:24:33.907509+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T14:26:59.267359+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "62cd5b1da102d2bb919143c2691695ea4d9cd7dc",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge's own forge.toml pins Claude code reviews to claude-sonnet-5-5 at high effort, so a Claude review never falls back to the Claude CLI's default model (Fable). Today [models.review] has only the gpt-6.1-terra max entry. Split it into [models.review.codex] (gpt-6.1-terra, max, unchanged) and [models.review.claude] (claude-sonnet-5-5, high). This repo only; client defaults already write a Claude review entry. New client repo: no change. Existing client repo: no change.",
+  "worker": "codex"
+}
