@@ -1,0 +1,23 @@
+{
+  "base": "befcb09dc2aebb8f0778abead6e523ed931334ba",
+  "branch": "fix/the-merged-list-can-make-a-partly-merged",
+  "done_when": "In new client repos and existing repos after upgrade, the Now page shows each merged part\u2019s position and its story\u2019s status in both Merged views, keeps the original name of parts removed from the plan, and never shows Planning after all approved parts have merged.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board.py",
+    "src/forge/board_app/now.css",
+    "src/forge/board_app/now.js",
+    "tests/test_board_now_facts.py",
+    "tests/test_board_status_and_times.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T13:56:38.679839+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The Merged list can make a partly merged story look finished, the current plan can hide a removed part\u2019s original name, and a story with all approved parts merged can still show as Planning."
+}
