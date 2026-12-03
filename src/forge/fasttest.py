@@ -432,7 +432,10 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
         names = {Path(path).name for path in workflows}
         for path in readers:
             source = path.read_text("utf-8-sig")
-            if any(name in source for name in names) or docskip.reads_file_relative(source, workflows):
+            # Globs and computed names can refer to the workflow directory in pieces.
+            if (any(name in source for name in names)
+                    or (".github" in source and "workflows" in source)
+                    or docskip.reads_file_relative(source, workflows)):
                 workflow_readers.add(path)
     everything = [path.as_posix() for path in tests]
     if small:

@@ -31,12 +31,25 @@ def test_1_workflow_changes_run_readers_of_both_generated_workflows(
     settings = re.sub(r"^(?:fast_test|always_test|test_select) = .*\n", "", settings, flags=re.M)
     settings = re.sub(r"^test = .*", lambda _: "test = " + json.dumps(command), settings, flags=re.M)
     repo.write("forge.toml", f'test_select = "{selection}"\n' + settings)
-    for name in ("forge", "forge-review"):
-        repo.write(f"tests/test_{name.replace('-', '_')}.py",
+    readers = {
+        "forge": "paths = [Path(__file__).parents[1] / '.github/workflows/forge.yml']",
+        "forge_review": "paths = [Path(__file__).parents[1] / '.github/workflows/forge-review.yml']",
+        "parent_glob": (
+            "sibling = Path(__file__).parents[1] / '.github' / 'workflows' / 'forge-next.yml'\n"
+            "    paths = list(sibling.parent.glob('*.y*ml'))"
+        ),
+        "cwd_glob": "paths = list(Path('.github/workflows').glob('*.yml'))",
+        "dynamic_name": (
+            "name = '-'.join(('forge', 'review'))\n"
+            "    paths = [Path(f'.github/workflows/{name}.yml')]"
+        ),
+    }
+    for name, read in readers.items():
+        repo.write(f"tests/test_{name}.py",
                    "from pathlib import Path\n"
-                   "def test_workflow_is_present():\n"
-                   f"    workflow = Path(__file__).parents[1] / '.github/workflows/{name}.yml'\n"
-                   "    assert workflow.read_text(encoding='utf-8')\n"
+                   "def test_workflows_are_present():\n"
+                   f"    {read}\n"
+                   "    assert paths and all(path.read_text(encoding='utf-8') for path in paths)\n"
                    f"    Path({json.dumps((tmp_path / name).as_posix())}).touch()\n")
     repo.write("tests/test_unrelated.py", "def test_unrelated():\n    assert False\n")
     if changed.endswith(".py"):
@@ -49,5 +62,5 @@ def test_1_workflow_changes_run_readers_of_both_generated_workflows(
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     result = repo.forge("test", "--change")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (tmp_path / "forge").is_file(), result.stdout + result.stderr
-    assert (tmp_path / "forge-review").is_file(), result.stdout + result.stderr
+    missing = [name for name in readers if not (tmp_path / name).is_file()]
+    assert not missing, (missing, result.stdout, result.stderr)
