@@ -1,6 +1,13 @@
 {
   "base": "befcb09dc2aebb8f0778abead6e523ed931334ba",
   "branch": "fix/the-merged-list-can-make-a-partly-merged",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c31-b626-7e42-a348-01ee2cef1f99",
+    "head": null,
+    "start": "d6356a0a8b53ba602644e95e7ad8f185484fb933"
+  },
   "done_when": "In new client repos and existing repos after upgrade, the Now page shows each merged part\u2019s position and its story\u2019s status in both Merged views, keeps the original name of parts removed from the plan, and never shows Planning after all approved parts have merged.",
   "fix_kind": "ui",
   "fix_kind_explicit": true,
