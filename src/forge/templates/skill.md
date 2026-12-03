@@ -196,13 +196,17 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
 The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
-Claude Code, Codex, and Antigravity show the list at chat start. Claude Code and Codex show changes at the next shell command.
+Claude Code, Codex, and Antigravity show the total number of open stops at chat start.
+Claude Code and Codex update the count at the next shell command when it changes.
+The hooks show details only for reasons that no chat or wait has reported in this repo.
+Codex and Antigravity also show pending merges and failures on the hooks that can show text.
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
 Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
-`forge next --wait` command active in the background. It returns on the first new stop, even
-while other runs continue. Tell the owner in one line what the item needs. Answer questions
+`forge next --wait` command active in the background. It reports all new stops, merges, and failures
+together, even while other runs continue. Plain `forge next` still shows the full list of open stops.
+Tell the owner in one line what needs their attention. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
 Then start the wait again. If it says no work is left, wait until new work starts.
 The runner never approves a plan. The owner gets one desktop notice when a plan is
@@ -1477,7 +1481,7 @@ first, first-come within each group; runs print their place and why when they st
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
 run is normal. The background runner continues even if the chat is closed. In an open Claude Code chat,
-use the single `forge next --wait` command to hear about the first new stop.
+use the single `forge next --wait` command to hear about new stops, merges, and failures.
 When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
 content history, never commit dates: an older copy on the default branch does not block a start.

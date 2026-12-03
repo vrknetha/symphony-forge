@@ -266,7 +266,10 @@ def _work(args: argparse.Namespace) -> bool:
         print(building, flush=True)
     answered = note is not None and ((asked_open or [{}])[-1].get("id") or codex.record(top, item).get("question_id"))
     if answered:
+        from forge import stops
+
         repo.record_event(top, item, "owner wait end", wait_id=answered)
+        stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])

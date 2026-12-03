@@ -251,6 +251,12 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
     _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
     if merger == "agent":
         _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=log)
+        notice = land.repo.forge("next", "--wait", timeout=15)
+        assert notice.returncode == 0, notice.stderr
+        assert notice.stdout.count("The full run Main branch suite failed.") == 1
+        idle = land.repo.forge("next", "--wait", timeout=15)
+        assert idle.stdout.strip() == "No work is left."
     else:
         _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
     # One build in all: the runner's own (agent) or the person's land run (human), never a repeat.
