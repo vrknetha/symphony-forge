@@ -1,0 +1,16 @@
+{
+  "base": "e2c540d364873d9145f70e9165f39590ca68c52b",
+  "branch": "fix/the-nightly-full-test-run-on-main-fails",
+  "done_when": "test_6_antigravity_plans_and_answers_with_the_other_tool passes on main and in the next nightly full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T02:30:20.610137+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The nightly full test run on main fails: tests/test_runner_plans_a_story_to_approval.py::test_6_antigravity_plans_and_answers_with_the_other_tool fails at line 217 because the cold-read notes hold the reader's config text instead of the stub's answer; it also fails locally on e2c540d36"
+}
