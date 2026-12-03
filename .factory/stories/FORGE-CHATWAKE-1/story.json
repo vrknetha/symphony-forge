@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a239af-b421-7900-a5ce-eafb78d348d5",
+    "head": null,
+    "start": "64891cd47d00d8bcb1408b82dbcda070421f889c"
+  },
   "doc": "plans/FORGE-CHATWAKE-1.md",
   "status": "planning",
   "steps": [
