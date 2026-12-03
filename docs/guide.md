@@ -898,7 +898,10 @@ Hold merges from the cut until you push the tag and check the installed version.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Merge it last: the cut commit is this fix's merge commit. A fix that must join the
+   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
+   the last nine complete UTC days. Review the results and include the README in the release fix.
+   Merge it last: the cut commit is this fix's merge commit. A fix that must join the
    release after it (a fix without which the release is unsafe) also updates that notes file.
 2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
    If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.
