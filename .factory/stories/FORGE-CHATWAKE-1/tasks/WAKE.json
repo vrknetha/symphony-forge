@@ -7,8 +7,67 @@
     "head": null,
     "start": "621bd246292313a871b2c84a2d1a3c6c26364869"
   },
+  "known": [
+    {
+      "area": "_claim() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 226,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Resolved stops keep stale reported keys and stall forge next --wait",
+      "work": 2
+    },
+    {
+      "area": "_loop.schedule_repo_retry() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 505,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "30209368b45bcd2b4596b6064f3ef69d1fcae0fcae5d0188abbf33f59db94510",
+    "changed": "efca54d8d5af5a0026deab958591c61a78d33439f81d6062769558193e76df49",
+    "commit": "c53f0687b3269776306cb766d39f12f4655fd35a",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nOnce a stop reason is reported for an item, `_claim` never drops prior keys when a stop changes reason (`src/forge/stops.py:215-227`, appending `keys = [*keys, key]` at line 226 while `item in data[\"told\"]`) and only `land.py`, `cli.py`, `runner.py:597`, and `worker.py:267-272` (`if answered:` with `--note` only) call `stops.lift`. If an item stops on a local test failure, blocked review, or merge conflict (`Next: forge work <item>` without `--note`), a review-loop or stuck choice (`src/forge/close.py:188-211`), `forge fix allow-large` / `forge fix amend` (`src/forge/task.py:897-906`, `973-984`), `forge read --resolve` (`src/forge/story.py:205-214`), or a story plan turn that succeeds (`src/forge/runner.py:564-574` omits `stops.lift` when `code == 0`), `data[\"told\"][item]` and `data[\"reported\"][item]` stay in `runner.json`. When the runner later stops on that item again with the same reason (for example, local tests still fail after the coordinator ran `forge work <item>`, or an item transitions R1 -> R2 -> R1), `stops.ended` updates `data[\"told\"][item]` and the runner exits, but `wait_for_stop` (`src/forge/stops.py:293-314`) sees `count >= 1` and `fresh == []`, so it neither reports the stop nor exits with `No work is left.` and hangs indefinitely. Replace `reported[item]` with `[key]` for the current open stop and call `stops.lift(top, item, keep_stop=True)` on non-runner stop-clearing commands (`forge work`, `forge close --resolve`, `forge fix allow-large`, `forge fix amend`, `forge read --resolve`) and when a `story/` plan run succeeds.\nCase: normal use - a coordinator runs the printed `forge work <item>`, `forge close --resolve`, `forge fix allow-large`, or plan fix after a stop and the runner stops on that item again with the same reason",
+        "file": "src/forge/stops.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 226,
+        "priority": "P1",
+        "title": "Resolved stops keep stale reported keys and stall forge next --wait",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\n`schedule_repo_retry` (`src/forge/runner.py:497-505`) clears `repo_retries` and `repo_attempts` after the third failure and calls `stops.failure(top, ...)` without passing `source` or `identity` (unlike `_held` at `src/forge/runner.py:607-608`). Whenever the runner stays alive \u2014 for instance because any pull request in the repo is waiting for a human merge (up to 24 hours in `polling`), a task is held on a failed full run or repair (`deadline = inf`), or another repo is active \u2014 the 30-second pass timer (`src/forge/runner.py:532-534`) re-adds `top` to `pass_needed`, `git fetch` (line 730), `startable` (line 763), or `task start` (line 785) fails three more times, and `schedule_repo_retry` appends another identical failure notice every ~70 seconds. This repeatedly wakes `forge next --wait` and Codex hooks for the same ongoing outage and grows `runner.json[\"failures\"]` without bound while unread. Pass `source=\"repo_retry\", identity=problem` to `stops.failure` and clear `last_failure[\"repo_retry\"]` when a repo pass succeeds around `src/forge/runner.py:788`.\nCase: normal use - a repo has a pull request waiting for human merge or a held task while `git fetch` fails during a network, VPN, or GitHub outage",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 505,
+        "priority": "P1",
+        "title": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+        "work": 1
+      }
+    ],
+    "id": "e78ad891-16df-426c-9d90-703d390304b1",
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-03T02:51:47.394322+00:00",
@@ -18,6 +77,10 @@
       "at": "2026-12-03T02:52:17.672709+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-03T03:19:42.048557+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\tExhausted repo retries emit duplicate failure notices on every pass cycle\tFORGE-CHATWAKE-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 505,
+      "text": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+      "from": "blocking",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/stops.py\tResolved stops keep stale reported keys and stall forge next --wait\tFORGE-CHATWAKE-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 226,
+      "text": "Resolved stops keep stale reported keys and stall forge next --wait",
+      "from": "blocking",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
