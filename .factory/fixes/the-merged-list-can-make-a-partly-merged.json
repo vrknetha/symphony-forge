@@ -5,6 +5,7 @@
   "fix_kind": "ui",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/board.py",
     "src/forge/board_app/now.css",
@@ -12,12 +13,24 @@
     "tests/test_board_now_facts.py",
     "tests/test_board_status_and_times.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-03T13:56:38.679839+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:56:58.432056+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The Merged list can make a partly merged story look finished, the current plan can hide a removed part\u2019s original name, and a story with all approved parts merged can still show as Planning."
+  "stuck": {
+    "close": null,
+    "head": "d9879ec5a2cd31f73a36c1d94569a48e8c8660c2",
+    "keys": {},
+    "round": null
+  },
+  "why": "The Merged list can make a partly merged story look finished, the current plan can hide a removed part\u2019s original name, and a story with all approved parts merged can still show as Planning.",
+  "worker": "codex"
 }
