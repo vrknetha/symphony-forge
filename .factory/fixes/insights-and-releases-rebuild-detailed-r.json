@@ -12,6 +12,73 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_board_summaries_stay_fast_as_finished_work_accumulates.page() in tests/test_board_summary_speed.py",
+      "file": "tests/test_board_summary_speed.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 39,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the speed proof times the endpoint alone, not the page's cold path that first waits for the Now board",
+      "work": 2
+    },
+    {
+      "area": "test_1_board_summaries_stay_fast_as_finished_work_accumulates.fix() in tests/test_board_summary_speed.py",
+      "file": "tests/test_board_summary_speed.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 15,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: finished stories and their parts are not in the speed and count proof",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "66e33f5c01f468a1d7c89813618b64e2c3592be9cb34c354112a427b04f6d0f8",
+    "changed": "7c990119291e1a5731ddf35a4e54efee6a6d4f383acb5f9ca7f7942c6debbd90",
+    "commit": "e64d6eee1f785063ef835da4998a1d69a6b9d09f",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe test times `/board.json?page=insights` straight after `live(client)` starts. The real page cannot draw Insights or Releases until the Now board has loaded:\n- `app.js:275` awaits `refresh()` before anything else asks.\n- `render()` returns early with no snapshot (`app.js:197-198`).\n- On a cold start or after an upgrade, the saved snapshot is thrown away because `saved[\"forge\"] != board.__version__` (`board_server.py:107`). The Now board is then built first, under the same `self.lock` that `untrimmed()` takes (`board_server.py:217, 234`).\n\nIn this fixture the gh fake returns no merged PRs (`test_board_server.py:39-40`) and the 1,000 fixes are dated 2020. So the Now build drops every finished row and costs almost nothing.\n\nOn a repo with GitHub, `machine_board` keeps finished rows whose PRs merged in the last six weeks (`board.py:256-258`). The Now build derives those rows the full, detailed way. The test never measures that wait, which comes before the summary request.\n\nWhether a busy repo pushes the total past five seconds is not shown either way. That is why this is a follow-up and not a blocking `Test:` finding.\nCase: rare - a cold start or first start after an upgrade on a repo with hundreds of PRs merged in the last six weeks, opening Insights directly.",
+        "file": "tests/test_board_summary_speed.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 39,
+        "priority": "P2",
+        "title": "Follow-up: the speed proof times the endpoint alone, not the page's cold path that first waits for the Now board",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe fixture holds 1,000 finished fixes only (`fix()` at lines 14-21). The new summary branch in `derive` (`board.py:394-406`) also handles finished stories and parts. Before returning, it still runs `story_read` for each story: plan reads and `story.gate`, which can read the old blob in `changed_since_read`. It also reads the plan once per part (`board.py:660-669`). The maps loop now skips `nextstep._task` for completed stories (`board.py:761`).\n\nNone of this runs in the test. Neither does a story's release attribution through `maps` (`releases.py:79-82`). If finished stories or parts summarized slowly or with different story or part counts, the test would still pass.\n\nI found no defect on that path by reading it. Finished rows keep `stage`, `gates.review`, `owner` and `children`, which `board_facts.team`, `releases.collect` and the two pages read.\nCase: rare - a repo whose finished history is mostly stories with parts instead of fixes.",
+        "file": "tests/test_board_summary_speed.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 15,
+        "priority": "P2",
+        "title": "Follow-up: finished stories and their parts are not in the speed and count proof",
+        "work": 2
+      }
+    ],
+    "id": "b113f77f-ec44-46ed-bfc8-6b077515c7e7",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "reviewer": "claude",
   "round": 1,
   "scope": [
@@ -20,7 +87,7 @@
     "src/forge/releases.py",
     "tests/test_board_releases_insights.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-03T13:22:35.614106+00:00",
@@ -30,6 +97,10 @@
       "at": "2026-12-03T13:22:56.325098+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-03T14:27:09.364731+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
