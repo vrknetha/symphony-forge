@@ -541,7 +541,7 @@ Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the c
 a helper's final message.
 With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
-stops the review. New repos set Codex reviews to Terra at max effort. Existing repos keep
+stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
 their settings. Unset entries use Autoreview's default model and effort.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
@@ -1630,7 +1630,7 @@ names starting with `gemini` use Antigravity, and other names use Claude. Worker
 and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
 New repos pin Codex reviews, including working-prototype reviews, and cold reads to
-`gpt-6.1-terra` at max effort. Upgrade and sync keep existing model settings unchanged.
+`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
