@@ -2243,6 +2243,10 @@ Close, merge and land poll CI checks every 60 seconds. `FORGE_CHECKS_POLL` sets 
 in seconds. New and existing repos get this behavior on upgrade.
 If GitHub fails to start the review check, close stops at once and says so. It does not wait again.
 Push a new commit or reopen the pull request on GitHub, then run `forge close <item>`.
+If Git cannot commit the item record or push the branch, close stops and tells you to
+run `forge close <item>`. Close can commit a valid review saved by the earlier run
+without running the reviewer again. New repos get this behavior at setup. Existing
+repos get it on upgrade.
 Land says which checks are still running, missing, or
 unreadable. Close and merge also wait until queued or running checks finish.
 With no running or queued checks, they wait at most ten minutes. When close or the runner

@@ -263,20 +263,24 @@ def item(top: Path, key: str, state: dict[str, Any], *,
     def work_category(number: int | None) -> str:
         return phases.get(number, "unknown")
 
+    from forge import codex
+
     run_ends = {e.get("run_id"): e for e in events if e.get("event") == "run end"}
-    for index, e in enumerate(events):
+    last_progress = {e.get("run_id"): e.get("at") for e in events if e.get("event") == "progress"}
+    for e in events:
         if e.get("event") != "run start":
             continue
         finish = run_ends.get(e.get("id"))
-        a, b = when(e.get("at")), when(finish.get("at")) if finish else end
+        a = when(e.get("at"))
+        if finish and finish.get("end_known", True):
+            b = when(finish.get("at"))
+        elif not finish and not merged and e.get("process") and codex._alive(e["process"]) is True:
+            b = end
+        else:
+            b = when(last_progress.get(e.get("id")))
         category = {"work": work_category(e.get("round")),
                     "worker": work_category(e.get("round")),
                     "test": "own_tests", "review": "reviewing", "ci": "waiting_for_ci"}.get(e.get("kind"))
-        if not finish and any(f.get("event") == "lane left" and f.get("end_known") is False
-                              and f.get("round") == e.get("round") and
-                              f.get("kind") == ("work" if e.get("kind") == "worker" else e.get("kind"))
-                              for f in events[index + 1:]):
-            category = "unknown"
         if a and b and category:
             spans.append((a, b, category, e.get("round")))
     for t in timings:
@@ -297,9 +301,8 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                            and f.get("event") in ("lane admitted", "lane left")), None)
             a = when(e.get("at"))
             b = when(finish.get("at")) if finish and finish.get("end_known", True) else None
-            if finish is None:
-                # An abandoned wait cannot span later item activity.
-                b = when(events[index + 1].get("at")) if index + 1 < len(events) else end
+            if finish is None and not merged and e.get("process") and codex._alive(e["process"]) is True:
+                b = end
             if a and b:
                 spans.append((a, b, "waiting_in_line", e.get("round")))
             elif a and end:
