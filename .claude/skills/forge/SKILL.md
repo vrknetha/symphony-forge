@@ -1992,6 +1992,13 @@ A failed scheduled or manual full run appears in `forge next` with its failed te
 A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
 Done when. Merging the repair requests one new full run on the default branch.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
+New repos get the trusted review workflow at setup. Existing repos get it on upgrade and sync,
+and GitHub starts using it after it reaches the default branch. It runs after the pull request
+workflow finishes, including after a maintainer approves a fork run. It reads the exact pull
+request commit and runs only the default branch's code.
+If GitHub blocks the old review before the upgrade merges, a repository administrator can use
+an Actions event policy for `.github/workflows/forge.yml` to allow `pull_request_target` for
+trusted actors during the upgrade. Restore the default policy after the upgrade merges.
 Before the first committed review, this check stays pending. A stale or blocked review still
 fails. New repos get this rule at init. Existing repos get it after upgrade and sync.
 Redo the change with `forge fix start "<why>" --done "<done when>"` and copy the commits there.
