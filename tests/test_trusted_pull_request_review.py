@@ -23,6 +23,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from test_close import GREEN, env, run  # noqa: F401
+from test_land import ITEM, RUNS, _fix, _queue, _runs, land  # noqa: F401
 from test_setup import _fresh_client
 from test_runner_without_gh import github
 from test_testplace_workflow import _jobs
@@ -147,3 +149,28 @@ def test_1_trusted_workflow_reports_the_exact_fork_pull_request_head(repo, gh, g
     assert post[:3] == ("POST", f"/repos/acme/shop/statuses/{expected_sha}", "Bearer trusted-token")
     assert json.loads(post[3]) == {
         "context": "forge-pr-check", "state": "success", "target_url": job_url}
+
+
+@pytest.mark.parametrize("fake_clock", [400], indirect=True)
+def test_2_close_waits_for_trusted_review_after_long_tests(land, fake_clock, monkeypatch):
+    monkeypatch.delenv("FORGE_CHECKS_WAIT")
+    _fix(land, "working", worked=True)
+    running = [run("tests", None, "in_progress")]
+    _queue(land, RUNS, *_runs(running, running, [run("tests")], GREEN))
+    closed = land.repo.forge("close", ITEM)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "clean review and green checks" in closed.stdout
+
+
+def test_3_local_review_trigger_uses_configured_runner(repo, gh, tmp_path):
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.git("switch", "-qc", "fix/configure-runner", cwd=client)
+    config = client / "forge.toml"
+    config.write_text(re.sub(r'^runner = .*\n', '', config.read_text("utf-8"), flags=re.M)
+                      .replace('test_place = "ci"', 'test_place = "local"\nrunner = "self-hosted"'),
+                      encoding="utf-8")
+    synced = repo.forge("sync", cwd=client)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
+    assert 'runs-on: "self-hosted"' in _jobs(workflow)["review-trigger"]

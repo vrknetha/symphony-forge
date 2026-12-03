@@ -597,7 +597,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         template = template[:template.index("  docs-check:\n")] + (
             "  review-trigger:\n"
             "    if: github.event_name == 'pull_request'\n"
-            "    runs-on: ubuntu-latest\n"
+            "    runs-on: <runner>\n"
             "    permissions: {}\n"
             "    steps:\n"
             "      - run: echo 'The trusted Forge review follows this run.'\n"

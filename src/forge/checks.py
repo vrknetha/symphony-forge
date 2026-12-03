@@ -381,6 +381,8 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             queued_since = None
             if running:
                 _notice(f"Waiting: {reason}.")
+                if "FORGE_CHECKS_WAIT" not in os.environ:
+                    deadline = time.monotonic() + timeout
         # An explicit override still permits a bounded wait for operators.
         left = (POLL if (queued or running) and "FORGE_CHECKS_WAIT" not in os.environ
                 else deadline - time.monotonic())
