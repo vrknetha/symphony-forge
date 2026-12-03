@@ -1,6 +1,13 @@
 {
   "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
   "branch": "fix/a-failed-git-staging-step-can-leave-a-re",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23bfe-3f2e-73c0-a5d7-cb555776734d",
+    "head": null,
+    "start": "4b6ecf5428915483769e3683bd5b12382a2ddce5"
+  },
   "done_when": "In new client repos and existing repos after upgrade, forge land commits and pushes a valid saved review before waiting for checks, or stops and names forge close <item> as the next step.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
