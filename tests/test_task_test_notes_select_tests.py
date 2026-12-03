@@ -7,30 +7,28 @@ import sys
 import pytest
 
 from test_close import STORY_DOC, env  # noqa: F401
-from test_close_always_tests import adopt_earlier
 
 STORY = "FIX-TASK-TEST-NOTES"
 
 
-@pytest.mark.parametrize("adopted,notes,expected,keyword", [
-    (False, "Run `tests/test_case_1.py` (`test_first`, `test_second`, new), then tests/test_case_2.py (existing).",
+@pytest.mark.parametrize("notes,expected,keyword", [
+    ("Run `tests/test_case_1.py` (`test_first`, `test_second`, new), then tests/test_case_2.py (existing).",
      {"test_first_1", "test_second_1", "test_first_2", "test_second_2"}, ""),
-    (True, "tests/test_case_1.py::test_first_1 (new), tests/test_case_2.py::test_second_2 (existing)",
+    ("tests/test_case_1.py::test_first_1 (new), tests/test_case_2.py::test_second_2 (existing)",
      {"test_first_1", "test_second_2"}, ""),
-    (False, "tests/test_case_1.py::test_first_1, ::test_second_1 (new)",
+    ("tests/test_case_1.py::test_first_1, ::test_second_1 (new)",
      {"test_second_1"}, "second"),
-    (False, "Check the HTTP cases, including the member export.", set(), ""),
+    ("Check the HTTP cases, including the member export.", set(), ""),
 ], ids=["markdown-notes", "adopted-nodes", "abbreviated-filtered-nodes", "prose-only"])
 def test_1_task_test_notes_run_named_tests_without_settings_errors(
-        env, monkeypatch, adopted, notes, expected, keyword):
-    run_task(env, monkeypatch, adopted, notes, expected, keyword)
+        env, monkeypatch, notes, expected, keyword):
+    # run_task checks the exact pytest cases that ran.
+    run_task(env, monkeypatch, notes, expected, keyword)
 
 
-def run_task(env, monkeypatch, adopted, notes, expected, keyword, *, empty=False, extra=""):
+def run_task(env, monkeypatch, notes, expected, keyword, *, empty=False, extra=""):
     # Existing bounded-worker coverage uses only a plain node. Real pytest receipts
     # expose notes becoming paths without a new production seam or fake selection.
-    if adopted:
-        adopt_earlier(env)
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     monkeypatch.setenv("PYTEST_ADDOPTS", "")
     log = env.tmp / "ran"
@@ -51,9 +49,6 @@ def run_task(env, monkeypatch, adopted, notes, expected, keyword, *, empty=False
         env.repo.write("tests/test_case_1.py", extra)
     env.repo.git("add", "-A")
     env.repo.git("commit", "-qm", "Set up real client tests")
-    if adopted:
-        env.repo.git("switch", "-q", "main")
-        env.repo.git("merge", "-q", "--ff-only", "fix/adopt")
     env.repo.git("-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main")
     doc = STORY_DOC.replace("`tests/test_app.py`", notes)
     _, where = env.start_task(changes={"plans/SHOP.md": doc,

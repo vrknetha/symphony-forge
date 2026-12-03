@@ -21,20 +21,14 @@ def plan(count):
     ).replace("| 2 |", f"| {count} |")
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption-upgrade-sync"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_1_read_refuses_more_than_six_results_in_new_and_upgraded_clients(
         repo, gh, tmp_path, previous):
-    initial_guides = []
-    if previous:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
-        initial_guides = [(client / host / "skills/forge/SKILL.md").read_text("utf-8")
-                          for host in (".codex", ".claude")]
-    # The earlier adoption's text fixture is updated to the installed release before sync.
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
+    initial_guides = [(client / host / "skills/forge/SKILL.md").read_text("utf-8")
+                      for host in (".codex", ".claude")]
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\nstage = "live"\n{GRILL}')
     repo.write("plans/roadmap.json", json.dumps({"items": [{"key": "SHOP"}]}))

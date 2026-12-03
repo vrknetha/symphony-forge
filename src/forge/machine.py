@@ -240,7 +240,7 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -271,6 +271,9 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["processes"] = 0
         # A test run's output goes here once it starts; the pane's Open output reads it.
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
+    if remote:
+        entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
+        entry.update(free=True, admitted=True)
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -279,7 +282,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                         and run.get("checkout_root") == entry["checkout_root"]):
                     run["suspended_by"] = entry["id"]
     _lane_event(entry, "lane joined", at=entry["joined_at"])
-    return _wait(entry)
+    return entry if remote else _wait(entry)
 
 
 def _wait(entry: dict[str, Any]) -> dict[str, Any]:
@@ -430,10 +433,11 @@ def entries() -> list[dict[str, Any]]:
 
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
-               effort: str | None = None, read_round: int | None = None) -> Iterator[dict[str, Any]]:
+               effort: str | None = None, read_round: int | None = None, *,
+               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
     try:
         yield entry
     finally:
@@ -544,7 +548,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     """Items on this laptop that wait for a person: a worker's open question, a stop that waits
     for the owner's choice, or a cold read stopped at its round limit. An item with a build round
     that runs or waits is left out. Only files on this laptop are read."""
-    from forge import codex, story
+    from forge import codex, story, task
 
     found: dict[tuple[str, str], dict[str, str]] = {}
     for root in remembered():
@@ -562,7 +566,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
                 else:
                     waits = bool(codex._json(root / ".git" / "forge" / "threads" / ("task" if "/" in item else "fix") / f"{item}.json").get("question")
                                  or stop and not stop.get("choice"))
-                if waits:
+                if waits and ("/" not in item or not task._dropped(item.split("/", 1)[0], root, None)):
                     found[(root.as_posix(), item)] = {"title": _title(path, item, state, True) or item,
                                                       "repo_name": root.name, "repo_root": root.as_posix()}
         except (OSError, CalledProcessError, repo.Refused):

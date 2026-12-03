@@ -285,11 +285,34 @@ REPAIR_LAUNCH = """\
                              record.get("why", ""))
           workflow = env["FULL_WORKFLOW"]
           file = f"({clean(unquote(workflow))})"
-          if (record.get("kind") != "fix" or not why
-                  or not (why[2] == file or why[2].endswith(" " + file))
-                  or not record.get("done_when", "").endswith(
-                      f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}")):
+          if record.get("kind") != "fix":
               raise SystemExit(0)
+          done = record.get("done_when", "")
+          suggested = (why and (why[2] == file or why[2].endswith(" " + file))
+                       and done.endswith(
+                           f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}"))
+          if not suggested:
+              # An author can cite the run directly. Check GitHub before starting another one.
+              server = env.get("GITHUB_SERVER_URL", "https://github.com")
+              run_link = re.escape(f"{server}/{env['GITHUB_REPOSITORY']}/actions/runs/")
+              reference = re.search(rf"(?:\\bGitHub run\\s+|{run_link})([0-9]+)\\b",
+                                    f"{record.get('why', '')}\\n{done}", re.IGNORECASE)
+              if not reference:
+                  raise SystemExit(0)
+              try:
+                  with urlopen(Request(f"{api}/actions/runs/{reference[1]}", headers=headers),
+                               timeout=30) as response:
+                      run = json.load(response)
+              except HTTPError as error:
+                  if error.code == 404:
+                      raise SystemExit(0)
+                  raise
+              target = unquote(workflow)
+              if (run.get("event") not in ("schedule", "workflow_dispatch")
+                      or run.get("conclusion") != "failure" or run.get("head_branch") != branch
+                      or target not in (str(run.get("workflow_id")),
+                                        str(run.get("path", "")).rsplit("/", 1)[-1])):
+                  raise SystemExit(0)
 
           # One POST only. A rejected or uncertain response fails this job.
           with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
@@ -391,6 +414,21 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     test_install = ("      - run: " + ("uv tool install ." if source else sync.install_line(cfg["version"]))
                     + "\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
                     if ci_tests else "")
+    if source and ci_tests:
+        from forge.function_map import ARTIFACT, MAP_PATH_ENV, MAP_TAG_ENV
+
+        test_install += f"""\
+      - name: Download release function map
+        if: steps.parent-tests.outputs.reuse != 'true' && runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName) || exit 0
+          mkdir -p "$RUNNER_TEMP/forge-map"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern {ARTIFACT} --dir "$RUNNER_TEMP/forge-map" || exit 0
+          echo "{MAP_PATH_ENV}=$RUNNER_TEMP/forge-map/{ARTIFACT}" >> "$GITHUB_ENV"
+          echo "{MAP_TAG_ENV}=$tag" >> "$GITHUB_ENV"
+"""
     regular_runner = cfg.get("runner", repo.DEFAULTS["runner"])
     test_runner = cfg.get("test_runner") or regular_runner
     plain_test = test
@@ -556,7 +594,14 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<full-npm-cache>", full_npm_cache)
                 .replace("<full-timings>", (
                     "        env:\n"
+                    "          FORGE_MAP_OUTPUT: ${{ runner.temp }}/forge-function-traces\n"
                     "          PYTEST_ADDOPTS: ${{ github.event_name == 'schedule' && '--durations=0 --store-durations --clean-durations' || '--durations=0' }}\n"
+                    "      - uses: actions/upload-artifact@v4\n"
+                    "        if: success() && hashFiles('src/forge/function_map.py') != ''\n"
+                    "        with:\n"
+                    "          name: forge-function-traces-${{ matrix.group }}\n"
+                    "          path: ${{ runner.temp }}/forge-function-traces\n"
+                    "          retention-days: 7\n"
                     "      - uses: actions/upload-artifact@v4\n"
                     "        if: always() && github.event_name == 'schedule'\n"
                     "        with:\n"

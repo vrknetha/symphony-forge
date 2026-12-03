@@ -121,8 +121,8 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
         _refuse(f"Codex on {host} does not trust {clone}, so it would skip Forge's checks there.",
                 f'on {host}, add [projects."{clone}"] with trust_level = "trusted" to {config_path}, then {again}')
     box.save(top, {"provider": "ssh", "host": host, "clone": clone})
-    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). Codex build rounds start there "
-          "while it has room, and on this laptop when it has none.")
+    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). "
+          "Codex build rounds can run there.")
     return 0
 
 
@@ -134,6 +134,11 @@ def _holds(top: Path, saved: dict[str, Any]) -> dict[str, Any]:
 cd "$F" || {{ echo "ERR cannot open $F"; exit 0; }}
 known=""; while read s; do git -C "$C" cat-file -e "$s^{{commit}}" 2>/dev/null && known="$known $s"; done
 git --version >/dev/null 2>&1 || echo "ERR git does not run"
+markers=$(find runs -mindepth 2 -maxdepth 2 \\( -name process.json -o -name request.json \\) 2>&1) || echo "ERR find: $markers"
+for p in $markers; do
+  d=$(dirname "$p")
+  if [ -f "$d/{DONE}" ]; then r=0; else r=1; fi
+  echo "RUN $d/ $r"; done
 # Forge's own rounds only: runs/<item>/<entry>.py beside its <entry>/ worktree (a .git file), never an
 # app's script inside a worktree. A round has ended only when its <entry>.done file exists.
 pys=$(find runs -mindepth 2 -maxdepth 3 -name '*.py' 2>&1) || echo "ERR find: $pys"
@@ -189,7 +194,8 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     for line in found["stash"]:
         print(f"  stash: {line}")
     for name, count in found["branches"]:
-        found_item = task.branch_item(name, top)
+        branch = name.split("/", 2)[-1] if name.startswith("forge-round/") else name
+        found_item = task.branch_item(branch, top)
         hint = f"; forge work {found_item[0]} brings them back first" if found_item else ""
         print(f"  {found_item[0] if found_item else name}: {count} commits that have not come back{hint}")
     if not (found["files"] or found["stash"] or found["branches"]):

@@ -38,6 +38,8 @@ REFUSALS = {
                    "forge merge {item}"),
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
+    "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
+              "mark the pull request ready for review, then forge merge {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -51,6 +53,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     top, item = repo.root(), args.item
     if item == "enable":
         return _enable(top)
+    from forge import box_rounds
+    box_rounds.require_recovered(top, item)
     if repo.merge_setting(top) != "agent":
         repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
     worktree = close._worktree(item)
@@ -71,14 +75,32 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     except (OSError, ValueError, UnicodeDecodeError):
         receipt = {}
     head = receipt.get("commit") if isinstance(receipt, dict) else None
-    shown = repo.run("gh", "pr", "view", branch, "--json",
-                     "number,state,baseRefName,headRefName,headRefOid,title,isDraft,body", cwd=top)
+    pr_fields = "number,state,baseRefName,headRefName,headRefOid,title,isDraft"
+    shown = repo.run("gh", "pr", "view", branch, "--json", f"{pr_fields},body", cwd=top)
     if shown.returncode and shown.stderr.strip() == repo.REFUSALS["no_github"][0]:
         repo.refuse(repo.REFUSALS["no_github"])
     try:
         pr = json.loads(shown.stdout) if shown.returncode == 0 else {}
     except ValueError:
         pr = {}
+    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED")
+            or pr.get("baseRefName") != default or pr.get("headRefName") != branch):
+        listed = repo.run("gh", "pr", "list", "--head", branch, "--base", default, "--state", "all",
+                          "--json", f"{pr_fields},isCrossRepository,body", cwd=top)
+        if listed.returncode and listed.stderr.strip() == repo.REFUSALS["no_github"][0]:
+            repo.refuse(repo.REFUSALS["no_github"])
+        try:
+            candidates = json.loads(listed.stdout) if listed.returncode == 0 else []
+        except ValueError:
+            candidates = []
+        found = (next((candidate for state in ("OPEN", "MERGED") for candidate in candidates
+                       if isinstance(candidate, dict) and candidate.get("state") == state
+                       and candidate.get("baseRefName") == default
+                       and candidate.get("headRefName") == branch
+                       and candidate.get("isCrossRepository") is False), None)
+                 if isinstance(candidates, list) else None)
+        if found is not None:
+            pr = found
     local_ready = (isinstance(receipt, dict) and receipt.get("review") == "clean"
                    and isinstance(head, str) and re.fullmatch(r"[0-9a-f]{40,64}", head))
     if not local_ready or (isinstance(pr, dict) and head != pr.get("headRefOid")):
@@ -91,10 +113,12 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             head = shared_head
         elif not local_ready:
             repo.refuse(REFUSALS["not_ready"], item=item)
-    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED") or (pr.get("state") == "OPEN" and pr.get("isDraft") is not False)
+    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED")
             or pr.get("baseRefName") != default or pr.get("headRefName") != branch
             or not isinstance(pr.get("number"), int) or not isinstance(pr.get("title"), str)):
         repo.refuse(REFUSALS["pr"], item=item, default=default, branch=branch)
+    if pr.get("state") == "OPEN" and pr.get("isDraft") is not False:
+        repo.refuse(REFUSALS["draft"], item=item)
     if pr.get("headRefOid") != head:
         repo.refuse(REFUSALS["changed"], item=item)
     if pr["state"] == "OPEN":
@@ -210,6 +234,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     raise
                 print("GitHub reports a clash. Forge will run close again, then retry the merge.", flush=True)
                 close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                            retry_review=True,
                             wait_for_progress=getattr(args, "wait_for_progress", False),
                             check_slot=getattr(args, "check_slot", None),
                             land_rounds=getattr(args, "land_rounds", None),
@@ -272,6 +297,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                         print(f"{default} moved; Forge is merging it into this branch, running "
                               "close again and retrying the merge.", flush=True)
                         close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                                    retry_review=True,
                                     wait_for_progress=getattr(args, "wait_for_progress", False),
                                     check_slot=getattr(args, "check_slot", None),
                                     land_rounds=getattr(args, "land_rounds", None),

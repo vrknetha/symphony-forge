@@ -1,9 +1,8 @@
 """Every stop question shows the open notes as one table ranked by score, and the guide carries
 the table rule and the coordinator's rule.
 
-Runs the real close, read, next and sync commands on a repo made by forge init and on the
-earlier-release adopted fixture moved to this release. Only Autoreview, the reader and GitHub are
-stubbed; they write the scored findings and notes.
+Runs the real close, read, next and sync commands on a repo made by forge init. Only Autoreview,
+the reader and GitHub are stubbed; they write the scored findings and notes.
 """
 from __future__ import annotations
 

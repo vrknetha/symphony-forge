@@ -76,7 +76,7 @@ def model_family(model: str) -> str:
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
 
 
-def _earlier_builder(item: str, family: str) -> bool:
+def _earlier_builders(item: str) -> set[str]:
     """Find past worker choices in Git, since each round replaces the worker in the state."""
     from forge.story import json_of
 
@@ -89,8 +89,9 @@ def _earlier_builder(item: str, family: str) -> bool:
             continue
         commits = repo.git("log", "--full-history", "--format=%H", ref, "--", path, cwd=top)
         snapshots = repo.blob_texts(top, [f"{sha}:{path}" for sha in commits.splitlines()])
-        return any(json_of(text).get("worker") == family for text in snapshots.values())
-    return False
+        return {worker for text in snapshots.values()
+                if (worker := json_of(text).get("worker")) in repo.FAMILIES}
+    return set()
 
 
 # Claude must match Terra max on the recorded cases (11 of 13 defects, no more false blocks).
@@ -109,10 +110,27 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
     family = selected or tools
     if family == "both":
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
-    name = FAMILY_NAMES[family]
-    if selected and (family == built_by or _earlier_builder(item, family)):
+    if cfg.get("_merge_reviewer"):
+        return _require_reviewer(family, tools, codex_bin, selected)
+    earlier = _earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
+    if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
+        candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
+                      if candidate != built_by]
+        for candidate in candidates[:-1]:
+            try:
+                return _require_reviewer(candidate, tools, codex_bin, True)
+            except repo.Refused:
+                pass
+        return _require_reviewer(candidates[-1], tools, codex_bin, True)
+    if selected and (family == built_by or family in earlier):
+        name = FAMILY_NAMES[family]
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
                      f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
+    return _require_reviewer(family, tools, codex_bin, bool(selected))
+
+
+def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -> str:
+    name = FAMILY_NAMES[family]
     if family == "antigravity":
         from forge import antigravity
         if message := antigravity.problem():
