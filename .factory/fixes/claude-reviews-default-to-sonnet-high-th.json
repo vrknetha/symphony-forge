@@ -1,0 +1,16 @@
+{
+  "base": "689b924b1fa6e4e29d03f7648130bcba5af42e3c",
+  "branch": "fix/claude-reviews-default-to-sonnet-high-th",
+  "done_when": "A new repo's forge init writes claude-opus-5-5 at high for Claude reviews, and a Claude review in a repo with no Claude review entry runs on claude-opus-5-5 at high.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T17:24:01.931563+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Claude reviews default to Sonnet high. The owner wants Claude reviews on claude-opus-5-5 at high effort for every repo: forge init writes Opus high for [models.review.claude], a Claude review with no review entry uses Opus high instead of the Claude CLI's own default model, this repo's forge.toml pins Opus high, and the shared guide and worker brief say so. Existing clients keep any review entry they already wrote."
+}
