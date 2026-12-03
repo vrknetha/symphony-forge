@@ -1,0 +1,22 @@
+{
+  "base": "ee02421d1604adc12a753b991d8f10b0e96a1728",
+  "branch": "fix/insights-and-releases-rebuild-detailed-r",
+  "done_when": "On a repo with about 1,000 finished items, Insights and Releases show their data within five seconds from a cold start and while builders push, with the same counts and release history on new repos and existing repos after upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board.py",
+    "src/forge/board_server.py",
+    "src/forge/releases.py",
+    "tests/test_board_releases_insights.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T13:22:35.614106+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Insights and Releases rebuild detailed rows for finished work they only need to summarize, leaving readers on \u201cReading the work\u2026\u201d for about 90 seconds."
+}
