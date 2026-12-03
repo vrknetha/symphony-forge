@@ -207,6 +207,10 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         if config.get("reviews") == "antigravity":
             antigravity.require_unfiltered(top, changed)
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
+        if is_story:
+            from forge import stops
+
+            stops.lift(top, target, keep_stop=True)
         print(f"Recorded the human's choice: {choice}. " + (
             "Next: forge next" if choice == "accept" else
             f"Next: forge read {target}" if choice == "more" else

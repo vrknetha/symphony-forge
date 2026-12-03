@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -83,12 +84,13 @@ def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | N
     return recorded is not None and recorded == _sig(top, item, tree)
 
 
-def lift(top: Path, item: str, *, keep_stop: bool = False) -> None:
-    """Clear the owner's stop and parked state when a person runs forge land on this item;
-    with keep_stop, clear only the parked state."""
+def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = None) -> None:
+    """Clear the parked notice and its report history, optionally keeping a manual stop."""
     path = _path(top)
     with codex._one_at_a_time(path):
         data = _read(path)
+        if notice is not None and data["told"].get(item) != notice:
+            return
         changed = False
         if item in data["stopped"] and not keep_stop:
             data["stopped"] = [x for x in data["stopped"] if x != item]
@@ -100,6 +102,23 @@ def lift(top: Path, item: str, *, keep_stop: bool = False) -> None:
             changed = True
         if changed:
             _write(path, data)
+
+
+@contextlib.contextmanager
+def work_resumes(tree: Path, item: str) -> Iterator[None]:
+    """Clear the old notice if an explicit work command commits a new round."""
+    notice = _read(_path(tree))["told"].get(item)
+    if notice is None:
+        yield
+        return
+    path = repo.state_path(item)
+    previous = (story.json_of(story.show(tree, "HEAD", path)) or {}).get("round", 0)
+    try:
+        yield
+    finally:
+        current = (story.json_of(story.show(tree, "HEAD", path)) or {}).get("round", 0)
+        if current > previous:
+            lift(tree, item, keep_stop=True, notice=notice)
 
 
 def add(top: Path, item: str) -> None:
@@ -169,6 +188,17 @@ def failure(top: Path, message: str, *, source: str = "", identity: str = "") ->
         _write(path, data)
 
 
+def clear_failure(top: Path, source: str) -> None:
+    """Allow a new failure report after recovery, preserving unread notices."""
+    path = _path(top)
+    if source not in _read(path).get("last_failure", {}):
+        return
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        if data.get("last_failure", {}).pop(source, None) is not None:
+            _write(path, data)
+
+
 def full_report(top: Path, lines: list[str]) -> list[str]:
     """Include runner stops that the regular item report does not already show."""
     report = "\n".join(lines)
@@ -220,11 +250,9 @@ def _claim(top: Path, path: Path, *, outcomes: bool) -> tuple[int, list[tuple[st
             if reason == "The plan is ready for your approval." and story.KEY.fullmatch(item):
                 digest = approval.waiting_digest(item, _worktree(top, item))
             key = hashlib.sha256(json.dumps([reason, digest]).encode("utf-8")).hexdigest()
-            keys = old.get(item, [])
-            if key not in keys:
+            if old.get(item, [])[-1:] != [key]:
                 fresh.append((item, reason, step))
-                keys = [*keys, key]
-            reported[item] = keys
+            reported[item] = [key]
         changed = reported != old
         if changed:
             data["reported"] = reported

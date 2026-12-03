@@ -230,3 +230,36 @@ def test_7_wait_reports_approval_per_story_and_plan(land, tmp_path, monkeypatch)
     assert f"{STORY} needs you:\n{reason}" in revised.stdout
     assert f"{stopped_part} needs you:" in revised.stdout
     assert f"{other} needs you:" not in revised.stdout
+
+
+# Done-when 8: a fresh stop reports again after the owner starts a repair round.
+@pytest.mark.platform
+def test_8_wait_reports_repeated_failure_after_work(land, tmp_path, monkeypatch):
+    repo = land.repo
+    _install_multi_gh(land, tmp_path)
+    _install_notifier(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
+    item = "repeat-fix"
+    _start_fix(repo, item)
+
+    def stopped(times):
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_log(land).count(f"[stop {item} ") == times
+                  and _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
+
+    stopped(1)
+    first = repo.forge("next", "--wait", timeout=15)
+    assert first.returncode == 0, first.stderr
+    assert f"Next: forge work {item}" in first.stdout and "exit code 3" in first.stdout, first.stdout
+    with _waiting(repo, tmp_path):
+        pass
+    repaired = repo.forge("work", item)
+    assert repaired.returncode != 0 and "exit code 3" in repaired.stderr, repaired.stdout + repaired.stderr
+    stopped(2)
+    repeated = repo.forge("next", "--wait", timeout=10)
+    assert repeated.returncode == 0, repeated.stderr
+    assert repeated.stdout == first.stdout

@@ -502,7 +502,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         else:
             repo_retries.pop(top, None)
             repo_attempts.pop(top, None)
-            stops.failure(top, f"Forge stopped retrying. {problem} Next: forge next")
+            stops.failure(top, f"Forge stopped retrying. {problem} Next: forge next",
+                          source="repo_retry", identity=problem)
 
     def record_merge(top: Path, item: str) -> None:
         key = (top, item)
@@ -565,7 +566,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 code = proc.returncode
                 if code in (0, 3) or f"The plan for {item} needs you." in lines:
                     clear_item_retry(key)
-                    if code != 0:
+                    if code == 0:
+                        stops.lift(top, item, keep_stop=True)
+                    else:
                         if code != 3:
                             stops.ended(top, item, code, lines)
                         quiet.add(key)
@@ -720,7 +723,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                          and not stops.parked(top, key, tree)
                          and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
                 default = repo.default_branch(top)
-                if ready or elsewhere or waiting_merge or top in tidy_needed:
+                needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed
+                if needs_fetch:
                     refs = [] if ready or top in tidy_needed else [default]
                     fetched = repo.run("git", "fetch", "-q", "origin", *refs, cwd=top)
                     if fetched.returncode != 0:
@@ -786,6 +790,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 else:
                     repo_retries.pop(top, None)
                     repo_attempts.pop(top, None)
+                    # A pass that skipped the fetch tells us nothing about recovery.
+                    if needs_fetch:
+                        stops.clear_failure(top, "repo_retry")
                 quiet.update((top, part) for part in ready - set(to_start))
                 if to_start:
                     local_items = _local_started(top)

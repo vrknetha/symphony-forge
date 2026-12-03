@@ -141,8 +141,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         repo.refuse(REFUSALS["usage"], prog="forge close",
                     problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
-        from forge import worker
-        holding.enter_context(worker.stop_signals(args))
+        from forge.worker import stop_signals
+        holding.enter_context(stop_signals(args))
     if args.words == "sync":
         # The user-scoped mod follows installed Forge; repo adapters follow its pin.
         from forge.sync import install_mod
@@ -166,7 +166,17 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     wake_runner = args.words not in ("test", "release") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
-        result = function(args) or 0
+        with contextlib.ExitStack() as command:
+            if args.words == "work" and not os.environ.get("FORGE_RUNNER"):
+                from forge import stops, worker
+
+                _, tree, _ = worker.prepare(args.item, args.tool)
+                command.enter_context(stops.work_resumes(tree, args.item))
+            result = function(args) or 0
+        if result == 0 and args.words == "close" and args.resolve:
+            from forge import stops
+
+            stops.lift(Path.cwd(), args.item, keep_stop=True)
         # Give the command first use of its checkout. These commands and hooks own their cleanup.
         if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
                 and args.words not in ("doctor", "land", "next", "start", "release")):
