@@ -39,6 +39,8 @@ def test_1_board_summaries_stay_fast_as_finished_work_accumulates(client, tmp_pa
         status, _, body = get(url, f"/board.json?page={name}")
         elapsed = monotonic() - start
         assert status == 200, body
+        # A thousand summary rows should fit without shipping their item timelines.
+        assert len(body) < 512 * 1024, f"{name} sent {len(body):,} bytes"
         assert elapsed < 5, f"{name} took {elapsed:.2f} seconds"
         view = json.loads(body)
         assert view["team"]["counts"]["fixes"]["done"] == count
