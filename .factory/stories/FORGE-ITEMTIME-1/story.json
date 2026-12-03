@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-ITEMTIME-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-03T08:33:19.449450+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "See where every minute of an item went",
+  "touches": 0
+}
