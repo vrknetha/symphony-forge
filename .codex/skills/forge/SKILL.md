@@ -543,7 +543,7 @@ With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
 stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
 their settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
-Unset Codex review settings use Autoreview's defaults.
+Unset Codex review settings use Autoreview's default model and effort.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,
