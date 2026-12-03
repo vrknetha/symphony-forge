@@ -1,6 +1,13 @@
 {
   "base": "fad5663527675efae927cddfff8c0e995bad847e",
   "branch": "fix/main-is-red-after-the-trusted-review-fix",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23a54-f313-7352-be02-3c6e585dfc9b",
+    "head": null,
+    "start": "5348a1c82272e8bda94807a738df15cfebf44e74"
+  },
   "done_when": "test_windows_client_retries and every other test that reads forge-pr-check pass on main's full run",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
