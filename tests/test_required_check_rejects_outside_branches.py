@@ -24,9 +24,9 @@ def test_1_required_check_rejects_outside_branch_with_fix_flow(env, tmp_path, _a
     repo.git("push", "-q", "origin", "main")
     base = repo.git("rev-parse", "origin/main")
     assert repo.git("rev-parse", "HEAD") == base
-    workflow = repo.git("show", f"{base}:.github/workflows/forge.yml")
+    workflow = repo.git("show", f"{base}:.github/workflows/forge-review.yml")
     job = workflow.split("\n  forge-pr-check:\n", 1)[1]
-    assert "if: github.event_name == 'pull_request_target'" in job
+    assert "if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'" in job
     gate = job.split("      - id: review\n", 1)[1].split("      - name:", 1)[0]
     # The reporter maps the command's refusal to a failed required commit status.
     assert "test \"$state\" != failure" in job
