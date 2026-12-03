@@ -188,10 +188,11 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
 """
     stub.write_text(stub.read_text("utf-8").replace(marker, marker + script), encoding="utf-8")
     reader = (Path(__file__).parent / "stubs/codex-app-server").read_text("utf-8")
-    marker = "def finish_turn(config, status, overloaded=False):\n"
-    reader = reader.replace(marker, marker + f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
+    marker = '    item = {"type": "agentMessage",'
+    assert marker in reader, "Codex stub no longer has the expected reply insertion point"
+    reader = reader.replace(marker, f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
     os.environ["STUB_CODEX_TEXT"] = "No findings.\\n" if "Kept the basket flow." in plan.read_text("utf-8") else {READ_NOTE!r}
-''')
+''' + marker, 1)
     _install(bin_dir, "codex-app-server", reader)
     monkeypatch.setenv("CODEX_BIN", str(bin_dir / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")))
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
