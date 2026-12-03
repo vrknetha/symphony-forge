@@ -1,6 +1,13 @@
 {
   "base": "e2c540d364873d9145f70e9165f39590ca68c52b",
   "branch": "fix/github-blocks-the-event-forge-uses-to-st",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a239ca-83b7-7fc2-a3ce-9355eb9c599d",
+    "head": null,
+    "start": "07388ea8c22800e84605655e205d133b1a03d4c5"
+  },
   "done_when": "With GitHub\u2019s default policy in force, a newly set up public client repo and an existing one after upgrade and sync both report the required forge-pr-check on the exact pull request commit, including for an approved fork run, with repository secrets and write permissions confined to trusted code and the full-suite trigger after repair merges still working.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
