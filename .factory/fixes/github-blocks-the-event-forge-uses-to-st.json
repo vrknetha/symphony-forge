@@ -42,40 +42,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f3fa352898c8be3a50fc9617783f97427f96e0fe32ea8290acd1b0cb14dc5b22",
-    "changed": "b3b862304b3a318c1a13cd460ea0cc3cc5381dbc521fd66ec2113afebdf2bca6",
-    "commit": "df3a7b3459d74959d4bac19bbcb3a6c19f84fdb3",
+    "branch_diff": "a56ccb146d7d9265dd4e1eafc85147edef4c974f8255b947719cf77bb15f7512",
+    "changed": "16137f16660d17455869c479e3bbb7fb37672b8759e72c87c3157736b63c673c",
+    "commit": "7ace1c583e4924e89a246d6a86cc5dac6268ec52",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running forge close or forge merge on a repo whose pull request tests take 10 minutes or more (such as Forge itself or a client repo with browser tests).\n\nMoving forge-pr-check from pull_request_target to workflow_run makes the review job start only after forge.yml finishes, and its CheckRun attaches to the default branch commit rather than the PR head commit. In src/forge/checks.py:291-387, checks._wait initializes deadline once to now + 600s when progress=False (which forge close at src/forge/close.py:508-511 and forge merge at src/forge/merge.py:229-231 both pass). While tests are running, line 385 keeps polling via left = POLL without refreshing deadline (only queued at line 378-379 and progress=True at line 313-315 update deadline). Previously, forge-pr-check ran concurrently with tests and finished early; now, as soon as a >=10-minute test run finishes green, running becomes False while forge-review.yml has just started and has not yet posted the forge-pr-check commit status, so line 385 computes deadline - time.monotonic() <= 0 and immediately fails close/merge with \"The checks are not green yet: forge-pr-check has not reported.\" Refresh deadline while running is True (when FORGE_CHECKS_WAIT is unset) so sequential workflow_run reviews get the full wait window after tests complete.",
-        "file": "src/forge/checks.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 385,
-        "priority": "P1",
-        "title": "forge close times out waiting for forge-pr-check after long test runs",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a repo that uses external CI checks (such as checks = [\"lint\", \"forge-pr-check\"]) or test_place = \"local\" and configures runner = \"self-hosted\" in forge.toml (or relies on the default ubuntu-24.04 runner).\n\nIn src/forge/prcheck.py:596-605, when ci_tests is False, the generated review-trigger job in .github/workflows/forge.yml hardcodes runs-on: ubuntu-latest instead of runs-on: <runner>. Every other generated job uses <runner> (replaced with json.dumps(regular_runner) at line 685). On a repository configured with runner = \"self-hosted\" (for example, an org that disables GitHub-hosted runners), review-trigger targets ubuntu-latest and never completes, preventing forge-review.yml from triggering via workflow_run and leaving the required forge-pr-check unreported. Even with the default runner setting, it emits ubuntu-latest instead of ubuntu-24.04. Replace runs-on: ubuntu-latest with runs-on: <runner>.",
-        "file": "src/forge/prcheck.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 600,
-        "priority": "P1",
-        "title": "review-trigger hardcodes ubuntu-latest instead of the configured runner",
-        "work": 1
-      }
-    ],
-    "id": "44421746-2ced-44b8-9ae8-60282c1349b1",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "abd76b40-21f7-47f0-903d-ec7fd74aa436",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -107,7 +81,7 @@
     "tests/test_train_land_all.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-03T02:43:22.563140+00:00",
@@ -131,6 +105,10 @@
       "at": "2026-12-03T03:34:10.031520+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-03T03:40:52.639000+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
