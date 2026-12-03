@@ -80,14 +80,14 @@
     "status": "clean"
   },
   "reviewer": "claude",
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/board.py",
     "src/forge/board_server.py",
     "src/forge/releases.py",
     "tests/test_board_releases_insights.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-03T13:22:35.614106+00:00",
@@ -101,13 +101,18 @@
     {
       "at": "2026-12-03T14:27:09.364731+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-03T14:30:23.952281+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3ed592e30d584d5851885622e4500d3b5e5cef0c",
+    "close": "ad92c87c-b042-49b0-8eb8-33cb70f51ac3",
+    "head": "a015209093673d6b64ce77e90eba04c1a8a36260",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "Insights and Releases rebuild detailed rows for finished work they only need to summarize, leaving readers on \u201cReading the work\u2026\u201d for about 90 seconds.",
   "worker": "codex"
