@@ -16,6 +16,10 @@
     {
       "at": "2026-12-03T02:41:35.240470+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-03T02:46:01.726022+00:00",
+      "step": "read"
     }
   ],
   "title": "Reduce unnecessary coordinator wake-ups",
