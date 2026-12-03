@@ -12,6 +12,20 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4bf3f85b50638855e2a0dc548fa58b71ce71b238a7ba7b7724aca4beb7dbb5cb",
+    "changed": "58a3751f2cc26148506313f7e55e797bf08ee8d1cbde65f4903d1c18413c3f08",
+    "commit": "97de1ee11da390415154e4f8e27fb9c864468459",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c75c2f6b-ee39-4d86-a2e4-f5d4818ed746",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/event_log.py",
@@ -21,7 +35,7 @@
     "src/forge/time_records.py",
     "tests/test_item_time_history.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-03T12:58:28.413811+00:00",
@@ -31,6 +45,10 @@
       "at": "2026-12-03T13:00:43.960842+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-03T13:16:05.960842+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
