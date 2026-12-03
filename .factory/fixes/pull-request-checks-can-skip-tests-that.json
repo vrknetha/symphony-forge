@@ -32,7 +32,7 @@
       "gain": 3,
       "harm": 3,
       "line": 435,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -42,49 +42,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3435167e5b073f19ceac3ef3134cf10711d0264c5f283cbfc31bf2651c2b7761",
-    "changed": "f76f5b03006d77cdab196790091a8060ec5e6cbba366a0df2fb7799a2dc3c5d8",
-    "commit": "1d4a52dde361cc908c1d3b87231d8a5892b6ed7a",
+    "branch_diff": "1961efccfe1f56c0997fafc7e3befad7b1294c92cf0efe9907b32ccb0bf1b58c",
+    "changed": "8933da242c13b0bd24511accab06764e310e0290bfd75c2412f2977b99928fc6",
+    "commit": "87a70b359273d658efc39468e2e8594a52d952b7",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - changing .github/workflows/forge.yml, .github/workflows/forge-review.yml, or src/forge/prcheck.py (including every release PR and tests/test_pytest_picker_replays_release_changes.py) selects tests/test_close.py and tests/test_setup.py and transitively expands via docskip.test_readers to most of the test suite.\n\nIn src/forge/fasttest.py:432-436, workflow_readers matches any file in readers containing the bare substring \"forge.yml\" or \"forge-review.yml\", then passes those files into docskip.test_readers(readers, workflow_readers, source_root) (line 439 in small mode; lines 502 and 508 in related mode). In this repo, tests/test_close.py:185 has \"repos/{owner}/{repo}/actions/workflows/forge.yml/runs\" (a GitHub API stub path, not a workflow file read) and tests/test_setup.py:50-51, 168, 173 names both workflows for temp-repo forge sync checks. Expanding both unchanged fixture modules via docskip.test_readers selects every test file importing test_close or test_setup (and transitively their importers):\n1. tests/test_pytest_picker_replays_release_changes.py::test_5_release_1_2_6_changes_select_fewer_than_71_test_files replays tests/fixtures/release-v1.2.6-picker/changes.json (whose line 18 edits .github/workflows/forge.yml) against tests/*.py and asserts 0 < len(selected) < 71 (line 42). Pulling in test_close.py and its importers exceeds 71 files and fails this test.\n2. Every release PR and workflow/generator PR expands to most of the suite even under test_select = \"small\", and in pytest_tests() (src/forge/fasttest.py:987-1012) a worker's local forge test in small mode bypasses the broad-selection cap (if not small / elif not small) and runs that entire expanded selection locally.",
-        "file": "src/forge/fasttest.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 435,
-        "priority": "P1",
-        "title": "Workflow reader substring match pulls in test_close.py and most of the suite, breaking release picker test",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - changing .github/workflows/forge.yml, .github/workflows/forge-review.yml, or src/forge/prcheck.py still skips existing pytest tests that read those workflows without writing the literal filename or a direct __file__ folder join.\n\nDone when: \"In newly set up client repos and existing client repos after upgrade, changing the workflow generator or any Forge-generated workflow runs every pytest test that reads those workflows before merge.\"\n\nIn src/forge/fasttest.py:432-436, workflow_readers checks only literal \"forge.yml\" / \"forge-review.yml\" substrings or docskip.reads_file_relative(source, workflows). This misses real workflow readers:\n1. In this repo, tests/test_rules.py:16-18 and 123-130 (test_31_speed, which is not in .forge/always-tests.txt) defines WORKFLOW = ROOT / \".github\" / \"workflows\" / \"forge-next.yml\" and iterates WORKFLOW.parent.glob(\"*.y*ml\") to check every workflow including forge.yml and forge-review.yml. Neither literal workflow name appears in tests/test_rules.py, and docskip.reads_file_relative (src/forge/docskip.py:38-43, 70-96) ignores .parent in components(), recording folders = {\".github/workflows/forge-next.yml\"} instead of \".github/workflows\", so tests/test_rules.py is skipped.\n2. In client repos, pytest tests reading workflows via CWD-relative folder globs without __file__ (e.g. Path(\".github/workflows\").glob(\"*.yml\")) or dynamic names (e.g. f\".github/workflows/{name}.yml\", as in tests/test_ci_cancels_superseded_pull_request_runs.py:44-46) also fail both checks because docskip.reads_file_relative returns False without __file__ (src/forge/docskip.py:27) and cannot resolve dynamic filenames.",
-        "file": "src/forge/fasttest.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 435,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: workflow/generator changes still skip pytest tests that read generated workflows via .parent.glob or repo-relative paths",
-        "work": 2
-      }
-    ],
-    "id": "ca8a416c-0c5c-4b2a-871c-228ce26e064c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "83515555-0752-4392-afee-b3ea4aecfecf",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
     "src/forge/fasttest.py",
     "tests/test_fast_test_selects_tests_that_read_a_changed_folder.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-03T13:00:15.544020+00:00",
@@ -103,6 +77,10 @@
       "at": "2026-12-03T13:13:49.309335+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-03T13:18:44.237457+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
