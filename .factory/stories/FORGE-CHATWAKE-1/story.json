@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-CHATWAKE-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-03T02:14:30.918463+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Reduce unnecessary coordinator wake-ups",
+  "touches": 0
+}
