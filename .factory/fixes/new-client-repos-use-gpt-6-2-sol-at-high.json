@@ -1,6 +1,13 @@
 {
   "base": "fad5663527675efae927cddfff8c0e995bad847e",
   "branch": "fix/new-client-repos-use-gpt-6-2-sol-at-high",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23b9e-8605-7352-810e-c36040021e5d",
+    "head": null,
+    "start": "b74d1103eb84b6e6b3327f0497495249315eec81"
+  },
   "done_when": "A new repo set up with forge init has gpt-6.2-sol at high effort for Codex review, light_review and grill in forge.toml, and an existing repo's model settings stay unchanged after upgrade.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
