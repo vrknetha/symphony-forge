@@ -1,6 +1,13 @@
 {
   "base": "e2c540d364873d9145f70e9165f39590ca68c52b",
   "branch": "fix/the-nightly-full-test-run-on-main-fails",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a239c1-bf08-7993-bce1-b20c42b9bd81",
+    "head": null,
+    "start": "a79e14dfddd377917ffd45f0e28b7c029ec704b0"
+  },
   "done_when": "test_6_antigravity_plans_and_answers_with_the_other_tool passes on main and in the next nightly full run",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
