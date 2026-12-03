@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/checks.py",
     "src/forge/land.py",
@@ -32,12 +33,24 @@
     "tests/test_train_land_all.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-03T02:43:22.563140+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-03T02:45:01.025127+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "GitHub blocks the event Forge uses to start trusted pull request reviews on affected public repos, so the required check never reports and merges stop. First, verify whether a temporary, repository-scoped Actions policy can let the current trusted check run for the repair and upgrade pull requests, since the replacement workflow takes effect only after it reaches the default branch. [GitHub\u2019s default event policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)"
+  "stuck": {
+    "close": null,
+    "head": "33b0fb8af2c56ecf47d4415abc1210bbabf120e5",
+    "keys": {},
+    "round": null
+  },
+  "why": "GitHub blocks the event Forge uses to start trusted pull request reviews on affected public repos, so the required check never reports and merges stop. First, verify whether a temporary, repository-scoped Actions policy can let the current trusted check run for the repair and upgrade pull requests, since the replacement workflow takes effect only after it reaches the default branch. [GitHub\u2019s default event policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)",
+  "worker": "codex"
 }
