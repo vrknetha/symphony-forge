@@ -1,6 +1,13 @@
 {
   "base": "befcb09dc2aebb8f0778abead6e523ed931334ba",
   "branch": "fix/forge-s-own-forge-toml-pins-claude-code",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c4a-faa1-7303-a5de-79a944541d2b",
+    "head": null,
+    "start": "84481b59448c6b5076b9e5b28d577644f7881fcf"
+  },
   "done_when": "forge.toml on the default branch has [models.review.codex] with gpt-6.1-terra at max and [models.review.claude] with claude-sonnet-5-5 at high, and forge close --reviewer claude runs claude-sonnet-5-5.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
