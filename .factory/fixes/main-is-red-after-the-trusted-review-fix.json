@@ -1,0 +1,16 @@
+{
+  "base": "fad5663527675efae927cddfff8c0e995bad847e",
+  "branch": "fix/main-is-red-after-the-trusted-review-fix",
+  "done_when": "test_windows_client_retries and every other test that reads forge-pr-check pass on main's full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-03T05:15:53.072160+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main is red after the trusted-review fix (PR 233) moved the forge-pr-check job from forge.yml to forge-review.yml: tests/test_windows_client_retries.py::test_3_windows_client_checks_retry_once fails with KeyError 'forge-pr-check' at line 91 (all its runner variants, on CI where PowerShell is installed), and at least one upgrade test still expects 'Checks failed on the pull request: forge-pr-check.'. Update every test that reads forge-pr-check from forge.yml to read it from the generated forge-review.yml; run the full suite to find all of them. Change no product behaviour."
+}
