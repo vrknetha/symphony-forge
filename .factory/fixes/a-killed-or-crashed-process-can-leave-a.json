@@ -1,6 +1,13 @@
 {
   "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
   "branch": "fix/a-killed-or-crashed-process-can-leave-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23bfe-4383-7ce2-b2dc-1d49ae067d38",
+    "head": null,
+    "start": "9f112596b45f3a536513b262788b83481b1f5dad"
+  },
   "done_when": "New client repos and existing repos after upgrade record one end for every run that starts, including killed or crashed runs, and stop counting a wait when the run leaves the line, with any time that cannot be verified shown as unmeasured.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
