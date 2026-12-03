@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/event_log.py",
     "src/forge/machine.py",
@@ -13,12 +14,24 @@
     "src/forge/time_records.py",
     "tests/test_item_time_history.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-03T12:58:28.413811+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:00:43.960842+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "A killed or crashed process can leave a run start without an end, and Forge can then count the run or its wait through the end of the item."
+  "stuck": {
+    "close": null,
+    "head": "7e2f7f6347169981f7f4a53c2e21f52357585b2c",
+    "keys": {},
+    "round": null
+  },
+  "why": "A killed or crashed process can leave a run start without an end, and Forge can then count the run or its wait through the end of the item.",
+  "worker": "codex"
 }
