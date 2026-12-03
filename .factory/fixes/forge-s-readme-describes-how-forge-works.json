@@ -1,6 +1,13 @@
 {
   "base": "4a105730940e54c7d54f3b9b0049601948964235",
   "branch": "fix/forge-s-readme-describes-how-forge-works",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23e0f-7b6a-7eb0-9286-2599a06ee5d9",
+    "head": null,
+    "start": "bc78c8ac110632d2e97fe67afadc088b2e51a476"
+  },
   "done_when": "The release instructions call for running a script before each cut that uses gh to refresh the README\u2019s \u201cResults so far\u201d section with a date range, counts of merged fixes and story parts, median start-to-merge time for each, and the shares merged in one round and within two rounds, clearly labeled as Forge\u2019s own results and omitting human touches.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
