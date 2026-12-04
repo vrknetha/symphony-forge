@@ -14,7 +14,7 @@ from test_codex_worker import sdk_data  # noqa: F401
 from test_land import _agent, land  # noqa: F401
 from test_runner_plans_a_story_to_approval import (
     READ_NOTE, _install_multi_gh, _install_process_tracker, _plan_stub,
-    _reader_sequence, _runner_exited, _runner_pids, _wait_for, runner_cleanup,
+    _runner_exited, _runner_pids, _wait_for, runner_cleanup,
 )
 from test_story import approved_constitution
 
@@ -46,6 +46,12 @@ def test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit(
                 raise RuntimeError("the test did not release the answer")
         Path("remote-only.txt").write_text("This file stays on the host.", "utf-8")
         content = notes.read_text("utf-8")''',
+    ).replace(
+        '    yield ResultMessage(session_id=session, result=result)',
+        f'''    if options.permission_mode == "plan":
+        plan = Path("plans/PLAN.md").read_text("utf-8")
+        result = "No findings." if "Choices made while answering notes:" in plan else {READ_NOTE!r}
+    yield ResultMessage(session_id=session, result=result)''',
     ), "utf-8")
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
@@ -53,7 +59,6 @@ def test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit(
     assert made.returncode == 0, made.stdout + made.stderr
     folder = tmp_path / "repo-story-PLAN"
     doc, notes = folder / "plans/PLAN.md", folder / "plans/PLAN.read.md"
-    _reader_sequence(local_bin, folder, [READ_NOTE, "No findings."])
     monkeypatch.delenv("FORGE_NO_RUNNER")
 
     def wake():
