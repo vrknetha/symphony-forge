@@ -7,11 +7,15 @@
     "start": "54fef69c339a9a3f9ad0d0929761eab610dcf4a4"
   },
   "doc": "plans/FORGE-ROUNDTEST-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-04T02:44:45.749213+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T03:12:51.877632+00:00",
+      "step": "read"
     }
   ],
   "title": "Catch related test failures before builders hand back work",
