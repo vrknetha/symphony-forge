@@ -1,10 +1,23 @@
 {
   "branch": "task/REMOTE-2-READ",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T08:30:32.629890+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T08:31:07.119979+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "03a728d5b68aef42faa87ad2989f352b9e94229b",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
