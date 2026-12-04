@@ -1,0 +1,16 @@
+{
+  "base": "199681afb18f16060faaaba185fceeb23736b0cf",
+  "branch": "fix/main-s-full-run-47339747541-on-199681afb",
+  "done_when": "tests/test_close_reuses_git_facts.py and tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py pass: legacy_forge_source also replaces args.resolve with getattr(args, \"resolve\", None) in the copied cli.py",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T13:36:21.501071+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main's full run 47339747541 on 199681afb fails: tests that run forge close with the older close fixture crash with AttributeError 'Namespace' object has no attribute 'resolve', because cli.py now reads args.resolve after close and legacy_forge_source in tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py only patches args.reviewer"
+}
