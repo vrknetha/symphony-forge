@@ -7,7 +7,8 @@ Coordinate in Claude Code, Codex or Antigravity. Use the Forge skill for command
 ### Flow
 
 - Start every idea with `forge start "<idea>"`. Let Forge choose: story for interface changes or over five code files, fix for smaller work and records, discovery for an unclear problem, ideas list when the owner says later.
-- Run `forge next` for current work and the next command. Let the runner draft plans, resolve review notes, notify the owner and build approved work. For a newly started item, run `forge land <item>` in the background if the runner hasn't picked it up. Use `forge work` or `forge close` when directed or asked. Run long `forge work` runs in the background and keep watching them.
+- Leave routine builds and close checks to the runner. It drafts plans, resolves review notes, alerts the owner for approval or decisions, and builds approved work. For recovery, follow the stop's next step or run the build or close the owner asks for.
+- In Claude Code, keep one background `forge next --wait` in the coordinator chat. Restart it there after a result. After `No work is left.`, wait for new work. Use plain `forge next` for the full list.
 - Follow `workers` in `forge.toml` for Codex, Claude or Antigravity builds. `forge work` and `forge next` name the builder.
 - Show the story from its title through the text before `## For the builders`, unchanged. Show it all without that heading. In Claude Code, exit Plan Mode with that text as the plan. In Codex, request the printed approval line or use the Plan Mode question. Owner approval covers What changes for you and Done when. Builder details can change without reapproval.
 - Commit on work branches with hooks enabled. Agents merge only through `forge merge <item>` once close says Ready. Agents merge client prototypes until the default branch records accepted sign-off. Otherwise follow the default branch's merge setting, human by default. The final task merge records the outcome.

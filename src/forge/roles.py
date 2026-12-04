@@ -76,7 +76,7 @@ def model_family(model: str) -> str:
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
 
 
-def _earlier_builders(item: str) -> set[str]:
+def earlier_builders(item: str) -> set[str]:
     """Find past worker choices in Git, since each round replaces the worker in the state."""
     from forge.story import json_of
 
@@ -112,7 +112,7 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
     if cfg.get("_merge_reviewer"):
         return _require_reviewer(family, tools, codex_bin, selected)
-    earlier = _earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
+    earlier = earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
     if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
         candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
                       if candidate != built_by]
