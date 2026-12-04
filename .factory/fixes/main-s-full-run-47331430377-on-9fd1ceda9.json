@@ -48,8 +48,8 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-04T12:31:10.067274+00:00",
@@ -73,13 +73,18 @@
     {
       "at": "2026-12-04T12:47:52.625622+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-04T12:51:00.085756+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "4a44b851959f8e67032fc9ad5f1de9d97ad2ae70",
+    "close": "7e821227-6fd9-4b7e-8440-15661b73def1",
+    "head": "999ce15a9af14c0b83f1c71bd6dfd0ba5a4d169e",
     "keys": {},
-    "round": null
+    "round": 3
   },
   "why": "Main's full run 47331430377 on 9fd1ceda9 fails tests/test_commands_load_only_their_owner.py (test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks): the git commit and push hook now loads forge.function_map, five modules where four are allowed",
   "worker": "codex"
