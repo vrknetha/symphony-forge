@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-FIXBASE-1-BASE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T07:11:33.288125+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T07:12:16.487064+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "17a5c16f62bf049ff266a52ed2a20209bb838e65",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
