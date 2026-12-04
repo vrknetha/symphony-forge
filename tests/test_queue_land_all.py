@@ -208,13 +208,15 @@ def client(env):
 
 
 def _fix(env, monkeypatch, slug: str, day: int, files: dict[str, str], status: str = "reviewing",
-         message: str = "Worker round", answer: dict = CLEAN, **state) -> Path:
+         message: str = "Worker round", answer: dict = CLEAN, parent: str | None = None, **state) -> Path:
     """forge fix start on a given day (its start commit dates the change), then the worker's
     commit, with the status a close part-way through leaves."""
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", f"2026-01-{day:02d}T12:00:00")
-        started = env.repo.forge("fix", "start", f"Change {slug}", "--done", f"{slug} is changed",
-                                 "--slug", slug)
+        args = ["fix", "start", f"Change {slug}", "--done", f"{slug} is changed", "--slug", slug]
+        if parent:
+            args.extend(("--parent", parent))
+        started = env.repo.forge(*args)
     assert started.returncode == 0, started.stdout + started.stderr
     where = worktree(env.repo, f"fix/{slug}")
     (env.tmp / f"reviews-fix-{slug}.json").write_text(json.dumps([answer]), "utf-8")
