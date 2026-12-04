@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23eea-09d3-7821-be86-571eaff5a7cf",
+    "head": null,
+    "start": "47a871340d443f57d1321cd3a4d4be59b35d2847"
+  },
   "doc": "plans/FORGE-CHECKWAIT-1.md",
   "status": "planning",
   "steps": [
