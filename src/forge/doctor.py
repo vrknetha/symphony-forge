@@ -299,6 +299,10 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
             item = task.branch_item(branch, path)
             if item:
                 name, state_record = item
+                if (branch.startswith("task/") and task.part_removed(top, name)
+                        and not task._merged(story.landed_ref(top), name, top)):
+                    del kept[path]
+                    continue
                 if (branch.startswith("story/") and state_record.get("status") not in ("done", "dropped")
                         and not _story_done(top, name)):
                     del kept[path]
