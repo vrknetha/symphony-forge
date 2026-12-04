@@ -172,7 +172,7 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
 
     # forge init writes the models table, grill and design with an entry per family, and no single model key;
     # an old one gets the ordinary unknown-key refusal. Codex work uses GPT-6.2 Sol;
-    # Codex read and review entries use Sol high; Claude uses Sonnet high.
+    # Codex read and review entries use Sol high; new Claude reviews use Opus high.
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr
     written = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
@@ -196,7 +196,7 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
         "grill": {"codex": {"model": "gpt-6.2-sol", "effort": "high"},
                   "claude": {"model": "claude-sonnet-5-5", "effort": "high"}},
         "review": {"codex": {"model": "gpt-6.2-sol", "effort": "high"},
-                   "claude": {"model": "claude-sonnet-5-5", "effort": "high"}},
+                   "claude": {"model": "claude-opus-5-5", "effort": "high"}},
         "light_review": {"codex": {"model": "gpt-6.2-sol", "effort": "high"}},
         "design": {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
                    "codex": {"model": "gpt-6.2-sol", "effort": "high"}},

@@ -2191,32 +2191,7 @@ round if the check is still red.
 have them. These lines are advice only. Ask the owner before changing the app, then apply each
 agreed change in one fix. Existing apps keep their setup until that fix merges.
 
-### TypeScript 7
-
-In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
-`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
-need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
-the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
-run the app's type checks, build and tests.
-
-### Oxlint
-
-Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
-seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
-custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
-plugin so the existing module rules still run. Move the shared-format, React and import rules to
-Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
-root scripts and project targets to run `oxlint`.
-
-### Testing rules
-
-Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
-`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
-no other plugin from that package. Turn on
-`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
-errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
-cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
-cases.
+See [setup for TypeScript 7, Oxlint and the testing rules](slow-ci-reference.md#faster-checks-for-an-existing-app).
 
 ## Keeping work moving
 
