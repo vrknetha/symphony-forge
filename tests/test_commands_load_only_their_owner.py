@@ -36,10 +36,16 @@ HELP = {**HELP_GOLDEN,
 def _trace(repo, log):
     # Observe the real entry point; neither parsing nor command results are replaced.
     shim = repo.bin / "forge"
+    # Exercise the full-run startup path in a focused test run too.
+    trace = log.parent / "release-trace"
+    trace.mkdir()
+    (trace / "run.json").write_text(
+        json.dumps({"run": "startup", "commit": "startup", "group": 1, "sources": {}}), "utf-8")
     # Machine load is irrelevant here, and the fixture's stub would import an extra module.
     source = shim.read_text("utf-8").replace(IDLE_MACHINE, "")
     shim.write_text(source.replace("from forge.cli import main", f'''
-import argparse, ast, atexit, json
+import argparse, ast, atexit, json, os
+os.environ.setdefault("_FORGE_MAP_TRACE", {json.dumps(trace.as_posix())})
 parsers, sources = [], []
 original_init, original_parse = argparse.ArgumentParser.__init__, ast.parse
 def observe_init(self, *args, **kwargs):
