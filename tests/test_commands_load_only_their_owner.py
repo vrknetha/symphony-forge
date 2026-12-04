@@ -8,7 +8,7 @@ from conftest import IDLE_MACHINE
 from test_close import env  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_split_commands import HELP_GOLDEN
-from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from test_upgrade_command import NAME, RELEASE, unsynced_up  # noqa: F401
 
 STORY = "FIX-EVERY-FORGE-PROCESS-INCLUDING-EACH-GIT-H"
 # The shared golden now includes fix drop; its help must keep the same lazy-owner contract.
@@ -67,9 +67,10 @@ from forge.cli import main
 '''), "utf-8")
 
 
-def _assert_hooks_are_small(repo, client, log):
+def _assert_hooks_are_small(repo, client, log, *, parent=None):
+    parent_args = ("--parent", parent) if parent else ()
     started = repo.forge("fix", "start", "Small hook client", "--done", "A small commit",
-                         "--kind", "mechanical", cwd=client)
+                         "--kind", "mechanical", *parent_args, cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     work = Path(started.stdout.splitlines()[0].split(" in ", 1)[1].removesuffix("."))
     _trace(repo, log)
@@ -106,7 +107,7 @@ def test_2_upgraded_clients_get_small_hooks(unsynced_up):
     assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
     # Use the installed release launcher and its hook shims, not this checkout's launcher.
     up.repo.bin = up.tmp / "uvbin"
-    _assert_hooks_are_small(up.repo, up.folder, up.tmp / "starts.jsonl")
+    _assert_hooks_are_small(up.repo, up.folder, up.tmp / "starts.jsonl", parent=f"fix/{NAME}")
 
 
 @pytest.mark.parametrize("words,expected", HELP.items())
