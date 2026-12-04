@@ -2,6 +2,29 @@
 
 Open this file for machine queues, board JSON fields and the Claude Code pane.
 
+## SSH build setup
+
+To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
+in a settings fix whose `--done` names `forge.toml`.
+
+Each developer runs `forge lanes --box setup --host <name>` once; later setups omit `--host`.
+Setup checks ssh, git, the pinned Forge version and each tool's readiness. It installs the Codex
+kit after sign-in and the Claude kit when Claude Code is installed. It saves the machine when any
+tool is ready. The developer signs in on Linux with each tool's subscription, trusts the Forge
+clone in Codex and uses the saved Antigravity profile for its builds. Relay each unavailable
+tool's next step and run setup again after sign-in.
+
+The Linux worker runs `forge test`, streams build output to the laptop and sends back its commits.
+Use `forge stop` to stop a running build. If Linux cannot take the build, Forge gives the reason
+and uses the same tool on the laptop. If the connection drops after the build may have started,
+run `forge work <item>` to check the round and recover its commits before the next round, even
+after setting `boxes = "off"`.
+
+To turn builds off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, then
+each developer runs `forge lanes --box off`. The command lists uncommitted changes, ignored files,
+stashes and commits not yet back. Show the list and offer `forge work <item>` for missing commits.
+Run `forge lanes --box off --yes` only after the developer agrees; this deletes the folder.
+
 ## Machine views
 
 Forge gives agents half the available cores (at least one place), across all repos. Work rounds
