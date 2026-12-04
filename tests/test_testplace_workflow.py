@@ -126,4 +126,5 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     names = _jobs(workflow)
     assert "tests" not in names and "tests-passed" not in names and "docs-check" not in names
-    assert "forge-pr-check" in names
+    review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    assert "forge-pr-check" in _jobs(review)

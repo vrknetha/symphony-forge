@@ -97,17 +97,23 @@ When `reviews` names a family in `forge.toml`, Forge uses that family for cold r
 Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
 If that family built any round of the change, close asks the owner to choose another installed
 family with `forge close <item> --reviewer <family>`. Forge saves that choice for the item until
-the owner chooses another. An explicit cold reader must also differ from the plan author.
+the owner chooses another. If all three families built, Forge uses an installed family that
+did not build the latest round. When merge repeats a review, it uses the family that reviewed
+at close. An explicit cold reader must also differ from the plan author.
 If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
+New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
+review entries. Forge uses the same Opus default when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 Antigravity cold reads need plans and notes that Git can store without a filter.
 On new and upgraded repos, Antigravity reviews and cold reads refuse shell commands.
 If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
 the supplied evidence and read-only file tools.
-Over SSH, `forge task start` checks the new Antigravity work folder and gives its sign-in step if needed.
+For local Antigravity builds, `forge task start` checks the new work folder and gives its sign-in step if needed.
+If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
+supplied checkout there. Forge returns those commits and proof to the laptop.
 New and existing repos can set a local `reviews` after they install this release.
 
 $story_files
@@ -352,7 +358,11 @@ its record files for this choice. Selection reads paths and settings without loa
 A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
 groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
 init; existing repos get it on upgrade and sync.
-In CI-test repos, `forge test --change` selects the pull request's own source changes
+In CI-test repos, a worker's local `forge test --change` uses the same test selection as bare
+`forge test`. If a pytest change reaches more than a third of the test files, the worker runs
+the item's tests and required tests with the configured checks. GitHub Actions still runs
+its pull request selection. New repos get this at setup, and existing repos get it on upgrade.
+In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
 (`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
 counts only the pull request's own changes. Local-test repos keep all incoming changes in
 test selection and keep all groups after a merge. New and existing repos get this rule on
@@ -415,6 +425,9 @@ flows in a browser through Playwright. Settings, docs, deletions and test-only i
 the check the item names. Fake only third-party services at their edge. Unit tests are only for pure logic with
 many cases, never an item's only proof. Review reports an item proven only by unit tests as a P1
 `Not done` and never asks for unit tests of helpers.
+Reserve browser specs for user journeys and screen behaviour. When an API or unit test can prove
+the entire case, use that layer for data rules, validation, permissions and edge cases. Review
+reports new browser specs that can be replaced this way as advisory P2 findings.
 <!-- if browser -->
 When changing a user-facing flow, add or update its Playwright test, including an old flow a story
 touches for the first time.
@@ -815,7 +828,8 @@ For a working prototype, the sign-off Proof section lists each demo step and its
 may be added as evidence. The full
 run on main must be green.
 The light review checks only demo breakage, security and data loss. Its model and effort come
-from `[models.light_review]`, or the review model at medium effort when that setting is absent.
+from `[models.light_review]`, or the configured review model at medium effort when that setting
+is absent. With neither Claude entry set, Forge uses Opus at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof

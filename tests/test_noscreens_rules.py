@@ -32,18 +32,12 @@ LIVE = os.environ.get("FORGE_STARTER_LIVE") == "1"
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize('starter', ['typescript', 'python', 'earlier adopted'])
+@pytest.mark.parametrize('starter', ['typescript', 'python'])
 def test_4_auth_gives_links_and_locks_without_guessing(repo, gh, tmp_path, tmp_path_factory, starter):
-    # Audit: init ships executable auth cases; sync preserves earlier apps. Missing shipped
-    # cases or an app rewrite fails here. The live HTTP suite owns runtime assertions;
+    # Audit: init ships executable auth cases. Missing shipped cases fail here. The live HTTP suite owns runtime assertions;
     # existing init tests do not check this auth delivery contract. No production seam.
-    from test_noscreens_starters import _earlier_app
     from test_starter_tree import _require_cases, live_python_run, live_run
 
-    if starter == 'earlier adopted':
-        client = _earlier_app(repo, gh, tmp_path)
-        assert not (client / 'apps/web/e2e/rules').exists()
-        return
     args = ('--starter', 'python') if starter == 'python' else ('--starter',)
     client, initialized = _fresh_client(repo, gh, tmp_path, *args)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr

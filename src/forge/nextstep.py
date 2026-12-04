@@ -27,8 +27,8 @@ COMMANDS = [
     {
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
-        "args": [(("--wait",), {"action": "store_true", "help": "Wait for the first new stop"})], "position": 50,
-        "listing": "| `forge next [--wait]` | Says where things stand, or waits for the first new stop |",
+        "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"})], "position": 50,
+        "listing": "| `forge next [--wait]` | Says where things stand, or waits for new stops, merges, and failures |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
@@ -56,6 +56,7 @@ STATUS = {
     "fixing": ("Close stopped on {label}: {reason}.", "forge work {item}"),
     "waiting for checks": ("{label} is waiting for its checks.", "forge close {item}"),
     "checks failed": ("{label}'s checks failed.", "forge work {item}"),
+    "conflict": ("{label} has a merge conflict.", "forge work {item}"),
     "ready": ("{label} is ready to merge.",
               "merge its pull request, then forge next"),
 }
@@ -180,8 +181,8 @@ def next_step(args: Any) -> int:
         history = board._machine_history(top)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
-    lines = warnings + _report(
-        top, history, schedules=True, numbers=True, facts=facts)
+    lines = warnings + stops.full_report(top, _report(
+        top, history, schedules=True, numbers=True, facts=facts))
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
     print("\n".join(owner_choices.first(top, step + notice + lines, (facts["github"] or {}).get("open", []))))
@@ -203,7 +204,7 @@ def context_hook(args: Any, payload: dict[str, Any]) -> int:
     if native.coordinator_hook(payload):
         return 0
     top = repo.root()
-    if line := stops.hook_line(top, payload.get("session_id"), at_start=True):
+    if line := stops.startup_line(top, payload):
         print(line)
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
     print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
@@ -864,15 +865,12 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
                     checks: str = "unknown", runs: list[dict[str, Any]] | None = None,
                     pr: dict[str, Any] | None = None
                     ) -> tuple[str | None, dict[str, Any]]:
-    """A matching close receipt grants readiness unless the current checks failed."""
+    """Report current blockers before honoring a matching close receipt."""
     try:
-        receipt = json.loads(repo.ready_path(item, top).read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        receipt = {}
-    if not isinstance(receipt, dict):
+        receipt = story.json_of(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
         receipt = {}
     status, branch = state.get("status"), state.get("branch")
-    # A finished item is never ready, so its review ref would go unread.
     ref = review_ref(top, branch, pr) if branch and status not in ("merged", "done", "hotspot") else ""
     record = time_records.from_body((pr or {}).get("body") or "") if ref else {}
     evidence = {}
@@ -894,6 +892,9 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
                 and ("round" not in state or run.get("round") == state["round"])]
         if live:
             status = "reviewing" if live[-1]["kind"] == "review" else "working"
+        elif any(e["open"] and e.get("reason") == "merge conflict"
+                 for e in wait_records(top, item, (pr or {}).get("body") or "")):
+            status = "conflict"
         elif checks == "fail":
             status = "checks failed"
         elif evidence:
@@ -945,8 +946,8 @@ def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None) -> str:
     head = (pr or {}).get("headRefOid") or _commit(top, f"refs/remotes/origin/{branch}")
     if re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
         repo.run("git", "fetch", "-q", "origin", head, cwd=top)
-    remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith("fix/") else ""
-    # A cached pull request can precede a drop or restoration already fetched from its branch.
+    remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith(("fix/", "task/")) else ""
+    # A cached pull request can precede a choice or other state already fetched from its branch.
     if remote and remote != head and (not head or repo.run(
             "git", "merge-base", "--is-ancestor", head, remote, cwd=top).returncode == 0):
         head = remote
@@ -1073,24 +1074,23 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
     if question := owner_choices.worker_question(top, item, pr):
         return [f"The worker on {label} asked a question. Ask the human:", question,
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
-    if not path and status not in ("ready", "merged", "done"):  # its checkout is on another machine
+    if not path and status not in ("ready", "merged", "done", "conflict"):  # its checkout is on another machine
         if pr or _commit(top, f"refs/remotes/origin/{state.get('branch', '')}"):
             return [f"{label} has no checkout on this machine.", f"Next: forge work {item}"]
         starter = board._starters(top).get(repo.state_path(item)) or "the person who started it"
         return [f"{label} was started by {starter} and runs on their machine."]
     if receipt.get("tidied") is True:
         return []
-    if status == "ready" and not path and repo.merge_setting(top) == "agent":
+    if status == "ready" and (not path or receipt.get("shared")) and repo.merge_setting(top) == "agent" and (
+            not path or repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]):
         return [f"{label} is ready to merge.", f"Next: forge merge {item}"]
     if status == "ready" and path and receipt.get("shared"):
-        if repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]:  # close here writes the receipt
-            if repo.merge_setting(top) == "agent":
-                return [f"{label} is ready to merge.", f"Next: forge merge {item}"]
-            return [f"{label} was closed clean on another machine; close it here to check it again.",
-                    f"Next: forge close {item}"]
         if repo.merge_setting(top) == "agent":
             return [f"{label} is ready to merge, but this worktree is behind its pull request.",
                     f"Next: git -C {repo.quote(str(path))} pull, then forge close {item}"]
+        if repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]:
+            return [f"{label} was closed clean on another machine; close it here to check it again.",
+                    f"Next: forge close {item}"]
     if status == "merged" and path:
         if repo.merge_setting(top) == "agent" and receipt.get("review") == "clean":
             return [f"{label} is merged; Forge needs to finish tidying up.",

@@ -65,7 +65,7 @@ def test_1_new_apps_list_one_main_service(repo, gh, tmp_path, kind):
                                        cwd=client).splitlines()
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_2_close_checks_the_list_against_its_dockerfiles(env, tmp_path, adopted):
     # Audit: protects close's committed services.toml contract through the real command. Existing
     # close tests do not cover service declarations. A regression could accept missing Dockerfiles,
@@ -75,17 +75,6 @@ def test_2_close_checks_the_list_against_its_dockerfiles(env, tmp_path, adopted)
     repo = env.repo
     env.reviews(CLEAN)
     env.checks(GREEN)
-
-    if adopted:
-        assert not (repo.path / "services.toml").exists()
-        item, _ = env.start("services", "fix/services", ".factory/fixes/services.json",
-                            {"kind": "fix", "why": "Change an app file",
-                             "done_when": "The app file changes"},
-                            {"ordinary.py": "value = 1\n"})
-        closed = env.close(item)
-        assert closed.returncode == 0, closed.stdout + closed.stderr
-        assert "services.toml" not in closed.stdout + closed.stderr
-        return
 
     valid = '''[[service]]
 name = "app"

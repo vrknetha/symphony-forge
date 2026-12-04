@@ -44,9 +44,10 @@ READ_NOTE = (
 )
 
 
-def _plan_stub(land) -> Path:
+def _plan_stub(land, *, bin_dir: Path | None = None) -> Path:
     """Make the installed Claude SDK stub act on the actual plan prompt and checkout."""
-    module = land.repo.bin / "claude_agent_sdk" / "__init__.py"
+    bin_dir = bin_dir or land.repo.bin
+    module = bin_dir / "claude_agent_sdk" / "__init__.py"
     original = module.read_text(encoding="utf-8")
     original = original.replace(
         'if options.permission_mode != "plan" and not int(os.environ.get("STUB_CLAUDE_EXIT", "0")):',
@@ -128,7 +129,7 @@ def _plan_stub(land) -> Path:
     assert final in original
     original = original.replace(final, '    yield ResultMessage(session_id=session, result=result)')
     module.write_text(original.replace(marker, injected + marker), encoding="utf-8")
-    return land.repo.bin
+    return bin_dir
 
 
 def _reader_sequence(bin_dir: Path, folder: Path, outputs: list[str]) -> None:
@@ -188,10 +189,11 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
 """
     stub.write_text(stub.read_text("utf-8").replace(marker, marker + script), encoding="utf-8")
     reader = (Path(__file__).parent / "stubs/codex-app-server").read_text("utf-8")
-    marker = "def finish_turn(config, status, overloaded=False):\n"
-    reader = reader.replace(marker, marker + f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
+    marker = '    item = {"type": "agentMessage",'
+    assert marker in reader, "Codex stub no longer has the expected reply insertion point"
+    reader = reader.replace(marker, f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
     os.environ["STUB_CODEX_TEXT"] = "No findings.\\n" if "Kept the basket flow." in plan.read_text("utf-8") else {READ_NOTE!r}
-''')
+''' + marker, 1)
     _install(bin_dir, "codex-app-server", reader)
     monkeypatch.setenv("CODEX_BIN", str(bin_dir / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")))
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
@@ -437,6 +439,7 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     finished = doc.read_text("utf-8")
     assert "<!--" not in finished and "<Evidence," not in finished
     assert finished.count("| RESTART | Adjust spacing |") == 1
+    assert "Person added: Keep this edit." in land.repo.git("show", "HEAD:plans/RESTART.md", cwd=folder)
     assert _reader_count(bin_dir, folder) == 1
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None

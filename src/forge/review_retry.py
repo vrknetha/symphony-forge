@@ -44,6 +44,8 @@ def command(helper: Path, tmp: Path, tree: Path, out: Path, review_base: str, to
     if prototype and engine != "antigravity":
         chosen = repo.models(cfg, "light_review", engine)
         model = {**model, **chosen, "effort": chosen.get("effort") or "medium"}
+    if engine == "claude" and not model.get("model"):
+        model = {"model": "claude-opus-5-5", "effort": "high"}
     env = launcher = None
     if engine == "antigravity":
         argv += ["--claude-bin", sys.executable]
