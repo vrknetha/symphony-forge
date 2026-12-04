@@ -101,8 +101,8 @@ subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], check=True,
     upgrade = "".join("    " + line + "\n" for line in upgrade.splitlines())
     # Attach the model's edit to the SDK message boundary, independently of the
     # land fixture's separate commit behavior.
-    module.write_text(worker.replace('    yield AssistantMessage(',
-                      upgrade + '    yield AssistantMessage(', 1), "utf-8")
+    marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
+    module.write_text(worker.replace(marker, upgrade + marker, 1), "utf-8")
 
 
 @pytest.mark.parametrize("adoption", ["fresh", "earlier-adopted"])
