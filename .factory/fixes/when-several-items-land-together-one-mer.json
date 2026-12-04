@@ -1,0 +1,24 @@
+{
+  "base": "15b1661371839de651ea6afb80c943f6ec6d6c70",
+  "branch": "fix/when-several-items-land-together-one-mer",
+  "done_when": "Cleanup keeps each finished worktree until all land and close commands using it have finished, and the merge-train regression test passes with the overlapping operations reproduced.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/doctor.py",
+    "src/forge/land.py",
+    "src/forge/merge.py",
+    "src/forge/repo.py",
+    "tests/test_train_land_all.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T07:07:06.213985+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "When several items land together, one merge can remove a worktree another item\u2019s close is reading, causing close to crash with FileNotFoundError."
+}
