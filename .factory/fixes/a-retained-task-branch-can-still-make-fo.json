@@ -13,6 +13,48 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_story() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 716,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: a part stacked on a removed part waits with no next step",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "169716b21ebbc8d299c40658dfa3dbaf0d1a06b13bcc551a70aa6eab7048bb97",
+    "changed": "840b53e95f4fabd7f7b9ad5bc9e260aa0dfd38a99a4b81b3ed4718994c47324f",
+    "commit": "0af6dd157e4a94a092075b751027e7e82fd821b0",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe case: a built part B is stacked on part A, and A is then removed from the Tasks table. The new guard at src/forge/nextstep.py:715-716 stops listing A's lines, so `forge next` prints only \"<B> is built and waits for <A> to merge.\" and no `Next:` line. A will never merge: `require_active` now refuses to close it (src/forge/task.py:994-995), and `started_parts` releases its files. B's `stacked_on` record still names A, so B is left waiting with no action offered. Before this change the output said `Next: forge close <A>`. Now it offers nothing. The Done-when does not name this case, and it needs an owner to remove a part that another built part is stacked on, which is uncommon.\nCase: rare - the owner removes a part that another built part is stacked on.",
+        "file": "src/forge/nextstep.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 716,
+        "priority": "P2",
+        "title": "Follow-up: a part stacked on a removed part waits with no next step",
+        "work": 2
+      }
+    ],
+    "id": "c3e0af8b-4d26-44da-9303-ebca3232a886",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/doctor.py",
@@ -23,7 +65,7 @@
     "src/forge/task.py",
     "tests/test_removed_story_part.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T15:40:50.947762+00:00",
@@ -33,6 +75,10 @@
       "at": "2026-12-04T16:17:23.331948+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:25:29.097882+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
