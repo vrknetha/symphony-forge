@@ -12,12 +12,26 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "44e6bfaace7db4c8b9e13e749ac4c7ac2e0f587d6f39698d9bbfc1e3184f3f2d",
+    "changed": "2d16706c147787e7e66f3bd8343fcb93fd3ef19996bb6fd9e9fe3eb44e7e5d1b",
+    "commit": "483bc702b2831af6f7d45f0b840b2cab18007560",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ed562aff-e766-40dd-8dd5-29965eb6ea84",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "tests/test_client_rules_apply_to_every_repo.py",
     "tests/test_fix_autoreview_brief_rounds.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T04:45:25.486289+00:00",
@@ -27,6 +41,10 @@
       "at": "2026-12-04T04:45:47.730419+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T04:48:09.167733+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
