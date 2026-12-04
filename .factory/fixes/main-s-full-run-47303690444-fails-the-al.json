@@ -1,0 +1,16 @@
+{
+  "base": "da64326f1f33226f7b524932408a25eb49cd68cc",
+  "branch": "fix/main-s-full-run-47303690444-fails-the-al",
+  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, and the guide stays at least 1,000 characters under its limit",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T09:38:21.551184+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main's full run 47303690444 fails: the always-loaded guide is 193,958 characters, over its 193,740 limit (tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references), and tests/test_merge_refreshes_behind_base.py test_2 (behind recovery) leaves files such as .gitignore in the item folder"
+}
