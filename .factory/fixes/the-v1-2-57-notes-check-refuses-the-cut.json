@@ -1,6 +1,13 @@
 {
   "base": "a9e2908aa60356191d9124e9a04d92a362689898",
   "branch": "fix/the-v1-2-57-notes-check-refuses-the-cut",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2416d-7a2c-7170-a895-907c14f063b6",
+    "head": null,
+    "start": "3d5474584c3472b7a6cb819c9b26d2f87a2514ec"
+  },
   "done_when": "src/forge/release-notes/v1.2.57.md has one more client line under What changes for client repos: 'Expect the git commit and push hooks to start quickly again. They load only the Forge modules they need.' and python3 .github/release-notes-check.py v1.2.57 <the fix's merge commit> passes",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
