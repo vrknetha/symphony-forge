@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23ef9-c69e-7913-acf0-f8eb8a76bf52",
+    "head": null,
+    "start": "54fef69c339a9a3f9ad0d0929761eab610dcf4a4"
+  },
   "doc": "plans/FORGE-ROUNDTEST-1.md",
   "status": "planning",
   "steps": [
