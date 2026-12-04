@@ -76,6 +76,9 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        workflows = ".github/workflows"
+        assert "pull_request_target:" not in upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
+        assert "  workflow_run:" in upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
         # The release fixture appends its marker to the source template. Both hosts
         # must receive that whole release template, including the marker.
         template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")

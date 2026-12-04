@@ -405,6 +405,8 @@ def test(args) -> int:
 def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bool, list[str]]:
     """The selected test files, all test files, whether shared inputs changed (all selected), and
     the changed sources no test file names."""
+    from forge.prcheck import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
+
     changed = git_files("diff", "--no-renames", "--name-only", base)
     changed += git_files("ls-files", "--others", "--exclude-standard")
     files = git_files("ls-files", "--cached", "--others", "--exclude-standard")
@@ -421,9 +423,24 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
                         if Path(name) in tests or Path(name).name == "conftest.py"
                         or any(part in {"tests", "test", "__tests__", "spec"}
                                for part in Path(name).parts)]
+    readers = tests + [Path(name) for name in files
+                       if Path(name).name == "conftest.py" and Path(name).is_file()]
+    workflows = {WORKFLOW_PATH, REVIEW_WORKFLOW_PATH}
+    workflow_readers = set()
+    if (workflows | {"src/forge/prcheck.py"}).intersection(changed):
+        # A job can move between the two workflows that the generator writes together.
+        for path in readers:
+            source = path.read_text("utf-8-sig")
+            # GitHub API fixtures also name workflows. Require a file path or directory read.
+            if (docskip.reads_file_relative(source, workflows)
+                    or re.search(r'''\b(?:Path|open)\(\s*f?["']\.github/workflows(?=[/"'])''', source)
+                    or re.search(r'''["']\.github["']\s*\)?\s*/\s*["']workflows["']''', source)):
+                workflow_readers.add(path)
+    everything = [path.as_posix() for path in tests]
     if small:
-        everything = [path.as_posix() for path in tests]
-        return [path for path in everything if path in changed], everything, False, []
+        workflow_readers = docskip.test_readers(readers, workflow_readers, source_root) if workflow_readers else set()
+        return [path.as_posix() for path in tests
+                if path.as_posix() in changed or path in workflow_readers], everything, False, []
     fixtures = [Path(name).parent for name in changed if Path(name).name == "conftest.py"]
     shared_names = [name for name in changed
               if name == "conftest.py"
@@ -476,7 +493,6 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
              if any(hits(path, module, source, root) for path in tests)}
     missed = list(dict.fromkeys(source.as_posix() for _, source, _ in modules
                                 if source not in found))
-    everything = [path.as_posix() for path in tests]
     if shared_changed:
         return everything, everything, True, missed
     picked = {path for path in tests
@@ -485,8 +501,7 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
                       or any(path.is_relative_to(source.parent) or mentions(path, "", source)
                              for source in shared)
                       or any(hits(path, module, source, root) for module, source, root in modules)}
-    readers = tests + [Path(name) for name in files
-                       if Path(name).name == "conftest.py" and Path(name).is_file()]
+    picked |= workflow_readers
     inputs = {name for name in changed if Path(name).suffix != ".py"}
     added = set(git_files("diff", "--no-renames", "--name-only", "--diff-filter=A", base)
                 + git_files("ls-files", "--others", "--exclude-standard"))

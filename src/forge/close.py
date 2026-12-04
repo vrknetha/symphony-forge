@@ -73,11 +73,13 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    tool = getattr(args, "tool", None)
-    if tool and args.resolve != "switch":
+    from forge import box_rounds, land
+    if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
-    top = _worktree(args.item, tool=tool)
-    return checks.publish_on_exit(top, lambda: _close(args, top))
+    with land.using_worktree(repo.root(), args.item):
+        top = _worktree(args.item, tool=tool)
+        box_rounds.require_recovered(top, args.item)
+        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
@@ -462,7 +464,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         _save(top, item, state, message, *noted)
         for number, title in recorded.items():
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
-    elif noted:  # a reused clean review still records what the worker spotted
+    elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
     checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
     head = repo.git("rev-parse", "HEAD", cwd=top)

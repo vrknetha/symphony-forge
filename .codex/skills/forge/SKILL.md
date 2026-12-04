@@ -196,13 +196,17 @@ plan, or recorded decisions. It checks the cited file and sends the answer with
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
 The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
-Claude Code, Codex, and Antigravity show the list at chat start. Claude Code and Codex show changes at the next shell command.
+Claude Code, Codex, and Antigravity show the total number of open stops at chat start.
+Claude Code and Codex update the count at the next shell command when it changes.
+The hooks show details only for reasons that no chat or wait has reported in this repo.
+Codex and Antigravity also show pending merges and failures on the hooks that can show text.
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
 Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
-`forge next --wait` command active in the background. It returns on the first new stop, even
-while other runs continue. Tell the owner in one line what the item needs. Answer questions
+`forge next --wait` command active in the background. It reports all new stops, merges, and failures
+together, even while other runs continue. Plain `forge next` still shows the full list of open stops.
+Tell the owner in one line what needs their attention. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
 Then start the wait again. If it says no work is left, wait until new work starts.
 The runner never approves a plan. The owner gets one desktop notice when a plan is
@@ -541,8 +545,9 @@ Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the c
 a helper's final message.
 With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
-stops the review. New repos set Codex reviews to Terra at max effort. Existing repos keep
-their settings. Unset entries use Autoreview's default model and effort.
+stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
+their settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex review settings use Autoreview's default model and effort.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,
@@ -658,33 +663,15 @@ machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
 
-A builder lends its agent place while tests wait or run, then waits to reclaim it
-before returning. Returning builders and repair rounds go before new builds;
-new builds pause above twice the test lane capacity and resume at capacity or below.
-
-`forge board` opens a live page on 127.0.0.1 with a per-run token and refreshes by itself;
-it stops after 30 minutes with no page open and does not fetch or rebuild while no page is open.
-The page's events stream keeps it live. Ctrl-C stops it at once.
-`--out <path>` writes JSON instead. The JSON view is `forge board --json`.
+`forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
+`--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
 It adds `team` for the team's summary.
-The run reference explains the board fields and page behaviour.
 
 ### Build rounds on a machine you own
 
-Forge can set up a Linux machine your team owns over `ssh`. Codex build rounds do not run there yet.
-They still run on the laptop. To enable setup, get the owner's agreement, then set `boxes = "ssh"` in a
-settings fix whose `--done` names `forge.toml`.
-
-Each developer runs `forge lanes --box setup --host <the name they give ssh>` once; later setups
-need no `--host`. Setup checks ssh, git, Forge at the repo's version and the Codex sign-in, installs the
-Codex kit, and makes Forge's folder on the machine. Relay each refusal's next step to the developer
-(sign-in, install, the two trust lines for Codex's settings) and run setup again after each step. Never ask
-for or handle a sign-in.
-
-To turn it off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, and each developer runs `forge lanes --box off`. It
-lists what Forge's folder on the machine still holds: changes not committed, ignored files, stashes and
-commits not yet back. Show that list to the developer and offer `forge work <item>` for commits not yet
-back. Run `forge lanes --box off --yes` only after the developer agrees; it deletes the folder.
+Forge can run Codex, Claude Code and Antigravity builds on a team-owned Linux machine over `ssh`.
+After the owner approves `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`, each
+developer follows the [SSH setup, recovery and shutdown steps](run-reference.md#ssh-build-setup).
 
 ## The Forge pane
 
@@ -1477,7 +1464,7 @@ first, first-come within each group; runs print their place and why when they st
 each time it changes. Running agents keep their places except during test commands.
 A run that dies frees its place once its agent ends. A waiting
 run is normal. The background runner continues even if the chat is closed. In an open Claude Code chat,
-use the single `forge next --wait` command to hear about the first new stop.
+use the single `forge next --wait` command to hear about new stops, merges, and failures.
 When a fix changed a story's plan on the default branch, `forge next` and `forge task start` say
 so with the command that merges it into the story branch; run it, then carry on. Forge compares
 content history, never commit dates: an older copy on the default branch does not block a start.
@@ -1630,7 +1617,7 @@ names starting with `gemini` use Antigravity, and other names use Claude. Worker
 and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
 New repos pin Codex reviews, including working-prototype reviews, and cold reads to
-`gpt-6.1-terra` at max effort. Upgrade and sync keep existing model settings unchanged.
+`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -1647,7 +1634,7 @@ that same pair when set, so their worker model does not override the subagent bu
 Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
 Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
 entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
-`forge init` writes Sonnet at high for Claude plan reads and reviews.
+`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -1666,13 +1653,14 @@ builder model and effort, token lines for build, review and plan read, the chang
 ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
-use the selected tool's `models.review` entry, or Autoreview's defaults when unset.
+use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
+`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
-Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` and
-`[models.review.claude]` to Sonnet at high.
+Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
+at high and `[models.review.claude]` to Opus at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
@@ -1953,6 +1941,9 @@ A test named for a must-prove plan note runs even when the change only updates d
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.
+When the workflow generator or either generated workflow changes, the shipped pytest picker
+includes tests that read either workflow, even with `test_select = "small"`.
+New repos get this at setup. Existing repos get it on upgrade.
 For starter browser tests and [parallel test groups](slow-ci-reference.md#parallel-test-groups), see Slow CI.
 With one group, the required `tests` job also checks for docs-only changes, without extra gate jobs.
 Init writes `groups = 1` for new and adopted repos. An upgrade adds no `groups` setting, so an
@@ -1988,6 +1979,13 @@ A failed scheduled or manual full run appears in `forge next` with its failed te
 A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
 Done when. Merging the repair requests one new full run on the default branch.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
+New repos get the trusted review workflow at setup. Existing repos get it on upgrade and sync,
+and GitHub starts using it after it reaches the default branch. It runs after the pull request
+workflow finishes, including after a maintainer approves a fork run. It reads the exact pull
+request commit and runs only the default branch's code.
+If GitHub blocks the old review before the upgrade merges, a repository administrator can use
+an Actions event policy for `.github/workflows/forge.yml` to allow `pull_request_target` for
+trusted actors during the upgrade. Restore the default policy after the upgrade merges.
 Before the first committed review, this check stays pending. A stale or blocked review still
 fails. New repos get this rule at init. Existing repos get it after upgrade and sync.
 Redo the change with `forge fix start "<why>" --done "<done when>"` and copy the commits there.
@@ -2179,32 +2177,7 @@ round if the check is still red.
 have them. These lines are advice only. Ask the owner before changing the app, then apply each
 agreed change in one fix. Existing apps keep their setup until that fix merges.
 
-### TypeScript 7
-
-In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
-`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
-need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
-the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
-run the app's type checks, build and tests.
-
-### Oxlint
-
-Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
-seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
-custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
-plugin so the existing module rules still run. Move the shared-format, React and import rules to
-Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
-root scripts and project targets to run `oxlint`.
-
-### Testing rules
-
-Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
-`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
-no other plugin from that package. Turn on
-`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
-errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
-cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
-cases.
+See [setup for TypeScript 7, Oxlint and the testing rules](slow-ci-reference.md#faster-checks-for-an-existing-app).
 
 ## Keeping work moving
 
@@ -2233,6 +2206,10 @@ Close, merge and land poll CI checks every 60 seconds. `FORGE_CHECKS_POLL` sets 
 in seconds. New and existing repos get this behavior on upgrade.
 If GitHub fails to start the review check, close stops at once and says so. It does not wait again.
 Push a new commit or reopen the pull request on GitHub, then run `forge close <item>`.
+If Git cannot commit the item record or push the branch, close stops and tells you to
+run `forge close <item>`. Close can commit a valid review saved by the earlier run
+without running the reviewer again. New repos get this behavior at setup. Existing
+repos get it on upgrade.
 Land says which checks are still running, missing, or
 unreadable. Close and merge also wait until queued or running checks finish.
 With no running or queued checks, they wait at most ten minutes. When close or the runner
@@ -2464,3 +2441,4 @@ Open known issues in this Forge release, from its release notes. When one affect
 - **The release summary can repeat changes after a prerelease.** Git can sort a prerelease tag ahead of its final release tag. Forge can then list changes from the previous final release under the new tag. Workaround: compare the new tag with the previous final release tag in Git to confirm which changes are new. (Since v1.2.54.)
 - **Antigravity chat helper handoff is unconfirmed.** A live chat on Antigravity 1.5.17 has yet to show that it starts a helper and receives its final message. Workaround: use the standard Forge commands in Antigravity. Forge runs Antigravity work in a separate `agy acp` process and returns the result directly. (Since v1.2.55.)
 - **AWS runner setup permissions need live verification.** Open findings cover the one-stack restriction, required limits on roles the setup identity can change, and enforcement of machine type and ownership tags at launch. Setup can write local state during the checks in a fresh clone. The check for an existing stack can miss a change to the Ubuntu image its roles can launch. Workaround: Keep AWS runner setup off. Use the current CI runner until the Forge team verifies these limits in a real AWS account. (Since v1.2.56.)
+- **AWS runner setup updates still need a live trial.** This release checks the pinned Ubuntu image and delays local setup writes until checks complete. The setup permissions issue in v1.2.56 still needs verification in a real AWS account. Workaround: Keep AWS runner setup off and use the current CI runner until that verification is complete. (Since v1.2.57.)

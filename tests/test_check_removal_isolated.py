@@ -18,7 +18,8 @@ STORY = "FIX-CHECK-REMOVAL"
 
 
 @pytest.mark.parametrize("adopted,case", [(False, case) for case in
-    ("product", "setting", "addition", "workflow", "only", "test-place", "add-only",
+    ("product", "setting", "addition", "workflow", "review-workflow", "review-workflow-edit",
+     "only", "test-place", "add-only",
      "npm-workflow", "pnpm-workflow", "behind", "main-check", "spotted", "planning-record", "conflict", "remote")]
     + [(True, "legacy-spotted")])
 def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted, case):
@@ -40,6 +41,8 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     env.commit(repo.path, "forge.toml", settings)
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
+    if case == "review-workflow":
+        (repo.path / ".github/workflows/forge-review.yml").unlink()
     repo.git("add", "-A")
     repo.git("commit", "--allow-empty", "-qm", "Sync settings")
     repo.git("switch", "-q", "main")
@@ -62,6 +65,9 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     repo.git("commit", "--allow-empty", "-qm", "Sync branch workflows", cwd=where)
     if case == "workflow":
         workflow = ".github/workflows/forge.yml"
+        env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
+    if case == "review-workflow-edit":
+        workflow = ".github/workflows/forge-review.yml"
         env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
     if case in ("behind", "main-check", "conflict"):
         owner = env.tmp / "owner"
@@ -101,7 +107,7 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     else:
         env.checks([run("forge-pr-check"), run("new-check")])
     closed = env.close(item)
-    if case in ("product", "setting", "addition", "workflow", "conflict", "remote"):
+    if case in ("product", "setting", "addition", "workflow", "review-workflow-edit", "conflict", "remote"):
         assert closed.returncode != 0
         assert "Removed checks: tests." in closed.stderr
         assert "land the removal in its own fix" in closed.stderr
@@ -119,7 +125,8 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
         closed = env.close(item)
         assert closed.returncode == 0, closed.stdout + closed.stderr
         return
-    if case in ("npm-workflow", "pnpm-workflow", "behind", "main-check", "spotted", "legacy-spotted", "planning-record"):
+    if case in ("npm-workflow", "pnpm-workflow", "behind", "main-check", "spotted", "legacy-spotted",
+                "planning-record", "review-workflow"):
         assert closed.returncode == 0, closed.stdout + closed.stderr
         assert "Ready:" in closed.stdout
         return

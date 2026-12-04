@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\tExhausted repo retries emit duplicate failure notices on every pass cycle\tFORGE-CHATWAKE-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 505,
+      "text": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+      "from": "blocking",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/stops.py\tResolved stops keep stale reported keys and stall forge next --wait\tFORGE-CHATWAKE-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 226,
+      "text": "Resolved stops keep stale reported keys and stall forge next --wait",
+      "from": "blocking",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_package_installs_from_pypi.py\tThe PyPI recovery test looks in forge.yml for the review job after the upgrade creates forge-review.yml.",
+      "kind": "bug",
+      "path": "tests/test_package_installs_from_pypi.py",
+      "line": 103,
+      "text": "The PyPI recovery test looks in forge.yml for the review job after the upgrade creates forge-review.yml.",
+      "from": "worker",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_windows_client_retries.py\tThe Windows retry test still looks for the trusted review job in forge.yml after the job moved to forge-review.yml.",
+      "kind": "bug",
+      "path": "tests/test_windows_client_retries.py",
+      "line": 91,
+      "text": "The Windows retry test still looks for the trusted review job in forge.yml after the job moved to forge-review.yml.",
+      "from": "worker",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
