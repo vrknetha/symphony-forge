@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a23f08-92d3-79f0-a9e8-b6e024329c9c",
+    "conversation": "01a23f1a-72f8-7fa1-b84b-abfc983975aa",
     "head": null,
-    "start": "d726ba8fbfc332bc5ec97484387b8f46051ece57"
+    "start": "c772d15a213082c94ca0eba8296d5d469a6b61a0"
   },
   "doc": "plans/FORGE-TOUCHES-1.md",
   "status": "read",
