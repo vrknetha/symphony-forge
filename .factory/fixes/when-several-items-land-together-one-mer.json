@@ -1,6 +1,13 @@
 {
   "base": "15b1661371839de651ea6afb80c943f6ec6d6c70",
   "branch": "fix/when-several-items-land-together-one-mer",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23fe1-28ad-7e72-9fb9-0961c0bbfcae",
+    "head": null,
+    "start": "f7f011c2054d00163e9afc4a79c38b1311a20d82"
+  },
   "done_when": "Cleanup keeps each finished worktree until all land and close commands using it have finished, and the merge-train regression test passes with the overlapping operations reproduced.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
