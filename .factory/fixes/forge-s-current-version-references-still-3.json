@@ -30,17 +30,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7e15319a478a745da5f43a09b5d443d567f9275bfa05cf3bf487e61c8cef08f2",
+    "branch_diff": "7a2b8ca6ec95d3afed1ed8a0c94e99b61ad522e447252fb1a9f5ab326fd92ba9",
     "changed": "86d66baef36028bbc847b0baae789c080b8b074db0ea884628d27b63bcfa4ec6",
-    "commit": "995f0e5cd4b4d3b3bbe3dcecf9b2bc163fd3b527",
-    "dismissals": [],
+    "commit": "e5ddba4892ea747ad332b1e2dc63c98dd31cf2f7",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 1
     },
     "findings": [
       {
-        "body": "Gain 2, Work 1, Harm 1\nThe new v1.2.57 known issue (src/forge/release-notes/v1.2.57.md:38) says this release \"checks the pinned Ubuntu image and delays local setup writes until checks complete\". But the v1.2.56 bullet is not listed under `Fixed known issues`, so `open_issues` (src/forge/release_notes.py:42-49) keeps it open. That bullet still says \"Setup can write local state during the checks in a fresh clone. The check for an existing stack can miss a change to the Ubuntu image its roles can launch.\" The generated guides (.claude/skills/forge/SKILL.md:2443-2444, .codex copy) and every upgrade notice now show both bullets, one after the other, and they contradict each other on those two points. The v1.2.57 bullet is also mostly a repeat of the v1.2.56 one. The workaround is the same in both (keep AWS runner setup off), so agents still act correctly, and the Done-when line about live verification is met. Simple repair: add `## Fixed known issues` naming the v1.2.56 title, and keep one v1.2.57 known issue that restates only the open permission limits (one-stack restriction, role limits, launch tag enforcement), with its Workaround.\nCase: normal use - every repo upgrading to v1.2.57 sees both AWS bullets in its guide and upgrade notice.",
+        "body": "Gain 2, Work 1, Harm 1\nStill not fixed, and the owner accepted it as lived with (Known and accepted). src/forge/release-notes/v1.2.57.md:38 still says this release \"checks the pinned Ubuntu image and delays local setup writes until checks complete\". The file still has no `## Fixed known issues` section that names the v1.2.56 AWS bullet, so the generated guides and upgrade notices still show both bullets, and they contradict each other on those two points. The workaround is the same in both bullets (keep AWS runner setup off), so agents still act correctly. The Done-when line about live verification is met. The commits since the last review change only Forge's own records (.factory/fixes and plans/spotted), so nothing in this round touches this finding.",
         "file": "src/forge/release-notes/v1.2.57.md",
         "gain": 2,
         "harm": 1,
@@ -50,12 +56,12 @@
         "work": 1
       }
     ],
-    "id": "8174daa8-90f5-47df-b255-2ad763a2c135",
+    "id": "bb225be6-4606-42e8-924a-ab791aecd839",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T11:41:22.072055+00:00",
@@ -79,6 +85,10 @@
       "at": "2026-12-04T12:00:32.525308+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:03:01.908079+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
