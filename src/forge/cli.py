@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, machine, repo
+from forge import __version__, repo
 import forge
 
 REFUSALS = {
@@ -200,6 +200,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
                 print(f"Removed {removed} finished folders.", file=sys.stderr)
         if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
+            from forge import machine
+
             machine.remember(Path.cwd())
         if result == 0 and wake_runner:
             from forge import runner
