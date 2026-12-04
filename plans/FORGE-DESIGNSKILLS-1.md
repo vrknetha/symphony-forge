@@ -6,6 +6,7 @@
 
 - Claude Code and Codex builders get pinned design skills in client repos, with extra guidance for projects that use Expo or Swift.
 - The worker brief tells builders when to use each skill, and Forge doctor reports missing skills where the worker looks for them.
+- When the direction for a client screen is not settled, the builder shows two or three genuinely different named versions of it (for example "Quiet" or "Editorial", never "Option A") behind a switcher, each finished to the design bar with real-looking content, plus a table of when each one is the right choice and what it costs, without picking a favourite. A further round builds new versions around the one the person liked. (Source: your choice of 4 Dec 2026, taken from Emil Kowalski's prototype skill)
 
 ## Why
 
@@ -17,6 +18,7 @@ Forge ships only two design skills, leaving client UI builders without bundled g
 2. **Frontend repos receive pinned copies of animate, choreograph, gestures, remove-animations, animation-performance, fix-layout-shift, mobile-native, break-ui, review-animations, improve-animations, find-animation-opportunities, and pick-ui-library. Repos with Expo or Swift code also receive animate-expo and write-swift.**
 3. **Bundled copies include their upstream licenses and exact source versions. Impeccable is pinned to 4.13.1, and emil-design-eng is pinned to the latest upstream version available when the bundle is prepared.**
 4. **The worker brief names when to use each skill, and Forge doctor reports a missing required skill from the relevant Claude Code or Codex search paths.**
+5. **Forge's design step tells the builder, when a screen's direction is not settled, to show two or three named versions that each differ on a stated axis, meet the design rules, use real-looking content and work fully, after checking each one renders with no console errors; to give a table of when each is right and what it costs, with no favourite; and to build a further round around the chosen direction on request. Forge does not ship Emil's prototype skill itself.**
 
 ## Risks
 
