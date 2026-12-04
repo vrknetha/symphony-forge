@@ -1,4 +1,5 @@
 {
+  "allow_large": "Share the early Git version check in cli.py; the owner asked for issue 251 to ship in v1.2.57",
   "amendments": [
     {
       "at": "2026-12-04T12:31:46.304046+00:00",
