@@ -9,6 +9,9 @@
 - A code review in Forge's own source repo gets the rules for generated client apps (icons, database tables, agents, request checks, motion and the like) only when the change touches a starter template. Reviews in client repos are unchanged: they keep every rule, so a prompt edit or a runtime document still gets the agent rules. This saves about 1,300 tokens in a Forge-only review. (Source: your decision of 29 Nov 2026, narrowed after the cold read)
 - What each repo gets: a new repo gets the smaller guide and the three reference files from `forge init`. An existing repo gets them when it upgrades and runs `forge sync`; the brief and review changes arrive with the new release itself. No setting is added and no record changes. (Source: your decision of 29 Nov 2026)
 
+- Coordinators follow the next step printed by Forge and open short references when their work calls for them.
+- Codex, Sonnet and Antigravity builders get a shorter, model-neutral brief focused on their work.
+
 Design: none (no screen changes)
 
 ## Why
@@ -17,12 +20,22 @@ On 29 Nov 2026, Astra audited what Forge's agents read. Opening one synced copy 
 
 These numbers are Astra's estimates (characters divided by 4), not measured per turn. Forge's records do not show how often a coordinator reloads the guide, so the real saving per turn is not known. The text is cut only where a link or a condition still reaches it.
 
+The coordinator guide and worker brief total 42,133 words, including procedures that apply only to specific tasks, repeated queue instructions and conflicting guidance about closing work.
+
 ## Done when
 
 1. **The guide's slow-CI speed, prototyping and adoption text lives in three reference files, linked from the guide's action table, and the guide source is at least 50,000 characters (about 12,500 tokens) shorter. Every moved paragraph is still in the guide or in one of those files, and the `| Topic |` table that sign-off review reads stays in the guide.**
 2. **A full brief for a fix with a chosen kind, or a part with a known file list, that does not move an app off committed API types and does not name browser tests leaves out the migration recipe and the browser-only instructions. An untyped fix, or any brief that may need either, keeps the full text, and the testing convention keeps all browser rules.**
 3. **In Forge's own source repo, a review of a change outside both starter templates leaves out the app-review rules. A review in a client repo, and a review of any change under either starter template, gets all of them, and the shared scoring and reporting text is in every review.**
 4. **A new repo from `forge init` and an existing repo after `forge sync` have the three reference files and the links, and no rule that applies to a generated client app is lost.**
+
+5. **Start by mapping each existing rule to where agents will find it, then verify that the two guides contain about 18,000 fewer words of routine reading and that every rule remains reachable.**
+6. **One-line pointers lead to references for commands, retries, test selection, GitHub, model routing, starter features, the constitution and sales discovery. The worker brief drops coordinator procedures, and the coordinator guide uses Forge’s printed next step in place of repeated queue instructions.**
+7. **Fix-start examples include the kind where required, and the Closing section accurately says when Forge merges the default branch into the work branch.**
+8. **The coordinator guide follows Anthropic’s Opus 5.5 guidance with terse, action-first wording, short reasons for judgment rules, an explicit request for brevity, clear criteria for starting subagents, and a checklist with a stopping condition for long unattended runs. [Anthropic’s prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5)**
+9. **New and newly adopted repos receive the shorter guides and working reference links at setup. Existing repos receive them on upgrade.**
+
+<!-- Update the tasks and evidence for the added idea. -->
 
 ## Risks
 
