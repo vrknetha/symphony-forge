@@ -264,12 +264,12 @@ def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
         raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
                            f"run it again with --tool {tools}, or without --tool")
     if family == "antigravity":
-        if problem := antigravity.problem():
+        if config["boxes"] != "ssh" and (problem := antigravity.problem()):
             raise repo.Refused(problem, antigravity.INSTALL)
         return
     native = (allow_native and repo.coordinator() == family and os.environ.get("FORGE_RUNNER") != "1"
               and (family != "codex" or config["codex_fast"] != "off"))
-    if not native:
+    if config["boxes"] != "ssh" and not native:
         problem = claude_sdk.sdk_problem() if family == "claude" else codex.sdk_problem(reuse=True)
         if problem:
             raise repo.Refused(problem, "forge doctor --fix")
@@ -345,7 +345,7 @@ def _task_next(item: str, path: Path) -> str:
     from forge import antigravity, routing
 
     config = routing.routed(path, repo.config(path))
-    if repo.worker_family(config, False) != "antigravity":
+    if config["boxes"] == "ssh" or repo.worker_family(config, False) != "antigravity":
         return f"Next: forge land {item}"
     signed_in, reason = antigravity.signed_in(path, mode="full", again=f"forge work {item}")
     if signed_in is False:

@@ -13,10 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install
+from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install, _install_claude_sdk
 
 SSH = '''#!{python}
-import json, os, subprocess, sys, threading
+import json, os, shutil, subprocess, sys, threading
 hosts = {hosts!r}
 args, host, command, i = sys.argv[1:], None, "", 0
 while i < len(args):
@@ -41,9 +41,13 @@ for name in os.listdir(os.path.join(hosts, host)):
         cut("ssh: connect to host " + host + " failed")
 env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "FORGE_", "PYTEST_"))
        and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}}
+path = [folder for folder in env["PATH"].split(os.pathsep)
+        if not any(shutil.which(tool, path=folder) for tool in ("claude", "agy"))]
 env.update(HOME=home, XDG_CONFIG_HOME=home + "/.config", XDG_DATA_HOME=home + "/.local/share",
-           CODEX_HOME=home + "/.codex", PATH=home + "/.local/bin" + os.pathsep + env["PATH"])
+           CODEX_HOME=home + "/.codex", PATH=os.pathsep.join([home + "/.local/bin", *path]),
+           PYTHONPATH=home + "/.local/bin")
 env.pop("CODEX_BIN", None)
+env.pop("AGY_BIN", None)
 child = subprocess.Popen(["sh", "-c", command], cwd=home, env=env, stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
 def feed():
@@ -89,7 +93,8 @@ class Host:
         self.program("uv", f'[ "$1 $2" = "tool dir" ] && {{ echo {shlex.quote(str(self.tool_dir))}; exit 0; }}\n'
                            'echo "$*" >> "$HOME/uv.log"\n'
                            '[ "$1" = venv ] && { for last; do :; done; mkdir -p "$(dirname "$last")"; '
-                           f'cp -a "{kit}" "$last"; }}\nexit 0')
+                           'case "$last" in */claude-sdk/*) cp -a "$HOME/claude-kit" "$last";; '
+                           f'*) cp -a "{kit}" "$last";; esac; }}\nexit 0')
         self.forge()
         self.cores(4)
 
@@ -131,6 +136,13 @@ class Host:
         """Let the remote SDK find the same app-server stand-in through host PATH."""
         _install(self.home / ".local/bin", "codex-app-server",
                  (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
+
+    def install_claude(self) -> None:
+        self.program("claude", 'test "$1 $2" = "auth status"')
+        _install_claude_sdk(self.home / ".local/bin", self.home / ".local/share")
+
+    def install_antigravity(self) -> None:
+        _install(self.home / ".local/bin", "agy", (ROOT / "tests/stubs/agy").read_text("utf-8"))
 
     def pause_lanes(self) -> None:
         """Hold the readiness probe so a test can advance the default during preparation."""
@@ -196,7 +208,9 @@ def machine(repo, name: str = "devbox", kit: Path | None = None) -> Host:
     _install(repo.bin, "ssh", SSH.format(python=sys.executable, hosts=str(repo.path.parent / "hosts")))
     data = Path(kit or os.environ["XDG_DATA_HOME"])
     env = data / "forge" / "codex-sdk"
-    return Host(repo, name, next(p for p in env.glob("openai-codex-*") if p.is_dir()))
+    host = Host(repo, name, next(p for p in env.glob("openai-codex-*") if p.is_dir()))
+    host.install_codex_app_server()
+    return host
 
 
 def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox") -> tuple[Host, Path]:
@@ -208,7 +222,6 @@ def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox") -> tu
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
     host = machine(repo, name)
     host.install_round_runner()
-    host.install_codex_app_server()
     host.sign_in()
 
     setup = repo.forge("lanes", "--box", "setup", "--host", name)

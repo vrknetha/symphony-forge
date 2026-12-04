@@ -50,7 +50,7 @@ def require_recovered(top: Path, item: str) -> None:
 
 
 def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str) -> dict[str, Any] | None:
-    if config["boxes"] != "ssh" or family != "codex":
+    if config["boxes"] != "ssh":
         return None
     from forge import box_ssh_rounds
 
@@ -62,12 +62,12 @@ def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str) 
             raise box.ProviderError("checkout", "this checkout has local changes or needs a merge")
         if any(line.startswith("160000 ") for line in repo.git("ls-files", "--stage", cwd=top).splitlines()):
             raise box.ProviderError("checkout", "this repo has submodules")
-        box_ssh_rounds.ready(saved, config["version"])
+        box_ssh_rounds.ready(saved, config["version"], family)
     except (box.ProviderError, OSError, repo.Refused) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         print(f"Forge will build on this laptop because {reason}.", flush=True)
         return None
-    return {**saved, "round_id": uuid.uuid4().hex}
+    return {**saved, "round_id": uuid.uuid4().hex, "tool": family}
 
 
 def prepare(top: Path, remote: dict[str, Any]) -> dict[str, Any] | None:
@@ -144,7 +144,7 @@ def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
     from forge import worker
 
-    if (request.operation, request.tool) != ("work", "codex"):
+    if request.operation != "work" or request.tool not in ("codex", "claude", "antigravity"):
         raise ValueError("This Forge installation cannot run the requested operation and tool.")
     git = repo.git
     if (git("rev-parse", "HEAD", cwd=top) != request.source
@@ -159,24 +159,44 @@ def execute(request: Request, top: Path) -> Result:
         brief = brief.replace("{forge-related-tests}", path.as_posix())
     state = repo.read_state(item, top) or {}
     options = {"design": inputs["design"], "model": request.model, "effort": request.effort}
+    final = ""
     with machine.agent_slot(top, "work", item, request.model, request.effort):
         try:
-            first = codex.run(top, item, inputs["kind"], inputs["name"], brief, "full-access",
-                              approval=inputs["approval"], note=inputs["note"], **options)
+            if request.tool == "codex":
+                first = codex.run(top, item, inputs["kind"], inputs["name"], brief, "full-access",
+                                  approval=inputs["approval"], note=inputs["note"], **options)
+                outcome = "completed" if first["status"] == "completed" else "failed"
+                output = (first.get("text") or "") if outcome == "completed" else ""
+            else:
+                kind = inputs["kind"]
+                budget = repo.subagent_budget(repo.config(top), "build" if inputs["design"] else kind.lower())
+                models = ["--model", request.model, "--effort", request.effort]
+                chosen = {"model": request.model, "effort": request.effort}
+                output = worker._session_round(item, top, brief, None, models, None, None, None,
+                                               budget, None, family=request.tool, chosen=chosen, kind=kind)
+                outcome = "completed"
             worker._restore_settings(item, top, state)
-            final = ""
-            outcome = "completed" if first["status"] == "completed" else "failed"
             if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
                 print(worker.NUDGING, flush=True)
-                again = codex.run(top, item, inputs["kind"], inputs["name"], worker.commit_nudge(top),
-                                  "full-access", first["conversation"], "", inputs["approval"], **options)
-                if again["status"] == "completed":
-                    final = (again.get("text") or "").strip()
+                nudge = worker.commit_nudge(top)
+                if request.tool == "codex":
+                    again = codex.run(top, item, inputs["kind"], inputs["name"], nudge,
+                                      "full-access", first["conversation"], "", inputs["approval"], **options)
+                    if again["status"] == "completed":
+                        final = (again.get("text") or "").strip()
+                    else:
+                        outcome = "failed"
                 else:
-                    outcome = "failed"
+                    session = codex.record(top, item)[request.tool]["id"]
+                    final = (worker._agy_turn(item, top, nudge, chosen, kind, session)
+                             if request.tool == "antigravity"
+                             else worker._run(item, top, nudge, models, budget, resume=session))
+        except (repo.Refused, OSError) as error:
+            print(str(error), flush=True)
+            outcome, output = "failed", ""
         finally:
             worker._restore_settings(item, top, state)
-    return Result(outcome, (first.get("text") or "") if first["status"] == "completed" else "",
+    return Result(outcome, output,
                   git("rev-parse", "HEAD", cwd=top),
                   git("status", "--porcelain", "-uall", cwd=top), final)
 
