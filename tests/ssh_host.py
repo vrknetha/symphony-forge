@@ -144,6 +144,10 @@ class Host:
     def install_antigravity(self) -> None:
         _install(self.home / ".local/bin", "agy", (ROOT / "tests/stubs/agy").read_text("utf-8"))
 
+    def install_pinned_autoreview(self, pin: str) -> None:
+        shutil.copytree(ROOT / "tests/fixtures" / f"autoreview-{pin[:8]}",
+                        self.home / ".codex/skills/autoreview")
+
     def pause_lanes(self) -> None:
         """Hold the readiness probe so a test can advance the default during preparation."""
         executable = self.home / ".local/bin/forge"
