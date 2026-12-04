@@ -144,6 +144,10 @@ class Host:
     def install_antigravity(self) -> None:
         _install(self.home / ".local/bin", "agy", (ROOT / "tests/stubs/agy").read_text("utf-8"))
 
+    def install_pinned_autoreview(self, pin: str) -> None:
+        shutil.copytree(ROOT / "tests/fixtures" / f"autoreview-{pin[:8]}",
+                        self.home / ".codex/skills/autoreview")
+
     def pause_lanes(self) -> None:
         """Hold the readiness probe so a test can advance the default during preparation."""
         executable = self.home / ".local/bin/forge"
@@ -213,7 +217,8 @@ def machine(repo, name: str = "devbox", kit: Path | None = None) -> Host:
     return host
 
 
-def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox") -> tuple[Host, Path]:
+def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox", *,
+                  claude: bool = False) -> tuple[Host, Path]:
     """Set up a signed-in test machine for a repo that already has boxes = "ssh" on main."""
     program = repo.bin / "codex-app-server"
     _install(repo.bin, "codex-app-server",
@@ -228,6 +233,8 @@ def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox") -> tu
     assert setup.returncode == 1 and f"Codex on {name} does not trust" in setup.stderr, setup.stderr
     clone = next(host.home.glob("forge-host/*/clone"))
     host.trust(str(clone))
+    if claude:
+        host.install_claude()
     setup = repo.forge("lanes", "--box", "setup", "--host", name)
     assert setup.returncode == 0, setup.stderr
     return host, clone

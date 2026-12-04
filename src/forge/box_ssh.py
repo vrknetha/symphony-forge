@@ -25,7 +25,7 @@ import subprocess
 import sys
 from forge import antigravity, claude_sdk, repo
 
-family, clone, setup = sys.argv[1:]
+family, clone, setup, mode = sys.argv[1:]
 if family == 'claude':
     if setup == 'yes' and claude_sdk.sdk_problem():
         try:
@@ -41,7 +41,7 @@ if family == 'claude':
 else:
     problem = antigravity.problem()
     if not problem:
-        signed_in, reason = antigravity.signed_in(Path(clone), mode='full')
+        signed_in, reason = antigravity.signed_in(Path(clone), mode=mode)
         if signed_in is not True:
             problem = "Forge's Antigravity profile is not signed in." if signed_in is False else reason
 if problem:
@@ -53,7 +53,8 @@ def agy_profile(clone: str) -> str:
     return posixpath.join(posixpath.dirname(clone), "antigravity")
 
 
-def tool_problem(host: str, clone: str, family: str, *, setup: bool = False) -> tuple[str, str]:
+def tool_problem(host: str, clone: str, family: str, *, setup: bool = False,
+                 cold_read: bool = False) -> tuple[str, str]:
     from forge.box_ssh_rounds import PYTHON
 
     if family == "claude":
@@ -65,13 +66,23 @@ def tool_problem(host: str, clone: str, family: str, *, setup: bool = False) -> 
         check = 'command -v agy >/dev/null || { echo "Antigravity is missing." >&2; exit 2; }'
         next_step = (f"on {host}: install Antigravity if missing, then run agy acp --gemini-dir "
                      f"{shlex.quote(agy_profile(clone))} --login")
+    pinned = ""
+    if cold_read and family == "antigravity":
+        probe = shlex.quote("from forge import review; review.helper()")
+        pinned = f'"$python" -I -c {probe} >/dev/null 2>&1 || exit 3'
     done = ssh(host, f'{check}\n{PYTHON}\nexport FORGE_BOX_AGY_PROFILE={shlex.quote(agy_profile(clone))}\n'
+                     f'{pinned}\n'
                      f'exec "$python" -I -c {shlex.quote(PROBE_TOOLS)} '
-                     f'{shlex.join([family, clone, "yes" if setup else "no"])}')
+                     f'{shlex.join([family, clone, "yes" if setup else "no", "read" if cold_read else "full"])}')
     if setup and done.stdout:
         print(done.stdout, end="", flush=True)
     if family == "claude" and done.returncode == 1:
         next_step = f"check the Claude Agent SDK and uv on {host}"
+    if pinned and done.returncode == 3:
+        from forge import review
+
+        return "Antigravity cold reads need the pinned Autoreview helper", (
+            f"on {host}, run {review.REFUSALS['helper'][1]}")
     return ((_last(done.stderr) or "The installed Forge round runner could not check this tool."), next_step
             ) if done.returncode else ("", "")
 

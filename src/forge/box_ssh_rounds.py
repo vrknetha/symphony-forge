@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from forge import box, box_ssh, repo
-from forge.box_rounds import Request, Result
+from forge.box_rounds import TURN_NAMES, Request, Result
 
 PYTHON = '''tools=$(uv tool dir) || exit 1
 python="$tools/symphony-forge/bin/python"
@@ -124,7 +124,7 @@ def _branch(saved: dict[str, Any]) -> str:
     return f"forge-round/{saved['round_id']}/{saved['branch']}"
 
 
-def ready(saved: dict[str, Any], version: str, family: str) -> None:
+def ready(saved: dict[str, Any], version: str, family: str, operation: str = "work") -> None:
     host = saved["host"]
     codex_check = f'''codex login status >/dev/null 2>&1 || exit 2
 probe=$({box_ssh.KIT}/bin/python -c {shlex.quote(box_ssh.codex.PROBE)} 2>/dev/null) || exit 3
@@ -156,9 +156,11 @@ forge lanes --json || exit 5''')
     if busy:
         raise box.ProviderError("busy", f"{host} is busy")
     if family != "codex":
-        problem, _ = box_ssh.tool_problem(host, saved["clone"], family)
+        problem, fix = box_ssh.tool_problem(host, saved["clone"], family, cold_read=operation == "read")
         if problem:
-            raise box.ProviderError("readiness", f"{host} cannot take this build: {problem.rstrip('.')}")
+            label = "build" if operation == "work" else TURN_NAMES[operation]
+            hint = f". To fix it, {fix}" if operation == "read" and fix else ""
+            raise box.ProviderError("readiness", f"{host} cannot take this {label}: {problem.rstrip('.')}{hint}")
 
 
 def prepare(top: Path, saved: dict[str, Any]) -> str:
@@ -174,6 +176,15 @@ def prepare(top: Path, saved: dict[str, Any]) -> str:
         # Codex finds the linked worktree's project hooks at the clone root.
         hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
                  "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
+        checkout = f'git -C "$clone" worktree add -q "$run/worktree" {branch}'
+        if saved["operation"] == "read" and saved["tool"] == "antigravity":
+            clean_checkout = shlex.quote("""from pathlib import Path
+import subprocess, sys, tempfile
+from forge import antigravity
+with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=Path(sys.argv[1])):
+    subprocess.run(['git', '-C', sys.argv[1], 'worktree', 'add', '-q', *sys.argv[2:]], check=True)
+""")
+            checkout = f'{PYTHON}\n"$python" -I -c {clean_checkout} "$clone" "$run/worktree" {branch}'
         script = f'''set -e
 umask 077
 run={directory}; clone={clone}
@@ -183,7 +194,7 @@ git -C "$clone" fetch -q --atomic "$run/input.bundle" HEAD:refs/heads/{branch} {
 rm "$run/input.bundle"
 git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
 {hooks}
-git -C "$clone" worktree add -q "$run/worktree" {branch}
+{checkout}
 '''
         with bundle.open("rb") as source:
             sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
@@ -222,6 +233,27 @@ exec "$python" -I -c {shlex.quote(RELAY)} "$run" "$!"
         finally:
             if process.poll() is None:
                 process.terminate()
+
+
+def prepared_result(saved: dict[str, Any], retry: str, *, discard: bool = False) -> Result | None:
+    run = shlex.quote(folder(saved))
+    try:
+        ended = box_ssh.ssh(saved["host"], f'''run={run}
+test -f "$run/.done" || exit 1
+if test "$(cat "$run/.done")" = 0; then
+    cat "$run/result.json"
+fi''')
+        if ended.returncode:
+            raise box.ProviderError("pending", "Forge could not confirm that the turn ended")
+    except (box.ProviderError, OSError) as error:
+        raise repo.Refused(f"Forge cannot check the {TURN_NAMES[saved['operation']]} "
+                           f"on {saved['host']}: {error}.", retry) from error
+    if discard:
+        return None
+    try:
+        return Result(**json.loads(ended.stdout))
+    except (ValueError, TypeError):
+        return Result("failed", "", "", "")
 
 
 def collect(top: Path, saved: dict[str, Any]) -> tuple[Result, str]:
