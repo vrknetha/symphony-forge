@@ -659,7 +659,9 @@ machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
 
-Use `forge board` for the live board or `forge board --json` for its JSON view.
+`forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
+`--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
+It adds `team` for the team's summary.
 
 ### Build rounds on a machine you own
 
