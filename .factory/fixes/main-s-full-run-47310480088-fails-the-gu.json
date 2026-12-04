@@ -1,0 +1,16 @@
+{
+  "base": "c56f9eb0e3175725af19216f6e517e1635d601f9",
+  "branch": "fix/main-s-full-run-47310480088-fails-the-gu",
+  "done_when": "Both tests and tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references pass together on the next full run of the forge (forge.yml) workflow on main; run all three plus every test that reads the always-loaded guide before handing back",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T10:16:59.615440+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main's full run 47310480088 fails: the guide trim in the last repair removed board text that tests/test_board_guide.py::test_10_synced_guides_describe_only_the_live_board_page (expects '127.0.0.1') and tests/test_guides_describe_the_live_board.py::test_14_synced_guides_explain_upgrade_time_backfill (expects \"It adds `team` for the team's summary.\") check"
+}
