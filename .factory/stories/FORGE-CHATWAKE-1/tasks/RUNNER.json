@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-CHATWAKE-1-RUNNER",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T16:21:58.935821+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T16:22:36.713820+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "3792a0a7121c56a2ef51cd631b93fa50ea8236b7",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
