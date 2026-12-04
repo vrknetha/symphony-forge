@@ -1,0 +1,38 @@
+{
+  "base": "8695944e3ea98edcb1b9dbb16f2617059b7fa535",
+  "branch": "fix/a-retained-task-branch-can-still-make-fo",
+  "done_when": "When a started part is removed from the current Tasks table, Forge stops offering it as active work and stops counting its files in overlap checks, while forge next names the retained branch once for the owner to delete.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/doctor.py",
+    "src/forge/machine.py",
+    "src/forge/nextstep.py",
+    "src/forge/runner.py",
+    "src/forge/stops.py",
+    "src/forge/task.py",
+    "tests/test_removed_story_part.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T15:40:50.947762+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-04T15:40:49.896617+00:00",
+    "predicted_files": [
+      "src/forge/doctor.py",
+      "src/forge/machine.py",
+      "src/forge/nextstep.py",
+      "src/forge/runner.py",
+      "src/forge/stops.py",
+      "src/forge/task.py"
+    ],
+    "question": "Allow this fix to change 6 code files: src/forge/doctor.py, src/forge/machine.py, src/forge/nextstep.py, src/forge/runner.py, src/forge/stops.py, src/forge/task.py?",
+    "wait_id": "7ef3473c-074d-4e7b-a097-68b27ba78014"
+  },
+  "why": "A retained task branch can still make Forge suggest closing a part removed from its story plan and block other work on the same files."
+}
