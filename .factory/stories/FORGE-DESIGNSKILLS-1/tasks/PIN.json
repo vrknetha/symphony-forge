@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-DESIGNSKILLS-1-PIN",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T15:34:21.105061+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T15:35:00.633665+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "bbf85caecd819548fc127b22c1e000f2fff5d217",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
