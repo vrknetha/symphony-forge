@@ -1,6 +1,13 @@
 {
   "base": "8c637e4baba1305c40f434dd8d68b8809d3d0400",
   "branch": "fix/reviews-miss-new-browser-specs-that-only",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23f5f-73b2-7fa0-a580-f9402941a4ce",
+    "head": null,
+    "start": "83be38bc9c18b5ae5583cedd1582469166c07fe1"
+  },
   "done_when": "New client repos at setup and existing client repos on upgrade receive matching review instructions and worker guidance that flag new browser specs as advisory P2 findings when an API or unit test can prove the entire case, and reserve browser specs for user journeys and screen behaviour.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
