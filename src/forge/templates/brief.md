@@ -423,6 +423,9 @@ flows in a browser through Playwright. Settings, docs, deletions and test-only i
 the check the item names. Fake only third-party services at their edge. Unit tests are only for pure logic with
 many cases, never an item's only proof. Review reports an item proven only by unit tests as a P1
 `Not done` and never asks for unit tests of helpers.
+Reserve browser specs for user journeys and screen behaviour. When an API or unit test can prove
+the entire case, use that layer for data rules, validation, permissions and edge cases. Review
+reports new browser specs that can be replaced this way as advisory P2 findings.
 <!-- if browser -->
 When changing a user-facing flow, add or update its Playwright test, including an old flow a story
 touches for the first time.
