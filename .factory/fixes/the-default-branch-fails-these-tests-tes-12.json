@@ -1,0 +1,16 @@
+{
+  "base": "62802021cdb7720657cd749ee6c08afb9cc554bb",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-12",
+  "done_when": "These tests pass on the default branch: tests/test_close.py::test_2_gates_check_outcomes[task_row_missing]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T17:57:47.398030+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_close.py::test_2_gates_check_outcomes[task_row_missing]"
+}
