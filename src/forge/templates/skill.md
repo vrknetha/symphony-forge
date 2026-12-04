@@ -1270,7 +1270,9 @@ Start with `forge start "<their words>"`. A spec is optional: when Forge chooses
 its missing roadmap entry, so no separate roadmap fix, spec read or spec confirmation is needed.
 The entry travels with its tasks to the default branch, including tasks waiting on another story.
 Write the problem, today's workaround and its cost in the plan's Why; the title seeds that
-section. After a story starts, its runner writes the plan, cold-reads it, answers blocking notes
+section. Before the runner writes the plan, it gives the planner the paths in started, unmerged
+parts of other stories. New and upgraded repos get this check.
+The runner writes the plan, cold-reads it, answers blocking notes
 and records choices in Notes. After the read passes, the runner sends one notice for the human to
 approve the plan. Forge never approves it. A story already linked to a confirmed spec keeps its
 link and uses the same background read and approval flow. Specs and decisions keep their manual
