@@ -6,6 +6,7 @@ import functools
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -115,6 +116,18 @@ def _parser() -> _Parser:
 
 
 def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
+    words = sys.argv[1:] if argv is None else argv
+    git_checked = os.environ.pop("FORGE_GIT_CHECKED", "") == "1"
+    needs_git_check = words[:1] in (["test"], ["doctor"]) or words[:2] == ["hook", "pr-check"]
+    if needs_git_check and not git_checked and not {"-h", "--help"}.intersection(words):
+        version = repo.git("--version").removeprefix("git version ")
+        match = re.match(r"(\d+)\.(\d+)", version)
+        if match and tuple(map(int, match.groups())) < (2, 38):
+            raise repo.Refused(
+                f"Found Git {version}. Forge needs Git 2.38 or newer. Install a newer Git on this runner. "
+                "On Ubuntu, run sudo add-apt-repository -y ppa:git-core/ppa, "
+                "then sudo apt-get update and sudo apt-get install -y git.", "")
+        git_checked = True
     # A forge installed from this repo runs its old code, so run this checkout's; never another repo's.
     top = repo.run("git", "rev-parse", "--show-toplevel").stdout.strip()
     if top and Path(top, "src", "forge").is_dir():
@@ -130,7 +143,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         if forwarding and repo._common_path(top) == repo._common_path(made):
             print(f"Running this checkout's code in {Path(src, 'forge')}, not the installed Forge.", file=sys.stderr)
             return subprocess.run([sys.executable, "-c", "from forge.cli import main; raise SystemExit(main())", *(argv or sys.argv[1:])],
-                                  env={**os.environ, "PYTHONPATH": src, "FORGE_FROM_CHECKOUT": src}).returncode
+                                  env={**os.environ, "PYTHONPATH": src, "FORGE_FROM_CHECKOUT": src,
+                                       "FORGE_GIT_CHECKED": str(int(git_checked))}).returncode
     args, extra = _parser().parse_known_args(argv)
     if extra and not args.words.startswith("hook "):
         repo.refuse(REFUSALS["usage"],
