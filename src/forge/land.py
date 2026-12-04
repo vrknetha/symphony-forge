@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import tomllib
+from collections.abc import Callable
 from contextlib import contextmanager
 from functools import partial
 from graphlib import TopologicalSorter
@@ -48,6 +49,7 @@ UP_TO_DATE = ("Train: GitHub requires each pull request to be up to date with {d
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 say = partial(print, flush=True)
 _active_lock = None
+_worktree_releases: set[Callable[[], None]] = set()
 
 
 @contextmanager
@@ -62,13 +64,28 @@ def using_worktree(top: Path, item: str):
             lease.close()
             Path(lease.name).unlink()
             raise OSError(f"Could not protect worktree for {item}")
-    try:
-        yield
-    finally:
+
+    def release() -> None:
+        if lease.closed:
+            return
         with codex._one_at_a_time(key):
             codex._unlock(lease)
             lease.close()
             Path(lease.name).unlink()
+
+    _worktree_releases.add(release)
+    try:
+        yield
+    finally:
+        _worktree_releases.remove(release)
+        release()
+
+
+def release_for_handoff() -> None:
+    """Release this process's locks before it waits for the replacement command."""
+    _release_lock()
+    for release in _worktree_releases:
+        release()
 
 
 @contextmanager

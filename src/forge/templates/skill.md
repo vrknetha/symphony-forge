@@ -659,40 +659,13 @@ machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
 
-A builder lends its agent place while tests wait or run, then waits to reclaim it
-before returning. Returning builders and repair rounds go before new builds;
-new builds pause above twice the test lane capacity and resume at capacity or below.
-
-`forge board` opens a live page on 127.0.0.1 with a per-run token and refreshes by itself;
-it stops after 30 minutes with no page open and does not fetch or rebuild while no page is open.
-The page's events stream keeps it live. Ctrl-C stops it at once.
-`--out <path>` writes JSON instead. The JSON view is `forge board --json`.
-It adds `team` for the team's summary.
-The run reference explains the board fields and page behaviour.
+Use `forge board` for the live board or `forge board --json` for its JSON view.
 
 ### Build rounds on a machine you own
 
-Forge can run Codex, Claude Code and Antigravity builds on a Linux machine your team owns over
-`ssh`. To enable builds there, get the owner's agreement, then set `boxes = "ssh"` in a settings
-fix whose `--done` names `forge.toml`.
-
-Each developer runs `forge lanes --box setup --host <the name they give ssh>` once; later setups
-need no `--host`. Setup checks ssh, git, the pinned Forge version, and each tool's readiness.
-It installs the Codex kit after sign-in and the Claude kit when Claude Code is installed. It saves the machine
-when any tool is ready. The developer signs in on Linux with each tool's subscription, trusts the
-Forge clone in Codex and uses the saved Antigravity profile for all its builds. Relay the next
-step for each unavailable tool and run setup again after sign-in.
-
-The Linux worker runs `forge test` there, streams build output to the laptop and sends back its
-commits. Use the usual `forge stop` command to stop a running build. If Linux cannot take the
-build, Forge gives the reason and uses the same tool on the laptop. If the connection drops
-after the build may have started, run `forge work <item>` to check the round and recover its
-commits before the next round, even after setting `boxes = "off"`.
-
-To turn it off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, and each developer runs `forge lanes --box off`. It
-lists what Forge's folder on the machine still holds: changes not committed, ignored files, stashes and
-commits not yet back. Show that list to the developer and offer `forge work <item>` for commits not yet
-back. Run `forge lanes --box off --yes` only after the developer agrees; it deletes the folder.
+Forge can run Codex, Claude Code and Antigravity builds on a team-owned Linux machine over `ssh`.
+After the owner approves `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`, each
+developer follows the [SSH setup, recovery and shutdown steps](run-reference.md#ssh-build-setup).
 
 ## The Forge pane
 
