@@ -1,0 +1,16 @@
+{
+  "base": "9fd1ceda98a316b78da17a804dd71e79bd384289",
+  "branch": "fix/main-s-full-run-47331430377-on-9fd1ceda9",
+  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T12:31:10.067274+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main's full run 47331430377 on 9fd1ceda9 fails tests/test_commands_load_only_their_owner.py (test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks): the git commit and push hook now loads forge.function_map, five modules where four are allowed"
+}
