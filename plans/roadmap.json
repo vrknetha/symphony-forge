@@ -899,8 +899,13 @@
       "order": 78
     },
     {
-      "key": "FORGE-FIXBASE-1",
-      "title": "Start independent fixes from the default branch",
+      "key": "FORGE-DESIGNSKILLS-1",
+      "title": "Give client UI builders the design skills they need",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHATWAKE-1",
+      "title": "Reduce unnecessary coordinator wake-ups",
       "order": 137
     },
     {
@@ -920,8 +925,8 @@
       "order": 137
     },
     {
-      "key": "FORGE-CHATWAKE-1",
-      "title": "Reduce unnecessary coordinator wake-ups",
+      "key": "FORGE-FIXBASE-1",
+      "title": "Start independent fixes from the default branch",
       "order": 137
     }
   ],
