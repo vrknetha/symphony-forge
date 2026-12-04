@@ -698,9 +698,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 
 
 def pr_check(args: argparse.Namespace) -> int:
-    from forge.git_version import require_supported_git
-
-    require_supported_git()
     # The workflow runs: forge hook pr-check --base <sha> --head <sha> --branch <head branch>
     given = dict(zip(args.args[::2], args.args[1::2]))
     if len(args.args) != 6 or set(given) != {"--base", "--head", "--branch"}:

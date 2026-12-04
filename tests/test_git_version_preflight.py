@@ -44,6 +44,7 @@ else:
 
     assert result.returncode == 1
     calls = [json.loads(line) for line in (tmp_path / "git-calls.jsonl").read_text("utf-8").splitlines()]
+    assert calls[0] == ["--version"]
     assert calls.count(["--version"]) == 1
     if supported:
         assert "git repo" in result.stderr.lower(), result.stderr
@@ -53,4 +54,4 @@ else:
         assert "ppa:git-core/ppa" in result.stderr
         assert len(result.stderr.splitlines()) == 1
         assert not result.stdout
-        assert calls == [["rev-parse", "--show-toplevel"], ["--version"]]
+        assert calls == [["--version"]]
