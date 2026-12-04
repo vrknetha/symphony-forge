@@ -12,6 +12,7 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_deployment_requires_an_explicit_request.py",
     "tests/test_fix_a_repo_s_own_review_rules_such_as_which.py",
@@ -20,12 +21,24 @@
     "tests/test_next_step_names_land.py",
     "tests/test_standards.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T16:41:03.372338+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T16:42:27.039431+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "AGENTS.md is longer than agents need, omits Antigravity and the owner\u2019s interview rules, misstates who merges before prototype sign-off, and gives conflicting limits for status updates."
+  "stuck": {
+    "close": null,
+    "head": "14315d490245f0933f7d115df6bef8b9d40883f7",
+    "keys": {},
+    "round": null
+  },
+  "why": "AGENTS.md is longer than agents need, omits Antigravity and the owner\u2019s interview rules, misstates who merges before prototype sign-off, and gives conflicting limits for status updates.",
+  "worker": "codex"
 }
