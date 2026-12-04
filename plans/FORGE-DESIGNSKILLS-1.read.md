@@ -56,6 +56,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - `required()` must work without Git.
    - The upgrade test must assert that the upgrade fix takes the review skip.
    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove BUNDLE: Keep detection for nested apps so they receive the right skills. Prove that the installed-release upgrade ships the frontend, Expo and Swift skills from the base snapshot and reaches Ready without invoking the model reviewer.
 
 2. Advisory: Item 3 asks the builder to "exercise the actual pinned engine" but does not say whether this is a pytest case or a recorded manual run. Fetching engine `0.1.35` needs the network.
    Raise: Plan gap. Known trap for item 3: no network in CI. The existing detector tests use a stub engine through `IMPECCABLE_BIN` and an offline `IMPECCABLE_HOME` (`tests/test_uistandards_close.py:42-118`, `:258-260`). If a builder puts the real-engine run in `test_design_skills` or `test_uistandards_close`, it fails or gets skipped in CI. The phrase "Record the OS and which run used the actual engine" suggests a manual proof run, but the Tests cells do not say so. One line saying "manual proof run, not a CI test" settles it.
