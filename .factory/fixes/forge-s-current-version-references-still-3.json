@@ -13,7 +13,7 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "round": 1,
+  "round": 2,
   "status": "working",
   "steps": [
     {
@@ -23,6 +23,11 @@
     {
       "at": "2026-12-04T11:41:53.247716+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T11:49:27.025221+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
