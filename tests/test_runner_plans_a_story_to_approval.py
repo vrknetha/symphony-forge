@@ -44,9 +44,10 @@ READ_NOTE = (
 )
 
 
-def _plan_stub(land) -> Path:
+def _plan_stub(land, *, bin_dir: Path | None = None) -> Path:
     """Make the installed Claude SDK stub act on the actual plan prompt and checkout."""
-    module = land.repo.bin / "claude_agent_sdk" / "__init__.py"
+    bin_dir = bin_dir or land.repo.bin
+    module = bin_dir / "claude_agent_sdk" / "__init__.py"
     original = module.read_text(encoding="utf-8")
     original = original.replace(
         'if options.permission_mode != "plan" and not int(os.environ.get("STUB_CLAUDE_EXIT", "0")):',
@@ -128,7 +129,7 @@ def _plan_stub(land) -> Path:
     assert final in original
     original = original.replace(final, '    yield ResultMessage(session_id=session, result=result)')
     module.write_text(original.replace(marker, injected + marker), encoding="utf-8")
-    return land.repo.bin
+    return bin_dir
 
 
 def _reader_sequence(bin_dir: Path, folder: Path, outputs: list[str]) -> None:
@@ -438,6 +439,7 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     finished = doc.read_text("utf-8")
     assert "<!--" not in finished and "<Evidence," not in finished
     assert finished.count("| RESTART | Adjust spacing |") == 1
+    assert "Person added: Keep this edit." in land.repo.git("show", "HEAD:plans/RESTART.md", cwd=folder)
     assert _reader_count(bin_dir, folder) == 1
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None
