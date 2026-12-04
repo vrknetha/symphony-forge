@@ -1,4 +1,5 @@
 {
+  "allow_large": "Defer the machine import in cli.py so the commit hook loads four modules; needed for the v1.2.57 release",
   "amendments": [
     {
       "at": "2026-12-04T12:34:42.569941+00:00",
@@ -20,7 +21,7 @@
   "fix_kind_explicit": true,
   "kind": "fix",
   "round": 2,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-04T12:31:10.067274+00:00",
