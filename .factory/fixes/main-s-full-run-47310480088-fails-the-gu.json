@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T10:16:59.615440+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T10:17:30.776387+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Main's full run 47310480088 fails: the guide trim in the last repair removed board text that tests/test_board_guide.py::test_10_synced_guides_describe_only_the_live_board_page (expects '127.0.0.1') and tests/test_guides_describe_the_live_board.py::test_14_synced_guides_explain_upgrade_time_backfill (expects \"It adds `team` for the team's summary.\") check"
+  "stuck": {
+    "close": null,
+    "head": "367390b4689d447c3583a646bc9c99ea423b4290",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main's full run 47310480088 fails: the guide trim in the last repair removed board text that tests/test_board_guide.py::test_10_synced_guides_describe_only_the_live_board_page (expects '127.0.0.1') and tests/test_guides_describe_the_live_board.py::test_14_synced_guides_explain_upgrade_time_backfill (expects \"It adds `team` for the team's summary.\") check",
+  "worker": "codex"
 }
