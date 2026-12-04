@@ -1,13 +1,13 @@
 ---
 reader: claude (claude-sonnet-5-5)
-read_at: 2026-12-04T03:03:29.969070+00:00
-seconds: 123.229
-read_hash: ad5a14977c20748f7d16329a0a9f791dce61d42b
-round: 1
+read_at: 2026-12-04T03:22:12.986287+00:00
+seconds: 46.493
+read_hash: df61aa65e0b398f54c8a78ea1c7c1266ebdd20f7
+round: 2
 passed: no
-doc_seen: ad5a14977c20748f7d16329a0a9f791dce61d42b
+doc_seen: df61aa65e0b398f54c8a78ea1c7c1266ebdd20f7
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 7bc7c384090a426ee2db1e1023fe9246a073de2f
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session: c4884958-efe7-4fbe-8a99-d8f50a1d508c
@@ -83,3 +83,19 @@ I found 4 problems in the plan. Only the first one holds it.
    - RECORD's Tests cell names only the upgrade journey (`test_upgrade_to_installed_release.py`) and the history tests.
    - Fix: add the setup test to RECORD's Tests cell, and its file to Scope.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+5. Blocking: The new refresh after a GitHub merge has no pull request number, body or merge time to work from. A refresh that runs without the body would replace the pull request description with the summary alone.
+   Raise: Data loss
+   Case: normal use - a client repo with the default `merge = "human"`. The owner merges on GitHub, then the runner or `forge next` runs `doctor.tidy_finished`, which now refreshes `How it went` for every merged part or fix.
+   - The cleanup scan gets its merged pull requests from `_cleanup_prs` (`src/forge/doctor.py:75-100`). That query asks GitHub only for `headRefOid` and `state`, and `_finished` keeps only `(branch, head, state)` (`src/forge/doctor.py:163-164`).
+   - The plan tells the builder to "pass the confirmed merged pull request for that branch and head into `close._refresh_record`". The cleanup scan has no pull request record to pass.
+   - `close._refresh_record` builds the new body from `pr.get("body") or ""`, ends the wait from `pr.get("mergedAt")`, then runs `gh pr edit <number> --body-file` (`src/forge/close.py:962-969`).
+   - So if the builder adds the number and merge time but not the body, every GitHub merge replaces the description with only the summary.
+   - The planned test checks only that the published body has one more touch and the right wait end. It would pass while the description is gone.
+   - The plan needs to state one of these:
+     - The cleanup query also fetches `number`, `body` and `mergedAt`.
+     - Or the refresh fetches the merged pull request itself through `close._pull_request` and checks its head.
+   - The runner human-merge test must also check that the description outside `How it went` stays the same.
+   Gain 3, Work 1, Harm 4
