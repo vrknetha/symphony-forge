@@ -1,7 +1,14 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-04T16:41:46.679108+00:00",
+      "because": "Owner choices of 4 Dec 2026 after reading the Opus 5.5 prompting guide and choosing opinion rules for clients",
+      "done_when": "New client repos get the roughly 420-word block at init and existing repos get it through forge sync on upgrade. The block keeps all required client rules, includes the owner\u2019s three interview lines verbatim, names Antigravity, explains when agents merge before sign-off, and asks agents to say what changed, what failed, and what comes next. Forge\u2019s own section is about 40% shorter and keeps every principle, check, review rule, and test rule."
+    }
+  ],
   "base": "1e7bd7481e553fb0c39416437f30f3a7b20d4321",
   "branch": "fix/agents-md-is-longer-than-agents-need-omi",
-  "done_when": "New client repos get the roughly 420-word block at init and existing repos get it through forge sync on upgrade. The block keeps all required client rules, includes the owner\u2019s three interview lines verbatim, names Antigravity, explains when agents merge before sign-off, and asks agents to say what changed, what failed, and what comes next. Forge\u2019s own section is about 40% shorter and keeps every principle, check, review rule, and test rule.",
+  "done_when": "New client repos get the roughly 420-word block at init and existing repos get it through forge sync on upgrade. The block keeps all required client rules, includes the owner\u2019s three interview lines verbatim, names Antigravity, explains when agents merge before sign-off, and asks agents to say what changed, what failed, and what comes next. Forge\u2019s own section is about 40% shorter and keeps every principle, check, review rule, and test rule. Write the block per Anthropic's Opus 5.5 prompting guide, since Opus coordinates: terse fragments, each judgment rule keeps a few-word reason, phrase rules as what to do, no capital MUST or NEVER, no 'double-check' or 'think carefully' lines, about 500 words. Add four opinion rules: recommend one option first with the reason (a list with no pick moves work back to the owner); disagree when evidence says the owner is wrong, say it once with the reason, then follow the decision; if a simpler approach exists, say so before building; if several readings are possible, name them and ask instead of picking silently.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
