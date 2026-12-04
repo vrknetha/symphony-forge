@@ -111,7 +111,9 @@ Antigravity cold reads need plans and notes that Git can store without a filter.
 On new and upgraded repos, Antigravity reviews and cold reads refuse shell commands.
 If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
 the supplied evidence and read-only file tools.
-Over SSH, `forge task start` checks the new Antigravity work folder and gives its sign-in step if needed.
+For local Antigravity builds, `forge task start` checks the new work folder and gives its sign-in step if needed.
+If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
+supplied checkout there. Forge returns those commits and proof to the laptop.
 New and existing repos can set a local `reviews` after they install this release.
 
 $story_files

@@ -124,25 +124,28 @@ def _branch(saved: dict[str, Any]) -> str:
     return f"forge-round/{saved['round_id']}/{saved['branch']}"
 
 
-def ready(saved: dict[str, Any], version: str) -> None:
+def ready(saved: dict[str, Any], version: str, family: str) -> None:
     host = saved["host"]
-    probe = box_ssh.ssh(host, f'''{PYTHON}
-test "$("$python" -I -m {GUEST} --version)" = {shlex.quote(version.removeprefix("v"))} || exit 1
-codex login status >/dev/null 2>&1 || exit 2
+    codex_check = f'''codex login status >/dev/null 2>&1 || exit 2
 probe=$({box_ssh.KIT}/bin/python -c {shlex.quote(box_ssh.codex.PROBE)} 2>/dev/null) || exit 3
 printf '%s\n' "$probe"
 "$python" -I -c {shlex.quote(
     "from pathlib import Path; from forge.codex import require_trust; import sys; require_trust(Path(sys.argv[1]))"
-)} {shlex.quote(saved["clone"])} >/dev/null 2>&1 || exit 4
+)} {shlex.quote(saved["clone"])} >/dev/null 2>&1 || exit 4''' if family == "codex" else ""
+    probe = box_ssh.ssh(host, f'''{PYTHON}
+test "$("$python" -I -m {GUEST} --version)" = {shlex.quote(version.removeprefix("v"))} || exit 1
+{codex_check}
 forge lanes --json || exit 5''')
     problems = {1: "has the wrong Forge version or no installed Forge round runner",
                 2: "has no signed-in Codex", 3: "has no working Codex kit",
                 4: "does not trust this repo in Codex"}
     if probe.returncode:
         raise box.ProviderError("readiness", f"{host} {problems.get(probe.returncode, 'could not check its capacity')}")
-    kit, _, lanes = probe.stdout.partition("\n")
-    if not box_ssh.codex.GOOD.fullmatch(kit):
-        raise box.ProviderError("readiness", f"{host} has no working Codex kit")
+    lanes = probe.stdout
+    if family == "codex":
+        kit, _, lanes = lanes.partition("\n")
+        if not box_ssh.codex.GOOD.fullmatch(kit):
+            raise box.ProviderError("readiness", f"{host} has no working Codex kit")
     try:
         status = json.loads(lanes)
         agents = status["agents"]
@@ -152,6 +155,10 @@ forge lanes --json || exit 5''')
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
     if busy:
         raise box.ProviderError("busy", f"{host} is busy")
+    if family != "codex":
+        problem, _ = box_ssh.tool_problem(host, saved["clone"], family)
+        if problem:
+            raise box.ProviderError("readiness", f"{host} cannot take this build: {problem.rstrip('.')}")
 
 
 def prepare(top: Path, saved: dict[str, Any]) -> str:
@@ -165,6 +172,8 @@ def prepare(top: Path, saved: dict[str, Any]) -> str:
         # Another checkout can fetch while we prepare. Use the actual base sent in this bundle.
         base_tip = repo.git("bundle", "list-heads", str(bundle), base, cwd=top).partition(" ")[0]
         # Codex finds the linked worktree's project hooks at the clone root.
+        hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
+                 "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
         script = f'''set -e
 umask 077
 run={directory}; clone={clone}
@@ -173,7 +182,7 @@ cat > "$run/input.bundle"
 git -C "$clone" fetch -q --atomic "$run/input.bundle" HEAD:refs/heads/{branch} {shlex.quote(f"+{base}:{base}")}
 rm "$run/input.bundle"
 git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
-git -C "$clone" restore --source={shlex.quote(base_tip)} --worktree -- .codex/hooks.json .codex/config.toml
+{hooks}
 git -C "$clone" worktree add -q "$run/worktree" {branch}
 '''
         with bundle.open("rb") as source:
@@ -190,6 +199,7 @@ def launch(request: Request, saved: dict[str, Any], started: Callable[[int], Non
     script = f'''set -e
 {PYTHON}
 run={run}
+export FORGE_BOX_AGY_PROFILE={shlex.quote(box_ssh.agy_profile(saved["clone"]))}
 umask 077
 cat > "$run/request.json"
 : > "$run/output.log"

@@ -40,6 +40,11 @@ def _clone(host) -> Path:
 
 
 def test_1_setup_checks_the_machine_and_says_what_is_missing(repo, monkeypatch, sdk_data):
+    """A setup can save partial capacity, and a zero-ready retry keeps the saved host.
+
+    Extend the existing setup command test: requiring Codex or overwriting the saved
+    host on failure would break that contract. Only SSH and tool executables are faked.
+    """
     version = _repo(repo, monkeypatch, sdk_data)
     odd = repo.path.parent / "a$(touch pwned)b"  # a checkout name with shell syntax in it
     repo.path.rename(odd)
@@ -85,6 +90,20 @@ def test_1_setup_checks_the_machine_and_says_what_is_missing(repo, monkeypatch, 
     assert again.returncode == 0 and "is set up for this repo" in again.stdout
     assert (host.home / "uv.log").read_text("utf-8").splitlines() == steps
     assert sorted(p.name for p in host.home.glob("forge-host/*/*")) == folders
+    assert "Claude Code is missing" in again.stdout and "Antigravity is missing" in again.stdout
+    (host.home / ".codex/auth.json").unlink()
+    refused = _setup(repo)
+    assert refused.returncode == 1 and "No build tool is ready on devbox" in refused.stderr
+    host.install_round_runner()
+    host.install_antigravity()
+    host.install_claude()
+    kit, = (path for path in (host.home / ".local/share/forge/claude-sdk").iterdir() if path.is_dir())
+    kit.rename(host.home / "claude-kit")
+    partial = _setup(repo)
+    assert partial.returncode == 0, partial.stdout + partial.stderr
+    assert "Claude Code, Antigravity build rounds can run there" in partial.stdout
+    assert "Installing the Claude Agent SDK" in partial.stdout
+    assert "Codex is not signed in" in partial.stdout
     assert host.git("-C", str(clone), "symbolic-ref", "refs/remotes/origin/HEAD") == "refs/remotes/origin/main"
     name = subprocess.run(["git", "config", "user.name"], cwd=repo.path, capture_output=True, text=True).stdout.strip()
     assert host.git("-C", str(clone), "config", "user.name") == name
