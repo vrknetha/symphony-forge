@@ -1,6 +1,13 @@
 {
   "base": "15ce459e8f187d8d06a67e30eae0d710747e8263",
   "branch": "fix/forge-s-current-version-references-still-3",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a240dc-649a-7c40-9322-386f0d99c948",
+    "head": null,
+    "start": "27ec9ffcf8f48bba3a7dc744598c009468ed8b4f"
+  },
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.57, older minimum-version references are preserved, and src/forge/release-notes/v1.2.57.md gives agents one actionable line per merged change since v1.2.56, with known issues in the required form (including that AWS runner setup permissions still need live verification if that is still true). The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
