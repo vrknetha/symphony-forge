@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-DESIGNSKILLS-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-04T13:28:04.005287+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Give client UI builders the design skills they need",
+  "touches": 0
+}
