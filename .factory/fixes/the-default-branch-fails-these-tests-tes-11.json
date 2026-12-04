@@ -12,8 +12,22 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "538406e656607ac8ff8c901c64996537a84897a330abbdc40a4f9c03549f6d2e",
+    "changed": "8bc20ebfcd8d2edad2e959e79b708a87b1a5eab9fc49cfd66675ae3201d521bb",
+    "commit": "6bf046e37261166094a6a25958f9aafe50153818",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "12eccf60-1130-4020-a354-c78cd2ef9668",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T08:58:24.786500+00:00",
@@ -23,6 +37,10 @@
       "at": "2026-12-04T08:59:05.439941+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T09:03:59.862963+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
