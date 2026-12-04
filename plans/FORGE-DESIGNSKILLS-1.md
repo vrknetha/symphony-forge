@@ -1,12 +1,14 @@
 # Give client UI builders the design skills they need
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: same-name skill files and a newer Impeccable checker · New moving parts: pinned skill copies
 
 ## What changes for you
 
 - Claude Code and Codex builders get pinned design skills in client repos, with extra guidance for projects that use Expo or Swift.
 - The worker brief tells builders when to use each skill, and Forge doctor reports missing skills where the worker looks for them.
 - When the direction for a client screen is not settled, the builder shows two or three genuinely different named versions of it (for example "Quiet" or "Editorial", never "Option A") behind a switcher, each finished to the design bar with real-looking content, plus a table of when each one is the right choice and what it costs, without picking a favourite. A further round builds new versions around the one the person liked. (Source: your choice of 4 Dec 2026, taken from Emil Kowalski's prototype skill)
+
+Design: none (Forge changes which skills it supplies and what its guides tell builders. This story adds no screen or app flow.)
 
 ## Why
 
@@ -22,49 +24,36 @@ Forge ships only two design skills, leaving client UI builders without bundled g
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+- A team may already have a skill with the same name in a folder Forge writes. Adoption reports the collision before writing. Upgrades put the skill updates in the usual fix branch so the team can review or revert them.
+- Impeccable's newer launcher may fetch a new checker on first use. Forge keeps automatic checks local apart from that verified download and leaves account integrations to the team.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Reuse `design_skills.ships` and the existing sync calls in init, adoption and upgrade. Fresh init writes both host copies in its first commit. Adoption writes them in its fix branch and keeps the app files and default branch intact. An existing repo's upgrade writes them from the target release in the upgrade fix. None of these steps fetches upstream skills or invokes the checker. Extend the existing installed-release upgrade test's `new` case with a web manifest and missing companion skills before upgrade. Check the resulting commit in both host folders and the unchanged app manifest. Keep the earlier-adoption case focused on its old record repair.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. Keep Impeccable and `emil-design-eng` in all client repos. Put the selection in `design_skills.required(top)` and call it from `ships` so doctor can use the same list. Keep the existing web folder and JavaScript dependency signals. Look for the frontend dependencies and `expo` in tracked or nonignored `package.json` files, including nested apps. Recognize Expo from a declared dependency and Swift from a tracked or nonignored `.swift` source file. Skip dependency and build output directories, and skip unreadable or invalid manifests. Expo also counts as frontend. Add `animate-expo` for Expo and `write-swift` for Swift independently so a Swift-only project can get Swift guidance. Copy each listed companion's skill folder and supporting files from a pinned upstream commit. Include the upstream licence text as `LICENSE.md` and record the commit and source path in `FORGE-NOTICE.md`. Keep the shipped layout-shift script compatible with whole-tree client lint, using a file-local lint comment and recording it in the notice. Add the script to the existing shipped-script lint check on fresh starter clients. Extend the existing package check to verify that a web client gets the companion files from the wheel, source archive and editable install. Use `forge init` on a plain repo and a web starter, and `forge init` adoption on live app fixtures with Expo only, Swift only and both. Inspect the committed skill sets, notices and licences in both hosts, include a dependency directory that must be ignored, and check that the live app content stays intact. Forge's own repo keeps its current skill setup.
+
+3. Copy the Impeccable `plugin/skills/impeccable` tree, root `LICENSE` and `NOTICE.md` from `skill-v4.13.1` at `1fa36c1d1b478d7bb3bc8ec51c9a5e94ce2e7b61`. The checked-in launcher pins engine `0.1.35`. Resolve the latest `emil-design-eng` upstream revision when preparing the bundle and record the exact commit for it and each companion. Carry forward the file-local ESLint comments on the five Impeccable browser scripts so whole-tree client lint still passes. Include those comments as the only local changes to upstream files and record them in `FORGE-NOTICE.md` with the source details. Use the existing init test to check the installed version and provenance, licences, both installed trees against the bundled files, the executable bit on Unix and the Windows launcher's committed bytes. Keep the launchers' checksum verification and use the existing offline fallback. Set `IMPECCABLE_NO_TELEMETRY=1` for Forge's automatic detector invocation and have the stub engine assert it received the setting. Run the existing shipped-script lint and close detector checks through Forge's installed client files. Exercise the bundled detector launchers on Unix and Windows, including its no-engine and engine-result cases. Also exercise the actual pinned engine against a clean fixture and a fixture with a finding using Forge's `detect` invocation. Record the OS and which run used the actual engine.
+
+4. In the full UI worker brief, keep the existing Impeccable and Emil roles and name a trigger for every companion. Cover building motion (`animate`, `choreograph`, `gestures`), auditing and removing motion (`find-animation-opportunities`, `review-animations`, `improve-animations`, `remove-animations`, `animation-performance`), layout and browser behavior (`fix-layout-shift`, `mobile-native`, `break-ui`), choosing a library (`pick-ui-library`), and native stacks (`animate-expo`, `write-swift`). Say to use the skill that fits the task and the app's stack. Continued rounds refer back to that brief. In doctor, use `design_skills.required(top)` for client Claude Code and Codex checks, with the current host routing and search roots, including `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and Codex's `.agents` roots. Each missing skill row names the skill and the relevant worker and points to Forge's repair path for the pinned repo copy. Keep the existing checks for other repo or host kinds. Exercise `forge doctor` for both hosts on a new client repo. A skill in a root the selected worker reads satisfies that worker, a copy only in the other host's root does not, and a companion for a stack the repo lacks is not required. Check the triggers in the first brief that `forge work` delivers for a UI part on each host, using the existing fresh repo cases in the worker test.
+
+5. Put the rule under **Canvas and app design** in the existing prototype reference and point UI builders to it from the worker brief. Start from the same screen job, app rules and content for each direction. In the existing canvas or an isolated working preview, give each of two or three versions a name and a distinct design axis, show one full version at a time, and make the relevant screen interactions work. Walk each version and the switcher, check the rendered views and record a clean browser console before sharing the preview. Present the preview with a table showing the name, axis, when it fits and what it costs. Let the owner choose. If asked for another round, reuse the preview to explore new versions around their preferred direction. Continue with the existing design and approval steps once a direction is settled. Check the guidance in the synced reference for both hosts in the theme guide test's fresh init case and check its link in the first UI brief on each host. Keep the existing canvas checks, and leave Emil's `prototype` skill and picker files out of the shipped copies.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BUNDLE | Install skills for the app's stack | Select and ship the licensed companion skills through setup and upgrade in both host folders. | 1, 2 | `src/forge/design_skills.py`, `src/forge/templates/skills/animate/**`, `src/forge/templates/skills/choreograph/**`, `src/forge/templates/skills/gestures/**`, `src/forge/templates/skills/remove-animations/**`, `src/forge/templates/skills/animation-performance/**`, `src/forge/templates/skills/fix-layout-shift/**`, `src/forge/templates/skills/mobile-native/**`, `src/forge/templates/skills/break-ui/**`, `src/forge/templates/skills/review-animations/**`, `src/forge/templates/skills/improve-animations/**`, `src/forge/templates/skills/find-animation-opportunities/**`, `src/forge/templates/skills/pick-ui-library/**`, `src/forge/templates/skills/animate-expo/**`, `src/forge/templates/skills/write-swift/**`, `tests/test_design_skill_selection.py`, `tests/test_upgrade_to_installed_release.py`, `tests/test_trim_skills.py`, `tests/test_shipped_scripts_lint.py` | `tests/test_design_skill_selection.py::test_2_setup_installs_only_the_companion_skills_for_the_app`, `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs`, `tests/test_trim_skills.py::test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable`, `tests/test_shipped_scripts_lint.py::test_1_shipped_skill_scripts_allow_whole_tree_lint` | — | No | |
+| PIN | Refresh the two existing skills | Ship the exact licensed Impeccable and Emil snapshots and prove the bundled detector still works through Forge. | 3 | `src/forge/templates/skills/impeccable/**`, `src/forge/templates/skills/emil-design-eng/**`, `src/forge/templates/design/ui-checks.js`, `tests/test_design_skills.py`, `tests/test_uistandards_close.py` | `tests/test_design_skills.py::test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them`, `tests/test_uistandards_close.py::test_3_close_checks_only_changed_client_ui_and_reports_design_problems`, `tests/test_shipped_scripts_lint.py::test_1_shipped_skill_scripts_allow_whole_tree_lint` | — | No | |
+| GUIDE | Explain and check design skill use | Tell workers which skills to use, report missing skills where that worker looks, and teach the design step to show working choices. | 4, 5 | `src/forge/doctor.py`, `src/forge/templates/brief.md`, `src/forge/templates/prototype-reference.md`, `.claude/skills/forge/prototype-reference.md`, `.codex/skills/forge/prototype-reference.md`, `tests/test_design_skill_guidance.py`, `tests/test_design_context.py`, `tests/test_theme_guide.py` | `tests/test_design_skill_guidance.py::test_4_doctor_checks_the_skills_for_each_workers_app`, `tests/test_design_context.py::test_1_workers_and_reviewers_receive_the_apps_design`, `tests/test_theme_guide.py::test_2_the_guide_tells_the_agent_to_build_the_design_system_and_copy_the_theme` | BUNDLE | Yes | |
 
-New moving parts: none
+New moving parts: 14 pinned skill copies (item 2), shipped as files in the existing bundle.
 
 ## Notes
+
+- Fresh and newly adopted clients receive the skills and design guidance at setup. Existing clients receive the same bundle and guidance from the target release's sync during upgrade. Use the existing file delivery and approval steps for both.
+- Keep the Impeccable refresh together. The tag comparison changes about 1,640 lines in upstream scripts alone, so PIN exceeds the usual 400-line target for the upstream copy. Keep Forge's own edits small. The tagged tree has every file from Forge's current upstream skill tree. [Impeccable skill 4.13.1 source](https://github.com/pbakaus/impeccable/tree/skill-v4.13.1/plugin/skills/impeccable) · [Checker contract](https://github.com/pbakaus/impeccable/blob/skill-v4.13.1/docs/CLI-CONTRACT.md)
+- The companion names and licences come from Emil Kowalski's repository. The current companion files are text, including the layout-shift script. The laptop installers keep their current pins. Resolve the final revision when copying the files so the pin follows the owner's timing. [Upstream skills](https://github.com/emilkowalski/skills) · [MIT licence](https://github.com/emilkowalski/skills/blob/main/LICENSE)
+- The owner's 4 Dec 2026 choice sets the two-or-three version rule and the follow-up round. Use the upstream workflow as a reference for Forge's own instructions. [Emil Kowalski's prototype skill](https://github.com/emilkowalski/skills/blob/main/skills/prototype/SKILL.md)
