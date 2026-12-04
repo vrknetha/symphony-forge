@@ -43,6 +43,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Forge has no code that detects a queue (searching `src/forge` for `isInMergeQueue|mergeQueue|merge_queue|autoMerge` finds nothing).
    The plan only says "keep queued work open until GitHub reports it merged" and "a retry must leave an already queued head alone". No Done-when item or test names the removal case or what the agent sees.
    Gain 4, Work 1, Harm 2
+   Disposition: keep the existing queue path with a queued return, a GitHub timeline link on removal after failed checks, and cleanup after a confirmed merge. GitHub owns the check wait. Automatic repair stays out of scope.
 
 2. Blocking: The `tests` job on `merge_group` is told to "run the configured app suite" and skip path selection. Read as the full suite, this contradicts decision 0107. Read as related tests, the plan does not say which base they use.
    Raise: Plan gap. Case: normal use - every merge through the queue.
@@ -50,6 +51,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    The selection and reuse steps take `BASE_SHA` from `github.event.pull_request.base.sha` (`src/forge/prcheck.py:83,113`). That value is empty on `merge_group`.
    A builder must ask one question: full suite on every queue commit, or `forge test --change` against `merge_group.base_sha`? Related tests are enough for the Done-when 2 case, because the new test file is part of the change.
    Gain 4, Work 1, Harm 2
+   Disposition: keep decision 0107's related-test rule and use the merge group's base commit for selection. The added browser test is in that change, so the ordinary queue check needs no full-suite requirement.
 
 3. Advisory: Split: FRESH → (a) the fresh-check rule for direct merges and removal of the draft train; (b) the merge path for queued pull requests.
    Raise: Plan gap (task too big).
