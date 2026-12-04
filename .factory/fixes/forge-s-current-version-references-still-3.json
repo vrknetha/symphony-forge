@@ -1,0 +1,16 @@
+{
+  "base": "15ce459e8f187d8d06a67e30eae0d710747e8263",
+  "branch": "fix/forge-s-current-version-references-still-3",
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.57, older minimum-version references are preserved, and src/forge/release-notes/v1.2.57.md gives agents one actionable line per merged change since v1.2.56, with known issues in the required form (including that AWS runner setup permissions still need live verification if that is still true). The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T11:41:22.072055+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Forge's current version references still point to v1.2.56, and agents need release notes explaining what merged since v1.2.56: forge next --wait and the Forge needs you hook report only new stops, merges and failures (WAKE); Claude reviews default to claude-opus-5-5 high for new repos and repos with no Claude review entry; new repos use gpt-6.2-sol high for Codex reviews; reviews flag browser specs that only prove data rules, validation or permissions; Linux build machine support (Codex, Claude Code and Antigravity builds, plan writing and cold reads, see and stop runs, bring work back after a dropped connection); AWS test runner GitHub App install, signed job events and safe setup update; the Claude Code plugin renamed; Codex build rounds stop sending the host's memory and skill list; a review saved locally but not pushed no longer leaves forge-pr-check pending; a crashed run no longer counts time to the end of the item; cleanup no longer removes a folder another land still uses; accept continues into close; close lists recorded dismissals; ready-despite-conflict and merged-list fixes; Insights and Releases speedup; full suite after a default-branch repair continues held work"
+}
