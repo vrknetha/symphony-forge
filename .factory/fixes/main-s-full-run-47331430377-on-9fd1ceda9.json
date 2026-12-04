@@ -5,12 +5,25 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T12:31:10.067274+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T12:31:42.754415+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Main's full run 47331430377 on 9fd1ceda9 fails tests/test_commands_load_only_their_owner.py (test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks): the git commit and push hook now loads forge.function_map, five modules where four are allowed"
+  "stuck": {
+    "close": null,
+    "head": "4a44b851959f8e67032fc9ad5f1de9d97ad2ae70",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main's full run 47331430377 on 9fd1ceda9 fails tests/test_commands_load_only_their_owner.py (test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks): the git commit and push hook now loads forge.function_map, five modules where four are allowed",
+  "worker": "codex"
 }
