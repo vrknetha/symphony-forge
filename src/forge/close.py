@@ -73,13 +73,13 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    tool = getattr(args, "tool", None)
-    if tool and args.resolve != "switch":
+    from forge import box_rounds, land
+    if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
-    top = _worktree(args.item, tool=tool)
-    from forge import box_rounds
-    box_rounds.require_recovered(top, args.item)
-    return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
+    with land.using_worktree(repo.root(), args.item):
+        top = _worktree(args.item, tool=tool)
+        box_rounds.require_recovered(top, args.item)
+        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
