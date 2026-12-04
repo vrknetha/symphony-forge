@@ -224,6 +224,26 @@ exec "$python" -I -c {shlex.quote(RELAY)} "$run" "$!"
                 process.terminate()
 
 
+def prepared_result(saved: dict[str, Any], retry: str, *, discard: bool = False) -> Result | None:
+    run = shlex.quote(folder(saved))
+    try:
+        ended = box_ssh.ssh(saved["host"], f'''run={run}
+test -f "$run/.done" || exit 1
+if test "$(cat "$run/.done")" = 0; then
+    cat "$run/result.json"
+fi''')
+        if ended.returncode:
+            raise box.ProviderError("pending", "Forge could not confirm that the turn ended")
+    except (box.ProviderError, OSError) as error:
+        raise repo.Refused(f"Forge cannot check the plan turn on {saved['host']}: {error}.", retry) from error
+    if discard:
+        return None
+    try:
+        return Result(**json.loads(ended.stdout))
+    except (ValueError, TypeError):
+        return Result("failed", "", "", "")
+
+
 def collect(top: Path, saved: dict[str, Any]) -> tuple[Result, str]:
     run = shlex.quote(folder(saved))
     clone = shlex.quote(saved["clone"])
