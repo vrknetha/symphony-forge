@@ -429,13 +429,12 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
     workflow_readers = set()
     if (workflows | {"src/forge/prcheck.py"}).intersection(changed):
         # A job can move between the two workflows that the generator writes together.
-        names = {Path(path).name for path in workflows}
         for path in readers:
             source = path.read_text("utf-8-sig")
-            # Globs and computed names can refer to the workflow directory in pieces.
-            if (any(name in source for name in names)
-                    or (".github" in source and "workflows" in source)
-                    or docskip.reads_file_relative(source, workflows)):
+            # GitHub API fixtures also name workflows. Require a file path or directory read.
+            if (docskip.reads_file_relative(source, workflows)
+                    or re.search(r'''\b(?:Path|open)\(\s*f?["']\.github/workflows(?=[/"'])''', source)
+                    or re.search(r'''["']\.github["']\s*\)?\s*/\s*["']workflows["']''', source)):
                 workflow_readers.add(path)
     everything = [path.as_posix() for path in tests]
     if small:
