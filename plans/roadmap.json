@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-CHATWAKE-1",
-      "title": "Reduce unnecessary coordinator wake-ups",
+      "key": "FORGE-FIXBASE-1",
+      "title": "Start independent fixes from the default branch",
       "order": 137
     },
     {
@@ -917,6 +917,11 @@
     {
       "key": "REMOTE-2",
       "title": "Run all three build tools on your own Linux machine",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHATWAKE-1",
+      "title": "Reduce unnecessary coordinator wake-ups",
       "order": 137
     }
   ],

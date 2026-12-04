@@ -590,10 +590,10 @@ def _areas(top: Path, result: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> str:
     out, here = io.StringIO(), os.getcwd()
-    try:  # fix start works in the current checkout: the follow-up stacks on this item
+    try:
         os.chdir(top)
         with contextlib.redirect_stdout(out):
-            task.fix_start(argparse.Namespace(why=why, done=done, slug=None,
+            task.fix_start(argparse.Namespace(why=why, done=done, slug=None, parent=repo.current_branch(top),
                                               kind=state.get("fix_kind") or "mechanical"))
     finally:
         os.chdir(here)

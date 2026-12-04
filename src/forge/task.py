@@ -812,14 +812,9 @@ def _one_line(text: str) -> bool:
     return bool(text.strip()) and "\n" not in text.strip()
 
 
-def require_prototype_design(top: Path, base: str = "HEAD") -> None:
-    """Unsigned-prototype UI fixes wait for the accepted design decision."""
-    from forge import design
-
-    design.require_prototype(top, base)
-
-
 def fix_start(args: argparse.Namespace) -> None:
+    from forge import design, owner_choices, story
+
     if not (_one_line(args.why) and _one_line(args.done)):
         refuse(REFUSALS["fix_lines"])
     why, done = args.why.strip(), args.done.strip()
@@ -838,30 +833,30 @@ def fix_start(args: argparse.Namespace) -> None:
         n += 1
         name = f"{slug}-{n}"
     top = repo.root()
-    prototype = (top / "forge.toml").is_file() and repo.is_prototype(top)
+    base, parent = main, None
+    if branch := getattr(args, "parent", None):
+        where = story.worktrees(top).get(branch)
+        if where is None or (parent := branch_item(branch, where)) is None:
+            raise repo.Refused(f"No local Forge work folder for parent {branch}.",
+                               "git worktree list, then retry with a Forge work branch")
+        require_active(parent[0], where)
+        base = f"refs/heads/{branch}"
+    prototype = show(base, "forge.toml", top) is not None and repo.is_prototype(
+        top, repo.default_config(top, base), (base,))
     fix_kind = args.kind
     if prototype and fix_kind is None:
         refuse(REFUSALS["fix_kind"])
-    parent = branch_item(repo.current_branch(top), top)
-    if parent:
-        require_active(parent[0], top)
-    # Sign-off reviews cite commits on this branch, even after its squash merge.
-    # The repair's published start tag keeps those commits and its rounds reachable.
-    base = "HEAD" if parent and (not _merged(main, parent[0]) or
-                                 show("HEAD", ".factory/client-signoff.json")) else main
     if prototype and fix_kind == "ui":
-        require_prototype_design(top, base)
+        design.require_prototype(top, base)
     state = {"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
              "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None}
-    if base == "HEAD":
+    if parent:
         state["stacked_on"] = parent[0]
     if tool := getattr(args, "tool", None):
         check_tool(top, name, tool, ref=base, allow_native=False)
         state["tool"] = tool
     if prototype:
         state["allow_large"] = "Prototype before sign-off"
-    from forge import owner_choices
-
     owner_choices.size_choice(top, name, state, getattr(args, "files", []))
     path = _new_checkout(name, f"fix/{name}", f"fix-{name}", base, state, f"Start the fix: {why}")
     print(f"Started fix {name} on fix/{name} in {path}")
@@ -1142,15 +1137,16 @@ COMMANDS = [
      "position": 100,
      "listing": "| `forge task start <KEY>/<TASK>` | Starts a task in its own branch and worktree; `--tool <family>` chooses its builder |"},
     {"words": "fix start", "run": "fix_start", "changes_state": True,
-     "help": "Start a fix in its own branch and worktree, with a one-line why and done-when",
+     "help": "Start a fix from the freshly fetched default branch or a named parent",
      "args": [(('why',), {}), (('--done',), {"required": True, "metavar": "DONE_WHEN"}),
               (('--kind',), {"choices": ["ui", "backend", "mechanical"],
                              "help": "the worker kind; required for prototype fixes"}),
               (('--slug',), {"metavar": "NAME", "help": "the fix's name, instead of one cut from the why"}),
+              (('--parent',), {"metavar": "BRANCH", "help": "start from this local Forge work branch"}),
               (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
                              "help": "build this item with this tool, now and in later rounds"})],
      "position": 110,
-     "listing": '| `forge fix start "<why>" --done "<done when>"` | Starts a small fix in its own branch and worktree; `--slug <name>` names it and `--tool <family>` chooses its builder |'},
+     "listing": '| `forge fix start "<why>" --done "<done when>"` | Starts a fix from the freshly fetched remote default branch. `--parent <branch>` uses a local Forge work branch, `--slug <name>` names the fix, and `--tool <family>` chooses its builder |'},
     {"words": "fix drop", "run": "fix_drop", "changes_state": True,
      "help": "Drop a fix with a reason, or restore it with --undo",
      "args": [(("item",), {"metavar": "FIX"}), (("--because",), {"metavar": "REASON"}),
