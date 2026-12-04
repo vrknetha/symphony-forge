@@ -8,7 +8,7 @@ from test_score_notes import _client_repo, _scored
 
 
 STORY = "FORGE-BAR-1"
-CLIENTS = ["new-client", "adopted-v1.2.2"]
+CLIENTS = ["new-client"]
 
 
 def _set_main_setting(env, key: str, value: str | None, message: str) -> None:

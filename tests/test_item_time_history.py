@@ -168,6 +168,8 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
     env.checks([run("tests", None, "queued"), run("forge-pr-check")])
     # Acceptance in src/forge/close.py must retain the historical commit of a review still on this branch.
     accepted = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this version")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
     assert accepted.returncode == 1, accepted.stdout + accepted.stderr
     assert "queued" in accepted.stderr
     [ended_wait] = [event for event in records(env.repo, "events.jsonl")

@@ -240,7 +240,7 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -271,6 +271,9 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["processes"] = 0
         # A test run's output goes here once it starts; the pane's Open output reads it.
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
+    if remote:
+        entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
+        entry.update(free=True, admitted=True)
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -278,7 +281,11 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                 if (run["kind"] == "work" and _admitted(run)
                         and run.get("checkout_root") == entry["checkout_root"]):
                     run["suspended_by"] = entry["id"]
-    _lane_event(entry, "lane joined", at=entry["joined_at"])
+    _lane_event(entry, "lane joined", at=entry["joined_at"],
+                process={key: me[key] for key in ("pid", "started") if key in me})
+    if remote:
+        _lane_event(entry, "lane admitted", at=entry["joined_at"])
+        return entry
     return _wait(entry)
 
 
@@ -430,10 +437,11 @@ def entries() -> list[dict[str, Any]]:
 
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
-               effort: str | None = None, read_round: int | None = None) -> Iterator[dict[str, Any]]:
+               effort: str | None = None, read_round: int | None = None, *,
+               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
     try:
         yield entry
     finally:
@@ -544,7 +552,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     """Items on this laptop that wait for a person: a worker's open question, a stop that waits
     for the owner's choice, or a cold read stopped at its round limit. An item with a build round
     that runs or waits is left out. Only files on this laptop are read."""
-    from forge import codex, story
+    from forge import codex, story, task
 
     found: dict[tuple[str, str], dict[str, str]] = {}
     for root in remembered():
@@ -562,7 +570,7 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
                 else:
                     waits = bool(codex._json(root / ".git" / "forge" / "threads" / ("task" if "/" in item else "fix") / f"{item}.json").get("question")
                                  or stop and not stop.get("choice"))
-                if waits:
+                if waits and ("/" not in item or not task._dropped(item.split("/", 1)[0], root, None)):
                     found[(root.as_posix(), item)] = {"title": _title(path, item, state, True) or item,
                                                       "repo_name": root.name, "repo_root": root.as_posix()}
         except (OSError, CalledProcessError, repo.Refused):
@@ -687,6 +695,8 @@ def stop(args: Any) -> int:
     # Pre-validate live check waits outside _queue() because board.active_runs may read _queue().
     if root and args.item and repo.ITEM.fullmatch(args.item):
         for entry in board.active_runs(root, args.item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if process and codex._alive(process) is not False and ("started" not in process or codex._alive(process) is None):
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
@@ -731,9 +741,11 @@ def stop(args: Any) -> int:
     for run in held:
         native.cancel(run)
     stopped_wait = False
-    for target_root, target_item in targets:
+    for target_root, target_item in targets if root else ():
         live_waits = []
         for entry in board.active_runs(target_root, target_item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if not process:
                 continue

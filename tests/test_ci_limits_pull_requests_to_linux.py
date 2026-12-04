@@ -33,19 +33,20 @@ def test_2_pull_requests_keep_closes_named_checks():
     # event condition and name without fixing its syntax.
     jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                            workflow.split("\njobs:\n", 1)[1], re.M | re.S))
+    review = (ROOT / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    jobs["forge-pr-check"] = review.split("\n  forge-pr-check:\n", 1)[1].split("\n  launch-full-suite:", 1)[0]
     for name in ("tests", "forge-pr-check"):
         if name not in checks or (name == "tests" and place == "local"):
             continue
         job = (jobs.get("tests-passed", jobs["tests"]) if name == "tests" else jobs[name])
         condition = re.search(r"^    if: (.+)$", job, re.M)[1]
-        expected_event = "pull_request" if name == "tests" else "pull_request_target"
-        for event in ("pull_request", "pull_request_target", "push", "schedule", "workflow_dispatch"):
-            assert bool(expression("${{ " + condition + " }}", event_name=event)) == (
-                event == expected_event)
+        expected_event = "pull_request" if name == "tests" else "workflow_run"
+        for event in ("pull_request", "workflow_run", "push", "schedule", "workflow_dispatch"):
+            assert bool(expression("${{ " + condition + " }}", event_name=event,
+                                   **{"event.workflow_run.event": "pull_request"})) == (event == expected_event)
         if name == "tests":
             emitted_name = re.search(r"^    name: (.+)$", job, re.M)[1]
-            assert expression(emitted_name, event_name="pull_request") == "tests"
-            assert expression(emitted_name, event_name="pull_request_target") == "tests (other event)"
+            assert emitted_name == "tests"
         else:
             assert "name: Review pull request\n" in job
             assert "-f context=forge-pr-check" in job

@@ -10,8 +10,7 @@ from typing import Any, NoReturn
 from forge import box, codex, githooks, machine, repo, sync, task
 
 FOLDER = "forge-host"
-# A round's own remote command writes runs/<item>/<entry>.done after its driver exits; a round
-# entry (runs/<item>/<entry>.py beside its <entry>/ worktree) with no such file counts as running.
+# The SSH launcher writes runs/<round>/.done after the driver exits.
 DONE = ".done"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4"]
@@ -121,8 +120,8 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
         _refuse(f"Codex on {host} does not trust {clone}, so it would skip Forge's checks there.",
                 f'on {host}, add [projects."{clone}"] with trust_level = "trusted" to {config_path}, then {again}')
     box.save(top, {"provider": "ssh", "host": host, "clone": clone})
-    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). Codex build rounds start there "
-          "while it has room, and on this laptop when it has none.")
+    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). "
+          "Codex build rounds can run there.")
     return 0
 
 
@@ -134,13 +133,9 @@ def _holds(top: Path, saved: dict[str, Any]) -> dict[str, Any]:
 cd "$F" || {{ echo "ERR cannot open $F"; exit 0; }}
 known=""; while read s; do git -C "$C" cat-file -e "$s^{{commit}}" 2>/dev/null && known="$known $s"; done
 git --version >/dev/null 2>&1 || echo "ERR git does not run"
-# Forge's own rounds only: runs/<item>/<entry>.py beside its <entry>/ worktree (a .git file), never an
-# app's script inside a worktree. A round has ended only when its <entry>.done file exists.
-pys=$(find runs -mindepth 2 -maxdepth 3 -name '*.py' 2>&1) || echo "ERR find: $pys"
-for p in $(echo "$pys" | sort); do
-  [ -f "${{p%.py}}/.git" ] || continue
-  if [ -f "${{p%.py}}{DONE}" ]; then r=0; else r=1; fi
-  echo "RUN ${{p%.py}} $r"; done
+for d in runs/*; do
+  [ -f "$d/process.json" ] || [ -f "$d/request.json" ] || continue
+  [ -f "$d/{DONE}" ] || echo "RUN $d"; done
 gits=$(find runs -name .git -type f 2>&1) || echo "ERR find: $gits"
 for g in $gits; do d=$(dirname "$g")
   st=$(git -C "$d" status --porcelain -uall --ignored 2>&1) || {{ echo "ERR status of $d: $st"; continue; }}
@@ -158,8 +153,8 @@ exit 0''', input=tips + "\n")
     found: dict[str, Any] = {"running": None, "files": {}, "stash": [], "branches": []}
     for line in out.stdout.splitlines():
         kind, _, rest = line.partition(" ")
-        if kind == "RUN" and rest.endswith(" 1") and not found["running"]:
-            found["running"] = rest[:-2]
+        if kind == "RUN" and not found["running"]:
+            found["running"] = rest
         elif kind == "FILE":
             where, _, entry = rest.partition(" ")
             path = entry[3:].strip('"')
@@ -181,7 +176,7 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     if found["running"]:
         entry = f"{folder}/{found['running']}"
         _refuse(f"A round on {host} has no {DONE} file, so it may still run: {entry}.",
-                f"check on {host} that nothing of it runs, then run touch {shlex.quote(entry + DONE)} there and "
+                f"check on {host} that nothing of it runs, then run touch {shlex.quote(posixpath.join(entry, DONE))} there and "
                 "forge lanes --box off")
     print(f"Turning off deletes Forge's folder {folder} on {host}, with everything in it:")
     for where, files in found["files"].items():
@@ -189,7 +184,8 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     for line in found["stash"]:
         print(f"  stash: {line}")
     for name, count in found["branches"]:
-        found_item = task.branch_item(name, top)
+        branch = name.split("/", 2)[-1] if name.startswith("forge-round/") else name
+        found_item = task.branch_item(branch, top)
         hint = f"; forge work {found_item[0]} brings them back first" if found_item else ""
         print(f"  {found_item[0] if found_item else name}: {count} commits that have not come back{hint}")
     if not (found["files"] or found["stash"] or found["branches"]):

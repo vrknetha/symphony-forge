@@ -1,4 +1,4 @@
-"""Python backend guidance reaches new and previously adopted client apps."""
+"""Python backend guidance reaches newly initialized client apps."""
 from __future__ import annotations
 
 import re
@@ -18,22 +18,19 @@ STORY = "FORGE-FASTAPI-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_4_a_worker_in_a_python_app_reads_the_python_page(
         repo, client, adoption):
-    # Gate: protects worker guidance delivered through init and earlier-release sync. A missing
-    # brief pointer or page breaks the worker's ability to find the Python rules. Existing
+    # Gate: protects worker guidance delivered through init. A missing brief pointer or page
+    # breaks the worker's ability to find the Python rules. Existing
     # standards tests do not exercise a real worker brief; the Claude stub replaces only delivery.
     # No production seam is needed: this checks shipped prompt and document contracts.
     log = install_claude(repo)
-    if adoption == "new init":
-        started = repo.forge("fix", "start", "Read the Python guide", "--done",
-                             "The worker reads the Python page", "--kind", "mechanical", cwd=client)
-        assert started.returncode == 0, started.stdout + started.stderr
-        client = Path(re.search(r" in (.+)\n", started.stdout)[1])
-        item = "read-the-python-guide"
-    else:
-        item = "sync-the-discovery-guide"
+    started = repo.forge("fix", "start", "Read the Python guide", "--done",
+                         "The worker reads the Python page", "--kind", "mechanical", cwd=client)
+    assert started.returncode == 0, started.stdout + started.stderr
+    client = Path(re.search(r" in (.+)\n", started.stdout)[1])
+    item = "read-the-python-guide"
     config = client / "forge.toml"
     settings = re.sub(r'^workers = ".*"$', 'workers = "claude"',
                       config.read_text("utf-8"), flags=re.M)

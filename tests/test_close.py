@@ -500,7 +500,7 @@ def _dismissal_of_replaced_finding(env):
     env.close(item)
     env.commit(where, "app.py", "print('hello again')\n")
     return {"item": item, "args": ["--dismiss", "1", "--because", "app.py:1 it greets here"],
-            "problem": "The review left serious findings open: finding 1 (A different defect).",
+            "problem": "The review left serious findings open: finding 2 (A different defect).",
             "next": 'forge work tidy-readme, or forge close tidy-readme --dismiss <n> '
                     '--because "<file:line> <reason>"'}
 
@@ -645,6 +645,8 @@ def test_18_close(env, kind):
         stopped = env.close(item)
         assert stopped.returncode == 1 and "reached the round limit with open findings" in stopped.stderr
         accepted = env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now")
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         [create] = env.gh_calls("pr", "create")
         published = body(env.gh_calls("pr", "edit")[-1])
