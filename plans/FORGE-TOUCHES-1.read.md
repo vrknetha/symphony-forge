@@ -39,6 +39,7 @@ Only a genuine trade-off goes to the human, as a question with options.
 I found 4 problems in the plan. Only the first one holds it.
 
 1. Blocking: Not done: item 2: in a repo where the person merges on GitHub (the default), the human merge never reaches the published `How it went`, so its touch is missing and the owner wait stays open.
+   Disposition: keep the plan now reuses the runner and `forge next` cleanup path to refresh `How it went` after a GitHub merge, and the README requires a summary with the confirmed merge time before using its count.
    Raise: Not done
    Case: normal use - a client repo with the default `merge = "human"`. The owner merges a ready part or fix on GitHub, as `src/forge/templates/skill.md:240-242` tells them to.
    - A merged pull request's body is rewritten only by `close._refresh_record` (`src/forge/close.py:956-969`). After a merge, only `forge merge` calls it (`src/forge/merge.py:285-287`), and the agent runs `forge merge` only when `merge = "agent"`.
