@@ -1,13 +1,13 @@
 ---
 reader: claude (claude-sonnet-5-5)
-read_at: 2026-12-04T03:22:12.986287+00:00
-seconds: 46.493
-read_hash: df61aa65e0b398f54c8a78ea1c7c1266ebdd20f7
-round: 2
-passed: no
-doc_seen: df61aa65e0b398f54c8a78ea1c7c1266ebdd20f7
+read_at: 2026-12-04T03:39:53.814066+00:00
+seconds: 13.189
+read_hash: bd36d1746b3b91f2f2362b91917b3302f7587c9e
+round: 3
+passed: yes
+doc_seen: bd36d1746b3b91f2f2362b91917b3302f7587c9e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 7bc7c384090a426ee2db1e1023fe9246a073de2f
+notes_seen: 78b8a5eecffeef18f5d5c9cc21b28ba6c48be6f6
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session: c4884958-efe7-4fbe-8a99-d8f50a1d508c
@@ -100,3 +100,14 @@ I found 4 problems in the plan. Only the first one holds it.
      - Or the refresh fetches the merged pull request itself through `close._pull_request` and checks its head.
    - The runner human-merge test must also check that the description outside `How it went` stays the same.
    Gain 3, Work 1, Harm 4
+
+## Round 3
+
+6. Advisory: The cleanup query will now download pull request bodies for every finished worktree on every `forge next`, even though only merged pull requests need them.
+   Raise: Scale
+   - `forge next` calls `doctor.tidy_finished(top)` with `all_prs=True` (`src/forge/nextstep.py:157`). The runner does the same after each merge (`src/forge/runner.py:746`).
+   - In that mode, `_finished` queries every branch that has a Forge worktree (`src/forge/doctor.py:158-162`). The GraphQL query asks for up to 25 pull requests per branch, and each one will now include its `body`.
+   - A managed summary can be up to about 20,000 bytes (`RECORD_BUDGET`, `src/forge/time_records.py:25`), plus the description. With 10 worktrees that is a few hundred KB on every scan, and most of those bodies belong to open pull requests the scan does not edit.
+   - The query has a 10-second timeout, and any failure returns `[]` (`src/forge/doctor.py:90-92`). A slow response therefore stops both the new refresh and the existing worktree cleanup, with no message.
+   - Simpler: keep the existing light query, and fetch `number`, `body` and `mergedAt` only for the `MERGED` pull requests whose branch and head match.
+   Gain 2, Work 1, Harm 2
