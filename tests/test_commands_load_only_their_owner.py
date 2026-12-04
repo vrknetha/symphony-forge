@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import IDLE_MACHINE
 from test_close import env  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_split_commands import HELP_GOLDEN
@@ -35,7 +36,9 @@ HELP = {**HELP_GOLDEN,
 def _trace(repo, log):
     # Observe the real entry point; neither parsing nor command results are replaced.
     shim = repo.bin / "forge"
-    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main", f'''
+    # Machine load is irrelevant here, and the fixture's stub would import an extra module.
+    source = shim.read_text("utf-8").replace(IDLE_MACHINE, "")
+    shim.write_text(source.replace("from forge.cli import main", f'''
 import argparse, ast, atexit, json
 parsers, sources = [], []
 original_init, original_parse = argparse.ArgumentParser.__init__, ast.parse
