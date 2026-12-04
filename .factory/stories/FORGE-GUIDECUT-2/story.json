@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-GUIDECUT-2.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-04T16:44:50.130297+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Agents read short, opinionated guides",
+  "touches": 0
+}
