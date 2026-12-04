@@ -2,6 +2,13 @@
   "allow_large": "The owner allowed 6 code files on 4 Dec 2026: the removed-part check touches next, overlap, runner, stop, doctor and task code",
   "base": "8695944e3ea98edcb1b9dbb16f2617059b7fa535",
   "branch": "fix/a-retained-task-branch-can-still-make-fo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a241d8-9f44-7c00-989d-b95dbc78a8af",
+    "head": null,
+    "start": "69dee04f2395ddfad24ae7591739291560e4fab9"
+  },
   "done_when": "When a started part is removed from the current Tasks table, Forge stops offering it as active work and stops counting its files in overlap checks, while forge next names the retained branch once for the owner to delete.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
