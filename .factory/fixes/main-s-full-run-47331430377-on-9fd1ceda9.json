@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-04T12:34:42.569941+00:00",
+      "because": "The owner's coordinator allowed cli.py for this repair",
+      "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules"
+    }
+  ],
   "base": "9fd1ceda98a316b78da17a804dd71e79bd384289",
   "branch": "fix/main-s-full-run-47331430377-on-9fd1ceda9",
   "chat": {
@@ -8,7 +15,7 @@
     "head": null,
     "start": "2188603a93180d295d1aeb952206afb4a1e06f8a"
   },
-  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules",
+  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules The fix may edit src/forge/cli.py to defer the machine module import.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
