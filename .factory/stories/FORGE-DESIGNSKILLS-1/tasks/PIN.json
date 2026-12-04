@@ -24,17 +24,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "43266524ba6222028b65e335a70e0eb1429e15b088754c2c92536105ce132487",
-    "changed": "61180a9fc3e704cdb1ab69e8a6079c36621a08525846d41d1efc9119be3e00df",
-    "commit": "48eacedb79bf9a9ca1e9ae4af0bb560ba01c4eb8",
-    "dismissals": [],
+    "branch_diff": "2df206d31df76860496a71389487b59aa13d33c1a6416935ebd8c242c7555b2d",
+    "changed": "ad59759c49839d353a52a7b1b4f2d2e77acb3ff3540c0c2c6701626209367b87",
+    "commit": "8c4a0201dc5452275cb59fe0727d583cdc324028",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 1
     },
     "findings": [
       {
-        "body": "chunk 1/2:\n\nGain 1, Work 1, Harm 1\nThe refreshed upstream emil-design-eng SKILL.md now points builders to `../choreograph/SKILL.md` for group entrances, at line 645 and in the review table at line 684. Forge installs emil-design-eng in every client repo. On this branch no choreograph skill exists, so the link points at nothing in every client until BUNDLE lands. After BUNDLE, choreograph goes only to frontend repos (Done-when 2), so a Swift-only or non-frontend repo that gets emil-design-eng still has the broken link. The plan requires the file to match upstream byte for byte, so the fix belongs in BUNDLE: either ship choreograph wherever emil-design-eng ships, or accept the broken link as a known limit. Case: rare - a builder in a non-frontend client follows emil's stagger advice and finds no choreograph skill.",
+        "body": "Gain 1, Work 1, Harm 1\nCarried from round 1 as required for not-fixed findings; it is recorded as known and lived with, and nothing changed since then. The upstream emil-design-eng SKILL.md still points to `../choreograph/SKILL.md` at lines 645 and 684. This branch ships no choreograph skill, and BUNDLE will ship it only to frontend repos. Case: rare - a builder in a non-frontend client follows the stagger advice and finds no choreograph skill.",
         "file": "src/forge/templates/skills/emil-design-eng/SKILL.md",
         "gain": 1,
         "harm": 1,
@@ -44,12 +50,12 @@
         "work": 1
       }
     ],
-    "id": "16e0849b-c481-415a-baf7-c777abf467a7",
+    "id": "a3441508-6fdf-498b-b8a5-867263314771",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T15:34:21.105061+00:00",
@@ -68,6 +74,10 @@
       "at": "2026-12-04T16:05:15.919933+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:09:29.009158+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
