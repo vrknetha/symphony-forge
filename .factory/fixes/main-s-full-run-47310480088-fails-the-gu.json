@@ -1,6 +1,13 @@
 {
   "base": "c56f9eb0e3175725af19216f6e517e1635d601f9",
   "branch": "fix/main-s-full-run-47310480088-fails-the-gu",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2408f-24fd-7ab2-939a-4e37d2f6253c",
+    "head": null,
+    "start": "91cc2ceb788d17c9f14844878553afa3da7e47bf"
+  },
   "done_when": "Both tests and tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references pass together on the next full run of the forge (forge.yml) workflow on main; run all three plus every test that reads the always-loaded guide before handing back",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
