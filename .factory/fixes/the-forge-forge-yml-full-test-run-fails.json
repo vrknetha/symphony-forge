@@ -53,7 +53,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -68,13 +68,20 @@
     {
       "at": "2026-12-04T05:53:22.496155+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-04T05:53:46.441601+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "188a8471647f0eb714da9cd58775387979d09a70",
-    "keys": {},
-    "round": null
+    "close": "42323d48-1e8a-475e-96bc-69cb2cf4baee",
+    "head": "eb96b9ff3c0a6d15446fc35700c659e0bf334846",
+    "keys": {
+      "the open P0 not done: full test suite (1)-(6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main in .test_durations": 1
+    },
+    "round": 1
   },
   "why": "The forge (forge.yml) full test run fails on main at 0c0d613f6 (run 47270396065): tests about model defaults (Opus review default, Terra/Sol pins), guide size, CI timing inventory, uv install retry, stop and lanes, picker selection count, split ships and Windows retries fail",
   "worker": "codex"
