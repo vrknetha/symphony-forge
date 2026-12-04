@@ -1,0 +1,20 @@
+{
+  "base": "8c637e4baba1305c40f434dd8d68b8809d3d0400",
+  "branch": "fix/reviews-miss-new-browser-specs-that-only",
+  "done_when": "New client repos at setup and existing client repos on upgrade receive matching review instructions and worker guidance that flag new browser specs as advisory P2 findings when an API or unit test can prove the entire case, and reserve browser specs for user journeys and screen behaviour.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "tests/test_client_rules_apply_to_every_repo.py",
+    "tests/test_fix_autoreview_brief_rounds.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T04:45:25.486289+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Reviews miss new browser specs that only prove data rules, validation, permissions, or edge cases, so those cases add browser runtime to client test suites."
+}
