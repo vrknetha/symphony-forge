@@ -24,14 +24,24 @@ GUEST = "forge.box_rounds"
 # Keep the model and its stdin alive when the SSH log connection drops.
 LAUNCHER = """import json, os, subprocess, sys
 from pathlib import Path
+from forge import codex
 
 os.setsid()
+if sys.platform == 'linux':
+    # Keep orphaned workers that opened their own process group under this launcher.
+    import ctypes
+    PR_SET_CHILD_SUBREAPER = 36
+    if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+        raise OSError(ctypes.get_errno(), 'could not supervise the round processes')
 run = Path(sys.argv[1])
 pid = os.getpid()
 stat = Path('/proc/self/stat')
-started = stat.read_text().rsplit(')', 1)[1].split()[19] if stat.exists() else None
+ticks = stat.read_text().rsplit(')', 1)[1].split()[19] if stat.exists() else None
+identity = codex.identity(pid)
+if not identity or 'started' not in identity:
+    sys.exit('Forge could not record the round process identity')
 marker = run / 'process.tmp'
-marker.write_text(json.dumps(dict(pid=pid, pgid=os.getpgrp(), started=started)))
+marker.write_text(json.dumps(dict(pid=pid, pgid=os.getpgrp(), started=identity['started'], ticks=ticks)))
 marker.replace(run / 'process.json')
 with (run / 'request.json').open() as request, (run / 'result.json').open('w') as result:
     status = subprocess.call([sys.executable, '-I', '-m', sys.argv[2]],
@@ -50,6 +60,8 @@ with (run / 'output.log').open('rb') as log:
         sys.stdout.buffer.write(log.read())
         sys.stdout.buffer.flush()
         if ended:
+            if (run / '.done').read_text() == 'stopped':
+                sys.exit(1)
             break
         try:
             if not os.waitpid(pid, os.WNOHANG)[0]:
@@ -60,6 +72,48 @@ with (run / 'output.log').open('rb') as log:
         if not (run / '.done').exists():
             sys.exit(1)
 """
+
+STOP = """import json, os, sys
+from pathlib import Path
+from forge import codex
+
+run = Path(sys.argv[1])
+try:
+    recorded = json.loads((run / 'process.json').read_text())
+    pid = recorded['pid']
+    if type(pid) is not int or pid <= 1 or recorded['pgid'] != pid or os.getpgid(pid) != pid:
+        sys.exit(2)
+    if codex._alive(recorded) is not True:
+        sys.exit(2)
+    if sys.platform == 'linux':
+        stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+        if recorded['ticks'] != stat[19]:
+            sys.exit(2)
+except (OSError, ValueError, TypeError, KeyError, IndexError):
+    sys.exit(2)
+
+# The model driver can have a process group of its own. End the whole tree.
+if not codex._stop_tree(recorded) or codex._group_alive(pid) is not False:
+    sys.exit(3)
+marker = run / 'stopped.tmp'
+marker.write_text('stopped')
+marker.replace(run / '.done')
+"""
+
+
+def stop(saved: dict[str, Any], item: str) -> None:
+    host = saved["host"]
+    retry = f"check the round on {host}, then run forge work {item} to bring back its commits"
+    try:
+        done = box_ssh.ssh(host, f"{PYTHON}\n"
+                           f'exec "$python" -I -c {shlex.quote(STOP)} {shlex.quote(folder(saved))}')
+    except (box.ProviderError, OSError) as error:
+        raise repo.Refused(f"Forge lost contact with {host} and cannot confirm the run stopped.",
+                           retry) from error
+    if done.returncode:
+        problem = ("cannot verify this run's process; nothing was stopped" if done.returncode == 2
+                   else "could not confirm the run stopped")
+        raise repo.Refused(f"Forge {problem} on {host}.", retry)
 
 
 def folder(saved: dict[str, Any]) -> str:
