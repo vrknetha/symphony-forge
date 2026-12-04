@@ -57,8 +57,16 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
     worked = repo.forge("work", item, cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
 
-    delivered = {"worker brief": calls(log)[-1]["brief"],
-                 "AGENTS.md": (client / "AGENTS.md").read_text("utf-8")}
+    # AGENTS.md keeps the authorization gate and points to the skill for setup details.
+    agents = " ".join((client / "AGENTS.md").read_text("utf-8").split())
+    for instruction in (
+        "Deploy only on explicit request, to the requested app and environment",
+        "install via the organization's catalog and host flow if needed",
+        "follow its skill and wait for OAuth sign-in",
+        "Work, checks and demos give no deployment permission",
+    ):
+        assert instruction in agents
+    delivered = {"worker brief": calls(log)[-1]["brief"]}
     delivered["installed deploy convention"] = (
         ROOT / "src/forge/templates/conventions/deploy.md").read_text("utf-8")
     for host in (".claude", ".codex"):
