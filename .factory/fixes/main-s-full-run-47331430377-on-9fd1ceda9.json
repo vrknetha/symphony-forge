@@ -20,8 +20,36 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f59876621cd8a26e51906bbbd074c03e6b07401610bbec4681587024dd38292b",
+    "changed": "fa524a082619cc6574bbbbf26f41395e426216bce0759f796d323896904e78d1",
+    "commit": "de4c84b9b1f8e0a1e9b316539d8abd006e6c265b",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe title is shortened to fit the 140-character limit. The full Done-when reads \"...with the hook loading at most four forge modules The fix may edit src/forge/cli.py to defer the machine module import.\"\n\nThe failure only shows up when the full run's function-map recorder is on. The pull request's test run can't show it. `src/forge/__init__.py:8-12` imports `forge.function_map` only when `_FORGE_MAP_TRACE` is set and `forge.function_map` is not in `PYTEST_PLUGINS`. In the full run, `function_map.py:154-159` removes the plugin from `PYTEST_PLUGINS`, so each child `forge` process imports the recorder.\n\nWithout the recorder, the `--version` probe (`tests/test_commands_load_only_their_owner.py:78-81`) loads 4 modules before and after this change. With the recorder, the change brings it from 5 down to 4 (forge, forge.function_map, forge.cli, forge.repo). Hook runs come to 6 at most (adding forge.githooks and forge.task), which is the limit of 6.\n\nBoth parts of the change are needed. Without the `cli.py:15` edit, `cli.py` would still load `forge.machine` at startup. Without the `_trace` edit, the fixture's `IDLE_MACHINE` stub (`tests/conftest.py:32`) would. The code looks correct, but only the full run on main can prove the Done-when.\nCheck: read the next forge.yml full run on main and confirm test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks passed.\nOwner: the coordinator on main (the v1.2.57 release).",
+        "file": "src/forge/cli.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 15,
+        "priority": "P2",
+        "title": "After merge: Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four modules",
+        "work": 1
+      }
+    ],
+    "id": "83f35c56-7de9-4a57-9018-b026024f599a",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 3,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T12:31:10.067274+00:00",
@@ -41,6 +69,10 @@
       "at": "2026-12-04T12:43:27.247963+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:47:52.625622+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
