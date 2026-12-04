@@ -86,7 +86,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "tests/test_deployment_requires_an_explicit_request.py",
     "tests/test_fix_a_repo_s_own_review_rules_such_as_which.py",
@@ -109,13 +109,18 @@
     {
       "at": "2026-12-04T16:51:26.366867+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-04T16:52:04.821938+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "14315d490245f0933f7d115df6bef8b9d40883f7",
+    "close": "f0828752-77e4-47de-8595-957363a903b3",
+    "head": "8ee19c9abf2ced90551b4e0b2d7c29dcf2a75546",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "AGENTS.md is longer than agents need, omits Antigravity and the owner\u2019s interview rules, misstates who merges before prototype sign-off, and gives conflicting limits for status updates.",
   "worker": "codex"
