@@ -281,8 +281,12 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                 if (run["kind"] == "work" and _admitted(run)
                         and run.get("checkout_root") == entry["checkout_root"]):
                     run["suspended_by"] = entry["id"]
-    _lane_event(entry, "lane joined", at=entry["joined_at"])
-    return entry if remote else _wait(entry)
+    _lane_event(entry, "lane joined", at=entry["joined_at"],
+                process={key: me[key] for key in ("pid", "started") if key in me})
+    if remote:
+        _lane_event(entry, "lane admitted", at=entry["joined_at"])
+        return entry
+    return _wait(entry)
 
 
 def _wait(entry: dict[str, Any]) -> dict[str, Any]:
@@ -691,6 +695,8 @@ def stop(args: Any) -> int:
     # Pre-validate live check waits outside _queue() because board.active_runs may read _queue().
     if root and args.item and repo.ITEM.fullmatch(args.item):
         for entry in board.active_runs(root, args.item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if process and codex._alive(process) is not False and ("started" not in process or codex._alive(process) is None):
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
@@ -735,9 +741,11 @@ def stop(args: Any) -> int:
     for run in held:
         native.cancel(run)
     stopped_wait = False
-    for target_root, target_item in targets:
+    for target_root, target_item in targets if root else ():
         live_waits = []
         for entry in board.active_runs(target_root, target_item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if not process:
                 continue

@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from conftest import FORGE_SHIM, ROOT, _install
+from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install
 
 SSH = '''#!{python}
 import json, os, subprocess, sys, threading
@@ -69,6 +69,10 @@ for thread in threads:
 code = child.wait()
 for thread in threads[1:]:
     thread.join()
+disconnect = os.path.join(hosts, host, "disconnect-round")
+if "nohup" in command and os.path.exists(disconnect):
+    os.remove(disconnect)
+    cut("ssh: connection dropped after the remote build")
 sys.exit(code)
 '''
 
@@ -118,6 +122,10 @@ class Host:
                                     "import sysconfig; print(sysconfig.get_path('purelib'))"],
                                    check=True, capture_output=True, text=True, timeout=10).stdout.strip())
         shutil.copytree(ROOT / "src/forge", site / "forge")
+        (site / "sitecustomize.py").write_text(
+            "import os\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n" + IDLE_MACHINE,
+            encoding="utf-8",
+        )
 
     def install_codex_app_server(self) -> None:
         """Let the remote SDK find the same app-server stand-in through host PATH."""
@@ -165,6 +173,9 @@ os.execv({json.dumps(str(original))}, [{json.dumps(str(original))}, *sys.argv[1:
 
     def fail(self, word: str) -> None:
         (self.folder / f"fail-{word}").touch()
+
+    def disconnect_round(self) -> None:
+        (self.folder / "disconnect-round").touch()
 
     def run(self, script: str) -> subprocess.CompletedProcess[str]:
         """Run a shell script on the machine, as the stand-in ssh does."""

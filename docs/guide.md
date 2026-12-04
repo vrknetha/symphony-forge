@@ -563,8 +563,9 @@ no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design d
 Ask your agent to change these settings in a fix.
 
 `forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.1-terra` at max effort.
-Claude design keeps Sonnet at xhigh. Claude grill and review use Sonnet at high in new repos.
+It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
+Claude design keeps Sonnet at xhigh. New repos use Sonnet at high for Claude plan reads
+and `claude-opus-5-5` at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -587,7 +588,7 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
-Claude implementation entries, and Sonnet at high in grill and review. A missing implementation entry
+Claude implementation entries. Set Sonnet at high in grill and Opus at high in review. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -601,8 +602,9 @@ keeps its Codex review until Claude passes the recorded cases. A missing reviewe
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
-New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
-settings. Unset model or effort values use Autoreview's defaults.
+New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
+settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
@@ -896,7 +898,10 @@ Hold merges from the cut until you push the tag and check the installed version.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Merge it last: the cut commit is this fix's merge commit. A fix that must join the
+   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
+   the last nine complete UTC days. Review the results and include the README in the release fix.
+   Merge it last: the cut commit is this fix's merge commit. A fix that must join the
    release after it (a fix without which the release is unsafe) also updates that notes file.
 2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
    If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.

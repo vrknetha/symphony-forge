@@ -41,7 +41,7 @@ POLL = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
 _progress_at: float | None = None
 
 
-def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
+def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
     from forge import close, review, story
     # Picking up the item already read this command's worktree snapshot.
@@ -56,7 +56,12 @@ def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
         return result
     except subprocess.CalledProcessError as error:
         # The push already exhausted its bounded retries; keep the records local.
-        flush = error.cmd[:2] != ["git", "push"]
+        command = error.cmd[:2]
+        flush = command != ["git", "push"]
+        if command in (["git", "add"], ["git", "commit"], ["git", "push"]):
+            problem = (error.stderr or str(error)).strip()
+            action = "commit the item record" if flush else "push the branch"
+            repo.refuse((f"Git could not {action}.\n{problem}", "forge close {item}"), item=item)
         raise
     finally:
         # Windows can keep the folder after Git removes the checkout registration.

@@ -545,8 +545,9 @@ Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the c
 a helper's final message.
 With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
-stops the review. New repos set Codex reviews to Terra at max effort. Existing repos keep
-their settings. Unset entries use Autoreview's default model and effort.
+stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
+their settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex review settings use Autoreview's default model and effort.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,
@@ -1634,7 +1635,7 @@ names starting with `gemini` use Antigravity, and other names use Claude. Worker
 and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
 New repos pin Codex reviews, including working-prototype reviews, and cold reads to
-`gpt-6.1-terra` at max effort. Upgrade and sync keep existing model settings unchanged.
+`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -1651,7 +1652,7 @@ that same pair when set, so their worker model does not override the subagent bu
 Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
 Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
 entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
-`forge init` writes Sonnet at high for Claude plan reads and reviews.
+`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -1670,13 +1671,14 @@ builder model and effort, token lines for build, review and plan read, the chang
 ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
-use the selected tool's `models.review` entry, or Autoreview's defaults when unset.
+use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
+`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
-Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` and
-`[models.review.claude]` to Sonnet at high.
+Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
+at high and `[models.review.claude]` to Opus at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
@@ -1957,6 +1959,9 @@ A test named for a must-prove plan note runs even when the change only updates d
 One code file runs tests as usual. New repos get
 this rule at init, and existing repos get it after upgrade and sync. Bare `forge test` still runs.
 For other changes, the generated `forge.yml` runs one `tests` job with `forge test --change`.
+When the workflow generator or either generated workflow changes, the shipped pytest picker
+includes tests that read either workflow, even with `test_select = "small"`.
+New repos get this at setup. Existing repos get it on upgrade.
 For starter browser tests and [parallel test groups](slow-ci-reference.md#parallel-test-groups), see Slow CI.
 With one group, the required `tests` job also checks for docs-only changes, without extra gate jobs.
 Init writes `groups = 1` for new and adopted repos. An upgrade adds no `groups` setting, so an
@@ -2190,32 +2195,7 @@ round if the check is still red.
 have them. These lines are advice only. Ask the owner before changing the app, then apply each
 agreed change in one fix. Existing apps keep their setup until that fix merges.
 
-### TypeScript 7
-
-In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
-`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
-need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
-the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
-run the app's type checks, build and tests.
-
-### Oxlint
-
-Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
-seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
-custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
-plugin so the existing module rules still run. Move the shared-format, React and import rules to
-Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
-root scripts and project targets to run `oxlint`.
-
-### Testing rules
-
-Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
-`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
-no other plugin from that package. Turn on
-`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
-errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
-cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
-cases.
+See [setup for TypeScript 7, Oxlint and the testing rules](slow-ci-reference.md#faster-checks-for-an-existing-app).
 
 ## Keeping work moving
 
@@ -2244,6 +2224,10 @@ Close, merge and land poll CI checks every 60 seconds. `FORGE_CHECKS_POLL` sets 
 in seconds. New and existing repos get this behavior on upgrade.
 If GitHub fails to start the review check, close stops at once and says so. It does not wait again.
 Push a new commit or reopen the pull request on GitHub, then run `forge close <item>`.
+If Git cannot commit the item record or push the branch, close stops and tells you to
+run `forge close <item>`. Close can commit a valid review saved by the earlier run
+without running the reviewer again. New repos get this behavior at setup. Existing
+repos get it on upgrade.
 Land says which checks are still running, missing, or
 unreadable. Close and merge also wait until queued or running checks finish.
 With no running or queued checks, they wait at most ten minutes. When close or the runner
