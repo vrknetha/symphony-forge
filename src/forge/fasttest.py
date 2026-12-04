@@ -340,6 +340,9 @@ def close_tests(base: str) -> int:
 
 
 def test(args) -> int:
+    from forge.git_version import require_supported_git
+
+    require_supported_git()
     if args.full:
         from forge import fullrun
 

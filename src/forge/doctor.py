@@ -572,6 +572,9 @@ def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) ->
     return rows
 
 def doctor(args: argparse.Namespace) -> int:
+    from forge.git_version import require_supported_git
+
+    require_supported_git()
     top = repo.root()
     cfg = repo.config(top)
     if (cfg["test_place"] == "local" and set(cfg["checks"]) == {"forge-pr-check"}
