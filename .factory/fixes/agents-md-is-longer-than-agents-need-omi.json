@@ -39,7 +39,7 @@
       "gain": 4,
       "harm": 2,
       "line": 30,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -49,42 +49,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "45dffba1a588cd2824e49833cad3625fce671d8f10561d3c4f894044056e4737",
-    "changed": "afb14eae93296445d5c52461de0126fbc4617ee9409de9e5c468b0287c941736",
-    "commit": "e55e11cdbdd8d41c94ff9d2a2604df65b40a7259",
+    "branch_diff": "6f927cd279e43498bcb3a3e8655a77ae941ed9ecf6451dda0a45d4d47dc5bb6e",
+    "changed": "be380943a0fcf5550f01e9a4768fded6dd50ac3bedcc31fa06d437f9e4b635fe",
+    "commit": "fa92669b94c807296b22d652ce4d3b5133993ada",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional. Case: normal use - CI runs the suite on this pull request. Each test below builds a client with `forge init` or `forge sync` and checks sentences this branch removes from `src/forge/templates/adapters/AGENTS.md`:\n- `tests/test_plain_english_replies_rule.py:8-26` checks \"...a non-native speaker understands on the first read.\", \"merge, not land;\", \"Explain each technical term...\", \"Notes and prompts for other agents are exempt.\", \"Start with three lines...\", \"Never make anything sound more certain...\" and \"A correlation stays a correlation...\". All are gone.\n- `tests/test_merge_docs.py:22-26` checks `merge = \"agent\"`, `merge = \"human\"`, \"Never run `gh pr merge`\" and \"the agent merges only through `forge merge`\". Line 12 now says \"Agents merge only through\"; the other three strings are gone.\n- `tests/test_start_sorts_ideas.py:484-486` checks \"Never ask the human whether it is a story or a fix\" and the Make it a story / Make it a fix / Do it later / Do it now lines.\n- `tests/test_agents_file_forge_bugs.py:41-43` checks \"file a bug on Forge's GitHub\", \"...fill every one\" and \"leave out the repo's code, names, paths and secrets\". Line 31 rewords this.\n- `tests/test_board_keys_rule.py:6-14`, called from `tests/test_board_how_it_went.py:779`, checks the full story-keys exception sentence. Line 30 rewords it.\n- `tests/test_readloop_cut.py:55-56` checks \"has it read cold and answers blocking notes until it is ready or needs the human\". Line 9 rewords it.\nThe proof list ran only the init, sync, deploy, review-rules, narration, started-work and standards checks, so it never ran these tests. For each test, either restore the wording or update the test in this change, so each rule still has one test (principle 5).",
-        "file": "src/forge/templates/adapters/AGENTS.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 30,
-        "priority": "P1",
-        "title": "Six existing tests still expect the removed AGENTS.md wording and will fail on this pull request",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Not done. The full title is the whole Done-when line, shortened here to fit the 140-character title limit. Case: normal use - every new and upgraded client loads this block.\n1. The block drops client rules that existing tests treat as required. Nothing in the new block says to never ask the owner whether something is a story or a fix (`tests/test_start_sorts_ideas.py:484`). It also drops: explain each technical term the first time, write for a non-native speaker, and do not make work sound more certain or finished than it is (\"a correlation stays a correlation, a plan stays a plan\") (`tests/test_plain_english_replies_rule.py`). Line 30 keeps only \"Use plain English, exact status and numbers\". The detail is still in skill.md:531, but the always-loaded block lost it.\n2. Several judgment rules have no few-word reason:\n- Line 25, the disagree rule.\n- Line 28, the rare-race and security rule. The old reason, \"Do not silently expand scope for theoretical robustness\", was dropped.\n- Line 29, the deploy rule.\n- Line 30, \"No running commentary\".\n3. Some rules say what not to do instead of what to do: \"No running commentary\" (line 30) and \"Work, checks and demos give no deployment permission\" (line 29).\n4. Forge's own section (AGENTS.md) loses parts of rules:\n- Principle 13's check, \"these three are the rebuild's success measure\".\n- Principle 3's \"never rituals\".\n- The test rule \"Tests run the forge command and never import forge\" is softened to \"avoid importing Forge\".\nThe merge-before-sign-off wording matches `repo.merge_setting` (repo.py:710-713). Antigravity is named, the three interview lines are present, and the word counts match the ruling.",
-        "file": "src/forge/templates/adapters/AGENTS.md",
-        "gain": 4,
-        "harm": 2,
-        "line": 30,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: New client repos get the roughly 420-word block at init ... keeps all required client rules ... each rule keeps a reason",
-        "work": 2
-      }
-    ],
-    "id": "2cccfae1-31ed-49b9-9701-7acaba071872",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ea95de93-041a-4208-9aa7-3472f1221afe",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -95,7 +69,7 @@
     "tests/test_next_step_names_land.py",
     "tests/test_standards.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T16:41:03.372338+00:00",
@@ -114,6 +88,10 @@
       "at": "2026-12-04T16:52:04.821938+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T17:05:39.151955+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
