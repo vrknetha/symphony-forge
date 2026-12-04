@@ -706,28 +706,22 @@ def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool
     return story.state_of(top, key, story.plan_ref(top, key, history), history).get("status") == "dropped"
 
 
+def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
+    """A current story plan exists and no longer lists this part."""
+    from forge import story
+
+    key, part = item.split("/", 1)
+    plan = story._plan(top, key, history=history)
+    return bool(plan) and part not in rows(sections(plan))
+
+
 def _started(main: str, top: Path | None = None,
              history: dict[str, Any] | None = None) -> dict[str, list[str]]:
-    """Every story's started, unmerged tasks, each with its Scope."""
-    # ponytail: a few git calls per task branch; fine for the handful of tasks in flight.
-    found: dict[str, list[str]] = {}
-    refs = ([ref for ref in history["ref_states"] if ref.startswith(("refs/heads/task/", "refs/remotes/origin/task/"))]
-            if history is not None else git("for-each-ref", "--format=%(refname)", "refs/heads/task/",
-                                            "refs/remotes/origin/task/", cwd=top).splitlines())
-    for ref in refs:
-        branch = "task/" + ref.split("/task/", 1)[1]
-        paths = (history["ref_states"][ref] if history is not None else
-                 git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top).splitlines())
-        for rel in paths:
-            match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
-            if match and f"task/{match[1]}-{match[2]}" == branch and not (
-                    rel in history["states"] if history is not None else _merged(main, f"{match[1]}/{match[2]}", top)
-            ) and not _dropped(match[1], top, history):
-                text = (history["docs"].get(f"{ref}:plans/{match[1]}.md", "") if history is not None else
-                        show(ref, f"plans/{match[1]}.md", top) or "")
-                doc = rows(sections(text))
-                found[f"{match[1]}/{match[2]}"] = cell_list(doc.get(match[2], {}).get("Scope", ""))
-    return found
+    """Every story's active, unmerged parts, each with its Scope."""
+    from forge import machine
+
+    return {item: scope for item, scope in machine.started_parts(top or repo.root(), main, history).items()
+            if scope is not None}
 
 
 def _overlap(a: str, b: str) -> bool:
@@ -988,15 +982,17 @@ def amend(args: argparse.Namespace) -> None:
 
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
                    allow_stopped: bool = False) -> None:
-    """A retained checkout cannot resume a dropped fix without an explicit restore."""
+    """Check that the item can resume from its checkout."""
     from forge import nextstep, owner_choices, stops, story
 
+    location = top or repo.root()
     if "/" in item:
-        key = item.split("/", 1)[0]
+        key, part = item.split("/", 1)
         git("fetch", "-q", "origin", cwd=top)  # a clone that has not fetched the drop must still refuse
         if _dropped(key, top, None):
             refuse(REFUSALS["dropped"], key=key)
-    location = top or repo.root()
+        if part_removed(location, item) and not _merged(story.landed_ref(location), item, location):
+            refuse(REFUSALS["no_task"], key=key, task=part)
     if not allow_stopped and stops.stopped(location, item):
         raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
     location = next((path for branch, path in story.worktrees(location).items()
