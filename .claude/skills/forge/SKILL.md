@@ -676,15 +676,22 @@ The run reference explains the board fields and page behaviour.
 
 ### Build rounds on a machine you own
 
-Forge can set up a Linux machine your team owns over `ssh`. Codex build rounds do not run there yet.
-They still run on the laptop. To enable setup, get the owner's agreement, then set `boxes = "ssh"` in a
-settings fix whose `--done` names `forge.toml`.
+Forge can run Codex, Claude Code and Antigravity builds on a Linux machine your team owns over
+`ssh`. To enable builds there, get the owner's agreement, then set `boxes = "ssh"` in a settings
+fix whose `--done` names `forge.toml`.
 
 Each developer runs `forge lanes --box setup --host <the name they give ssh>` once; later setups
-need no `--host`. Setup checks ssh, git, Forge at the repo's version and the Codex sign-in, installs the
-Codex kit, and makes Forge's folder on the machine. Relay each refusal's next step to the developer
-(sign-in, install, the two trust lines for Codex's settings) and run setup again after each step. Never ask
-for or handle a sign-in.
+need no `--host`. Setup checks ssh, git, the pinned Forge version, and each tool's readiness.
+It installs the Codex kit after sign-in and the Claude kit when Claude Code is installed. It saves the machine
+when any tool is ready. The developer signs in on Linux with each tool's subscription, trusts the
+Forge clone in Codex and uses the saved Antigravity profile for all its builds. Relay the next
+step for each unavailable tool and run setup again after sign-in.
+
+The Linux worker runs `forge test` there, streams build output to the laptop and sends back its
+commits. Use the usual `forge stop` command to stop a running build. If Linux cannot take the
+build, Forge gives the reason and uses the same tool on the laptop. If the connection drops
+after the build may have started, run `forge work <item>` to check the round and recover its
+commits before the next round, even after setting `boxes = "off"`.
 
 To turn it off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, and each developer runs `forge lanes --box off`. It
 lists what Forge's folder on the machine still holds: changes not committed, ignored files, stashes and
