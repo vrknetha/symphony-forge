@@ -237,7 +237,7 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version]\n'
          '\n'
          'options:\n'
          '  -h, --help  show this help message and exit\n'
-         '  --wait      Wait for the first new stop\n',
+         '  --wait      Wait for new stops, merges, and failures\n',
  'board': 'usage: forge board [-h] [--json] [--out PATH]\n'
           '\n'
           'Open the live board page on this computer\n'
