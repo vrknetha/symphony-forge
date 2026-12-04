@@ -142,12 +142,14 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
                 run_directory = clone.parent / "runs" / entry["round_id"]
                 marker = json.loads((run_directory / "process.json").read_text(encoding="utf-8"))
                 assert marker["pid"] > 0 and marker["pgid"] == marker["pid"]
-                proc_stat = Path(f"/proc/{marker['pid']}/stat")
-                if proc_stat.is_file():
-                    expected_started = proc_stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[19]
-                    assert marker["started"] == expected_started
+                started = host.run(f"LC_ALL=C TZ=UTC ps -o lstart= -p {marker['pid']}")
+                assert started.returncode == 0 and started.stdout.strip(), started.stderr
+                assert marker["started"] == "UTC " + " ".join(started.stdout.split())
+                if sys.platform == "linux":
+                    proc_stat = Path(f"/proc/{marker['pid']}/stat").read_text(encoding="utf-8")
+                    assert marker["ticks"] == proc_stat.rsplit(")", 1)[1].split()[19]
                 else:
-                    assert marker["started"] is None
+                    assert marker["ticks"] is None
                 assert not (run_directory / ".done").exists()
     finally:
         gate.touch()

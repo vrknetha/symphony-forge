@@ -121,7 +121,7 @@ class Host:
         site = Path(subprocess.run([python, "-I", "-c",
                                     "import sysconfig; print(sysconfig.get_path('purelib'))"],
                                    check=True, capture_output=True, text=True, timeout=10).stdout.strip())
-        shutil.copytree(ROOT / "src/forge", site / "forge")
+        shutil.copytree(ROOT / "src/forge", site / "forge", ignore=shutil.ignore_patterns("__pycache__"))
         (site / "sitecustomize.py").write_text(
             "import os\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n" + IDLE_MACHINE,
             encoding="utf-8",

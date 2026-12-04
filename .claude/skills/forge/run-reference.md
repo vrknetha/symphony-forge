@@ -45,6 +45,14 @@ round can start even when the coordinating session stays open.
 This applies to runs Forge launched. A handed-out native run has no process tree, so
 `forge stop` frees its hold and the coordinator stops the subagent in its session.
 
+`forge lanes` and the Claude Code pane show the SSH machine's name on the run's row.
+In `forge lanes --json`, the row has a `host` field and `free: true`. The build uses a
+place on the SSH machine. The laptop's build meter counts its local runs.
+The usual stop command and the pane's Stop run button check the process and its group
+on the SSH machine. Forge confirms the stop after the group and its workers end.
+If Forge cannot verify the stop, check the round on the SSH machine. Use `forge work <item>`
+to check the pending round and bring back its commits before starting another.
+
 Lanes record each item's title when it joins, so other repos' stories and tasks keep their
 plain names in rows and in the stop confirmation.
 In Claude Code, `/forge` opens a live pane of this laptop's runs: builds, tests and reviews in
