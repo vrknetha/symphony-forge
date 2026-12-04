@@ -170,7 +170,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             if args.words == "work" and not os.environ.get("FORGE_RUNNER"):
                 from forge import stops, worker
 
-                _, tree, _ = worker.prepare(args.item, args.tool)
+                _, tree, _, _ = worker.prepare(args.item, args.tool)
                 command.enter_context(stops.work_resumes(tree, args.item))
             result = function(args) or 0
         if result == 0 and args.words == "close" and args.resolve:
