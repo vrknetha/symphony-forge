@@ -9,6 +9,8 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 ## Start with `forge next`
 
 Start with `forge next`. It says where things stand and gives the exact next command.
+If the current story plan removes a started part, `forge next` names its retained branch once.
+The part no longer holds files for other work. The owner decides when to delete the branch.
 If it names another coordinator session, use one chat to coordinate the repo.
 All new and adopted repos get the shared guide and workspace hooks for Antigravity.
 Existing repos get them when they upgrade and run `forge sync`.

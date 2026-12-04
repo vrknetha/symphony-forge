@@ -60,6 +60,18 @@ def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(
                 continue
             for filename in ("SKILL.md", "LICENSE"):
                 assert (folder / filename).is_file(), (case, host, name, filename)
+            # The installed metadata carries the approved upstream pins and licenses.
+            notice = (folder / "FORGE-NOTICE.md").read_text(encoding="utf-8")
+            license_text = (folder / "LICENSE").read_text(encoding="utf-8")
+            if name == "impeccable":
+                assert "skill-v4.13.1" in notice
+                assert "1fa36c1d1b478d7bb3bc8ec51c9a5e94ce2e7b61" in notice
+                assert "Apache License" in license_text
+                assert (folder / "NOTICE.md").is_file()
+                assert (folder / "scripts/VERSION").read_text(encoding="utf-8").strip() == "0.1.35"
+            else:
+                assert "f2a50de0df80919bea4a498af1c7d2b38bce5ebf" in notice
+                assert "MIT License" in license_text
             source = ROOT / "src/forge/templates/skills" / name
             expected = {p.relative_to(source): p.read_bytes() for p in source.rglob("*") if p.is_file()}
             assert expected == {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}

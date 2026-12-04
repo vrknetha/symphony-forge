@@ -190,7 +190,8 @@ def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
             release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
             if upgrade.made(item, state, release):
                 continue
-        if branch.startswith("task/") and task._dropped(item.split("/", 1)[0], top, None):
+        if branch.startswith("task/") and (task._dropped(item.split("/", 1)[0], top, None)
+                                           or task.part_removed(top, item)):
             continue
         if state.get("status") != "dropped":
             found.append((item, branch, tree, state))
