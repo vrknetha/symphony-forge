@@ -1,4 +1,5 @@
 {
+  "allow_large": "A release bump must change the version in forge.toml, uv.lock, __init__.py, both installers and both Claude plugin manifests; the owner asked for the v1.2.57 release",
   "base": "15ce459e8f187d8d06a67e30eae0d710747e8263",
   "branch": "fix/forge-s-current-version-references-still-3",
   "chat": {
