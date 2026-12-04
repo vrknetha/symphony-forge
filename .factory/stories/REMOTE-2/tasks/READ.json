@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 160,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,32 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "468385e73d51aaa8923fa06d72314fc4e9e164de14e113ab0a21b13aa5c09994",
-    "changed": "8fd4e27d8b0b6a95c6fd322207dcc9b0cfbcf9917b637d9e0bdfc34b0fc45b38",
-    "commit": "b470faaeafa9381ed3db44b63a63085e86623e94",
+    "branch_diff": "d021a64a1b87e2ab759cca1e1e684ca04c337bf6a59e166542cbd6d000197eed",
+    "changed": "ab2f837acb7138f459abcb9dc46905415941fe0c17079ad8073598bc34672d3e",
+    "commit": "7d50f0349f3aa103e5478786392ee611b0acdcc6",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional. `read_family`'s new host-aware branch adds `antigravity` as the last choice whenever `here == \"antigravity\"` and `tools = \"both\"` (roles.py:159-160). It does not check whether Codex or Claude is installed on the laptop. The local rule (roles.py:164-179) picks Antigravity only when `not any(installed.values())`; otherwise it picks Codex or Claude, so the plan's writer never reads it. In `box_rounds.read_candidate` (box_rounds.py ~line 236), `available(family)` returns false for Codex and Claude when the host lacks their sign-ins. It then returns true for Antigravity, and `story._read` (story.py:251-252) uses that host reader without ever reaching the local selection. Setup saves a host as soon as any one tool is ready, so a host with only Antigravity signed in is an ordinary setup. In that setup the cold read is done by the same family that wrote the plan. Because `tools = \"both\"`, the `why` text is empty, so nothing explains the reader change. The new test misses this because it pins `reviews = \"antigravity\"`. Fix: only add Antigravity to the host order when the local rule would allow it, i.e. neither Claude nor Codex is installed locally. Otherwise return no host reader so the laptop's independent reader runs.\nCase: normal use - an Antigravity session coordinates with tools = \"both\" and a Linux host where only Antigravity is signed in, while Codex is installed on the laptop.",
-        "file": "src/forge/roles.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 160,
-        "priority": "P1",
-        "title": "Host reader order lets an Antigravity coordinator's plan be cold-read by Antigravity while an independent laptop reader exists",
-        "work": 1
-      }
-    ],
-    "id": "cc107363-e589-4a3e-8baf-4ac208b3733f",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0c8852b8-92c1-4c2b-8d26-83676336f3a1",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T08:30:32.629890+00:00",
@@ -68,6 +55,10 @@
       "at": "2026-12-04T08:59:55.286007+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T09:05:46.070949+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
