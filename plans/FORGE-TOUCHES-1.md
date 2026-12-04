@@ -1,11 +1,13 @@
 # Measure how often work needs the owner
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
 - Each pull request’s How it went section shows how many times a person stepped in and how long the item waited for the owner.
 - The README results show the median number of human touches per story.
+
+Design: none (the existing pull request and README summaries gain text, and the steps you follow stay the same)
 
 ## Why
 
@@ -20,49 +22,31 @@ Forge already records some owner waits and touches, but the records are incomple
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. **Record the touch where Forge accepts the action.** Count a valid plan approval on the story. Count answers accepted through the question hooks, the plan runner's committed owner reply, a cold-read or review decision, and an answer that resolves an open worker question through `forge work --note` or its named answer command. Count `forge stop` once per item it stops, including `--id`, and count a confirmed human merge once on the merged part or fix. Keep stable action identities from the hook, question, stop or pull request so a replay, repeated poll or overlapping answer path cannot add another touch. Treat an approval submitted through a question tool as one approval. Unanswered questions, refused actions, repeated stops with no new stop, and automated answers, pauses and merges add zero. Use actual merge evidence and the existing `Forge-merged` marker on the merge commit to identify Forge merges, including when the owner and Forge use the same GitHub account. A merge with insufficient evidence stays unknown. Save story-level touches with the existing story record carried with the approved plan. Carry fix history on promotion to a story part and count each event once. Keep the existing `forge next` touch reporting working.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. **Publish counts and waits through the existing pull request history.** Put `Human touches: <count>` or `Human touches: unknown` in the managed `How it went` section. A count covers the pull request's own item. Story planning touches belong to the story record. Keep `waiting for the owner` with the duration derived from the recorded waits. Use the confirmed merge time to end a wait for the owner to merge. Report unknown when history cannot establish the value, and use zero when the record establishes zero. Preserve touch evidence in the existing history through handoff, publication and compaction. Replaying local events or refreshing a published summary from another checkout must preserve its count. Prove the visible values, including the extra touch after a human merge and a historical unknown, through `forge close` or `forge merge` and the published pull request body. Use an actual published summary as the input example for the README parser.
+
+3. **Report the story median for the existing nine-day UTC window.** Use stories whose last approved part merged in the window. Resolve each part from the landed plan and exact task branch, including keys and part names with hyphens. Use the story record for planning touches and the managed pull request summaries for part touches. Look up any required part that merged before the window. Sum the story count once plus one count per merged part. Include a story in the median only when all approved parts are matched to their merged pull requests and every count is known. Include valid zeros. Keep fixes, open parts and fork pull requests out of the story sample. If a completed story has an unknown, missing or ambiguous count, exclude it from the median and show the sample size so readers can see the coverage. Use a dash when there is no median. Exercise the existing script entry point with multiple complete stories, a cross-window part, an incomplete count and an empty sample. Keep the script's existing cycle-time and review-round results and its rewrite limited to `Results so far`.
+
+4. **Ship with the normal setup and upgrade.** Freshly started items in a new client repo and in an existing repo after the next release upgrade record touches from the start. Work that started before tracking keeps any measured wait evidence and shows unknown for an unproven count. Use the existing setup and release paths, with no new option or historical data conversion. Document what both groups get in the shipped Forge guide. Exercise a new client repo through setup and an actual item start. Run the existing installed-release upgrade journey and prove the older-record display through the pull request history test.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| RECORD | Show touches and owner wait in pull requests | Record accepted actions in the existing history and show them in `How it went` after setup or upgrade. | 1, 2, 4 | `src/forge/approval.py`, `src/forge/story.py`, `src/forge/planrun.py`, `src/forge/task.py`, `src/forge/worker.py`, `src/forge/owner_choices.py`, `src/forge/machine.py`, `src/forge/stops.py`, `src/forge/close.py`, `src/forge/time_records.py`, `src/forge/owner_touches.py`, `src/forge/templates/skill.md`, `tests/test_next.py`, `tests/test_runner_plans_a_story_to_approval.py`, `tests/test_owner_decides_at_the_round_limit.py`, `tests/test_recorded_wait_and_resume_times.py`, `tests/test_runner_answers_builder_questions.py`, `tests/test_fresh_clone_preserves_time_history.py`, `tests/test_folded_history_keeps_review_count.py` | Extend the hook, plan runner and cold-read command checks for accepted decisions and retries. Extend the pull request history journeys for an owner answer, stop, human merge, Forge merge and unknown history. Check that an automatic answer adds zero, and that a fresh clone and folded history retain the published count. Run `test_upgrade_to_installed_release.py` and the two required `test_rules.py` checks. | none | yes | |
+| RESULTS | Show the median in the README | Refresh `Results so far` from complete story and part counts using the release script. | 3 | `scripts/refresh_readme_results.py`, `README.md`, `tests/test_readme_results_refresh.py` | Extend `test_readme_results_refresh.py` through the script entry point with the RECORD output, story counts, older parts, missing data and an empty sample. Run the two required `test_rules.py` checks. | RECORD | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- `src/forge/time_records.py` already reconstructs owner waits and carries history in the pull request. Extend that record. The old `touches` field used by `forge next` does not establish complete coverage for historical items. Keep the existing 1,200-line limit when adding capture and publication code.
+- RECORD owns the shared output line and the persisted story count contract. Use a nonnegative integer when the story count is complete and a missing count when it is unknown. Prove that a story's count reaches the landed plan record so RESULTS can read it from the default branch after the story worktree is gone.
+- The default branch already contains `scripts/refresh_readme_results.py`, its test and the README results section from commit `8c637e4ba`. Start RESULTS from a base that includes that refresh. `README.md` is a checked-in output of that script and belongs only to RESULTS.
