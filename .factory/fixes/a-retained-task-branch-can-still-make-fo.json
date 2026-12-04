@@ -30,8 +30,8 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "169716b21ebbc8d299c40658dfa3dbaf0d1a06b13bcc551a70aa6eab7048bb97",
-    "changed": "840b53e95f4fabd7f7b9ad5bc9e260aa0dfd38a99a4b81b3ed4718994c47324f",
+    "branch_diff": "74e5d8f77ee4644599c6761b6587b924f4a61aac7c0395bce3e2544039ae199a",
+    "changed": "15c728be87ae4008b81f8496bf3c23863e4ba0b9dd5864ec6132843b863cd3e2",
     "commit": "0af6dd157e4a94a092075b751027e7e82fd821b0",
     "dismissals": [],
     "family": "claude",
