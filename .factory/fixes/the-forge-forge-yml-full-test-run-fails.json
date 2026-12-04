@@ -1,0 +1,16 @@
+{
+  "base": "0c0d613f67fbbd0a6b55e0d210c8707ffd7cc9ce",
+  "branch": "fix/the-forge-forge-yml-full-test-run-fails",
+  "done_when": "Full test suite (1); Full test suite (2); Full test suite (3); Full test suite (4); Full test suite (5); Full test suite (6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T05:23:18.123066+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The forge (forge.yml) full test run fails on main at 0c0d613f6 (run 47270396065): tests about model defaults (Opus review default, Terra/Sol pins), guide size, CI timing inventory, uv install retry, stop and lanes, picker selection count, split ships and Windows retries fail"
+}
