@@ -16,10 +16,40 @@ STANDARDS = "forge-standards.md"
 def fallback_family(top: Path, cfg: dict, built_by: str | None, item: str, engine: str) -> str:
     if cfg.get("reviews"):
         return ""
+    return _signed_in_family(top, cfg, built_by, item, {engine, built_by})
+
+
+def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
+                 skip: dict | None, merge_reviewer: str | None) -> dict:
+    family = merge_reviewer or requested or state.get("reviewer")
+    if family:
+        cfg = {**cfg, "reviews": family}
+    if merge_reviewer:
+        cfg["_merge_reviewer"] = True
+    if skip or (not family and (state.get("review") or {}).get("skipped")):
+        return cfg
+
+    built_by = state.get("worker")
+    selected = cfg.get("reviews")
+    if selected and not (requested or merge_reviewer) and os.environ.get("FORGE_RUNNER") == "1":
+        builders = roles.earlier_builders(item) | {built_by}
+        if selected in builders:
+            alternative = _signed_in_family(top, cfg, built_by, item, builders)
+            if not alternative:
+                name = roles.FAMILY_NAMES[selected]
+                repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
+                             f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
+            return {**cfg, "reviews": alternative}
+    roles.review_family(cfg, built_by, item)
+    return cfg
+
+
+def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
+                      excluded: set[str | None]) -> str:
     from forge import antigravity, init
 
     for family in repo.FAMILIES:
-        if family in (engine, built_by) or cfg["tools"] not in ("both", family):
+        if family in excluded or cfg["tools"] not in ("both", family):
             continue
         try:
             roles.review_family({**cfg, "reviews": family}, built_by, item)

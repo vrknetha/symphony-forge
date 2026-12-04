@@ -170,6 +170,10 @@ def _check_guides(client):
         text = (client.path / f".{family}/skills/forge/SKILL.md").read_text(encoding="utf-8")
         assert ANTIGRAVITY in text and IDLE in text
         assert "new stops, merges, and failures" in text
+        assert "Leave routine builds and close checks to the runner." in text
+        assert "The owner\nmay continue in the same chat." in text
+    instructions = (client.path / "AGENTS.md").read_text(encoding="utf-8")
+    assert "Plain `forge next`\n   shows the full list on demand." in instructions
 
 
 def test_12_init_ships_the_chat_limits_in_both_guides(owner_client):
@@ -182,15 +186,19 @@ def test_13_sync_keeps_saved_stops_merge_choice_and_hooks(owner_client):
     _start_fix(client, "saved-fix")
     client.git("switch", "-c", "fix/sync-owner-list")
     record = _owner_stop(client, "saved-fix")
+    saved_fix = client.path.parent / "client-fix-saved-fix" / ".factory/fixes/saved-fix.json"
+    state = json.loads(saved_fix.read_text(encoding="utf-8"))
+    saved_fix.write_text(json.dumps({**state, "reviewer": "codex"}), encoding="utf-8")
     settings = client.path / "forge.toml"
     content = settings.read_text(encoding="utf-8")
     if 'merge = "human"' not in content:
         settings.write_text('merge = "human"\n' + content, encoding="utf-8")
     hooks = [client.path / path for path in (".claude/settings.json", ".codex/hooks.json", ".agents/hooks.json")]
-    before = [path.read_bytes() for path in [record, settings, *hooks]]
+    preserved = [record, saved_fix, settings, *hooks]
+    before = [path.read_bytes() for path in preserved]
     for family in ("claude", "codex"):
         client.write(f".{family}/skills/forge/SKILL.md", "Guide from before owner lists.\n")
     synced = client.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert [path.read_bytes() for path in [record, settings, *hooks]] == before
+    assert [path.read_bytes() for path in preserved] == before
     _check_guides(client)

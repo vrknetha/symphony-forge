@@ -158,6 +158,8 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     for family in ("claude", "codex"):
         guide = (repo.path / f".{family}/skills/forge/SKILL.md").read_text(encoding="utf-8")
         assert "forge next --wait" in guide and "new stops, merges, and failures" in guide
+        assert "Restart the wait in the same coordinator chat." in guide
+        assert "If it says `No work is left.`, wait for new work" in guide
         assert "recorded activity in the last seven days" in guide
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
     _start_fix(repo, "saved-fix")
