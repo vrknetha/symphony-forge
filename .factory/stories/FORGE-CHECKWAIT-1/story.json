@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-CHECKWAIT-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-04T02:36:15.435191+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Forge reports and resolves stalled waits",
+  "touches": 0
+}
