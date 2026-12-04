@@ -127,24 +127,24 @@ def test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_fo
     assert _setup(repo, "--host", "devbox").returncode == 0, first.stderr
     clone = _clone(host)
     folder = clone.parent
-    # a round has ended only when its done file exists: runs/<item>/<entry>.done
-    runs = folder / "runs/TASK-ONE"
+    # The SSH launcher records its process and finishes by writing .done beside it.
+    runs = folder / "runs/round-0"
     runs.mkdir(parents=True)
     host.git("-C", str(clone), "fetch", "-q", str(repo.path), "HEAD")
-    host.git("-C", str(clone), "worktree", "add", "-q", "--detach", str(runs / "r0"), "FETCH_HEAD")
-    (runs / "r0.py").write_text("", encoding="utf-8")  # the round's driver file, beside its folder
+    (runs / "process.json").write_text('{"pid": 1}', encoding="utf-8")
     # turn-off uses the provider in the clone's box record, even after boxes is set to "off"
     repo.write("forge.toml", 'boxes = "off"\n' + settings)
     for args in (["--box", "off"], ["--box", "off", "--yes"]):
         done = repo.forge("lanes", *args)
         assert done.returncode == 1 and folder.exists()
-        assert f"A round on devbox has no .done file, so it may still run: {runs}/r0." in done.stderr
-        assert f"touch {runs}/r0.done" in done.stderr
-    (runs / "r0.done").write_text("done\n", encoding="utf-8")
+        assert f"A round on devbox has no .done file, so it may still run: {runs}." in done.stderr
+        assert f"touch {runs}/.done" in done.stderr
+    (runs / ".done").write_text("0\n", encoding="utf-8")
     assert "may still run" not in repo.forge("lanes", "--box", "off").stderr
     # things only on the machine
-    run = runs / "a1"
-    host.git("-C", str(clone), "worktree", "add", "-q", "-f", "-b", "task/TASK-ONE", str(run), "FETCH_HEAD")
+    run = runs / "worktree"
+    host.git("-C", str(clone), "worktree", "add", "-q", "-f", "-b",
+             "forge-round/round-0/task/TASK-ONE", str(run), "FETCH_HEAD")
     host.run(f"cd {run} && printf 'notes.txt\\nnode_modules/\\n' >> $(git rev-parse --git-common-dir)/info/exclude"
              " && echo n > notes.txt && mkdir node_modules && echo m > node_modules/m && echo u > loose.py"
              " && echo s > kept.py && git add kept.py && git stash -q"
@@ -157,7 +157,7 @@ def test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_fo
     assert f"Turning off deletes Forge's folder {folder} on devbox, with everything in it:" in listed.stdout
     assert "loose.py" in listed.stdout and "notes.txt" in listed.stdout and "node_modules" not in listed.stdout
     assert "stash" in listed.stdout
-    assert "task/TASK-ONE: 1 commits that have not come back" in listed.stdout
+    assert "forge-round/round-0/task/TASK-ONE: 1 commits that have not come back" in listed.stdout
     assert "Next: forge lanes --box off --yes, once the developer agrees" in listed.stdout
     host.no_git()  # work that cannot be inspected is never deleted
     done = repo.forge("lanes", "--box", "off", "--yes")
