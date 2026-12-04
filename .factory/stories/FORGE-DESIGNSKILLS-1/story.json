@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24141-b307-7ef0-bfbd-4c663be051a9",
+    "head": null,
+    "start": "924519a4ca1e2e68cab12655f37f3d2bc6546c37"
+  },
   "doc": "plans/FORGE-DESIGNSKILLS-1.md",
   "status": "planning",
   "steps": [
