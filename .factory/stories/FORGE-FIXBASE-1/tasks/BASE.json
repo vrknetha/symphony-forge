@@ -24,16 +24,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "add8c78e103ade1b1ed897539cfa4acd5f30878c8e677f5cd411309d23f9df36",
-    "changed": "0606af0e8778b0013ca41c30a21c3daace9f29372f3810b9cd20e46e7ecc7805",
-    "commit": "370345853988fd68617e59861973e9f0b4d9e2c5",
-    "dismissals": [],
+    "branch_diff": "d23a9f07dcc5fab1b07a9c3bb43e5e5cad2e0a6efd9f6a9cadd236a8eef8732f",
+    "changed": "f4baff4c60d71d17aeb24d1bade8a8b7133d73545b095d5def14dd6ac76af929",
+    "commit": "13653349e83a14d88b0dd02cb1fb634f3859f829",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "family": "claude",
     "finding_numbers": {
       "1": 1
     },
     "findings": [
       {
-        "body": "Gain 2, Work 1, Harm 1\nThe sign-off repair command now includes `--parent <branch>` and can run from any checkout. `src/forge/records.py:597` also removed the line `Run the next command from this sign-off checkout: {top}` from the refusal. The shipped `src/forge/templates/prototype-reference.md:384-386` still says: \"Run the printed repair command from the sign-off checkout that the refusal names.\" The refusal no longer names a checkout, so a coordinator who reads this guide gets out-of-date directions. The command still works from the sign-off checkout, so nothing breaks. Fix: change that sentence to say the printed command names the parent branch and works from any work folder.\nAdds work: one guide sentence; F 1 x H 1 = 1; 2 x C = 2\nCase: rare - a coordinator searches the refusal for a checkout path that is no longer printed.",
+        "body": "Gain 2, Work 1, Harm 1\nNot fixed since the previous round. It stays settled as live-with. `src/forge/records.py:594-597` now prints `--parent <branch>` in the repair command and no longer prints the sign-off checkout path. The shipped `src/forge/templates/prototype-reference.md:385` still says \"printed repair command from the sign-off checkout that the refusal names.\" The command still works from that checkout, so nothing breaks.\nAdds work: one guide sentence; F 1 x H 1 = 1; 2 x C = 2\nCase: rare - a coordinator searches the refusal for a checkout path that is no longer printed.",
         "file": "src/forge/records.py",
         "follow_up": "Rare case outside normal use",
         "gain": 2,
@@ -44,12 +51,12 @@
         "work": 1
       }
     ],
-    "id": "6751a301-06e7-4072-9c6e-d8081157f30f",
+    "id": "376b4f33-daff-46cb-9dbf-e15452b58f80",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T07:11:33.288125+00:00",
@@ -68,6 +75,10 @@
       "at": "2026-12-04T15:47:17.656911+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:05:40.644110+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
