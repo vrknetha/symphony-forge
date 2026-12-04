@@ -87,6 +87,7 @@ I found 4 problems in the plan. Only the first one holds it.
 ## Round 2
 
 5. Blocking: The new refresh after a GitHub merge has no pull request number, body or merge time to work from. A refresh that runs without the body would replace the pull request description with the summary alone.
+   Disposition: keep the existing cleanup query will supply the matching merged pull request's number, current body and merge time. The runner test will check that the rest of the description survives and that a missing body skips the edit.
    Raise: Data loss
    Case: normal use - a client repo with the default `merge = "human"`. The owner merges on GitHub, then the runner or `forge next` runs `doctor.tidy_finished`, which now refreshes `How it went` for every merged part or fix.
    - The cleanup scan gets its merged pull requests from `_cleanup_prs` (`src/forge/doctor.py:75-100`). That query asks GitHub only for `headRefOid` and `state`, and `_finished` keeps only `(branch, head, state)` (`src/forge/doctor.py:163-164`).
