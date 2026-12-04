@@ -1,0 +1,24 @@
+{
+  "base": "1e7bd7481e553fb0c39416437f30f3a7b20d4321",
+  "branch": "fix/agents-md-is-longer-than-agents-need-omi",
+  "done_when": "New client repos get the roughly 420-word block at init and existing repos get it through forge sync on upgrade. The block keeps all required client rules, includes the owner\u2019s three interview lines verbatim, names Antigravity, explains when agents merge before sign-off, and asks agents to say what changed, what failed, and what comes next. Forge\u2019s own section is about 40% shorter and keeps every principle, check, review rule, and test rule.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "tests/test_deployment_requires_an_explicit_request.py",
+    "tests/test_fix_a_repo_s_own_review_rules_such_as_which.py",
+    "tests/test_forge_writes_both_agents_md_and_claude_m.py",
+    "tests/test_narration.py",
+    "tests/test_next_step_names_land.py",
+    "tests/test_standards.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-04T16:41:03.372338+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "AGENTS.md is longer than agents need, omits Antigravity and the owner\u2019s interview rules, misstates who merges before prototype sign-off, and gives conflicting limits for status updates."
+}
