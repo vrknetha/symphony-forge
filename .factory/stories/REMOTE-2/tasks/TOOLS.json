@@ -1,10 +1,23 @@
 {
   "branch": "task/REMOTE-2-TOOLS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-04T07:27:58.350702+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-04T07:28:39.428266+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b27869e70e5533ffd949475ad00e563d29255373",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
