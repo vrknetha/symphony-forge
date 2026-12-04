@@ -38,14 +38,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b1c57e41d7d53de91ec11941a7025d6614963f04fa24a9f3731f0e2197588136",
-    "changed": "434934f2ed6bb701af4ceb8624e13be1fe661226de5200b2d06ecd44126eb45f",
-    "commit": "ef24bd94d51fbf1668656dcfcdd199b48f44e75d",
+    "branch_diff": "756f1e70d4fc840d9aab67fea51abb405bf75e03c363e288f7e4ce809e950bf5",
+    "changed": "a348d8791372ac85e474fa783f256fc5158d49c8899e1b305477b3d74c7aa1d3",
+    "commit": "54b38f02f4bb0292f65f66945fe92f24cf208ebc",
     "dismissals": [],
-    "family": "antigravity",
+    "family": "claude",
     "finding_numbers": {},
     "findings": [],
-    "id": "afdb0761-3856-405d-bbc7-4fbc5e9ecebd",
+    "id": "1bfb38d2-5449-4a57-91f3-fae772b1ac07",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -78,6 +78,10 @@
     },
     {
       "at": "2026-12-02T18:23:17.820025+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T07:13:58.373939+00:00",
       "step": "review"
     }
   ],
