@@ -23,8 +23,8 @@ STORY = "FORGE-GROUPS-1/ANYRUNNER"
 
 
 @pytest.fixture(params=[False], ids=["new"])
-def grouped_client(repo, gh, monkeypatch, tmp_path, request):
-    client(repo, gh, request.param)
+def grouped_client(repo, gh, monkeypatch, tmp_path):
+    client(repo, gh)
     repo.git("checkout", "-qb", "fix/groups")
     repo.write(".factory/fixes/groups.json", json.dumps({
         "kind": "fix", "branch": "fix/groups", "why": "Group client tests",

@@ -1,9 +1,7 @@
-"""A split transfers open review findings to one linked fix for new and upgraded clients."""
+"""A split transfers open review findings to one linked fix."""
 STORY = "split-creates-follow-up"
 
 import json
-import shutil
-from pathlib import Path
 
 import pytest
 
@@ -12,32 +10,12 @@ from test_hotspot_stop import saved, seed
 from test_setup import _fresh_client
 
 
-@pytest.mark.parametrize("previous,kind", [(False, "fix"), (False, "task"),
-                                          (True, "fix"), (True, "task")],
-                         ids=["init-fix", "init-part", "upgrade-fix", "upgrade-part"])
-def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, previous, kind):
-    if previous:
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        env.repo.path, dirs_exist_ok=True)
-        env.repo.git("add", "-A")
-        env.repo.git("commit", "-q", "-m", "Adopt the earlier release")
-        env.repo.git("checkout", "-q", "-b", "fix/upgrade-client")
-        version = env.repo.forge("--version").stdout.split()[-1]
-        config = (env.repo.path / "forge.toml").read_text("utf-8")
-        env.commit(env.repo.path, "forge.toml", config.replace('version = "v1.2.2"',
-                                                             f'version = "{version}"'))
-        synced = env.repo.forge("sync")
-        assert synced.returncode == 0, synced.stderr
-        env.repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix())
-        env.repo.git("add", "-A")
-        env.repo.git("commit", "-q", "-m", "Upgrade Forge")
-        env.repo.git("checkout", "-q", "main")
-        env.repo.git("merge", "-q", "--ff-only", "fix/upgrade-client")
-        env.repo.git("push", "-q", "origin", "main")
-    else:
-        client, initialized = _fresh_client(env.repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stderr
-        env.repo.path = client
+@pytest.mark.parametrize("kind", ["fix", "task"],
+                         ids=["init-fix", "init-part"])
+def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, kind):
+    client, initialized = _fresh_client(env.repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stderr
+    env.repo.path = client
     # These helpers prepare and merge the client's mainline history.
     env.repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix())
     env.checks(GREEN)

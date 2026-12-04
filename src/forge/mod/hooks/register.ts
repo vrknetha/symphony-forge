@@ -22,7 +22,7 @@ const OLDER = "This laptop's Forge is older than the pane. Update Forge to see w
 const MODELS = [/claude-([a-z]+)/, /gpt-[\d.]+-([a-z]+)/]
 
 type Run = {
-  id: string; group: string; title: string; repoRoot: string; repoName: string; round: number | null
+  id: string; group: string; title: string; repoRoot: string; repoName: string; round: number | null; host: string | null
   model: string | null; step: string | null; seconds: number; progress: { done: number; total: number } | null
   waiting: boolean; lent: boolean; free: boolean; native: boolean; joined: number; outputPath: string | null
 }
@@ -30,7 +30,7 @@ type Need = { title: string; repoRoot: string; repoName: string }
 type Places = { used: number; size: number }
 type Lanes = { runs: Run[]; needs: Need[]; busy: boolean; agents: Places; tests: Places; older?: boolean }
 type Answer = { at: number; lanes: Lanes }
-type Row = Run & { label: string; repo: string | null; tag: string | null; wait: string | null }
+type Row = Run & { label: string; location: string; tag: string | null; wait: string | null }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -64,7 +64,7 @@ function parse(text: string): Lanes {
     const progress = rec(r.progress), done = num(progress.done), total = num(progress.total)
     runs.push({
       id, group: GROUPS[kind]!, title, repoRoot: str(r.repo_root) ?? '', repoName: str(r.repo_name) ?? '',
-      round: num(r.round), model: str(r.model), step: str(r.step), seconds: num(r.elapsed) ?? 0,
+      round: num(r.round), model: str(r.model), step: str(r.step), seconds: num(r.elapsed) ?? 0, host: str(r.host),
       progress: done !== null && total ? { done, total } : null, waiting: r.waiting === true || (r.waiting === undefined && (num(r.place) ?? 0) > 0),
       lent: !!r.suspended_by, free: r.free === true, native: r.native === true, joined, outputPath: str(r.output_path),
     })
@@ -251,13 +251,14 @@ async function tick(c: Ctx, $: CoreEngineInterface) {
 function rowsOf(c: Ctx, have: Answer, now: number, main: string): Row[] {
   return have.lanes.runs.map(run => {
     const repo = run.repoName && !same(run.repoRoot, main) ? run.repoName : null
+    const location = (repo ? ` in ${repo}` : '') + (run.host ? ` on ${run.host}` : '')
     // A time that has been shown never goes back, even when a read lands a little early.
     // A run that starts after a wait counts from its first start, so the guard resets when its state changes.
     const state = run.lent ? 'lent' : run.waiting ? 'waiting' : 'running', before = c.peak.get(run.id)
     const seconds = Math.max(before?.state === state ? before.seconds : 0, run.seconds + (now - have.at) / 1000)
     c.peak.set(run.id, { state, seconds })
     return {
-      ...run, seconds, repo, label: repo ? `${run.title} in ${repo}` : run.title, tag: modelTag(run.model),
+      ...run, seconds, location, label: run.title + location, tag: modelTag(run.model),
       wait: run.lent ? 'Waiting for its tests' : run.waiting ? 'Waiting for a free place' : null,
     }
   })
@@ -372,7 +373,7 @@ export const register: Register = (on, options) => {
           return
         }
         const done = await runForge($, ['stop', '--id', target.id])
-        if (done.exitCode !== 0) c.note = 'Forge could not stop the run.'
+        if (done.exitCode !== 0) c.note = done.stderr.trim() || 'Forge could not stop the run.'
         // Forge's own words stay visible: the first line of the stop result, else of stderr. The plain result needs no note.
         else {
           const said = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
@@ -406,7 +407,7 @@ export const register: Register = (on, options) => {
         const chosen = r.id === row?.id, out = c.latest.get(r.id) ?? []
         return d.Box({ key: `card-${r.id}`, flexDirection: 'column', gap: 1, padding: 1, borderStyle: 'round', borderColor: chosen ? 'text' : 'subtle', children: [
           d.Box({ flexDirection: 'row', justifyContent: 'space-between', children: [
-            d.Box({ flexDirection: 'row', gap: 1, children: [d.Text({ color: BLUE, children: r.wait ? '○' : '●' }), d.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [d.Text({ weight: 'bold', children: r.title }), ...(r.repo ? [d.Text({ dimColor: true, children: ` in ${r.repo}` })] : [])] })] }),
+            d.Box({ flexDirection: 'row', gap: 1, children: [d.Text({ color: BLUE, children: r.wait ? '○' : '●' }), d.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [d.Text({ weight: 'bold', children: r.title }), ...(r.location ? [d.Text({ dimColor: true, children: r.location })] : [])] })] }),
             d.Text({ tabular: true, dimColor: true, children: span(r.seconds) }),
           ] }),
           ...(r.round !== null || r.tag || r.step ? [d.Box({ flexDirection: 'row', gap: 1, children: [...(r.round !== null ? [tag(`Round ${r.round}`)] : []), ...(r.tag ? [tag(r.tag)] : []), ...(r.step ? [d.Text({ mono: true, children: r.step })] : [])] })] : []),
@@ -440,7 +441,7 @@ export const register: Register = (on, options) => {
     if (e.props.placement === 'inline') {
       const lines = v.groups.flatMap(group => group.rows.map(r => {
         const prefix = `${group.name}  `, tail = ` · ${detail(r).replace(/^Round/, 'round').replace(/ · Waiting/, ' · waiting')}`
-        const named = r.repo ? ` in ${r.repo}` : ''
+        const named = r.location
         const room = Math.max(4, e.props.bodyColumns - prefix.length - tail.length - named.length)
         const shown = r.title.length > room ? `${r.title.slice(0, room - 1)}…` : r.title
         return t.Box({ key: `row-${r.id}`, flexDirection: 'row', children: [
@@ -452,7 +453,7 @@ export const register: Register = (on, options) => {
       }))
       return t.Box({ flexDirection: 'column', children: [...needs, ...empty, ...lines, ...busy, ...footer, ...controls] })
     }
-    const title = (r: Row) => t.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [r.id === row?.id ? t.Text({ inverse: true, children: r.title }) : r.title, ...(r.repo ? [t.Text({ dimColor: true, children: ` in ${r.repo}` })] : [])] })
+    const title = (r: Row) => t.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [r.id === row?.id ? t.Text({ inverse: true, children: r.title }) : r.title, ...(r.location ? [t.Text({ dimColor: true, children: r.location })] : [])] })
     return t.Box({ flexDirection: 'column', gap: 1, children: [
       ...needs, ...empty,
       ...v.groups.map(group => t.Box({ flexDirection: 'column', children: [

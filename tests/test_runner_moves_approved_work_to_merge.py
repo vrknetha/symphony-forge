@@ -153,8 +153,10 @@ if args[:2] == ["pr", "view"]:
         answer(state + "\\n")
     answer(json.dumps({{"number": 7, "state": state, "baseRefName": "main", "headRefName": branch,
                        "headRefOid": oid, "title": branch, "isDraft": False, "url": {url!r}}}))
+if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
+    answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:
-    head = args[args.index("--match-head-commit") + 1]
+    head =args[args.index("--match-head-commit") + 1]
     branch = next((ref for ref, oid in heads().items() if oid == head), None)
     if branch is None:
         answer("", 1)

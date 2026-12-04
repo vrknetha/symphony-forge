@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_running_commands_follow_changed_forge_pin.py\tNot done: command proof for land's own upgrade merge in an earlier-adopted repo\trepin-mid-run",
+      "kind": "bug",
+      "path": "tests/test_running_commands_follow_changed_forge_pin.py",
+      "line": 71,
+      "text": "Not done: command proof for land's own upgrade merge in an earlier-adopted repo",
+      "from": "blocking",
+      "item": "repin-mid-run",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-11"
+    },
+    {
+      "key": "bug\ttests/test_work_fails_without_worker.py\tThe test still expects the manual Claude command after worker recovery changed to forge doctor.",
+      "kind": "bug",
+      "path": "tests/test_work_fails_without_worker.py",
+      "line": 53,
+      "text": "The test still expects the manual Claude command after worker recovery changed to forge doctor.",
+      "from": "worker",
+      "item": "approval-commit-title",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-11"
+    },
+    {
+      "key": "bug\ttests/test_work_fails_without_worker.py\tThe test still expects the old Claude recovery command, so six cases fail on the default branch.",
+      "kind": "bug",
+      "path": "tests/test_work_fails_without_worker.py",
+      "line": 52,
+      "text": "The test still expects the old Claude recovery command, so six cases fail on the default branch.",
+      "from": "worker",
+      "item": "docskip-file-built-paths",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-11"
+    }
+  ]
+}

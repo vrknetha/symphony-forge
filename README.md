@@ -26,6 +26,20 @@ Open your agent in a GitHub repo and say:
 
 Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
+## Results so far
+
+Forge's own repository, 2026-11-25 to 2026-12-03 (UTC).
+The counts include fixes and story parts that merged in these nine days.
+
+| Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
+| --- | ---: | ---: | ---: | ---: |
+| Fixes | 115 | 32 min (115 of 115) | 50% (53 of 107) | 78% (83 of 107) |
+| Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
+| Total | 182 | — | 36% (61 of 169) | 67% (113 of 169) |
+
+Times use the recorded Forge start and the GitHub merge time. Round counts use Forge's pull request summaries.
+Each result shows how many records it uses. A dash means there is no value to report.
+
 ## Follow one change
 
 Here is a worked example of that CSV export request.
@@ -100,7 +114,7 @@ Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-onl
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.56 release notes](src/forge/release-notes/v1.2.56.md) for the latest changes.
+See the [v1.2.57 release notes](src/forge/release-notes/v1.2.57.md) for the latest changes.
 
 ## Inspect a real change
 

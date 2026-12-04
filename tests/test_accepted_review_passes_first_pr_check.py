@@ -32,6 +32,8 @@ def test_1_first_accepted_close_passes_pr_check_on_pushed_head(env, previous):
 
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "Review: clean." in accepted.stdout
     head = env.repo.git("rev-parse", f"refs/remotes/origin/fix/{item}", cwd=where)
     checked = env.repo.forge("hook", "pr-check", "--base", "origin/main", "--head", head,

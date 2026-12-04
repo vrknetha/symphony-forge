@@ -502,6 +502,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     # The checkout launcher exposes src through PYTHONPATH; clients and released tools must not.
     monkeypatch.delenv("PYTHONPATH", raising=False)
+    # Private _FORGE_MAP_* settings carry release coverage across the child launcher.
     for name in list(os.environ):
         if name.startswith(("GIT_", "FORGE_")) and name not in ("FORGE_LIVE_CODEX", "FORGE_TEST_ROOT") or name in (
                 "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID"):
@@ -645,9 +646,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("2.1.291 (Claude Code)")
 elif args == ["plugin", "marketplace", "list", "--json"]:
-    print('[{{"name":"forge"}}]')
+    print('[{{"name":"symphony-forge","source":"github","repo":"vrknetha/symphony-forge"}}]')
 elif args == ["plugin", "list", "--json"]:
-    print('[{{"id":"forge@forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
+    print('[{{"id":"symphony-forge@symphony-forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
 ''')
     # forge upgrade updates the Codex CLI. Its stub sits in its own folder, outside any
     # installer's folder, so a test that drops "folders with a codex" from PATH keeps bin_dir.

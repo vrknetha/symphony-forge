@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/roles.py\tHost reader order lets an Antigravity coordinator's plan be cold-read by Antigravity while an independent laptop reader exists\tREMOTE-2/READ",
+      "kind": "bug",
+      "path": "src/forge/roles.py",
+      "line": 160,
+      "text": "Host reader order lets an Antigravity coordinator's plan be cold-read by Antigravity while an independent laptop reader exists",
+      "from": "blocking",
+      "item": "REMOTE-2/READ",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

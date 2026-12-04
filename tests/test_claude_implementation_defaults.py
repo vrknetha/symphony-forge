@@ -34,8 +34,9 @@ def test_1_init_claude_only_repo_uses_low_implementation_and_sonnet_reads(repo, 
         assert models[kind]["claude"] == {**SONNET, "effort": "low",
                                            "subagents": "claude-haiku-5-5", "subagent_effort": "high"}
     assert models["design"]["claude"] == SONNET
-    for kind in ("grill", "review"):
-        assert models[kind]["claude"] == {**SONNET, "effort": "high"}
+    assert models["grill"]["claude"] == {**SONNET, "effort": "high"}
+    assert models["review"]["claude"] == {
+        "model": "claude-opus-5-5", "effort": "high"}
     frontend = (client / ".claude/agents/frontend.md").read_text("utf-8")
     assert 'model: "claude-sonnet-5-5"' in frontend and 'effort: "xhigh"' in frontend
     guide = (client / ".codex/skills/forge/SKILL.md").read_text("utf-8")
