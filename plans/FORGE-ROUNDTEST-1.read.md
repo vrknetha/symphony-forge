@@ -46,6 +46,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    The Why figures come from Forge's own repo, which is a CI-test repo (`forge.toml:9`). The plan does not say whether local-test repos keep bare `forge test`, and Done when 4 covers only CI.
    Case: normal use - a builder in a local-test repo repairs round 2 after the default branch moved.
    Gain 4, Work 1, Harm 3
+   Disposition: cut Limit the new builder check to CI-test repos. Local-test repos keep bare `forge test` across the whole change, and close can still reuse the passed result.
 
 2. Blocking: When the default-branch merge conflicts, the round start point is recorded by the worker, but the plan never says where, so Forge's commit reminder cannot use the same start point.
    Raise: Plan gap. When the merge conflicts, `prepare` aborts it and tells the worker to do the merge itself (`src/forge/worker.py:159-166`). So the only start point Forge holds is the commit from before the merge.
