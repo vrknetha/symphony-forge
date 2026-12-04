@@ -24,10 +24,13 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d6d4685a0980539a8d43e4ce925fb1f1a31f9b2c732370ebfa43b6eb1fd50345",
-    "changed": "832714ebf08fc68349f56a54da6b2df6fcb02d97b649cd958aa64fdc7eae4bab",
+    "branch_diff": "add8c78e103ade1b1ed897539cfa4acd5f30878c8e677f5cd411309d23f9df36",
+    "changed": "0606af0e8778b0013ca41c30a21c3daace9f29372f3810b9cd20e46e7ecc7805",
     "commit": "370345853988fd68617e59861973e9f0b4d9e2c5",
     "dismissals": [],
+    "finding_numbers": {
+      "1": 1
+    },
     "findings": [
       {
         "body": "Gain 2, Work 1, Harm 1\nThe sign-off repair command now includes `--parent <branch>` and can run from any checkout. `src/forge/records.py:597` also removed the line `Run the next command from this sign-off checkout: {top}` from the refusal. The shipped `src/forge/templates/prototype-reference.md:384-386` still says: \"Run the printed repair command from the sign-off checkout that the refusal names.\" The refusal no longer names a checkout, so a coordinator who reads this guide gets out-of-date directions. The command still works from the sign-off checkout, so nothing breaks. Fix: change that sentence to say the printed command names the parent branch and works from any work folder.\nAdds work: one guide sentence; F 1 x H 1 = 1; 2 x C = 2\nCase: rare - a coordinator searches the refusal for a checkout path that is no longer printed.",
@@ -42,6 +45,7 @@
       }
     ],
     "id": "6751a301-06e7-4072-9c6e-d8081157f30f",
+    "last_finding_number": 1,
     "status": "clean"
   },
   "round": 1,
