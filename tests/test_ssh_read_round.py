@@ -17,8 +17,9 @@ pytestmark = [pytest.mark.platform,
               pytest.mark.skipif(os.name == "nt", reason="the stand-in SSH host runs shell scripts")]
 
 READ_EDGE = '''
-        if "Cold read of READ." in str(params):
-            plan = Path("plans/READ.md")
+        if "Cold read of " in str(params):
+            key = "LOCAL" if "Cold read of LOCAL." in str(params) else "READ"
+            plan = Path(f"plans/{key}.md")
             seen = plan.read_text(encoding="utf-8").splitlines()[-1]
             assert seen in str(params)
             record(seen=seen)
@@ -42,6 +43,15 @@ READ_EDGE = '''
             send(id=identifier, result={"stopReason": "end_turn"})
             continue
 '''
+
+
+def _draft_story(repo, key):
+    document = (DOC.replace("tests/test_style.py` | none |", "tests/test_style.py` | PAGE |")
+                .replace("tests/test_routes.py` | none |", "tests/test_routes.py` | API |"))
+    story(repo, doc=document, approved=None, key=key)
+    top = repo.path.parent / f"{repo.path.name}-story-{key}"
+    repo.git("worktree", "add", "-q", str(top), f"story/{key}")
+    return top
 
 
 def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch, sdk_data):
@@ -69,12 +79,9 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
     build_pid = next(call["pid"] for call in before_read if call.get("method") == "session/prompt")
     assert {"pid": build_pid, "skills": True, "profile": str(profile)} in before_read
 
-    document = (DOC.replace("tests/test_style.py` | none |", "tests/test_style.py` | PAGE |")
-                .replace("tests/test_routes.py` | none |", "tests/test_routes.py` | API |"))
-    story(repo, doc=document, approved=None, key="READ")
-    top = repo.path.parent / f"{repo.path.name}-story-READ"
-    repo.git("worktree", "add", "-q", str(top), "story/READ")
-    (repo.path / "forge.local.toml").write_text('reviews = "antigravity"\n', encoding="utf-8")
+    top = _draft_story(repo, "READ")
+    local_settings = repo.path / "forge.local.toml"
+    local_settings.write_text('reviews = "antigravity"\n', encoding="utf-8")
     doc, notes = top / "plans/READ.md", top / "plans/READ.read.md"
     draft = doc.read_text("utf-8") + "\nFirst laptop draft.\n"
     doc.write_text(draft, encoding="utf-8")
@@ -119,3 +126,20 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
     for pid in {build_pid, *readers}:
         with pytest.raises(ProcessLookupError):
             os.kill(pid, 0)
+
+    # Antigravity wrote the next plan. With only Antigravity signed in on the
+    # host, the independent reader that is installed on the laptop must win.
+    local_settings.write_text("", encoding="utf-8")
+    host.program("codex", "exit 1")
+    host.program("claude", "exit 1")
+    monkeypatch.delenv("CODEX_THREAD_ID")
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "test-plan-author")
+    monkeypatch.setenv("STUB_CODEX_TEXT", "1. Advisory: The laptop Codex reader checked this plan.")
+    local = _draft_story(repo, "LOCAL")
+    plan = local / "plans/LOCAL.md"
+    plan.write_text(plan.read_text("utf-8") + "\nAntigravity wrote this draft.\n", encoding="utf-8")
+    result = repo.forge("read", "LOCAL", cwd=local)
+    assert result.returncode == 0, result.stdout + result.stderr
+    notes = (local / "plans/LOCAL.read.md").read_text("utf-8")
+    assert "The laptop Codex reader checked this plan." in notes, notes
+    assert "Forge will run this cold read on this laptop" in result.stdout

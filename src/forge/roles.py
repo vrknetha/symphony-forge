@@ -156,9 +156,9 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str,
         order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
             family for family in (recorded, "codex", "claude")
             if family in ("codex", "claude") and (family != here or family == recorded))))
-        if selected == "both" and here == "antigravity":
-            order += ("antigravity",)
-        return next((family for family in order if available(family)), ""), False
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
     if configured == "antigravity":
         return configured, False
     installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
@@ -170,7 +170,9 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str,
     if configured or cfg["tools"] != "both":
         return configured or cfg["tools"], gone
     if here == "antigravity" and not any(installed.values()):
-        return "antigravity", False
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
     if recorded in installed and not gone:
         return recorded, gone
     if not installed[other]:
