@@ -9,7 +9,13 @@
     "session": "defc2e85-5a69-4ec7-8d30-1a66f4aa5ff6"
   },
   "doc": "plans/FORGE-TOKENS-1.md",
-  "status": "approved",
+  "finished": "2026-11-25T08:50:05+00:00",
+  "merged": {
+    "BRIEF": "2026-11-25T08:24:14+00:00",
+    "RESUME": "2026-11-25T08:50:05+00:00"
+  },
+  "outcome": "Builder briefs send fewer input tokens: first briefs keep only what the task needs, repair briefs list changed files, and Codex rounds leave out the host's memory and skill list",
+  "status": "done",
   "steps": [
     {
       "at": "2026-11-25T03:37:48.737446+00:00",
@@ -42,6 +48,10 @@
     {
       "at": "2026-11-25T07:36:52.413663+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-04T15:37:42.488539+00:00",
+      "step": "done"
     }
   ],
   "title": "Builder rounds send fewer input tokens",
