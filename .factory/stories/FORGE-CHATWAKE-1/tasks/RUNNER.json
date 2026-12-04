@@ -7,8 +7,50 @@
     "head": null,
     "start": "b8cdae87b86bf1f184e7c664b232f16163f446e6"
   },
+  "known": [
+    {
+      "area": "close_config() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 36,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Runner refuses every close with an explicit reviewer once all three families have built the item",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "10494158268b3c6d0ab8d9e65ea635c8925c7e483fb93884d4d6af49bae9b7f4",
+    "changed": "cc5d7b75150415aae6d26536992406f40bc8b288b8eba92554d06ebddd1a1e16",
+    "commit": "ab6734be7972ac6c55afd442550774eb6fa08608",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. In the runner path, `close_config` now treats every builder family as excluded (`review_retry.py:35-41`). When Codex, Claude and Antigravity have each built a round, `selected in builders` is always true. `_signed_in_family` then skips every family in `repo.FAMILIES`, so the runner refuses with \"No independent reviewer is signed in and available.\"\n\nBefore this change, the same close reached `roles.review_family`. Its all-three branch (`roles.py:116-124`) picks an installed family that did not build the latest round. That rule came from the earlier fix `if-codex-claude-and-antigravity-each-bui` (done when: \"An item built by all three families closes with an installed reviewer that did not build the latest round\"), and `brief.md` still documents it for manual close.\n\nBecause this change makes the runner the routine close path, the item now stops for the owner instead. The stop's recovery step, `forge close <item> --reviewer <family>`, saves that family in `state[\"reviewer\"]` (`close.py:274-276`). That family also built a round, so every later runner close after a fix round stops again.\n\nFix: skip the runner override when `set(repo.FAMILIES) <= builders` and let `roles.review_family` keep its existing all-three rule.\nCase: rare - a repo with `tools = \"both\"` and a `reviews` choice where an item was built by all three families across rounds, then closed by the runner.",
+        "file": "src/forge/review_retry.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 3,
+        "harm": 2,
+        "line": 36,
+        "priority": "P1",
+        "title": "Runner refuses every close with an explicit reviewer once all three families have built the item",
+        "work": 1
+      }
+    ],
+    "id": "398cd096-203b-4663-b88e-ee2c17a48170",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-04T16:21:58.935821+00:00",
@@ -18,6 +60,10 @@
       "at": "2026-12-04T16:22:36.713820+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:42:48.984823+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
