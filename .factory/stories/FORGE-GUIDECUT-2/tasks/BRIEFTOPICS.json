@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-GUIDECUT-2-BRIEFTOPICS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-05T08:14:52.323177+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-05T08:19:45.748445+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "87b073fcff5a9786e20f2729ca167e638d74a8ad",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
