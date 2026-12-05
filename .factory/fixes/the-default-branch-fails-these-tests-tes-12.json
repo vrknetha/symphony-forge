@@ -1,6 +1,13 @@
 {
   "base": "62802021cdb7720657cd749ee6c08afb9cc554bb",
   "branch": "fix/the-default-branch-fails-these-tests-tes-12",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a244e7-6655-73f1-97a6-ee6c2f06beaf",
+    "head": null,
+    "start": "4aaf9fcd7a2de4046569b3615d8d322da1108798"
+  },
   "done_when": "These tests pass on the default branch: tests/test_close.py::test_2_gates_check_outcomes[task_row_missing]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
