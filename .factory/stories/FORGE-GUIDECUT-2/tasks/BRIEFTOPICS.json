@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 2,
       "line": 710,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,54 +50,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "77892ddec1aa7318ee2eb3551d484579d7a87ebce5df673041d3302576831b67",
-    "changed": "9832420f70e22d2f67c59b3f1288e7784fbeecdd46b6dcb7e9ec18d6a7575140",
-    "commit": "e39bb277c3ec06862c06f940ae38dd6c5939982a",
+    "branch_diff": "d7e33e6ca40f9b2f5df08df49f84387b9f93e706f0a68d200b22affde168b1e4",
+    "changed": "4e8b6558a4611e90d65e20947164dc9b514fcebecba23f2dd89473290878e3d0",
+    "commit": "a8430572a7343c1f0e11ae883acafe93a7166923",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate - an existing test the change broke was not updated.\nCase: normal use - the full suite (nightly, or any run that picks this file) runs `tests/test_module_tables_review.py::test_3_reviews_and_reads_hold_a_query_on_another_modules_tables`.\nEvidence: the rule \"In an app with modules, use another module only through its public service... module-boundary lint...\" now sits inside `<!-- if database -->` (brief.md:701-730, text at line 710). test_module_tables_review.py:63 still starts `STORY_DOC` T1 unchanged and asserts that rule in the worker brief at line 67. T1's topic text (row `Save a basket | Shoppers can save their basket with one click | 1 | app.py | tests/test_app.py | \u2014 | no`, Why `Shoppers lose their basket when they leave.`, Done-when 1 `A shopper can save a basket.`) matches no database word. Its Scope `app.py` is not a database path, and the task has a Scope, so `uncertain` is false (worker.py:849-861). The brief therefore gets only the `database-reference` line, and the assertion fails. The branch fixed the same fixture in test_database_review.py:48-57 but missed this sibling. The plan says existing brief tests must keep passing by naming the topic in their item. Fix it the same way, for example name the module or table in T1's row.",
-        "file": "src/forge/templates/brief.md",
-        "gain": 4,
-        "harm": 2,
-        "line": 710,
-        "priority": "P1",
-        "title": "Gate: test_module_tables_review::test_3 now fails because the module-boundary rule moved into the database block",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nA `--kind backend` fix sets `known_non_ui`. When its why and done-when name no table, column, migration, module or notification word (for example `Cancelled orders free their stock`), worker.py:856-861 turns `database` off. It does the same for `agent-tools` and `starter-feature`. That backend builder then gets only the one-line database-skill pointer. It loses the module-boundary rule, the notifications-module rule and the expand-then-contract migration rule, even though backend work often touches these. Done-when 4 says only work that clearly does not need them goes without them. test_4 covers only `--kind mechanical` fixes, so this case is untested. Close and review still catch dropped migrations and cross-module imports, so the harm is limited. The plan's word rules are followed as written; this is a case the Done-when does not name. One way forward is to keep `database` on for `fix_kind == \"backend\"`.\nAdds work: keep database on for backend fixes; F 2 x H 1 = 2; 2 x C = 2",
-        "file": "src/forge/worker.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 856,
-        "priority": "P2",
-        "title": "Follow-up: `--kind backend` fixes with plain wording lose the database, module-boundary and notification rules",
-        "work": 2
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\nDone-when 2 asks for at most 4,500 always-sent words and a 3,000-word cut. This part enforces only the planned interim budget: `ALWAYS_WORDS = 6_100` and `CUT = 1_400` (tests/test_short_brief.py:13-15). The plan gives the 4,500 / 3,000 targets to BRIEFOPEN, which raises these constants. No action is needed on this branch.",
-        "file": "tests/test_short_brief.py",
-        "gain": 1,
-        "harm": 1,
-        "line": 13,
-        "priority": "P2",
-        "title": "Later: BRIEFOPEN - always-sent brief at most 4,500 words and a 3,000-word cut for a small non-screen fix",
-        "work": 1
-      }
-    ],
-    "id": "0bb595b8-2f5f-46f4-941c-bb3c655fb1b3",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d8120ef8-f0f1-48fe-a516-29347c9530c2",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-05T08:14:52.323177+00:00",
@@ -116,6 +81,10 @@
       "at": "2026-12-05T08:50:14.092213+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-05T08:53:14.506738+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
