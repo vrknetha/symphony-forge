@@ -99,7 +99,7 @@ def test_4_worker_gets_guidance_for_relevant_topics(repo, rendered_brief):
         assert {name for name, rule in TOPICS.items() if rule in brief} == {topic}
 
     doc = (DOC.replace("The board's routes | 1", "Run forge task feature | 1")
-           .replace("`web/help.py`", "`src/persistence/models.py`"))
+           .replace("`web/help.py`", "`apps/persistence/models.py`"))
     story(repo, doc=doc, approved=doc)
     brief = render("BOARD/ROUTES", "task", "start", "BOARD/ROUTES", task_part=True)
     assert {name for name, rule in TOPICS.items() if rule in brief} == {"starter-feature"}
