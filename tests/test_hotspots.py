@@ -230,8 +230,9 @@ def test_6_new_and_previously_adopted_clients_get_hotspot_guidance(repo, gh, pre
             "A real conflict stops with close's existing resolution steps.",
             "Other GitHub refusals keep their next action."):
             assert sentence in flat
+        planning = (folder / "plan-reference.md").read_text(encoding="utf-8")
         assert (
             "Count the story's items' entries per file in the spotted records on the default branch, "
             "open or done; each file with three or more, or one a task was stopped on (its state's "
             "`stop`), gets one trap line naming the file and the kind of problem that kept coming back."
-        ) in " ".join(text.split())
+        ) in " ".join(planning.split())

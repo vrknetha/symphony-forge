@@ -1,4 +1,6 @@
 """Init, sync and work deliver the approved agent-ready guidance."""
+from guide_text import guide_with_references
+
 import re
 import shutil
 from pathlib import Path
@@ -81,7 +83,7 @@ def test_4_the_guides_state_the_agent_ready_rules(repo, gh, tmp_path, setup):
         assert changed <= LISTED  # Existing app code stays untouched.
 
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert guide.count(BUILT_IN) == 2, host
         assert PLANNING in guide, host
         standards = " ".join((client / host / "skills/forge/standards.md")

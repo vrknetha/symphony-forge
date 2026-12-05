@@ -1,4 +1,6 @@
 """Init, sync and work deliver the after-demo instructions."""
+from guide_text import guide_with_references
+
 import re
 import shutil
 from pathlib import Path
@@ -58,7 +60,7 @@ def delivered(repo, gh, tmp_path, request):
         changed = {line.split(None, 1)[1] for line in repo.git(
             "status", "--porcelain", "-uall", cwd=client).splitlines()}
         assert changed <= LISTED  # No app file is written or removed.
-    guides = [_collapsed(client / host / "skills/forge/SKILL.md")
+    guides = [" ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
               for host in (".claude", ".codex")]
     config = client / "forge.toml"
     config.write_text(config.read_text("utf-8").replace(

@@ -7,7 +7,7 @@ from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
 STORY = "FORGE-GUIDECUT-2"
-GUIDE_WORDS = 21_600
+GUIDE_WORDS = 18_000
 MOVED = {
     "close-reference.md": (
         "A coordinator cannot dismiss a P0 or required finding.",
@@ -25,6 +25,16 @@ MOVED = {
         "Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs",
         "If an interrupted switch's fix contains only that setting and the default branch has moved",
         "Codex task repairs through the SDK use `[models.fix.codex]`.",
+    ),
+    "plan-reference.md": (
+        "wait for that task through After, then own only their files.",
+        "In which country or region must the data stay, including backups and copies held by service providers?",
+        "How long must each kind of record stay, and when must the app permanently remove it?",
+        'A finding inside the cold read\'s "What counts" boundary is cut',
+    ),
+    "fde.md": (
+        "Ask at most two questions for a fix and eight for a story",
+        "The same day, draft a recap in `docs/context/` for the customer to confirm",
     ),
     "run-reference.md": (
         'If a worker ends with a `Question:` paragraph, answer with `forge work <item> --note "<answer>"`.',
@@ -71,12 +81,16 @@ def test_3_delivered_guide_links_to_moved_rules(client_guides):
                     }, (page, link, anchor)
         assert '| "Close it" or "Land it" | See [Close and release checks](close-reference.md)' in text
         assert "## Merges and settings\n\nOpen [Merges and settings](settings-reference.md#merges-and-settings)" in text
+        assert "## Discovery\n\nFind the problem before planning. Open [Discovery](fde.md)" in text
         for pointer in (
             "settings-reference.md#worker-models-and-routing",
             "run-reference.md#steering-a-codex-worker",
             "run-reference.md#keeping-work-moving",
             "run-reference.md#keep-ci-fast",
             "run-reference.md#hotspots",
+            "plan-reference.md#planning-a-story",
+            "plan-reference.md#app-constitution",
+            "plan-reference.md#cold-read-findings",
         ):
             assert f"]({pointer})" in text
         guide_words = " ".join(text.split())
