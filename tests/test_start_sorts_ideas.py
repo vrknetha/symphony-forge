@@ -481,7 +481,8 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
         assert "forge fix start --parent <branch>" in guide
     agents = " ".join((top / "AGENTS.md").read_text("utf-8").split())
     assert 'forge start "<' in agents
-    assert "Never ask the human whether it is a story or a fix" in agents
+    # The short block assigns the decision to Forge. The guide still forbids asking.
+    assert "Let Forge decide whether it is a story or a fix" in agents
     for instruction in ("Make it a story", "Make it a fix", "Do it later", "Do it now"):
         assert instruction in agents
     if age == "new":
