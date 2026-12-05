@@ -99,7 +99,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         **{f"{host}/skills/forge/{name}-reference.md":
            (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")
-           for name in ("run", "slow-ci", "prototype", "adopt")},
+           for name in ("run", "slow-ci", "prototype", "adopt", "settings")},
         **{f"{host}/skills/forge/fde.md":
            sync._synced_text(".codex/skills/forge/fde.md", "fde.md")
            for host in (".claude", ".codex")},

@@ -21,6 +21,7 @@ SOURCES = {
         "skills/forge/standards.md": "src/forge/standards.md",
         "skills/forge/migrate-skill.md": "src/forge/templates/migrate-skill.md",
         "skills/forge/run-reference.md": "src/forge/templates/run-reference.md",
+        "skills/forge/settings-reference.md": "src/forge/templates/settings-reference.md",
         "skills/forge/slow-ci-reference.md": "src/forge/templates/slow-ci-reference.md",
         "skills/forge/prototype-reference.md": "src/forge/templates/prototype-reference.md",
         "skills/forge/adopt-reference.md": "src/forge/templates/adopt-reference.md",

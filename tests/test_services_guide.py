@@ -30,8 +30,9 @@ def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
     assert worked.returncode == 0, worked.stdout + worked.stderr
 
     for host in (".claude", ".codex"):
-        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
-        top = guide.split("| The human says |", 1)[0]
+        guide = guide_with_references(client / host / "skills/forge/SKILL.md")
+        deploy_setup = guide.split("### Mainline Deploy\n", 1)[1].split("| The human says |", 1)[0]
+        top = " ".join(deploy_setup.split())
         for instruction in (
             "Our deploy platform reads `services.toml` at the repo root",
             "When a client repo has a Dockerfile and no `services.toml`, write it before the first deployment the owner asks for",
@@ -44,7 +45,7 @@ def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
             assert instruction in top, (host, instruction)
         assert ("10. When the repo has a Dockerfile, write `services.toml` as the [deploy rules]"
                 "(SKILL.md#mainline-deploy) in the guide say, get the human's confirmation, "
-                "and add it to the adoption fix.") in guide
+                "and add it to the adoption fix.") in " ".join(guide.split())
 
     brief = " ".join(calls(log)[-1]["brief"].split())
     for instruction in (

@@ -207,7 +207,8 @@ def test_5_new_pytest_client_runs_the_proposed_picker_through_close(env, tmp_pat
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     env.checks(GREEN)
     skill = (client / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    assert "forge test --pytest {base}" in skill and "Propose a `fast_test`" in skill
+    recipes = (client / ".codex/skills/forge/settings-reference.md").read_text("utf-8")
+    assert "forge test --pytest {base}" in skill and "Propose a `fast_test`" in recipes
     config = client / "forge.toml"
     assert "fast_test" not in tomllib.loads(config.read_text("utf-8"))
     settings = config.read_text("utf-8")

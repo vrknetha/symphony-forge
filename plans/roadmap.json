@@ -933,6 +933,11 @@
       "key": "FORGE-FIXBASE-1",
       "title": "Start independent fixes from the default branch",
       "order": 137
+    },
+    {
+      "key": "FORGE-GUIDECUT-2",
+      "title": "Agents read short, opinionated guides",
+      "order": 137
     }
   ],
   "epics": [
