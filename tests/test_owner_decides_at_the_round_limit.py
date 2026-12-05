@@ -187,7 +187,7 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
         "run-reference.md": (
             "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
         ),
-        "SKILL.md": (
+        "plan-reference.md": (
             "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
         ),
     }

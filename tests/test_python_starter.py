@@ -58,7 +58,7 @@ PYTHON_GUIDANCE = (
 
 def _assert_python_guidance(client: Path):
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        guide = (client / host / "skills/forge/plan-reference.md").read_text(encoding="utf-8")
         joined = " ".join(guide.split())
         for text in PYTHON_GUIDANCE:
             assert text in joined, (host, text)

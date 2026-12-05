@@ -1,6 +1,8 @@
 """The coordinator skill forge sync writes into a repo teaches outside-Scope files the change
 needs, naming and amending fixes, marking generated files, and the Tests column's balance."""
 
+from guide_text import guide_with_references
+
 STORY = "FIX-THE-COORDINATOR-SKILL-THAT-CLIENT-REPOS"
 
 
@@ -11,7 +13,7 @@ def test_1_synced_skill_teaches_the_recent_forge_changes(repo):
 
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
-    skills = [(repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+    skills = [guide_with_references(repo.path / host / "skills/forge/SKILL.md")
               for host in (".claude", ".codex")]
     assert skills[0] == skills[1]
     closing = [(repo.path / host / "skills/forge/close-reference.md").read_text("utf-8")
