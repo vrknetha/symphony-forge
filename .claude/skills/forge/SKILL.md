@@ -413,11 +413,7 @@ hold. Stop the subagent in your session too. Stale rounds record nothing.
 `frontend`), model, checkout and brief.
 For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
 or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
-handback uses the release that opened the round, restores `forge.toml` and records a `Question:`.
-Then run `forge land` or `forge close`. For a new `forge work` round, Forge refreshes the work branch
-from the default branch before selecting the release and reading the shared review setting.
-New repos get this on setup or adoption. Existing repos get it on upgrade, including for
-rounds that are already open.
+handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
 Antigravity builds return from `agy acp`.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
@@ -676,6 +672,11 @@ words, follow each line's instruction, and read the "Known Forge issues" part at
 this guide.
 `forge next` lists any required pre-install steps before the upgrade command on the
 `Next:` line when PyPI has a newer release than the repo pins.
+
+After an upgrade, `forge handback` uses the release that opened the build round. Before a new
+round, `forge work` refreshes the work branch from the default branch, then selects the release
+and reads the shared review setting. New repos get the same behavior at setup or adoption.
+
 If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.
