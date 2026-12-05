@@ -21,7 +21,7 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "status": "fixing",
   "steps": [
     {
@@ -64,13 +64,18 @@
       "at": "2026-12-05T22:57:34.768887+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:16:12.278912+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "5abf876e-1b7e-4bdc-8531-d81b13992b12",
-    "head": "16d36d7b96f543ee7f9a7e88c56174abbe584ae0",
+    "close": "19ca4479-77ea-4d3c-832e-92a68b4648f6",
+    "head": "d36e9affad383ccc0963df472328d565fe9d032d",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "worker": "codex"
 }
