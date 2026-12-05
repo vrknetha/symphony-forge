@@ -8,6 +8,13 @@
     "runtime": "claude",
     "session": "26518c53-7541-418c-a81e-9f4aa1925767"
   },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a244f2-70d1-7331-8ef4-b1a180f42906",
+    "head": null,
+    "start": "dbfc1b34731124909ca3a7f5f6c767aa7065ced2"
+  },
   "doc": "plans/FORGE-GUIDECUT-1.md",
   "status": "approved",
   "steps": [
