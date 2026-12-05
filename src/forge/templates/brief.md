@@ -471,7 +471,25 @@ visual design (layout, type, colour, states and copy): shape before building, th
 before a demo. Run emil-design-eng's review checklist inside impeccable's one batched inspection,
 with at most one more round. Invoke emil-design-eng with a specific task, never bare. It owns
 interaction feel (press feedback, easing, durations, popovers, tooltips, drag and when not to
-animate). Follow the frontend convention's motion rules: stagger only when a list appears as a
+animate).
+
+Use the companion skill that fits the task and the app's stack:
+
+- Build motion with `animate`, coordinate several moving elements with `choreograph`, and
+  build drag, swipe or sheet gestures with `gestures`.
+- Look for useful motion with `find-animation-opportunities`, review existing motion with
+  `review-animations`, and plan motion fixes with `improve-animations`. Cut needless motion
+  with `remove-animations` and diagnose dropped frames with `animation-performance`.
+- Fix content that jumps with `fix-layout-shift`, address phone browser behavior with
+  `mobile-native`, and exercise screens with difficult data using `break-ui`.
+- Choose a UI library with `pick-ui-library`. Use `animate-expo` for React Native and Expo
+  motion and `write-swift` for Swift code.
+
+When a screen's direction is unsettled, follow **Canvas and app design** in the prototype
+reference (`.claude/skills/forge/prototype-reference.md` or
+`.codex/skills/forge/prototype-reference.md`).
+
+Follow the frontend convention's motion rules: stagger only when a list appears as a
 list; keep routine app-screen motion under 300 ms; reserve longer timing for one authored landing
 page moment; keep content visible by default and enter with `@starting-style` or transitions;
 share the ease-out token `cubic-bezier(0.23, 1, 0.32, 1)`; use CSS or the Web Animations API first

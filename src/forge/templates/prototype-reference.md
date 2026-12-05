@@ -218,6 +218,18 @@ impeccable's document step using the app-baseline list and fixed guard rules, an
 Operate mode for app screens and prototypes. `support.js` checks each canvas and renders it at 1440 and 375 pixels
 before it is shown; the plan's read refuses a failing design folder or one with no DESIGN.md.
 
+When a screen's direction is unsettled, start from the same screen job, app rules and content.
+Build two or three named versions, such as Quiet and Editorial, each with a distinct design axis
+such as layout, density or interaction. Use the existing canvas or an isolated working preview.
+Add a switcher that shows one full version at a time. Finish each version to the app's design
+rules, use real-looking content and make the relevant screen interactions work.
+
+Walk each version and the switcher in the browser. Check that each view renders and responds,
+and record a clean browser console before sharing the preview. Share a table with each version's
+name, axis, when it fits and what it costs. Let the owner choose without naming a favourite.
+If asked for another round, reuse the preview to build new versions around their preferred direction.
+Once the direction is settled, continue with the existing design and approval steps.
+
 **The client's design system.** This step needs the app's shared parts in `libs/shared/ui` and its
 theme file. A repo made with plain `forge init`, or an app of its own, may have neither; then say so
 in one line. With no app at all, change no app file: record the look that the starting-theme step
