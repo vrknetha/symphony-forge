@@ -952,26 +952,25 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        prepare(item, tool)  # Merge the default before even the release pin reads settings.
-    done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
-    top = Path(done.stdout.strip())
-    if done.returncode or not (top / "forge.toml").is_file():
+        _, top, _ = prepare(item, tool)
+        cwd = top  # Select the release in the refreshed item, even from another checkout.
+    else:
+        done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
+        if done.returncode:
+            return
+        top = Path(done.stdout.strip())
+    if not (top / "forge.toml").is_file():
         return
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
         from forge import land
         if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
             sys.exit(status)
-    pinned = ""
+    opening = ""
     if words == "handback" and ITEM.fullmatch(item):
-        from forge import codex
-        # A build round's hand-back runs on the release its checkout pinned when it was handed out,
-        # before reading a forge.toml the round may have broken, which the hand-back restores.
-        pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
-        if pending.get("head"):
-            handed = run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
-            pinned = _pin(handed.stdout)
+        from forge.native import opening_pin
+        opening = opening_pin(top, item)
     older, retired = _pin(text := (top / "forge.toml").read_text(encoding="utf-8")), re.search(r"^\s*aws_runners\s*=", text, re.M)
-    pinned = pinned or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
+    pinned = opening or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
     if pinned == __version__:
         return
     from forge import story
@@ -986,7 +985,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
             and landed_ref == f"origin/{default_branch(top)}" and _older(pinned, landed)):
         return
     branch = current_branch(top)
-    if branch == default_branch(top) and _older(pinned) and _older(landed):
+    if not opening and branch == default_branch(top) and _older(pinned) and _older(landed):
         upgrade = next((branch[4:] for branch, path in trees.items()
                         if branch.startswith("fix/") and here.get(path) == __version__), "")
         if upgrade and not retired:  # else the old pin reads it
@@ -995,7 +994,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
             return
     branches = (f"fix/{item}", f"forge/{item}", f"task/{item.replace('/', '-')}", f"story/{item}")
     folder = next((trees[branch] for branch in branches if item and branch in trees), None)
-    if folder is not None and folder != top and here.get(folder) == __version__:
+    if not opening and folder is not None and folder != top and here.get(folder) == __version__:
         refuse(REFUSALS["pin_elsewhere"], item=item, folder=folder, installed=f"v{__version__}",
                pinned=f"v{pinned}", words=words)
     # Run the pinned release through uv instead, unless this already is that run (no loop).
@@ -1033,13 +1032,17 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
 
 
 def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
-    """Run `forge <args>` through uv, using the source project when available."""
+    """Run through uv. A pending handback uses the package for its opening release."""
     from forge import land
-    source = land.checkout_command(Path(cwd or ".").resolve())
+    handback = args[:1] == ["handback"]
+    source = None if handback else land.checkout_command(Path(cwd or ".").resolve())
+    env = {**uv_env(), "FORGE_PINNED_RUN": release}
+    if handback:
+        env.pop("PYTHONPATH", None)  # Keep the invoking checkout out of the released package's imports.
     return subprocess.run(
         [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
                       f"symphony-forge=={release.removeprefix('v')}", "forge"]), *args],
-        cwd=cwd, env={**uv_env(), "FORGE_PINNED_RUN": release}).returncode
+        cwd=cwd, env=env).returncode
 
 
 def uv_env() -> dict[str, str]:
