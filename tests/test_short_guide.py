@@ -25,6 +25,11 @@ MOVED = {
         "Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs",
         "If an interrupted switch's fix contains only that setting and the default branch has moved",
         "Codex task repairs through the SDK use `[models.fix.codex]`.",
+        "Background close tries a signed-in reviewer who did not build any round.",
+        "If GitHub cancels a check on its second attempt, Forge tries it a third time.",
+        "A record-only push waits for published code checks and same-code retries even with a blocked review.",
+        "current review, even if its number changes. Only the human chooses which findings to dismiss.",
+        "The migration Harm floor applies when the change adds or edits a migration across its commits.",
     ),
     "plan-reference.md": (
         "wait for that task through After, then own only their files.",
@@ -42,6 +47,13 @@ MOVED = {
         "A stop that asks the owner needs a recorded choice with `forge close --resolve`.",
         "Forge admits each worker round by machine capacity.",
         "Problems noted before accepted client sign-off no longer count towards these lines.",
+        "A recorded result or merge frees the builder place even with an open coordinator session.",
+        "Forge ignores a dropped fix whose checkout no longer exists.",
+        "The next worker round gets those details.",
+        "When .test_durations is the only conflict, work and close keep both JSON objects' entries",
+        "Claude SDK workers get their helper roles and `general-purpose` through turn options only.",
+        "To merge only an owner decision, put the exact record path and the intended change in Done when.",
+        "Generated client CI on a `windows-*` runner wraps `forge test --change` in PowerShell.",
     ),
 }
 

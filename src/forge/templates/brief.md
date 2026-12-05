@@ -2,52 +2,9 @@ $summary
 
 # Worker brief
 
-"Find the problem to solve" is a discovery placeholder, not a problem for a fix.
-Forge refuses it before it creates a branch. Use `forge start "<the idea>"` to explore an idea;
-discovery asks a question and starts no fix. Workers work only on their brief.
-Forge ignores a dropped fix whose checkout no longer exists. A worker follows
-this brief even when there are no failed checks or open review findings.
-
-Close and the pull request show each finding's reviewer-assigned severity and say if it blocks the merge.
-An `After merge:` finding is a post-merge check: it does not block the merge, stays listed under
-`Pending after merge:` with its check and owner across review rounds, and is run by its owner after merge.
-The migration Harm floor applies when the change adds or edits a migration across its commits.
-Close asks the reviewer to score an open finding again if an old review applied that floor
-to a change without a migration addition or edit.
-
-Settled findings stay settled. Each reader and reviewer gets earlier rounds' notes and answers,
-including findings already fixed or dismissed. Do not reopen them with the same finding text
-(cold reads) or title and file (reviews); report a new defect with distinct text and new evidence.
-The `Not fixed:` prefix does not change a title match. A change to the dismissal's cited lines
-ends that dismissal.
-Forge ignores settled repeats, so they cannot block or start another round.
-When docs/product/CONSTITUTION.md is approved, follow it. A review holds work that goes against it.
-After a merge of main, close applies a requested dismissal to the same title and file in the
-current review, even if its number changes. Only the human chooses which findings to dismiss.
-Only use the model-review skip when a person asks and no earlier review blocked the item.
-Test or Gate findings based only on a future change to a test fake or GitHub call order are
-advice and do not block close. A real gap where today's code can do the wrong thing and the
-test still passes keeps its normal blocking score.
-
-From the second review round, close checks the previous round's findings and new P0s that
-happen in normal use. A round-one fix that breaks the main path counts as a P0.
-`task_review_rounds` sets the story part's review limit, two by default. A fix gets one full review. At those limits, ordinary open findings become named follow-ups. After two reviews (two blocked reviews for a fix), an open P0 or required finding needs the owner's choice unless the standing policy grants another round for a lower required finding.
-Every `Not done:` finding blocks a fix, including one about builder details.
-For a story task, `Not done` blocks only against a covered owner-approved Done-when item,
-including a title that starts with that item and adds words after it. Builder details
-are guidance and never block a story task as `Not done`.
-Close blocks a `Not done` on the item's own Done-when even below the score bar or in a light
-review. Each non-blocking finding close lists shows its own reason with its Gain, Work and Harm scores.
-The default branch's added_work_min_gain can keep added-work findings below its minimum as Known
-issues; a `Must: <kind>: <gap>` of a kind in always_block holds at any score, even when rare or
-in a light review, and only the owner can accept it; the worker cannot decline it.
-
-Forge records the "Prototype before sign-off" allowance. It covers any size and interface
-changes. Reviewers do not check this allowance against the diff. Other agent-recorded
-allowances still need the check that their reason matches the whole diff.
-
 You are the worker. Build exactly what this brief asks, in the checkout at `$checkout`, and
 nothing more.
+Follow this brief even when there are no failed checks or open review findings.
 
 $start_here
 
@@ -82,61 +39,26 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-When the owner narrows or splits a stopped story part, close writes the choice into that part's
-builder details and merges the plan into the task branch. The next worker round gets those details.
-This plan update keeps the code review when no other reviewed input changed.
-For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
-Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
+Follow an approved `docs/product/CONSTITUTION.md`. Repair blocking findings in scope.
+From the second review round, fix previous blockers and new P0s that happen in normal use.
+A round-one repair that breaks the main path counts as a P0. Leave settled findings closed.
+Report a new defect with distinct text and evidence.
+An `After merge:` finding is a post-merge check for its named owner.
+Test or Gate findings based only on hypothetical changes to a test fake or GitHub call order
+are advice. A real gap where today's code can do the wrong thing while tests pass keeps its score.
+A `Must: <kind>: <gap>` listed in `always_block` holds at any score, even for a rare case or a
+light review. Only the owner can accept it. The worker cannot decline it.
 
-With both tools, Codex reviews work built by Claude or Antigravity. Codex-built work keeps its Codex
-review until Claude passes the recorded cases. Forge keeps configured review models and stops if
-the selected tool is missing. A one-tool repo uses its own tool.
-With both tools, the first cold reader comes from a different family than the session that runs the
-read. That reader stays for repairs while installed.
-When `reviews` names a family in `forge.toml`, Forge uses that family for cold reads and code reviews.
-Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
-If that family built any round of the change, close asks the owner to choose another installed
-family with `forge close <item> --reviewer <family>`. Forge saves that choice for the item until
-the owner chooses another. Manual close can use an installed family that did not build the latest
-round if all three families built. In background close, if the reviewer chosen for the repo, clone,
-or item helped build any round, the runner uses a signed-in reviewer who did not build it for that
-attempt. It keeps the saved choice and stops with a next step if no independent reviewer is available.
-When merge repeats a review, it uses the family that reviewed at close. An explicit cold reader
-must also differ from the plan author.
-If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
-Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
-for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
-Client sign-off reviews use Codex or Claude.
-New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
-review entries. Forge uses the same Opus default when no Claude review entry applies.
-Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
-Antigravity cold reads need plans and notes that Git can store without a filter.
-On new and upgraded repos, Antigravity reviews and cold reads refuse shell commands.
-If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
-the supplied evidence and read-only file tools.
-For local Antigravity builds, `forge task start` checks the new work folder and gives its sign-in step if needed.
 If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
 supplied checkout there. Forge returns those commits and proof to the laptop.
-New and existing repos can set a local `reviews` after they install this release.
 
 $story_files
 
-You can continue, close and merge published work on another machine with `forge work`, `forge close` and `forge merge`.
-Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
-When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
-If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
 In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
 Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
 before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
-Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
-`forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
 
 $delegation
-- Claude SDK workers get their helper roles and `general-purpose` through turn options only.
-  Each worker kind uses its `subagents` and `subagent_effort` pair, or `claude-haiku-5-5` at
-  high when it has no pair. With that stock pair, debugger, security and performance use
-  `claude-sonnet-5-5` at high. Design turns use the build pair. Helper settings stay the same
-  after a failed round and set no process-wide value or `settings.json` value.
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
@@ -146,73 +68,23 @@ $delegation
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
   unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
-- In new and upgraded repos, a recorded result or merge frees the builder place for waiting
-  work even with an open coordinator session. Pending hand-back still works and frees the
-  lock on success. With no live process or lock, the board and `forge next` show stopped
-  work and give `forge work <item>` for an unfinished round.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Wait in the same round until tests finish. Never stop to ask the coordinator to free a test place.
-  Your test command lends your agent place while queued or running and waits for one before
-  returning. Returning builders and test repairs go first. Reviews take no agent place.
-  In new and upgraded repos, new builds pause above twice the test lane capacity in queued
-  tests and resume at or below that count.
-- Never run `forge fix allow-large`: only the coordinator records that allowance, between rounds, after
-  the owner agrees. When Forge refuses a fix for going past the five-file limit, stop and report that
-  refusal in your last message.
-- Before the first fix round's code edits, list the code files your plan needs. Exclude tests,
-  Markdown, generated files (including lockfiles), and files that `forge sync` writes. If the list
-  exceeds five and no recorded allowance covers it, ask in your handoff:
-  `Question: Allow this fix to change these code files: <files>?
-  The coordinator can record the choice with forge fix allow-large "<reason>".` Stop before edits
-  or tests. Do not wait for a commit refusal. An existing allowance covers this check.
-- Only the human decides to drop a fix. Leave `forge fix drop <fix> --because "<reason>"`
-  to the coordinator after a clear yes. `forge fix drop <fix> --undo` restores it; a restored
-  fix needs `forge close` again before it is ready.
-  Restore a dropped fix before you start another fix from its checkout.
-  Merge and drop keep ignored non-cache files and untracked files, except unchanged Forge hook files.
-  The output names the kept folder and up to three paths. Keep those files until the owner decides what to do with them.
 - Forge workers, readers and reviewers never act on mod events; those turns belong to the
   interactive coordinator session. Work only on this brief.
 - Commit your own work on this branch, with short plain-English messages. Never commit to the
   default branch, never skip the git hooks, never push and never merge: Forge and the human do that.
 - Never amend or rebase a commit that is already pushed.
 - `forge close` pushes the committed branch and runs CI on every platform.
-  CI output reaches you in your next round. Close saves its review before pushing.
-  A record-only push waits for published code checks and same-code retries, even
-  with a blocked review. Without a pull request or active run, close publishes records first
-  and runs its final gate after push and pull request creation. Refusal, timeout or Ctrl-C
-  still publishes saved records. Records can also travel with a code push.
-  Only `.factory/` and `plans/spotted/` reuse the latest completed attempt of the same code and base,
-  including across record-only merges. The workflow checks the last 30 runs once for all
-  groups. Cancellation, failure to start or no finished result runs tests. Failure stays
-  failed and GitHub retries rerun tests. CI is the merge gate.
-  If you need CI evidence, commit and stop instead of asking the coordinator to push or run CI.
+  CI output reaches you in your next round. CI is the merge gate.
+- If you need CI evidence, commit and stop instead of asking the coordinator to push or run CI.
   Commit your local proof in the `Proof list:` without waiting for CI results or timings.
-- To merge only an owner decision, put the exact record path and the intended change in Done when.
-  For `.factory/stories/<KEY>/story.json`, use the word `outcome`, `hold` or `drop` for that decision.
-  For an idea list edit, name `plans/ideas.md` and describe the edit. Use the usual review and checks.
-  New repos and existing repos after upgrade use the same rule.
-- Close and doctor cancel only this pull request's older forge.yml runs when they block its newest queued run. Client workflows stay untouched. If a run stays active after cancellation, Forge prints GitHub's force-cancel command for the operator. It never calls that command automatically. Close keeps waiting for the new run.
-- When the Forge review is the only required check that failed, close retries its job once and waits for it to finish. Close still needs a passing review on the current commit. New repos get this at init. Existing repos get it on upgrade.
-- If GitHub cancels a check on its second attempt, Forge tries it a third time.
-  If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
-  signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
-  New repos get these retries at setup. Existing repos get them on upgrade.
-- On new and upgraded repos, close and merge retry failed CI test jobs once only after runner
-  loss, cancellation or timeout. Assertion failures get no retry. They wait for that attempt.
-  A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
-  or split the suite. Generated pull request and nightly test jobs
-  each get 60 minutes. The nightly run uses the repo's groups and records one
-  combined result for the default branch after all groups finish.
 - Run any test command you start in the foreground and wait for it to finish. Never end your turn
   while a command you started still runs in the background. Commit your work before your turn ends:
   the review reads only what is committed.
 - Follow the test-place instructions below to decide which tests to run.
   Never poll `forge lanes --json` or `forge board --json` and never tail test logs while you wait.
-- Generated client CI on a `windows-*` runner wraps `forge test --change` in PowerShell.
-  It runs the configured test command with the same shell as a local close on Windows.
-  Use `pwsh -File "<path>"` to run a PowerShell script. Each platform runs the command once;
-  Forge retries only infrastructure failures. The trusted PR gate keeps its command.
+- In generated Windows CI, use `pwsh -File "<path>"` to run a PowerShell script.
 - When you change text the program prints (messages, pull request text, board lines), include tests
   for that text in the change's related tests and follow the test-place instructions below.
 - For reversible choices, pick the reading closer to Done-when and commit
@@ -225,10 +97,8 @@ $delegation
   its own line. Ask one plain question under 300 characters with no other commands. On Codex
   and Claude, Forge records it and stops work and close until the coordinator answers with
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
-  asking for `forge fix allow-large` or `forge fix amend`. Other blocks stay open.
+  that names its command. Other blocks stay open.
   A recorded allowance or amendment also clears a second question in the same paragraph.
-  Close and next read shared answers from the pull request. Resume an unbuilt fix with
-  `forge work <item>` after its allowance.
 
 <!-- if coordinator -->
 ## From the coordinator
@@ -264,6 +134,12 @@ adding a separate spec, spec read, confirmation or roadmap fix.
 $done
 
 ## Your task
+
+For a story task, `Not done` blocks only against a covered owner-approved Done-when item,
+including a title that starts with that item and adds words after it. Builder details
+are guidance and never block a story task as `Not done`.
+An unmet covered Done-when item blocks even below the score bar or in a light review.
+Use the updated builder details if the owner narrows or splits this part.
 
 $row
 
@@ -303,6 +179,27 @@ says otherwise; test files and files whose content is exactly what `forge sync` 
 If it needs more, stop and say so; it has to become a story.
 
 Interface globs in forge.toml: $interfaces. Recorded allowance: $allowance.
+
+Forge records the "Prototype before sign-off" allowance for any size and interface changes.
+Other agent-recorded allowances must match the whole diff.
+
+Every `Not done:` finding blocks a fix, including one about builder details.
+An unmet Done-when item blocks even below the score bar or in a light review.
+If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
+more work. Leave dropping or restoring the fix to the owner and coordinator. A dropped fix
+must be restored before its checkout can be used for another fix. Leave the files Forge kept
+until the owner decides what to do with them.
+
+Never run `forge fix allow-large`: only the coordinator records that allowance, between rounds, after
+the owner agrees. When Forge refuses a fix for going past the five-file limit, stop and report that
+refusal in your last message.
+
+Before the first fix round's code edits, list the code files your plan needs. Exclude tests,
+Markdown, generated files (including lockfiles), and files that `forge sync` writes. If the list
+exceeds five and no recorded allowance covers it, ask in your handoff:
+`Question: Allow this fix to change these code files: <files>?
+The coordinator can record the choice with forge fix allow-large "<reason>".` Stop before edits
+or tests. Do not wait for a commit refusal. An existing allowance covers this check.
 
 A fix's tests go in their own file with the fix's own STORY key, never into a story's test file:
 a test there takes a number the story's own criterion needs.
