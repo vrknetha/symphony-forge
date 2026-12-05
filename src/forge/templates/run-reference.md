@@ -382,6 +382,50 @@ no approval rule.
 
 ## Steering a Codex worker
 
+When the owner narrows or splits a stopped story part, close writes the choice into that part's
+builder details and merges the plan into the task branch. The next worker round gets those details.
+This plan update keeps the code review when no other reviewed input changed.
+For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
+Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
+
+You can continue, close and merge published work on another machine with `forge work`, `forge close` and `forge merge`.
+Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
+When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
+If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
+Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
+`forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
+
+Claude SDK workers get their helper roles and `general-purpose` through turn options only.
+Each worker kind uses its `subagents` and `subagent_effort` pair, or `claude-haiku-5-5` at
+high when it has no pair. With that stock pair, debugger, security and performance use
+`claude-sonnet-5-5` at high. Design turns use the build pair. Helper settings stay the same
+after a failed round and set no process-wide value or `settings.json` value.
+
+A recorded result or merge frees the builder place even with an open coordinator session.
+Pending hand-back still works and frees the
+lock on success. With no live process or lock, the board and `forge next` show stopped
+work and give `forge work <item>` for an unfinished round.
+
+Forge ignores a dropped fix whose checkout no longer exists.
+Forge refuses the discovery placeholder "Find the problem to solve" before it creates a fix
+branch. Use `forge start "<the idea>"` to explore the idea. Discovery asks a question and starts
+no fix.
+Only the human decides to drop a fix. Leave `forge fix drop <fix> --because "<reason>"`
+to the coordinator after a clear yes. `forge fix drop <fix> --undo` restores it; a restored
+fix needs `forge close` again before it is ready.
+Restore a dropped fix before you start another fix from its checkout.
+Merge and drop keep ignored non-cache files and untracked files, except unchanged Forge hook files.
+The output names the kept folder and up to three paths. Keep those files until the owner decides what to do with them.
+
+To merge only an owner decision, put the exact record path and the intended change in Done when.
+For `.factory/stories/<KEY>/story.json`, use the word `outcome`, `hold` or `drop` for that decision.
+For an idea list edit, name `plans/ideas.md` and describe the edit. Use the usual review and checks.
+
+Generated client CI on a `windows-*` runner wraps `forge test --change` in PowerShell.
+It runs the configured test command with the same shell as a local close on Windows.
+Use `pwsh -File "<path>"` to run a PowerShell script. Each platform runs the command once;
+Forge retries only infrastructure failures. The trusted PR gate keeps its command.
+
 See [worker models and routing](settings-reference.md#worker-models-and-routing) for builders, models and helpers.
 
 Before `forge work` can start a worker, resolve any unfinished merge in the item's checkout

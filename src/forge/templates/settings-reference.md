@@ -174,6 +174,68 @@ If all three families built the item, Forge selects an installed family that did
 the latest round. If merge needs a new review, Forge uses the family that reviewed at close.
 Use the option separately from `--show`, `--no-review` and `--resolve`.
 
+### Review routing and retries
+
+With both tools, Codex reviews work built by Claude or Antigravity. Codex-built work keeps its Codex
+review until Claude passes the recorded cases. Forge keeps configured review models and stops if
+the selected tool is missing. A one-tool repo uses its own tool.
+With both tools, the first cold reader comes from a different family than the session that runs the
+read. That reader stays for repairs while installed.
+If the configured reviewer built any round, manual close asks the owner to choose a different
+family. Background close tries a signed-in reviewer who did not build any round. It keeps the
+saved choice and stops with a next step if no independent reviewer is available.
+An explicit cold reader must differ from the plan author. Run `forge doctor --fix` if Forge needs
+the selected reader's SDK.
+Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
+for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
+Client sign-off reviews use Codex or Claude.
+New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
+review entries. Forge uses the same Opus default when no Claude review entry applies.
+Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
+Antigravity cold reads need plans and notes that Git can store without a filter.
+Antigravity reviews and cold reads refuse shell commands.
+If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
+the supplied evidence and read-only file tools.
+For a local Antigravity build, `forge task start` checks the new work folder and gives its
+sign-in step if needed.
+
+An `After merge:` finding is a post-merge check: it does not block the merge, stays listed under
+`Pending after merge:` with its check and owner across review rounds, and is run by its owner after merge.
+The migration Harm floor applies when the change adds or edits a migration across its commits.
+Close asks the reviewer to score an open finding again if an old review applied that floor
+to a change without a migration addition or edit.
+Close and the pull request show each finding's reviewer-assigned severity and whether it blocks.
+Each non-blocking finding close lists shows its own reason and its Gain, Work and Harm scores.
+
+Settled findings stay settled. Each reader and reviewer gets earlier rounds' notes and answers,
+including findings already fixed or dismissed. Do not reopen them with the same finding text
+(cold reads) or title and file (reviews); report a new defect with distinct text and new evidence.
+The `Not fixed:` prefix does not change a title match. A change to the dismissal's cited lines
+ends that dismissal.
+Forge ignores settled repeats, so they cannot block or start another round.
+After a merge of main, close applies a requested dismissal to the same title and file in the
+current review, even if its number changes. Only the human chooses which findings to dismiss.
+Reviewers do not check the recorded "Prototype before sign-off" allowance against the diff.
+They check that the reasons for other agent-recorded allowances match the whole diff.
+
+Close and doctor cancel only this pull request's older forge.yml runs when they block its newest queued run. Client workflows stay untouched. If a run stays active after cancellation, Forge prints GitHub's force-cancel command for the operator. It never calls that command automatically. Close keeps waiting for the new run.
+When the Forge review is the only required check that failed, close retries its job once and waits for it to finish. Close still needs a passing review on the current commit.
+If GitHub cancels a check on its second attempt, Forge tries it a third time.
+If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
+signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
+Close and merge retry failed CI test jobs once only after runner loss, cancellation or timeout.
+They wait for that attempt. Assertion failures get no retry.
+A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
+or split the suite. Generated pull request and nightly test jobs
+each get 60 minutes. The nightly run uses the repo's groups and records one
+combined result for the default branch after all groups finish.
+
+Close saves its review before pushing. A record-only push waits for published code checks and
+same-code retries even with a blocked review. Without a pull request or active run, close publishes
+records first, then runs its gate after push and pull request creation. Refusal, timeout or Ctrl-C
+still publishes saved records. Records can also travel with a code push. See
+[close and release checks](close-reference.md) for which changes reuse test results.
+
 ### CI runners
 
 `runner` selects the GitHub Actions runner label in the generated `forge.yml`;
