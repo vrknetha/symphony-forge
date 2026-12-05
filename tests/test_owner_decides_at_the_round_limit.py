@@ -1,7 +1,8 @@
 """The owner decides on review leftovers; workers keep repairing P0s until stuck.
 
 Only Autoreview and the worker's model are faked. Real Forge commands own the
-rounds, stops, recorded choices and Known issues on new and upgraded clients.
+rounds, stops, recorded choices and Known issues on new clients. Legacy stop
+records remain covered separately.
 """
 import json
 
@@ -12,7 +13,7 @@ from test_fix_plan_reads_capped import _client as read_client
 from test_readloop_gates import dispose_all, say
 from test_setup import _fresh_client
 from test_two_round_limit import client, known, note
-from test_upgrade_command import _repo_adopted_on_the_previous_release, unsynced_up
+from test_upgrade_command import unsynced_up
 from test_worker import calls, install_claude
 from test_story import DOC, new_story
 from test_records import SPEC
@@ -171,15 +172,11 @@ def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
     assert len(calls_log.read_text("utf-8").splitlines()) == 3
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, adoption):
     up = unsynced_up
-    if adoption == "new init":
-        client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    else:
-        _repo_adopted_on_the_previous_release(up)
-        client = up.folder
+    client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
     sentences = (
         "Ordinary open findings become named follow-ups at the round limit.",

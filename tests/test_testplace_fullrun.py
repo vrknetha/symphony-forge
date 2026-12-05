@@ -231,7 +231,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in full_job
     assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in full_job
     for name, body in _jobs(ci_workflow.split("\njobs:\n", 1)[1]).items():
-        if name not in {"full-suite", "full-suite-result", "launch-full-suite"}:
+        if name not in {"full-suite", "full-suite-result"}:
             condition = next(line for line in body.splitlines() if line.strip().startswith("if:"))
             assert "github.event_name" in condition and "pull_request" in condition
     local_tmp = tmp_path / "local-init"
@@ -239,8 +239,10 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     local_client, initialized = _fresh_client(repo, gh, local_tmp, "--actions", "no")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     local_workflow = (local_client / ".github/workflows/forge.yml").read_text("utf-8")
+    local_review = (local_client / ".github/workflows/forge-review.yml").read_text("utf-8")
     assert all(name not in local_workflow for name in
-               ("schedule:", "workflow_dispatch:", "full-suite:", "launch-full-suite:"))
+               ("schedule:", "workflow_dispatch:", "full-suite:"))
+    assert "launch-full-suite:" not in local_review
 
     adopted_repo = _adopted_repo(repo, tmp_path / "adopted-client")
     prepare_adopted_client(SimpleNamespace(repo=adopted_repo), [])

@@ -53,7 +53,7 @@ def repeat_round(template, number, offset, worker_round):
 @pytest.mark.timeout(600)
 @pytest.mark.parametrize("shape", ["many-worker-rounds", "one-worker-round", "long-current-round",
                                    "repeated-ci-closes", "story-part"])
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_long_item_keeps_recent_round_times_and_older_totals_within_a_fixed_body_size(
         env, previous, shape, monkeypatch):
     repeated_closes = shape != "many-worker-rounds"

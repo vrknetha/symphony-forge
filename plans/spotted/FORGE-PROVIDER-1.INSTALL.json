@@ -1,0 +1,301 @@
+{
+  "items": [
+    {
+      "key": "bug\tplans/REMOTE-1.md\tThe FORGE-PROVIDER-1 replan on the story branch changes REMOTE-1's approved \"What changes for you\" line without a new approval, so any branch that merges the story branch fails the pull request check until that line is approved again or restored.",
+      "kind": "bug",
+      "path": "plans/REMOTE-1.md",
+      "line": 13,
+      "text": "The FORGE-PROVIDER-1 replan on the story branch changes REMOTE-1's approved \"What changes for you\" line without a new approval, so any branch that merges the story branch fails the pull request check until that line is approved again or restored.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tChanging the budget email requests replacement of a fixed-name budget\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 317,
+      "text": "Changing the budget email requests replacement of a fixed-name budget",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 359,
+      "text": "Not done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 361,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tPreserve existing account tags when updating the stack\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 320,
+      "text": "Preserve existing account tags when updating the stack",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tStack updates discard existing owner and cost-allocation tags\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 320,
+      "text": "Stack updates discard existing owner and cost-allocation tags",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tThe template fingerprint forces an update the shipped setup policy cannot perform\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 321,
+      "text": "The template fingerprint forces an update the shipped setup policy cannot perform",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tA failed Lambda lookup triggers an unconditional code upload\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 69,
+      "text": "A failed Lambda lookup triggers an unconditional code upload",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tConfirm restoration after CloudFormation applies the new spend stop\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 106,
+      "text": "Confirm restoration after CloudFormation applies the new spend stop",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tLimit reversal to the stack-owned spend-stop action\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 94,
+      "text": "Limit reversal to the stack-owned spend-stop action",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tNot done: Plan check 75: a raised spend stop may not be armed again\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 98,
+      "text": "Not done: Plan check 75: a raised spend stop may not be armed again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 154,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tNot done: setup run again with the setting raised or removed lets machines start again\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 99,
+      "text": "Not done: setup run again with the setting raised or removed lets machines start again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tPreserve the spend block when actual cost already exceeds the raised limit\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 139,
+      "text": "Preserve the spend block when actual cost already exceeds the raised limit",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tRequire a successful Lambda code lookup before deciding to upload\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 68,
+      "text": "Require a successful Lambda code lookup before deciding to upload",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws_install.py\tReverse only the budget action owned by the Forge stack\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/aws_install.py",
+      "line": 94,
+      "text": "Reverse only the budget action owned by the Forge stack",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: Plan check 69: the guide omits the sponsor-change step for a fresh clone\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 490,
+      "text": "Not done: Plan check 69: the guide omits the sponsor-change step for a fresh clone",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tThe default branch's coordinator guide is 193,994 characters, 254 over the 193,740 limit in tests/test_guide_loads_by_topic.py, after merges that came after the last size repair, so every branch that runs this test fails it.",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1,
+      "text": "The default branch's coordinator guide is 193,994 characters, 254 over the 193,740 limit in tests/test_guide_loads_by_topic.py, after merges that came after the last size repair, so every branch that runs this test fails it.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tNot done: Plan check 69: the proof omits a sponsor-region change\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 342,
+      "text": "Not done: Plan check 69: the proof omits a sponsor-region change",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: Remove a fired spend stop while its deny policy is still attached\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 412,
+      "text": "Test: Remove a fired spend stop while its deny policy is still attached",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: removing an active spend stop lets machines start again\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 412,
+      "text": "Test: removing an active spend stop lets machines start again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tGate: test_6_third_party_contracts[gh] fails before checking GitHub\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 328,
+      "text": "Gate: test_6_third_party_contracts[gh] fails before checking GitHub",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws.py\tNot done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "kind": "edge",
+      "path": "src/forge/aws.py",
+      "line": 359,
+      "text": "Not done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tFollow-up: Make the Lambda package hash independent of the laptop OS",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 52,
+      "text": "Follow-up: Make the Lambda package hash independent of the laptop OS",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tFollow-up: identical packages hash differently on Windows and Unix",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 53,
+      "text": "Follow-up: identical packages hash differently on Windows and Unix",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/aws_install.py\tNot done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "kind": "edge",
+      "path": "src/forge/aws_install.py",
+      "line": 154,
+      "text": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/aws_fakes.py\tTest: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "kind": "edge",
+      "path": "tests/aws_fakes.py",
+      "line": 231,
+      "text": "Test: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
