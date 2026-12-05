@@ -750,6 +750,10 @@ compound components for parts that share state, custom hooks for logic with no m
 boolean prop that switches a component between modes. Review flags new code that breaks either
 rule.
 
+Follow the frontend convention and, where the app has them, build lists with `RecordList`,
+forms with `FormSection`, `MoreDetails` and `likelyDefaults`, saves with the button's
+`pending` prop, and number columns with `TableNumberCell`.
+
 Forge's how-to for each concern of the default client stack is in `$conventions`. Open a file there
 only when your task touches its concern.
 In an app with a FastAPI backend, open python.md there for the backend, API, database,
