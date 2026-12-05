@@ -40,12 +40,12 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/planrun.py",
     "tests/test_runner_plans_a_story_to_approval.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T17:05:19.935373+00:00",
@@ -77,13 +77,18 @@
     {
       "at": "2026-12-05T23:36:52.870163+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:55:50.528390+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "20a5b654-b3ac-4d00-8a56-9da68d36970c",
-    "head": "0c6da9f6de5e0e2e776670d043dd296d7a4273cc",
+    "close": "f686e5a4-98b5-43b9-8c0f-c5d90b93b69a",
+    "head": "e6598ee577da4666fa0c09b3614ab47415992755",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "why": "Forge checks for file overlaps within a draft but can leave overlaps with other stories undiscovered until a part tries to start, delaying work for days.",
   "worker": "codex"
