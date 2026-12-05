@@ -548,6 +548,50 @@ def _worktrees(root: Path) -> dict[str, Path]:
     return found
 
 
+def started_parts(top: Path, main: str, history: dict[str, Any] | None) -> dict[str, list[str] | None]:
+    """Started, unmerged parts and their branch scopes. Removed parts have no scope."""
+    from forge import task
+
+    if history is not None and "started parts" in history:
+        return history["started parts"]
+    found: dict[str, list[str] | None] = {}
+    refs = ([ref for ref in history["ref_states"] if ref.startswith(("refs/heads/task/", "refs/remotes/origin/task/"))]
+            if history is not None else repo.git("for-each-ref", "--format=%(refname)", "refs/heads/task/",
+                                                 "refs/remotes/origin/task/", cwd=top).splitlines())
+    for ref in refs:
+        branch = "task/" + ref.split("/task/", 1)[1]
+        paths = (history["ref_states"][ref] if history is not None else
+                 repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top).splitlines())
+        for rel in paths:
+            match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
+            if not match or f"task/{match[1]}-{match[2]}" != branch:
+                continue
+            key, part = match.groups()
+            item = f"{key}/{part}"
+            if (rel in history["states"] if history is not None else task._merged(main, item, top)):
+                continue
+            if task._dropped(key, top, history):
+                continue
+            if task.part_removed(top, item, history):
+                found[item] = None
+                continue
+            text = (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None else
+                    task.show(ref, f"plans/{key}.md", top) or "")
+            found[item] = task.cell_list(task.rows(task.sections(text)).get(part, {}).get("Scope", ""))
+    if history is not None:
+        history["started parts"] = found
+    return found
+
+
+def removed_part_lines(top: Path, history: dict[str, Any]) -> list[str]:
+    from forge import story
+
+    branches = {f"task/{item.replace('/', '-')}" for item, scope in
+                started_parts(top, story.landed_ref(top), history).items() if scope is None}
+    return [f"Delete the retained branch {branch}. The current story plan does not list its part."
+            for branch in sorted(branches)]
+
+
 def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     """Items on this laptop that wait for a person: a worker's open question, a stop that waits
     for the owner's choice, or a cold read stopped at its round limit. An item with a build round
@@ -570,7 +614,8 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
                 else:
                     waits = bool(codex._json(root / ".git" / "forge" / "threads" / ("task" if "/" in item else "fix") / f"{item}.json").get("question")
                                  or stop and not stop.get("choice"))
-                if waits and ("/" not in item or not task._dropped(item.split("/", 1)[0], root, None)):
+                if waits and ("/" not in item or not (task._dropped(item.split("/", 1)[0], root, None)
+                                                      or task.part_removed(root, item))):
                     found[(root.as_posix(), item)] = {"title": _title(path, item, state, True) or item,
                                                       "repo_name": root.name, "repo_root": root.as_posix()}
         except (OSError, CalledProcessError, repo.Refused):

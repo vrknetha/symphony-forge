@@ -97,9 +97,12 @@ When `reviews` names a family in `forge.toml`, Forge uses that family for cold r
 Set `reviews` in the main checkout's `forge.local.toml` to choose a different family for this clone.
 If that family built any round of the change, close asks the owner to choose another installed
 family with `forge close <item> --reviewer <family>`. Forge saves that choice for the item until
-the owner chooses another. If all three families built, Forge uses an installed family that
-did not build the latest round. When merge repeats a review, it uses the family that reviewed
-at close. An explicit cold reader must also differ from the plan author.
+the owner chooses another. Manual close can use an installed family that did not build the latest
+round if all three families built. In background close, if the reviewer chosen for the repo, clone,
+or item helped build any round, the runner uses a signed-in reviewer who did not build it for that
+attempt. It keeps the saved choice and stops with a next step if no independent reviewer is available.
+When merge repeats a review, it uses the family that reviewed at close. An explicit cold reader
+must also differ from the plan author.
 If Forge needs the selected cold reader's SDK, run `forge doctor --fix`.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.

@@ -9,6 +9,8 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 ## Start with `forge next`
 
 Start with `forge next`. It says where things stand and gives the exact next command.
+If the current story plan removes a started part, `forge next` names its retained branch once.
+The part no longer holds files for other work. The owner decides when to delete the branch.
 If it names another coordinator session, use one chat to coordinate the repo.
 All new and adopted repos get the shared guide and workspace hooks for Antigravity.
 Existing repos get them when they upgrade and run `forge sync`.
@@ -126,15 +128,15 @@ the next merge.
 | "Do it now" (an idea-list entry) | Use the owner’s new words and the idea without its deferral, as in `forge start "Do it now: add dark mode"`. Remove the entry from the main checkout while it waits, or from the new item’s branch once it starts. |
 | "Remove this feature" or "We do not need X any more" (in a client app) | `forge start "Remove the <feature> feature"`; the removal is the part's work |
 | "Let this fix go over the limit" | `forge fix allow-large "<reason>"` |
-| "Build it" | Run `forge land <item>` in the background after the item starts. Let the runner handle it if it is already running |
+| "Build it" | Let the runner build and check the started item |
 | "Run one build round" | `forge work <item>` when land prints it as the next step or a person asks for one round |
 | "Choose a builder for one item" | Add `--tool claude`, `--tool codex` or `--tool antigravity` to `forge work <item>`, `forge land <item>`, `forge task start <KEY>/<TASK>` or `forge fix start` |
 | "Tell the worker this round" | Resume with `forge land <item> --note "<text>"`. For one round, use `forge work <item> --note "<text>"` |
 | "Ask about this code" | Hand the question to the session's `explorer` subagent role |
-| "Close it" or "Is it ready?" | `forge close <item>` when land prints it as the next step or a person asks for one close |
+| "Close it" or "Is it ready?" | Use `forge next` to check readiness. Run `forge close <item>` for an explicit manual close or when a stop gives that step |
 | "What were the review findings?" | In the item checkout, `forge close <item> --show` reads the full latest saved review and all finding states without running close. |
 | "A person asks to skip the model review" | For a task or fix, run `forge close <item> --no-review --by "<name>" --reason "<why>"` only when a person asks |
-| "Land it" | Run `forge land <item>` in the background if the runner has not picked it up, or to continue a stopped run |
+| "Land it" | Let the runner move the work to merge. Run `forge land <item>` by hand when the runner cannot continue and the stop gives that step |
 | "Land everything that's ready" | `forge land --all`, run in the background; never a hand-made merge lane |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
 | "Let the agent merge" | The owner runs `forge merge enable` in a terminal outside Claude Code or Codex; never you |
@@ -177,6 +179,9 @@ Forge repo. With no chat open, it writes plans for local stories that need appro
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
+Leave routine builds and close checks to the runner.
+If the chosen reviewer helped build any round, the runner uses the first available independent
+reviewer for this attempt. It keeps the saved choice. If it cannot find one, it stops with a next step.
 It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
@@ -203,12 +208,12 @@ Codex and Antigravity also show pending merges and failures on the hooks that ca
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
-Check progress with `forge board` and `forge next`. In an open Claude Code coordinator chat, keep one
+Check progress on demand with `forge board` or plain `forge next`. In an open Claude Code coordinator chat, keep one
 `forge next --wait` command active in the background. It reports all new stops, merges, and failures
 together, even while other runs continue. Plain `forge next` still shows the full list of open stops.
 Tell the owner in one line what needs their attention. Answer questions
 that the coordinator can settle from the repo, the approved plan, or a recorded decision.
-Then start the wait again. If it says no work is left, wait until new work starts.
+Restart the wait in the same coordinator chat. If it says `No work is left.`, wait for new work before restarting it.
 The runner never approves a plan. The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a high-harm cold-read stop from before the upgrade stops
 that story while other stories continue. When a writer asks a question, add your answer under the
@@ -218,9 +223,9 @@ choices made while answering notes when asking for approval, and asks the owner 
 says a plan needs an answer. A coordinator no longer starts each approved part, starts each fix build, watches
 background runs, checks `forge next` after every merge, or copies the queue into the handoff note;
 answer notices and builders' questions instead. Each notice names the repo, the item, and its
-question, refusal with next step, or pull request link. When a start command or `forge next`
-gives `forge land <item>` as the next step, run it in the background if the runner has not
-picked up the item. Start a settings fix
+question, refusal with next step, or pull request link. When a stop needs manual recovery,
+follow its next step. Use `forge land <item>` to resume the stopped item or `forge close <item>`
+for a manual close. Start a settings fix
 with `--done` naming `forge.toml` so its worker can edit the named settings with no chat. New and
 existing repos get this on upgrade.
 
@@ -644,7 +649,9 @@ preservation review, merge, cleanup and rollback. Follow it in order.
 
 ## Waiting or stopped runs
 
-Keep one coordinator chat active for the same work. When the hook reports more than half of the context window, hand over at a quiet moment after a merge or while CI runs.
+Keep one coordinator chat active for the same work. When the hook reports more than half of the
+context window, suggest a handoff at a quiet moment after a merge or while CI runs. The owner
+may continue in the same chat.
 Before starting a round that needs `forge handback`, leave enough
 context to finish it. Before you switch chats, finish any such rounds, including
 native plan reads and builds, and run their printed `forge handback` commands in
@@ -653,10 +660,9 @@ the next step. In Claude Code, delete any session timers before `/clear`. They
 survive the clear.
 
 Forge records step-end events in its run history. The events do not start a chat
-turn. After a handover or a completion notice from the host, run `forge next` to see
-what finished and what comes next. If the run is still active, wait for its completion
-notice if the host can send it to this chat. If it cannot, use a one-shot wait, then
-run `forge next` again. Never use repeating flow-check timers (`CronCreate` or `/loop`).
+turn. Read the completion notice or the result of `forge next --wait` before deciding
+what needs attention. Use plain `forge next` when you need the full list.
+Never use repeating flow-check timers (`CronCreate` or `/loop`).
 
 When a run is waiting or stopped, read the [run reference](run-reference.md) for
 machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
@@ -696,11 +702,11 @@ approved, a task merged, a decision the owner made, a lesson learned or a mistak
 repeat. After a compaction or in a new session, read it first, then run `forge next`.
 The scratch file stays local and is never committed.
 
-At the next quiet moment after the context warning, or when the owner asks, run
+If the owner chooses to switch chats at the next quiet moment, run
 `forge hook handoff` to refresh the note. Under `## Decisions and lessons`, add one
 line per open decision, lesson and log path for your own background jobs. Add a log
 path when the job starts. If the note does not exist, run `forge hook handoff` first.
-Then tell the owner to clear the chat in one plain line. In Claude, use `/clear`.
+Tell the owner the note is ready in one plain line. In Claude, use `/clear`.
 In Codex, start a new chat.
 
 ## Hand over to another machine or person
@@ -1189,7 +1195,7 @@ Playwright Docker image tag matches the package version, then run the app's brow
 New Python starter apps keep the API contract file (`libs/shared/api-types/openapi.json`) and its types (`libs/shared/api-types/src/api-types.ts`) out of git. Existing apps keep theirs on upgrade and sync; until an app has moved over, a part that changes the API lists both files in its scope as today, so Forge still sees that those parts change the same files.
 
 When you write the next plan or fix for a Python app and `git ls-files` lists one or both of those paths, offer the owner the move-over fix in one line, before more API parts.
-On a yes, run `forge start` in the main checkout, on the default branch, not in a story, part or fix checkout: a fix started in one of those stacks on that item and cannot merge before it.
+On a yes, run `forge start` from any work folder.
 The fix changes six files (`.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and the two removed generated files), one over the five-code-file limit of a fix, so before the worker starts, run `forge fix allow-large "Move the API contract and its types out of git"` in the new fix's folder, as for any fix that corrects one kind of problem in every place it appears. The steps:
 
 1. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`. This removes only these two files from git's index, whichever of them is still tracked, and keeps them on disk. It does not stop when one of them is already untracked. Do not clean the work tree and use no path pattern.
@@ -1449,7 +1455,7 @@ It counts this release's active builder rounds in `Builds running: N of M`.
 New repos get this guidance at setup. Existing repos get it on upgrade and sync.
 Forge's background runner starts each ready part after approval and builds, closes and merges
 started parts and fixes through `forge land`. Check `forge board` and `forge next` to see progress.
-If you start an item by hand, run `forge land <item>` in the background as its first build step.
+The runner picks up items started by hand as well as items it starts.
 One machine runs work rounds on half its available cores (at least one place),
 across all its repos; the rest wait in line. Reads and reviews take no agent place.
 On GitHub Actions (`GITHUB_ACTIONS=true`), tests use all available runner cores,
@@ -1850,8 +1856,11 @@ before editing beyond the limit. Anything else needs the human's allowance or a 
 Run it when no round of that fix is running: Forge refuses it inside a worker's round, and a
 worker that meets the five-file refusal stops and reports it to you.
 
-For a follow-up to an unmerged item's findings, run `forge fix start` in that item's checkout.
-The fix starts there, and its size and interface checks count only its own changes, including
+Use `forge start` or `forge fix start` to start an independent fix from any work folder.
+Either command starts the fix from the freshly fetched remote default branch.
+For a follow-up that needs another item's commits, use `forge fix start --parent <branch>`
+with the local Forge work branch. Forge names the parent for review splits and sign-off repairs.
+The follow-up's size and interface checks count only its own changes, including
 after the underlying item lands. Close first tries a plain merge of the current default branch
 without changing the checkout. If it is clean, close keeps the branch's commits and merges when
 the pull request needs it. A clean merge needs no force-push. If the merge conflicts after the
