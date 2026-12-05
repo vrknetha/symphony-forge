@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2451d-969e-7671-8e40-f8cda065af82",
+    "head": null,
+    "start": "3aed5f1beecb2ac80c46d1dcbb494f7eb3166733"
+  },
   "doc": "plans/FORGE-COST-1.md",
   "status": "planning",
   "steps": [
