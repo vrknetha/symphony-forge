@@ -11,9 +11,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
+from collections.abc import Callable
+from contextlib import contextmanager
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -46,6 +49,57 @@ UP_TO_DATE = ("Train: GitHub requires each pull request to be up to date with {d
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 say = partial(print, flush=True)
 _active_lock = None
+_worktree_releases: set[Callable[[], None]] = set()
+
+
+@contextmanager
+def using_worktree(top: Path, item: str):
+    """Keep cleanup out from checkout lookup through the last use."""
+    repo.state_path(item)  # Validate before using the name in a lock path.
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        lease = tempfile.NamedTemporaryFile(mode="ab", dir=key.parent,
+                                            prefix=f"{key.name}.{os.getpid()}.", suffix=".use", delete=False)
+        if not codex._try_lock(lease):
+            lease.close()
+            Path(lease.name).unlink()
+            raise OSError(f"Could not protect worktree for {item}")
+
+    def release() -> None:
+        if lease.closed:
+            return
+        with codex._one_at_a_time(key):
+            codex._unlock(lease)
+            lease.close()
+            Path(lease.name).unlink()
+
+    _worktree_releases.add(release)
+    try:
+        yield
+    finally:
+        _worktree_releases.remove(release)
+        release()
+
+
+def release_for_handoff() -> None:
+    """Release this process's locks before it waits for the replacement command."""
+    _release_lock()
+    for release in _worktree_releases:
+        release()
+
+
+@contextmanager
+def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
+    """Hold the guard from the check for active users through removal."""
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        for path in key.parent.glob(f"{key.name}.*.use"):
+            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
+                continue  # This land command is done with its checkout when merge finishes.
+            if not codex._dropped_if_dead(path):
+                yield False
+                return
+        yield True
 
 
 def _release_lock() -> None:
@@ -108,7 +162,8 @@ def land(args: argparse.Namespace) -> int:
             if task._merged(main, name, top):
                 say(f"Left out {name}: its pull request already merged.")
                 continue
-            close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
+            with using_worktree(top, name):
+                close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
         return _land_all(set(args.item))
     queued = os.environ.pop(QUEUED, "") == "1"
     member, hold = os.environ.pop(TRAIN, ""), os.environ.pop(HOLD, "") == "1"
@@ -128,17 +183,18 @@ def land(args: argparse.Namespace) -> int:
         repo.refuse(REFUSALS["item_locked"], item=item)
     _active_lock = land_lock
     try:
-        if tool:
-            task.require_active(item, allow_stopped=not queued and not os.environ.get("FORGE_RUNNER"))
-            branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
-            top = task.pick_up(item, branches, tool=tool)
-            if top is None:
-                repo.refuse(close.REFUSALS["not_started"], item=item)
-        if not queued and not os.environ.get("FORGE_RUNNER"):
-            stops.lift(main_root, item)
-        if not tool:
-            top = close._worktree(item)
-        return _land_one(args, item, top, queued, member, hold, left)
+        with using_worktree(main_root, item):
+            if tool:
+                task.require_active(item, allow_stopped=not queued and not os.environ.get("FORGE_RUNNER"))
+                branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+                top = task.pick_up(item, branches, tool=tool)
+                if top is None:
+                    repo.refuse(close.REFUSALS["not_started"], item=item)
+            if not queued and not os.environ.get("FORGE_RUNNER"):
+                stops.lift(main_root, item)
+            if not tool:
+                top = close._worktree(item)
+            return _land_one(args, item, top, queued, member, hold, left)
     finally:
         _release_lock()
 
@@ -578,6 +634,16 @@ def _land_all(only: set[str]) -> int:
             codex._unlock(lock)
 
 
+def _item_worktrees(top: Path):
+    for branch, tree in story.worktrees(top).items():
+        kind, _, name = branch.partition("/")
+        if kind not in ("task", "fix", "forge") or not repo.ITEM.fullmatch(name):
+            continue
+        with using_worktree(top, name):
+            if tree.is_dir():  # Cleanup may have finished while we acquired the lease.
+                yield branch, tree
+
+
 def ready_items(top: Path, current: str) -> set[str]:
     """Other active agent-merge items with close evidence at their current head.
 
@@ -586,8 +652,8 @@ def ready_items(top: Path, current: str) -> set[str]:
     """
     found = set()
     main = story.landed_ref(top)
-    for branch, tree in story.worktrees(top).items():
-        entry = None if branch.startswith("story/") else task.branch_item(branch, tree)
+    for branch, tree in _item_worktrees(top):
+        entry = task.branch_item(branch, tree)
         if not entry:
             continue
         item, state = entry
@@ -615,8 +681,8 @@ def _queue(top: Path, only: set[str]) -> int:
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
     changes, needs, stacked, branches = [], {}, {}, {}
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
-    for branch, tree in story.worktrees(top).items():
-        found = None if branch.startswith("story/") else task.branch_item(branch, tree)
+    for branch, tree in _item_worktrees(top):
+        found = task.branch_item(branch, tree)
         if not found:
             continue
         item, state = found

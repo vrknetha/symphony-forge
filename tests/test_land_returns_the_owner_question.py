@@ -22,7 +22,7 @@ def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_pat
         _install(env.repo.bin, "gh", GH.format(python=sys.executable, remote=remote, url=URL)
                  + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     for host in (".codex", ".claude"):
-        guide = " ".join((where / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((where / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "exits with status 3 (needs a choice)" in guide
         assert "If you run Forge by hand, use the next command that close prints." in guide
     for number in (1, 2):

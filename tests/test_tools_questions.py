@@ -17,7 +17,9 @@ def test_2_questions_use_the_session_explorer_in_new_and_earlier_adopted_repos(r
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
         skill = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
-        row = next(line for line in skill.splitlines() if '"Ask about this code"' in line)
+        assert "[command recipes](settings-reference.md#choose-a-command-for-the-work)" in skill
+        recipes = (repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
+        row = next(line for line in recipes.splitlines() if '"Ask about this code"' in line)
         assert "explorer" in row
     assert _settings(repo.path, "explorer") == (
         ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))

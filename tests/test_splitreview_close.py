@@ -29,7 +29,7 @@ STORY = "FORGE-SPLITREVIEW-1"
 def test_1_close_reviews_only_conflict_repairs_and_unreviewed_edits(env, previous, case):
     client(env, previous)
     for host in (".codex", ".claude"):
-        guide = env.repo.path / host / "skills/forge/SKILL.md"
+        guide = env.repo.path / host / "skills/forge/close-reference.md"
         assert "only conflict repairs and later worker edits need review" in guide.read_text("utf-8")
     # A real test command records the app contents at the tested head, outside the repo.
     marker = env.tmp / "tested.jsonl"

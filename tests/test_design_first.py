@@ -242,20 +242,24 @@ def test_1_design_first_binds_the_screens(repo, gh, tmp_path, claude_payload, ad
     repo.git("commit", "-qm", "Save the prototype design", cwd=fix)
     accepted = repo.forge("decision", "accept", "prototype-design", "--by", "Owner", cwd=fix)
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    missing_product = repo.forge("fix", "start", "Build without product init", "--done", "Screens work", "--kind", "ui", cwd=fix)
+    missing_product = repo.forge("fix", "start", "Build without product init", "--done", "Screens work", "--kind", "ui",
+                                 "--parent", "fix/draw-screens", cwd=fix)
     assert missing_product.returncode == 1 and "PRODUCT.md" in missing_product.stderr, missing_product.stdout + missing_product.stderr
     assert "init" in missing_product.stderr and "Next:" in missing_product.stderr
     (fix / "PRODUCT.md").write_text("# Basket shop\n\nPeople save baskets and return to them.\n", encoding="utf-8")
     repo.git("add", "PRODUCT.md", cwd=fix)
     repo.git("commit", "-qm", "Record the product from design init", cwd=fix)
-    ui = repo.forge("fix", "start", "Build approved screens", "--done", "Screens work", "--kind", "ui", cwd=fix)
+    ui = repo.forge("fix", "start", "Build approved screens", "--done", "Screens work", "--kind", "ui",
+                    "--parent", "fix/draw-screens", cwd=fix)
     assert ui.returncode == 0, ui.stdout + ui.stderr
     (fix / "docs/design/prototype/screen.svg").write_text(SVG.replace("Basket", "Changed"), encoding="utf-8")
     repo.git("add", "docs/design/prototype/screen.svg", cwd=fix)
     repo.git("commit", "-qm", "Change a screen after its approval", cwd=fix)
-    refused = repo.forge("fix", "start", "Build changed screens", "--done", "Screens work", "--kind", "ui", cwd=fix)
+    refused = repo.forge("fix", "start", "Build changed screens", "--done", "Screens work", "--kind", "ui",
+                         "--parent", "fix/draw-screens", cwd=fix)
     assert refused.returncode == 1 and "approved plan" in refused.stderr, refused.stdout + refused.stderr
     accepted = repo.forge("decision", "accept", "prototype-design", "--by", "Owner", cwd=fix)
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    ui = repo.forge("fix", "start", "Build the new approved screens", "--done", "Screens work", "--kind", "ui", cwd=fix)
+    ui = repo.forge("fix", "start", "Build the new approved screens", "--done", "Screens work", "--kind", "ui",
+                    "--parent", "fix/draw-screens", cwd=fix)
     assert ui.returncode == 0, ui.stdout + ui.stderr

@@ -103,7 +103,7 @@ def test_4_guide_and_listing_show_effort_and_old_settings_still_work(repo, gh, t
     result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
     usage = 'forge ask "<question>" [--model <model>] [--effort <level>]'
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = " ".join((client / rel).read_text("utf-8").split())
         assert usage in guide and "for that question only" in guide, rel
     assert "--effort" in repo.forge("ask", "--help", cwd=client).stdout

@@ -39,20 +39,32 @@ def _live(folder: Path, run_id: str) -> Path:
     return path
 
 
+def _end(folder: Path, event: dict[str, Any]) -> None:
+    live = _live(folder, event["run_id"])
+    history = folder / "events.jsonl"
+    if progress := codex._json(live).get("progress"):
+        _append(history, progress)
+    _append(history, event)
+    live.unlink(missing_ok=True)
+
+
 def append(top: Path, event: dict[str, Any]) -> None:
     folder = repo.forge_dir(top)
     history = folder / "events.jsonl"
+    if event["event"] == "run start" and "process" not in event:
+        process = codex.identity(os.getpid()) or {"pid": os.getpid()}
+        event["process"] = {key: process[key] for key in ("pid", "started") if key in process}
     with codex._one_at_a_time(folder / "events.lock"):
         if event["event"] == "run end":
-            live = _live(folder, event["run_id"])
-            progress = codex._json(live).get("progress")
-            if progress:
-                _append(history, progress)
-        _append(history, event)
+            if not _live(folder, event["run_id"]).exists() and any(
+                    row.get("event") == "run end" and row.get("run_id") == event["run_id"]
+                    for row in _read(folder)):
+                return
+            _end(folder, event)
+        else:
+            _append(history, event)
         if event["event"] == "run start":
             codex._record(_live(folder, event["id"]), round=event.get("round"))
-        elif event["event"] == "run end":
-            live.unlink(missing_ok=True)
     if event["event"] == "item finished" or event["event"] == "run end" and event.get("kind") == "work":
         from forge import machine
         root = machine.main_checkout(top).as_posix()
@@ -123,6 +135,22 @@ def _read(folder: Path) -> list[dict[str, Any]]:
 
 
 def read(top: Path) -> list[dict[str, Any]]:
+    from forge import machine
+
     folder = repo.forge_dir(top)
     with codex._one_at_a_time(folder / "events.lock"):
-        return _read(folder)
+        rows = _read(folder)
+        ended = {row.get("run_id") for row in rows if row.get("event") == "run end"}
+        open_runs = [row for row in rows if row.get("event") == "run start"
+                     and row.get("id") not in ended and isinstance(row.get("process"), dict)
+                     and isinstance(row["process"].get("pid"), int)]
+        identities = machine._identities({row["process"]["pid"] for row in open_runs})
+        for start in open_runs:
+            if not machine._running(start["process"], identities):
+                end = {key: start[key] for key in
+                       ("item", "kind", "round", "family", "model", "effort", "requested") if key in start}
+                end.update(id=str(uuid.uuid4()), event="run end", run_id=start["id"],
+                           at=repo.now(), outcome="interrupted", end_known=False)
+                _end(folder, end)
+                rows.append(end)
+        return rows

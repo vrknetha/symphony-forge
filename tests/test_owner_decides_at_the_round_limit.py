@@ -178,16 +178,23 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
     client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
-    sentences = (
-        "Ordinary open findings become named follow-ups at the round limit.",
-        "A coordinator cannot dismiss a P0 or required finding.",
-        "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
-        "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
-        "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
-    )
+    sentences = {
+        "close-reference.md": (
+            "Ordinary open findings become named follow-ups at the round limit.",
+            "A coordinator cannot dismiss a P0 or required finding.",
+            "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
+        ),
+        "run-reference.md": (
+            "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
+        ),
+        "plan-reference.md": (
+            "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
+        ),
+    }
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        for sentence in sentences:
-            assert sentence in guide, (host, sentence)
+        for name, rules in sentences.items():
+            guide = " ".join((client / host / "skills/forge" / name).read_text("utf-8").split())
+            for rule in rules:
+                assert rule in guide, (host, name, rule)
         assert "Left open after round" not in guide
         assert "Other open notes become follow-ups" not in guide

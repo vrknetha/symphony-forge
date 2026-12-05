@@ -148,7 +148,7 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str]:
+def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
@@ -168,7 +168,7 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
                 git("merge", "--abort", cwd=top)
                 first = (f"First, finish the merge of origin/{default}: run git merge origin/{default}, "
                          "resolve conflicts, and commit it before other work.\n\n")
-        pending[item] = match, top, first
+        pending[item] = match, top, first, recovered
     return pending[item]
 
 
@@ -188,8 +188,11 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, merge_first = prepare(item, selected)
+    match, top, merge_first, recovered = prepare(item, selected)
     repo.command_fact("prepared work", top, dict).pop(item)
+    if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
+            and not merge_first and note is None and not codex.record(top, item).get("question")):
+        return False  # Land can close the completed build without spending another repair round.
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module
@@ -262,11 +265,14 @@ def _work(args: argparse.Namespace) -> bool:
     chosen, building = build_choice(kind, is_native)
     if claude:
         claude[claude.index("--effort") + 1] = chosen["effort"]
-    if not on_codex or is_native:
+    if not remote and (not on_codex or is_native):
         print(building, flush=True)
     answered = note is not None and ((asked_open or [{}])[-1].get("id") or codex.record(top, item).get("question_id"))
     if answered:
+        from forge import stops
+
         repo.record_event(top, item, "owner wait end", wait_id=answered)
+        stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
@@ -310,7 +316,7 @@ def _work(args: argparse.Namespace) -> bool:
                              and last == family and not remote and not saved.get("round_location")
                              else (None, "first turn"))
             # A Claude worker continues the item's last session, including in a replacement checkout.
-            session = None if on_codex else codex.record(top, item).get(family)
+            session = None if on_codex or remote or saved.get("round_location") else saved.get(family)
             if last != family:
                 fresh = moved if previous else fresh
             elif session:
@@ -369,7 +375,13 @@ def _work(args: argparse.Namespace) -> bool:
                 if is_native:
                     kind = native_kind
                     chosen, building = build_choice(kind, is_native)
-                ready(top, config, kind, on_codex, design=design, native=is_native)
+                if on_agy:
+                    from forge import antigravity
+                    antigravity.ready(config, kind, design)
+                else:
+                    claude = ready(top, config, kind, on_codex, design=design, native=is_native)
+                    if claude:
+                        claude[claude.index("--effort") + 1] = chosen["effort"]
                 holding.close()
                 if is_native:
                     print(building, flush=True)
@@ -379,7 +391,10 @@ def _work(args: argparse.Namespace) -> bool:
                     holding.enter_context(codex.hold(top, item, kind))
                     admission = holding.enter_context(machine.agent_slot(
                         top, "work", item, chosen["model"], chosen["effort"]))
-                    codex.recover(top, item)
+                    if on_codex:
+                        codex.recover(top, item)
+                    else:
+                        print(building, flush=True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
@@ -397,7 +412,7 @@ def _work(args: argparse.Namespace) -> bool:
         asked = ""
         nudged = ""
         try:
-            if not on_codex:
+            if not remote and not on_codex:
                 budget = repo.subagent_budget(config, "build" if design else kind.lower())
                 before = review_process.snapshot(top) if design else None
 
@@ -524,8 +539,9 @@ def _work(args: argparse.Namespace) -> bool:
                 print("Warning: the worker ended its round with changes left uncommitted, so the review "
                       f"won't see them: {', '.join(line.split(maxsplit=1)[1] for line in left)}.")
         if result["status"] != "completed":
-            why = (f"Codex reported it {result['status']}" if result["status"]
-                   else "Codex never reported its end")
+            driver = family.title() if remote else "Codex"
+            why = (f"{driver} reported it {result['status']}" if result["status"]
+                   else f"{driver} never reported its end")
             refuse(REFUSALS["turn"], why=why, log=repo.work_log(top, item), item=item)
     return False
 
@@ -723,6 +739,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                                            scope))
     else:
         on.add("fix")
+        scope = []
         fix_kind = state.get("fix_kind")
         user_facing = fix_kind == "ui"
         # Older fixes may also have received the mechanical default without choosing it.
@@ -827,6 +844,21 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         on.add("browser")
     else:
         on.add("browser-reference")
+    if user_facing or "browser" in on or untyped_fix:
+        on.add("screens")
+    uncertain = untyped_fix or bool(match["task"] and not scope)
+    if uncertain or re.search(r"\b(?:features?|modules?|record[ -]+(?:kinds?|types?))\b", topic_text, re.I):
+        on.add("starter-feature")
+    if uncertain or re.search(r"\b(?:tools?|mcp|prompts?|resources?|agents?|reports?)\b", topic_text, re.I):
+        on.add("agent-tools")
+    database_scope = any(re.search(r"(?:^|[/\\])(?:migrations|prisma|models)(?:[/\\.]|$)", path, re.I)
+                         for path in scope)
+    if uncertain or database_scope or re.search(
+            r"\b(?:databases?|tables?|columns?|index(?:es|ices)?|constraints?|migrations?|schemas?|"
+            r"prisma|alembic|quer(?:y|ies)|modules?|notifications?)\b|\.sql\b", topic_text, re.I):
+        on.add("database")
+    else:
+        on.add("database-reference")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
@@ -975,7 +1007,8 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
         if not on_agy:
             session = {**fresh_session, "id": str(uuid.uuid4())}
             codex._record(path, **{family: session})
-            codex.remember(top, item, codex._json(path))
+            if os.environ.get("FORGE_BOX_GUEST") != "1":
+                codex.remember(top, item, codex._json(path))
         if before_turn is not None:
             before_turn()
         if on_agy:
@@ -1032,7 +1065,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
                 if (event.get("type") == "result" and event.get("num_turns") != 0
                         and (event.get("result") or event.get("errors"))):
                     final_result = line.rstrip("\n")
-            if line and (not isinstance(event, dict) or event.get("type") == "result"):
+            if line and (not isinstance(event, dict) or event.get("type") == "result"
+                         or os.environ.get("FORGE_BOX_GUEST") == "1"):
                 print(line, end="", flush=True)
         worker.wait()
         ran["outcome"] = "completed" if worker.returncode == 0 and final_result is not None else "failed"
