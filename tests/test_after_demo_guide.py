@@ -48,8 +48,9 @@ def delivered(repo, gh, tmp_path, request):
         repo.git("add", "-A", cwd=client)
         repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
         repo.git("push", "-q", "origin", "main", cwd=client)
+    # Notification instructions are conditional on database work, so this fixture names notifications.
     started = repo.forge("fix", "start", "Check after demo guidance", "--done",
-                         "The after demo guidance is delivered", "--kind", "mechanical", cwd=client)
+                         "The notification guidance is delivered", "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-after-demo-guidance"
     if request.param == "previous release":

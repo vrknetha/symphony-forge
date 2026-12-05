@@ -68,8 +68,9 @@ def test_4_the_guides_state_the_agent_ready_rules(repo, gh, tmp_path, setup):
         repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
         repo.git("push", "-q", "origin", "main", cwd=client)
 
+    # Report instructions are conditional on agent-tool work, so this fixture names a report.
     started = repo.forge("fix", "start", "Check agent ready guidance", "--done",
-                         "The agent ready guidance is delivered", "--kind", "mechanical",
+                         "The agent report guidance is delivered", "--kind", "mechanical",
                          cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-agent-ready-guidance"

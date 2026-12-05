@@ -739,6 +739,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                                            scope))
     else:
         on.add("fix")
+        scope = []
         fix_kind = state.get("fix_kind")
         user_facing = fix_kind == "ui"
         # Older fixes may also have received the mechanical default without choosing it.
@@ -843,6 +844,21 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         on.add("browser")
     else:
         on.add("browser-reference")
+    if user_facing or "browser" in on or untyped_fix:
+        on.add("screens")
+    uncertain = untyped_fix or bool(match["task"] and not scope)
+    if uncertain or re.search(r"\b(?:features?|modules?|record[ -]+(?:kinds?|types?))\b", topic_text, re.I):
+        on.add("starter-feature")
+    if uncertain or re.search(r"\b(?:tools?|mcp|prompts?|resources?|agents?|reports?)\b", topic_text, re.I):
+        on.add("agent-tools")
+    database_scope = any(re.search(r"(?:^|[/\\])(?:migrations|prisma|models)(?:[/\\.]|$)", path, re.I)
+                         for path in scope)
+    if uncertain or database_scope or re.search(
+            r"\b(?:databases?|tables?|columns?|index(?:es|ices)?|constraints?|migrations?|schemas?|"
+            r"prisma|alembic|quer(?:y|ies)|modules?|notifications?)\b|\.sql\b", topic_text, re.I):
+        on.add("database")
+    else:
+        on.add("database-reference")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
