@@ -42,39 +42,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ba860644635b05e3d952229c38e39b3a32d6e9c79bb5024be95be89d582bb24e",
-    "changed": "ca0e48af8ab13b008751de3a2c63b9c90c0de8ea65c39e12fddf433c87b3d8e1",
-    "commit": "a42662422d18edd77ca73e1c5df6cfff5c40b93b",
+    "branch_diff": "20a1a06903498f693e4a84dcd8fd5fe3e427334c2deca8aaeb759bff97b095da",
+    "changed": "8250b1d49be704a0708b8823fcc2878482932556b9ee22e6f48d3fcca028ad16",
+    "commit": "cb897b344f001a55cad711e2b94fc891fc89e70f",
     "dismissals": [],
-    "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 1\nRaise: Test\nCase: normal use - an upgraded repo completes a pending worker round's handback via the current checkout instead of the opening release\n\n`tests/test_work_round_release_after_upgrade.py:36-43` puts its only `uv` assertion inside the `uv` stub and asserts only `handed.returncode == 0` in the test body. At line 29, `repo.path/forge.toml` is already updated to the current release (`config`), and the test never checks that `uv` or `earlier-source` actually ran (for example via a call log or checking `handed.stderr`). If `src/forge/repo.py:968-975` failed to select `opening_pin` or returned early before dispatching to `uv`, `host.forge(\"handback\", ...)` would run in the current checkout, never invoke the `uv` stub, exit 0, and the test would still pass.",
-        "file": "tests/test_work_round_release_after_upgrade.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 1,
-        "line": 41,
-        "priority": "P1",
-        "title": "Test: test_1_pending_handback_runs_the_release_that_opened_the_round passes even if handback never runs the opening release",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 1\nRaise: Gate\nCase: normal use - reading the updated Forge guide leaves unstated what new client repos (init or adoption) and existing client repos (on upgrade) each get\n\nThe repository review rules require every change to Forge to state what a new client repo (init or adoption of a live app) and an existing client repo (on upgrade to the new release) each get. The updated guide text at `src/forge/templates/skill.md:566-568` (and its synced copies at `.claude/skills/forge/SKILL.md:566-568` and `.codex/skills/forge/SKILL.md:566-568`) describes the handback and `forge work` pin-selection behavior, but nowhere states what new client repos and existing client repos on upgrade each receive (line 571's existing \"Init and upgrade sync this guide.\" belongs to the `tools` paragraph below).",
-        "file": "src/forge/templates/skill.md",
-        "gain": 3,
-        "harm": 1,
-        "line": 566,
-        "priority": "P1",
-        "title": "Gate: Change does not say what new and existing client repos each get",
-        "work": 1
-      }
-    ],
-    "id": "5dae90d9-b189-454f-9b36-1026f26ad495",
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b027aa24-0553-477e-a43b-b3aaa2cfc829",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -87,7 +62,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_rounds_merge_default.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:03:57.222208+00:00",
@@ -106,6 +81,10 @@
       "at": "2026-12-05T23:16:09.231967+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:20:06.189699+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
