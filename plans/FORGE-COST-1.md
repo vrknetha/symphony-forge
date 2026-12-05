@@ -1,90 +1,66 @@
 # Every run keeps its token count, and the board shows cost and time per item
 
-<n> parts · Risks: ... · New moving parts: ...
+8 parts · Risks: double counting or losing older records · New moving parts: native usage hook and dated price table
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
+- Forge records the tokens each build, review and plan read uses, including retries, commit nudges and helper agents. This works whether Forge starts the tool itself or hands work to an agent in your session. Forge shows when the tool did not report a count. There is nothing extra to run. (Source: the owner’s confirmed item cost spec, 14 Oct 2026)
+- The board shows elapsed time, waiting time, automation time, rounds, tokens by model and activity, estimated cost and the share of runs with missing counts for each story, task and fix. A story includes its parts and its own plan reads. Work that overlaps counts once in elapsed and waiting time. The same facts are available in the board’s JSON output. (Source: the owner’s confirmed item cost spec, 14 Oct 2026)
+- The existing “How it went” block in each pull request shows recorded usage and estimated API cost. Runs billed through a sign-in plan show their tokens and “on plan”. A fresh clone still shows the totals and coverage for merged work after Forge shortens old history. (Source: the owner’s confirmed item cost spec, 14 Oct 2026, and the owner’s pull request design, 27 Nov 2026)
+- New repositories get this from their first run. Existing repositories, including those adopted on an earlier release, get it after upgrading and syncing. Older counts that Forge kept still show. Missing counts stay unknown. It works from the laptop and pull requests. (Source: the owner’s confirmed item cost spec, 14 Oct 2026)
 
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+Design: none (the board adds read-only facts to existing item details, and the pull request uses its existing summary)
 
 ## Why
 
-Every run keeps its token count, and the board shows cost and time per item
-
-
+A manager needs to see the tokens and time a story, task or fix took. Forge already records some of this, but counts can go missing when runs retry, agents help with the work or old pull request history is shortened. Showing which runs reported tokens helps the manager judge the cost estimate.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and starter. Retries, commit nudges and helper threads each count once.**
+2. **Agents working inside a Claude Code or Codex session report their own usage. A missing count shows as unknown, and the coordinator’s session is left out.**
+3. **A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate, even after old history is shortened.**
+4. **Forge uses dated model prices to estimate API cost, including the reported cache-write duration. It uses the five-minute price when the duration is missing and shows “on plan” for runs billed through a sign-in plan.**
+5. **The board and its JSON output show elapsed time, waiting time, automation time, rounds, tokens by model and activity, estimated cost and the share of runs with missing counts for each story, task and fix. A story adds its parts and its own plan reads, and overlapping parts count once in elapsed and waiting time.**
+6. **The same facts are available on a laptop and in pull requests from the first run in a new repository and after upgrade and sync in an existing one. Older recorded counts still show, and missing older counts stay unknown.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+- Duplicate usage from retries, resumed agents or repeated publication could inflate estimates. Keep one receipt per attempt and prove that reprocessing the same records leaves totals unchanged.
+- Older folded history has already lost usage. Preserve every count still present and mark gaps separately, including when the number of older attempts is unknown. Shipping this change needs no destructive migration or new vendor.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Use the existing Forge event log. The first part pins one receipt contract with a stable attempt ID, the owning Forge run and item, build/read/review, provider-reported model, starter, billing basis, timestamps and optional duration. Record uncached input, cache read, five-minute cache write, one-hour cache write, cache write of unspecified duration, output and reasoning separately where reported. Preserve zero as measured and missing as unknown. A started attempt remains visible if it is interrupted or returns no usage. Keep existing round and run-end fields for their callers. A parent summary is a legacy input only if that run did not emit receipts. At the app-server boundary, use deltas between snapshots for the same thread, using a verified baseline for resumed threads. Track helper thread IDs from the owning turn and exclude any usage already in a parent report. Start a new receipt for each actual capacity retry and commit nudge. For headless Claude, use its structured result and cache split. For Autoreview, account for each launched engine process, including parallel passes or a failed process that never sends a result. Record Antigravity’s structured usage when available and keep gaps visible. Read the active billing mode from the provider or the actual invocation. Allow plan, API key or unknown, and persist only the category. A key present in the environment alone does not establish API billing. Prove through Forge commands and stubbed providers that totals equal the individual attempts, including interrupted and resumed attempts.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Apply the receipt contract only at actual build, review and cold-read entry points. `planrun` uses the same Codex driver with the `Build` label, so the label alone cannot classify a run. On the supported SSH path, include the guest’s sanitized attempt receipts for the requested build or read in its existing result and import them once, including reported receipts for a failed round. Preserve the starter from the laptop. If the guest cannot return usage, keep the observed remote attempt with unknown counts. Use the existing SSH test fixtures to prove collection and recovery without recounting a receipt. Leave planning calls out on both hosts.
+2. Reuse native offers and handbacks for attribution. For Claude Code, install a `SubagentStop` hook through sync and use the matching agent’s transcript. Correlate the stop and handback in either order, count each provider response once even when its transcript repeats usage across blocks, and use only the new usage for a resumed agent. For Codex-only native work and reads, match the child ID to the offered run. Take that child’s app-server usage from live events or replay on `thread/resume` without starting a turn. For a resumed child, require a trustworthy baseline for the offered attempt. Keep the receipt with unknown usage when the host cannot supply or safely attribute a count, including on cancellation. Exclude parent totals and unrelated agents. Keep raw transcript contents, credential values and host file paths out of the new receipt fields. Exercise synced hook and handback entry points with a child and a parent, repeated signals and absent child usage. Check that usage collection preserves existing handback and lock handling.
+3. Aggregate the existing pull request time record by model, activity and billing basis, including counts of attempts and attempts with unknown usage, token categories and measured automation duration. Fold old entries within the existing record budget using the same deduplication boundary as the time record. Preserve the price date needed for the same estimate after folding, and leave still-open attempts able to receive their final usage. A refresh or publish from a checkout with both the local events and a published record must neither add the events again nor overwrite saved data with gaps. Keep legacy run counts and token components wherever the record has them. If a folded legacy record has no attempt denominator, show incomplete historical coverage. For a story’s own cold reads, which run before there is a task pull request, carry a compact cumulative usage snapshot and a deduplication boundary in the existing read notes. Save it with the existing read commit so it follows the story into git history. Include failed attempts from the local log on the next saved read and keep them visible locally in the meantime. Merge only newer local activity into the saved story snapshot. Prove that a forced fold, a repeat publication and a fresh clone without local logs all give the same recorded totals, estimate and coverage. A clone must also recover the story’s own recorded reads without adding them to each task.
+4. Ship a dated USD rate table keyed by supported provider model and effective date, with published rates per million for uncached input, cache read, both cache-write durations and output. Cite the providers’ rate sources alongside the table and use deliberate aliases only. Price recorded API-key usage with the applicable rate, including the five-minute fallback for the unspecified cache-write bucket. Explain the fallback in the estimate. Count reasoning once when it is already in output. Distinguish complete estimates from partial subtotals and unavailable prices. Unknown billing or unsupported models remain unpriced, while plan tokens have no dollar amount and show “on plan”. Use the same calculator for the pull request and board and round for display after adding recorded usage. Prove the two cache-write rates, unspecified duration, mixed billing, partial data and an unpriced model using fixed receipt examples via publication.
+5. Use the existing item Overview and quick details, alongside the time and rounds already there. Send the same structured usage and cost data through the existing detail payload and `forge board --json`. Keep elapsed and waiting on the current overlap-aware timeline. Expose automation time separately as the sum of measured build, read and review attempt durations, excluding waiting between attempts. A story combines visible and older parts once and adds its own cold reads once. Its elapsed and waiting time still use the union of intervals, including overlapping parts. Keep recorded round meanings and counts. Show coverage as missing runs over recorded runs, plus the older-history gap when the denominator is itself unknown. Use the board’s plain wording for missing data. Exercise a story with parallel parts and its own reads, a task and a fix through the CLI and the existing board browser test. Check that older records and deferred detail loading still work.
+6. Ship the receipt readers and pricing with Forge. Use the existing init, adoption and sync paths to install the host hook and carry observable behavior into the Forge skill. A new repo fixture should record usage and publish it on its first build without a new setting or command. Extend the single earlier-to-installed upgrade test for sync and backward reading. Retain counts the older release wrote and mark absent counts as unknown. Ordinary behavior tests use new repos. The Mainline export, plan-limit display, budget enforcement, CI and sandbox cost, and historical backfill are out of scope.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| CODEX | Record Codex attempts | Receipt contract in the existing event log, pinned by a command-to-receipt test. Covers Codex build and read turns, retries, nudges and helper thread usage. | 1 | `src/forge/run_usage.py`, `src/forge/codex.py`, `src/forge/codex_turn.py`, `src/forge/planrun.py` | `tests/test_round_usage_totals.py`, `tests/test_codex_capacity_recovery.py`, `tests/stubs/codex-app-server` | | no | |
+| HEADLESS | Record headless Claude and Antigravity attempts | Build and plan-read receipts from structured provider output. Pins the Claude normalization used by the review and native parts. | 1 | `src/forge/run_usage.py`, `src/forge/repo.py`, `src/forge/worker.py`, `src/forge/story.py`, `src/forge/antigravity.py` | `tests/test_fix_reviews_and_reads_record_their_cost.py`, `tests/test_antigravity_build.py` | CODEX | no | |
+| REVIEW | Record each review attempt | Individual review receipts from the existing engine launcher, including failed starts, retries and parallel engine runs, without counting the outer review again. | 1 | `src/forge/autoreview.py`, `src/forge/review_process.py`, `src/forge/review.py` | `tests/test_fix_reviews_and_reads_record_their_cost.py`, `tests/test_antigravity_review.py` | HEADLESS | no | |
+| NATIVE | Record usage from native agents | Claude Code stop hook and Codex app-server child usage through the existing offer and handback paths. Installs the hook on init and sync. | 2, 6 | `src/forge/native.py`, `src/forge/native_usage.py`, `src/forge/codex_turn.py`, `src/forge/cli.py`, `src/forge/githooks.py`, `src/forge/sync.py`, `.claude/settings.json` | `tests/test_tools_native_work.py`, `tests/test_tools_native_reads.py`, `tests/test_handback_releases_worker_lock.py`, `tests/stubs/codex-app-server` | HEADLESS | no | |
+| REMOTE | Bring back remote run receipts | Carry build and cold-read receipts through the existing SSH round result. Check that collecting again keeps the same totals. | 1 | `src/forge/box_rounds.py`, `src/forge/box_ssh_rounds.py` | `tests/test_ssh_build_round.py`, `tests/test_ssh_read_round.py`, `tests/test_ssh_round_recovery.py` | HEADLESS | no | |
+| PUBLISH | Retain and price pull request usage | Shared grouped totals and dated rate table, used in “How it went”. Forced compaction and refresh preserve recorded counts, time and cost. Handles legacy pull requests and updates the shared skill. | 3, 4, 6 | `src/forge/time_records.py`, `src/forge/item_usage.py`, `src/forge/usage_rates.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md` | `tests/test_pr_usage_summary.py`, `tests/test_item_time_history.py`, `tests/test_folded_history_keeps_review_count.py` | REVIEW, NATIVE | yes | |
+| STORY | Carry story usage into board data | Save a story’s own reads in existing notes, feed them and the parts’ totals into the board’s existing JSON and detail data, and preserve overlap and old history. | 3, 5 | `src/forge/story.py`, `src/forge/read_notes.py`, `src/forge/board.py`, `src/forge/item_usage.py` | `tests/test_board_story_history.py`, `tests/test_board_dependency_timelines.py`, `tests/test_board_story_rounds_from_parts.py` | PUBLISH | no | |
+| BOARD | Show the numbers on the board | Add the new facts to existing item details and verify the installed experience for new and upgraded repositories. Update the shared Forge skill and its committed copies. | 5, 6 | `src/forge/board_app/item.js`, `src/forge/board_app/item.css`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md` | `tests/test_board_item_facts.py`, `tests/test_upgrade_to_installed_release.py` | STORY, REMOTE | yes | |
 
-New moving parts: none
+New moving parts: one Claude Code usage hook (2) and a shipped model-rate table that Forge maintains (4).
 
 ## Notes
+
+- Owner evidence: [confirmed item cost spec](../docs/specs/item-cost.md), [its cold read](../docs/specs/item-cost.read.md), and [the pull request usage plan](FORGE-PRUSAGE-1.md). This takes up the cost and board work that the latter left open. The board uses its existing item details and short wording as described in [Forge’s design rules](../DESIGN.md).
+- Keep each part around 400 changed lines. Keep the SSH transfer with its recovery checks and the story read snapshot with its board data checks. The event log, pull request time record and story read notes are the existing stores. Keep transient hook and provider details local. Only the Claude Code settings file already committed for Forge’s own installation is regenerated for the hook. Client init and sync get the same hook from the shared generator.
+- `codex.py` and `review.py` are at the 1,200-line ceiling. `repo.py`, `story.py`, `time_records.py` and `board.py` are close. Put new receipt, aggregation and rate logic in the scoped companion files and replace calls to the old paths in place. Keep the phase and run summaries their current callers need. Each part runs `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small` and uses the Forge CLI in behavior tests. [Repository rules](../AGENTS.md)
+- At the provider boundary, use only structured fields the installed host exposes. The Claude stop event names the child transcript separately. Codex sends usage by thread and has a resume path that can replay it. Verify this behavior on the supported host version with the protocol stub and the existing opt-in smoke route. Keep live model calls out of routine local tests. [Claude Code hooks](https://code.claude.com/docs/en/hooks#subagentstop), [Codex app-server protocol](https://developers.openai.com/codex/app-server), [Codex usage replay](https://github.com/openai/codex/blob/main/codex-rs/app-server/src/request_processors/token_usage_replay.rs)
+- For the spec’s 15 Dec 2026 check, compare receipt coverage by attempt type with its October baseline. The targets are at least 95% with counts for each measured type, an attempt record for every native build, and totals retained in every compacted pull request record. Keep attempt types separate when reporting coverage. [Success measure](../docs/specs/item-cost.md#success-measure)
