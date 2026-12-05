@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-COST-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-05T07:30:04.750554+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Every run keeps its token count, and the board shows cost and time per item",
+  "touches": 0
+}
