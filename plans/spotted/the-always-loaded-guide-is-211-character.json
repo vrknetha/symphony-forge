@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/story.py\tShipping upgrade-reference.md breaks existing sync and init inventory tests",
+      "kind": "edge",
+      "path": "src/forge/story.py",
+      "line": 102,
+      "text": "Shipping upgrade-reference.md breaks existing sync and init inventory tests",
+      "from": "review",
+      "item": "the-always-loaded-guide-is-211-character",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tMoving upgrade details out of SKILL.md breaks four existing guide tests",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 169,
+      "text": "Moving upgrade details out of SKILL.md breaks four existing guide tests",
+      "from": "review",
+      "item": "the-always-loaded-guide-is-211-character",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTest: New/upgraded guides stay 4,000 chars below limit with shipped upgrade-reference.md",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 1110,
+      "text": "Test: New/upgraded guides stay 4,000 chars below limit with shipped upgrade-reference.md",
+      "from": "review",
+      "item": "the-always-loaded-guide-is-211-character",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
