@@ -42,5 +42,5 @@ def test_2_the_guide_states_member_removal(repo, gh, tmp_path, setup):
     built_in = ("- Built in: admins invite people by email and remove members, which signs "
                 "them out at once; members cannot invite, remove people or change roles.")
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert built_in in guide, host

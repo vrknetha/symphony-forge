@@ -106,6 +106,19 @@ def hook(args: Any) -> int:
     return 0
 
 
+def author(top: Path, key: str) -> dict[str, str] | None:
+    """The approval commit's own author, independent of the plan's assignee."""
+    def read():
+        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
+                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
+        found = {}
+        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
+            for rel in paths.splitlines():
+                found.setdefault(rel, {"name": name, "email": email})
+        return found
+    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
+
+
 def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
     """The story doc's section hash when the story waits for a first or renewed approval."""
     state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"

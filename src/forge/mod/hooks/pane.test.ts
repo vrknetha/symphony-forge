@@ -334,7 +334,7 @@ test('3: buttons: a row is selected by its title; Open output and Stop run work'
   const world = machine(on)
   const { clock } = world
   let listed = [
-    run({ id: 'a', title: 'First', output_path: '/log/a' }),
+    run({ id: 'a', title: 'First', output_path: '/log/a', host: 'devbox', free: true }),
     run({ id: 'n', title: 'Native', native: true, joined_at: '2026-11-14T05:01:00+00:00' }),
     run({ id: 'q', title: 'Quiet', joined_at: '2026-11-14T05:02:00+00:00' }),
   ]
@@ -349,6 +349,7 @@ test('3: buttons: a row is selected by its title; Open output and Stop run work'
   await ui.press({ key: 'run-a' })
   await ui.press({ key: 'open-output' })
   expect(world.opened.at(-1)).toEqual({ id: 'forge-output', title: 'Run output', focus: true })
+  expect(JSON.stringify(await ui.drawn())).toContain('on devbox')
   let output = await $.ui.mount(pane('terminal', 'dock', 'forge-output'))
   expect(JSON.stringify(await output.drawn())).toContain('two')
   await output.unmount()
@@ -419,18 +420,18 @@ test('3: the desktop draws more: meters, tags, progress and the latest output', 
   const world = machine(on, 'desktop')
   const { clock } = world
   const log = `first\n\u001b[32mgreen\u001b[0m line\n${'x'.repeat(300)}\nlast\n`
-  world.lanes = () => lanes([run({ id: 'a', title: 'Build one', round: 3, output_path: '/log/a', step: 'editing land.py', elapsed: 90 }), run({ id: 'b', title: 'B', joined_at: '2026-11-14T05:01:00+00:00' }), run({ id: 'c', title: 'C', joined_at: '2026-11-14T05:02:00+00:00' })],
+  world.lanes = () => lanes([run({ id: 'a', title: 'Build one', round: 3, output_path: '/log/a', step: 'editing land.py', elapsed: 90, host: 'devbox', free: true }), run({ id: 'b', title: 'B', joined_at: '2026-11-14T05:01:00+00:00' }), run({ id: 'c', title: 'C', joined_at: '2026-11-14T05:02:00+00:00' })],
     [run({ id: 't', kind: 'test', title: 'T', progress: { done: 212, total: 640 }, joined_at: '2026-11-14T05:03:00+00:00' })])
   world.files = { '/log/a': log }
   await $.session.start(started('desktop'))
   const ui = await $.ui.mount(pane('desktop'))
   await clock.advance(1000)
   const drawn = JSON.stringify(await ui.drawn())
-  for (const word of ['Builds and reviews', '3 of 4', 'Tests', '1 of 4', 'Round 3', 'Sonnet', 'LATEST OUTPUT', '212 of 640 tests', 'Open output', 'Stop run', 'this laptop']) expect(drawn).toContain(word)
+  for (const word of ['Builds and reviews', 'on devbox', 'Tests', '1 of 4', 'Round 3', 'Sonnet', 'LATEST OUTPUT', '212 of 640 tests', 'Open output', 'Stop run', 'this laptop']) expect(drawn).toContain(word)
   for (const line of ['green line', `${'x'.repeat(119)}…`, 'last']) expect(drawn).toContain(line)
   expect(drawn).not.toContain('first')
   expect(drawn).not.toContain('\\u001b')
-  expect(drawn.match(/Builds and reviews: 3 of 4 places in use/g)?.length).toBe(1)
+  expect(drawn.match(/Builds and reviews: 2 of 4 places in use/g)?.length).toBe(1)
   // Selecting another card moves the output box and the buttons to it at once.
   await ui.press({ key: 'run-b' })
   expect(JSON.stringify(await ui.drawn())).not.toContain('LATEST OUTPUT')

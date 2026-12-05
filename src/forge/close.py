@@ -73,30 +73,17 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    tool = getattr(args, "tool", None)
-    if tool and args.resolve != "switch":
+    from forge import box_rounds, land
+    if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
-    top = _worktree(args.item, tool=tool)
-    from forge import box_rounds
-    box_rounds.require_recovered(top, args.item)
-    return checks.publish_on_exit(top, lambda: _close(args, top))
-
-
-def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
-                   requested: str | None, skip: dict[str, str] | None,
-                   merge_reviewer: str | None = None) -> dict[str, Any]:
-    family = merge_reviewer or requested or state.get("reviewer")
-    if family:
-        cfg = {**cfg, "reviews": family}
-    if merge_reviewer:
-        cfg["_merge_reviewer"] = True
-    if not skip and (family or not (state.get("review") or {}).get("skipped")):
-        review.require_engine(cfg, state, item)
-    return cfg
+    with land.using_worktree(repo.root(), args.item):
+        top = _worktree(args.item, tool=tool)
+        box_rounds.require_recovered(top, args.item)
+        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
-    from forge import backfill, nextstep, records, routing
+    from forge import backfill, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
     item = args.item
@@ -231,7 +218,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         return _merged(top, item)
 
     checks.required(top, default)
-    _review_config(routing.routed_reviews(top, cfg), state, item, reviewer, skip, merge_reviewer)
+    if os.environ.get("FORGE_RUNNER") != "1":
+        review_retry.close_config(top, routing.routed_reviews(top, cfg),
+                                  state, item, reviewer, skip, merge_reviewer)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -280,8 +269,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     task.check_settings_change(item, top, state, default)
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
-    cfg = _review_config(routing.routed_reviews(top, records.sample_data_off(top, item)),
-                         state, item, reviewer, skip, merge_reviewer)
+    cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item)),
+                                    state, item, reviewer, skip, merge_reviewer)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
@@ -464,7 +453,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         _save(top, item, state, message, *noted)
         for number, title in recorded.items():
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
-    elif noted:  # a reused clean review still records what the worker spotted
+    elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
     checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
     head = repo.git("rev-parse", "HEAD", cwd=top)
@@ -590,10 +579,10 @@ def _areas(top: Path, result: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> str:
     out, here = io.StringIO(), os.getcwd()
-    try:  # fix start works in the current checkout: the follow-up stacks on this item
+    try:
         os.chdir(top)
         with contextlib.redirect_stdout(out):
-            task.fix_start(argparse.Namespace(why=why, done=done, slug=None,
+            task.fix_start(argparse.Namespace(why=why, done=done, slug=None, parent=repo.current_branch(top),
                                               kind=state.get("fix_kind") or "mechanical"))
     finally:
         os.chdir(here)

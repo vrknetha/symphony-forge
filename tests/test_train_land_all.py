@@ -490,7 +490,7 @@ def _stacked(env, monkeypatch, base_merged: bool) -> None:
     main, env.repo.path = env.repo.path, base
     try:
         _fix(env, monkeypatch, "jj", 8, {"jj.py": "print('jj')\n"}, status="working",
-             message="Worker round\n\nProof list:\n- Done when: check: jj is changed")
+             message="Worker round\n\nProof list:\n- Done when: check: jj is changed", parent="fix/jb")
     finally:
         env.repo.path = main
     assert env.repo.forge("close", "jj").returncode == 0
