@@ -13,13 +13,13 @@ export function FormSection({ title, children }: { title: string; children: Reac
 
 export function MoreDetails({ invalid = false, children }: { invalid?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const visible = invalid || open
+  if (invalid && !open) setOpen(true)
   return (
-    <Collapsible open={visible} onOpenChange={(next) => { if (!invalid) setOpen(next) }}>
+    <Collapsible open={open} onOpenChange={(next) => { if (!invalid) setOpen(next) }}>
       <CollapsibleTrigger asChild>
         <Button type="button" variant="outline" aria-disabled={invalid || undefined}>More details</Button>
       </CollapsibleTrigger>
-      <CollapsibleContent forceMount hidden={!visible}>
+      <CollapsibleContent forceMount hidden={!open}>
         <div className="grid gap-4 pt-4">{children}</div>
       </CollapsibleContent>
     </Collapsible>
@@ -48,7 +48,7 @@ export function likelyDefaults(
     else if (source === "lastUsed") {
       try {
         const saved = document.defaultView?.localStorage.getItem(`form:${formKey}:${field}`)
-        if (saved !== null) value = JSON.parse(saved)
+        if (typeof saved === "string") value = JSON.parse(saved)
       } catch {
         // Storage can be unavailable or contain values from an earlier form.
       }

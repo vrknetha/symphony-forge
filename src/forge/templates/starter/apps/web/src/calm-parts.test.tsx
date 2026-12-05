@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FormSection, MoreDetails, likelyDefaults, rememberLastUsed } from '@app/shared-ui/components/form-section';
@@ -90,27 +91,31 @@ it('fills likely values and leaves them editable', () => {
 });
 
 it('shows optional details when a field is invalid', () => {
-  const { rerender } = render(
-    <MoreDetails>
+  const details = (invalid: boolean) => (
+    <MoreDetails invalid={invalid}>
       <label>
         Reference
         <input />
       </label>
-    </MoreDetails>,
+    </MoreDetails>
   );
-  expect(screen.getByRole('button', { name: 'More details' })).toHaveAttribute('aria-expanded', 'false');
+  const { rerender } = render(details(false));
+  const trigger = screen.getByRole('button', { name: 'More details' });
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('textbox', { name: 'Reference' })).toBeNull();
 
-  rerender(
-    <MoreDetails invalid>
-      <label>
-        Reference
-        <input />
-      </label>
-    </MoreDetails>,
-  );
-  expect(screen.getByRole('button', { name: 'More details' })).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByLabelText('Reference')).toBeTruthy();
+  rerender(details(true));
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const reference = screen.getByRole('textbox', { name: 'Reference' });
+  reference.focus();
+  fireEvent.change(reference, { target: { value: 'Order reference' } });
+
+  rerender(details(false));
+  expect(reference).toBeVisible();
+  expect(reference).toHaveFocus();
+  expect(reference).toHaveValue('Order reference');
+  fireEvent.click(trigger);
+  expect(reference).not.toBeVisible();
 });
 
 it('keeps a pending save button disabled with its label and spinner', () => {
