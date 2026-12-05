@@ -32,7 +32,15 @@ def test_1_pending_handback_runs_the_release_that_opened_the_round(rounds, monke
     monkeypatch.setenv("PYTHONPATH", (ROOT / "src").as_posix())
     # Supply the package at uv's boundary. Python's normal import order can still shadow it.
     source = (environment.tmp / "earlier-source").as_posix()
-    script = f"import sys; sys.path.append({source!r}); from forge.cli import main; raise SystemExit(main())"
+    script = f"""
+import sys
+sys.path.append({source!r})
+from forge import __version__
+from forge.cli import main
+result = main()
+print(f"Handback ran with Forge v{{__version__}}", file=sys.stderr)
+raise SystemExit(result)
+"""
     _install(repo.bin, "uv", f"""#!{sys.executable}
 import subprocess, sys
 assert sys.argv[1:6] == ["tool", "run", "--from", "symphony-forge=={OLD[1:]}", "forge"], sys.argv
@@ -41,6 +49,7 @@ sys.exit(subprocess.call([sys.executable, "-S", "-c", {script!r}, *sys.argv[6:]]
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
                         input="The earlier round is complete.")
     assert handed.returncode == 0, handed.stdout + handed.stderr
+    assert f"Handback ran with Forge {OLD}" in handed.stderr
 
 
 def test_2_work_uses_the_refreshed_items_pin_and_shared_reviews(rounds):

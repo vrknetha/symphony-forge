@@ -416,6 +416,8 @@ or stdin. With no message, the round stays open. Send any nudge and hand back ag
 handback uses the release that opened the round, restores `forge.toml` and records a `Question:`.
 Then run `forge land` or `forge close`. For a new `forge work` round, Forge refreshes the work branch
 from the default branch before selecting the release and reading the shared review setting.
+New repos get this on setup or adoption. Existing repos get it on upgrade, including for
+rounds that are already open.
 Antigravity builds return from `agy acp`.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.

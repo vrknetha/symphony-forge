@@ -952,7 +952,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        _, top, _ = prepare(item, tool)
+        _, top, _, _ = prepare(item, tool)
         cwd = top  # Select the release in the refreshed item, even from another checkout.
     else:
         done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
