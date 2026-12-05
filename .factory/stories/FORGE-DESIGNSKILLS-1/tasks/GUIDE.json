@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-DESIGNSKILLS-1-GUIDE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-05T07:29:08.953581+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-05T07:29:52.314039+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "82001c2a02cdf6fd74cd4bc1a52690de60763795",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
