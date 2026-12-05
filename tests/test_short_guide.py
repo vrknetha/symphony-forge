@@ -7,13 +7,23 @@ from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
 STORY = "FORGE-GUIDECUT-2"
-GUIDE_WORDS = 30_500
+GUIDE_WORDS = 25_000
 MOVED = {
+    "close-reference.md": (
+        "A coordinator cannot dismiss a P0 or required finding.",
+        "Read the worker's final handoff and resolve its stated blockers before `forge close`.",
+        "In local mode, close's tests and review run at the same time.",
+        "A green full run on the latest default-branch commit is required before pushing a release tag.",
+        "The output is `records_only=true` only for a push or pull request with a successful, finished run",
+    ),
     "settings-reference.md": (
         "gh api repos/{owner}/{repo}/actions/permissions",
         'forge fix amend <fix> --append "<text>"',
         "If a repair already used this minute's name",
         "Choose a family that did not build the change or write the plan",
+        "If the default branch moved after close, `forge merge` compares its new changed files",
+        "Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs",
+        "If an interrupted switch's fix contains only that setting and the default branch has moved",
     ),
 }
 
@@ -36,15 +46,31 @@ def test_3_delivered_guide_links_to_moved_rules(client_guides):
     _, guides = client_guides
     for guide in guides:
         text = guide.read_text("utf-8")
-        links = re.findall(r"\]\(([^):#]+\.md)(?:#[^)]*)?\)", text)
-        for link in links:
-            assert (guide.parent / link).is_file(), link
+        guide_links = set()
+        for page in (guide, *guide.parent.glob("*-reference.md"), guide.with_name("fde.md")):
+            for link, anchor in re.findall(
+                r"\]\(([^\s):#]+\.md)(?:#([^)]*))?\)", page.read_text("utf-8")
+            ):
+                if page == guide:
+                    guide_links.add(link)
+                target = page.parent / link
+                assert target.is_file(), (page, link)
+                if anchor:
+                    headings = re.findall(r"^#{1,6} +(.+)$", target.read_text("utf-8"), re.M)
+                    assert anchor in {
+                        re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+                        for heading in headings
+                    }, (page, link, anchor)
+        assert '| "Close it" or "Land it" | See [Close and release checks](close-reference.md)' in text
+        assert "## Merges and settings\n\nOpen [Merges and settings](settings-reference.md#merges-and-settings)" in text
+        guide_words = " ".join(text.split())
+        assert 'never change it to `"agent"` or run `forge merge enable`' in guide_words
         for name, rules in MOVED.items():
-            assert name in links
-            reference = (guide.parent / name).read_text("utf-8")
+            assert name in guide_links
+            reference = " ".join((guide.parent / name).read_text("utf-8").split())
             for rule in rules:
                 assert rule in reference
-                assert rule not in text
+                assert rule not in guide_words
 
 
 def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
