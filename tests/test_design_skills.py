@@ -18,7 +18,12 @@ STORY = "FORGE-NOSCREENS-1"
 # Installer transport has its independent owner in test_sales_install.
 @pytest.mark.platform
 @pytest.mark.parametrize("case", ["new init", "forge repo"])
-def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(repo, gh, tmp_path, case):
+def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(repo, gh, tmp_path, monkeypatch, case):
+    home = tmp_path / "home"
+    home.mkdir()
+    for variable in ("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(variable, str(home))
+
     if case == "forge repo":
         repo.git("checkout", "-q", "-b", "fix/design-skills")
         repo.write("forge.toml", f'version = "{_version(repo)}"\nrepo = "forge-source"\ntest = "true"\n')
@@ -87,7 +92,11 @@ def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(
         web = client / "apps/web/package.json"
         web.parent.mkdir(parents=True, exist_ok=True)
         if not web.exists():
+            repo.git("checkout", "-q", "-b", "fix/add-web", cwd=client)
             web.write_text('{}\n', encoding="utf-8")
+            # Init selected skills before the web app existed. Sync installs its companions.
+            synced = repo.forge("sync", cwd=client)
+            assert synced.returncode == 0, synced.stdout + synced.stderr
         checked = repo.forge("doctor", cwd=client)
         assert checked.returncode in (0, 1) and checked.stdout, checked.stdout + checked.stderr
         assert "Traceback" not in checked.stderr, checked.stderr
