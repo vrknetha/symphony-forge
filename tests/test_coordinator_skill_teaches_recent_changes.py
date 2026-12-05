@@ -15,13 +15,17 @@ def test_1_synced_skill_teaches_the_recent_forge_changes(repo):
               for host in (".claude", ".codex")]
     assert skills[0] == skills[1]
     skill = " ".join(skills[0].split())
+    recipes = [(repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
+               for host in (".claude", ".codex")]
+    assert recipes[0] == recipes[1]
+    assert ('| "Name this fix" | `forge fix start "<why>" --done "<done when>" '
+            '--kind <kind> --slug <name>` |') in recipes[0]
+    assert ('| "Change this fix\'s Done-when" | '
+            '`forge fix amend <fix> --done "<done when>" --because "<why>"` |') in recipes[0]
 
     assert "resolve that boundary before sending the note" not in skill
     for rule in ("Workers change files outside Scope that the change needs and name them",
                  "only when the change isn't needed",
-                 '| "Name this fix" | `forge fix start "<why>" --done "<done when>" --slug <name>` |',
-                 '| "Change this fix\'s Done-when" | '
-                 '`forge fix amend <fix> --done "<done when>" --because "<why>"` |',
                  "linguist-generated", ".gitattributes", "migration snapshots",
                  "only as counts",
                  "one end-to-end case per Done-when item that changes runtime behaviour",
