@@ -477,9 +477,10 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
             assert instruction in recipes
         assert "Plan a new story" not in guide
         assert "Fix this small thing" not in guide
-        assert "start an independent fix from any work folder" in guide
-        assert "freshly fetched remote default branch" in guide
-        assert "forge fix start --parent <branch>" in guide
+        closing = (top / host / "skills/forge/close-reference.md").read_text("utf-8")
+        assert "start an independent fix from any work folder" in closing
+        assert "freshly fetched remote default branch" in closing
+        assert "forge fix start --parent <branch>" in closing
     agents = " ".join((top / "AGENTS.md").read_text("utf-8").split())
     assert 'forge start "<' in agents
     # The short block assigns the decision to Forge. The guide still forbids asking.
