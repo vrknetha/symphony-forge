@@ -1,0 +1,198 @@
+{
+  "base": "3223100097d8169454217930fa62394a03ca6454",
+  "branch": "task/FORGE-FUNCSEL-1-SELECT",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "head": "7525c9364ef2484880d83fd14f7db8c28ab64275",
+      "id": "f83b9ef0-f089-41d5-a81a-a2e8e71f1104",
+      "rounds": 1,
+      "start": "d3f343b81641df78cf6074d81d01ea92ac442f4e"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/review-tests.py",
+      "file": "src/forge/templates/review-tests.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 280,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+      "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 70,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+      "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 71,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+      "work": 2
+    },
+    {
+      "area": "_functions.visit() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 51,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "work": 3
+    },
+    {
+      "area": "test_4_client_keeps_file_selection() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: New and existing client repositories keep their current test selection behavior.",
+      "work": 2
+    },
+    {
+      "area": "_run() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ad8ab9548329c0659272ef849c9c8f23daeb10a9009d864afaaf26841cff6427",
+    "changed": "8694d75f9c7a14e294e33257eb4f053eec44ccc5cb5bcd17bfc21ef9d59a5300",
+    "commit": "470800779581838bb687b4a18ac7ecdacd52864a",
+    "dismissals": [
+      {
+        "because": "known: Named follow-up at the round limit",
+        "carried": true,
+        "finding": 1
+      },
+      {
+        "because": "known: Named follow-up at the round limit",
+        "carried": true,
+        "finding": 2
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 4,
+      "2": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a grouped PR job has downloaded a release map before running this test. When `maps` omits group 1, `_run` leaves the parent job's map path and tag in the environment. Group 1 can then report a release mismatch, which fails the assertion that no map was downloaded. Clear `FORGE_FUNCTION_MAP_PATH` and `FORGE_FUNCTION_MAP_TAG` inside each group's environment before applying its explicit map settings.",
+        "file": "tests/test_function_selection.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 83,
+        "priority": "P1",
+        "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client configures `tests/test_required.py::test_required` and runs `forge test --change`. The assertions at lines 215\u2013216 pass if both runs skip that required test, even if both receipt sets are empty. Give the fixture a test the ordinary file picker selects and assert that it and the required test ran both with and without the map. The one-group comparison at lines 176\u2013179 also changes the source under test between runs. Use the same source change for both so the comparison isolates the map setting.",
+        "file": "tests/test_function_selection.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 215,
+        "priority": "P1",
+        "title": "Test: New and existing client repositories keep their current test selection behavior.",
+        "work": 2
+      }
+    ],
+    "id": "33bb7ae7-808d-4658-99f4-c552743a1327",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 3,
+  "stacked_on": "FORGE-FUNCSEL-1/RECORD",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T15:24:36.451285+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T15:24:55.612839+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:48:56.325635+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:33:48.262860+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T15:33:48.410793+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:44:48.815063+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T16:43:55.483240+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:58:29.501263+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "eb4b2091-58ad-42ec-b64b-a6e8a168481a",
+    "head": "8d1e9a68a951a331cfa6c5d6091a4c5a312277b2",
+    "keys": {},
+    "round": 2
+  },
+  "tool": "claude",
+  "worker": "claude"
+}
