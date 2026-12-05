@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, antigravity, checks, claude_sdk, close, codex, init, machine, quicktest, repo, review, story, sync, task
+from forge import __version__, antigravity, checks, claude_sdk, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -775,18 +775,24 @@ def doctor(args: argparse.Namespace) -> int:
               "codex": [codex_config.parent, Path.home() / ".agents", top / ".codex", top / ".agents"],
               "antigravity": [Path.home() / ".gemini/config", Path.home() / ".gemini/antigravity-cli",
                               Path.home() / ".gemini", top / ".agents", top / ".codex"]}
-    package = top / "package.json"
-    packages = json.loads(sync.read(package)) if package.is_file() else {}
-    dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
-    has_frontend = (any((top / path / "package.json").is_file() for path in ("frontend", "web", "apps/web"))
-                    or any(name in dependencies for name in ("react", "react-dom", "vue", "svelte", "@angular/core", "next", "vite")))
-    if has_frontend:
-        for host in (host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
-                     and (workers in (host, "split") or shutil.which(host))
-                     or host == "antigravity" and workers == "antigravity"):
-            for skill in ("impeccable", "emil-design-eng"):
-                if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
-                    add(f"{skill} is required for UI work but isn't installed where the " f"{host} worker reads skills.", INSTALL[skill])
+    hosts = [host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
+             and (workers in (host, "split") or shutil.which(host))
+             or host == "antigravity" and workers == "antigravity"]
+    client_hosts = set(hosts) & {"claude", "codex"} if cfg["repo"] == "client" else set()
+    required = design_skills.required(top) if client_hosts else ()
+    legacy = ()
+    if set(hosts) - client_hosts:
+        package = top / "package.json"
+        packages = json.loads(sync.read(package)) if package.is_file() else {}
+        dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
+        if (any((top / path).is_file() for path in design_skills.WEB_FOLDERS)
+                or design_skills.WEB_DEPS.intersection(dependencies)):
+            legacy = ("impeccable", "emil-design-eng")
+    for host in hosts:
+        for skill in required if host in client_hosts else legacy:
+            if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
+                add(f"{skill} is required for UI work but isn't installed where the "
+                    f"{host} worker reads skills.", REPAIR if host in client_hosts else INSTALL[skill])
     for line in codex.tidy(top): print(f"- {line}")
     for problem, fix in rows: print(f"- {problem}\n  Fix: {fix}")
     if local := cfg.get("local"):
