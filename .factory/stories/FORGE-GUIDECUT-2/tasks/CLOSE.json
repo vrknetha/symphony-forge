@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-GUIDECUT-2-CLOSE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-05T07:09:16.043843+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-05T07:09:53.082722+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "de4350505acb2f1ff5a2d20c997effe3dd2c52b8",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
