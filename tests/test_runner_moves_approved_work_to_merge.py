@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from conftest import GH_STUB, ROOT, _install
-from test_close import env  # noqa: F401
+from test_close import CLEAN, env  # noqa: F401
 from test_land import COMMITS, URL, _agent, land  # noqa: F401
 from test_worker import calls
 
@@ -153,8 +153,10 @@ if args[:2] == ["pr", "view"]:
         answer(state + "\\n")
     answer(json.dumps({{"number": 7, "state": state, "baseRefName": "main", "headRefName": branch,
                        "headRefOid": oid, "title": branch, "isDraft": False, "url": {url!r}}}))
+if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
+    answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:
-    head = args[args.index("--match-head-commit") + 1]
+    head =args[args.index("--match-head-commit") + 1]
     branch = next((ref for ref, oid in heads().items() if oid == head), None)
     if branch is None:
         answer("", 1)
@@ -377,6 +379,58 @@ def _approve(env, folder: Path, plan: str, claude_payload, monkeypatch) -> None:
                              {"plan": plan_text, "isAgent": False}, cwd=folder)
     approved = env.repo.forge("hook", "approval", input=json.dumps(payload), cwd=folder)
     assert approved.returncode == 0, approved.stderr
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("choice,earlier,signed_in", [
+    ("repo", "codex", True),
+    ("clone", "antigravity", True),
+    ("item", "antigravity", False),
+])
+def test_7_runner_uses_independent_reviewer_or_reports_blocker(
+        land, tmp_path, monkeypatch, choice, earlier, signed_in):
+    _install_multi_gh(land, tmp_path)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    settings = 'tools = "both"\nmerge = "agent"\n'
+    _agent(land, settings + (f'reviews = "{earlier}"\n' if choice == "repo" else ""))
+    if choice == "clone":
+        land.repo.write("forge.local.toml", f'reviews = "{earlier}"\n')
+    reply = json.dumps({"loggedIn": signed_in})
+    _install(land.repo.bin, "claude", f"#!{sys.executable}\nprint({reply!r})\n")
+    repo = land.repo
+    started = repo.forge("fix", "start", "Tidy the readme", "--slug", "tidy-readme",
+                         "--done", "The readme opens with a greeting")
+    assert started.returncode == 0, started.stdout + started.stderr
+    folder = tmp_path / "repo-fix-tidy-readme"
+    path = ".factory/fixes/tidy-readme.json"
+    state = json.loads((folder / path).read_text("utf-8"))
+    state.update(status="working", worker=earlier)
+    if choice == "item":
+        state["reviewer"] = earlier
+    land.commit(folder, path, json.dumps(state), "Record the first builder")
+    if earlier != "codex":
+        land.commit(folder, path, json.dumps({**state, "worker": "codex"}), "Switch builders")
+    land.commit(folder, "README.md", "Hello.\n",
+                "Add the greeting\n\nProof list:\n- Done when: check: read the greeting")
+    land.reviews(CLEAN)
+
+    with monkeypatch.context() as start:
+        start.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+    engines = [args[args.index("--engine") + 1]
+               for args in (call["args"] for call in land.review_calls())]
+    merged = land.repo.bin / "merged-fix-tidy-readme"
+    if signed_in:
+        assert engines == ["claude"], _runner_log(land)
+        assert merged.exists(), _runner_log(land)
+    else:
+        assert not engines and not merged.exists()
+        shown = land.repo.forge("next", "--wait", timeout=15)
+        assert shown.returncode == 0, shown.stderr
+        assert "Antigravity built tidy-readme" in shown.stdout
+        assert "No independent reviewer is signed in" in shown.stdout
+        assert "forge close tidy-readme --reviewer" in shown.stdout
 
 
 @pytest.mark.platform

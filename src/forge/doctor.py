@@ -274,7 +274,7 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board
+    from forge import board, land
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
@@ -299,6 +299,10 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
             item = task.branch_item(branch, path)
             if item:
                 name, state_record = item
+                if (branch.startswith("task/") and task.part_removed(top, name)
+                        and not task._merged(story.landed_ref(top), name, top)):
+                    del kept[path]
+                    continue
                 if (branch.startswith("story/") and state_record.get("status") not in ("done", "dropped")
                         and not _story_done(top, name)):
                     del kept[path]
@@ -314,7 +318,9 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 clean.append(str(path))
                 del kept[path]
                 continue
-            removed = _remove_finished(main, path, ref, head, report, restore_lock=restore_lock)
+            with land.worktree_cleanup(main, branch.partition("/")[2]) as allowed:
+                if not allowed: continue
+                removed = _remove_finished(main, path, ref, head, report, restore_lock=restore_lock)
             if removed is None: continue
             if removed.returncode:
                 if report is not None:
