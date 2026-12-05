@@ -1,6 +1,13 @@
 {
   "base": "a62aeab56f43299e4825a66f2cf4a7b1b5ed56c0",
   "branch": "fix/main-s-tests-fail-in-a-clean-home-tests",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2489c-32d7-7631-bf72-e01e2c95d90e",
+    "head": null,
+    "start": "d1e0df50fe889fde400bad25dc7286722ca98ca0"
+  },
   "done_when": "In a home with no user skills, a repo made by forge init that then adds a web app gets the companion design skills its workers need, and that test passes in CI",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
