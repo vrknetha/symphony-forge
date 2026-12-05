@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-REVIEWBACKUP-1-BACKUP",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-05T06:31:28.642197+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-05T06:33:49.383686+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5435c7d9968fb66db7351c5259828a7320136bdf",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
