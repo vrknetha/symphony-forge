@@ -29,7 +29,7 @@ def test_1_clients_receive_proof_list_instructions(repo, gh, tmp_path, monkeypat
     version = repo.forge("--version").stdout.split()[-1]
     client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
-    assert WORKER_RULE in flat((client / ".codex/skills/forge/SKILL.md").read_text("utf-8"))
+    assert WORKER_RULE in flat((client / ".codex/skills/forge/close-reference.md").read_text("utf-8"))
     config = client / "forge.toml"
     text = config.read_text("utf-8").replace('version = "v1.2.2"', f'version = "{version}"')
     text = text.replace('workers = "codex"', 'workers = "claude"').replace(
@@ -40,7 +40,7 @@ def test_1_clients_receive_proof_list_instructions(repo, gh, tmp_path, monkeypat
     where = Path(made.stdout.splitlines()[0].rsplit(" in ", 1)[1])
     (where / "forge.toml").write_text(text, encoding="utf-8")
     for host in (".codex", ".claude"):
-        skill = flat((where / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        skill = flat((where / host / "skills/forge/close-reference.md").read_text("utf-8"))
         assert WORKER_RULE in skill
         assert NAMES_RULE in skill
         assert REVIEW_RULE in skill

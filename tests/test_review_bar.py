@@ -102,8 +102,7 @@ def test_4_no_setting_keeps_todays_bar(env, tmp_path, case):
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     assert "added_work_min_gain =" not in config
     assert "always_block =" not in config
-    skill = (env.repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    closing = skill.split("## Closing", 1)[1]
+    closing = (env.repo.path / ".codex/skills/forge/close-reference.md").read_text("utf-8")
     assert "added_work_min_gain" in closing and "always_block" in closing
     assert "Only the owner can accept" in closing
 

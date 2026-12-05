@@ -68,3 +68,140 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
 | "Choose a reviewer for this task or fix" | Run `forge close <item> --reviewer <family>`. Forge saves the choice for this item. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`. See [Upgrade Forge](SKILL.md#upgrade-forge). |
+
+## Merges and settings
+
+The default branch starts no test run automatically after a merge. Pull requests keep their tests,
+and the nightly full run covers the default branch. A full run started by hand for a release or
+sign-off stays available. A scheduled run tests its checked-out commit even if the default branch
+moved while it waited for a runner. Laptop-test repos keep their full runs.
+The newest finished full run on the default branch, scheduled or started by hand, of
+`full_suite_workflow`, or `forge.yml` when unset, decides whether
+merges stop. If its conclusion is failure, `forge merge` refuses a story part, says to hold it,
+and names the run and the repair step on a `Next:` line. Merge the repair fix that `forge next`
+shows. Forge starts the full suite on the default branch after that fix merges. A green full run
+clears the hold without a wait for the next scheduled run. A queued, running or cancelled run does
+not clear it. Fixes can still merge so the repair can reach the default branch. A green result or
+no finished full run does not stop merges. When a person merges, land holds the story part with
+the same repair advice. `forge land <part>` exits 1 at the hold, and `forge land --all` lists the
+held part under Needs you. The hold in `forge merge` or `forge land` starts the background runner if
+none is running. The runner waits on a held part instead of stopping for you: when a newer full run
+passes, it continues the part to its normal merge step, or to the ready-to-merge handoff when a
+person merges. It leaves a part in close to a running `forge land --all` until that run ends.
+Forge cannot stop a merge on GitHub.
+
+If the default branch moved after close, `forge merge` compares its new changed files with the item's changed files.
+It merges the default branch locally to check the combined change.
+For repos with laptop tests, it runs `fast_test`, or `test` when none is set, in the one test lane with `{base}` as the
+pull request's checked head. This selects tests for incoming default-branch changes instead of
+the pull request's own files, on the combined code. It merges only after those tests pass. A failure names the failed tests
+and gives `forge work <item>` as the next step. With no
+default-branch move, merge runs no extra tests.
+For laptop tests, if the file sets do not overlap, Forge restores the original head after the local run.
+If the file sets overlap, Forge keeps the local merge, reuses the existing review and commits its coverage of the combined change.
+It pushes that commit, waits for its required checks, then merges.
+In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
+With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests; see [Slow CI](slow-ci-reference.md) for its selection rules.
+The full suite still follows the repo's `test_place`. Forge's own full run records a test map
+for each release. Client repos keep their test selection.
+When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
+It uses the already checked head when the changed files do not overlap. It publishes the combined
+change and waits for its checks when files overlap, the merge repairs a generated guide, or GitHub
+requires the pull request to be up to date. If Forge cannot read the rule, it keeps the combined check.
+The item's own guide edits can use the already checked head.
+This applies to every test runner and custom fast command.
+The wait uses the combined branch's test setting and required check names.
+A retry waits for the same saved head's checks, with those same check names.
+In CI-test repos, `forge test --change` selects the pull request's own source changes
+(`base...HEAD`) plus test files that merges from the default branch added or changed.
+The one-group rule counts only the pull request's own changes. Local-test repos keep
+all incoming changes in test selection and keep all groups after a merge.
+Repos whose tests run only on the laptop keep their local runs. The `forge-pr-check`
+check reviews the change and runs no app tests, so that check alone does not replace the local retest.
+The nightly full run on the default branch covers the rest. With no retest, the usual CI wait applies.
+Before the retest, Forge refuses uncommitted changes and names their files. After tests and
+checks, Forge fetches the default branch again. If it moved again, Forge checks the new
+commits against the item's changed files and applies the same merge rules. After five further moves,
+Forge stops and gives `forge merge <item>` as the next step.
+
+Forge leaves a pull request that changes its own merge setting to the repo owner. It compares
+the item's merge base with its head, so an older branch can merge after the owner enables agent
+merges. An already-merged pull request skips that check when tidying. Cleanup removes unchanged
+generated git hook shims and Husky's ignored rebuilt hooks; uncommitted work and later local
+commits keep the worktree in place. When another program holds the worktree open, the merge still
+finishes and keeps the local branch; close that program, then delete the folder the merge names.
+
+When `forge merge` merges a story's last task, the same squash merge records the story as done.
+Give `forge merge <KEY>/<TASK> --outcome "<outcome>"` to name what it achieved; without it Forge
+uses the story's title. The board and `forge next` read that record from git, so no outcome fix,
+extra pull request, review or CI run is needed. Stories already marked done keep their outcome.
+Use `forge story done` only to correct an outcome later, on an existing work branch that carries
+the correction through its own pull request; the command opens no branch or pull request.
+When next says a remotely merged story needs its outcome, fetch origin before recording it.
+
+The human never edits `forge.toml`; you keep it. When a setting must change, ask first with
+options, then start a settings fix whose `--done` names `forge.toml`:
+`forge fix start "<why>" --done "<done when naming forge.toml>" --kind mechanical`. The background runner builds,
+checks and merges it, and its worker edits only the named settings in `forge.toml`.
+Close refuses a settings change in `forge.toml` unless this item's Done-when names the file.
+It leaves the settings and branch change intact, so `forge land` also stops before merging.
+For a fix, run `forge fix amend <item> --done "<done when naming forge.toml>" --because "<why>"`.
+For a task part, name `forge.toml` in the plan's covered Done-when details in the task checkout
+and commit the plan there. These details do not change the approved numbered result.
+Then run `forge close <item>` again. A version-pin-only difference still passes.
+Initial migration and adoption keep their new settings until their first pull request merges.
+The worker brief permits edits to `forge.toml` when the fix's Done-when or the story part's
+covered Done-when, including its details, names the file.
+
+Use `[models.build.antigravity]`, `[models.fix.antigravity]` or `[models.lite.antigravity]`
+(in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Forge uses the account's default model when the entry is absent.
+Gemini 4 Neon uses `gemini-4-neon` and needs a plan above Free and Plus. Repair rounds resume
+on the same machine and raise effort after a failed check or blocking finding. Forge installs
+its command guard and skills path in a separate profile for each worktree. Sign in with Google,
+a Gemini API key or Vertex AI.
+
+A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go in the git-ignored
+`forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
+When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
+the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
+for this clone in `forge.local.toml`. Follow the reviewer Forge names.
+For code review on a single task or fix, run `forge close <item> --reviewer <family>` with
+`claude`, `codex` or `antigravity`. Choose an installed family that did not build any round
+of the item. The command choice takes priority over the saved item choice, then Forge uses the
+clone and repository settings and defaults. A valid choice stays with the item until you
+choose another. Forge uses it when another model review is needed, including in the background.
+If all three families built the item, Forge selects an installed family that did not build
+the latest round. If merge needs a new review, Forge uses the family that reviewed at close.
+Use the option separately from `--show`, `--no-review` and `--resolve`.
+
+### CI runners
+
+`runner` selects the GitHub Actions runner label in the generated `forge.yml`;
+it defaults to `"ubuntu-24.04"` because the starters' Playwright 1.56 browser installer
+does not support Ubuntu 26.04. Sync preserves explicit runner settings.
+Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs,
+with one group or several groups. All other jobs use `runner`.
+Without `test_runner`, all jobs use `runner`. Set the label in `forge.toml` in a settings fix whose `--done` names `forge.toml`, then run `forge sync`.
+`runners` names the CI runner provider: `"off"` (the default) or `"aws"`, for private repos with Linux tests only. To turn it on, ask the owner; a first settings fix whose `--done` names `forge.toml` sets `runners = "aws"`, `aws_account = "<12-digit account>/<region>"` and optionally `aws_spend_stop = <dollars>` to stop new machines. A person then runs `forge lanes --runners setup` (first run `--budget` and `--email`, whose email later runs keep; `--max-machines` 1-4, default 2; not with `--box`). It checks the repo, Node, AWS sign-in, quota and IT ops' policy (`forge/templates/aws/forge-setup-policy.json`), makes the AWS stack and prints the cost and budget email step. `forge lanes --runners status` and `forge lanes --runners off` name this clone's stack; with `runners = "off"`, all three refuse. Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account. Only after setup reports verified does a second settings fix set `test_runner = "forge-aws"`. Forge refuses the retired `aws_runners` setting, even empty, and the `forge lanes --aws` flag: before you upgrade, remove `aws_runners` in a settings fix, keeping its account and region for `aws_account` if wanted; if the newer release is already installed, start that fix from the default checkout, which pins the older release.
+For self-hosted Linux runners, initialise with
+`forge init --runner self-hosted`, or set `runner = "self-hosted"` (or a custom label) in an
+existing repo's fix whose `--done` names `forge.toml`, then run `forge sync`. The jobs set up uv and Python, and install
+Node for Node tests, respecting version files or engines with Node 22 as the fallback.
+Close and land keep waiting while checks are queued. The wait line shows minutes observed
+queued during this wait: shared runners may be busy or no runner may match the runner setting.
+Only `forge doctor` reports a likely missing runner, when a current check has been queued at
+least five minutes and no matching job started in its sample of this repo's runs created in
+the last seven days. It reads at most 100 newest runs, skips successful runs, and reads one
+page of latest jobs per remaining run, without earlier attempts or older runs. Make a
+matching runner available or correct the setting in a settings fix whose `--done` names `forge.toml`; run `forge sync` only if you
+change the runner setting. Keep the required checks enabled.
+
+### Enable agent merges
+
+If an interrupted switch's fix contains only that setting and the default branch has moved, it rebuilds the same fix on the
+current default branch, preserving its other settings. It leaves remote work outside that fix
+alone and refuses to replace a remote branch that changes after its check. The owner still
+merges the pull request. Close checks this generated fix mechanically instead of asking a model:
+only `forge.toml`'s top-level `merge = "agent"` may change, with all other parsed settings equal
+to the fix's merge base. Extra changes are refused without review. Tests and CI still run;
+every other item keeps its model review.

@@ -14,7 +14,10 @@ def test_1_synced_skill_teaches_the_recent_forge_changes(repo):
     skills = [(repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
               for host in (".claude", ".codex")]
     assert skills[0] == skills[1]
-    skill = " ".join(skills[0].split())
+    closing = [(repo.path / host / "skills/forge/close-reference.md").read_text("utf-8")
+               for host in (".claude", ".codex")]
+    assert closing[0] == closing[1]
+    skill = " ".join((skills[0] + closing[0]).split())
     recipes = [(repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
                for host in (".claude", ".codex")]
     assert recipes[0] == recipes[1]
