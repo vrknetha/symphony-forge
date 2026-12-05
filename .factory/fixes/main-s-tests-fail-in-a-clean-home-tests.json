@@ -1,0 +1,16 @@
+{
+  "base": "a62aeab56f43299e4825a66f2cf4a7b1b5ed56c0",
+  "branch": "fix/main-s-tests-fail-in-a-clean-home-tests",
+  "done_when": "In a home with no user skills, a repo made by forge init that then adds a web app gets the companion design skills its workers need, and that test passes in CI",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-05T23:48:22.888221+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "Main's tests fail in a clean home: tests/test_design_skills.py::test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them[new init] adds a web app after init, then forge doctor reports 'animate is required for UI work but isn't installed' for the claude and codex workers. It passes only on a machine whose user skill folders already hold animate. It fails every pull request's CI that selects it (backup reviewer, handback, file overlaps)."
+}
