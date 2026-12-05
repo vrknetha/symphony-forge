@@ -470,10 +470,11 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
     repo, top, _, _, age, _ = intake
     for host in (".claude", ".codex"):
         guide = " ".join((top / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        recipes = (top / host / "skills/forge/settings-reference.md").read_text("utf-8")
         assert 'forge start "<' in guide
         assert "Never ask the human whether it is a story or a fix" in guide
         for instruction in ("Make it a story", "Make it a fix", "Do it later", "Do it now"):
-            assert instruction in guide
+            assert instruction in recipes
         assert "Plan a new story" not in guide
         assert "Fix this small thing" not in guide
         assert "start an independent fix from any work folder" in guide

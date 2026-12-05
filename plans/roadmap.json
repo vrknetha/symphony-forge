@@ -899,6 +899,11 @@
       "order": 78
     },
     {
+      "key": "FORGE-GUIDECUT-2",
+      "title": "Agents read short, opinionated guides",
+      "order": 137
+    },
+    {
       "key": "FORGE-DESIGNSKILLS-1",
       "title": "Give client UI builders the design skills they need",
       "order": 137

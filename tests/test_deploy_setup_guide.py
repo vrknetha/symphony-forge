@@ -58,8 +58,9 @@ def test_1_the_guides_give_the_one_time_deploy_setup(repo, gh, tmp_path, setup):
         "Deploy dev, and wait until dev reports healthy. Always deploy dev first",
     )
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        top = guide.split("| The human says |", 1)[0]
+        guide = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        deploy_setup = guide.split("### Mainline Deploy\n", 1)[1].split("| The human says |", 1)[0]
+        top = " ".join(deploy_setup.split())
         for instruction in (
             "is its deploy setup, and that request is the explicit request above",
             "skip a step that is already done",
