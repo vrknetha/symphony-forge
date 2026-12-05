@@ -1,13 +1,13 @@
 ---
 reader: codex (its own default model)
-read_at: 2026-12-05T02:16:14.769321+00:00
-seconds: 277.432
-read_hash: e2f51ea8e81695e0c42c8bbeca9e8abf9495f857
-round: 1
-passed: no
-doc_seen: e2f51ea8e81695e0c42c8bbeca9e8abf9495f857
+read_at: 2026-12-05T02:23:08.503448+00:00
+seconds: 193.599
+read_hash: 6037545dd0804db143e1e64f16d04d95d1a63036
+round: 2
+passed: yes
+doc_seen: 6037545dd0804db143e1e64f16d04d95d1a63036
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: c666db6652d6d3af362407d52b1559354e1f83f0
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a243f8-ac5c-75e3-a379-9b1942b96b46
 session:
@@ -73,3 +73,21 @@ Disposition: keep the narrowed rule must hold everywhere; the baseline's last ch
    Gain 2, Work 2, Harm 1
 
 No runtime tests ran; repository status and both diffs remained clean.
+
+## Round 2
+
+7. Advisory: Disputed keep 2: modification time does not prove which commit a screenshot shows.
+   Raise: Functional. `plans/FORGE-CALM-1.md:95` accepts any screenshot newer than HEAD’s commit time. A teammate can commit at 10:01, while this machine screenshots its older checkout at 10:02. Close then fetches and advances to the teammate’s commit (`src/forge/close_remote.py:111–118`), and the older screen passes the timestamp check. The proposed test only rejects a file deliberately dated before the commit.
+   Case: normal use - close brings in published work from another machine.
+   Gain 3, Work 2, Harm 2
+
+8. Advisory: Disputed keep 3: Antigravity’s second review copy drops the screenshots.
+   Raise: Functional. `plans/FORGE-CALM-1.md:95` copies PNGs into the first review checkout without tracking them. Antigravity creates another copy using only `git ls-files` (`src/forge/antigravity.py:218–225`, called through `src/forge/review_process.py:151–161`). The PNGs disappear before that reviewer starts. The proposed stub opens files in the first checkout, so it misses this path.
+   Case: normal use - a client selects Antigravity for review.
+   Gain 3, Work 2, Harm 2
+
+9. Advisory: Gate: the new browser-test step lacks the required brief or guide update.
+   Raise: Gate. `plans/FORGE-CALM-1.md:97` newly tells builders to run browser tests after committing, but puts that instruction only in `conventions/testing.md`. SHOTS owns neither the worker brief nor the coordinator guide (`plans/FORGE-CALM-1.md:105`); GUIDE’s planned brief edits do not include this step. `AGENTS.md:144–146` requires a brief or guide update in the same change.
+   Gain 3, Work 1, Harm 2
+
+No runtime tests ran; the pre-existing story-record edit remained unchanged.
