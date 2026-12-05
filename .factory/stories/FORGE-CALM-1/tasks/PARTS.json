@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 51,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 16,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,54 +50,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f6bcaa2e953d9306a0165840aa58b043d0e7974fcb318b34c5ffbde268301213",
-    "changed": "02edf59c7c2d6fd876a4942efd5c44bef25ce8a99887b406277bd12f75980fba",
-    "commit": "15baf9d4ae663234a1e581e558f91eb553145318",
+    "branch_diff": "f7a10420a59875555bcfce2697faf1d8d7d91a38a6522ddbd2d851856d22fabc",
+    "changed": "7cbd0e6f6168fb5dae405f2eccf69798493ea161355436f4c0bad231f7963a71",
+    "commit": "2dd8df951303ffeaaa7877c8cc3e4f6b881e2f9d",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. Every new app's `test` command fails at typecheck, so its `tests` check is red from the first commit.\nEvidence: `form-section.tsx:50` reads `document.defaultView?.localStorage.getItem(...)`. In lib.dom, `Document.defaultView` can be null, so the optional chain gives `string | null | undefined`. Line 51 only rules out `null`, so `JSON.parse(saved)` receives `string | undefined`. Under `\"strict\": true` (`tsconfig.base.json:4`) that is error TS2345. `apps/web/tsconfig.json:23` includes `../../libs/shared/ui/src/**/*`, and `apps/web/project.json:27` runs `tsc --noEmit -p apps/web/tsconfig.json` as part of `pnpm run typecheck`. The starter's `test` script runs that typecheck (`package.json:17`, `scripts/test.mjs:112`). Vitest strips types, so `calm-parts.test.tsx` still passes and hides the error.\nFix: `if (typeof saved === \"string\") value = JSON.parse(saved)`.\nCase: normal use - a new app made with `forge init --starter` (React or Python) runs its test command or CI.",
-        "file": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
-        "gain": 4,
-        "harm": 3,
-        "line": 51,
-        "priority": "P1",
-        "title": "Starter typecheck fails: JSON.parse gets a value that may be undefined in likelyDefaults",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional. The section is open only while `invalid` is true, so it snaps shut as soon as the error clears. The field the person is typing in is hidden and loses keyboard focus.\nEvidence: `form-section.tsx:16` sets `visible = invalid || open`, and `open` stays false because `onOpenChange` is ignored while invalid (line 18) and nothing sets `open` to true when `invalid` turns true. Line 22 hides the content with `hidden={!visible}`. With react-hook-form, `reValidateMode` defaults to `onChange`, so after a failed submit the error clears on the first keystroke that makes the value valid. Example: an optional email under More details is \"a@b\", submit shows the error, the person types \"a@b.c\" on the way to \"a@b.com\", `invalid` becomes false, and the section closes with focus inside a hidden element. The test (`calm-parts.test.tsx:91-113`) never sets `invalid` back to false, so it misses this.\nFix: keep the section open once it has been opened for an error, for example set `open` to true when `invalid` is true.\nCase: normal use - a person corrects a validation error on an optional field after submitting.",
-        "file": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
-        "gain": 3,
-        "harm": 3,
-        "line": 16,
-        "priority": "P1",
-        "title": "MoreDetails closes while the person fixes an invalid optional field, hiding the input that has focus",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nNo test would fail if `RecordList` dropped right alignment for number columns, which is the Done-when 4 clause \"right-aligned numbers\".\nEvidence: `calm-parts.test.tsx:22` marks column 2 as `numeric` but only counts headers. `tests/test_calm_parts.py:57` only checks that the text `TableNumberHead`/`TableNumberCell` appears in `table.tsx`. If `record-list.tsx` rendered every column with `TableCell`, or `TableNumberCell` lost `text-right tabular-nums`, every test would still pass.\nFix: one assertion in the record-list case that the numeric column's cells carry right alignment and tabular digits.",
-        "file": "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
-        "gain": 2,
-        "harm": 1,
-        "line": 22,
-        "priority": "P2",
-        "title": "Follow-up: right-aligned number columns are not checked by any test",
-        "work": 1
-      }
-    ],
-    "id": "ad74ba45-1fe1-4451-9dc9-58954fcb2935",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1dc8691d-6166-495d-8bd8-99e2ecd56224",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-05T06:31:01.322487+00:00",
@@ -116,6 +81,10 @@
       "at": "2026-12-05T06:51:22.269137+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-05T06:56:20.314702+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
