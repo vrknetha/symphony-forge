@@ -29,14 +29,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f2158830e56b1abb0081f7b53e83ed67ea530a1e6bb99686033ebe31d32b7768",
+    "branch_diff": "402eac922642fa1dd24f19d9097dafb13c4d25ecd73a350c23aa1c6c92dd6c0f",
     "changed": "a492b302612c00125d2d09c3cf4c32baf6c8a25fe25024bdc082beb5ec66a7b6",
-    "commit": "5af945f02234ad052d1ed1c0332a4f512d4ba113",
+    "commit": "dbb00164f9c356cffe8ff699a71ea7824b0d3f5c",
     "dismissals": [],
     "family": "claude",
     "finding_numbers": {},
     "findings": [],
-    "id": "926c5b1c-7eb6-458e-aa7c-09801fe7bb9d",
+    "id": "8b7e0c92-8b04-49d1-9ea8-49da7aa10782",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -45,7 +45,7 @@
     "src/forge/planrun.py",
     "tests/test_runner_plans_a_story_to_approval.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:05:19.935373+00:00",
@@ -82,6 +82,10 @@
       "at": "2026-12-05T23:55:50.528390+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:59:30.832627+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
