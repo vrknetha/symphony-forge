@@ -10,9 +10,9 @@ from test_task import DOC, story
 from test_worker import ROOT, calls, install_claude
 
 STORY = "FORGE-GUIDECUT-2"
-ALWAYS_WORDS = 6_100
+ALWAYS_WORDS = 4_500
 PREVIOUS_MECHANICAL_BRIEF = 8_729  # Same stub and fix at 1e6661b73.
-CUT = 1_400
+CUT = 3_000
 
 TOPICS = {
     "starter-feature": "The fixed list, Python.",
@@ -59,8 +59,11 @@ def _mechanical(render):
 
 @pytest.mark.platform
 def test_2_brief_fits_both_word_budgets(rendered_brief):
-    rendered_words = len(_mechanical(rendered_brief).split())
+    brief = _mechanical(rendered_brief)
+    rendered_words = len(brief.split())
     assert rendered_words <= PREVIOUS_MECHANICAL_BRIEF - CUT, rendered_words
+    assert "Every `Not done:` finding blocks a fix" in brief
+    assert "For a story task, `Not done` blocks" not in brief
 
     template = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     front = template.split("<!-- prototype-proof -->\n", 1)[0]
