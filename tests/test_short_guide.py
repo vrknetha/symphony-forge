@@ -7,7 +7,7 @@ from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
 STORY = "FORGE-GUIDECUT-2"
-GUIDE_WORDS = 25_000
+GUIDE_WORDS = 21_600
 MOVED = {
     "close-reference.md": (
         "A coordinator cannot dismiss a P0 or required finding.",
@@ -24,6 +24,14 @@ MOVED = {
         "If the default branch moved after close, `forge merge` compares its new changed files",
         "Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs",
         "If an interrupted switch's fix contains only that setting and the default branch has moved",
+        "Codex task repairs through the SDK use `[models.fix.codex]`.",
+    ),
+    "run-reference.md": (
+        'If a worker ends with a `Question:` paragraph, answer with `forge work <item> --note "<answer>"`.',
+        "Any failed check ends the wait at once, even while other checks are queued or running.",
+        "A stop that asks the owner needs a recorded choice with `forge close --resolve`.",
+        "Forge admits each worker round by machine capacity.",
+        "Problems noted before accepted client sign-off no longer count towards these lines.",
     ),
 }
 
@@ -63,6 +71,14 @@ def test_3_delivered_guide_links_to_moved_rules(client_guides):
                     }, (page, link, anchor)
         assert '| "Close it" or "Land it" | See [Close and release checks](close-reference.md)' in text
         assert "## Merges and settings\n\nOpen [Merges and settings](settings-reference.md#merges-and-settings)" in text
+        for pointer in (
+            "settings-reference.md#worker-models-and-routing",
+            "run-reference.md#steering-a-codex-worker",
+            "run-reference.md#keeping-work-moving",
+            "run-reference.md#keep-ci-fast",
+            "run-reference.md#hotspots",
+        ):
+            assert f"]({pointer})" in text
         guide_words = " ".join(text.split())
         assert 'never change it to `"agent"` or run `forge merge enable`' in guide_words
         for name, rules in MOVED.items():
