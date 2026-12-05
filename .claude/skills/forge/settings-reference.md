@@ -205,3 +205,139 @@ merges the pull request. Close checks this generated fix mechanically instead of
 only `forge.toml`'s top-level `merge = "agent"` may change, with all other parsed settings equal
 to the fix's merge base. Extra changes are refused without review. Tests and CI still run;
 every other item keeps its model review.
+
+## Worker models and routing
+
+See [worker steering and session recovery](run-reference.md#steering-a-codex-worker) for questions, notes and resume errors.
+
+`--tool` saves the builder for that item, including later rounds started by the background
+runner. Use it at task or fix start to choose before the first round. With `forge land`, name
+one item. Forge refuses an unavailable builder or a Claude or Codex choice excluded by
+the effective `tools` setting before merging or saving the choice.
+Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
+
+The chosen builder uses its existing model and effort settings. User-facing work uses
+`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
+`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+Forge uses the family's default when no entry applies. After a failed non-design round,
+Forge can raise the effort to the family's highest level.
+
+Items with no saved choice keep the repo's usual routing.
+
+Every Codex worker, plan reader and review runs with low model verbosity, no reasoning
+summaries, and a developer instruction to write no progress commentary, only the final handoff
+and any question. Forge sets these for each thread, including resumed threads; neither
+`forge.toml` nor user or project Codex settings can turn them up.
+
+For a code question that needs a read across many files, use the session's `explorer`
+subagent role. It uses the explore entry in `forge.toml`.
+To ask Codex, Claude or Gemini (for example a stronger model or a second opinion), run `forge ask "<question>" [--model <model>] [--effort <level>]`.
+The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
+Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
+If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
+Gemini asks use high when no effort is set. Forge keeps any configured ask effort.
+It runs one read-only turn in an agent place and prints the answer.
+
+Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
+A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
+names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
+and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
+Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
+New repos pin Codex reviews, including working-prototype reviews, and cold reads to
+`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
+Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
+`claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
+and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
+SDK helper, including `general-purpose`. These options affect only the Claude builder's turn, not other
+Claude sessions or settings. Codex helpers keep their configured pair, defaulting
+to `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
+
+After `forge sync`, Codex sessions opened in the repo can use every shipped role, including
+`fixer`. Sync keeps the team's other registered roles. The default subagent model and effort
+come from build's Codex `subagents` and `subagent_effort`, falling back to lite's pair when
+build has none. With neither pair, sync leaves the defaults unset. Hands-on Codex roles use
+that same pair when set, so their worker model does not override the subagent budget.
+
+Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
+Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
+entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
+`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
+Existing model and effort entries stay unchanged after upgrade and sync.
+After a red close test, a blocking review finding or a failed required check named
+in `checks`, the next build, fix or lite round uses at least high on Codex and
+xhigh on Claude, keeping a higher configured effort. Optional failed checks and
+owner notes do not raise it. The same worker thread continues with the same model;
+only that turn's effort changes. Design, cold reads, reviews and sign-off keep
+their fixed effort. Forge's defaults and ladder never choose none.
+Claude Code chats hand their own work to background helpers. Separate Claude rounds
+use the Agent SDK. Native rounds record no token counts and request effort in
+their instructions, and their records and round lines label it requested because
+Forge cannot check that the host applied it. A continued native Codex helper can
+retain its first effort. Each run records its round number and effort. The board
+and story history show `built at <effort>` in the round line, and omit it for old
+records without effort. The pull request's "How it went" block also has a build line with the
+builder model and effort, token lines for build, review and plan read, the change size when
+ready, and `Cost: unavailable`.
+Claude planner and architect roles use the plan-read entry; debugger, security
+and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
+use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
+`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
+
+Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
+names `forge.toml` and set each of
+`[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
+Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
+at high and `[models.review.claude]` to Opus at high.
+For a missing implementation entry,
+add a top-level line before the first table, replacing `build` with each kind:
+`models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
+For plan reads, use this line:
+`models.grill.claude = { model = "claude-sonnet-5-5", effort = "high" }`.
+If build, fix or lite has a single entry, move it to its family's table before adding the
+Claude entry. Then run `forge sync` to refresh subagent roles. Existing review entries stay
+unchanged and still set the review model and effort.
+
+Routing settings (`tools`, `workers` and `models`) come from the default branch's `forge.toml`, plus the clone's `forge.local.toml`, unless a branch changed that key itself; after a settings fix whose `--done` names `forge.toml` changes them on the default branch, run `forge sync`.
+With `tools = "both"`, `forge.toml`'s `workers` says who builds each task and fix.
+`forge work` prints the worker,
+model and effort it starts with, and why; `forge next` names the worker beside each ready task:
+
+- `codex`: everything on Codex; user-facing work uses `[models.design.codex]`.
+- `claude`: everything on Claude; user-facing work uses `[models.design.claude]`.
+- `split`: user-facing story tasks on Claude, everything else on Codex.
+
+Split routing also applies in Forge's source repo: a task row's `User-facing: yes` selects
+Claude and its design entry. `forge init` writes `workers = "claude"`; existing repos keep their setting.
+
+Codex app-server turns run at normal speed by default. Set `codex_fast = "needed"` in
+`forge.toml` (in a settings fix whose `--done` names `forge.toml`) to use the selected model's Fast tier for every fix, from the second worker
+round onward, or when other planned work waits on the item (the board's `waits_for` dependencies).
+Other turns run at normal speed; models without Fast also run normally. Fast uses more of your Codex allowance.
+The optional `codex_fast` setting in `forge.toml` defaults to `"off"`; in a settings fix whose `--done` names `forge.toml`, choose `"needed"` to enable
+Fast or `"always"` to request it on every Codex turn. `forge doctor` shows the policy and whether the last Codex turn ran
+with Fast. When Fast is wanted but the model does not offer it, the run's first line says so.
+Every turn, including capacity retries, records the
+requested tier and the tier Codex reports; an unreported tier stays unknown.
+The app-server route needs the Codex SDK. `forge doctor --fix` installs it in Codex-only repos without Claude.
+
+When a side job meets the working-style rules for a helper, use one of Forge's subagent roles, which
+`forge sync` writes for both hosts from `forge.toml`'s models: `explorer` to read and trace code;
+`planner` and `architect` for planning and design choices; `debugger`, `security` and
+`performance` to diagnose; `worker`, `coder`, `frontend`, `tester` and `refactorer` to build.
+The diagnosing and planning roles change no files. Building an item still goes through
+`forge work`. To change a building or planning role's model or effort, change `forge.toml`
+in a settings fix whose `--done` names `forge.toml` and run `forge sync`.
+Codex roles use their host's entry when the kind has per-tool entries. With a single entry, a model
+from the other tool is omitted so the Codex role uses the session's model. Claude building
+roles use their implementation entry or Sonnet at low effort. Claude planning uses the grill
+entry or Sonnet at high effort. Claude diagnostic roles use Sonnet at high effort.
+
+Set a model explicitly on every ad-hoc subagent you start outside Forge's roles,
+including the built-in general-purpose agent. In Claude Code, use Sonnet for analysis and
+research, and Haiku for sorting and search.
+
+The explorer uses the read-only `explore` kind. A fix's first build round uses `lite`.
+The explorer defaults are `gpt-6.1-terra` at medium effort for Codex,
+`claude-haiku-5-5` at high effort for Claude, and `gemini-4-neon` at low effort
+for Antigravity. Forge uses the defaults for missing entries and keeps configured entries. Run `forge sync` after changing
+explore settings to update the native explorer roles.

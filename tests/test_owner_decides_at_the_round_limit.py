@@ -184,8 +184,10 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
             "A coordinator cannot dismiss a P0 or required finding.",
             "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
         ),
-        "SKILL.md": (
+        "run-reference.md": (
             "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
+        ),
+        "SKILL.md": (
             "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
         ),
     }
