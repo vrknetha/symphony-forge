@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-CALM-1",
-      "title": "Make client screens calm and focused on the task",
+      "key": "FORGE-REVIEWBACKUP-1",
+      "title": "Let owners name a backup reviewer",
       "order": 137
     },
     {
@@ -932,6 +932,11 @@
     {
       "key": "FORGE-FIXBASE-1",
       "title": "Start independent fixes from the default branch",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CALM-1",
+      "title": "Make client screens calm and focused on the task",
       "order": 137
     },
     {
