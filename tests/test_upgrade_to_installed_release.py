@@ -46,6 +46,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
+    app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
+                  "apps/ios/App.swift": "struct App {}"}
+    for path, content in app_inputs.items():
+        upgrade.on_main(path, content)
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -59,6 +63,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         _until(lambda: reader.poll() is not None or marker.exists(), "the reader")
         assert reader.poll() is None, output.read_text("utf-8")
 
+        reviews_before = upgrade.env.review_calls()
         if adopted:
             result = upgrade.run(release)
         else:
@@ -76,6 +81,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        # A missing snapshot input would send generated skills to model review.
+        assert upgrade.env.review_calls() == reviews_before
+        for path, content in app_inputs.items():
+            assert upgrade.show(path, f"fix/{name}") == content
+        commit = upgrade.repo.git("log", "-1", "--format=%H", "--grep", f"^Upgrade Forge to {release}$",
+                                  f"fix/{name}")
+        for host in (".claude", ".codex"):
+            for skill in ("animate", "animate-expo", "write-swift"):
+                assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
         workflows = ".github/workflows"
         assert "pull_request_target:" not in upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
         assert "  workflow_run:" in upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")

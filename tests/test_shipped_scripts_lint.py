@@ -54,6 +54,10 @@ def test_1_shipped_skill_scripts_allow_whole_tree_lint(repo, gh, tmp_path, case)
     scripts = [report for report in reports if "/skills/impeccable/scripts/" in
                report["filePath"].replace("\\", "/")]
     assert len(scripts) == 10, lint.stdout
+    layout_shift = [report for report in reports if "/skills/fix-layout-shift/scripts/shifts.cjs" in
+                    report["filePath"].replace("\\", "/")]
+    assert len(layout_shift) == (0 if case == "previous release" else 2), layout_shift
+    assert not any(report["messages"] for report in layout_shift), layout_shift
     # Security validators also ship into both hosts. Whole-tree lint must cover
     # them; running their CLI on invalid input proves they still execute.
     validators = [report for report in reports if "/skills/security-audit/" in

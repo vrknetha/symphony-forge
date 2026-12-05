@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from test_design_skill_selection import BASE, WEB
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     ".claude/skills/forge/fde.md": ".codex/skills/forge/fde.md",
@@ -47,7 +49,7 @@ OLD_COPIES = (
 # must now include all of the pinned design skill support files as well.
 SOURCES.update({f"{host}/skills/{path.relative_to(ROOT / 'src/forge/templates/skills').as_posix()}":
                 path.relative_to(ROOT).as_posix()
-                for name in ("impeccable", "emil-design-eng")
+                for name in BASE | WEB
                 for path in (ROOT / "src/forge/templates/skills" / name).rglob("*") if path.is_file()
                 for host in (".claude", ".codex")})
 
@@ -70,6 +72,8 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\ntest = "true"\n'
                'checks = ["tests", "forge-pr-check"]\n')
+    repo.write("apps/web/package.json", "{}")
+    assert {f"{host}/skills/{name}/SKILL.md" for host in (".claude", ".codex") for name in WEB} <= expected.keys()
     packages = (next(dist.glob("*.whl")), next(dist.glob("*.tar.gz")), ROOT)
     for kind, package in zip(("wheel", "sdist", "editable"), packages):
         env = tmp_path / kind
