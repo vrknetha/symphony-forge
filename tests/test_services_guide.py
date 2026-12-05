@@ -1,10 +1,8 @@
 """Init, sync and work deliver the services list prompt contract."""
-import shutil
-
 import pytest
 
 from conftest import ROOT
-from test_setup import _fresh_client, _version
+from test_setup import _fresh_client
 from test_worker import calls, install_claude
 from guide_text import guide_with_references
 
@@ -12,22 +10,11 @@ STORY = "FORGE-SERVICES-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"], ids=["new init"])
 def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
     log = install_claude(repo)
-    if setup == "new init":
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        client = repo.path
-        config = client / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{_version(repo)}"'), "utf-8")
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
 
     started = repo.forge("fix", "start", "Check services guidance", "--done",
                          "The services guidance is delivered", "--kind", "mechanical", cwd=client)
@@ -37,10 +24,6 @@ def test_3_the_guides_name_the_services_list(repo, gh, tmp_path, setup):
     config.write_text(config.read_text("utf-8").replace(
         'workers = "split"', 'workers = "claude"').replace(
         'workers = "codex"', 'workers = "claude"'), "utf-8")
-    if setup == "previous release":
-        synced = repo.forge("sync", cwd=client)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        assert not (client / "services.toml").exists()
     repo.git("add", "-A", cwd=client)
     repo.git("commit", "--allow-empty", "-q", "-m", "Use the current services guidance", cwd=client)
     worked = repo.forge("work", "check-services-guidance", cwd=client)

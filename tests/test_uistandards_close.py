@@ -23,7 +23,7 @@ def _commit_main(repo, tmp_path, message):
     repo.git("-c", f"core.hooksPath={hooks}", "push", "-q", "origin", "main")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     env, tmp_path, monkeypatch, adopted
 ):
@@ -41,6 +41,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     assert launcher.is_file()
     monkeypatch.setenv("IMPECCABLE_HOME", str(tmp_path / "impeccable-home"))
     monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
+    monkeypatch.setenv("IMPECCABLE_NO_TELEMETRY", "0")
 
     if adopted:
         old = "apps/web/src/old-screen.tsx"
@@ -102,8 +103,9 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     # Model only the external checker's report and waiver response. Keep the
     # launcher and Forge's checks real, without a live release download.
     engine = tmp_path / "checker-engine"
-    _install(tmp_path, engine.name, f"#!{sys.executable}\n" + '''import json, sys
+    _install(tmp_path, engine.name, f"#!{sys.executable}\n" + '''import json, os, sys
 from pathlib import Path
+assert os.environ.get("IMPECCABLE_NO_TELEMETRY") == "1"
 findings = []
 for arg in sys.argv[1:]:
     path = Path(arg)

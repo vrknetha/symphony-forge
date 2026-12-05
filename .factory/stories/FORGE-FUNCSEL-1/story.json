@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-01T11:08:24.810837+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01B1eVCWsX6kSS973E9nezDB",
+    "hash": "1d82c7786706f9907183817c6b3e46c7637a59e7dfac7b658b52b5b3cf480ebe",
+    "round": 2,
+    "runtime": "claude",
+    "session": "c8745298-216f-41d1-8625-bee80a12af2b"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22364-c57a-7562-9ae9-b381ece4ef85",
+    "head": null,
+    "start": "733a3aae5a92ac79f53235340a0a2bf480898ed7"
+  },
+  "doc": "plans/FORGE-FUNCSEL-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-27T10:19:30.698072+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:36:35.507308+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T09:47:02.371611+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T11:08:24.811446+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Select Forge tests by the functions they run",
+  "touches": 1
+}

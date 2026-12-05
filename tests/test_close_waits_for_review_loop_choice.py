@@ -199,6 +199,8 @@ def test_6_live_story_changes_allow_owner_accept_and_keep_earlier_acceptance(env
         # The owner's current choice now applies after scope changes; later work still expires it.
         accepted = env.close(item, "--resolve", "accept", "--reason", reason)
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         assert "Ready:" in accepted.stdout
         assert len(env.review_calls()) == before
     else:

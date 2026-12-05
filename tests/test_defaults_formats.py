@@ -73,8 +73,9 @@ def test_3_dates_times_and_money_come_from_the_shared_helpers(tmp_path_factory, 
         added_file = copy / relative
         added_file.write_text(source, encoding="utf-8")
         try:
+            # Oxlint's GitHub formatter omits the help text this test checks.
             result = subprocess.run(
-                [corepack, "pnpm", "run", "lint"], cwd=copy, env=env,
+                [corepack, "pnpm", "run", "lint", "--format=default"], cwd=copy, env=env,
                 capture_output=True, text=True, timeout=300, shell=sys.platform == "win32",
             )
         finally:

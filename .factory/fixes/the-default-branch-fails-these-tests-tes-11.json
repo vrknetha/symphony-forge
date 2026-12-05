@@ -1,0 +1,54 @@
+{
+  "base": "810f98d05611df5531f6ffb419df710048d9d0f5",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-11",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24047-58db-7753-8809-77c7f4e2bbb9",
+    "head": null,
+    "start": "97750770b875e4a0494d846f33d2c7b5b345ce56"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-build-earlier-adopted], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-build-fresh], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-fix-earlier-adopted], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-fix-fresh], tests/test_running_commands_follow_changed_forge_pin.py::test_2_land_keeps_its_one_fix_round_limit_after_the_worker_changes_the_pin, tests/test_work_fails_without_worker.py::test_1_claude_ending_without_a_turn_fails_forge_work[new-client-empty-error], tests/test_work_fails_without_worker.py::test_1_claude_ending_without_a_turn_fails_forge_work[new-client-null-error]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "538406e656607ac8ff8c901c64996537a84897a330abbdc40a4f9c03549f6d2e",
+    "changed": "8bc20ebfcd8d2edad2e959e79b708a87b1a5eab9fc49cfd66675ae3201d521bb",
+    "commit": "6bf046e37261166094a6a25958f9aafe50153818",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "12eccf60-1130-4020-a354-c78cd2ef9668",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T08:58:24.786500+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T08:59:05.439941+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T09:03:59.862963+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0dfa09921286ed45d4332ea9beb464f50e5873bd",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-build-earlier-adopted], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-build-fresh], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-fix-earlier-adopted], tests/test_running_commands_follow_changed_forge_pin.py::test_1_running_command_continues_under_the_pin_merged_from_upgraded_default[land-fix-fresh], tests/test_running_commands_follow_changed_forge_pin.py::test_2_land_keeps_its_one_fix_round_limit_after_the_worker_changes_the_pin, tests/test_work_fails_without_worker.py::test_1_claude_ending_without_a_turn_fails_forge_work[new-client-empty-error], tests/test_work_fails_without_worker.py::test_1_claude_ending_without_a_turn_fails_forge_work[new-client-null-error]",
+  "worker": "codex"
+}

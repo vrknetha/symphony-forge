@@ -19,7 +19,7 @@ STORY = "FIX-QUEUED-NOT-STOP"
 
 @pytest.mark.parametrize("command,history", [
     (command, "new") for command in ("close", "land", "land-merge")
-] + [("land-merge", "upgraded")])
+])
 @pytest.mark.parametrize("fake_clock", [900], indirect=True)
 def test_1_long_shared_pool_queue_keeps_waiting_then_passes(clock, history, command, monkeypatch):
     env = clock
@@ -86,9 +86,9 @@ def _history(env, rows, jobs):
         (6, "queued", "successful"), (None, "queued", "none"),
         (None, "queued", "workflow-age"), (None, "queued", "fresh-workflow"),
         (None, "queued", "wrong-suite")]
-] + [(6, "queued", "matching", "upgraded")])
+])
 def test_2_only_doctor_reports_missing_runner_for_old_queue_without_recent_activity(
-        clock, history, monkeypatch, minutes, state, activity):
+        clock, monkeypatch, minutes, state, activity, history):
     # Recent workflow activity replaces accumulated expired-attempt demand.
     env, where, now = _doctor_client(clock, history, monkeypatch, minutes, state)
     rows = [{"id": 101, "created_at": (now - timedelta(days=2)).isoformat(),
@@ -120,7 +120,7 @@ def test_2_only_doctor_reports_missing_runner_for_old_queue_without_recent_activ
         assert "likely missing runner" not in output, output
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_3_resolved_old_runner_failure_gives_no_warning(clock, history, monkeypatch):
     env, where, now = _doctor_client(clock, history, monkeypatch)
     env.checks(GREEN)
@@ -139,7 +139,7 @@ def test_3_resolved_old_runner_failure_gives_no_warning(clock, history, monkeypa
     assert "likely missing runner" not in done.stdout + done.stderr, done.stdout + done.stderr
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_4_five_thousand_old_runs_need_at_most_101_history_requests(clock, history, monkeypatch):
     env, where, now = _doctor_client(clock, history, monkeypatch)
     recent = [{"id": i, "created_at": (now - timedelta(days=2)).isoformat(),

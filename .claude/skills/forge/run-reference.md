@@ -2,6 +2,29 @@
 
 Open this file for machine queues, board JSON fields and the Claude Code pane.
 
+## SSH build setup
+
+To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
+in a settings fix whose `--done` names `forge.toml`.
+
+Each developer runs `forge lanes --box setup --host <name>` once; later setups omit `--host`.
+Setup checks ssh, git, the pinned Forge version and each tool's readiness. It installs the Codex
+kit after sign-in and the Claude kit when Claude Code is installed. It saves the machine when any
+tool is ready. The developer signs in on Linux with each tool's subscription, trusts the Forge
+clone in Codex and uses the saved Antigravity profile for its builds. Relay each unavailable
+tool's next step and run setup again after sign-in.
+
+The Linux worker runs `forge test`, streams build output to the laptop and sends back its commits.
+Use `forge stop` to stop a running build. If Linux cannot take the build, Forge gives the reason
+and uses the same tool on the laptop. If the connection drops after the build may have started,
+run `forge work <item>` to check the round and recover its commits before the next round, even
+after setting `boxes = "off"`.
+
+To turn builds off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, then
+each developer runs `forge lanes --box off`. The command lists uncommitted changes, ignored files,
+stashes and commits not yet back. Show the list and offer `forge work <item>` for missing commits.
+Run `forge lanes --box off --yes` only after the developer agrees; this deletes the folder.
+
 ## Machine views
 
 Forge gives agents half the available cores (at least one place), across all repos. Work rounds
@@ -44,6 +67,14 @@ Stopping an item also clears its abandoned item lock when no live run holds it, 
 round can start even when the coordinating session stays open.
 This applies to runs Forge launched. A handed-out native run has no process tree, so
 `forge stop` frees its hold and the coordinator stops the subagent in its session.
+
+`forge lanes` and the Claude Code pane show the SSH machine's name on the run's row.
+In `forge lanes --json`, the row has a `host` field and `free: true`. The build uses a
+place on the SSH machine. The laptop's build meter counts its local runs.
+The usual stop command and the pane's Stop run button check the process and its group
+on the SSH machine. Forge confirms the stop after the group and its workers end.
+If Forge cannot verify the stop, check the round on the SSH machine. Use `forge work <item>`
+to check the pending round and bring back its commits before starting another.
 
 Lanes record each item's title when it joins, so other repos' stories and tasks keep their
 plain names in rows and in the stop confirmation.
@@ -188,6 +219,10 @@ times. Values remain null where the producer has not recorded them.
 
 `time_breakdown` separates building, own tests, reviewing, fixing findings, waiting for CI,
 waiting in line and waiting for the owner. Time without a recorded activity stays unmeasured.
+When Forge reads local history and finds that a run's process has ended, it records one end for
+the interrupted run. It counts queue time through a recorded admission or departure. If Forge
+cannot verify when a run or wait ended, the unverified time stays unmeasured. New repos get this
+behavior at setup. Existing repos get it on upgrade.
 The legacy `nothing_running` field stays null for new observations. Overlapping steps count once:
 tests and recorded waits come out of the enclosing worker's time. `rounds` retains each round's
 plain `line`, its finding titles, priorities and files, and its new and repeated finding counts.
@@ -299,15 +334,30 @@ says that nothing is running before Forge has answered once.
 
 ## Installing the mod
 
-`forge sync` installs or updates the mod from Forge's latest release at user scope,
-one per machine, independently of each repo's pinned Forge version. It needs
-Claude Code v2.1.287 or newer on PATH. Sync replaces the disabled user marketplace
-and reinstalls the mod. When the marketplace is missing, sync runs
-`claude plugin marketplace add vrknetha/symphony-forge`, then always runs
-`claude plugin marketplace update forge`. It runs
-`claude plugin install forge@forge --scope user` for a new user install, or
-`claude plugin update forge@forge --scope user` for an existing one.
+`forge sync` installs or updates the mod, the Claude Code plugin `symphony-forge`, from
+Forge's latest release at user scope, one per machine, independently of each repo's pinned
+Forge version. It needs Claude Code v2.1.287 or newer on PATH. When the `symphony-forge`
+marketplace is missing, sync runs `claude plugin marketplace add vrknetha/symphony-forge`
+(or `https://github.com/vrknetha/symphony-forge.git` when the old `forge` marketplace already
+uses that shorthand), then always runs `claude plugin marketplace update symphony-forge`. When a
+`symphony-forge` marketplace from another source is already there, sync changes nothing and
+prints one warning: remove that marketplace in Claude Code, then run `forge sync`. It runs
+`claude plugin install symphony-forge@symphony-forge --scope user` for a new user install, or
+`claude plugin update symphony-forge@symphony-forge --scope user` for an existing one.
 Sync writes no repo files for the mod; Codex's setup and workflow are unchanged.
+
+Earlier releases called the plugin and its marketplace `forge`. Sync moves Forge's own old
+install only when the `forge` marketplace comes from `vrknetha/symphony-forge` or
+`knacklabs/symphony-forge` (GitHub shorthand or its HTTPS URL), and only after the new plugin
+is installed and listed and its `.claude-plugin/plugin.json` names it `symphony-forge`. Then it
+runs `claude plugin uninstall forge@forge --scope user` and then
+`claude plugin marketplace remove forge --scope user` when no other install uses that
+marketplace. A project's own declaration of that marketplace stays in its settings. Until a
+Forge release whose plugin files carry the new name, sync keeps the old install and prints one
+warning; a later sync finishes the move. Another
+publisher's `forge` plugin and marketplace, and a `forge@forge` whose marketplace is gone, stay
+as they are. The pane setting "When the Forge pane opens" goes back to "typed"; set "always"
+again in `/config`. Type `/reload-plugins` or restart Claude Code once after the move.
 
 Without `claude`, sync skips the mod. A failed install or update (including no
 network or old Claude Code) prints one warning line and sync still succeeds;

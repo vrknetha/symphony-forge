@@ -1,0 +1,77 @@
+{
+  "allow_large": "Share the early Git version check in cli.py; the owner asked for issue 251 to ship in v1.2.57",
+  "amendments": [
+    {
+      "at": "2026-12-04T12:31:46.304046+00:00",
+      "because": "The owner's coordinator allowed cli.py so the three commands share one check",
+      "done_when": "forge hook pr-check, forge test and forge doctor check the Git version once before running Git and, when it is older than 2.38, stop with one message naming the version found, the 2.38 minimum and how to install a newer Git on the runner (for Ubuntu, the git-core PPA); the check passes on Git 2.38 or newer; src/forge/release-notes/v1.2.57.md gains one line saying Forge's CI commands need Git 2.38 or newer and now say so, and lists issue 251's Git problem under Fixed known issues only if an earlier release named it"
+    }
+  ],
+  "base": "9fd1ceda98a316b78da17a804dd71e79bd384289",
+  "branch": "fix/issue-251-on-a-ci-runner-with-git-older",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24105-1780-7c61-8615-94c26f454d36",
+    "head": null,
+    "start": "4fe4f6fdc596e1114536e5d135722cf5f83206a0"
+  },
+  "done_when": "forge hook pr-check, forge test and forge doctor check the Git version once before running Git and, when it is older than 2.38, stop with one message naming the version found, the 2.38 minimum and how to install a newer Git on the runner (for Ubuntu, the git-core PPA); the check passes on Git 2.38 or newer; src/forge/release-notes/v1.2.57.md gains one line saying Forge's CI commands need Git 2.38 or newer and now say so, and lists issue 251's Git problem under Fixed known issues only if an earlier release named it The shared early Git version check lives in src/forge/cli.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b44277ccead65fd21e43133e9e079fe1aba2c954f372020ad1018f7274aff165",
+    "changed": "b423787b5da74ad2cd81f10640495041f6ac0b2da1d75bdfdadda624c7f7072b",
+    "commit": "0c6619572452f03391ea6c14a9f06b991ce58282",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5901f540-a041-4687-a830-a00566e4b517",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T12:25:48.780685+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T12:26:19.656355+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:30:28.681958+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:32:17.557636+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:33:22.680669+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:36:19.556979+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "ef592564c19e2413880e8eae83a1fc4893a8b86f",
+    "keys": {},
+    "round": null
+  },
+  "why": "Issue 251: on a CI runner with Git older than 2.38 (Ubuntu 22.04 ships 2.34.1), Forge's pull request review job fails with 'git worktree failed: error: unknown switch z' (git worktree list --porcelain -z needs 2.36) and forge test --change fails with 'merge-tree failed: fatal: unknown rev --write-tree' (needs 2.38). Forge reports these as plain check failures that look like code problems.",
+  "worker": "codex"
+}

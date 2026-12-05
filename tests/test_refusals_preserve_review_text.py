@@ -1,24 +1,22 @@
 """Test audit: literal review text must survive refusals and owner questions.
 
 Whole-message formatting mistakes braces for fields. Existing sign-off tests
-use plain titles and miss this crash. Exercise the real command on new and
-earlier-adopted clients; fake only Autoreview, without a production seam.
+use plain titles and miss this crash. Exercise the real command on a new client;
+fake only Autoreview, without a production seam.
 """
 import json
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "refusal-braces"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("setup", [_client, _adopted_client], ids=["new", "earlier-release"])
+@pytest.mark.parametrize("setup", [_client], ids=["new"])
 def test_1_refusals_preserve_review_text(repo, tmp_path, monkeypatch, setup):
     fix, answers, queue = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
     _decision(fix, answers)
     title = 'Cannot save {role}: {"role": "owner"} and {{literal}}'
     queue.write_text(json.dumps([

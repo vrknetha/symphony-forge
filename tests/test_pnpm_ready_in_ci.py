@@ -6,6 +6,8 @@ import pytest
 
 from conftest import ROOT
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-AFTER-THE-UPGRADE-FROM-V1-2-28-TO-V1-2-4"
 pytestmark = pytest.mark.platform
 
@@ -22,7 +24,7 @@ def _sync(repo, files):
     result = repo.forge("sync")
     assert result.returncode == 0, result.stdout + result.stderr
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    return (workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0],
+    return (_jobs(workflow)["tests"],
             workflow.split("\n  full-suite:\n")[1].split("\n  full-suite-result:\n")[0])
 
 
