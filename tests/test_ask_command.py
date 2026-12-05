@@ -105,7 +105,7 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
     repo.git("remote", "add", "origin", str(remote), cwd=client)
     gh.respond("api", stdout="{}")
     assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         text = " ".join((client / rel).read_text("utf-8").split())
         assert 'forge ask "<question>" [--model <model>]' in text, rel
 

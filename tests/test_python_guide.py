@@ -1,5 +1,7 @@
 """Python backend guidance reaches newly initialized client apps."""
 from __future__ import annotations
+from guide_text import guide_with_references
+
 
 import re
 import shutil
@@ -65,7 +67,7 @@ def test_4_a_worker_in_a_python_app_reads_the_python_page(
     # The existing general guide checks do not cover the Python-specific replacement block.
     # This is a shipped instruction contract, checked without a new production seam.
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        guide = guide_with_references(client / host / "skills/forge/SKILL.md")
         python_rules = guide.split("whose tests run import-linter", 1)[1].split(
             "In any other app", 1
         )[0]

@@ -189,7 +189,7 @@ def check_generated_ci(repo, lock, *, launcher=None):
                             cwd=repo.path, capture_output=True, text=True, timeout=60)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         assert "every change triggers the full command unless all changed lines are known-harmless" in guide
         assert "`include`, `exclude` and `force-include`" in guide
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")

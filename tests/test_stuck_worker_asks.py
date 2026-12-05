@@ -158,7 +158,7 @@ def test_4_clients_receive_the_stuck_worker_guidance(unsynced_up, adoption):
     client, made = _fresh_client(up.repo, up.env.gh, up.tmp)
     assert made.returncode == 0, made.stdout + made.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "When two rounds in a row leave close's tests failing or the same P0 open" in guide
         assert ('`forge close <item> --resolve <switch|same|narrow|split> --reason '
                 '"<human\'s choice>"`') in guide

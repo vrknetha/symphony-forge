@@ -20,7 +20,10 @@ SOURCES = {
         "skills/forge/SKILL.md": ".claude/skills/forge/SKILL.md",  # the template plus the known issues
         "skills/forge/standards.md": "src/forge/standards.md",
         "skills/forge/migrate-skill.md": "src/forge/templates/migrate-skill.md",
+        "skills/forge/plan-reference.md": "src/forge/templates/plan-reference.md",
         "skills/forge/run-reference.md": "src/forge/templates/run-reference.md",
+        "skills/forge/close-reference.md": "src/forge/templates/close-reference.md",
+        "skills/forge/settings-reference.md": "src/forge/templates/settings-reference.md",
         "skills/forge/slow-ci-reference.md": "src/forge/templates/slow-ci-reference.md",
         "skills/forge/prototype-reference.md": "src/forge/templates/prototype-reference.md",
         "skills/forge/adopt-reference.md": "src/forge/templates/adopt-reference.md",
