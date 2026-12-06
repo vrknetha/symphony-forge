@@ -1,0 +1,23 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/forge-still-installs-pytest-rerunfailure",
+  "done_when": "A clean install from the updated lockfile omits pytest-rerunfailures, and the worker rerun and screenshot review tests pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "pyproject.toml",
+    "tests/test_close_reviews_screenshots.py",
+    "tests/test_parallel_worker_crash_keeps_failed_names.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:27:19.466469+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge still installs pytest-rerunfailures by default after the Windows test suite was retired, even though the only test that uses it installs its own copy. Keep Pillow because Autoreview uses it to read screenshots."
+}
