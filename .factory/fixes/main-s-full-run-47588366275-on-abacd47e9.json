@@ -1,6 +1,13 @@
 {
   "base": "abacd47e911335e5bb90b2aae9e1738d20750a4d",
   "branch": "fix/main-s-full-run-47588366275-on-abacd47e9",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a248e0-2b1c-7813-b894-f81caac567f9",
+    "head": null,
+    "start": "20c1c2bee3f6f56daa4fb0f124507a0ec2cf8578"
+  },
   "done_when": "Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
