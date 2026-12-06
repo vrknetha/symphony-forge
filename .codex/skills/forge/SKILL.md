@@ -772,6 +772,9 @@ fix's folder:
    `forge-pr-check`, which runs no app tests. Otherwise close runs tests locally.
    An explicit choice keeps its value.
    Keep `test` as the full suite for the nightly run and change selection in `fast_test`.
+   GitHub pull requests that change shared templates, test or build settings, or ignore files
+   run `test` in its full groups. If only `fast_test` is configured, they run that command.
+   Setup and upgrade install this rule through sync.
    With the owner's agreement, use a settings fix to set `test_select = "small"` for a pytest
    repo with a nightly full run. See [Slow CI](slow-ci-reference.md) for pytest selection rules.
    Doctor warns about a `test` that looks like change selection, without failing the check.
