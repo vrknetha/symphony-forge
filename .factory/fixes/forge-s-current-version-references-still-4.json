@@ -1,4 +1,5 @@
 {
+  "allow_large": "Release v1.2.58 version bump: the owner chose to cut v1.2.58 on 6 Dec; release bumps touch every version reference and uv.lock, as in earlier releases",
   "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
   "branch": "fix/forge-s-current-version-references-still-4",
   "chat": {
@@ -11,10 +12,10 @@
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.58, older minimum-version references are preserved, and src/forge/release-notes/v1.2.58.md gives agents one actionable line per merged change since v1.2.57, with known issues in the required form and Fixed known issues for any v1.2.57 known issue this release fixes. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "round": 2,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-06T14:05:35.998752+00:00",
@@ -38,10 +39,11 @@
     "round": null
   },
   "touch_ids": [
-    "706ff6a863d134e655d81347"
+    "706ff6a863d134e655d81347",
+    "84ade06bf5e73ed96126f7dc"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge's current version references still point to v1.2.57, and agents need release notes explaining what merged since v1.2.57: Antigravity read-only turns get a full shell, Git history, reads anywhere and AGENTS.md in a throwaway clone, and the guide lists what each family is sent per turn; forge ask on Antigravity fails with a Next line instead of printing nothing and exiting 0 (issue 311); review findings that name files by absolute path are kept instead of discarding the review; coordinator notes reach the current repair round; a named backup reviewer takes over after unreadable replies; cross-story file overlaps are found at planning; fixes start from the default branch; removed parts no longer block other work; handback after an upgrade uses the right release; calm client screens (no dashboard-and-table baseline, shared parts with good defaults, review looks at a screenshot of each changed screen); client UI builders get the bundled design skills for their stack; shorter coordinator guide and builder brief with reference files; fewer coordinator wake-ups; owner touches and waits shown in pull requests and the README median; Linux machine runs reviews and all three build tools; Forge picks tests by the functions a change runs; the TypeScript starter's loading hook passes lint",
   "worker": "codex"
 }
