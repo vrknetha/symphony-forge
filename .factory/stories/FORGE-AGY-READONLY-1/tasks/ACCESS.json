@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 428,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 40,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,43 +37,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "aa2c6d23e10f38fb54a2ff54ac38d7517f38e83867ae0a4a448e36ace0f49ba0",
-    "changed": "a56de987077a75cfd184eb159d49faa56698027af77f238c1df8f292a8c90b8c",
-    "commit": "8b6f5cce6a2c522d11380353c767b1afaaccf108",
+    "branch_diff": "78ad1016b90eaba4ac6a16340e2ff7659b03938b9805625293e850542f90b558",
+    "changed": "5e65fcf286683a866d63d04c61d6782489d82c34248031fc34984f753f07c12e",
+    "commit": "18fd087cf8404644ed50b633f432ef951af58c26",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nIn local Antigravity code reviews, any `git diff` command run by the reviewer exits 128 (`error: cannot run : No such file or directory` / `fatal: external diff died`), leaving Done-when item 1 unmet for `git diff` in code reviews.\n\nEvidence: `src/forge/review.py:878` (and `src/forge/review_retry.py:260` on backup switch to Antigravity) enters `antigravity.clean_git(...)` in the parent `forge close`/`forge land` process. `clean_git()` exports `SAFE_GIT_CONFIG_ARGS` (`src/forge/antigravity.py:30`, including `diff.external=`) into `os.environ` as `GIT_CONFIG_KEY_*`/`GIT_CONFIG_VALUE_*` and saves the pre-override values only in the in-process `ContextVar` `_GIT_PREPARATION_ENV` (`src/forge/antigravity.py:33, 177`). `src/forge/review_retry.py:256-258` then spawns `src/forge/review_process.py` as a child subprocess inheriting that `os.environ`. Inside `review_process.py` (`src/forge/review_process.py:191` -> `antigravity.review_engine` -> `_turn`), `_GIT_PREPARATION_ENV.get()` is empty `{}`, so the cleanup loop at `src/forge/antigravity.py:426-432` does nothing and `agy` inherits `diff.external=` (empty string). Unlike `git log -p`, Git invokes `diff.external` on `git diff` and fails with exit code 128 on any changed file. `tests/test_antigravity_review.py:240-242` only ran `git log --format= --diff-filter=D -p -- obsolete.txt`, so it missed the failure.\n\nCase: normal use - running `git diff` during any local Antigravity code review (`forge close` or `forge land`, including a backup switch to Antigravity) fails with exit code 128.",
-        "file": "src/forge/antigravity.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 428,
-        "priority": "P1",
-        "title": "Antigravity code reviews fail git diff because clean_git env leaks across review_process.py",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nReplacing the schema-invalid JSON payload in the `id-only` case of `tests/test_antigravity_review_refusal.py` with `\"\"` and removing its single-turn usage assertion drops the suite's only regression coverage for attaching `review_pass.tool_refusal` when `validate_report` rejects an incomplete JSON report after a tool refusal.\n\nEvidence: Before this branch, `tests/test_antigravity_review_refusal.py:39-42, 58` sent a JSON report containing `review_completion: \"complete\"` but intentionally omitting `overall_confidence`, proving that `_turn()` skips retry when `review_report()` accepts the completion field (single-turn token usage `(1200, 1000, 300)`) and that `src/forge/review_process.py:165-168` still reports `after this tool was refused \"review-tool\"` when `validate_report` fails on the missing field. Lines 39-40 and 56 on this branch replace that payload with `\"\"` and expect two-turn usage `(2400, 2000, 600)` for every case, so breaking `src/forge/review_process.py:167-168` now passes the entire test suite. The original `id-only` payload still works unchanged under the new `_permission()` logic because `id-only` has no prior `tool_call` update and is still rejected.\n\nCase: normal use - an Antigravity review that emits a schema-invalid JSON report with `review_completion: \"complete\"` after a refused tool loses its only regression guard for surfacing the tool refusal on validation failure.",
-        "file": "tests/test_antigravity_review_refusal.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 40,
-        "priority": "P1",
-        "title": "Gate: weakened test in tests/test_antigravity_review_refusal.py drops validate_report refusal coverage",
-        "work": 1
-      }
-    ],
-    "id": "21014788-d0de-4e5b-a4fb-29f9e02e51f8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "59ea179c-a802-499f-867f-fcb534093260",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T07:38:53.934457+00:00",
@@ -92,6 +68,10 @@
       "at": "2026-12-06T08:41:21.455935+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T08:49:05.459962+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
