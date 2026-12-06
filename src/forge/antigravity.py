@@ -312,7 +312,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
     path = codex._item_file(top, target, ".json", "Grill")
     saved = codex.record(top, target, "Grill") if kind == "grill" else {}
     resume = (saved.get("antigravity") or {}).get("id")
-    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind == "explore" else nullcontext()) as scratch, \
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind in ("explore", "ask") else nullcontext()) as scratch, \
             repo.record_run(top, target, "read", family="antigravity", **models) as ran:
         cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
         copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
@@ -393,7 +393,8 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
-    refused_tool, message_id = "", None
+    refused_tools: list[str] = []
+    message_id = None
     message_starts = [0]
     tool_names: dict[str, str] = {}
     shell_calls: set[str] = set()
@@ -421,7 +422,7 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 process.stdin.flush()
 
             def call(method: str, params: dict) -> dict:
-                nonlocal serial, refused_tool, message_id
+                nonlocal serial, message_id
                 serial += 1
                 send({"id": serial, "method": method, "params": params})
                 for line in process.stdout:
@@ -436,14 +437,15 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                             tool_id = tool.get("toolCallId")
                             id_only = (mode == "read" and tool_id and not tool.get("kind")
                                        and not tool_id.startswith("interaction_"))
-                            if (kind == "review" or tool_id in shell_calls
+                            if (kind == "review" or kind == "ask" and not (tool_id or "").startswith("interaction_")
+                                    or tool_id in shell_calls
                                     or id_only or mode == "read" and tool.get("kind") == "execute") and (
                                 outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
                             )):
-                                refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
-                                                or tool.get("name") or tool.get("kind") or "unknown tool")
+                                refused_tools.append(tool.get("title") or tool_names.get(tool_id) or tool_id
+                                                     or tool.get("name") or tool.get("kind") or "unknown tool")
                                 message_starts.append(len(chunks))
                             answer = {"result": {"outcome": outcome}}
                         else:
@@ -466,11 +468,11 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                                 if tool_id and (title := update.get("title") or update.get("name")):
                                     tool_names[tool_id] = title
                             raw_output = update.get("rawOutput")
-                            if ((kind == "review" or tool_id in shell_calls)
+                            if ((kind in ("ask", "review") or tool_id in shell_calls)
                                     and update.get("status") == "failed" and isinstance(raw_output, str)
                                     and "permission check failed" in raw_output.lower()):
-                                refused_tool = (update.get("title") or tool_names.get(tool_id)
-                                                or update.get("name") or update.get("kind") or "unknown tool")
+                                refused_tools.append(update.get("title") or tool_names.get(tool_id)
+                                                     or update.get("name") or update.get("kind") or tool_id or "unknown tool")
                                 message_starts.append(len(chunks))
                         if event == "tool_call":
                             raw = update.get("rawInput") or {}
@@ -569,7 +571,7 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 return result
 
             def review_report(result: dict) -> str:
-                if not (extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled")):
+                if not (extract_json and refused_tools and result.get("stopReason") in ("end_turn", "cancelled")):
                     return ""
                 # Tool calls can interrupt the text stream. Autoreview validates the report.
                 messages = ["".join(chunks[start:end]) for start, end in
@@ -589,9 +591,10 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
             report = review_report(result)
             # ACP permission requests can omit the tool kind.
             stop = result.get("stopReason")
-            retry = (not report if extract_json else stop == "cancelled"
+            retry = (not report if extract_json else kind == "ask" or stop == "cancelled"
                      or not "".join(chunks[message_starts[-1]:]).strip())
-            if refused_tool and stop in ("end_turn", "cancelled") and retry:
+            before_retry = len(refused_tools)
+            if refused_tools and stop in ("end_turn", "cancelled") and retry:
                 chunks.clear()
                 questions.clear()
                 message_starts[:] = [0]
@@ -601,15 +604,27 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                              + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
             stop = result.get("stopReason")
-            if stop != "end_turn" and not (extract_json and refused_tool):
+            if kind == "ask" and stop == "end_turn":
+                if not "".join(chunks).strip():
+                    raise repo.Refused("Antigravity finished without answer text.", again)
+                if len(refused_tools) == before_retry:
+                    refused_tools.clear()
+                if refused_tools:
+                    raise repo.Refused("Antigravity could not finish the answer.", again)
+            if stop != "end_turn" and not (extract_json and refused_tools):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
             response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
                         "model": current, "tokens": tokens}
-            if refused_tool:
-                response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
+            if refused_tools:
+                response["refused_tool"] = " ".join(refused_tools[-1].split()) or "unknown tool"
                 response["report"] = report
             return response
+    except repo.Refused as error:
+        if kind == "ask" and refused_tools:
+            names = dict.fromkeys(" ".join(name.split()) or "unknown tool" for name in refused_tools)
+            raise repo.Refused(f"Refused calls: {', '.join(names)}.\n{error}", "", error.code) from None
+        raise
     except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)
 
