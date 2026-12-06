@@ -968,6 +968,11 @@
       "key": "FORGE-AUDIT-CLEANUP-1",
       "title": "Simplify Forge\u2019s duplicated code",
       "order": 137
+    },
+    {
+      "key": "FORGE-CLI-OFFLINE-1",
+      "title": "Easier command help and fast offline status",
+      "order": 137
     }
   ],
   "epics": [

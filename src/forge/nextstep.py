@@ -27,8 +27,8 @@ COMMANDS = [
     {
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
-        "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"})], "position": 50,
-        "listing": "| `forge next [--wait]` | Says where things stand, or waits for new stops, merges, and failures |",
+        "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"}), (("--offline",), {"action": "store_true", "help": "Show local runner status and saved owner stops"})], "position": 50,
+        "listing": "| `forge next [--wait \\| --offline]` | Shows current GitHub status, waits for new stops, merges, and failures, or shows local runner status and saved owner stops |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
