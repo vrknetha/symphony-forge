@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tKeeping grouped jobs for split full commands breaks test_single_group_client_tests\tFORGE-PRTEST-1/SHARED-INPUTS",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 767,
+      "text": "Keeping grouped jobs for split full commands breaks test_single_group_client_tests",
+      "from": "blocking",
+      "item": "FORGE-PRTEST-1/SHARED-INPUTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tNew shared-inputs matrix expression breaks six existing workflow tests\tFORGE-PRTEST-1/SHARED-INPUTS",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 95,
+      "text": "New shared-inputs matrix expression breaks six existing workflow tests",
+      "from": "blocking",
+      "item": "FORGE-PRTEST-1/SHARED-INPUTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

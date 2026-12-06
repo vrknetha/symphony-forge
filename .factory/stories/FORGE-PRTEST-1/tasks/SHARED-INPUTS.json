@@ -7,8 +7,73 @@
     "head": null,
     "start": "91ef27dd932ee745ca11fbd511fb544de5834255"
   },
+  "known": [
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 95,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "New shared-inputs matrix expression breaks six existing workflow tests",
+      "work": 1
+    },
+    {
+      "area": "ships() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 767,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keeping grouped jobs for split full commands breaks test_single_group_client_tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "15be2412fe4a2998a6732d0c0055858fdc72fde97eff688566c7e2ebade810dc",
+    "changed": "181c81c5e228dc82dc9c6c7f9d486daa41807755f7d78a1961c073db7245d7ef",
+    "commit": "a693b46770e9ab5cdbc1f90f1e34fa4fc31eb4de",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nAdding `needs.docs-check.outputs.shared-inputs == 'true' && ... ||` to the `tests` matrix and `FORGE_GROUPS` expressions causes six existing CI workflow tests to crash with `NameError: name 'needs' is not defined`.\nIn `src/forge/prcheck.py:95,101`, the generated workflow now references `needs.docs-check.outputs.shared-inputs`, but the shared test evaluator `expression()` in `tests/test_ci_limits_pull_requests_to_linux.py:12-22` only substitutes `github.*`, `needs.selection.outputs.test-only`, `needs.docs-check.result`, and `needs.docs-check.outputs.docs-only`. Each of these six callers replaces only `needs.docs-check.outputs.one-group` before calling `expression()`:\n- `tests/test_small_change_runs_one_group.py:47-48,78`\n- `tests/test_custom_commands_choose_groups.py:74-75,78-79,96,98`\n- `tests/test_javascript_test_changes_choose_one_group.py:57-58,88`\n- `tests/test_merged_default_branch_pull_requests_run_normal_groups.py:75-76,98`\n- `tests/test_ci_selects_own_changes_after_merge.py:100-102`\n- `tests/test_selected_tests_choose_groups.py:72-73,108`\nSubstituting `needs.docs-check.outputs.shared-inputs` in `expression()` fixes all six tests.\nCase: normal use - running Forge's pull request test suite on this branch or any later workflow change.",
+        "file": "src/forge/prcheck.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 95,
+        "priority": "P1",
+        "title": "New shared-inputs matrix expression breaks six existing workflow tests",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nChanging the single-job collapse condition in `src/forge/prcheck.py:767` from `groups == 1` to `groups == shared_groups == 1` breaks `tests/test_single_group_client_tests.py::test_2_pr_and_full_runs_split_their_own_commands` in its `(full_split=True, fast_split=False)` case.\nIn that case (`tests/test_single_group_client_tests.py:46-83`), `groups = 3`, `test` uses `--splits {groups} --group {group}` (`shared_groups = 3`), and `fast_test` has no `{group}` (`groups = 1`). Because `shared_groups` is 3, `forge sync` now emits the grouped workflow (`docs-check`, `tests` with `strategy:` and an expression for `FORGE_GROUPS`, and `tests-passed` holding `<group-warning>`), causing `tests/test_single_group_client_tests.py:75-76` (`assert \"strategy:\" not in found[\"tests\"]`, `assert \"FORGE_GROUPS: '1'\" in found[\"tests\"]`) and `:82` (`found[\"tests\"].count(\"::warning::\")`) to fail. Update that test's assertions to match the grouped workflow needed when `test` splits across multiple groups while `fast_test` uses one group.\nCase: normal use - running `tests/test_single_group_client_tests.py` in CI on this branch.",
+        "file": "src/forge/prcheck.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 767,
+        "priority": "P1",
+        "title": "Keeping grouped jobs for split full commands breaks test_single_group_client_tests",
+        "work": 1
+      }
+    ],
+    "id": "9e75c4fb-b552-47e8-b5e9-0de823479f49",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T23:13:57.131686+00:00",
@@ -18,6 +83,10 @@
       "at": "2026-12-06T23:14:34.423266+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T23:30:12.498158+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
