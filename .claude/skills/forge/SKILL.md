@@ -219,19 +219,18 @@ On GitHub Actions, `forge test` streams the test output into the job log.
 
 ## GitHub merge protection
 
-On GitHub, open **Settings → Branches** and add or edit the rule for the exact default branch.
-Turn on **Require status checks to pass before merging**. Select the repo's required checks after
-they report. Keep the protections that block bypass enabled.
+In GitHub **Settings → Branches**, add or edit the rule for the exact default branch.
+Enable **Require status checks to pass before merging**. Select required checks after they report.
+Keep the protections that block bypass enabled.
 
-If available, turn on **Require merge queue**. Choose squash with the PR title and description so
-Forge records completion. Keep **Only merge non-failing pull requests** enabled. Run custom checks
-on the queue commit. In Actions, add `merge_group` with `checks_requested`.
+If available, enable **Require merge queue**. Squash with the PR title and description.
+Keep **Only merge non-failing pull requests** enabled. Report custom checks on queue commits.
+In Actions, add `merge_group` with `checks_requested`.
 Repos without Actions use their own required checks if configured.
 Enable the queue only after the updated workflows reach the default branch.
 
-If the queue is unavailable, turn on **Require branches to be up to date before merging**. Save
-the rule. If neither option is available, Forge still needs fresh checks. GitHub merges depend
-on the protections the owner can enable.
+Without a queue, enable **Require branches to be up to date before merging**. Save the rule.
+With neither option, Forge needs fresh checks. GitHub uses available protections.
 
 `forge next` adds one line under each running item that says what it waits on, why and for how long. Give that line to the person when they ask why something takes time.
 
