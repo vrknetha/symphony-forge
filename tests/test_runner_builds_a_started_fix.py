@@ -85,6 +85,8 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
         dirty_path = _pr_path(land, "fix/dirty-fix")
         dirty = json.loads(dirty_path.read_text("utf-8"))["body"]
         assert "Human touches: 1\n" in dirty
+        # Keep the completed runner from restarting while forge next owns the retry cases.
+        monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         repeated = land.repo.forge("next")
         assert repeated.returncode == 0, repeated.stdout + repeated.stderr
         dirty_again = json.loads(dirty_path.read_text("utf-8"))["body"]
@@ -92,7 +94,6 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
         assert _without_how_it_went(dirty_again) == _without_how_it_went(dirty)
 
         # Missing pull request data keeps the worktree until forge next can fetch a complete row.
-        monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         missing = land.repo.forge("fix", "start", "Missing data fix", "--done", "Retry missing data",
                                   "--slug", "missing-data-fix")
         assert missing.returncode == 0, missing.stderr

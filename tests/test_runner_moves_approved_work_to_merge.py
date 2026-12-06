@@ -413,18 +413,21 @@ def _human_merge(env, tmp_path: Path, branch: str, *, merged_at: str = "2026-12-
                  ["push", "-q", "origin", "main"]):
         subprocess.run(["git", *step], cwd=checkout, check=True, capture_output=True,
                        stdin=subprocess.DEVNULL, timeout=60)
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=checkout, check=True,
-                            capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
-    message = subprocess.run(["git", "show", "-s", "--format=%B", "HEAD"], cwd=checkout, check=True,
-                             capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60).stdout
     pr_path = env.repo.bin / ("pr-" + branch.replace("/", "-") + ".json")
-    pr = json.loads(pr_path.read_text("utf-8"))
-    pr.update(state="MERGED", mergedAt=merged_at,
-              mergeCommit={"oid": commit, "message": message},
-              mergedBy={"__typename": "User", "login": "owner"})
-    if missing_body:
-        pr["body"] = None
-    pr_path.write_text(json.dumps(pr), "utf-8")
+    if pr_path.exists():
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=checkout, check=True,
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                timeout=60).stdout.strip()
+        message = subprocess.run(["git", "show", "-s", "--format=%B", "HEAD"], cwd=checkout, check=True,
+                                 capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                 timeout=60).stdout
+        pr = json.loads(pr_path.read_text("utf-8"))
+        pr.update(state="MERGED", mergedAt=merged_at,
+                  mergeCommit={"oid": commit, "message": message},
+                  mergedBy={"__typename": "User", "login": "owner"})
+        if missing_body:
+            pr["body"] = None
+        pr_path.write_text(json.dumps(pr), "utf-8")
     (env.repo.bin / ("merged-" + branch.replace("/", "-"))).write_text(head, "utf-8")
     (env.repo.bin / "last-merged").write_text(branch, "utf-8")
 
