@@ -1,6 +1,13 @@
 {
   "base": "a5fe018692d95d5ad0b0233ad00f110d60ebf4e4",
   "branch": "fix/the-typescript-starter-ships-a-loading-h",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24b82-1c2c-70f1-8c98-1e5124e79ea3",
+    "head": null,
+    "start": "e77e719b85bedebf2f533afb2da85d4bb725fd8f"
+  },
   "done_when": "A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
   "fix_kind": "ui",
   "fix_kind_explicit": true,
