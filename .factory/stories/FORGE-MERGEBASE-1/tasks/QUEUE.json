@@ -7,8 +7,97 @@
     "head": null,
     "start": "890b015c671a3b302d1c157b96b9a626dc811fd9"
   },
+  "known": [
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 302,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queue review runs the old Forge release on upgrade pull requests",
+      "work": 2
+    },
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 363,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queue review rejects valid entries when an earlier queued PR merges first",
+      "work": 1
+    },
+    {
+      "area": "test_1_ci_workflow_installs_the_pin_and_runs_change_tests() in tests/test_testplace_workflow.py",
+      "file": "tests/test_testplace_workflow.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: tests/test_testplace_workflow.py skips queue verification and base refusal",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0eb073aab78241dffc80532fe2e287bf23238722d30403ddf2f00c8c967c1262",
+    "changed": "e70506cf313900098a89263913f09b4461d6367a9ddbe6254c5285359db486f7",
+    "commit": "97959314fa4d72df39a6aa7d7b9caeaaa8aa379f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Case: normal use - a client repository enables GitHub's merge queue following the new guide and later runs forge upgrade to a newer release whose synced templates, workflows, or release notes changed.\n\nIn src/forge/prcheck.py:302,377-378,820-821 (and generated .github/workflows/forge-review.yml:152,227-228), review-merge-group always installs <base-install> (the older Forge version pinned on the default branch) and runs `forge hook pr-check` for every queued pull request. By contrast, forge-pr-check (src/forge/prcheck.py:232,513-533,823-825) uses CHOOSE to detect a version bump in the pull request's forge.toml and install the upgraded release before running pr-check.\n\nUpgrade fixes created by forge upgrade have no allow_large (src/forge/upgrade.py:200) and rely on a check: proof line (src/forge/upgrade.py:325-327). Both promote_problem (src/forge/prcheck.py:865-868,953-959) and proof._generated_only (src/forge/proof.py:215-229,282-289) call sync.synced() from the installed Forge to verify that synced files match byte-for-byte. When review-merge-group checks an upgrade pull request using the old release, any template, workflow, skill, or release-notes change in the target release fails sync.synced(), so forge hook pr-check fails and permanently blocks upgrade pull requests in the merge queue. Select and install a queued pull request's validated pinned release (as CHOOSE does) when its forge.toml changes version.",
+        "file": "src/forge/prcheck.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 302,
+        "priority": "P1",
+        "title": "Queue review runs the old Forge release on upgrade pull requests",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. Case: normal use - two pull requests enter GitHub's merge queue together and the first merges into the default branch while the second entry's review-merge-group job is starting up and installing Forge.\n\nIn src/forge/prcheck.py:292-295,345-364 (and generated .github/workflows/forge-review.yml:142-145,195-214), review-merge-group checks out ref: ${{ github.sha }} (frozen at the default-branch tip when workflow_run was dispatched), spends ~30-60 seconds on setup-python, setup-uv, and uv tool install, and then queries repository.mergeQueue.entries live via GraphQL. When an earlier queued entry (Q1) merges into the default branch during that window, Q1 leaves mergeQueue.entries and becomes the new tip of origin/<branch>. Walking entries from the second entry (Q2) stops at sha = Q1, and line 363 checks `git merge-base --is-ancestor sha HEAD` against the stale trigger-time checkout HEAD (which predates Q1 and does not even have Q1 fetched). That check fails, causing review-merge-group to post forge-pr-check: failure and evict a valid queued pull request. Fetch origin/<branch> after querying mergeQueue and check ancestry against FETCH_HEAD (or origin/<branch>).",
+        "file": "src/forge/prcheck.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 363,
+        "priority": "P1",
+        "title": "Queue review rejects valid entries when an earlier queued PR merges first",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test. Case: normal use - review-merge-group verify runs on every GitHub merge queue entry, and forge test --change refuses a missing or non-ancestor merge-group base.\n\nThe Proof list maps Done-when 1's merge-group behaviour to tests/test_testplace_workflow.py, and the 7 Dec owner decision requires proving the merge_group behaviour locally with a GitHub stub checking which head, base, and check names Forge uses. However, tests/test_testplace_workflow.py:142-170 splits review-merge-group at `name: Report queue review status`, completely skipping the 72-line `id: verify` step (src/forge/prcheck.py:303-379), and runs only the 10-line status POST snippet with a hardcoded `success` argument. No test in the repository executes `id: verify`, so a syntax error, broken GraphQL parsing, wrong member-head check, or acceptance of an unreviewed pull request head passes the entire test suite (and let the upgrade-PR and stale-HEAD defects in verify ship undetected).\n\nIn addition, the new refusal message in src/forge/fasttest.py:371-374 for a missing, malformed, or non-ancestor FORGE_MERGE_GROUP_BASE has no test coverage, contrary to Forge's rule to test each refusal message. Extend tests/test_testplace_workflow.py to serve GraphQL mergeQueue and commit-status responses from its local HTTP stub, run both verify (passing and failing cases) and the status reporter, and assert the FORGE_MERGE_GROUP_BASE refusal message.",
+        "file": "tests/test_testplace_workflow.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 143,
+        "priority": "P1",
+        "title": "Test: tests/test_testplace_workflow.py skips queue verification and base refusal",
+        "work": 2
+      }
+    ],
+    "id": "05436c05-c066-45b3-97ae-bb6e4c9026bd",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 4,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T09:23:57.266241+00:00",
@@ -33,6 +122,10 @@
       "at": "2026-12-06T19:36:45.808002+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T19:49:45.136026+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
