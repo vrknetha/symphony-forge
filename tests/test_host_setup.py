@@ -139,7 +139,7 @@ def test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_fo
     assert 'boxes = "off"' in done.stderr and host.calls() == []
     for guide in (".claude", ".codex"):
         text = (ROOT / guide / "skills/forge/SKILL.md").read_text("utf-8")
-        assert "### Build rounds on a machine you own" in text
+        assert "](run-reference.md#ssh-build-setup)" in text
     repo.write("forge.toml", 'boxes = "ssh"\n' + settings)
     first = _setup(repo, "--host", "devbox")
     host.trust(str(_clone(host)))

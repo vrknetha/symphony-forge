@@ -28,8 +28,7 @@ run in the cold reads, the review's Simpler rule, the functional check and the c
 6. **One home per fact.** Store each piece of data once; everything else reads or derives it.
    Before adding a table, field, cache, export or sync, name the record that already holds it.
 7. **The simplest UI.** One path per job, with the fewest screens, fields, clicks and choices, and
-   native controls first. impeccable shapes the visual design and checks it before a demo;
-   emil-design-eng makes interaction feel deliberate on every UI, including prototypes.
+   native controls first.
 8. **Measure then check back.** Success means the client's number moved, not that a feature
    shipped. Every spec has a metric, baseline, target and check date. At the check-back the choice
    is to stop, change the slice or remove it; adding more is never the default.
@@ -66,10 +65,6 @@ known limit with a `ponytail: <limit>, <upgrade path>` comment, so it reads as i
   value works. A new reader can answer "where does X come from?" and "what can change X?" in about
   30 seconds. Keep structure a real concern requires below. Review reports reader load under its
   Simpler rule and normal Gain/Work/Harm bar, not as a P1 Standard finding on its own.
-- **Turn the task into checks first.** A Done-when item that changes runtime behaviour becomes one
-  end-to-end test at the boundary the user touches, and a settings, docs, deletion or test-only item
-  is proven by the check the item names; a bug becomes a test that fails before the fix. Then make
-  them pass.
 - **Fix the root cause.** Reproduce the bug before you change the code. Find the first place the
   code goes wrong. Fix it in the shared function that every affected caller uses. Check sibling
   callers for the same fault. A guard is a fix only when it handles a valid state.
