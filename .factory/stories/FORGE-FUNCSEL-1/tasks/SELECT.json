@@ -99,21 +99,21 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b954e349f2d7e072dca8bef9aebec0f4eaa19ade06dfcf107df292453f213d18",
-    "changed": "75aba818794bb5747ab6f1b5c0d5bf0ded0ddcc6d2c687eac49f5881f225f73d",
-    "commit": "d8211b7e87385ade6cff0207f70f8133eb92959d",
+    "branch_diff": "4251673e7ed2fdbbad2e47cbef401b50cdad870159b2fa812ff8ece33385f6c6",
+    "changed": "5ae25f9ebbecbbe31b23754abaed445f7a917fdd4fda8eef8b9e2fb0c7329f5a",
+    "commit": "7219b05882f112048a544ed21a31064f662dd347",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {},
     "findings": [],
-    "id": "b7149100-b700-4edf-899f-114cf4076a86",
+    "id": "26dd0fc9-00a3-4687-91b0-25030ed38664",
     "last_finding_number": 4,
     "status": "clean"
   },
   "reviewer": "codex",
   "round": 6,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -169,6 +169,10 @@
       "at": "2026-12-06T07:07:56.622757+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T07:47:26.547094+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

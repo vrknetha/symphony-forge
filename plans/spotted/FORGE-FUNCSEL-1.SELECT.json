@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_cleanup_preserves_local_files.py\tOn the default branch, cleaning up a merged fix that has local files leaves its folder behind in the merge-generated-hooks case.",
+      "kind": "bug",
+      "path": "tests/test_cleanup_preserves_local_files.py",
+      "line": 1,
+      "text": "On the default branch, cleaning up a merged fix that has local files leaves its folder behind in the merge-generated-hooks case.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_fix_merging_the_default_branch_into_a_task_m.py\tOn the default branch, close no longer writes the dismissed-finding line into the pull request body after a later review.",
       "kind": "bug",
       "path": "tests/test_fix_merging_the_default_branch_into_a_task_m.py",
