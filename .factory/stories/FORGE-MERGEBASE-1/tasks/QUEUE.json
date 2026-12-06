@@ -1,0 +1,10 @@
+{
+  "branch": "task/FORGE-MERGEBASE-1-QUEUE",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T09:23:57.266241+00:00",
+      "step": "start"
+    }
+  ]
+}
