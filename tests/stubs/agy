@@ -139,6 +139,9 @@ for line in sys.stdin:
                     raise RuntimeError("The read-only profile must refuse the command")
                 update(sessionUpdate="tool_call_update", toolCallId=tool["toolCallId"],
                        status="failed", rawOutput="permission check failed")
+            if os.environ.get("STUB_AGY_SECOND_REFUSAL"):
+                update(sessionUpdate="tool_call_update", toolCallId="second-tool", kind="read",
+                       title="Read the local settings", status="failed", rawOutput="Permission check failed")
         if recovery:
             result = {"stopReason": recovery}
             if recovery == "connection-error":
