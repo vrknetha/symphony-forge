@@ -1,10 +1,23 @@
 {
   "branch": "task/REMOTE-2-REVIEW",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T04:35:59.668417+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T04:36:51.959927+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "14502666b5afe77fe8c72b74466843994833df7a",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
