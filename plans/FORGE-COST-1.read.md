@@ -1,13 +1,13 @@
 ---
-reader: claude (claude-sonnet-5-5)
-read_at: 2026-12-05T08:27:38.269522+00:00
-seconds: 160.945
-read_hash: 3632d58a26a3490874719c747c93bea1031bdf01
-round: 1
+reader: codex (gpt-6.1-terra)
+read_at: 2026-12-06T00:49:53.977184+00:00
+seconds: 529.301
+read_hash: dce3ddbd4596f966692a146f08e5e08777765e96
+round: 2
 passed: no
-doc_seen: 3632d58a26a3490874719c747c93bea1031bdf01
+doc_seen: dce3ddbd4596f966692a146f08e5e08777765e96
 spec_seen: b74ed799f55756511e271f76fb337ed337451f57
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: ac4047c6c086ff1604ad6522e17aa1a84fa19f3d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a248cc-2696-7fc2-afa7-3df24908004f
 session:
@@ -59,3 +59,23 @@ Only a genuine trade-off goes to the human, as a question with options.
 4. Advisory: Split: PUBLISH → "Keep grouped usage through folding and refresh (3, 6)" and "Dated rate table and cost calculator (4)".
    Raise: Plan gap. PUBLISH covers three Done-when items at once. It holds the grouped aggregation in `item_usage.py`, folding with a dedupe boundary and open attempts, legacy coverage, and the refresh/publish merge rules in `time_records.py` (1,161 of 1,200 lines). It also holds a cited, dated rate table with a calculator that separates complete, partial, unavailable and "on plan" results, plus skill updates. That likely exceeds about 400 changed lines. The rate table and calculator touch none of the time-record files, so they can be built separately and joined before STORY.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+5. Blocking: Unproven: item 3: a large token total makes the whole pull request time record unreadable.
+   Raise: Data loss. [time_records.py](/src/forge/time_records.py:771) rejects every JSON number above 315,360,000, and its [record reader](/src/forge/time_records.py:824) then returns no record. The plan adds grouped token totals to that record without a test for this limit. Existing saved runs include more than 23 million cached tokens in one run.
+   Case: normal use - 15 similar runs in one model, activity and billing group total 345 million cached tokens. A fresh clone cannot read the saved time or usage record; a refresh can replace it with incomplete history.
+   Gain 4, Work 2, Harm 4
+
+6. Blocking: Unproven: item 3: a late background hook can leave the final story read out of the saved snapshot.
+   Raise: Data loss. The new hook runs in the background and may spend up to five seconds checking billing. [Claude Code](https://code.claude.com/docs/en/hooks#run-hooks-in-the-background) continues without waiting. [native.py](/src/forge/native.py:422) hands the result to [story.py](/src/forge/story.py:494), which commits the read notes. The planned tests do not require the hook to finish after that commit.
+   Case: normal use - the coordinator hands back the last passing read before its hook finishes. The count reaches the local log afterward, but the committed snapshot available to a fresh clone can omit it.
+   Gain 3, Work 2, Harm 4
+
+7. Advisory: Unproven: item 1: headless Claude helper attempts can be absent from the receipts.
+   Raise: Test. [worker.py](/src/forge/worker.py:1025) supplies helper agents to the Claude SDK, but [claude_turn.py](/src/forge/claude_turn.py:23) drops each response’s usage and parent identifier. HEADLESS calls for the structured result, while NATIVE matches session offers and handbacks. The listed tests can pass with one combined result and no receipt for an SDK helper.
+   Gain 3, Work 3, Harm 3
+
+8. Advisory: Unproven: item 6: upgrade can miss counts kept only in older turn logs.
+   Raise: Test. [codex.py](/src/forge/codex.py:728) keeps turn counts separately, while [time_records.py](/src/forge/time_records.py:562) reads run-end events. The [confirmed spec](/docs/specs/item-cost.md:32) identifies 16 cold reads whose turn logs had counts that their run records lacked. The planned upgrade test does not name that case; it can pass using older run-end counts while those reads remain unknown.
+   Gain 3, Work 2, Harm 3
