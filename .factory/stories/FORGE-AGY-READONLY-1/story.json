@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-AGY-READONLY-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-06T07:03:21.103015+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Give Antigravity the same read-only access as Codex",
+  "touch_tracking": true,
+  "touches": 0
+}
