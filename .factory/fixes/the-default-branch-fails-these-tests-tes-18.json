@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T16:57:24.378366+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:57:53.493531+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The default branch fails these tests: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]"
+  "stuck": {
+    "close": null,
+    "head": "34eca387b2b78bc1dbe237fa5c098444d684c32c",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]",
+  "worker": "codex"
 }
