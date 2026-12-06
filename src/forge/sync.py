@@ -405,8 +405,9 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """.gitignore with each developer's own forge.local.toml in it."""
-    return text if repo.LOCAL in text.splitlines() else (f"{text.rstrip()}\n" if text.strip() else "") + f"{repo.LOCAL}\n"
+    """Keep local settings and rendered screenshots out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/") if line not in text.splitlines()]
+    return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
