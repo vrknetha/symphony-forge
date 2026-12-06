@@ -36,9 +36,11 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
         ("request", "", title),
         ("update", "", title),
         ("request", json.dumps({"findings": []}), title),
+        # With no prior tool-kind update, an ID-only request remains untrusted and is refused.
         ("id-only", json.dumps({
             "review_completion": "complete", "overall_correctness": "patch is correct",
-            "overall_explanation": "The greeting still works.", "findings": [],
+            "overall_explanation": "The greeting still works.", "overall_confidence": 1,
+            "findings": [],
         }), "review-tool"),
     ), 1):
         monkeypatch.setenv("STUB_AGY_REVIEW_PERMISSION", refusal)
