@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-CLI-OFFLINE-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-06T15:29:27.365889+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Easier command help and fast offline status",
+  "touch_tracking": true,
+  "touches": 0
+}
