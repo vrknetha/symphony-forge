@@ -43,12 +43,14 @@ Only a genuine trade-off goes to the human, as a question with options.
    The plan says to keep "unknown usage when the host cannot supply… a count". It never states that this hook must always exit 0, and no NATIVE test checks the exit status for a malformed transcript or for an unrelated agent.
    Case: normal use - a Claude Code update changes the transcript's usage shape, or a user's own Explore subagent stops in a synced repo, and the hook exits nonzero.
    Gain 4, Work 1, Harm 3
+   Disposition: keep - must prove NATIVE: The background hook lets subagents finish even when the shared launcher returns 2. The doctor sample, unrelated agents and unreadable usage exit successfully.
 
 2. Blocking: Unproven: item 4: no rule says where native Claude runs get their billing basis, so native runs on a sign-in plan fall to "unknown" instead of "on plan".
    Raise: Plan gap. Done-when detail 1 says "Read the active billing mode from the provider or the actual invocation… Allow plan, API key or unknown". For a native Claude round there is no Forge invocation, and the `SubagentStop` payload has no billing field. The repo has no billing detection anywhere today: `apiKeySource`, `account/read` and "billing" have no matches in `src/forge`. The only `claude auth status` call is a sign-in check in `src/forge/box_ssh.py:63`.
    The spec counts at least 67 of 96 reviewed items as native Claude builds, so this is the main run type. A builder following the plan can mark every native receipt "unknown" and still pass NATIVE's tests (`tests/test_tools_native_work.py`, `tests/test_tools_native_reads.py`), which check no billing. Spec acceptance 3 ("a plan-login run shows its tokens and 'on plan'") would then go unmet for most items.
    Case: normal use - a developer on a Claude plan runs native builds, and the board shows "unknown" billing with no "on plan" and no estimate.
    Gain 4, Work 2, Harm 2
+   Disposition: keep - must prove PUBLISH: A native Claude Code run with confirmed plan billing shows its tokens and “on plan” in the pull request without a dollar amount. Uncertain billing stays unknown.
 
 3. Advisory: Split: NATIVE → "Claude Code stop hook, its install on init and sync, and handback matching" and "Codex child usage replay for native work and reads".
    Raise: Plan gap. NATIVE covers two separate host mechanisms. One is a transcript reader that counts each response once, sets a baseline for resumed agents and matches stop and handback in either order, plus hook install across `githooks.py`, `sync.py`, `cli.py` and `.claude/settings.json`. The other is a new `thread/resume` replay client with a trusted baseline. Its Scope lists seven production files plus a new module, so it is likely well over the plan's own "around 400 changed lines". Both halves wait only on HEADLESS and share no file except `codex_turn.py`.
