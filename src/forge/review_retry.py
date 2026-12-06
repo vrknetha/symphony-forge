@@ -199,7 +199,7 @@ def placement(top: Path, cfg: dict, built_by: str | None, item: str, signoff: bo
 def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         top: Path, item: str, cfg: dict, engine: str, built_by: str | None,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
-        remote: dict | None, base_ref: str, source: str, base: str,
+        remote: dict | None, source: str, base: str,
         paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
     from forge import antigravity, box_rounds, review
 
@@ -228,7 +228,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 def capture():
                     nonlocal remote, argv, env
                     if remote is not None:
-                        result = box_rounds.review_attempt(top, tree, item, remote, base_ref, source, base,
+                        result = box_rounds.review_attempt(top, tree, item, remote, source, base,
                                                            review_base, model, paths, log, ran["run_id"])
                         if result is not None:
                             if isinstance(result.get("refused"), str):

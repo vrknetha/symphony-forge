@@ -20,6 +20,9 @@ def test_7_a_host_review_blocks_close_on_the_current_change(repo, gh, monkeypatc
     close.commit(repo.path, "forge.toml", settings + 'boxes = "ssh"\nreviews = "codex"\n')
     retired = close.commit(repo.path, "retired.txt", "retired content\n")
     repo.git("push", "-q", "origin", "main")
+    other = tmp_path / "other"
+    repo.git("worktree", "add", "-q", "--detach", str(other), "origin/main")
+    advanced = close.commit(other, "elsewhere.txt", "Another change\n")
     host, _ = setup_machine(repo, monkeypatch, sdk_data)
     host.program("codex", '''if [ "$1 $2" = "login status" ]; then exit 0; fi
 printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
@@ -30,7 +33,10 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     helper.parent.mkdir(parents=True)
     stub = (ROOT / "tests/stubs/autoreview").read_text("utf-8")
     helper.write_text(stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"')
-                      .replace('print(answer.get', 'Path("app.py").write_text("reviewer edit")\nprint(answer.get'),
+                      .replace('print(answer.get',
+                               'Path("app.py").write_text("reviewer edit")\n'
+                               f'subprocess.run(["git", "-C", {str(other)!r}, "push", "-q", '
+                               '"origin", "HEAD:main"], check=True)\nprint(answer.get'),
                       encoding="utf-8")
     pin = skill / ".upstream-sha"
     pin.write_text(PIN, encoding="utf-8")
@@ -43,6 +49,7 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
 
     reviewed = close.close(item)
     output = reviewed.stdout + reviewed.stderr
+    assert repo.git("rev-parse", "origin/main", cwd=fix) == advanced, output
     assert issue["title"] in output, output
     assert "autoreview done" in output
     log = host.home / "reviews.calls.jsonl"

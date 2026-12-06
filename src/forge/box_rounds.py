@@ -253,7 +253,7 @@ def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, reco
     return None
 
 
-def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any], base_ref: str,
+def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any],
                    source: str, base: str, diff_base: str, model: dict[str, str],
                    paths: tuple[str, ...], log: Path, run_id: str) -> dict[str, Any] | None:
     from forge import box_ssh_rounds
@@ -281,8 +281,7 @@ def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any], bas
             or result.head != snapshot or result.files or result.uncommitted
             or not isinstance(result.review, dict)
             or repo.current_branch(top) != branch
-            or repo.git("rev-parse", "HEAD", cwd=top) != source
-            or repo.git("rev-parse", base_ref, cwd=top) != base):
+            or repo.git("rev-parse", "HEAD", cwd=top) != source):
         raise repo.Refused("Forge received a review for an unexpected snapshot or branch.", retry)
     return result.review
 
