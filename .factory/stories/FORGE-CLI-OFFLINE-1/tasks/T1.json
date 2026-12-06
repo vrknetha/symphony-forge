@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-CLI-OFFLINE-1-T1",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T19:21:30.151554+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T19:22:16.192425+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "e1d933528f50bf33b9e90efed707a19355bd54af",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
