@@ -24,7 +24,7 @@ def fallback_family(top: Path, cfg: dict, built_by: str | None, item: str, engin
 
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
                   primary: str, family: str) -> str:
-    from forge import antigravity, init
+    from forge import antigravity, box_rounds, init
 
     name = roles.FAMILY_NAMES[family]
     retry = f"then forge close {item}"
@@ -39,6 +39,8 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
     elif family in roles.earlier_builders(item):
         reason, action = "it built an earlier round", change
     else:
+        if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
+            return family
         try:
             roles.review_family({**cfg, "reviews": family}, built_by, item)
             executable = os.environ.get(f"{family.upper()}_BIN") or family
@@ -80,21 +82,24 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
                 repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
                              f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
             return {**cfg, "reviews": alternative}
-    roles.review_family(cfg, built_by, item)
+    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None)
     return cfg
 
 
 def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
                       excluded: set[str | None]) -> str:
-    from forge import antigravity, init
+    from forge import antigravity, box_rounds, init
 
     for family in repo.FAMILIES:
         if family in excluded or cfg["tools"] not in ("both", family):
             continue
         try:
-            roles.review_family({**cfg, "reviews": family}, built_by, item)
+            roles.review_family({**cfg, "reviews": family}, built_by, item,
+                                (lambda _: True) if cfg["boxes"] == "ssh" else None)
         except repo.Refused:
             continue
+        if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
+            return family
         signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
                      else init.signed_in(family, top))
         if signed_in:
@@ -102,20 +107,23 @@ def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
     return ""
 
 
-def command(helper: Path, tmp: Path, tree: Path, out: Path, review_base: str, top: Path,
-            item: str, cfg: dict, engine: str, light: bool, prototype: bool,
-            signoff: bool) -> tuple[list[str], dict[str, str] | None]:
-    argv = [sys.executable, str(helper), "--mode", "branch", "--base", review_base,
-            "--engine", "claude" if engine == "antigravity" else engine,
-            "--max-priority", "P3",  # the P0-only level applies after scoring
-            "--prompt-file", STANDARDS,
-            "--json-output", str(out)]
+def _model(cfg: dict, engine: str, light: bool, prototype: bool) -> dict[str, str]:
     model = repo.models(cfg, "light_review" if light and engine == "antigravity" else "review", engine)
     if prototype and engine != "antigravity":
         chosen = repo.models(cfg, "light_review", engine)
         model = {**model, **chosen, "effort": chosen.get("effort") or "medium"}
     if engine == "claude" and not model.get("model"):
         model = {"model": "claude-opus-5-5", "effort": "high"}
+    return model
+
+
+def command(helper: Path, tmp: Path, tree: Path, out: Path, review_base: str, top: Path,
+            item: str, engine: str, model: dict[str, str], signoff: bool) -> tuple[list[str], dict[str, str] | None]:
+    argv = [sys.executable, str(helper), "--mode", "branch", "--base", review_base,
+            "--engine", "claude" if engine == "antigravity" else engine,
+            "--max-priority", "P3",  # the P0-only level applies after scoring
+            "--prompt-file", STANDARDS,
+            "--json-output", str(out)]
     env = launcher = None
     if engine == "antigravity":
         argv += ["--claude-bin", sys.executable]
@@ -169,27 +177,91 @@ def _launcher(folder: Path, tree: Path, engine: str) -> Path | None:
     return launcher
 
 
-def run(helper: Path, tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
-        top: Path, item: str, cfg: dict, engine: str, built_by: str | None,
-        selected: dict[str, str], light: bool, prototype: bool, signoff: bool) -> tuple[list[dict], str, str]:
-    from forge import antigravity
+def placement(top: Path, cfg: dict, built_by: str | None, item: str, signoff: bool) -> tuple[str, dict | None]:
+    from forge import box_rounds
 
-    argv, env = command(helper, tmp, tree, out, review_base, top, item, cfg, engine, light, prototype, signoff)
+    remote = None
+    problems: list[str] = []
+
+    def available(family: str) -> bool:
+        nonlocal remote
+        remote = box_rounds.candidate(top, cfg, family, "", operation="review", problems=problems)
+        return remote is not None
+
+    try:
+        family = roles.review_family(cfg, built_by, item, available if not signoff else None)
+    finally:
+        if remote is None and problems:
+            print(f"Forge will run this review on this laptop because {problems[0]}.", flush=True)
+    return family, remote
+
+
+def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
+        top: Path, item: str, cfg: dict, engine: str, built_by: str | None,
+        selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
+        remote: dict | None, base_ref: str, source: str, base: str,
+        paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
+    from forge import antigravity, box_rounds, review
+
     backup = None if signoff else cfg.get("review_backup")
     switched, workspace = False, tmp
     first_reason = ""
-    with machine.agent_slot(top, "review", item):
+    argv, env = None, None
+    model = _model(cfg, engine, light, prototype)
+    with contextlib.ExitStack() as local_lane:
         attempt, delay = 1, 30
         while True:
             with repo.record_run(top, item, "review", family=engine) as ran:
+                log = repo.forge_dir(top) / f"review-{ran['run_id']}.log"
+                spent = {}
+                out.unlink(missing_ok=True)
+
+                def add_usage(usage):
+                    if isinstance(usage.get("chat"), str):
+                        spent.setdefault("chat", usage["chat"])
+                    for key in autoreview.TOKENS:
+                        if type(usage.get(key)) is int:
+                            spent[key] = (spent.get(key) or 0) + usage[key]
+                        elif usage.get(key) is None and key in usage:
+                            spent.setdefault(key, None)
+
+                def capture():
+                    nonlocal remote, argv, env
+                    if remote is not None:
+                        result = box_rounds.review_attempt(top, tree, item, remote, base_ref, source, base,
+                                                           review_base, model, paths, log, ran["run_id"])
+                        if result is not None:
+                            if isinstance(result.get("refused"), str):
+                                raise repo.Refused(result["refused"], "")
+                            code, last, raw = (result.get(key) for key in ("code", "last", "raw"))
+                            if (type(code) is not int or not isinstance(last, str)
+                                    or (raw is not None and not isinstance(raw, str))
+                                    or not isinstance(result.get("selected"), dict)
+                                    or not isinstance(result.get("spent"), dict)):
+                                raise repo.Refused("Forge received an invalid Linux review result.", f"forge close {item}")
+                            selected.update({key: value for key, value in result["selected"].items()
+                                             if key in ("model", "effort") and isinstance(value, str)})
+                            add_usage(result["spent"])
+                            out.unlink(missing_ok=True)
+                            if raw is not None:
+                                out.write_text(raw, encoding="utf-8")
+                            return autoreview.findings(code, last, raw, signoff)
+                        remote = None
+                    if argv is None:
+                        local_lane.close()
+                        local_lane.enter_context(machine.agent_slot(top, "review", item))
+                        argv, env = command(review.helper(), workspace, tree, out, review_base,
+                                            top, item, engine, model, signoff)
+                    return autoreview.findings(*autoreview.capture(
+                        argv, tree, out, selected, top, item, ran["run_id"],
+                        env={**os.environ, **env} if env else None), signoff)
+
                 git_config = (antigravity.clean_git(workspace, checkout=tree)
                               if switched and engine == "antigravity" else contextlib.nullcontext())
                 with git_config:
                     try:
                         findings, reason = autoreview.attempt(
-                            argv, tree, out, selected, top, item, ran["run_id"],
-                            strict=signoff, env={**os.environ, **env} if env else None,
-                            retry_capacity=not (backup and switched))
+                            capture, log, retry_capacity=engine == "codex" and not (backup and switched))
                     except repo.Refused as error:
                         if not switched:
                             raise
@@ -197,7 +269,8 @@ def run(helper: Path, tmp: Path, tree: Path, out: Path, saved: Path, review_base
                 if out.is_file():
                     shutil.copyfile(out, saved)
                 ran["outcome"] = "failed" if reason else "completed"
-                ran.update(selected, **autoreview.spent(workspace / SPENT))
+                add_usage(autoreview.spent(workspace / SPENT))
+                ran.update(selected, **spent)
             if not reason or switched:
                 break
             if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
@@ -225,8 +298,10 @@ def run(helper: Path, tmp: Path, tree: Path, out: Path, saved: Path, review_base
             selected.clear()
             workspace = tmp / "fallback"
             workspace.mkdir()
-            argv, env = command(helper, workspace, tree, out, review_base, top, item,
-                                cfg, engine, light, prototype, False)
+            local_lane.close()
+            _, remote = placement(top, {**cfg, "reviews": engine}, built_by, item, False)
+            model = _model(cfg, engine, light, prototype)
+            argv, env = None, None
     if reason:
         if saved.is_file():
             print(f"Raw Autoreview output: {saved}", file=sys.stderr)

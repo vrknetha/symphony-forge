@@ -99,34 +99,44 @@ CODEX_BUILD_REVIEW_EXCEPTION = "codex"
 FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
-def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
+def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
+                  available: Callable[[str], bool] | None = None) -> str:
     """Select the reviewer for this build and honor explicit family exclusions."""
     selected = cfg.get("reviews")
     codex_bin = os.environ.get("CODEX_BIN") or "codex"
     tools = cfg["tools"]
+    def require(family: str, explicit: bool) -> str:
+        if available and available(family):
+            return family
+        return _require_reviewer(family, tools, codex_bin, explicit)
+
     if not selected and tools == "both" and not built_by:
         # Old work without a builder record has no family to exclude.
+        if available:
+            for family in ("codex", "claude"):
+                if available(family):
+                    return family
         return "codex" if shutil.which(codex_bin) else "claude"
     family = selected or tools
     if family == "both":
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
     if cfg.get("_merge_reviewer"):
-        return _require_reviewer(family, tools, codex_bin, selected)
+        return require(family, bool(selected))
     earlier = earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
     if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
         candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
                       if candidate != built_by]
         for candidate in candidates[:-1]:
             try:
-                return _require_reviewer(candidate, tools, codex_bin, True)
+                return require(candidate, True)
             except repo.Refused:
                 pass
-        return _require_reviewer(candidates[-1], tools, codex_bin, True)
+        return require(candidates[-1], True)
     if selected and (family == built_by or family in earlier):
         name = FAMILY_NAMES[family]
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
                      f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
-    return _require_reviewer(family, tools, codex_bin, bool(selected))
+    return require(family, bool(selected))
 
 
 def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -> str:

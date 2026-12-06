@@ -17,7 +17,7 @@ from typing import Any
 
 from forge import box, codex, machine, repo
 
-TURN_NAMES = {"plan": "plan turn", "read": "cold read"}
+TURN_NAMES = {"plan": "plan turn", "read": "cold read", "review": "review"}
 
 
 @dataclass
@@ -41,6 +41,7 @@ class Result:
     nudged: str = ""
     receipt: str = ""
     files: dict[str, str] | None = None
+    review: dict[str, Any] | None = None
 
 
 def record(top: Path, item: str, **fields: Any) -> None:
@@ -110,17 +111,20 @@ def run(top: Path, request: Request, saved: dict[str, Any], admission: dict[str,
     return result
 
 
-def launch(top: Path, request: Request, saved: dict[str, Any], admission: dict[str, Any], retry: str) -> None:
+def launch(top: Path, request: Request, saved: dict[str, Any], admission: dict[str, Any], retry: str,
+           *, log_path: Path | None = None) -> None:
     from forge import box_ssh_rounds
 
     record(top, request.item, box_round=saved, round_location=saved["host"])
-    path = repo.work_log(top, request.item)
+    path = log_path or repo.work_log(top, request.item)
     admission["output_path"] = path.as_posix()
     try:
-        with path.open("a", encoding="utf-8", buffering=1) as log:
+        with path.open("w" if log_path else "a", encoding="utf-8", buffering=1) as log:
             def emit(line: str) -> None:
                 log.write(line)
-                print(line, end="", flush=True)
+                print(line, end="", flush=True, file=sys.stderr if log_path else sys.stdout)
+                if log_path and line.strip():
+                    repo.record_progress(top, request.item, request.inputs["run_id"], step=" ".join(line.split()))
 
             box_ssh_rounds.launch(request, saved, lambda pid: machine.started(admission, pid), emit)
     except (box.ProviderError, OSError) as error:
@@ -249,10 +253,47 @@ def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, reco
     return None
 
 
+def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any], base_ref: str,
+                   source: str, base: str, diff_base: str, model: dict[str, str],
+                   paths: tuple[str, ...], log: Path, run_id: str) -> dict[str, Any] | None:
+    from forge import box_ssh_rounds
+
+    saved = {**remote, "round_id": uuid.uuid4().hex}
+    retry = f"run forge close {item} to check the review and try again"
+    clear_prepared(top, item, "review", retry)
+    branch = repo.current_branch(top)
+    try:
+        start = repo.git("merge-base", diff_base, "HEAD", cwd=tree)
+        snapshot_base, snapshot = box_ssh_rounds.prepare_review(tree, saved, start)
+    except (box.ProviderError, OSError, subprocess.CalledProcessError) as error:
+        reason = error.message if isinstance(error, box.ProviderError) else str(error)
+        print(f"Forge will run this review on this laptop because it could not send the review "
+              f"to {saved['host']}: {reason}.", flush=True)
+        return None
+    request = Request("review", item, saved["tool"], model.get("model", ""), model.get("effort", ""),
+                      source, base, {"snapshot": snapshot, "snapshot_base": snapshot_base,
+                                     "run_id": run_id, "files": {name: _file_bytes(tree, name) for name in paths}})
+    with machine.agent_slot(top, "review", item, request.model, request.effort, remote=saved) as admission:
+        launch(top, request, saved, admission, retry, log_path=log)
+        result = box_ssh_rounds.prepared_result(saved, retry)
+    record(top, item, box_round=None)
+    if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
+            or result.head != snapshot or result.files or result.uncommitted
+            or not isinstance(result.review, dict)
+            or repo.current_branch(top) != branch
+            or repo.git("rev-parse", "HEAD", cwd=top) != source
+            or repo.git("rev-parse", base_ref, cwd=top) != base):
+        raise repo.Refused("Forge received a review for an unexpected snapshot or branch.", retry)
+    return result.review
+
+
 def recover(top: Path, item: str) -> Result | None:
     """Check and collect under the item lock, before merging the default branch."""
     saved = pending(top, item)
     if not saved:
+        return None
+    if saved.get("operation") == "review":
+        clear_prepared(top, item, "review", f"forge close {item}")
         return None
     from forge import box_ssh_rounds
 
@@ -286,8 +327,10 @@ def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
     from forge import worker
 
-    if request.operation not in ("work", "plan", "read") or request.tool not in repo.FAMILIES:
+    if request.operation not in ("work", *TURN_NAMES) or request.tool not in repo.FAMILIES:
         raise ValueError("This Forge installation cannot run the requested operation and tool.")
+    if request.operation == "review":
+        return _review(request, top)
     git = repo.git
     if (git("rev-parse", "HEAD", cwd=top) != request.source
             or git("rev-parse", f"origin/{repo.default_branch(top)}", cwd=top) != request.base):
@@ -368,6 +411,42 @@ def _plan(request: Request, top: Path) -> Result:
             edits[name] = current
     return Result("completed", output, repo.git("rev-parse", "HEAD", cwd=top), "",
                   receipt=_receipt(request), files=edits)
+
+
+def _review(request: Request, top: Path) -> Result:
+    from forge import antigravity, autoreview, review, review_retry
+
+    item, inputs = request.item, request.inputs
+    base, head, files = inputs["snapshot_base"], inputs["snapshot"], inputs["files"]
+    if (not repo.ITEM.fullmatch(item) or review.STANDARDS not in files
+            or any(name != review.STANDARDS and not (
+                Path(name).parent.as_posix() == "forge-screens" and Path(name).suffix == ".png"
+            ) for name in files)):
+        raise ValueError("Forge received unexpected review paths.")
+    git = repo.git
+    with tempfile.TemporaryDirectory(prefix="forge-review-") as folder:
+        tmp = Path(folder)
+        with antigravity.clean_git(tmp):
+            if (git("rev-parse", "--verify", f"{head}^", cwd=top) != base
+                    or git("rev-list", "--count", head, cwd=top) != "2"):
+                raise ValueError("The review snapshot does not match its requested commits.")
+            git("checkout", "-q", "--detach", head, cwd=top)
+            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", review.STANDARDS, cwd=top)
+            _overlay(top, files)
+        out = tmp / "review.json"
+        argv, env = review_retry.command(review.helper(), tmp, top, out, base, top, item,
+                                         request.tool, {"model": request.model, "effort": request.effort}, False)
+        selected: dict[str, str] = {}
+        with machine.agent_slot(top, "review", item, request.model, request.effort):
+            try:
+                code, last, raw = autoreview.capture(argv, top, out, selected, top, item,
+                                                     env={**os.environ, **env} if env else None)
+            except repo.Refused as error:
+                result = {"refused": str(error)}
+            else:
+                result = {"code": code, "last": last, "raw": raw, "selected": selected,
+                          "spent": autoreview.spent(tmp / review_retry.SPENT)}
+    return Result("completed", "", git("rev-parse", "HEAD", cwd=top), "", receipt=_receipt(request), review=result)
 
 
 def _overlay(top: Path, files: dict[str, str | None]) -> None:
