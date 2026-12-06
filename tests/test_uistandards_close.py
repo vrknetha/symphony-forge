@@ -91,12 +91,6 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
         assert "The design checker did not run. The other design checks still ran." in waived.stdout
         return
 
-    # The shipped command implementation contains a search role, but it is not the app shell.
-    command = repo.path / "libs/shared/ui/src/components/ui/command.tsx"
-    command.parent.mkdir(parents=True, exist_ok=True)
-    command.write_text("export function CommandDialog() { return <div role=\"search\" />; }\n",
-                       encoding="utf-8")
-    _commit_main(repo, tmp_path, "Keep the shipped command component")
     monkeypatch.delenv("IMPECCABLE_LAUNCHER_PROBE", raising=False)
 
     css = "apps/web/src/brand.css"
@@ -164,7 +158,6 @@ sys.exit(2 if findings else 0)
     assert refused.returncode == 1, output
     assert f"{shell}:" in output and "spacing-scale" in output
     assert f"{shell}:" in output and "shell-fold" in output
-    assert f"{shell}:" in output and "shell-search" in output
     assert f"{canvas}:1 shell-fold" in output
     assert f"{css}:1 gradient-text:" in output
     assert ignored_test not in output
@@ -175,11 +168,10 @@ sys.exit(2 if findings else 0)
     assert lines[checker + 1].strip().removesuffix(".") == (
         "/* impeccable-disable gradient-text -- <reason> */")
 
-    # A waiver without a reason must leave all three Forge problems in place.
+    # Missing search is advisory in review. Close still requires reasons to waive fold and spacing.
     env.commit(where, shell, (
         "{/* forge-ui-ignore spacing-scale: */}\n"
         "{/* forge-ui-ignore shell-fold: */}\n"
-        "{/* forge-ui-ignore shell-search: */}\n"
         'import { SidebarProvider } from "./components/ui/sidebar";\n'
         'import { AppSidebar } from "./components/AppSidebar";\n'
         "export function Shell() {\n"
@@ -194,7 +186,7 @@ sys.exit(2 if findings else 0)
     still_refused = close()
     output = still_refused.stdout + still_refused.stderr
     assert still_refused.returncode == 1, output
-    for rule in ("spacing-scale", "shell-fold", "shell-search"):
+    for rule in ("spacing-scale", "shell-fold"):
         assert rule in output
     assert f"{canvas}:" in output and "shell-fold" in output
 
@@ -202,7 +194,6 @@ sys.exit(2 if findings else 0)
     env.commit(where, shell, (
         "{/* forge-ui-ignore spacing-scale: Keep this measured client spacing */}\n"
         "{/* forge-ui-ignore shell-fold: The current sidebar uses a custom layout */}\n"
-        "{/* forge-ui-ignore shell-search: Search is supplied by another route */}\n"
         'import { SidebarProvider } from "./components/ui/sidebar";\n'
         'import { AppSidebar } from "./components/AppSidebar";\n'
         "export function Shell() {\n"
