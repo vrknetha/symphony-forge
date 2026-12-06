@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-CALM-1-GUIDE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T04:35:34.671022+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T04:36:29.411556+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "9c0834b733bede0e2f9ad68a4190eb5b6d3938b8",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
