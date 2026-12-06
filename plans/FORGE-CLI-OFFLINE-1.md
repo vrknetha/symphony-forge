@@ -1,11 +1,13 @@
 # Easier command help and fast offline status
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
 - People can find everyday and advanced commands in separate sections of Forge help.
 - Coordinators can check runner status and see what needs their attention while offline.
+
+Design: none (both changes fit the existing help and status steps)
 
 ## Why
 
@@ -20,49 +22,28 @@ Forge help mixes everyday commands with internal commands in one list, and the c
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Show `start`, `next`, `board`, `lanes`, `ask`, `work`, `test`, `close`, `land` and `merge` under Everyday. Put the other public commands and groups under Advanced. List each public name once across the two sections. Hide `hook` and `handback` from the whole root help output, including usage, while keeping their routes and direct help. Use the existing command registry and preserve lazy loading, nested help and command errors. Keep the command-count check and reference page check covering the full callable inventory.
+2. Take the offline path before the online report does any cleanup or remote work. Use `runner.active()` for the runner and `stops.open_list()` for the current repo's saved open stops. Label the report as offline. Show whether the runner is running, paused or stopped. Show each open stop's saved reason and next step, and say when there are no open stops. Apply the existing local rules for stops that have cleared. Skip repo registration and runner wake in the command's exit path. Give a usage error if `--offline` and `--wait` are combined. Prove this through the command on a new client repo, including a saved stop visible from a linked worktree and a locally cleared stop. Use a configuration where the command would normally wake the runner, then verify offline status starts no runner. Disable network access and record any GitHub CLI invocation, even one whose failure Forge would catch. Time the normal launcher from process start to exit, after setup, with a saved stop and with no open stops. Record both times under one second and the count of GitHub calls.
+3. Exercise plain `forge next` with the established GitHub test fixture. Verify that the report includes the current pull request and its check status, and that the command makes the expected GitHub calls. Run the existing `--wait` coverage as well.
+4. Add the guidance to the shipped Forge guide and refresh the checked-in guides and command reference from their sources. Explain when to use `forge next --offline` for local runner state and saved owner stops, and when to use plain `forge next` for current GitHub status. Check that a new client repo receives the wording through init and that the existing upgrade-to-installed-release test proves both client guides receive it on upgrade.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| T1 | Offline runner status | A quick local report, the existing full GitHub report, and guidance shipped to clients | 2, 3, 4 | `src/forge/cli.py`, `src/forge/nextstep.py`, `src/forge/stops.py`, `src/forge/templates/skill.md`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/SKILL.md`, `docs/commands.md`, `tests/test_runner_wait_for_stop.py`, `tests/test_split_commands.py` | Extend `tests/test_runner_wait_for_stop.py` with the offline command and new-client guide checks. Update the direct `next --help` expectation in `tests/test_split_commands.py` and run it through `tests/test_commands_load_only_their_owner.py::test_3_root_groups_and_commands_keep_their_help`. Run `tests/test_next_local_progress.py::test_4_failed_checks_override_next_only_for_the_current_pull_request_head` and `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs`. Record the offline timing and zero-call proof from item 2. | | yes | |
+| T2 | Group the top-level help | Separate Everyday and Advanced help while keeping internal commands callable | 1 | `src/forge/cli.py`, `tests/test_split_commands.py`, `tests/test_tools_questions.py`, `tests/test_rules.py`, `tests/test_standards.py` | Update the root expectation in `tests/test_split_commands.py` and run it through `tests/test_commands_load_only_their_owner.py::test_3_root_groups_and_commands_keep_their_help`. Run that file's `test_4_command_help_parses_only_its_owner_and_builds_only_its_command` and `test_1_new_clients_git_commit_and_push_build_only_their_hook`, plus `tests/test_reprint_intake_prompt.py::test_1_start_and_next_print_the_saved_offer_and_its_handback_command_runs`. Update and run `tests/test_tools_questions.py::test_2_questions_use_the_session_explorer_in_new_and_earlier_adopted_repos`, `tests/test_rules.py::test_5_forge_stays_small` and `tests/test_standards.py::test_36_client_apps_simple` for the new root help. | T1 | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- T1 owns the command dispatch and the generated files. T2 follows T1 because both touch `src/forge/cli.py`. T2 changes only the help presentation there and keeps T1's command behavior. In `tests/test_split_commands.py`, they update the direct `next` and root expectations respectively.
+- `src/forge/nextstep.py` is already at the 1,200-line cap. Keep the offline dispatch small and put the report alongside the existing stop reader in `src/forge/stops.py`. Run the repo's two required rule checks in each builder round.
+- New clients get the command changes with their installed Forge and the guide at init or adoption. Existing clients get the same command changes with the upgraded Forge and the guide through upgrade's sync step. Both use the runner and stop records they already have. The offline report reflects the last locally recorded state.
