@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-CALM-1-GUIDE",
+  "chat": {
+    "approval": "dc95b3af559a06e7f2522c0c510627b3c15f9936f6cb44d00fb0b068435c9fa6",
+    "claude": null,
+    "conversation": "01a249a3-a86e-7ad2-8e46-c18dc77a0e8e",
+    "head": null,
+    "start": "fa647d54603a1248e0d723105dded4e16cbd30f8"
+  },
   "round": 1,
   "status": "working",
   "steps": [
