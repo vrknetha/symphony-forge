@@ -210,7 +210,10 @@ jobs:
                   raise SystemExit("GitHub could not verify an exact pull request head in this queue entry.")
               members.append(pr)
               sha = parents[0]
-          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"]).returncode):
+          # An earlier queue entry can reach the default branch after this job checked out.
+          if members:
+              subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/heads/{branch}"], check=True)
+          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "FETCH_HEAD"]).returncode):
               raise SystemExit("GitHub could not verify every member of this merge queue entry. Requeue the pull request.")
 
           api = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
@@ -224,7 +227,8 @@ jobs:
               subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{pr['number']}/head"], check=True)
               if subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip() != head:
                   raise SystemExit("A pull request changed while GitHub checked the queue. Requeue it.")
-              subprocess.run(["forge", "hook", "pr-check", "--base", sha, "--head", head,
+              command = ["forge"]
+              subprocess.run([*command, "hook", "pr-check", "--base", sha, "--head", head,
                               "--branch", pr["headRefName"]], check=True)
           PY
       - name: Report queue review status

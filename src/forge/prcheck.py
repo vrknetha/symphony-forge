@@ -360,7 +360,10 @@ QUEUE_REVIEW = """\
                   raise SystemExit("GitHub could not verify an exact pull request head in this queue entry.")
               members.append(pr)
               sha = parents[0]
-          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"]).returncode):
+          # An earlier queue entry can reach the default branch after this job checked out.
+          if members:
+              subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/heads/{branch}"], check=True)
+          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "FETCH_HEAD"]).returncode):
               raise SystemExit("GitHub could not verify every member of this merge queue entry. Requeue the pull request.")
 
           api = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
@@ -374,7 +377,8 @@ QUEUE_REVIEW = """\
               subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{pr['number']}/head"], check=True)
               if subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip() != head:
                   raise SystemExit("A pull request changed while GitHub checked the queue. Requeue it.")
-              subprocess.run(["forge", "hook", "pr-check", "--base", sha, "--head", head,
+              command = ["forge"]
+<queue-release>              subprocess.run([*command, "hook", "pr-check", "--base", sha, "--head", head,
                               "--branch", pr["headRefName"]], check=True)
           PY
       - name: Report queue review status
@@ -508,6 +512,28 @@ REPAIR_LAUNCH = """\
                                data=json.dumps({"ref": branch}).encode(), headers=headers), timeout=30):
               print("GitHub accepted the request to start the full test suite.")
           PY
+"""
+
+# Match the ordinary review's pin policy without replacing Forge for other members.
+QUEUE_RELEASE = r"""              import re, tomllib
+              from shutil import which
+
+              fork = subprocess.check_output(["git", "merge-base", sha, head], text=True).strip()
+              try:
+                  releases = [tomllib.loads(subprocess.check_output(
+                      ["git", "show", f"{commit}:forge.toml"], encoding="utf-8")).get("version", "")
+                      for commit in (fork, head)]
+              except tomllib.TOMLDecodeError:
+                  raise SystemExit(f"Pull request {pr['number']} has invalid TOML in forge.toml. "
+                                   "Fix it, then push again.")
+              old, release = releases
+              if release != old:
+                  if not isinstance(release, str) or not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", release):
+                      raise SystemExit(f"Pull request {pr['number']} sets a version in forge.toml "
+                                       "which isn't a Forge release such as v1.2.0. "
+                                       "Set it to a Forge release, then push again.")
+                  command = [which("uv") or "uv", "tool", "run", "--from",
+                             f"symphony-forge=={release.removeprefix('v')}", "forge"]
 """
 
 # A client's check runs the Forge release its default branch pins. A pull request that changes
@@ -818,7 +844,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<runner>", json.dumps(regular_runner)))
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
-                   "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"])))
+                   "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
+                   .replace("<queue-release>", "" if source else QUEUE_RELEASE))
                .replace("<repair-launch>", REPAIR_LAUNCH if dispatch_workflow else "")
                .replace("<choose>", "" if source else CHOOSE)
                .replace("<version>", cfg["version"])
