@@ -79,7 +79,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     ".github/reuse-test-proof.py",
     ".github/workflows/codex-smoke.yml",
@@ -88,7 +88,7 @@
     "tests/test_ci_reuses_proof_without_pr_snapshots.py",
     "tests/test_ci_reuses_tested_trees.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T16:23:52.010074+00:00",
@@ -102,13 +102,18 @@
     {
       "at": "2026-12-06T16:37:33.273902+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T17:10:17.138062+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6215433aa66def7c721bddf69bf586b8e8ec9da3",
+    "close": "6e2676a0-69f1-4454-a098-75a3019a01d4",
+    "head": "b7682f6317e4ecddd8e71ccbe558f1dad431ccfa",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Release tags still look for test results from main pushes that forge-next no longer runs, and Codex smoke still has pull request cancellation rules even though it runs only by hand.",
