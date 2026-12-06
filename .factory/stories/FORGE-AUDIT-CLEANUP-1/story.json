@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c4f-1cfe-7d13-8333-44e004e2ae43",
+    "head": null,
+    "start": "06f068b584970fd750d6ea4dedbc5d1959b6d1b5"
+  },
   "doc": "plans/FORGE-AUDIT-CLEANUP-1.md",
   "human_touches": 0,
   "status": "planning",
