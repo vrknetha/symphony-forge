@@ -3,11 +3,57 @@ import json
 import os
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from forge import codex, repo
+
+
+def work_log(top: Path, item: str) -> Path:
+    """The item's work log in `.git/forge/`, where its worker's progress goes."""
+    return repo.forge_dir(top) / f"work-{item.replace('/', '-')}.log"
+
+
+def record_timing(top: Path, item: str, step: str, start: str, clock: float,
+                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
+    """Append a best-effort timing in the shared, uncommitted Git directory."""
+    if worker_round is None:
+        worker_round = (repo.read_state(item, top) or {}).get("round", 0)
+    line = {"item": item, "round": worker_round, "step": step, "start": start,
+            "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
+    if model:
+        line.update({key: model[key] for key in ("model", "effort") if key in model})
+    try:
+        with (repo.forge_dir(top) / "timings.jsonl").open("a", encoding="utf-8") as out:
+            out.write(json.dumps(line) + "\n")
+    except OSError:
+        pass  # Timing is diagnostic; a full or unwritable Git directory must not fail the command.
+
+
+def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
+    """Write an occurrence once; consumers use its random id, never its text or timestamp."""
+    identity = str(uuid.uuid4())
+    if "round" not in fields:
+        fields["round"] = (repo.read_state(item, top) or {}).get("round", 0)
+    line = {"id": identity, "item": item, "event": event, "at": repo.now(), **fields}
+    append(top, line)
+    return identity
+
+
+@contextmanager
+def record_run(top: Path, item: str, kind: str, **fields: Any):
+    """Keep starts and ends even for a run entirely between two board refreshes."""
+    identity = record_event(top, item, "run start", kind=kind, **fields)
+    result = {"outcome": "failed", "run_id": identity,
+              **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
+    if "round" in fields:
+        result["round"] = fields["round"]
+    try:
+        yield result
+    finally:
+        record_event(top, item, "run end", kind=kind, **result)
 
 
 def _append(path: Path, event: dict[str, Any]) -> None:
@@ -75,7 +121,8 @@ def append(top: Path, event: dict[str, Any]) -> None:
                 machine.leave(entry)
 
 
-def progress(top: Path, item: str, run_id: str, fields: dict[str, Any]) -> None:
+def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
+    """Coalesce a run's live updates into at most one record per ten seconds."""
     folder = repo.forge_dir(top)
     history = folder / "events.jsonl"
     with codex._one_at_a_time(folder / "events.lock"):
