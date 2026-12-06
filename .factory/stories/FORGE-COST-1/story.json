@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a248b9-1982-7132-83e0-e435f246f4d9",
+    "conversation": "01a2491b-f61f-7080-8492-2f0420f15d69",
     "head": null,
-    "start": "6ea3bb1875feeaf53825a9b32378bd258961bd05"
+    "start": "407e680b86e284ae3e35b5f89db6cd3aa43f2c7e"
   },
   "doc": "plans/FORGE-COST-1.md",
   "status": "read",
