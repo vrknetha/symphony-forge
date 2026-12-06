@@ -1,6 +1,13 @@
 {
   "base": "8af97a9331167ca02a337fca88ae6e636ef5bc43",
   "branch": "fix/the-v1-2-58-release-notes-miss-the-main",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c88-c752-7eb3-ac18-f794c5aea16f",
+    "head": null,
+    "start": "35080ba0311b1a455bdcbc68a75975850f4649b4"
+  },
   "done_when": "src/forge/release-notes/v1.2.58.md has an actionable line for e573de435 and for any other shipped change merged after the notes, and .github/release-notes-check.py v1.2.58 HEAD passes. Only the notes file changes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
