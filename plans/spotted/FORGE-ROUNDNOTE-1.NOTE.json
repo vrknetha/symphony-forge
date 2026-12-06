@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/round_notes.py\tFollow-up: a note during plain `forge work` startup gets the older-build refusal or starts a competing round",
+      "kind": "edge",
+      "path": "src/forge/round_notes.py",
+      "line": 54,
+      "text": "Follow-up: a note during plain `forge work` startup gets the older-build refusal or starts a competing round",
+      "from": "review",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\tFollow-up: remote (box) builders refuse notes while their round is still running",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 517,
+      "text": "Follow-up: remote (box) builders refuse notes while their round is still running",
+      "from": "review",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
