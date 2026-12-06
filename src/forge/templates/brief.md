@@ -343,18 +343,14 @@ and constitution, and explain any explicit exception:
 - Show an offline state, including a clear message for an online-only app.
 - Check tablet widths for the shell, a table and a form.
 - Check the keyboard path: tab order, Cmd+K, Cmd+B and Esc to close dialogs, where those controls exist.
-- Give each row-level object an extended detail screen, with tabs for related data, activity and files.
+- A record opens in a side panel from its list. Add a separate detail screen with tabs only when
+  the job needs related data, activity or files.
 
 These checks belong to the production story, not canvas sign-off.
 
 Use the app-baseline skill's fixed baseline list, five-fact look method, DESIGN.md and
 fixed guard rules for every UI change. Client brand files win but must pass contrast.
-impeccable and emil-design-eng are required for every UI, prototypes included. impeccable owns
-visual design (layout, type, colour, states and copy): shape before building, then audit and polish
-before a demo. Run emil-design-eng's review checklist inside impeccable's one batched inspection,
-with at most one more round. Invoke emil-design-eng with a specific task, never bare. It owns
-interaction feel (press feedback, easing, durations, popovers, tooltips, drag and when not to
-animate).
+Follow the design-skill rules in the Frontend section of `$standards`.
 
 Use the companion skill that fits the task and the app's stack:
 
@@ -372,13 +368,7 @@ When a screen's direction is unsettled, follow **Canvas and app design** in the 
 reference (`.claude/skills/forge/prototype-reference.md` or
 `.codex/skills/forge/prototype-reference.md`).
 
-Follow the frontend convention's motion rules: stagger only when a list appears as a
-list; keep routine app-screen motion under 300 ms; reserve longer timing for one authored landing
-page moment; keep content visible by default and enter with `@starting-style` or transitions;
-share the ease-out token `cubic-bezier(0.23, 1, 0.32, 1)`; use CSS or the Web Animations API first
-and Motion only when a Done-when item needs springs or drag. App screens and prototypes use impeccable's Operate
-mode and Emil's restraint. Scale popovers from their trigger with shadcn/Radix's transform-origin
-variable. Do not animate keyboard-driven or very frequent actions.
+Follow the motion rules in the Frontend section of `$standards`.
 
 <!-- end -->
 When your work needs a choice only the client can make, do not guess and do not stop. Build with
@@ -580,6 +570,8 @@ part of that address only when the listed address has one. Set `phone: true` whe
 other answer, leave it out. When the browser tests run, the check opens each listed screen in light and
 dark and fails on sideways overflow, cut text, low contrast or a page that is not the listed screen.
 To set one kind of problem aside for a screen, add `waive: { '<kind>': '<the reason>' }` to its entry.
+In a client app with browser tests, run them after your last commit so the reviewer gets
+screenshots for this commit.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
 A step that reaches Playwright through another file still runs. Pull request checks and close
 keep their configured browser steps.
