@@ -146,7 +146,7 @@
     "status": "clean"
   },
   "reviewer": "codex",
-  "round": 4,
+  "round": 5,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
   "status": "fixing",
   "steps": [
@@ -189,6 +189,11 @@
     {
       "at": "2026-12-03T04:54:48.821212+00:00",
       "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T06:10:13.891680+00:00",
+      "round": 5,
       "step": "resume"
     }
   ],
