@@ -54,7 +54,7 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
     review = (client / ".github/workflows/forge-review.yml").read_text("utf-8")
     trusted_jobs = _jobs(review.split("\njobs:\n", 1)[1])
-    assert set(trusted_jobs) == {"forge-pr-check", "launch-full-suite"}
+    assert set(trusted_jobs) == {"forge-pr-check", "launch-full-suite", "review-merge-group"}
     jobs = _jobs(workflow.split("\njobs:\n", 1)[1])
     expected_jobs = {"tests", "full-suite", "full-suite-result"}
     if history == "new" and (groups > 1 or runner != test_runner):
@@ -75,7 +75,7 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
         assert bool(expression("${{ " + condition + " }}", event_name=event)) == expected
     if test_runner is None:
         assert re.findall(r"^    runs-on: (.+)$", workflow + "\n" + review, re.M) == re.findall(
-            r"^    runs-on: (.+)$", before, re.M) + ['"ubuntu-24.04"']  # Sync adds launch-full-suite.
+            r"^    runs-on: (.+)$", before, re.M) + ['"ubuntu-24.04"'] * 2  # Sync adds both review jobs.
 
 
 @pytest.mark.parametrize("check_name,queued_label,started_label,missing", [

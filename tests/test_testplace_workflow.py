@@ -9,6 +9,12 @@ Test-audit gate:
    CI selection but does not cover invalid bases or execute the generated review.
 4. The test runs generated Forge commands and the review script in client checkouts; no production
    seam is needed.
+
+Done-when 2 audit: A button rename and a new locator test each pass alone, but the
+queue test fails on their combined tree until the locator is fixed. Running tests
+on a member head would miss the failure. The closest test is
+`test_1_ci_workflow_installs_the_pin_and_runs_change_tests`, which proves event base
+selection, not a failing combination. Both execute the generated test command.
 """
 from __future__ import annotations
 
@@ -34,6 +40,11 @@ STORY = "FORGE-TESTPLACE-1/CISEL"
 
 def _jobs(workflow: str) -> dict[str, str]:
     return dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", workflow, re.M | re.S))
+
+
+def _test_command(tests_job: str) -> str:
+    [step] = re.findall(r'^\s+- run: ("(?:[^"\\]|\\.)*")\s*$', tests_job, re.M)
+    return json.loads(step)
 
 
 @pytest.mark.platform
@@ -84,8 +95,7 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
 
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     tests_job = _jobs(workflow)["tests"]
-    [encoded_step] = re.findall(r'^\s+- run: ("(?:[^"\\]|\\.)*")\s*$', tests_job, re.M)
-    run = json.loads(encoded_step)
+    run = _test_command(tests_job)
     assert run == "forge test --change"
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in tests_job
     assert "--splits" not in tests_job
@@ -301,3 +311,79 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
     assert "forge-pr-check" in review_jobs
     assert "review-merge-group" in review_jobs
     assert "statuses: write" in review_jobs["review-merge-group"]
+
+
+@pytest.mark.platform
+def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert re.search(r"(?m)^  merge_group:", workflow)
+    run = _test_command(_jobs(workflow)["tests"])
+
+    def commit(message):
+        repo.git("add", "-A", cwd=client)
+        repo.git("-c", "core.hooksPath=" + (tmp_path / "empty-hooks").as_posix(),
+                 "commit", "-qm", message, cwd=client)
+        return repo.git("rev-parse", "HEAD", cwd=client)
+
+    def check(head, queue_base=""):
+        repo.git("checkout", "--detach", head, cwd=client)
+        env = os.environ.copy()
+        if queue_base:
+            env.update(GITHUB_EVENT_NAME="merge_group", FORGE_MERGE_GROUP_BASE=queue_base)
+        return subprocess.run(run, shell=True, cwd=client, env=env, capture_output=True,
+                              text=True, encoding="utf-8", timeout=60)
+
+    toml = client / "forge.toml"
+    config = toml.read_text(encoding="utf-8")
+    command = f'{json.dumps(Path(sys.executable).as_posix())} -m pytest tests -q'
+    config = re.sub(r"(?m)^(?:test|fast_test)\s*=.*\n", "", config)
+    toml.write_text(f"test = {json.dumps(command)}\n{config}", encoding="utf-8")
+    button = client / "src/button.html"
+    button.parent.mkdir(exist_ok=True)
+    button.write_text("<button>Save</button>", encoding="utf-8")
+    smoke = client / "tests/test_button_exists.py"
+    smoke.parent.mkdir(exist_ok=True)
+    read_button = ("from pathlib import Path\nfrom xml.etree import ElementTree\n"
+                   "path = Path(__file__).resolve().parents[1] / 'src/button.html'\n"
+                   "button = ElementTree.parse(path).getroot()\n")
+    smoke.write_text(read_button + "def test_button_exists():\n    assert button.tag == 'button'\n",
+                     encoding="utf-8")
+    base = commit("Add a Save button")
+    repo.git("update-ref", "refs/remotes/origin/main", base, cwd=client)
+    repo.git("remote", "set-head", "origin", "main", cwd=client)
+
+    button.write_text("<button>Publish</button>", encoding="utf-8")
+    rename = commit("Rename the Save button")
+    repo.git("checkout", "--detach", base, cwd=client)
+    locator = client / "tests/test_button_name.py"
+    locator.write_text(read_button + "def test_button_name():\n    assert button.text == 'Save'\n",
+                       encoding="utf-8")
+    old_locator = commit("Test the Save button by name")
+    for head, path in ((rename, "src/button.html"), (old_locator, "tests/test_button_name.py")):
+        assert repo.git("diff", "--name-only", base, head, cwd=client) == path
+        passed = check(head)
+        assert passed.returncode == 0 and "1 passed" in passed.stdout, passed.stdout + passed.stderr
+
+    for name in ("Save", "Publish"):
+        if name == "Publish":
+            repo.git("checkout", "--detach", old_locator, cwd=client)
+            locator.write_text(locator.read_text(encoding="utf-8").replace("'Save'", "'Publish'"),
+                               encoding="utf-8")
+        test_head = old_locator if name == "Save" else commit("Test the Publish button by name")
+        tree = repo.git("merge-tree", "--write-tree", rename, test_head, cwd=client)
+        queue_head = repo.git("commit-tree", tree, "-p", rename, "-p", test_head,
+                              "-m", "Combine queued pull requests", cwd=client)
+        result = check(queue_head, rename)
+        output = result.stdout + result.stderr
+        if name == "Save":
+            assert result.returncode != 0, output
+            assert "tests/test_button_name.py::test_button_name" in output, output
+            assert "assert 'Publish' == 'Save'" in output, output
+        else:
+            assert result.returncode == 0 and "1 passed" in output, output

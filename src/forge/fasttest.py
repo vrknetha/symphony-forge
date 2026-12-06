@@ -419,7 +419,7 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
     tests = [Path(name) for name in files
              if (Path(name).name.startswith("test_") or Path(name).name.endswith("_test.py"))
              and name.endswith(".py") and Path(name).is_file()]
-    if (not os.environ.get("FORGE_PUSH_BASE") and os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
+    if (os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
             and repo.test_place(tomllib.loads(Path("forge.toml").read_text("utf-8"))) == "ci"):
         # Main's tests can reach PR sources through unchanged adapters. Keep those
         # tests without treating main's source changes as part of this PR.

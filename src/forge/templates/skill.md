@@ -217,23 +217,19 @@ On GitHub Actions, `forge test` streams the test output into the job log.
 
 ## GitHub merge protection
 
-On GitHub, open **Settings → Branches** and add or edit a protection rule for the exact default
-branch. Turn on **Require status checks to pass before merging** and select the repo's actual
-required checks after they have reported. Keep the protections that block bypass enabled.
+On GitHub, open **Settings → Branches** and add or edit the rule for the exact default branch.
+Turn on **Require status checks to pass before merging**. Select the repo's required checks after
+they report. Keep the protections that block bypass enabled.
 
-Where a merge queue is available, turn on **Require merge queue**, choose squash, and keep
-**Only merge non-failing pull requests** enabled. Choose a squash commit message that includes the pull
-request title and description so Forge can record completion markers. Before enabling the queue,
-make each required check report on queue entries: for GitHub Actions, add a `merge_group` trigger for
-`checks_requested` and run the check on the queue commit; for other CI, configure it to report the
-check on the queue commit too. Repos without Actions use their own required checks, if configured.
+If available, turn on **Require merge queue**. Choose squash with the PR title and description so
+Forge records completion. Keep **Only merge non-failing pull requests** enabled. Run custom checks
+on the queue commit. In Actions, add `merge_group` with `checks_requested`.
+Repos without Actions use their own required checks if configured.
 Enable the queue only after the updated workflows reach the default branch.
 
-If the queue is unavailable, turn on **Require branches to be up to date before merging**. Save the
-rule.
-
-If neither protection is available for the repo, Forge still needs fresh evidence before it merges a
-pull request. A merge made on GitHub depends on the protections the owner can enable.
+If the queue is unavailable, turn on **Require branches to be up to date before merging**. Save
+the rule. If neither option is available, Forge still needs fresh checks. GitHub merges depend
+on the protections the owner can enable.
 
 `forge next` adds one line under each running item that says what it waits on, why and for how long. Give that line to the person when they ask why something takes time.
 
