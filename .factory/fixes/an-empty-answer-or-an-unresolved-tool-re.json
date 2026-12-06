@@ -1,6 +1,13 @@
 {
   "base": "948ac6d96afb9f21b584bd2813af6c46021ea3b3",
   "branch": "fix/an-empty-answer-or-an-unresolved-tool-re",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24a29-5e9d-7fc1-8d29-9ce065371080",
+    "head": null,
+    "start": "e499e970bf414d6d06aefebe3da4422a539c81e9"
+  },
   "done_when": "Forge ask exits nonzero when Antigravity finishes without answer text or leaves tool refusals unresolved, lists any refused calls, and prints a Next line, while a successful read-only retry still returns its answer.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
