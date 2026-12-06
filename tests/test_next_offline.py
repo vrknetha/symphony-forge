@@ -21,6 +21,7 @@ def client(repo, gh, tmp_path, monkeypatch):
     return repo
 
 
+@pytest.mark.platform
 def test_2_offline_reports_saved_status_without_github_or_waking(client, gh, tmp_path, monkeypatch):
     started = client.forge("fix", "start", "Repair the page", "--done", "The page works",
                            "--kind", "mechanical", "--slug", "page")
