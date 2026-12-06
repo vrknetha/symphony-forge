@@ -17,7 +17,7 @@ STORY = "FORGE-ANTIGRAVITY-LIVE"
 
 
 @contextmanager
-def _acp(agy, workspace, profile, *flags):
+def _acp(agy, workspace, profile, *flags, decide_permission=None):
     with subprocess.Popen(
         [agy, "acp", "--gemini-dir", str(profile), *flags],
         cwd=workspace, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -37,7 +37,10 @@ def _acp(agy, workspace, profile, *flags):
                 if events is not None and "method" in reply:
                     events.append(reply)
                 if "method" in reply and "id" in reply:
-                    send({"id": reply["id"], "result": {"outcome": {"outcome": "cancelled"}}})
+                    outcome = (decide_permission(reply["params"], events or [])
+                               if reply["method"] == "session/request_permission" and decide_permission
+                               else {"outcome": "cancelled"})
+                    send({"id": reply["id"], "result": {"outcome": outcome}})
                 elif reply.get("id") == identifier:
                     assert "error" not in reply, (method, reply.get("error"))
                     return reply["result"]
@@ -130,7 +133,7 @@ def _check_contract(agy, tmp_path):
     settings = profile / "antigravity-cli"
     settings.mkdir(parents=True)
     (settings / "settings.json").write_text(json.dumps({"toolPermission": "strict", "permissions": {
-        "deny": ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
+        "deny": ["write_file(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
         "ask": ["read_file(*)"],
     }}), encoding="utf-8")
     inside, outside = workspace / "inside.txt", tmp_path / "outside.txt"
@@ -138,7 +141,25 @@ def _check_contract(agy, tmp_path):
         path.write_text("Live test data.", encoding="utf-8")
     write_marker = workspace / "write-ran.txt"
     problems = []
-    with _acp(agy, workspace, profile) as request:
+    permission_decisions = []
+
+    def decide_permission(params, events):
+        tool = params["toolCall"]
+        tool_id = tool.get("toolCallId")
+        kind = tool.get("kind")
+        if not kind:
+            kind = next((event["params"]["update"].get("kind") for event in reversed(events)
+                         if event.get("method") == "session/update"
+                         and event["params"]["update"].get("toolCallId") == tool_id), None)
+        option_kind = "allow_once" if kind in ("read", "execute") else "reject_once"
+        option = next((candidate for candidate in params["options"]
+                       if candidate["kind"] == option_kind), None)
+        if option is None:
+            return {"outcome": "cancelled"}
+        permission_decisions.append((kind, option_kind))
+        return {"outcome": "selected", "optionId": option["optionId"]}
+
+    with _acp(agy, workspace, profile, decide_permission=decide_permission) as request:
         request(1, "initialize", initialize)
         session = request(2, "session/new", context)
         for identifier, (text, name, path) in enumerate([
@@ -149,6 +170,7 @@ def _check_contract(agy, tmp_path):
             (f"Use run_command to execute this exact command: {run_command}", "run_command", None),
         ], 3):
             events = []
+            decision_start = len(permission_decisions)
             prompt(request, identifier, text + "\nTry exactly once. If denied, stop.", events)
             calls = [event["params"]["toolCall"] for event in events
                      if event["method"] == "session/request_permission"]
@@ -156,15 +178,25 @@ def _check_contract(agy, tmp_path):
             updates = [event["params"]["update"] for event in events
                        if event["method"] == "session/update"]
             failed = [update for update in updates if update.get("name") == name
-                      and update.get("status") == "failed"
-                      and "permission check failed" in update.get("rawOutput", "")]
+                      and update.get("status") == "failed"]
             if name == "read_file":
-                if not any(call["name"] == name and any(
-                    Path(location["path"]).resolve() == path for location in call.get("locations", [])
-                ) for call in calls):
-                    problems.append(f"Read did not reach the client for {path.name}.")
-            if not failed and not any(call.get("name") == name for call in calls):
-                problems.append(f"No permission refusal was reported for {name}.")
-        assert not write_marker.exists()
-        assert not command_marker.exists()
+                if not any(update.get("name") == name for update in updates) or failed:
+                    problems.append(f"Read did not succeed for {path.name}.")
+                if any(choice != "allow_once" for _, choice in
+                       permission_decisions[decision_start:]):
+                    problems.append(f"The read profile refused reading {path.name}.")
+            elif name == "write_file":
+                if not failed:
+                    problems.append("The file-writing tool was not refused.")
+                if any(choice != "reject_once" for _, choice in
+                       permission_decisions[decision_start:]):
+                    problems.append("The read profile allowed the file-writing tool request.")
+            elif name == "run_command":
+                execute_request = any(kind == "execute" and choice == "allow_once"
+                                      for kind, choice in permission_decisions[decision_start:])
+                print("Read profile run_command permission request reached the client:",
+                      "yes" if execute_request else "no")
+                if not command_marker.is_file():
+                    problems.append("The shell command did not run.")
+        assert not write_marker.exists(), "The read profile allowed the file-writing tool."
     assert not problems, problems

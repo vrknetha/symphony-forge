@@ -20,7 +20,7 @@ def test_1_sync_installs_forge_for_pr_check_by_repo_kind(repo, repo_line, instal
     repo.git("add", "-A")
     repo.git("commit", "-qm", "config")
     assert repo.forge("sync").returncode == 0
-    workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    workflow = (repo.path / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
     check_job = workflow.split("\n  forge-pr-check:\n")[1]
     assert f"- run: {install}" in check_job
     if repo_line:

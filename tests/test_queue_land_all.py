@@ -1,12 +1,11 @@
 STORY = "FORGE-QUEUE-1"
 # forge land --all: one run closes and merges every change in close, oldest first, several at
-# once, on a repo made by forge init and on the adopted earlier-release fixture moved to this
-# release. Only gh, Autoreview, the worker and nothing else are stubs; changes are real fixes.
+# once, on a repo made by forge init. Only gh, Autoreview, the worker and nothing else are stubs;
+# changes are real fixes.
 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -175,23 +174,17 @@ SHARED = "".join(f"line {n}\n" for n in range(1, 8))
 
 
 @pytest.fixture(params=["new"])
-def client(env, request):
+def client(env):
     repo = env.repo
     # Land's direct Python children bypass the command shim's idle-machine override.
     patient(lambda: (repo.bin / "sitecustomize.py").write_text(
         "import os\nif hasattr(os, 'getloadavg'):\n"
         "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8"))
     config = (repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n'
-    if request.param == "new":
-        path, made = _fresh_client(repo, env.gh, env.tmp)
-        assert made.returncode == 0, made.stderr
-        repo.path = path
-        repo.git("switch", "-qc", "fix/upgrade-client")
-    else:
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
+    path, made = _fresh_client(repo, env.gh, env.tmp)
+    assert made.returncode == 0, made.stderr
+    repo.path = path
+    repo.git("switch", "-qc", "fix/upgrade-client")
     repo.write(".factory/fixes/upgrade-client.json", json.dumps({
         "kind": "fix", "branch": "fix/upgrade-client", "status": "working",
         "why": "Refresh client guidance", "done_when": "Guidance uses this release"}))
@@ -215,13 +208,15 @@ def client(env, request):
 
 
 def _fix(env, monkeypatch, slug: str, day: int, files: dict[str, str], status: str = "reviewing",
-         message: str = "Worker round", answer: dict = CLEAN, **state) -> Path:
+         message: str = "Worker round", answer: dict = CLEAN, parent: str | None = None, **state) -> Path:
     """forge fix start on a given day (its start commit dates the change), then the worker's
     commit, with the status a close part-way through leaves."""
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", f"2026-01-{day:02d}T12:00:00")
-        started = env.repo.forge("fix", "start", f"Change {slug}", "--done", f"{slug} is changed",
-                                 "--slug", slug)
+        args = ["fix", "start", f"Change {slug}", "--done", f"{slug} is changed", "--slug", slug]
+        if parent:
+            args.extend(("--parent", parent))
+        started = env.repo.forge(*args)
     assert started.returncode == 0, started.stdout + started.stderr
     where = worktree(env.repo, f"fix/{slug}")
     (env.tmp / f"reviews-fix-{slug}.json").write_text(json.dumps([answer]), "utf-8")

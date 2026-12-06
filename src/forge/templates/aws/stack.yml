@@ -168,7 +168,7 @@
       "Role": {"Fn::GetAtt": ["WebhookRole", "Arn"]},
       "LoggingConfig": {"LogGroup": {"Ref": "WebhookLogs"}},
       "Environment": {"Variables": {"TABLE_NAME": {"Ref": "Table"}, "REPO_ID": {"Ref": "RepoId"}, "RUNNERS_ENABLED": {"Ref": "RunnersEnabled"}, "BOXES_ENABLED": {"Ref": "BoxesEnabled"}}},
-      "Code": {"ZipFile": "exports.handler = async () => ({ statusCode: 503, body: 'AWS runners are not ready yet.' });\n"}}},
+      "Code": {"ZipFile": "exports.handler = async (event) => (await import('./webhook.mjs')).handler(event);\n"}}},
     "Timer": {"Type": "AWS::Lambda::Function", "Properties": {
       "FunctionName": {"Fn::Sub": "forge-runners-${RepoId}-timer"},
       "Runtime": "nodejs22.x", "Handler": "index.handler", "Timeout": 60, "ReservedConcurrentExecutions": 1,
@@ -217,6 +217,7 @@
   "Outputs": {
     "WebhookUrl": {"Value": {"Fn::GetAtt": ["WebhookUrl", "FunctionUrl"]}},
     "TableName": {"Value": {"Ref": "Table"}},
-    "TimerRole": {"Value": {"Ref": "TimerRole"}}
+    "TimerRole": {"Value": {"Ref": "TimerRole"}},
+    "SpendStopActionId": {"Condition": "HasSpendStop", "Value": {"Fn::GetAtt": ["SpendStopAction", "ActionId"]}}
   }
 }

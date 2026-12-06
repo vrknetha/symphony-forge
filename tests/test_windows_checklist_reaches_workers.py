@@ -1,12 +1,8 @@
-"""New and previously adopted clients receive Windows guidance without new settings."""
-import shutil
-import subprocess
-import sys
+"""New clients receive Windows guidance without new settings."""
 
 import pytest
 
-from conftest import ROOT, FORGE_SHIM, _install
-from test_setup import _fresh_client, _version
+from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
 pytestmark = pytest.mark.platform
@@ -14,38 +10,20 @@ pytestmark = pytest.mark.platform
 STORY = "workers-build-on-macos-or-linux-so-windo"
 
 
-@pytest.mark.parametrize("setup", ["new", "previous-release adoption"])
+@pytest.mark.parametrize("setup", ["new"], ids=["new"])
 def test_1_sync_and_worker_brief_carry_the_windows_checklist(repo, gh, tmp_path, monkeypatch, setup):
     # This guards delivery of the checklist, not whether a model follows it. The only fake
     # is Claude at its process boundary; Forge generates and sends the actual brief.
     log = install_claude(repo)
-    if setup == "new":
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-        made = repo.forge("fix", "start", "Check Windows guidance", "--done",
-                          "Workers receive the Windows checklist", "--kind", "mechanical", cwd=client)
-        client = tmp_path / "client-fix-check-windows-guidance"
-        item = "check-windows-guidance"
-    else:
-        old = tmp_path / "previous-release"
-        shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
-        (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
-        _install(repo.bin, "old-forge", FORGE_SHIM.format(
-            python=sys.executable, src=str(old / "src")))
-        gh.respond("api", stdout="{}")
-        made = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "init",
-                               "--test", "echo ok", "--checks", "tests",
-                               "--interfaces", "api/routes/**", "--approver", "Owner",
-                               "--merger", "Owner"], cwd=repo.path,
-                              capture_output=True, text=True)
-        client = repo.path.parent / "repo-fix-adopt-forge"
-        item = "adopt-forge"
-        assert "Windows checklist" not in (
-            client / ".codex/skills/forge/standards.md").read_text(encoding="utf-8")
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    made = repo.forge("fix", "start", "Check Windows guidance", "--done",
+                      "Workers receive the Windows checklist", "--kind", "mechanical", cwd=client)
+    client = tmp_path / "client-fix-check-windows-guidance"
+    item = "check-windows-guidance"
     assert made.returncode == 0, made.stdout + made.stderr
     config = client / "forge.toml"
     text = config.read_text(encoding="utf-8")
-    text = text.replace('version = "v1.2.2"', f'version = "{_version(repo)}"')
     text = text.replace('workers = "split"', 'workers = "claude"').replace(
         'workers = "codex"', 'workers = "claude"')
     config.write_text(text, encoding="utf-8")

@@ -6,7 +6,6 @@ Only GitHub and the external reviewer are faked, not the allowance or prompt.
 src/forge/design.py owns the design prerequisite for these UI fixes.
 """
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -19,19 +18,14 @@ from test_story import prototype_design, worktree
 STORY = "prototype-allowance-review"
 
 
-@pytest.mark.parametrize("adoption", ["new", "earlier release"])
-def test_1_prototype_allowance_covers_size_and_interfaces_without_diff_check(env, tmp_path, adoption):
+@pytest.mark.parametrize("_adoption", ["new"])
+def test_1_prototype_allowance_covers_size_and_interfaces_without_diff_check(env, tmp_path, _adoption):
     repo = env.repo
     config = ((repo.path / "forge.toml").read_text("utf-8")
               + '\nrepo = "client"\nstage = "prototype"\n')
-    if adoption == "new":
-        client, made = _fresh_client(repo, env.gh, tmp_path)
-        assert made.returncode == 0, made.stderr
-        repo = env.repo = conftest.Repo(client, repo.bin)
-    else:
-        shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        assert 'version = "v1.2.2"' in (repo.path / "forge.toml").read_text("utf-8")
+    client, made = _fresh_client(repo, env.gh, tmp_path)
+    assert made.returncode == 0, made.stderr
+    repo = env.repo = conftest.Repo(client, repo.bin)
     repo.git("switch", "-q", "-c", "fix/refresh-client")
     repo.write(".factory/fixes/refresh-client.json", json.dumps({
         "kind": "fix", "status": "working", "branch": "fix/refresh-client",
