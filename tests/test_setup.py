@@ -393,6 +393,18 @@ def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
         assert "refs/heads/main" in repo.git("ls-remote", "origin", cwd=client)
         assert f'version = "{_version(repo)}"' in toml.read_text(encoding="utf-8")
         assert "Branch protection is on for main" in init.stdout
+        assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in init.stdout
+        for host in (".claude", ".codex"):
+            guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+            for setting in ("## GitHub merge protection", "Settings → Branches",
+                            "Require status checks to pass before merging", "Require merge queue",
+                            "Only merge non-failing pull requests",
+                            "Require branches to be up to date before merging", "merge_group",
+                            "Keep the protections that block bypass enabled",
+                            "Repos without Actions use their own required checks",
+                            "Enable the queue only after the updated workflows reach the default branch"):
+                assert setting in guide, (host, setting)
         # It reads the branch's protection first (a new repo has none), then sets Forge's rule.
         read, call = [args for args in gh.calls() if args[0] == "api"][:2]
         assert read == ["api", "repos/{owner}/{repo}/branches/main/protection"]

@@ -37,6 +37,8 @@ COMMANDS = [{
 }]
 
 MERGE_DRIVER = "forge hook merge-roadmap %O %A %B"
+MERGE_GUIDE_NOTICE = ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                      'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.')
 
 REFUSALS = {
     "outside": ("{path} leads outside this repo, so Forge won't write through it; remove that link.",
@@ -805,6 +807,13 @@ def sync(args: argparse.Namespace) -> None:
             missing = 'app test check' if cfg['checks'] else 'checks'
             print(f'Forge runs change tests on this machine because forge.toml names no {missing}. To '
                   'run them in CI, write test_place = "ci".')
+    if cfg.get("repo") == "client":
+        try:
+            old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
+            if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                print(MERGE_GUIDE_NOTICE)
+        except (OSError, ValueError):
+            pass
     release_notes.upgrade_notice(top, cfg)
     quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
     quicktest.faster_checks(top)

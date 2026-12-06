@@ -963,6 +963,21 @@
       "key": "FORGE-GUIDECUT-2",
       "title": "Agents read short, opinionated guides",
       "order": 137
+    },
+    {
+      "key": "FORGE-AUDIT-CLEANUP-1",
+      "title": "Simplify Forge\u2019s duplicated code",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CLI-OFFLINE-1",
+      "title": "Easier command help and fast offline status",
+      "order": 137
+    },
+    {
+      "key": "FORGE-MODULES-1",
+      "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
     }
   ],
   "epics": [

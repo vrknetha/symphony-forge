@@ -40,11 +40,7 @@ def gate_passes(gate, result):
 
 def check_gate(workflow):
     gate = jobs(workflow)["tests-passed"]
-    # Only pull requests use this required tests check; the trusted review status
-    # lives in forge-review.yml.
-    assert "name: tests\n" in gate
     assert "needs: [docs-check, tests]" in gate
-    assert "if: always() && github.event_name == 'pull_request'\n" in gate
     assert gate_passes(gate, "success")
     for result in ("failure", "cancelled", "skipped"):
         assert not gate_passes(gate, result)

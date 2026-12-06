@@ -570,7 +570,7 @@ def _work(args: argparse.Namespace) -> bool:
                 close.share_wait(top, item, state)
             elif pr and (note is not None or pending_merge):
                 close._refresh_record(top, item, state)
-            if left := git("status", "--porcelain", "-uall", cwd=top).splitlines():
+            if left := _git_status(top, "-uall").splitlines():
                 print("Warning: the worker ended its round with changes left uncommitted, so the review "
                       f"won't see them: {', '.join(line.split(maxsplit=1)[1] for line in left)}.")
         if result["status"] != "completed":
@@ -589,12 +589,16 @@ def questions(*answers: str) -> str:
 
 def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
     _restore_settings(item, top, state)
-    return bool(git("status", "--porcelain", "-uall", cwd=top))
+    return bool(_git_status(top, "-uall"))
+
+
+def _git_status(top: Path, *args: str) -> str:
+    # The owner can commit a stop while the worker checks its checkout.
+    return git("status", "--porcelain", *args, cwd=top, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
 
 
 def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
-    if (git("status", "--porcelain", "--", "forge.toml", cwd=top)
-            and not task.settings_allowed(item, top, state)):
+    if _git_status(top, "--", "forge.toml") and not task.settings_allowed(item, top, state):
         merging = repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
         source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
         git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)

@@ -485,15 +485,6 @@ Harm floor: a finding raised under Security or Data loss scores Harm 4 or more. 
 names a migration has the same floor when the full change adds or edits a migration.
 Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
 
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
-
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.
 - A `Not done` finding scores Gain by how much of the Done-when stays unmet: the main case unmet is
@@ -641,15 +632,6 @@ as the first line of each finding's body, before its evidence.
 
 Harm floor: a note raised under Security or Data loss, or one that names a migration, scores
 Harm 4 or more. Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
-
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.

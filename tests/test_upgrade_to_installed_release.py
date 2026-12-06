@@ -82,6 +82,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in result.stdout
         # A missing snapshot input would send generated skills to model review.
         assert upgrade.env.review_calls() == reviews_before
         for path, content in app_inputs.items():
@@ -92,16 +94,29 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             for skill in ("animate", "animate-expo", "write-swift"):
                 assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
         workflows = ".github/workflows"
-        assert "pull_request_target:" not in upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
-        assert "  workflow_run:" in upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
+        tests_workflow = upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
+        review_workflow = upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
+        assert "pull_request_target:" not in tests_workflow
+        assert "  merge_group:" in tests_workflow
+        assert "  workflow_run:" in review_workflow
+        assert "  review-merge-group:" in review_workflow
         # The release fixture appends its marker to the source template. Both hosts
         # must receive that whole release template, including the marker.
         template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
+        assert "## GitHub merge protection" in template
         committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
         part = committed[len(template.rstrip("\n")):]  # the open known issues follow the template
         expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + part.rstrip("\n")
         for host in (".claude", ".codex"):
-            assert upgrade.repo.git("show", f"fix/{name}:{host}/skills/forge/SKILL.md") == expected
+            folder = f"fix/{name}:{host}/skills/forge"
+            guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
+            assert guide == expected
+            assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
+            assert "Use plain `forge next` for current GitHub status." in guide
+            assert "](prototype-reference.md#mainline-deploy)" in guide
+            deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
+            assert "## Mainline Deploy\n" in deployment
+            assert "Deploy dev, and wait until dev reports healthy" in deployment
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path

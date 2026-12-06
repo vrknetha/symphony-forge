@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.57
+uv tool install symphony-forge==1.2.58
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -659,6 +659,38 @@ New repos get explore on Claude with `claude-haiku-5-5` at high effort and on Co
 initial lite settings. Upgrading and syncing an existing repo preserves its settings: without
 explore, its read-only work keeps using lite. Add explore entries in a fix and sync to separate
 read-only work from implementation.
+
+### What a read-only turn gets
+
+| What Forge sends | Codex | Antigravity |
+| --- | --- | --- |
+| Files copied | Asks, idea sorts and cold reads use the current checkout and load `AGENTS.md`. Code reviews use a temporary review checkout. | A fresh Git clone keeps history and overlays the selected working files, including `AGENTS.md`. Asks, idea sorts and cold reads include tracked and non-ignored untracked files. Reviews include tracked files and prepared screenshots. |
+| Files dropped | The current checkout stays intact. Code review evidence filters sensitive paths. | The working-tree overlay skips sensitive paths, workspace hook and tool-server folders (`.agents`, `.agent`, `_agents`, `_agent` and `.gemini`), and links to files outside the selected set. The clone has its own Git metadata. |
+| Prompt and Review rules | The task prompt goes to the read-only Codex session without a Forge-added Review rules suffix. The separate code review path adds the default branch's Review rules when present. | Asks, idea sorts and cold reads get the task prompt and the default branch's Review rules suffix. Code reviews get the prepared review prompt, which includes those rules when present. |
+| Profile folder contents | Asks, idea sorts and cold reads use the regular Codex profile. Forge passes read-only sandbox, approval denial, and model and effort settings to the session. The review helper handles authentication for code reviews. | Forge rewrites the read profile's permission settings and shell guard hooks. The settings carry over `auth`, `gcp` and `modelProvider` when present. Forge adds no workspace skills entry. |
+
+Antigravity can read files anywhere and run shell commands such as `git log`, `git diff`,
+`git show` and `git status`. The shell can write outside the clone and reach the network.
+The clone's Git history can still contain a committed secret. On both families, repository
+instructions can steer the answer, and readable secrets can appear in it.
+
+- **File-writing tool.** Prevents direct writes through `write_file`.
+  Cost is that the turn must use the shell for any scratch writes.
+- **Web tools.** Prevents built-in web calls from sending data or fetching outside content.
+  Cost is that built-in web reads and requests are unavailable.
+- **Tool-server calls.** Prevents actions and data transfers through connected tool servers.
+  Cost is that those servers cannot supply evidence.
+- **Destructive commands.** Prevents commands covered by Forge's shell guard from damaging files or state.
+  Cost is that a blocked command can interrupt the turn. If it ends the turn, Forge tries one continuation in the same session and fails if the refusal remains unresolved.
+- **Sensitive files.** Prevents automatic inclusion of files on Forge's secret-file list in the working copy.
+  Cost is that the copied working tree lacks those files.
+- **Workspace hooks and tool servers.** Prevents a branch from starting its own code when the session opens.
+  Cost is that workspace instructions and tools stored in the excluded folders are also absent.
+- **Fresh clone.** Prevents ordinary workspace writes from changing your checkout or carrying into the next turn. Git preparation avoids the source repo's hooks and filters.
+  Cost is clone time and disk space on every turn, especially for large repositories.
+
+Init and adoption install the current guide templates. After an upgrade, `forge sync` updates
+the guide text and Forge rewrites the Antigravity read profile on the next read-only turn.
 
 ## The two lanes
 
