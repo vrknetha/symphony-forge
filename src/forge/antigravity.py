@@ -239,6 +239,7 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
                   sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
                   spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
     paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
+    paths.extend(path.relative_to(checkout).as_posix() for path in (checkout / "forge-screens").glob("*.png"))
     copy_for_reading(checkout, copy, paths, sensitive(paths))
     ran = {"model_kind": "review"}
     try:

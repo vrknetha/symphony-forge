@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import string
 import subprocess
 import sys
@@ -395,7 +396,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
 
 
 def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
-                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False) -> str:
+                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False,
+                 screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
     from forge import antigravity, story, worker  # story imports review indirectly
     doc_text = ""
@@ -408,6 +410,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     history = _history(top, item, base, previous, state=state)
     settled = _settled(history)
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
+              "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
               "allowance": state.get("allow_large") or "No recorded allowance",
               "moving_parts": "New moving parts: none (a fix adds no new moving part)",
               "previous": ("\n\n".join(_previous(result) for result in history) or "- none")
@@ -458,7 +461,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         if not cfg["interfaces"] and not state.get("allow_large"):
             chosen.insert(1, "promote")
     has_web = any((top / path / "package.json").is_file() for path in ("apps/web", "web", "frontend"))
-    if cfg["repo"] == "client" and has_web:
+    if cfg["repo"] == "client" and (has_web or screenshots):
         chosen.append("screens")
     if cfg["repo"] != "forge-source" or any(
         path.startswith(("src/forge/templates/starter/", "src/forge/templates/starter-python/"))
@@ -849,7 +852,16 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     from forge import antigravity, design, records, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
-    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype)
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    screenshots = ()
+    if not signoff_prompt and cfg["repo"] == "client":
+        folder = top / ".forge" / "screens"
+        if folder.is_dir() and folder.resolve() == top.resolve() / ".forge" / "screens":
+            # shortcut: timestamps approximate the reviewed version; record the commit if review needs exact provenance.
+            committed = int(repo.git("log", "-1", "--format=%ct", head, cwd=top))
+            screenshots = tuple(path for path in sorted(folder.glob("*.png"))
+                                if not path.is_symlink() and path.is_file() and path.stat().st_mtime > committed)
+    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype, screenshots)
     block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
     if rules := story.agents_section(top, "Review rules"):
         own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
@@ -857,7 +869,6 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     if constitution := records.constitution(top):
         own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
         prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
-    head = repo.git("rev-parse", "HEAD", cwd=top)
     product = ([name for name in repo.git("ls-files", "-z", f"--with-tree={head}", cwd=top).split("\0")
                 if name and not name.startswith((*BOOKKEEPING, "docs/decisions/"))]
                if signoff_prompt else [])
@@ -954,6 +965,10 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         # The branch may track this path, even as a link out of the tree: drop it unfollowed,
         # then create the file afresh ("x" refuses anything still there).
         repo.git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", STANDARDS, cwd=tree)
+        if screenshots:
+            (tree / "forge-screens").mkdir()
+            for path in screenshots:
+                shutil.copyfile(path, tree / "forge-screens" / path.name)
         with (tree / STANDARDS).open("x", encoding="utf-8") as page:
             page.write(prompt if prototype or (signoff_prompt and only is not None) else
                        prompt + "\n\n" + string.Template(rules).substitute(
