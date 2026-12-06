@@ -1,6 +1,13 @@
 {
   "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
   "branch": "fix/release-tags-still-look-for-test-results",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c32-88c4-7283-ab13-e5a4efe82d8c",
+    "head": null,
+    "start": "18e52c0855b8e4f2eaa64368c588b0d1f155f1c8"
+  },
   "done_when": "After confirming both findings with a repository search and Git history, remove the proof-reuse script, its workflow step and all six guards, and the obsolete Codex smoke concurrency block while preserving workflow triggers, test commands, and independent manual runs.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
