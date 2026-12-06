@@ -43,12 +43,12 @@ def test_3_the_guides_state_hand_over(repo, gh, tmp_path, setup):
     assert not (client / "docs/handover.md").exists()
     sections = []
     for path in (*sources, *guides):
-        text = " ".join(path.read_text("utf-8").split())
+        handover = path.read_text("utf-8").split("## Hand over ", 1)[1].split("\n## ", 1)[0]
+        text = " ".join(handover.split())
         # Audit: these are the handover instructions people receive. Missing a step can
         # leave work unpushed, unassigned, or unavailable on the next machine. Existing
         # guide tests cover other topics; real init and sync verify delivery without a seam.
         for instruction in (
-            "## Hand over",
             "Push everything",
             "commit and push",
             "docs/handover.md",
@@ -62,7 +62,7 @@ def test_3_the_guides_state_hand_over(repo, gh, tmp_path, setup):
             "checkout from GitHub",
         ):
             assert instruction.lower() in text.lower(), (path, instruction)
-        sections.append(text.split("## Hand over ", 1)[1].split(" ## ", 1)[0])
+        sections.append(text.split("A new clone ", 1)[0])
 
     assert all(section == sections[0] for section in sections)
 

@@ -153,6 +153,11 @@ def test_40_interfaces(repo, gh, tmp_path, env):
     (client / "docs/decisions/0001-client-signoff.md").parent.mkdir(parents=True, exist_ok=True)
     (client / "docs/decisions/0001-client-signoff.md").write_text(
         "---\nstatus: accepted\n---\n", encoding="utf-8")
+    repo.git("add", "docs/decisions/0001-client-signoff.md", cwd=client)
+    # This fixture represents a sign-off that has already landed on main.
+    setup_only = ("-c", f"core.hooksPath={tmp_path / 'no-hooks'}")
+    repo.git(*setup_only, "commit", "-qm", "Record client sign-off", cwd=client)
+    repo.git(*setup_only, "push", "-q", "origin", "main", cwd=client)
     started = repo.forge("fix", "start", "Tidy the orders code", "--done", "It reads well",
                          cwd=client)
     assert started.returncode == 0, started.stderr
