@@ -1,0 +1,24 @@
+{
+  "base": "948ac6d96afb9f21b584bd2813af6c46021ea3b3",
+  "branch": "fix/an-empty-answer-or-an-unresolved-tool-re",
+  "done_when": "Forge ask exits nonzero when Antigravity finishes without answer text or leaves tool refusals unresolved, lists any refused calls, and prints a Next line, while a successful read-only retry still returns its answer.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/antigravity.py",
+    "src/forge/ask.py",
+    "tests/stubs/agy",
+    "tests/test_ask_command.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T07:01:48.580352+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "An empty answer or an unresolved tool refusal can leave the caller with exit code zero and no explanation."
+}
