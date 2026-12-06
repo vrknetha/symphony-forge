@@ -1,6 +1,13 @@
 {
   "base": "b25d85a682deeb2aeb0eb43e9b99a9cbd5d39fb7",
   "branch": "fix/a-review-finding-that-names-a-file-by-it",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a249b1-8eb6-7030-92e8-cb4ef6306cd5",
+    "head": null,
+    "start": "b7fc602f5b39964ac96c25d488892c081edcf094"
+  },
   "done_when": "A review whose findings name files by an absolute path inside the checkout is kept, and those findings show the repo-relative path with no second review run.",
   "fix_kind": "backend",
   "kind": "fix",
