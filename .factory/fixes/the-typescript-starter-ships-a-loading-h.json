@@ -1,0 +1,22 @@
+{
+  "base": "a5fe018692d95d5ad0b0233ad00f110d60ebf4e4",
+  "branch": "fix/the-typescript-starter-ships-a-loading-h",
+  "done_when": "A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
+    "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T13:18:45.470220+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The TypeScript starter ships a loading hook that updates React state synchronously inside a layout effect, so freshly generated apps fail lint."
+}
