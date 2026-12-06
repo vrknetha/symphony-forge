@@ -16,13 +16,14 @@ from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
 from conftest import ROOT
-from test_close import env  # noqa: F401
+from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import History
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
 from test_lanes_agents import finish, hold_agents, start
+from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
@@ -114,3 +115,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         finish(upgrade.repo, processes)
     assert all(process.returncode == 0 for process in processes)
     assert_rewritten_published_task_start(history, published_item, started_at)
+
+    # Audit: this is the same release journey, now through the first fix after
+    # landing the upgrade. A fresh setup cannot catch loss of coverage here.
+    landed = upgrade.repo.git("rev-parse", f"fix/{name}")
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", landed)
+    upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
+    item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
+    upgrade.env.open_pr("")
+    upgrade.env.reviews(CLEAN)
+    closed = upgrade.env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])

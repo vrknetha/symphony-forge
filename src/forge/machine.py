@@ -731,13 +731,15 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, box_rounds, box_ssh_rounds, codex, native, stops
+    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, stops, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
         raise repo.Refused("Name an item with optional --repo, or use --id alone.", "")
     root = main_checkout(Path(args.repo).resolve() if args.repo else repo.root()) if args.item else None
     targets: list[tuple[Path, str]] = []
+    actions: dict[tuple[Path, str], set[str]] = {}
+    lock_ids: dict[str, str] = {}
     # Pre-validate live check waits outside _queue() because board.active_runs may read _queue().
     if root and args.item and repo.ITEM.fullmatch(args.item):
         for entry in board.active_runs(root, args.item):
@@ -763,11 +765,13 @@ def stop(args: Any) -> int:
                     owner = codex._json(lock)
                     if "started" not in owner or codex._alive(owner) is None:
                         raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
+                    lock_ids[kind] = f"lock:{kind}:{owner.get('pid')}:{owner.get('started')}"
         for run in selected:
             if run.get("item"):
                 pair = (Path(run["repo_root"]), run["item"])
                 if pair not in targets:
                     targets.append(pair)
+                actions.setdefault(pair, set()).add(f"run:{run['id']}")
         if root and args.item and repo.ITEM.fullmatch(args.item):
             pair = (root, args.item)
             if pair not in targets:
@@ -786,6 +790,7 @@ def stop(args: Any) -> int:
             if saved := box_rounds.pending(root, args.item):
                 box_ssh_rounds.stop(saved, args.item)
                 remote_stopped = True
+                actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
         for target_root, target_item in targets:
             stops.add(target_root, target_item)
         for run in selected:
@@ -820,10 +825,29 @@ def stop(args: Any) -> int:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
             stopped_wait = True
+            actions.setdefault((target_root, target_item), set()).add(
+                f"check:{process.get('pid')}:{process.get('started')}")
     cleared = False
     if not selected and root and repo.ITEM.fullmatch(args.item):
         for kind in ("Build", "Grill"):
-            cleared = _clear_item_lock(root, args.item, kind) or cleared
+            did_clear = _clear_item_lock(root, args.item, kind)
+            cleared = did_clear or cleared
+            if did_clear and kind in lock_ids:
+                actions.setdefault((root, args.item), set()).add(lock_ids[kind])
+    for (target_root, target_item), identities in actions.items():
+        tree = stops._worktree(target_root, target_item)
+        if tree.resolve() == target_root.resolve():
+            current = repo.current_branch(tree)
+            found = task.branch_item(current, tree) if current else None
+            if found is None or found[0] != target_item:
+                continue  # A stale queue entry must never write a stop to the main checkout.
+        state = repo.read_state(target_item, tree)
+        if state is None:
+            continue
+        action = f"stop:{target_item}:{','.join(sorted(identities))}"
+        if owner_touches.capture(tree, target_item, state, action):
+            repo.commit_state(f"Record the owner's stop for {target_item}",
+                              repo.write_state(target_item, state, tree), top=tree)
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
           "Stopped the run." if selected or stopped_wait or cleared or remote_stopped else "There is nothing to stop.")
     return 0

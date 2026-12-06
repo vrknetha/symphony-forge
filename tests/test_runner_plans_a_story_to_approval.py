@@ -82,7 +82,7 @@ def _plan_stub(land, *, bin_dir: Path | None = None) -> Path:
             before = plan.read_text("utf-8")
         title = before.splitlines()[0].removeprefix("# ").strip()
         person_line = next((line for line in before.splitlines() if line.startswith("Person added:")), "")
-        plan.write_text(
+        planned = (
             f"# {title}\n\n1 part · Risks: none · New moving parts: none\n\n"
             "## What changes for you\n\n"
             "- The basket screen spacing is clear. (Source: the owner's request)\n\n"
@@ -97,7 +97,16 @@ def _plan_stub(land, *, bin_dir: Path | None = None) -> Path:
             f"| {key} | Adjust spacing | A readable basket screen | 1 | `basket.css` | `tests/test_runner_plans_a_story_to_approval.py` | | yes | |\n\n"
             "New moving parts: none\n\n## Notes\n\n"
             + (person_line + "\n\n" if person_line else "")
-            + "Writer choices: used one end-to-end task.\n", encoding="utf-8")
+            + "Writer choices: used one end-to-end task.\n")
+        if "### Question for the owner\n" in before:
+            owner_reply = before.partition("### Question for the owner\n")[2]
+            owner_reply = owner_reply.split("\n### ", 1)[0].strip()
+            planned += f"\n### Question for the owner\n\n{owner_reply}\n"
+        plan.write_text(planned, encoding="utf-8")
+        if os.environ.get("STUB_PLAN_QUESTION") and "### Question for the owner\n" not in before:
+            with plan.open("a", encoding="utf-8") as out:
+                out.write("\n### Question for the owner\n\nWhich parser should the plan use?\n")
+            result = "Question: Which parser should the plan use?"
     elif prompt.startswith("Answer the cold read for "):
         key = prompt.split()[5].rstrip(".")
         notes = Path("plans") / f"{key}.read.md"
@@ -219,7 +228,7 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
     assert "Disposition: keep Clarified the outcome." in notes and "No findings." in notes
 
 
-@pytest.mark.parametrize("source", ["dirty", "promoted", "renewed"])
+@pytest.mark.parametrize("source", ["dirty", "promoted", "renewed", "owner_answer"])
 def test_5_runner_resumes_planning_after_a_committed_change(
     source, land, tmp_path, monkeypatch, claude_payload,
 ):
@@ -239,6 +248,8 @@ def test_5_runner_resumes_planning_after_a_committed_change(
                     '{"why":"Baskets get lost","done_when":"A basket survives signing out"}\n')
         land.commit(fix, "basket.py", "SAVED = True\n")
         command = ["story", "new", "PLAN", "--from-fix", "keep-baskets"]
+    if source == "owner_answer":
+        monkeypatch.setenv("STUB_PLAN_QUESTION", "1")
     made = land.repo.forge(*command)
     assert made.returncode == 0, made.stdout + made.stderr
     folder = worktree(land.repo, "story/PLAN")
@@ -272,6 +283,21 @@ def test_5_runner_resumes_planning_after_a_committed_change(
     assert "<!--" not in doc.read_text("utf-8")
     if source == "dirty":
         assert "Person added: Keep this edit." in doc.read_text("utf-8")
+    if source == "owner_answer":
+        question = "Which parser should the plan use?"
+        content = doc.read_text("utf-8")
+        assert f"### Question for the owner\n\n{question}" in content
+        answer = content.replace(f"### Question for the owner\n\n{question}",
+                                 f"### Question for the owner\n\n{question}\n\nUse the existing parser.")
+        doc.write_text(answer, encoding="utf-8")
+        land.repo.git("add", "plans/PLAN.md", ".factory/stories/PLAN/story.json", cwd=folder)
+        land.repo.git("commit", "-q", "-m", "Answer the plan question", cwd=folder)
+        state_path = folder / ".factory/stories/PLAN/story.json"
+        wake(lambda: json.loads(state_path.read_text("utf-8"))["human_touches"] == 1)
+        assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
+        wake()
+        assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
+        assert "### Owner's answer" in doc.read_text("utf-8")
     if source == "renewed":
         monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         _approve(land, folder, doc.read_text("utf-8"), claude_payload, monkeypatch)

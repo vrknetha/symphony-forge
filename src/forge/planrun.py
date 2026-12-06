@@ -100,6 +100,13 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
     last, _, last_subject = history[0].partition("\t")
     previous = history[1].partition("\t")[0] if len(history) > 1 else ""
     own_turn = last_subject in (f"Write the plan for {key}", f"Answer the plan for {key}")
+    previous_text = story.show(folder, previous, plan) if previous else ""
+    if not own_turn and previous_text and _owner_replied(previous_text, text):
+        from forge import owner_touches
+
+        saved = repo.read_state(key, folder) or {}
+        owner_touches.capture(folder, key, saved, f"plan-answer:{last}")
+        repo.write_state(key, saved, folder)
     if resumed:
         step = resumed
     elif QUESTION in text.splitlines():
@@ -171,6 +178,22 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         print(f"The planner made no changes to {key}.")
         return 1
     return 0
+
+
+def _owner_replied(previous: str, current: str) -> bool:
+    """An owner edit answers a planner question when its section gains a reply."""
+    def section(text: str) -> str:
+        lines = text.splitlines()
+        try:
+            start = lines.index(QUESTION) + 1
+        except ValueError:
+            return ""
+        end = next((index for index in range(start, len(lines))
+                    if re.match(r"^#{1,3}[ \t]+", lines[index])), len(lines))
+        return "\n".join(lines[start:end]).strip()
+
+    old, new = section(previous), section(current)
+    return bool(old and new.startswith(old + "\n") and new[len(old):].strip())
 
 
 def main() -> int:
