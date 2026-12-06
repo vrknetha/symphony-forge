@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     ".github/workflows/starter-smoke.yml",
     "scripts/smoke_select.py",
@@ -13,13 +14,25 @@
     "tests/test_live_starter_nightly.py",
     "tests/test_smoke_fixture_selection.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T16:24:43.012169+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:32:06.837585+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0e909157332d9ebddead328e5b9ac9c11a10be37",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Starter smoke still runs a separate selection job and carries pull request concurrency rules, while eight job definitions repeat the same setup."
+  "why": "Starter smoke still runs a separate selection job and carries pull request concurrency rules, while eight job definitions repeat the same setup.",
+  "worker": "codex"
 }
