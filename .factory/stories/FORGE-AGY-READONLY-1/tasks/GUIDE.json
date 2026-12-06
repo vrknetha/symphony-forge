@@ -7,8 +7,49 @@
     "head": null,
     "start": "8695483443dbc2600742d7d20008dfafc20ea8c4"
   },
+  "known": [
+    {
+      "area": "src/forge/templates/settings-reference.md",
+      "file": "src/forge/templates/settings-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 195,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Restore the Git-filter note for Antigravity cold reads",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "49548ee699877a3189a50a04d23f7b4e35ae89ba2a1977b660dcc57a669ce28a",
+    "changed": "c01f60966cd56aeea493f5d0f0f3d643728c47d1474827be5e2282ffe91f6aab",
+    "commit": "2735786f076ed2d59169fe87f90c6e020020aa90",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nUpdating `src/forge/templates/settings-reference.md:195-196` (and its synced copies `.claude/skills/forge/settings-reference.md:195-196` and `.codex/skills/forge/settings-reference.md:195-196`) also deleted the still-active rule \"Antigravity cold reads need plans and notes that Git can store without a filter.\" Forge still enforces that restriction via `antigravity.require_unfiltered` (`src/forge/antigravity.py:297-314`, called from `src/forge/story.py:176,210,412,508` and `src/forge/box_rounds.py:480`), and `docs/guide.md:689` only describes avoiding filters during Git preparation rather than refusing filtered plans and notes. Because filtered planning docs are uncommon and `require_unfiltered` already fails closed with a clear next step, this is a non-blocking follow-up.",
+        "file": "src/forge/templates/settings-reference.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 195,
+        "priority": "P2",
+        "title": "Follow-up: Restore the Git-filter note for Antigravity cold reads",
+        "work": 1
+      }
+    ],
+    "id": "f398d478-4ba7-4642-8ebd-cfac08a863e6",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T09:14:37.823402+00:00",
@@ -18,6 +59,10 @@
       "at": "2026-12-06T09:15:00.286142+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T09:26:13.680552+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
