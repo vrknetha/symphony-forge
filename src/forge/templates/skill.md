@@ -217,6 +217,21 @@ Every client repo moves through seven steps. `forge next` names the current step
 **The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
 On GitHub Actions, `forge test` streams the test output into the job log.
 
+## GitHub merge protection
+
+In GitHub **Settings → Branches**, add or edit the rule for the exact default branch.
+Enable **Require status checks to pass before merging**. Select required checks after they report.
+Keep the protections that block bypass enabled.
+
+If available, enable **Require merge queue**. Squash with the PR title and description.
+Keep **Only merge non-failing pull requests** enabled. Report custom checks on queue commits.
+In Actions, add `merge_group` with `checks_requested`.
+Repos without Actions use their own required checks if configured.
+Enable the queue only after the updated workflows reach the default branch.
+
+Without a queue, enable **Require branches to be up to date before merging**. Save the rule.
+With neither option, Forge needs fresh checks. GitHub uses available protections.
+
 `forge next` adds one line under each running item that says what it waits on, why and for how long. Give that line to the person when they ask why something takes time.
 
 After `forge init` in a new repo, tell the person the seven steps in one line each, then ask for the first input: the client notes or the idea.

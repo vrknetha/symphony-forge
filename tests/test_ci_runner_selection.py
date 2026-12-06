@@ -27,7 +27,7 @@ def test_4_copied_client_migration_keeps_default_ci_runner(repo, gh, tmp_path, m
     review = repo.git("show", "forge/migrate-v1:.github/workflows/forge-review.yml")
     labels = re.findall(r"^    runs-on: (.+)$", workflow + "\n" + review, re.M)
     assert [json.loads(label) if label.startswith('"') else label for label in labels] == [
-        "ubuntu-24.04"] * 5  # Single-group PR, trusted review, the two nightly jobs and the repair launch.
+        "ubuntu-24.04"] * 6  # PR, trusted reviews, two nightly jobs and the repair launch.
 
 
 def _jobs(client: Path) -> tuple[str, str]:
@@ -79,8 +79,8 @@ def test_1_new_client_init_selects_runner_and_bootstraps_tools(repo, gh, tmp_pat
     selected = runner or "ubuntu-24.04"
     assert settings.get("runner", "ubuntu-24.04") == selected
     jobs = _jobs(client)
-    # Include the two nightly jobs and the repair-merge launch job as well as the pull-request jobs.
-    assert _runners(client) == [selected] * 5
+    # Include merge-group review, two nightly jobs and repair launch with the pull-request jobs.
+    assert _runners(client) == [selected] * 6
     _tool_bootstrap(jobs)
 
 

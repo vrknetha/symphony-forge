@@ -365,10 +365,16 @@ def test(args) -> int:
                 else:
                     print("forge.toml names no test command, so forge test ran none.")
                 return 0
-        base = f"origin/{repo.default_branch(top)}"
-        if repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
+        queue = closing and os.environ.get("GITHUB_EVENT_NAME") == "merge_group"
+        base = (os.environ.get("FORGE_MERGE_GROUP_BASE", "") if queue
+                else f"origin/{repo.default_branch(top)}")
+        if queue and (not re.fullmatch(r"[0-9a-f]{40}", base)
+                      or repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode):
+            raise repo.Refused("GitHub's merge queue base is missing or is not part of this checkout. "
+                               "Rerun the checks on a fresh queue entry.", "")
+        if not queue and repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
             raise repo.Refused(f"Fetch {base} first: run git fetch origin, then forge test.", "")
-        if closing and place == "local":
+        if closing and place == "local" and not queue:
             # Include incoming changes merged into this PR, even under Actions'
             # synthetic merge. Main's current tip alone hides their test files.
             merges = repo.git("rev-list", "--merges", f"{base}..HEAD", cwd=top).splitlines()
@@ -381,7 +387,7 @@ def test(args) -> int:
             command = skip_browser(top, command)
         # CI groups reuse their own passes; explicit ungrouped commands always execute.
         status, report = review.test_run(top, command, base,
-                                        always=not (closing and "FORGE_GROUPS" in os.environ),
+                                        always=queue or not (closing and "FORGE_GROUPS" in os.environ),
                                         closing=closing)
         print(report)
         return status
@@ -413,7 +419,8 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
     tests = [Path(name) for name in files
              if (Path(name).name.startswith("test_") or Path(name).name.endswith("_test.py"))
              and name.endswith(".py") and Path(name).is_file()]
-    if repo.test_place(tomllib.loads(Path("forge.toml").read_text("utf-8"))) == "ci":
+    if (os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
+            and repo.test_place(tomllib.loads(Path("forge.toml").read_text("utf-8"))) == "ci"):
         # Main's tests can reach PR sources through unchanged adapters. Keep those
         # tests without treating main's source changes as part of this PR.
         for merge in repo.git("rev-list", "--merges", f"{base}..HEAD").splitlines():
