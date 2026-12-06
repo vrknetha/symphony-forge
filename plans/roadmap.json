@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-AUDIT-CLEANUP-1",
-      "title": "Simplify Forge\u2019s duplicated code",
+      "key": "FORGE-CLI-OFFLINE-1",
+      "title": "Easier command help and fast offline status",
       "order": 137
     },
     {
@@ -962,6 +962,11 @@
     {
       "key": "FORGE-GUIDECUT-2",
       "title": "Agents read short, opinionated guides",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AUDIT-CLEANUP-1",
+      "title": "Simplify Forge\u2019s duplicated code",
       "order": 137
     }
   ],
