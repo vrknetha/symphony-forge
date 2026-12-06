@@ -147,6 +147,7 @@ the next merge.
 
 For plan reads, deferrals, specs, decisions, releases and other commands, open the
 [command recipes](settings-reference.md#choose-a-command-for-the-work).
+For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
 Before starting or building a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 

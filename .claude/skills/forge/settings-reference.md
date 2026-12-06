@@ -192,10 +192,8 @@ Client sign-off reviews use Codex or Claude.
 New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
 review entries. Forge uses the same Opus default when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
-Antigravity cold reads need plans and notes that Git can store without a filter.
-Antigravity reviews and cold reads refuse shell commands.
-If a refusal ends the turn, Forge asks Antigravity to continue in the same session using
-the supplied evidence and read-only file tools.
+See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
+for Antigravity's shell access and how Forge handles a blocked tool.
 For a local Antigravity build, `forge task start` checks the new work folder and gives its
 sign-in step if needed.
 
