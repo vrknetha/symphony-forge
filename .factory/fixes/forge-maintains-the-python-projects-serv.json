@@ -28,7 +28,7 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/feature_api.py",
     "src/forge/feature_python.py",
@@ -43,7 +43,7 @@
     "tests/test_feature_projects.py",
     "tests/test_mcp.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T16:28:33.769237+00:00",
@@ -57,13 +57,18 @@
     {
       "at": "2026-12-06T16:53:26.256430+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T17:34:31.126990+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5c5775be3f9de2c7f5b31a1185f638e3c05f514b",
+    "close": "2b42b421-17e8-4d0d-86a6-1bcbaccc84b8",
+    "head": "a133956d64d46a22b1c0b728532c2127e0b937f3",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "1a4db135fa719b4700f05c50"
