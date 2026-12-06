@@ -692,7 +692,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         done = land.repo.forge("fix", "start", "Failing fix", "--done", "Stops cleanly", "--slug", "fail-once")
         assert done.returncode == 0, done.stderr
-        _wait_for(lambda: _runner_exited(tmp_path))
+        # The runner creates its lock file before acquiring the lock.
+        _wait_for(lambda: "Stopped: fail-once needs you." in _runner_log(land)
+                  and _runner_exited(tmp_path), detail=lambda: _runner_log(land))
         assert len(calls(land.repo.bin / "claude-sdk-calls.jsonl")) == 1
         return
 
