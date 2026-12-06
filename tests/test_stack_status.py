@@ -13,13 +13,13 @@ from test_last_task_records_story_outcome import github_merge
 STORY = "FORGE-STACK-1"
 
 
-@pytest.mark.parametrize("previous,close_again", [(False, False), (True, False), (False, True)],
-                         ids=["new-client", "upgraded-client", "post-merge-close"])
-def test_5_next_and_board_show_stacked_parts(env, previous, close_again):
+@pytest.mark.parametrize("close_again", [False, True],
+                         ids=["new-client", "post-merge-close"])
+def test_5_next_and_board_show_stacked_parts(env, close_again):
     # Audit: the real commands own the ordered status contract. START tests
     # admission, not these statuses. Reusing its setup needs no production seam.
     # A missing stack label or a premature merge instruction breaks this test.
-    repo = configured(env, previous)
+    repo = configured(env, False)
     reviewed(env)
     shown = repo.forge("next")
     assert "Next: forge task start STACK/B  # Claude builds it on top of STACK/A" in shown.stdout

@@ -1,0 +1,147 @@
+{
+  "items": [
+    {
+      "key": "bug\t.test_durations\tThe recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "The recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/function_selection.py\tNot done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/function_selection.py",
+      "line": 71,
+      "text": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/function_selection.py\tTemplate test files under src/forge/templates/ are skipped as Forge tests instead of widening\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/function_selection.py",
+      "line": 70,
+      "text": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/review-tests.py\treview-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/templates/review-tests.py",
+      "line": 280,
+      "text": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aha_demo.py\tOn the default branch, forge decision accept client-signoff fails with \"git rev-parse failed: ambiguous argument ''\", so the sign-off review test fails in both its init and sync cases.",
+      "kind": "bug",
+      "path": "tests/test_aha_demo.py",
+      "line": 135,
+      "text": "On the default branch, forge decision accept client-signoff fails with \"git rev-parse failed: ambiguous argument ''\", so the sign-off review test fails in both its init and sync cases.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_cleanup_preserves_local_files.py\tOn the default branch, cleaning up a merged fix that has local files leaves its folder behind in the merge-generated-hooks case.",
+      "kind": "bug",
+      "path": "tests/test_cleanup_preserves_local_files.py",
+      "line": 1,
+      "text": "On the default branch, cleaning up a merged fix that has local files leaves its folder behind in the merge-generated-hooks case.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_merging_the_default_branch_into_a_task_m.py\tOn the default branch, close no longer writes the dismissed-finding line into the pull request body after a later review.",
+      "kind": "bug",
+      "path": "tests/test_fix_merging_the_default_branch_into_a_task_m.py",
+      "line": 61,
+      "text": "On the default branch, close no longer writes the dismissed-finding line into the pull request body after a later review.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_function_selection.py\tGate: test_3_pull_request_widens_when_the_map_is_unsafe\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "tests/test_function_selection.py",
+      "line": 81,
+      "text": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_function_selection.py\tTest: New and existing client repositories keep their current test selection behavior.\tFORGE-FUNCSEL-1/SELECT",
+      "kind": "bug",
+      "path": "tests/test_function_selection.py",
+      "line": 206,
+      "text": "Test: New and existing client repositories keep their current test selection behavior.",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_lanes_ci.py\tOn the default branch, the codex-smoke workflow no longer sets FORGE_LIVE_CODEX as a job setting, so this workflow test fails.",
+      "kind": "bug",
+      "path": "tests/test_lanes_ci.py",
+      "line": 58,
+      "text": "On the default branch, the codex-smoke workflow no longer sets FORGE_LIVE_CODEX as a job setting, so this workflow test fails.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/function_selection.py\tNot done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "kind": "edge",
+      "path": "src/forge/function_selection.py",
+      "line": 51,
+      "text": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_selection.py\tGate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "kind": "edge",
+      "path": "tests/test_function_selection.py",
+      "line": 84,
+      "text": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_selection.py\tTest: New and existing client repositories keep their current test selection behavior.",
+      "kind": "edge",
+      "path": "tests/test_function_selection.py",
+      "line": 215,
+      "text": "Test: New and existing client repositories keep their current test selection behavior.",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

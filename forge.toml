@@ -1,5 +1,5 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.2.56"
+version = "v1.2.58"
 repo = "forge-source"
 workers = "codex"
 merge = "agent"
@@ -68,6 +68,10 @@ effort = "high"
 model = "gpt-6.2-sol"
 effort = "high"
 
-[models.review]
+[models.review.codex]
 model = "gpt-6.1-terra"
 effort = "max"
+
+[models.review.claude]
+model = "claude-sonnet-5-5"
+effort = "high"

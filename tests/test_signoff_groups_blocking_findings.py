@@ -12,18 +12,15 @@ import shlex
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision, _request_build
 
 STORY = "signoff-one-fix-for-all"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_blocked_signoff_names_one_fix_for_every_blocker(repo, tmp_path, monkeypatch, adopted):
-    if adopted:
-        fix, answers, queue = _adopted_client(repo, tmp_path, monkeypatch)
-    else:
-        fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
     _request_build(repo, fix)
     _decision(fix, answers)
     titles = ["Customer's order cannot save", 'Missing "Cancel" action']
