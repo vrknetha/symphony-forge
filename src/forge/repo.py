@@ -6,7 +6,6 @@ templates and raises its entries with refuse(). The CLI prints the problem, then
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -15,9 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import tomllib
-import uuid
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -87,6 +84,17 @@ def refuse(entry: tuple[str, str], code: int = 1, **values: Any) -> NoReturn:
     raise Refused(fill(problem), fill(next_step), code, entry)
 
 
+def __getattr__(name: str) -> Any:
+    # Keep the repo entry points without loading history or run logging in Git hooks.
+    if name in ("blob_hash", "commit_log"):
+        from forge import git_objects
+        return getattr(git_objects, name)
+    if name in ("work_log", "record_timing", "record_event", "record_progress", "record_run"):
+        from forge import event_log
+        return getattr(event_log, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 # --- git -------------------------------------------------------------------------------
 
 
@@ -145,12 +153,6 @@ def command_fact(kind: Any, cwd: str | os.PathLike[str] | None, read):
     if key not in _command_cache:
         _command_cache[key] = read()
     return _command_cache[key]
-
-
-def blob_hash(text: str) -> str:
-    """What `git hash-object --stdin` prints for text, without a git process."""
-    data = text.encode("utf-8")
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 def read_blob(top: Path, name: str) -> str | None:
@@ -396,32 +398,6 @@ def generated_files(top: Path, paths: list[str], head: str = "") -> set[str]:
     return {path for path, value in zip(values[::3], values[2::3]) if value in ("set", "true")}
 
 
-def commit_log(top: Path, base: str, head: str = "HEAD") -> list[tuple[str, str, list[str]]]:
-    """Snapshot worker history once; close's later bookkeeping commits add no worker evidence."""
-    def key(ref):
-        return ("commits", top.resolve(), base, ref)
-
-    def read():
-        tip = resolve_commit(top, head)
-        return command_fact(key(tip), top, lambda: select(tip))
-
-    def select(tip):
-        commits = git("rev-list", "--no-merges", f"{base}..{tip}", cwd=top).splitlines()
-        # Commit contents are immutable even when a fetch changes range membership.
-        records = command_fact(("commit records", top.resolve()), top, dict)
-        missing = [sha for sha in commits if sha not in records]
-        log = (git("log", "--no-walk", "--format=%x00%x00%H%x00m%B",
-                   "--name-only", "-z", *missing, cwd=top) if missing else "")
-        for record in log.split("\0\0"):
-            if not record:
-                continue
-            sha, message, *paths = record.lstrip("\0").split("\0", 2)
-            files = [p for p in (paths[0].removeprefix("\n").split("\0") if paths else []) if p]
-            records[sha] = (sha, message.removeprefix("m"), files)
-        return [records[sha] for sha in commits]
-    return command_fact(key(head), top, read)
-
-
 def root(cwd: str | os.PathLike[str] | None = None) -> Path:
     """The top of the current checkout (a worktree's own folder inside a worktree)."""
     done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
@@ -458,44 +434,6 @@ def forge_dir(cwd: str | os.PathLike[str] | None = None) -> Path:
     return path
 
 
-def work_log(top: Path, item: str) -> Path:
-    """The item's work log in `.git/forge/`, where its worker's progress goes."""
-    return forge_dir(top) / f"work-{item.replace('/', '-')}.log"
-
-
-def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
-    """Append a best-effort timing in the shared, uncommitted Git directory."""
-    if worker_round is None:
-        worker_round = (read_state(item, top) or {}).get("round", 0)
-    line = {"item": item, "round": worker_round, "step": step, "start": start,
-            "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
-    if model:
-        line.update({key: model[key] for key in ("model", "effort") if key in model})
-    try:
-        with (forge_dir(top) / "timings.jsonl").open("a", encoding="utf-8") as out:
-            out.write(json.dumps(line) + "\n")
-    except OSError:
-        pass  # Timing is diagnostic; a full or unwritable Git directory must not fail the command.
-
-
-def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
-    """Write an occurrence once; consumers use its random id, never its text or timestamp."""
-    identity = str(uuid.uuid4())
-    if "round" not in fields:
-        fields["round"] = (read_state(item, top) or {}).get("round", 0)
-    line = {"id": identity, "item": item, "event": event, "at": now(), **fields}
-    from forge import event_log
-    event_log.append(top, line)
-    return identity
-
-
-def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
-    """Coalesce a run's live updates into at most one record per ten seconds."""
-    from forge import event_log
-    event_log.progress(top, item, run_id, fields)
-
-
 def worker_step(name: str, inputs: dict[str, Any]) -> str:
     """Describe only the tool's action, never its output or message contents."""
     actions = {"webSearch": "searching the web", "imageGeneration": "generating an image",
@@ -514,6 +452,8 @@ def worker_step(name: str, inputs: dict[str, Any]) -> str:
 def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, Any]) -> str:
     """Read the same tool actions and result diagnostics for Claude workers and readers, and keep
     the model, effort, session and token use for the run's end."""
+    from forge.event_log import record_progress
+
     run_id = ran["run_id"]
     if event.get("type") == "system" and event.get("subtype") == "init":
         chosen = {key: event[key] for key in ("model", "effort") if key in event}
@@ -548,20 +488,6 @@ def claude_tokens(usage: dict[str, Any]) -> dict[str, Any]:
                 "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
             "cached_input_tokens": usage.get("cache_read_input_tokens") or 0,
             "output_tokens": usage.get("output_tokens"), "reasoning_output_tokens": None}
-
-
-@contextmanager
-def record_run(top: Path, item: str, kind: str, **fields: Any):
-    """Keep starts and ends even for a run entirely between two board refreshes."""
-    identity = record_event(top, item, "run start", kind=kind, **fields)
-    result = {"outcome": "failed", "run_id": identity,
-              **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
-    if "round" in fields:
-        result["round"] = fields["round"]
-    try:
-        yield result
-    finally:
-        record_event(top, item, "run end", kind=kind, **result)
 
 
 # --- forge.toml, the pin and the roadmap -----------------------------------------------
