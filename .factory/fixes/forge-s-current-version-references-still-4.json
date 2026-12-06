@@ -11,7 +11,7 @@
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.58, older minimum-version references are preserved, and src/forge/release-notes/v1.2.58.md gives agents one actionable line per merged change since v1.2.57, with known issues in the required form and Fixed known issues for any v1.2.57 known issue this release fixes. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "round": 1,
   "status": "working",
@@ -32,7 +32,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "706ff6a863d134e655d81347"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge's current version references still point to v1.2.57, and agents need release notes explaining what merged since v1.2.57: Antigravity read-only turns get a full shell, Git history, reads anywhere and AGENTS.md in a throwaway clone, and the guide lists what each family is sent per turn; forge ask on Antigravity fails with a Next line instead of printing nothing and exiting 0 (issue 311); review findings that name files by absolute path are kept instead of discarding the review; coordinator notes reach the current repair round; a named backup reviewer takes over after unreadable replies; cross-story file overlaps are found at planning; fixes start from the default branch; removed parts no longer block other work; handback after an upgrade uses the right release; calm client screens (no dashboard-and-table baseline, shared parts with good defaults, review looks at a screenshot of each changed screen); client UI builders get the bundled design skills for their stack; shorter coordinator guide and builder brief with reference files; fewer coordinator wake-ups; owner touches and waits shown in pull requests and the README median; Linux machine runs reviews and all three build tools; Forge picks tests by the functions a change runs; the TypeScript starter's loading hook passes lint",
   "worker": "codex"
 }
