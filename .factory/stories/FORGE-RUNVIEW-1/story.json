@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-RUNVIEW-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-06T15:33:08.885601+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Runner progress and alerts across hosts",
+  "touch_tracking": true,
+  "touches": 0
+}
