@@ -1,6 +1,13 @@
 {
   "base": "1e6f5e4f011d320ec06d34a4c132106eff9c9a54",
   "branch": "fix/forge-s-pre-push-hook-refuses-a-release",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24dc3-9968-7f33-9974-6a021b734d4f",
+    "head": null,
+    "start": "d69fd25f366a371ac21264db2a8e9a572983aa4d"
+  },
   "done_when": "Pushing a version tag succeeds when the tagged commit is on main's first-parent history, has its own green full run (fullrun.green with exact= that commit) and passes the release notes check; it is still refused when that commit's full run is missing or failed, or the commit is not on main. The shared guide and release steps say this.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
