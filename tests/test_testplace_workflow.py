@@ -2,9 +2,10 @@
 
 Test-audit gate:
 1. Protects generated merge-group checks selecting tests against the event's queue base, and
-   keeping the trusted review status in its separate workflow.
+   submitting the required review status on the queue head.
 2. If `forge test --change` falls back to `origin/main`, it selects an inherited failing test
-   instead of the changes relative to the queue base.
+   instead of the changes relative to the queue base. A wrong status context or commit
+   leaves the required queue review waiting.
 3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already proves detached
    CI selection but does not distinguish the merge-group base from the default branch.
 4. The test runs the generated Forge command in a client checkout; no production seam is needed.
@@ -17,7 +18,10 @@ import re
 import subprocess
 import sys
 import tomllib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from textwrap import dedent
+from threading import Thread
 
 import pytest
 
@@ -88,6 +92,7 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert "FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}" in tests_job
     assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in tests_job
     assert "if: github.event_name == 'pull_request'" in tests_job
+    assert "&& 'tests' || 'Pull request tests inactive'" in tests_job
 
     doctor = repo.forge("doctor", cwd=client)
     assert MISSING_TEST_STEP not in doctor.stdout
@@ -133,6 +138,36 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert (client / "lint-receipt").read_text(encoding="utf-8") == "ran"
     assert (receipts / "cart").read_text(encoding="utf-8").splitlines() == ["ran"]
     assert not (receipts / "shipping").exists()
+
+    review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    report = _jobs(review)["review-merge-group"].split("name: Report queue review status", 1)[1]
+    assert "HEAD_SHA: ${{ github.event.workflow_run.head_sha }}" in report
+    script = report.split("<<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+    requests = []
+
+    class GitHub(BaseHTTPRequestHandler):
+        def do_POST(self):
+            requests.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.send_response(201)
+            self.end_headers()
+
+    with HTTPServer(("127.0.0.1", 0), GitHub) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            env.update(HEAD_SHA=head, GH_TOKEN="test-token", GITHUB_REPOSITORY="owner/client",
+                       GITHUB_RUN_ID="1", GITHUB_SERVER_URL="https://github.example",
+                       GITHUB_API_URL=f"http://127.0.0.1:{server.server_port}")
+            posted = subprocess.run([sys.executable, "-I", "-", "success"], input=dedent(script),
+                                    cwd=client, env=env, capture_output=True, text=True, timeout=10)
+        finally:
+            server.shutdown()
+            thread.join()
+    assert posted.returncode == 0, posted.stderr
+    assert requests == [(f"/repos/owner/client/statuses/{head}", {
+        "context": "forge-pr-check", "state": "success",
+        "target_url": "https://github.example/owner/client/actions/runs/1",
+    })]
 
 
 @pytest.mark.platform
