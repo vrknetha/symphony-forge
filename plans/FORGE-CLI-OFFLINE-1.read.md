@@ -43,6 +43,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    An implementation that checks `if active.get("paused"):` misreports an idle paused runner as `running` (or hardcoding `stopped` and omitting the `--offline --wait` refusal message also passes every test T1 names). Pin `"paused" in runner.active()` in Details 2 and require T1's offline test to prove `running`, `paused` (with `"paused": []`), `stopped`, and the `--offline --wait` refusal.
    Case: normal use - running `forge next --offline` while the background runner is active or paused for `forge upgrade`, or combining `--offline` with `--wait`.
    Gain 4, Work 1, Harm 2
+   Disposition: keep - must prove T1: Check running, idle paused with `"paused": []`, and stopped through the command because all three are valid states. Check that `--offline --wait` exits nonzero and names both flags because the options request different behavior.
 
 2. Blocking: Plan gap: T1 instructs adding `FORGE-CLI-OFFLINE-1` tests to `tests/test_runner_wait_for_stop.py`, which collides with `STORY = "FORGE-RUNNER-2"` under `test_4_one_test_per_rule`.
    Raise: Plan gap
@@ -51,6 +52,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Move T1's new offline-status and new-client guide tests into a dedicated file in T1's Scope/Tests with `STORY = "FORGE-CLI-OFFLINE-1"` (for example `tests/test_next_offline.py`), and keep `tests/test_runner_wait_for_stop.py` as the existing `--wait` regression run.
    Case: normal use - T1's builder adds criterion-numbered tests to `tests/test_runner_wait_for_stop.py` and is blocked by the required `test_4_one_test_per_rule` check.
    Gain 4, Work 1, Harm 1
+   Disposition: keep - must prove T1: Put the item 2 and 4 checks in `tests/test_next_offline.py` under `STORY = "FORGE-CLI-OFFLINE-1"` and pass the rule-number check because the existing `--wait` file belongs to another story.
 
 3. Advisory: Trap: tests that fail only under machine load: item 2.
    Raise: Plan gap
