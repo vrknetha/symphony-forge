@@ -10,7 +10,7 @@ WORKFLOW = ROOT / ".github/workflows/forge-next.yml"
 
 
 def expression(text, **github):
-    """Evaluate one workflow ${{ }} expression for the given github.* values."""
+    """Evaluate one workflow ${{ }} expression for the given context values."""
     inner = re.fullmatch(r"\$\{\{(.+)\}\}", text.strip(), re.S)
     assert inner, f"Not an expression: {text}"
     # ponytail: covers the ==, &&, || and fromJSON this workflow uses, not GitHub's full grammar.
@@ -19,6 +19,7 @@ def expression(text, **github):
     code = code.replace("always()", "True")
     code = code.replace("needs.docs-check.result", repr(github.get("docs_result", "success")))
     code = code.replace("needs.docs-check.outputs.docs-only", repr(github.get("docs_only", "false")))
+    code = code.replace("needs.docs-check.outputs.shared-inputs", repr(github.get("shared_inputs", "false")))
     return eval(code.replace("&&", " and ").replace("||", " or "), {"fromJSON": json.loads})
 
 
