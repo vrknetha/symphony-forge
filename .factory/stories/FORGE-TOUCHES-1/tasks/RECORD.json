@@ -37,9 +37,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5c35095f0beab18b2afcb92a963f949e4a680da3f54d9ee65da9b068ee9759b2",
-    "changed": "fe2fe47c91a85c63192237cc3753b960e8118c88884646a8a1b2363b5ef43ebe",
-    "commit": "f70d30b8ce8627e8218458b5632680dca3e3c345",
+    "branch_diff": "932c0e06790271247436774ef4859d081a5f018125862c42b3cfa5be069f14be",
+    "changed": "af91d5cbf4166ef85d0a904fa7b2f1f20562b93ac81a86dbb570a86581595f62",
+    "commit": "b25ab86cb49355cb8548b211a1b290ca1c61a101",
     "dismissals": [
       {
         "because": "known: below the bar (follow-up)",
@@ -59,7 +59,7 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a client runs `forge upgrade`. Forge opens an upgrade fix, and the owner merges it on GitHub. Its How it went still shows `Human touches: unknown`.\n- This is still not fixed at the current head. The only places that call `owner_touches.begin` are `task.start` (`src/forge/task.py:583`), `fix_start` (`src/forge/task.py:851`), `story new` (`src/forge/story.py:153`) and the adoption fix (`src/forge/init.py:491`).\n- The doctor files fix (`src/forge/doctor.py:538`), the upgrade fix (`src/forge/upgrade.py`) and the merge-switch fix (`src/forge/merge.py`) still save state without `touch_tracking`.\n- Without that flag, `time_records.how_it_went` prints `unknown` (`src/forge/time_records.py:712`).\n- This finding is already settled as known: below the bar (follow-up). It is returned only because the repair review lists every finding that is still open.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a client runs `forge upgrade`. Forge opens an upgrade fix and the owner merges it on GitHub. Its How it went still shows `Human touches: unknown`.\n- Not fixed at the current head. `owner_touches.begin` is still called only from `src/forge/task.py:583`, `src/forge/task.py:851`, `src/forge/story.py:153` and `src/forge/init.py:491`.\n- The doctor files fix (`src/forge/doctor.py:538`), the upgrade fix and the merge-switch fix still save state without touch tracking.\n- This finding is already settled as known: below the bar (follow-up). It is listed again only because the repair review returns every open finding.",
         "file": "src/forge/doctor.py",
         "gain": 3,
         "harm": 2,
@@ -69,7 +69,7 @@
         "work": 1
       },
       {
-        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: rare - an item with a long review history had its body trimmed to GitHub's limit before the merge.\n- This is still not fixed at the current head. `_refresh_record` sends a body through `_bounded_body` only when the pull request is not merged (`src/forge/close.py:969-970`).\n- For a merged pull request whose body is over 65,536 bytes, it calls `repo.refuse(... 'the pull request description is too long')` (`src/forge/close.py:971-973`).\n- In the GitHub-merge cleanup path, `doctor.tidy_finished` catches `repo.Refused` (`src/forge/doctor.py:347`) and keeps the worktree, so every `forge next` scan retries and fails again.\n- This finding is already settled as known: below the bar (live with). It is returned only because the repair review lists every finding that is still open.",
+        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: rare - an item with a long review history had its body trimmed to GitHub's limit before the merge.\n- Not fixed at the current head. `_refresh_record` sends a body through `_bounded_body` only when the pull request is not merged (`src/forge/close.py:969-970`).\n- When a merged body is over 65,536 bytes, it calls `repo.refuse(... 'the pull request description is too long')` (`src/forge/close.py:971-973`), so the cleanup pass keeps the worktree and fails again on every retry.\n- This finding is already settled as known: below the bar (live with). It is listed again only because the repair review returns every open finding.",
         "file": "src/forge/close.py",
         "follow_up": "Rare case outside normal use",
         "gain": 2,
@@ -80,12 +80,12 @@
         "work": 1
       }
     ],
-    "id": "3d936bf2-c49b-4dae-9fcd-924a8eeabf99",
+    "id": "e6c87417-7e5c-44e2-aa7f-d76e1cb13b41",
     "last_finding_number": 2,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T01:50:21.844699+00:00",
@@ -113,6 +113,10 @@
       "at": "2026-12-06T03:34:17.649577+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T03:44:50.528317+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
