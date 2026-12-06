@@ -33,6 +33,8 @@ with `forge board` or plain `forge next`.
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
 Start with `forge next`. It says where things stand and gives the exact next command.
+Use `forge next --offline` for local runner status and saved owner stops.
+Use plain `forge next` for current GitHub status.
 If the current story plan removes a started part, `forge next` names its retained branch once.
 The part no longer holds files for other work. The owner decides when to delete the branch.
 If it names another coordinator session, use one chat to coordinate the repo.

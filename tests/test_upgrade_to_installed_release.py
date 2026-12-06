@@ -111,6 +111,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             folder = f"fix/{name}:{host}/skills/forge"
             guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
             assert guide == expected
+            assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
+            assert "Use plain `forge next` for current GitHub status." in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
