@@ -1,6 +1,13 @@
 {
   "base": "6ce9ef532c0bca2b60e120dfaf56fcef725d0de3",
   "branch": "fix/the-starter-smoke-run-47690652933-on-mai",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24cf0-f821-7cb0-ba1a-635e202419d9",
+    "head": null,
+    "start": "f701025a5c47317f1b0619ba1b741423420fba75"
+  },
   "done_when": "tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react] passes in the starter-smoke job of the Starter smoke workflow, without weakening the test",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
