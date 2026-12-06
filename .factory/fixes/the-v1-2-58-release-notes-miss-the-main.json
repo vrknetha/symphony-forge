@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T18:04:48.404135+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T18:05:53.477909+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "1edcf0ceee3b0dc00aa530b5abe020cab54b5254",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The v1.2.58 release notes miss the main repair e573de435 (The default branch fails these tests), which changed shipped Forge files after the notes were written, so .github/release-notes-check.py v1.2.58 refuses the cut at 8af97a933."
+  "why": "The v1.2.58 release notes miss the main repair e573de435 (The default branch fails these tests), which changed shipped Forge files after the notes were written, so .github/release-notes-check.py v1.2.58 refuses the cut at 8af97a933.",
+  "worker": "codex"
 }
