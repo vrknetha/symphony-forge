@@ -1035,6 +1035,7 @@ def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | Non
     """Run through uv. A pending handback uses the package for its opening release."""
     from forge import land
     handback = args[:1] == ["handback"]
+    land._release_lock()  # A note command may already hold the land lock before pin selection.
     source = None if handback else land.checkout_command(Path(cwd or ".").resolve())
     env = {**uv_env(), "FORGE_PINNED_RUN": release}
     if handback:

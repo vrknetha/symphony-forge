@@ -22,7 +22,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import mainred
+from forge import mainred, round_notes
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -131,6 +131,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         for branch in branches:
             if (folder := trees.get(branch)) is not None and folder != top:
                 if command := checkout_command(folder):
+                    _release_lock()
                     return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
     if checkout_command(top):
         release = "v" + repo._pin((top / "forge.toml").read_text("utf-8"))  # pyright: ignore[reportPrivateUsage]
@@ -176,12 +177,9 @@ def land(args: argparse.Namespace) -> int:
         repo.refuse(merge.REFUSALS["owner_merges"], item=item)
     global _active_lock
     main_root = repo.root()
-    lock_path = repo.forge_dir(main_root) / f"land-{item.replace('/', '-')}.lock"
-    land_lock = lock_path.open("ab")
-    if not codex._try_lock(land_lock):
-        land_lock.close()
+    _active_lock = _active_lock or round_notes.land_lock(main_root, item)
+    if _active_lock is None:
         repo.refuse(REFUSALS["item_locked"], item=item)
-    _active_lock = land_lock
     try:
         with using_worktree(main_root, item):
             if tool:
@@ -265,12 +263,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
             if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
-                say(f"Fix round {rounds} of 1: the worker fixes the failing checks.")
+                announcement = f"Fix round {rounds} of 1: the worker fixes the failing checks."
             else:
-                say(f"Building {item}.")
+                announcement = f"Building {item}."
             step.land_rounds = rounds
             step.tool = tool
-            if _handed_out(step, top):
+            if _handed_out(step, top, announcement):
                 return 0
             del step.tool
         else:
@@ -320,10 +318,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
                     say(f"Stopped after one fix round: {item} still has {what}.")
                     raise
                 rounds += 1
-                say("The owner's policy permits this repair round." if policy else
-                    f"Fix round {rounds} of 1: the worker fixes {what}.")
+                announcement = ("The owner's policy permits this repair round." if policy else
+                                f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
-                if _handed_out(step, top):
+                if _handed_out(step, top, announcement):
                     return 0
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
@@ -373,9 +371,11 @@ def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
         repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
 
 
-def _handed_out(step: argparse.Namespace, top: Path) -> bool:
+def _handed_out(step: argparse.Namespace, top: Path, announcement: str) -> bool:
     """Run a round; a round handed to the session's subagent stops land until its hand-back."""
-    worker.work(step)
+    with codex.hold(top, step.item, "Build", notes=True):
+        say(announcement)
+        worker.work(step)
     step.note = None
     if not _pending(top, step.item):
         return False
