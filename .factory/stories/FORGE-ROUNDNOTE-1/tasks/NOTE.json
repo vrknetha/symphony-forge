@@ -37,10 +37,21 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5e5c39a65254dbbac00cb6e1ab9c342b1952602b72027338bc4803a763139ada",
-    "changed": "1a2cba85e1af6762b8177665ebaf6b767b10e65400a6ab52deb8e0e18736254a",
-    "commit": "ed1d81535d844a92111bccfe3419d7550dbbceca",
-    "dismissals": [],
+    "branch_diff": "a54073c4229b2f7c0758c6528ae6a58d3f7a6c249e566358b5db8cb13e566093",
+    "changed": "fa850b6e4effc59ac1f3ea5d9c49841d49964fe680901406cb8b52ba35de38b5",
+    "commit": "4d7f9431c96c6af65185cda4467ad6b40e6b3e10",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      },
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 2
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 1,
@@ -48,7 +59,7 @@
     },
     "findings": [
       {
-        "body": "Gain 2, Work 2, Harm 1\nA plain `forge work <item>` started by the coordinator doesn't publish its round until `_work` takes `codex.hold(..., notes=True)` (`src/forge/worker.py:298`). Before that, `prepare()` holds the build lock through `codex.hold(top, item, \"Build\")` with no round-note fields (`src/forge/worker.py:159`).\n- A note sent while `prepare()` runs (merging `origin/<default>`) hits `queue()` with a live lock that has no `note_round`, so it gets the older-release refusal at `round_notes.py:53-54`: \"The current build of {item} cannot receive notes.\" That reason is wrong: the build is from this release.\n- Between `prepare()` and `_work`'s hold (readiness checks, PR read) there is no build lock and the land lock is free. The note command claims the land lock and falls through to start its own round. One of the two commands then fails with the generic busy refusal.\nNo note is lost silently: each case exits with a refusal. The land repair path in the Done-when publishes its round before `say(announcement)` and isn't affected. This is a case the Done-when doesn't name.\nCase: rare - coordinator sends a note within a few seconds of starting a single `forge work` round.",
+        "body": "Gain 2, Work 2, Harm 1\nNot fixed. This is unchanged from round one and is still settled as below the bar. `queue()` still refuses with OLDER at `src/forge/round_notes.py:54` when the live build lock has no `note_round`. `prepare()` still takes that kind of lock through `codex.hold(top, item, \"Build\")` with no round-note fields. So a note sent while a plain `forge work` round is still in `prepare()` gets \"The current build of {item} cannot receive notes.\", even though the build is from this release. There is also a short gap after `prepare()` releases its hold and before `_work`'s `notes=True` hold. A note in that gap can claim the land lock and start a competing round, and one of the two commands then fails with the generic busy refusal. Every case ends in a refusal, so no note is lost silently. The land repair path named in Done-when 1 is not affected, because it publishes the round in `_handed_out` before `say(announcement)`.\nCase: rare - the coordinator sends a note within seconds of starting a single `forge work` round.",
         "file": "src/forge/round_notes.py",
         "follow_up": "Rare case outside normal use",
         "gain": 2,
@@ -59,7 +70,7 @@
         "work": 2
       },
       {
-        "body": "Gain 2, Work 3, Harm 1\nFor a remote round, `worker.py:517` drains notes with `take(..., last=True)` when it builds the single remote brief. That sets `note_phase` to `closed` before the remote builder starts. A note sent while that builder runs then gets \"That build round for {item} no longer accepts notes. Next: run forge next for the current step.\" (`round_notes.py:55-56`), even though the round is still active. The `shortcut:` comment names this limit. The plan's tests list only Codex, Claude, Antigravity and native builders, so this is a builder type the Done-when doesn't name. Startup notes still reach the remote brief.\nCase: rare - a repo that routes builds to a Linux box gets a note while the box round runs.",
+        "body": "Gain 2, Work 3, Harm 1\nNot fixed. This is unchanged from round one and is still settled as below the bar. When `src/forge/worker.py:517` builds the single remote brief, it still drains notes with `round_notes.take(top, item, last=True)`. That sets `note_phase` to `closed` before the box builder starts. A note sent while the remote builder runs then gets the ENDED refusal (\"That build round for {item} no longer accepts notes.\"), even though the round is still active. Notes sent at startup still reach the remote brief. The `shortcut:` comment names this limit, and remote builders are a builder type the Done-when doesn't name.\nCase: rare - a repo that routes builds to a Linux box gets a note while the box round runs.",
         "file": "src/forge/worker.py",
         "follow_up": "Rare case outside normal use",
         "gain": 2,
@@ -70,7 +81,7 @@
         "work": 3
       }
     ],
-    "id": "c0b8d592-a579-4be7-bcc7-795d03f00392",
+    "id": "fa97b3d3-e891-44fe-9965-cfdc66caeb1a",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -88,6 +99,10 @@
     },
     {
       "at": "2026-12-06T05:54:43.590185+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T06:39:24.390972+00:00",
       "step": "review"
     }
   ],
