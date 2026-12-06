@@ -14,7 +14,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import string
 import subprocess
 import sys
@@ -67,8 +66,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 REFUSALS = {
     "helper": ("The Autoreview helper at {path} is not the pinned version {pin} (found: {found}).",
                "forge doctor"),
-    "failed": ("Autoreview did not finish a review twice in a row: {reason}.",
-               "check Autoreview's output above, then forge close {item}"),
     "bad_doc": ("plans/{key}.md has no usable Tasks row for {task}.",
                 "fix that row in plans/{key}.md, then forge close {item}"),
 }
@@ -962,57 +959,9 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                        prompt + "\n\n" + string.Template(rules).substitute(
                            standards=(Path(__file__).parent / "standards.md").read_text(
                                encoding="utf-8").strip()))
-        argv, env = review_retry.command(helper(), tmp, tree, out, review_base, top, item,
-                                         cfg, engine, light, prototype, bool(signoff_prompt))
-        switched, workspace = False, tmp
-        with machine.agent_slot(top, "review", item):
-            attempt, delay = 1, 30
-            while True:
-                with repo.record_run(top, item, "review", family=engine) as ran:
-                    git_config = (antigravity.clean_git(workspace, checkout=tree)
-                                  if switched and engine == "antigravity" else contextlib.nullcontext())
-                    with git_config:
-                        try:
-                            findings, reason = autoreview.attempt(
-                                argv, tree, out, selected, top, item, ran["run_id"],
-                                strict=bool(signoff_prompt), env={**os.environ, **env} if env else None)
-                        except repo.Refused as error:
-                            if not switched:
-                                raise
-                            findings, reason = [], str(error).partition("\n")[0]
-                    if out.is_file():
-                        shutil.copyfile(out, saved)
-                    ran["outcome"] = "failed" if reason else "completed"
-                    ran.update(selected, **autoreview.spent(workspace / review_retry.SPENT))
-                if not reason or switched:
-                    break
-                if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
-                        and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
-                    print(f"Review service rate limit. Waiting {delay} seconds before trying again.",
-                          file=sys.stderr)
-                    time.sleep(delay)
-                    delay = min(delay * 2, 120)
-                    continue
-                print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
-                if signoff_prompt:
-                    break
-                if attempt == 1:
-                    attempt += 1
-                    continue
-                if "invalid body" not in reason or not (other := review_retry.fallback_family(
-                        top, cfg, state.get("worker"), item, engine)):
-                    break
-                switched, engine = True, other
-                selected.clear()
-                workspace = tmp / "fallback"
-                workspace.mkdir()
-                argv, env = review_retry.command(helper(), workspace, tree, out, review_base, top,
-                                                 item, cfg, engine, light, prototype, False)
-        if reason:
-            if saved.is_file():
-                print(f"Raw Autoreview output: {saved}", file=sys.stderr)
-            if not signoff_prompt:
-                repo.refuse(REFUSALS["failed"], reason=reason, item=item)
+        findings, reason, engine = review_retry.run(
+            helper(), tmp, tree, out, saved, review_base, top, item, cfg, engine, state.get("worker"),
+            selected, light, prototype, bool(signoff_prompt))
         if not signoff_prompt:
             autoreview.migration_floor(findings, top, f"origin/{repo.default_branch(top)}", head)
         result = {"findings": findings, "blocking_level": "P0" if light else "P1"}

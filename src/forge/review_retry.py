@@ -1,13 +1,16 @@
 """Prepare a review attempt and select an independent reviewer for a retry."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
-from forge import repo, roles
+from forge import autoreview, machine, repo, roles
 
 SPENT = "spent"
 STANDARDS = "forge-standards.md"
@@ -17,6 +20,43 @@ def fallback_family(top: Path, cfg: dict, built_by: str | None, item: str, engin
     if cfg.get("reviews"):
         return ""
     return _signed_in_family(top, cfg, built_by, item, {engine, built_by})
+
+
+def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
+                  primary: str, family: str) -> str:
+    from forge import antigravity, init
+
+    name = roles.FAMILY_NAMES[family]
+    retry = f"then forge close {item}"
+    change = f"change review_backup in forge.toml, {retry}"
+    unavailable = ("Backup reviewer {name} cannot review because {reason}.", "{action}")
+    if family == primary:
+        reason, action = "it is already the primary reviewer", change
+    elif cfg["tools"] not in ("both", family):
+        reason, action = f'it is excluded by tools = "{cfg["tools"]}"', change
+    elif family == built_by:
+        reason, action = "it built the current round", change
+    elif family in roles.earlier_builders(item):
+        reason, action = "it built an earlier round", change
+    else:
+        try:
+            roles.review_family({**cfg, "reviews": family}, built_by, item)
+            executable = os.environ.get(f"{family.upper()}_BIN") or family
+            if family != "antigravity" and not shutil.which(executable):
+                repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
+        except repo.Refused as error:
+            reason = str(error).partition("\n")[0].rstrip(".")
+            action = f"install {name} or check its installation with forge doctor, {retry}"
+        else:
+            signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
+                         else init.signed_in(family, top, executable=executable))
+            if signed_in is True:
+                return family
+            if signed_in is False:
+                reason, action = "it is signed out", f"sign in to {name}, {retry}"
+            else:
+                reason, action = "Forge could not check its sign-in", f"check sign-in for {name} with forge doctor, {retry}"
+    repo.refuse(unavailable, name=name, reason=reason, action=action)
 
 
 def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
@@ -127,3 +167,76 @@ def _launcher(folder: Path, tree: Path, engine: str) -> Path | None:
     launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
     launcher.chmod(0o755)
     return launcher
+
+
+def run(helper: Path, tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
+        top: Path, item: str, cfg: dict, engine: str, built_by: str | None,
+        selected: dict[str, str], light: bool, prototype: bool, signoff: bool) -> tuple[list[dict], str, str]:
+    from forge import antigravity
+
+    argv, env = command(helper, tmp, tree, out, review_base, top, item, cfg, engine, light, prototype, signoff)
+    backup = None if signoff else cfg.get("review_backup")
+    switched, workspace = False, tmp
+    first_reason = ""
+    with machine.agent_slot(top, "review", item):
+        attempt, delay = 1, 30
+        while True:
+            with repo.record_run(top, item, "review", family=engine) as ran:
+                git_config = (antigravity.clean_git(workspace, checkout=tree)
+                              if switched and engine == "antigravity" else contextlib.nullcontext())
+                with git_config:
+                    try:
+                        findings, reason = autoreview.attempt(
+                            argv, tree, out, selected, top, item, ran["run_id"],
+                            strict=signoff, env={**os.environ, **env} if env else None,
+                            retry_capacity=not (backup and switched))
+                    except repo.Refused as error:
+                        if not switched:
+                            raise
+                        findings, reason = [], str(error).partition("\n")[0]
+                if out.is_file():
+                    shutil.copyfile(out, saved)
+                ran["outcome"] = "failed" if reason else "completed"
+                ran.update(selected, **autoreview.spent(workspace / SPENT))
+            if not reason or switched:
+                break
+            if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
+                    and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
+                print(f"Review service rate limit. Waiting {delay} seconds before trying again.", file=sys.stderr)
+                time.sleep(delay)
+                delay = min(delay * 2, 120)
+                continue
+            print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
+            if signoff:
+                break
+            if attempt == 1:
+                first_reason = reason
+                attempt += 1
+                continue
+            if "invalid body" not in reason:
+                break
+            if backup:
+                if "invalid body" not in first_reason:
+                    break
+                other = _named_backup(top, cfg, built_by, item, engine, backup)
+            elif not (other := fallback_family(top, cfg, built_by, item, engine)):
+                break
+            switched, engine = True, other
+            selected.clear()
+            workspace = tmp / "fallback"
+            workspace.mkdir()
+            argv, env = command(helper, workspace, tree, out, review_base, top, item,
+                                cfg, engine, light, prototype, False)
+    if reason:
+        if saved.is_file():
+            print(f"Raw Autoreview output: {saved}", file=sys.stderr)
+        if backup and switched:
+            log = repo.forge_dir(top) / f"review-{ran['run_id']}.log"
+            print(f"Backup review output: {log}", file=sys.stderr)
+            repo.refuse(("Backup reviewer {name} did not finish: {reason}.",
+                         "check the backup review output above, then forge close {item}"),
+                        name=roles.FAMILY_NAMES[engine], reason=reason, item=item)
+        if not signoff:
+            repo.refuse(("Autoreview did not finish a review twice in a row: {reason}.",
+                         "check Autoreview's output above, then forge close {item}"), reason=reason, item=item)
+    return findings, reason, engine
