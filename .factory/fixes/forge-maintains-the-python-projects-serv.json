@@ -17,14 +17,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "fc159a320e883213fa7dc0d4b2482440eb79cb0526e64d0dc6a7f312f51628c7",
-    "changed": "0bb510397f0f355b63824195d93817006a1a96592c1dc0781cecfd47209da909",
-    "commit": "0d072d3a26ce63b7022e3b1d00d7bb3ff484d802",
+    "branch_diff": "56a6344a7a73aa683140aa7298b837b0cb813667114cf71df0bbbaa8a2b628ab",
+    "changed": "b060c8a64467c4c94be2be3b8f0cf9499c39c4eb8019b217046af25f99ce42ba",
+    "commit": "97797350343b375bef17a15e2b71a8fa208e159f",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "ed3510a4-64e2-463c-b3f7-37a780eb32f2",
+    "id": "1c911bf8-1f15-44ed-9485-f8d32890d4c5",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -43,7 +43,7 @@
     "tests/test_feature_projects.py",
     "tests/test_mcp.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T16:28:33.769237+00:00",
@@ -62,6 +62,10 @@
       "at": "2026-12-06T17:34:31.126990+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T17:43:32.595607+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
