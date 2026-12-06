@@ -1,6 +1,13 @@
 {
   "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
   "branch": "fix/routine-forge-runs-still-carry-rarely-us",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bfe-78fe-70d1-8447-4acf5943458a",
+    "head": null,
+    "start": "afaa89e0f466f6e159a0481b0007e69e8420df39"
+  },
   "done_when": "CI rejects any of the three templates above its own byte limit, set below its current size, and new and upgraded clients can open the moved procedures from the shipped guide.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
