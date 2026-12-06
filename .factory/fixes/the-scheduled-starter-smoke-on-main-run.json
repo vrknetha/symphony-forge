@@ -1,0 +1,18 @@
+{
+  "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
+  "branch": "fix/the-scheduled-starter-smoke-on-main-run",
+  "done_when": "The generated TypeScript feature test files pass the app's lint, and tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in the starter-smoke job of the Starter smoke workflow",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T14:34:17.857556+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The scheduled starter smoke on main (run 47658748666 on e61d00cf5) still fails one job: tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript]. The TypeScript feature test files Forge generates (apps/api/test/customers.e2e-spec.ts, invoices.e2e-spec.ts) fail the app's own lint (dot-notation, prefer-spread, no-useless-assignment, new-for-builtins, prefer-set-has, non-nullable-type-assertion-style). It also failed on 4 Dec, so v1.2.57 shipped it."
+}
