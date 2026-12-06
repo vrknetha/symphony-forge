@@ -142,8 +142,8 @@ reset password, accept invite, members and settings.
 - Use `RecordList` where the app has it. Show 4 to 7 columns that serve the list's job. Opening a
   row shows every field in a side panel and keeps the list on screen. Add sorting, filters,
   pagination, column choice, row actions or bulk select only when the job needs them.
-- Page, sort, filters, search and the open record live in the URL. A shared link or a
-  refresh shows the same view.
+- Page, sort, filters, search and the open tab of a detail page live in the URL.
+  The open record lives in the URL too. A shared link or a refresh shows the same view.
 
 ## 5. Forms
 
