@@ -58,5 +58,5 @@ def test_1_generated_files_do_not_count_towards_size(unsynced_up, adoption, boun
                                  "--branch", "fix/tidy-readme")
         assert done.returncode == 0, done.stdout + done.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((up.repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((up.repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         assert "They count towards neither a part's size warning nor a fix's code-file limit." in guide

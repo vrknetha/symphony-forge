@@ -1,0 +1,54 @@
+{
+  "base": "199681afb18f16060faaaba185fceeb23736b0cf",
+  "branch": "fix/main-s-full-run-47339747541-on-199681afb",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24145-a8c3-73f3-84c0-ae6e4f966599",
+    "head": null,
+    "start": "9a8ba1dd09204599136a21e4d91f766456c59e8d"
+  },
+  "done_when": "tests/test_close_reuses_git_facts.py and tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py pass: legacy_forge_source also replaces args.resolve with getattr(args, \"resolve\", None) in the copied cli.py",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9d64d602b011f9bf69ceee965fb9fdd2e8799b3f192ccc4fa16e8921230bfb1f",
+    "changed": "4252321ec4ed81ad33164bade1f4bea9dff42ef2f4ea5d2db7157461f4f0bc0a",
+    "commit": "01faf9f32d96dc30cd193a393530e7b1bc9419b6",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2cd616c5-9c16-40ea-bcef-0ec3ed27639d",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T13:36:21.501071+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T13:36:51.226777+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T13:40:05.121752+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0c9cc598811ce681a3a496f5880a0d3558311f5c",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main's full run 47339747541 on 199681afb fails: tests that run forge close with the older close fixture crash with AttributeError 'Namespace' object has no attribute 'resolve', because cli.py now reads args.resolve after close and legacy_forge_source in tests/test_close_keeps_reviews_for_unchanged_branch_diffs.py only patches args.reviewer",
+  "worker": "codex"
+}

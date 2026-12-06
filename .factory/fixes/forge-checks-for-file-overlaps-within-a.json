@@ -1,0 +1,99 @@
+{
+  "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
+  "branch": "fix/forge-checks-for-file-overlaps-within-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237bb-07eb-7b00-b8fd-5c0e6e89f64c",
+    "head": null,
+    "start": "1b9397a25a99063cc1113a96dd849fc721601442"
+  },
+  "done_when": "Before writing a plan, the planner sees which files started, unmerged parts of other stories own and uses that information to narrow its file list, give a shared edit one owner, or put independent work first.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_writer_sees_paths_owned_by_started_parts() in tests/test_planner_sees_owned_paths.py",
+      "file": "tests/test_planner_sees_owned_paths.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 32,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "New test omits reader sequence and notifier stub, causing a 40s retry crash loop and host pop-ups",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "402eac922642fa1dd24f19d9097dafb13c4d25ecd73a350c23aa1c6c92dd6c0f",
+    "changed": "a492b302612c00125d2d09c3cf4c32baf6c8a25fe25024bdc082beb5ec66a7b6",
+    "commit": "dbb00164f9c356cffe8ff699a71ea7824b0d3f5c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8b7e0c92-8b04-49d1-9ea8-49da7aa10782",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/planrun.py",
+    "tests/test_runner_plans_a_story_to_approval.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T17:05:19.935373+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:08:50.904889+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:25:13.933816+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:16:10.629852+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:21:44.245458+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:35:24.473157+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:36:52.870163+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:55:50.528390+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:59:30.832627+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f686e5a4-98b5-43b9-8c0f-c5d90b93b69a",
+    "head": "e6598ee577da4666fa0c09b3614ab47415992755",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Forge checks for file overlaps within a draft but can leave overlaps with other stories undiscovered until a part tries to start, delaying work for days.",
+  "worker": "codex"
+}
