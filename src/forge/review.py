@@ -849,7 +849,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     head = repo.git("rev-parse", "HEAD", cwd=top)
-    base_tip = repo.git("rev-parse", base, cwd=top)
+    base_tip = "" if signoff_prompt else repo.git("rev-parse", base, cwd=top)
     screenshots = ()
     if not signoff_prompt and cfg["repo"] == "client":
         folder = top / ".forge" / "screens"
