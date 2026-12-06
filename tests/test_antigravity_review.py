@@ -237,7 +237,9 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.delenv("STUB_AGY_HOLD")
     incomplete = {key: value for key, value in clean.items() if key != "review_completion"}
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps(incomplete))
-    monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps(["git diff HEAD^ HEAD -- obsolete.txt"]))
+    monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps([
+        "git log --format= --diff-filter=D -p -- obsolete.txt",
+    ]))
     rejected = repo.forge("land", item)
     assert rejected.returncode == 1 and "missing or invalid review_completion" in rejected.stderr
     launch = next(line for line in calls(log) if "argv" in line and
@@ -282,7 +284,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert not marker.exists()
     assert not repo.git("status", "--porcelain", cwd=fix)
     shell = [row["shell"] for row in calls(log)[before:] if "shell" in row]
-    assert any(command["returncode"] == 0 and "deleted file mode" in command["stdout"]
+    assert any(command["returncode"] == 0 and "Old output." in command["stdout"]
                and "obsolete.txt" in command["stdout"] for command in shell)
     monkeypatch.delenv("STUB_AGY_COMMANDS")
     close.commit(fix, "app.py", "print('hello, reader')\n")

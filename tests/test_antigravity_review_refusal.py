@@ -36,12 +36,8 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
         ("request", "", title),
         ("update", "", title),
         ("request", json.dumps({"findings": []}), title),
-        # With no prior tool-kind update, an ID-only request remains untrusted and is refused.
-        ("id-only", json.dumps({
-            "review_completion": "complete", "overall_correctness": "patch is correct",
-            "overall_explanation": "The greeting still works.", "overall_confidence": 1,
-            "findings": [],
-        }), "review-tool"),
+        # Without prior tool-kind metadata, an ID-only request remains untrusted and is refused.
+        ("id-only", "", "review-tool"),
     ), 1):
         monkeypatch.setenv("STUB_AGY_REVIEW_PERMISSION", refusal)
         monkeypatch.setenv("STUB_AGY_REVIEW", reply)
@@ -57,8 +53,7 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
                                       if row.get("method") == "session/prompt"))
         assert [row["chat"] for row in runs] == sessions
         # Failed recovery still records both turns' usage against the same session.
-        expected = (1200, 1000, 300) if refusal == "id-only" else (2400, 2000, 600)
-        usage_by_chat.update(dict.fromkeys(sessions[-2:], expected))
+        usage_by_chat.update(dict.fromkeys(sessions[-2:], (2400, 2000, 600)))
         assert {row["chat"]: (row["input_tokens"], row["cached_input_tokens"], row["output_tokens"])
                 for row in runs} == usage_by_chat
 
