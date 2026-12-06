@@ -5,12 +5,25 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T05:22:46.232692+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T05:23:22.424846+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "The default branch fails these tests: tests/test_doctor_fix_files.py::test_4_doctor_brings_forges_files_up_to_date_through_a_fix[a_later_doctor_repair_gets_its_own_close_review]"
+  "stuck": {
+    "close": null,
+    "head": "9fcacea9b5996bce620102549f009e50a081b93d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_doctor_fix_files.py::test_4_doctor_brings_forges_files_up_to_date_through_a_fix[a_later_doctor_repair_gets_its_own_close_review]",
+  "worker": "codex"
 }
