@@ -12,6 +12,8 @@ import pytest
 
 from test_setup import _fresh_client
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-EVERY-CLIENT-CI-RUN-DOWNLOADS-PACKAGES-A"
 pytestmark = pytest.mark.platform
 
@@ -22,7 +24,7 @@ def test_1_new_client_reuses_packages_and_dependency_layers(repo, gh, tmp_path, 
     client, result = _fresh_client(repo, gh, tmp_path, *args)
     assert result.returncode == 0, result.stdout + result.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
-    for job in (workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0],
+    for job in (_jobs(workflow)["tests"],
                 workflow.split("\n  full-suite:\n")[1].split("\n  full-suite-result:\n")[0]):
         assert "actions/cache@v4" in job
         assert "pnpm/action-setup@v4" in job

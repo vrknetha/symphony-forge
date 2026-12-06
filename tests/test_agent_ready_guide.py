@@ -1,4 +1,6 @@
 """Init, sync and work deliver the approved agent-ready guidance."""
+from guide_text import guide_with_references
+
 import re
 import shutil
 from pathlib import Path
@@ -68,8 +70,9 @@ def test_4_the_guides_state_the_agent_ready_rules(repo, gh, tmp_path, setup):
         repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
         repo.git("push", "-q", "origin", "main", cwd=client)
 
+    # Report instructions are conditional on agent-tool work, so this fixture names a report.
     started = repo.forge("fix", "start", "Check agent ready guidance", "--done",
-                         "The agent ready guidance is delivered", "--kind", "mechanical",
+                         "The agent report guidance is delivered", "--kind", "mechanical",
                          cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-agent-ready-guidance"
@@ -81,7 +84,7 @@ def test_4_the_guides_state_the_agent_ready_rules(repo, gh, tmp_path, setup):
         assert changed <= LISTED  # Existing app code stays untouched.
 
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert guide.count(BUILT_IN) == 2, host
         assert PLANNING in guide, host
         standards = " ".join((client / host / "skills/forge/standards.md")

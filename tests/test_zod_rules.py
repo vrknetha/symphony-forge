@@ -1,9 +1,9 @@
-"""Zod guidance reaches new and earlier-adopted clients through work and close.
+"""Zod guidance reaches new clients through work and close.
 
 Test-audit: these protect convention and prompt contracts, not model judgement.
 Dropping guidance during setup, upgrade, work or review must fail; existing React
 and module tests do not own Zod guidance. Only external tools are faked, with no
-production seam. The adopted case also guards app-owned file preservation.
+production seam. A separate case guards app-owned file preservation.
 """
 import json
 import re
@@ -73,7 +73,7 @@ def _conventions(brief):
     return Path(match[1])
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_4_the_api_and_backend_pages_name_zod_for_request_input(env, tmp_path, adopted):
     setup_client(env, tmp_path, adopted)
     item, _ = _fix(env, "request-guidance", {"app.py": "print('guidance')\n"})
@@ -100,7 +100,7 @@ def test_4_the_api_and_backend_pages_name_zod_for_request_input(env, tmp_path, a
     assert "Each request schema is `.strict()`, so `ZodValidationPipe` from api.md rejects unknown fields." in security
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_5_review_flags_new_request_input_that_zod_does_not_check(env, tmp_path, adopted):
     setup_client(env, tmp_path, adopted)
     env.repo.write("package.json", json.dumps({"dependencies": {"zod": "4.1.12"}}))

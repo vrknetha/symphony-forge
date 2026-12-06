@@ -4,6 +4,8 @@ Audit: missing render values, host copies or upgrade delivery must fail these
 prompt contracts. Existing principles tests do not cover sources and needs.
 Only external agents and GitHub are stubbed; no production seam is needed.
 """
+from guide_text import guide_with_references
+
 import shutil
 import subprocess
 import sys
@@ -59,7 +61,7 @@ def test_3_plans_name_a_source_or_a_need_for_each_item(client):
     assert "End each item with its source in plain words" in changes
     assert "(Needed by: the Customers screen)" in changes
     for host in (".claude", ".codex"):
-        guide = flat((shop / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        guide = flat(guide_with_references(shop / host / "skills/forge/SKILL.md"))
         assert "Name each screen, field, endpoint, tool and setting that the plan adds in one of these items" in guide
         assert "plan only the screens marked Build now" in guide
 
@@ -153,7 +155,7 @@ def test_5_useful_extras_go_to_the_idea_list(repo, gh, tmp_path, previous):
         assert phrase in reference, phrase
     for host in (".claude", ".codex"):
         folder = client / host / "skills/forge"
-        guide = flat((folder / "SKILL.md").read_text("utf-8"))
+        guide = flat(guide_with_references(folder / "SKILL.md"))
         assert "add one line `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md`" in guide
         assert "`Not needed: <what>` on a large addition" in guide
         assert "Only what is needed" in (folder / "standards.md").read_text("utf-8")

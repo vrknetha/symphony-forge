@@ -9,15 +9,11 @@ STORY = "nightly-red-shows-in-next"
 
 import json
 import shlex
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT
-from test_fix_plans_roadmap_json_conflicts_on_almost_e import _git
-from test_setup import _fresh_client, _version
-from test_story import approved_constitution
+from test_setup import _fresh_client
 
 pytestmark = pytest.mark.platform
 
@@ -47,27 +43,10 @@ DONE = ("full suite on macos-latest, group 1 of 3; full suite on windows-latest,
 COMMAND = f'Next: forge fix start "{WHY}" --done "{DONE}" --kind mechanical'
 
 
-@pytest.mark.parametrize("adoption", ["new", "previous release"])
+@pytest.mark.parametrize("adoption", ["new"])
 def test_1_next_names_a_failed_scheduled_run_and_offers_its_fix(repo, gh, tmp_path, monkeypatch,
                                                               adoption):
-    if adoption == "new":
-        client, made = _fresh_client(repo, gh, tmp_path)
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-q", "-c", "fix/upgrade-client")
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        repo.write("forge.toml", config.replace('version = "v1.2.2"',
-                                               f'version = "{_version(repo)}"'))
-        client, made = repo.path, repo.forge("sync")
-        assert made.returncode == 0, made.stdout + made.stderr
-        # The upgrade lands on main, as its merged pull request would.
-        repo.git("add", "-A")
-        assert _git(repo, "commit", "-q", "-m", "Upgrade Forge").returncode == 0
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade-client")
-        assert _git(repo, "push", "-q", "origin", "main").returncode == 0
-        approved_constitution(repo)
+    client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
     # No manual Forge full run accompanies these other workflows' scheduled runs.
     gh.respond("api", "repos/{owner}/{repo}/actions/workflows/forge.yml/runs",

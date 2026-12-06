@@ -71,8 +71,10 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     assert "runners" not in config_text and "aws_account" not in config_text
     assert repo.forge("sync", cwd=client).returncode == 0
     default_workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    review_path = client / ".github/workflows/forge-review.yml"
+    default_review = review_path.read_text(encoding="utf-8")
     assert "forge-aws" not in default_workflow
-    assert _job_runs_on(default_workflow) == {
+    assert _job_runs_on(default_workflow) | _job_runs_on(default_review) == {
         "tests": '"ubuntu-24.04"',
         "forge-pr-check": '"ubuntu-24.04"',
         "full-suite": '"ubuntu-24.04"',
@@ -82,7 +84,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     assert aws_calls(repo.bin) == []
     assert len(gh.calls()) == gh_after_init
     # Guide in both host skills documents the runner settings, the commands and the retired setting.
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = (client / rel).read_text(encoding="utf-8")
         for words in ('runners = "aws"', "aws_account", 'test_runner = "forge-aws"', "forge lanes --runners setup",
                       "forge lanes --runners status", "forge lanes --runners off", "aws_runners"):
@@ -145,6 +147,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     # Turning on runners alone does not change the workflow bytes.
     assert repo.forge("sync", cwd=client).returncode == 0
     assert (client / ".github/workflows/forge.yml").read_text(encoding="utf-8") == default_workflow
+    assert review_path.read_text(encoding="utf-8") == default_review
 
     # Refusal: test_runner set to a label other than forge-aws.
     write_toml(f'runners = "aws"\naws_account = "{ACCOUNT}"\ntest_runner = "custom-runner"\n')
@@ -286,7 +289,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
         )
         assert repo.forge("sync", cwd=client).returncode == 0
         wf = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-        assert _job_runs_on(wf) == {
+        assert _job_runs_on(wf) | _job_runs_on(review_path.read_text(encoding="utf-8")) == {
             "docs-check": '"ubuntu-24.04"',
             "tests": "${{ needs.docs-check.outputs.docs-tests == 'true' && 'ubuntu-24.04' || 'forge-aws' }}",
             "tests-passed": '"ubuntu-24.04"',
