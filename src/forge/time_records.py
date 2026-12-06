@@ -385,7 +385,7 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                     choices[0][0] if choices else None)
 
     totals: dict[str, float | None] = dict.fromkeys(CATEGORIES)
-    if state.get("touch_tracking") is True:
+    if state.get("touch_tracking") is True and (complete_since or merged):
         totals["waiting_for_owner"] = 0
     per_attempt: dict[int, dict[str, float]] = {}
     owner_done: dict[int, float] = {}
