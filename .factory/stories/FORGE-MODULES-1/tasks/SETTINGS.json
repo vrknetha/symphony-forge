@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-MODULES-1-SETTINGS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T23:24:03.028515+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T23:24:45.299009+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "04791ccb4d8b81e7655c41db997d1bc0e23afad1",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
