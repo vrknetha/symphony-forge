@@ -523,9 +523,13 @@ workers never run `forge stop`.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
 It adds `team` for the team's summary.
 
-### Build rounds on a machine you own
+### Forge rounds on a machine you own
 
-Forge can run Codex, Claude Code and Antigravity builds on a team-owned Linux machine over `ssh`.
+Forge can run Codex, Claude Code and Antigravity builds, plan writing, cold reads and close reviews
+on a team-owned Linux machine over `ssh`. Use the same sign-in for each tool on that machine.
+Close checks the pinned Autoreview helper on the machine before it starts a review. If the helper
+is missing or has the wrong version, Forge gives the host install steps and uses the laptop.
+The laptop records the findings and checks whether the change can proceed. The owner still approves plans.
 After the owner approves `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`, each
 developer follows the [SSH setup, recovery and shutdown steps](run-reference.md#ssh-build-setup).
 

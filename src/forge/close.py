@@ -78,7 +78,7 @@ def close(args: argparse.Namespace) -> int:
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
-        box_rounds.require_recovered(top, args.item)
+        box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
         return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 

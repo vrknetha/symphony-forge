@@ -39,7 +39,7 @@ for name in os.listdir(os.path.join(hosts, host)):
     if name.startswith("fail-") and name[5:] in command:
         os.remove(os.path.join(hosts, host, name))
         cut("ssh: connect to host " + host + " failed")
-env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "FORGE_", "PYTEST_"))
+env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "FORGE_", "PYTEST_", "AUTOREVIEW"))
        and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}}
 path = [folder for folder in env["PATH"].split(os.pathsep)
         if not any(shutil.which(tool, path=folder) for tool in ("claude", "agy"))]
