@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from test_close import STORY_DOC, blocked, env  # noqa: F401
+from test_close import STORY_DOC, blocked, body, env  # noqa: F401
 from test_fix_plan_reads_capped import _client as read_client
 from test_readloop_gates import dispose_all, say
 from test_setup import _fresh_client
@@ -84,11 +84,13 @@ def test_2_a_serious_finding_stops_at_the_second_review_and_cannot_be_dismissed(
         assert "Review findings to fix" not in brief
         ready = env.close(item)
         assert ready.returncode == 0 and "Ready:" in ready.stdout, ready.stdout + ready.stderr
+        assert "Human touches: 1\n" in body(env.gh_calls("pr", "edit")[-1])
 
 
 @pytest.mark.parametrize("target,case", [
     ("SHOP", "new low"), ("SHOP", "high once"), ("SHOP", "high twice"),
-    ("invoices", "new assign"), ("invoices", "legacy high"), ("SHOP", "legacy low"),
+    ("invoices", "new assign"), ("invoices", "legacy high"), ("SHOP", "legacy high"),
+    ("SHOP", "legacy low"),
     ("SHOP", "legacy repeat"),
 ])
 def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
@@ -162,6 +164,14 @@ def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
         chosen = repo.forge("read", target, "--resolve", "more", "--reason",
                             "The owner wants one more read", cwd=where)
         assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+        if target == "SHOP":
+            state_path = where / ".factory/stories/SHOP/story.json"
+            assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
+            notes.write_bytes(before)
+            replay = repo.forge("read", target, "--resolve", "more", "--reason",
+                                "The owner wants one more read", cwd=where)
+            assert replay.returncode == 0, replay.stdout + replay.stderr
+            assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
 
     dispose_all(notes)
     say(repo, "No findings.\n")
@@ -178,16 +188,23 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
     client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
-    sentences = (
-        "Ordinary open findings become named follow-ups at the round limit.",
-        "A coordinator cannot dismiss a P0 or required finding.",
-        "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
-        "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
-        "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
-    )
+    sentences = {
+        "close-reference.md": (
+            "Ordinary open findings become named follow-ups at the round limit.",
+            "A coordinator cannot dismiss a P0 or required finding.",
+            "Accept makes the open findings follow-ups in Known issues with the owner's reason.",
+        ),
+        "run-reference.md": (
+            "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
+        ),
+        "plan-reference.md": (
+            "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
+        ),
+    }
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        for sentence in sentences:
-            assert sentence in guide, (host, sentence)
+        for name, rules in sentences.items():
+            guide = " ".join((client / host / "skills/forge" / name).read_text("utf-8").split())
+            for rule in rules:
+                assert rule in guide, (host, name, rule)
         assert "Left open after round" not in guide
         assert "Other open notes become follow-ups" not in guide

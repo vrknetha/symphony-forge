@@ -84,7 +84,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
     assert aws_calls(repo.bin) == []
     assert len(gh.calls()) == gh_after_init
     # Guide in both host skills documents the runner settings, the commands and the retired setting.
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = (client / rel).read_text(encoding="utf-8")
         for words in ('runners = "aws"', "aws_account", 'test_runner = "forge-aws"', "forge lanes --runners setup",
                       "forge lanes --runners status", "forge lanes --runners off", "aws_runners"):

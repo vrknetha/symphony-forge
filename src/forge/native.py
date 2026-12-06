@@ -315,6 +315,8 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
     short.write_text(brief, encoding="utf-8")
     run_id = repo.record_event(top, item, "run start", kind="work", round=round_number,
                                family=family, model=chosen.get("model"), effort=chosen.get("effort"),
+                               process={key: owner["process"][key] for key in ("pid", "started")
+                                        if key in owner["process"]},
                                requested=True)
     _start(top, item, "Build", owner, entry, result={"round": round_number}, role=role,
            head=repo.git("rev-parse", "HEAD", cwd=top), started=time.time(), at=repo.now(),
@@ -367,9 +369,22 @@ def cancel(entry: dict[str, Any]) -> None:
         pending = codex._json(path).get("pending") or {}
         machine.leave(entry)
         if pending.get("entry", {}).get("id") == entry["id"]:
+            if pending.get("run_id"):
+                repo.record_event(top, entry["item"], "run end", kind="work",
+                                  round=entry["round"], run_id=pending["run_id"],
+                                  outcome="interrupted", end_known=False)
             codex._record(path, pending=None)
             if all(codex._json(lock).get(key) == entry["process"].get(key) for key in ("pid", "started")):
                 lock.unlink(missing_ok=True)
+
+
+def opening_pin(top: Path, item: str) -> str:
+    """Read the build round's pin before handback restores any settings it changed."""
+    pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
+    if not pending.get("head"):
+        return ""
+    handed = repo.run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
+    return repo._pin(handed.stdout)
 
 
 def handback(args: Any) -> int:

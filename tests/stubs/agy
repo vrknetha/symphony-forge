@@ -190,6 +190,16 @@ for line in sys.stdin:
             })
         if os.environ.get("STUB_AGY_DIRTY"):
             Path("antigravity.txt").write_text("Antigravity worked.\n", encoding="utf-8")
+        if os.environ.get("STUB_AGY_BUILD"):
+            subprocess.run(["forge", "test"], check=True, capture_output=True)
+            subprocess.run(["git", "add", "remote-proof.json"], check=True)
+            subprocess.run(["git", "commit", "-qm", "Build with Antigravity"], check=True)
+            if gate := os.environ.get("STUB_AGY_BUILD_GATE"):
+                import time
+                deadline = time.monotonic() + 60
+                while not Path(gate).exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                assert Path(gate).exists()
         if os.environ.get("STUB_AGY_COMMIT"):
             Path("antigravity.txt").write_text(f"{session} {effort}\n", encoding="utf-8")
             subprocess.run(["git", "add", "antigravity.txt"], check=True)

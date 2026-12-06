@@ -42,6 +42,7 @@ def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, kind)
             dismissed = env.close(item, "--dismiss", "3", "--because", "src/safe.py:1 This case is safe")
             assert dismissed.returncode == 1, dismissed.stdout + dismissed.stderr
     assert "Ask the human" in held.stderr, held.stdout + held.stderr
+    parent_tip = env.repo.git("rev-parse", "HEAD", cwd=where)
     branches = set(env.repo.git("branch", "--format=%(refname:short)").splitlines())
     split = env.close(item, "--resolve", "split", "--reason", "Move both defects to one fix")
     assert split.returncode == 0, split.stdout + split.stderr
@@ -49,6 +50,7 @@ def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, kind)
     assert len(created) == 1, split.stdout + split.stderr
     branch = created.pop()
     assert branch.startswith("fix/")
+    env.repo.git("merge-base", "--is-ancestor", parent_tip, branch)
     name = branch.removeprefix("fix/")
     follow_up = json.loads(env.repo.git("show", f"{branch}:.factory/fixes/{name}.json"))
     for field in ("why", "done_when"):

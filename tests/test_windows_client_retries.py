@@ -88,7 +88,8 @@ def test_3_windows_client_checks_retry_once(repo, gh, tmp_path, setup, command_s
                                  str(Path(pwsh).parent), os.environ["PATH"]])
     # Keep every runner pair, but give each its own deadline instead of putting
     # 27 shell executions inside one test's 150-second CI budget.
-    windows_check = _jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))[
+    review_workflow = client / ".github/workflows/forge-review.yml"
+    windows_check = _jobs(review_workflow.read_text("utf-8"))[
         "forge-pr-check"].replace("windows-latest", "RUNNER")
     settings = re.sub(r'^runner = ".*"$', f'runner = "{runner}"', config, flags=re.M)
     if test_runner:
@@ -103,8 +104,8 @@ def test_3_windows_client_checks_retry_once(repo, gh, tmp_path, setup, command_s
         synced = repo.forge("sync", cwd=client)
         assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    jobs = _jobs(workflow)
-    tests, check = jobs["tests"], jobs["forge-pr-check"]
+    tests = _jobs(workflow)["tests"]
+    check = _jobs(review_workflow.read_text("utf-8"))["forge-pr-check"]
     run = json.loads(re.findall(r"^      - run: (.+)$", tests, re.M)[-1])
     # Actions checks out pull requests detached, without a local Forge item.
     repo.git("checkout", "-q", "--detach", "HEAD", cwd=client)

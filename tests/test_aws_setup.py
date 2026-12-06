@@ -389,7 +389,7 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         assert aws_calls(repo.bin) == []
     # Only a clone that made or found the stack has that record, so the guide tells the owner to turn
     # runners off before changing aws_account: setup from a fresh clone cannot see the old stack.
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         assert ("Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account"
                 in (client / rel).read_text("utf-8")), rel
 

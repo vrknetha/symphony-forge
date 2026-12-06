@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-12-05T02:24:58.124401+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_019RJkZtgLuQMhdyhLJA5usL",
+    "hash": "dc95b3af559a06e7f2522c0c510627b3c15f9936f6cb44d00fb0b068435c9fa6",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "doc": "plans/FORGE-CALM-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-04T17:00:11.104653+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T02:16:14.794709+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-05T02:23:08.530206+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-05T02:24:58.124717+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Make client screens calm and focused on the task",
+  "touches": 1
+}
