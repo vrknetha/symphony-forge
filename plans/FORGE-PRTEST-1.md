@@ -1,11 +1,13 @@
 # Catch more test failures before they reach main
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: some test runs take longer · New moving parts: none
 
 ## What changes for you
 
-- Pull requests automatically run a broader set of tests when shared templates, settings or ignore files change.
-- Forge holds a pull request for a shared repair when the same Vitest or Playwright failures from the client app’s test script also occur on main.
+- Pull requests automatically run a broader set of tests when shared templates, settings or ignore files change. (Source: the owner’s story request, 6 December 2026.)
+- Forge holds a pull request for a shared repair when the same Vitest or Playwright failures from the client app’s test script also occur on main. (Source: the owner’s story request, 6 December 2026.)
+
+Design: none (the existing pull request checks and repair wait keep the same screens and steps).
 
 ## Why
 
@@ -19,49 +21,36 @@ Narrow pull request checks can miss regressions from shared files, and the hold 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Risks: qualifying pull requests run more tests, and replaying the client script on main can delay the repair decision. Both steps use the repo’s configured tests.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Widen the Forge-managed pull request test check in repos that run it on GitHub. Classify the pull request’s own changes using the existing base and head from GitHub, before docs skipping or group reduction. Use the full path list, including deleted and moved-from paths. Cover files under a `templates/` directory (including Forge’s shipped templates), shared test and build settings at the root or in a package, and shared ignore files. Use the existing settings patterns in `small_change` for manifests, fixtures, workspace and runner config, requirements and lockfiles. Also include Forge’s test workflow and `.forge/always-tests.txt`, and recognize `.gitignore`, `.dockerignore`, `.ignore`, `.npmignore`, `.eslintignore` and `.prettierignore` by name. An ordinary source or test edit still takes the existing selection path, including `test_select = "small"` where configured.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Have the synced selector pass the same shared-input decision to the group matrix and the test step. On qualifying diffs run `forge.toml`’s `test` through `forge test --change`, ahead of docs-only and selected-test shortcuts, including an explicit `fast_test`. If the repo only configures `fast_test`, keep running it. Use the grouping that the full command supports, including fixed shards, even if its layout differs from the ordinary pull request command. Apply the decision in both the single-job and grouped workflows. Keep the existing required `tests` check and test proof. The decision applies only to the pull request job, using the repo’s configured test runner.
+
+   Prove this on a fresh client using the generated workflow and selector and the real `forge test --change` command. For a template-only change, a shared setting-only change and an ignore-only deletion, check that the configured suites outside the narrow selection actually run. Include an ordinary source-only control that runs just the selected tests. Cover a one-job layout and a split full command whose fast command uses one group. Use test receipts from the commands to check all the intended groups ran. Keep `tests/test_small_pull_request_tests.py` and `tests/test_testplace_workflow.py` passing.
+
+2. Collect named Vitest and Playwright failures from the actual runners beneath the configured test script. Reuse the Node preload that already adds reporting for plan-note proof, with failure capture enabled for pull request test runs and the main replay independently of that proof. Keep the client’s reporters and shard arguments. A case identity includes the runner, project or configuration when it distinguishes cases, repository-relative file, and full test title. Use final test outcomes after runner retries. Keep the existing readable failure summary and carry the structured report through `review.test_run` and `worker._failing` even when the surrounding Actions log is long. Preserve old pytest log support.
+
+   In `mainred.hold`, require named case evidence for each failed test job, excluding the aggregate `tests` job when the group jobs supply the evidence. Unreadable evidence, a failed non-test check, or a runner failure without a named case sends the item back to its builder. Reuse the fetched, detached default-branch worktree and the existing repair lock. For JavaScript cases, run the `test` script from that worktree’s `forge.toml`, with its normal setup, covering all required shards. Keep the focused replay for pytest-only failures. Hold only when every reported case fails on the default branch too. An extra failure on main cannot stand in for a missing match, and a passing, skipped or differently named case cannot count. Use the existing shared fix, wait and resume behavior. If the script or its prerequisites are unavailable, send the item back to its builder.
+
+   Prove the path from `forge test --change` to `forge land` on a fresh client whose package script runs pinned Vitest and Playwright, using the setup pattern in `tests/test_thinreview_record.py`. Use Playwright tests that exercise assertions without launching a browser. Stub GitHub log delivery with the actual command output, including grouped jobs and Actions log prefixes. Show that two matching red branches wait for one fix and that a partial match, a missing case report or an unrelated failed job goes to the builder. Use identical titles in different projects to prove that project identity matters. Keep the existing pytest shared-fix, fall-through and resume cases in `tests/test_land_main_red.py`, and keep the human-readable details in `tests/test_vitest_failure_details.py`.
+
+3. Setup and adoption ship the workflow, selector and guide through the existing sync path. The upgraded CLI supplies the new replay behavior, and `forge upgrade` runs the installed release’s sync to refresh the workflow, selector and guide. Each part proves its behavior on a fresh client with the files Forge ships. Keep `tests/test_upgrade_to_installed_release.py` passing. There is no record conversion to add to that test.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| SHARED-INPUTS | Run broader checks for shared files | Selects the configured suites and groups when a shared input changes, and updates the shipped workflow and guide | 1, 3 | `src/forge/templates/review-tests.py`, `src/forge/prcheck.py`, `src/forge/fasttest.py`, `src/forge/templates/skill.md`, `.forge/review-tests.py`, `.github/workflows/forge.yml`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/SKILL.md`, `tests/test_pr_shared_inputs.py` | `tests/test_pr_shared_inputs.py::test_1_shared_inputs_run_the_configured_suites` | | no | |
+| MAIN-REPAIR | Hold for matching client test failures on main | Reads named failures from existing CI logs and replays the configured test script before using the shared repair wait | 2, 3 | `src/forge/node_workers.cjs`, `src/forge/review.py`, `src/forge/worker.py`, `src/forge/mainred.py`, `tests/test_land_client_main_red.py` | `tests/test_land_client_main_red.py::test_2_client_failures_hold_only_when_main_matches_every_case` | | no | |
 
 New moving parts: none
 
 ## Notes
+
+- The 6 December audit count in Why is the starting evidence. `docs/decisions/0107-test-place.md` sets the ordinary pull request and nightly test split. `plans/FORGE-PRSMOKE-1.md` records the small selection rule, and `plans/FORGE-CIBASE-1.md` records the existing shared repair wait.
+- `SHARED-INPUTS` owns the tracked copies from `forge sync`. `MAIN-REPAIR` extends the existing wait without changing what the coordinator does when a branch waits. Keep temporary runner reports in the test run and use the existing Actions log, with no new stored state.
