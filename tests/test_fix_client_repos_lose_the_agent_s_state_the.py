@@ -70,13 +70,13 @@ def test_1_sync_ships_precompact_handoff_and_hook_preserves_decisions(repo, monk
             assert phrase in skill
         fresh_chat = skill.split("## Handoff ", 1)[1].split(" ## ", 1)[0]
         for phrase in (
-            "At the next quiet moment after the context warning, or when the owner asks",
+            "If the owner chooses to switch chats at the next quiet moment",
             "run `forge hook handoff` to refresh the note",
             "Under `## Decisions and lessons`, add one line per open decision, lesson and log path "
             "for your own background jobs",
             "Add a log path when the job starts",
             "If the note does not exist, run `forge hook handoff` first",
-            "Then tell the owner to clear the chat",
+            "Tell the owner the note is ready",
             "In Claude, use `/clear`. In Codex, start a new chat.",
         ):
             assert phrase in fresh_chat, (path, phrase)

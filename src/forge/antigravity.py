@@ -56,7 +56,9 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     checkout = (checkout or top).resolve()
     root = home(top)
     folder = root / ("full" if mode == "full" else "read-profile")
-    if mode == "full":
+    if shared := os.environ.get("FORGE_BOX_AGY_PROFILE"):
+        folder = Path(shared)
+    elif mode == "full":
         folder /= _key(checkout)
 
     def write(name: str, value: dict) -> None:
@@ -89,12 +91,30 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     if mode == "full":
         write("config/skills.json", {"entries": [{"path": str(checkout / ".codex/skills")}]})
     else:
+        if shared:
+            (folder / "config/skills.json").unlink(missing_ok=True)
         settings.update(toolPermission="strict", permissions={
             "deny": ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
             "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
+
+
+@contextmanager
+def _profile_lock(again: str):
+    if not (shared := os.environ.get("FORGE_BOX_AGY_PROFILE")):
+        yield
+        return
+    folder = Path(shared)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / ".lock").open("ab") as handle:
+        if not codex._try_lock(handle):
+            repo.refuse(("Antigravity's profile is busy.", again))
+        try:
+            yield
+        finally:
+            codex._unlock(handle)
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -219,6 +239,7 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
                   sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
                   spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
     paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
+    paths.extend(path.relative_to(checkout).as_posix() for path in (checkout / "forge-screens").glob("*.png"))
     copy_for_reading(checkout, copy, paths, sensitive(paths))
     ran = {"model_kind": "review"}
     try:
@@ -360,6 +381,15 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
          exact_effort: bool = False) -> dict:
+    with _profile_lock(again):
+        return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
+                     again=again, ran=ran, resume=resume, group=group, probe=probe,
+                     extract_json=extract_json, exact_effort=exact_effort)
+
+
+def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
+          effort: str, again: str, ran: dict, resume: str | None, group: bool,
+          probe: bool, extract_json: Callable[[str], dict] | None, exact_effort: bool) -> dict:
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
@@ -371,7 +401,6 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
     unfinished = (("{detail}", "") if probe else
                   ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
-        cwd = cwd.resolve()
         folder = profile(top, mode, top if probe else cwd)
         program = shutil.which(PROGRAM)
         if not program:

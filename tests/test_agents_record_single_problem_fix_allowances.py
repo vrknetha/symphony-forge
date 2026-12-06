@@ -40,7 +40,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
         synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         for rule in (
             "five-code-file limit",
             'run `forge fix allow-large "<reason>"` yourself, without asking the human',

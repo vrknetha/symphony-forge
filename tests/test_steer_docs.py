@@ -14,11 +14,14 @@ def test_5_sync_and_guide_explain_coordinator_steering(repo):
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
     skill_paths = (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md")
-    skill_sections = [
-        (repo.path / path).read_text(encoding="utf-8").split("## Steering a Codex worker\n", 1)[1]
-        .split("\n## ", 1)[0]
-        for path in skill_paths
-    ]
+    skill_sections = []
+    for path in skill_paths:
+        folder = (repo.path / path).parent
+        run = (folder / "run-reference.md").read_text(encoding="utf-8")
+        settings = (folder / "settings-reference.md").read_text(encoding="utf-8")
+        steering = run.split("## Steering a Codex worker\n", 1)[1].split("\n## ", 1)[0]
+        models = settings.split("## Worker models and routing\n", 1)[1].split("\n## ", 1)[0]
+        skill_sections.append(steering + models)
     guide = (ROOT / "docs/guide.md").read_text(encoding="utf-8")
     guide_section = guide.split("### Notes, worker questions and quick answers\n", 1)[1]
     guide_section = guide_section.split("\n## ", 1)[0]

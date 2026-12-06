@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
@@ -66,8 +67,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 REFUSALS = {
     "helper": ("The Autoreview helper at {path} is not the pinned version {pin} (found: {found}).",
                "forge doctor"),
-    "failed": ("Autoreview did not finish a review twice in a row: {reason}.",
-               "check Autoreview's output above, then forge close {item}"),
     "bad_doc": ("plans/{key}.md has no usable Tasks row for {task}.",
                 "fix that row in plans/{key}.md, then forge close {item}"),
 }
@@ -238,15 +237,41 @@ _DISMISSAL_REFUSALS = {
 
 def dismissals(numbers: list[int] | None, reasons: list[str] | None, item: str, previous: dict[str, Any]) -> list[tuple[int, str]]:
     numbers, reasons = numbers or [], reasons or []
-    open_numbers = {n for n, f in enumerate(previous.get("findings", []), 1)
-                    if f in score.open_findings(previous) and not score.split(f)}
-    if (len(numbers) != len(reasons) or not set(numbers) <= open_numbers
+    locations = {display_number(previous, n): n for n, f in enumerate(previous.get("findings", []), 1)
+                 if f in score.open_findings(previous) and not score.split(f)}
+    if (len(numbers) != len(reasons) or not set(numbers) <= locations.keys()
             or not all(re.match(r"\S+:\d+\s+\S", r) for r in reasons)):
         repo.refuse(_DISMISSAL_REFUSALS["bad_dismiss"], item=item)
+    positions = [locations[number] for number in numbers]
     if any(f.get("required_done_when") or score.holds(f, "P0")
-           for n, f in enumerate(previous.get("findings", []), 1) if n in numbers):
+           for n, f in enumerate(previous.get("findings", []), 1) if n in positions):
         repo.refuse(_DISMISSAL_REFUSALS["protected"], item=item)
-    return list(zip(numbers, reasons))
+    return list(zip(positions, reasons))
+
+
+def display_number(result: dict[str, Any], position: int) -> int:
+    return result.get("finding_numbers", {}).get(str(position), position)
+
+
+def number_findings(top: Path, item: str, result: dict[str, Any], previous: dict[str, Any]) -> bool:
+    """Keep public numbers independent of the positions used by saved dismissals."""
+    old: dict[tuple[str, str], deque[int]] = defaultdict(deque)
+    highest = previous.get("last_finding_number", 0)
+    for position, finding in enumerate(previous.get("findings", []), 1):
+        number = display_number(previous, position)
+        old[score.identity(finding["file"], finding["title"])].append(number)
+        highest = max(highest, number)
+    changed = read_notes.add_pending(top, item, result)
+    numbers = {}
+    for position, finding in enumerate(result["findings"], 1):
+        matches = old[score.identity(finding["file"], finding["title"])]
+        if matches:
+            numbers[str(position)] = matches.popleft()
+        else:
+            highest += 1
+            numbers[str(position)] = highest
+    result.update(finding_numbers=numbers, last_finding_number=highest)
+    return changed
 
 
 def dismissal_line(top: Path, item: str, commit: str, base: str, where: str) -> bool:
@@ -269,6 +294,20 @@ def blocking(result: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
             if not isinstance(f, dict) or
             ((f.get("required_done_when") or score.holds(f, result.get("blocking_level")))
              and n not in dismissed and not score.split(f))]
+
+
+def record_dismissals(result: dict[str, Any], requested: list[tuple[dict[str, Any], str, bool]]) -> dict[int, str]:
+    recorded = {}
+    for finding, because, from_base in requested:
+        number = next((n for n, current in enumerate(result["findings"], 1)
+                       if score.identity(current["file"], current["title"]) == score.identity(finding["file"], finding["title"]) and score.priority(current) >= score.priority(finding)), 0)
+        if not number or any(n == number and (f.get("required_done_when") or score.holds(f, "P0"))
+                             for n, f in blocking(result)):
+            continue  # The finding disappeared or now needs an owner choice.
+        result["dismissals"] = [d for d in result["dismissals"] if d["finding"] != number]
+        result["dismissals"].append({"finding": number, "because": because, "from_base": from_base})
+        recorded[display_number(result, number)] = result["findings"][number - 1]["title"]
+    return recorded
 
 
 def area(top: Path, commit: str, file: str, line: Any) -> str:
@@ -343,21 +382,22 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
     result = state.get("review") or {}
     opened = [id(finding) for finding in score.open_findings(result)
               if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
-    rows = [(n, plain(finding["title"], finding.get("body", "")), score.of(finding))
+    rows = [(display_number(result, n), plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
     return question(name, delivers, score.table(rows), score.who(rows, (
                         "Ask the human to choose one more round, split or accept the remaining findings, "
                         "in these words:")),
                                accept or f"the {len(rows)} findings listed become follow-ups in Known issues with "
-                               "your reason; close then goes on to the checks, and merging "
-                               "is still a separate step.")
+                               "your reason. Close saves your choice and returns. The next close "
+                               "still requires passing checks before you can merge.")
 
 
 # --- the instructions ------------------------------------------------------------------
 
 
 def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
-                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False) -> str:
+                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False,
+                 screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
     from forge import antigravity, story, worker  # story imports review indirectly
     doc_text = ""
@@ -370,6 +410,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     history = _history(top, item, base, previous, state=state)
     settled = _settled(history)
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
+              "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
               "allowance": state.get("allow_large") or "No recorded allowance",
               "moving_parts": "New moving parts: none (a fix adds no new moving part)",
               "previous": ("\n\n".join(_previous(result) for result in history) or "- none")
@@ -420,7 +461,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         if not cfg["interfaces"] and not state.get("allow_large"):
             chosen.insert(1, "promote")
     has_web = any((top / path / "package.json").is_file() for path in ("apps/web", "web", "frontend"))
-    if cfg["repo"] == "client" and has_web:
+    if cfg["repo"] == "client" and (has_web or screenshots):
         chosen.append("screens")
     if cfg["repo"] != "forge-source" or any(
         path.startswith(("src/forge/templates/starter/", "src/forge/templates/starter-python/"))
@@ -811,7 +852,16 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     from forge import antigravity, design, records, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
-    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype)
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    screenshots = ()
+    if not signoff_prompt and cfg["repo"] == "client":
+        folder = top / ".forge" / "screens"
+        if folder.is_dir() and folder.resolve() == top.resolve() / ".forge" / "screens":
+            # shortcut: timestamps approximate the reviewed version; record the commit if review needs exact provenance.
+            committed = int(repo.git("log", "-1", "--format=%ct", head, cwd=top))
+            screenshots = tuple(path for path in sorted(folder.glob("*.png"))
+                                if not path.is_symlink() and path.is_file() and path.stat().st_mtime > committed)
+    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype, screenshots)
     block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
     if rules := story.agents_section(top, "Review rules"):
         own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
@@ -819,7 +869,6 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     if constitution := records.constitution(top):
         own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
         prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
-    head = repo.git("rev-parse", "HEAD", cwd=top)
     product = ([name for name in repo.git("ls-files", "-z", f"--with-tree={head}", cwd=top).split("\0")
                 if name and not name.startswith((*BOOKKEEPING, "docs/decisions/"))]
                if signoff_prompt else [])
@@ -916,62 +965,18 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         # The branch may track this path, even as a link out of the tree: drop it unfollowed,
         # then create the file afresh ("x" refuses anything still there).
         repo.git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", STANDARDS, cwd=tree)
+        if screenshots:
+            (tree / "forge-screens").mkdir()
+            for path in screenshots:
+                shutil.copyfile(path, tree / "forge-screens" / path.name)
         with (tree / STANDARDS).open("x", encoding="utf-8") as page:
             page.write(prompt if prototype or (signoff_prompt and only is not None) else
                        prompt + "\n\n" + string.Template(rules).substitute(
                            standards=(Path(__file__).parent / "standards.md").read_text(
                                encoding="utf-8").strip()))
-        argv, env = review_retry.command(helper(), tmp, tree, out, review_base, top, item,
-                                         cfg, engine, light, prototype, bool(signoff_prompt))
-        switched, workspace = False, tmp
-        with machine.agent_slot(top, "review", item):
-            attempt, delay = 1, 30
-            while True:
-                with repo.record_run(top, item, "review", family=engine) as ran:
-                    git_config = (antigravity.clean_git(workspace, checkout=tree)
-                                  if switched and engine == "antigravity" else contextlib.nullcontext())
-                    with git_config:
-                        try:
-                            findings, reason = autoreview.attempt(
-                                argv, tree, out, selected, top, item, ran["run_id"],
-                                strict=bool(signoff_prompt), env={**os.environ, **env} if env else None)
-                        except repo.Refused as error:
-                            if not switched:
-                                raise
-                            findings, reason = [], str(error).partition("\n")[0]
-                    if out.is_file():
-                        shutil.copyfile(out, saved)
-                    ran["outcome"] = "failed" if reason else "completed"
-                    ran.update(selected, **autoreview.spent(workspace / review_retry.SPENT))
-                if not reason or switched:
-                    break
-                if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
-                        and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
-                    print(f"Review service rate limit. Waiting {delay} seconds before trying again.",
-                          file=sys.stderr)
-                    time.sleep(delay)
-                    delay = min(delay * 2, 120)
-                    continue
-                print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
-                if signoff_prompt:
-                    break
-                if attempt == 1:
-                    attempt += 1
-                    continue
-                if "invalid body" not in reason or not (other := review_retry.fallback_family(
-                        top, cfg, state.get("worker"), item, engine)):
-                    break
-                switched, engine = True, other
-                selected.clear()
-                workspace = tmp / "fallback"
-                workspace.mkdir()
-                argv, env = review_retry.command(helper(), workspace, tree, out, review_base, top,
-                                                 item, cfg, engine, light, prototype, False)
-        if reason:
-            if saved.is_file():
-                print(f"Raw Autoreview output: {saved}", file=sys.stderr)
-            if not signoff_prompt:
-                repo.refuse(REFUSALS["failed"], reason=reason, item=item)
+        findings, reason, engine = review_retry.run(
+            helper(), tmp, tree, out, saved, review_base, top, item, cfg, engine, state.get("worker"),
+            selected, light, prototype, bool(signoff_prompt))
         if not signoff_prompt:
             autoreview.migration_floor(findings, top, f"origin/{repo.default_branch(top)}", head)
         result = {"findings": findings, "blocking_level": "P0" if light else "P1"}
@@ -1065,7 +1070,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, **result,
+    return {"id": identity, "commit": head, "family": engine, **result,
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
 

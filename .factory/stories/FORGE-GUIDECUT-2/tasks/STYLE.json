@@ -1,0 +1,75 @@
+{
+  "branch": "task/FORGE-GUIDECUT-2-STYLE",
+  "chat": {
+    "approval": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "claude": null,
+    "conversation": "01a244e7-6927-7590-b648-12b35ea7f5f4",
+    "head": null,
+    "start": "89cbecfc88671c38867580beafaf64aa6f47ac48"
+  },
+  "known": [
+    {
+      "area": "tests/test_short_guide.py",
+      "file": "tests/test_short_guide.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 10,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: The coordinator guide is at most 18,000 words, down from 32,493.",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "66e2ef304da964b751fbfde4aa7a610bcfc3c2ad30f59cde3d6ddc168c7883ba",
+    "changed": "b31d74ae89555e81f1ffbb7a6faad9f7b571c4b8b4dd1f2d9cafde2fccf35081",
+    "commit": "049f212bfd97b99d0ca4317c03578c4201564ded",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThis branch sets `GUIDE_WORDS = 30_500` (tests/test_short_guide.py:10). That is STYLE's step in the plan. The story's Tasks table gives the later cuts to CLOSE (25,000), RUN (21,600) and PLAN (18,000). This part can't reach the full Done-when 1 target alone. PLAN finishes it by lowering `GUIDE_WORDS` to 18,000. This finding is a reminder, not a block on this branch.",
+        "file": "tests/test_short_guide.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 10,
+        "priority": "P2",
+        "title": "Later: The coordinator guide is at most 18,000 words, down from 32,493.",
+        "work": 1
+      }
+    ],
+    "id": "3005886e-f2fd-40ed-ae3c-a005a2e2b79b",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T06:31:13.125459+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T06:32:23.573684+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T06:48:51.983890+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "8bb3b17e6c65571d6e3197ea1a91eefdd6721549",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}
