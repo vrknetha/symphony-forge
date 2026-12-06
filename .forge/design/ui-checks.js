@@ -107,8 +107,6 @@ async function check(files) {
       /<button\b[^>]*\baria-label\s*=\s*['"][^'"]*sidebar[^'"]*['"]/i.test(text) :
       /<Sidebar\b[^>]*\bcollapsible\s*=\s*(?:\{\s*)?['"]icon['"]/.test(components);
     if (!fold) report('shell-fold', shell.index, 'Let the sidebar fold to an icon rail.');
-    if (!/<(?:CommandDialog|CommandInput)\b|<[\w:-]+\b[^>]*\b(?:type|role)\s*=\s*(?:\{\s*)?['"]search['"]/.test(components))
-      report('shell-search', shell.index, 'Add a search control to the app shell.');
   }
 
   const windows = process.platform === 'win32';

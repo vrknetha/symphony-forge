@@ -930,9 +930,7 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
         parts.append(f"### {name}\n\n" + content)
     if user_facing:
         parts += ["### impeccable and emil-design-eng\n\n"
-                  "impeccable owns layout, type, colour, states and copy: shape before building, then audit and polish. "
-                  "Run emil-design-eng's checklist inside one batched inspection, with at most one more round. "
-                  "Invoke it with a specific interaction task; preserve press feedback, deliberate easing and restraint.",
+                  "Follow the design-skill rules in the Frontend section of the standards page.",
                   "### frontend\n\n" + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip()]
     audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
     parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())

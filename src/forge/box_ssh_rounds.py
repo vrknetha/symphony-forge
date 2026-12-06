@@ -161,6 +161,44 @@ forge lanes --json || exit 5''')
             label = "build" if operation == "work" else TURN_NAMES[operation]
             hint = f". To fix it, {fix}" if operation == "read" and fix else ""
             raise box.ProviderError("readiness", f"{host} cannot take this {label}: {problem.rstrip('.')}{hint}")
+    if operation == "review":
+        check = shlex.quote("""from forge import doctor, repo, review
+try:
+    review.helper()
+except (repo.Refused, OSError) as error:
+    print(str(error).splitlines()[0])
+    print(doctor.INSTALL['autoreview'])
+    raise SystemExit(1)
+""")
+        done = box_ssh.ssh(host, f'{PYTHON}\n"$python" -I -c {check}')
+        if done.returncode:
+            hint = "; ".join(done.stdout.splitlines()) or "run forge doctor"
+            raise box.ProviderError("readiness", f"{host} needs the pinned Autoreview helper. On {host}, {hint}")
+
+
+def prepare_review(tree: Path, saved: dict[str, Any], start: str) -> tuple[str, str]:
+    """Send only the two filtered trees and their synthetic commits."""
+    git = repo.git
+    base = git("commit-tree", f"{start}^{{tree}}", "--no-gpg-sign", "-m", "Review base", cwd=tree)
+    head = git("commit-tree", "HEAD^{tree}", "-p", base, "--no-gpg-sign", "-m", "Review head", cwd=tree)
+    object_format = git("rev-parse", "--show-object-format", cwd=tree)
+    script = f'''set -e
+umask 077
+run={shlex.quote(folder(saved))}
+mkdir "$run" "$run/worktree"
+cd "$run/worktree"
+git init -q --object-format={shlex.quote(object_format)}
+git index-pack --stdin >/dev/null
+'''
+    with tempfile.TemporaryFile() as pack:
+        subprocess.run(["git", "pack-objects", "--revs", "--stdout"], input=(head + "\n").encode(),
+                       cwd=tree, stdout=pack, stderr=subprocess.PIPE, check=True)
+        pack.seek(0)
+        sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
+                              stdin=pack, capture_output=True)
+    if sent.returncode:
+        raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
+    return base, head
 
 
 def prepare(top: Path, saved: dict[str, Any]) -> str:

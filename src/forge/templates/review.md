@@ -99,7 +99,8 @@ scope and constitution, and accept explicit exceptions that explain why an item 
 - An offline state, including a clear message for an online-only app.
 - Tablet widths for the shell, a table and a form.
 - The keyboard path: tab order, Cmd+K, Cmd+B and Esc to close dialogs, where those controls exist.
-- Each row-level object has an extended detail screen, with tabs for related data, activity and files.
+- A record opens in a side panel from its list. Add a separate detail screen with tabs only when
+  the job needs related data, activity or files.
 
 Report a missing applicable item as P1. These checks belong to the production story, not canvas sign-off.
 
@@ -349,17 +350,14 @@ or return value works. Can a new reader answer "where does X come from?" and "wh
 in about 30 seconds? Score the finding with the normal Gain/Work/Harm bar; reader load alone does
 not make it P1. Keep structure that the standards require for a real concern.
 
-impeccable and emil-design-eng are required for every UI, prototypes included. impeccable owns
-visual design (layout, type, colour, states and copy) and its checking pass: shape before building,
-then audit and polish before a demo. Run emil-design-eng's review checklist inside impeccable's
-one batched inspection, with at most one more round. Invoke emil-design-eng with a specific task,
-never bare. It owns interaction feel (press feedback, easing, durations, popovers, tooltips, drag
-and when not to animate). Report a missing impeccable pass on a UI change or a failed
-emil-design-eng checklist item on the changed screens as P1 `Gate: UI check`.
+Follow the design-skill rules in the Frontend section of `forge-standards.md`.
+Report a missing impeccable pass on a UI change or an animation ruled out by the
+"Should this animate at all?" table as P1 `Gate: UI check`. Leave the other Emil items out of findings.
 Use the app-baseline skill's fixed baseline list, five-fact look method, DESIGN.md and
 fixed guard rules on changed screens. Report a changed screen that breaks the baseline
 where code checks cannot see it as P1 `Gate: UI standards`: a select for a long list,
-a title repeated on the rendered page, or several primary buttons.
+a title repeated on the rendered page, or several primary buttons. If the app has records to
+find and its shell has no top-bar search control, report only an advisory `Shell: search` finding.
 
 In an app with Playwright browser tests, report a screen this change adds or changes that is not on the
 render list (`checkScreen` in the browser tests) as P1 `Gate: rendered check`. Report a `waive` with no
@@ -423,19 +421,13 @@ on request input that this change adds is a finding. Input the default branch al
 not a finding, and neither is a path parameter that a Nest parse pipe checks.
 An app made before this layout keeps its own folders and schema; follow the folders it has.
 
-Apply the frontend convention's motion rules: stagger only when a list appears as a list; keep
-routine app-screen motion under 300 ms; reserve longer timing for one authored landing page moment;
-keep content visible by default and enter with `@starting-style` or transitions, never wait for a
-script to reveal it; share `cubic-bezier(0.23, 1, 0.32, 1)` as the one ease-out token; use CSS or
-the Web Animations API first and Motion only when a Done-when item needs springs or drag.
+Follow the motion rules in the Frontend section of `forge-standards.md`.
 Report as findings: a button-like part or element, in a screen or a shared part, with no pressed
 state anywhere (the `link` variant is exempt; read the style sheets too, because an `:active` style may
 sit there); a new animation, a transition that moves something, or a script animation that ignores
 reduced motion; a hand-built loading, empty or error block on a screen in an app that has the shared
 state parts; and motion that does not use the shared curve and speeds. Close already refuses
 `transition-all`, so do not report it.
-App screens and prototypes use impeccable's Operate mode and Emil's restraint. Popovers scale from their trigger with
-shadcn/Radix's transform-origin variable. Do not animate keyboard-driven or very frequent actions.
 Motion that follows these rules is not a `Simpler:` finding.
 
 In a React app with React Compiler turned on (`babel-plugin-react-compiler` in a `package.json`),
