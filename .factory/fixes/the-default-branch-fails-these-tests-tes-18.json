@@ -1,6 +1,13 @@
 {
   "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
   "branch": "fix/the-default-branch-fails-these-tests-tes-18",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c4a-6d58-7062-bca7-43af7f8b5acd",
+    "head": null,
+    "start": "8cab9119aac4fcddc0f43c5488c9e843cc93868f"
+  },
   "done_when": "These tests pass on the default branch: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
