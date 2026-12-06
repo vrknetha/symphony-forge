@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c56-fcec-7551-ab41-019e660ed7ee",
+    "head": null,
+    "start": "28deff9a125bd1ad9f7426c95f7fdb3f2538e5af"
+  },
   "doc": "plans/FORGE-SETUPAPPROVAL-1.md",
   "human_touches": 0,
   "status": "planning",
