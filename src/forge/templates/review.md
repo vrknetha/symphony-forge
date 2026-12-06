@@ -373,6 +373,13 @@ In a client repo with a web app, report as P1, titled `Screen: <route>`, a route
 adds that people use, when the change adds no screen for it. Webhooks, agent-only routes,
 MCP, system endpoints and jobs are not findings, nor is a screen marked `Build: later`.
 
+Screenshots from the browser checks of this commit, in your checkout: $screenshots.
+For each screen this change adds or changes that has a screenshot, open it and compare it with the
+app baseline's Owner's design rules and its three machine looks. Report at most one decoration
+that does not serve the screen's main job, and whether the next action is obvious, as one advisory
+`Simpler: <screen> look` finding. Report P1 only when the screenshot shows a broken written rule,
+under that rule's own title. With no screenshots, write nothing about them.
+
 <!-- app-rules -->
 On client app screens, report an emoji that this change adds as an icon or decoration as a
 finding titled `Icons: <the screen>`. Report an icon from outside the starter's `lucide-react`
