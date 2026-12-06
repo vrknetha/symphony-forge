@@ -12,8 +12,62 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_the_guides_state_hand_over() in tests/test_handover_guide.py",
+      "file": "tests/test_handover_guide.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 65,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "49cc494cf2da9cba3faa749007ddaaab12a1153c120762aedc316e79c2a32a1e",
+    "changed": "edffd2a27ebb9b7e51f10215ea20c6d4594fa141f23c10a61acae2c0d841195e",
+    "commit": "392da21691b2c09fa5eb4a4b4bf0f13fcd06fc2b",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Not done. The handover guide's new-clone rule lost its only test. Before this change, test_3 required the whole `## Hand over` section to match across docs/guide.md, src/forge/templates/skill.md and both delivered SKILL.md copies, so it covered the closing sentences. The repaired test cuts each section at `text.split(\"A new clone \", 1)[0]` (tests/test_handover_guide.py:65). It then compares only the numbered steps. None of the listed instructions comes from the text after that point: `checkout from GitHub` and `docs/handover.md` both appear in steps 1 and 3. The kept rule is still shipped at src/forge/templates/skill.md:565-566 (\"A new clone shows the default branch's committed decisions and lessons at session start. Forge creates `docs/handover.md` at the first handover.\"), and docs/guide.md:825-827 has the same rule. A grep of tests/*.py finds no other test that mentions `new clone` or `first handover`. So that text could be deleted from every guide and the test would still pass. The coordinator's ruling asked the fix to \"check the new-clone directions in each guide\", and this change does not. Fix: in the loop, assert that each section contains \"A new clone shows the default branch's committed decisions and lessons at session start\", or check the closing text in each guide some other way.\nCase: normal use - a later guide-shortening edit removes the new-clone sentence from SKILL.md, and init and sync ship a guide without it while the suite stays green.",
+        "file": "tests/test_handover_guide.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 65,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe proof list says the full suite on the merge commit is verified by the GitHub Actions run on main. That result can exist only after the merge. The focused run and the rules check pass. I read all 17 repointed assertions against the shipped files: close-reference.md, settings-reference.md, plan-reference.md, fde.md, the brief's `## Tests first` section, the new `--parent` help text in .test_durations, and the sign-off fixture now committed to main. They match the templates that story.py:99-105 ships.\nCheck: read the full-suite GitHub Actions run on main for the merge commit and confirm that all 17 previously failing node IDs pass.\nOwner: coordinator.",
+        "file": ".test_durations",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 675,
+        "priority": "P2",
+        "title": "After merge: Main's full test suite passes on the merge commit",
+        "work": 1
+      }
+    ],
+    "id": "0d90d046-3feb-447e-aa54-8bb569d4c6cc",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T01:02:32.532193+00:00",
@@ -23,6 +77,10 @@
       "at": "2026-12-06T01:02:58.552498+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T01:13:31.973858+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
