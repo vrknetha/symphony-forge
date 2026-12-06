@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-ROUNDNOTE-1-NOTE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T05:02:30.820119+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T05:03:01.648802+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0985faa8741afae46261cb3dbb1e310d9cc7d6dc",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
