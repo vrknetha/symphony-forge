@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-CLI-OFFLINE-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-06T15:29:27.365889+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T17:33:29.288399+00:00",
+      "step": "read"
     }
   ],
   "title": "Easier command help and fast offline status",
