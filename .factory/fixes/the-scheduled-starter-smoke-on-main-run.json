@@ -55,8 +55,8 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T14:34:17.857556+00:00",
@@ -79,15 +79,18 @@
     {
       "at": "2026-12-06T14:48:48.153260+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T15:50:38.586757+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "3de14f51-21c0-4bc2-ad3a-e50b35325fbf",
-    "head": "f1d1e810052eeb765e4f1aa62188b1f69636c2d1",
-    "keys": {
-      "the open P0 not done: the generated typescript feature test files pass the app's lint in src/forge/feature_tests.py": 1
-    },
-    "round": 1
+    "close": "0a08fc84-234c-4b78-89f4-1dbcbd9aaad0",
+    "head": "3b9a3fd44b1328625ab1927e1e77059adad8a693",
+    "keys": {},
+    "round": 2
   },
   "touch_tracking": true,
   "why": "The scheduled starter smoke on main (run 47658748666 on e61d00cf5) still fails one job: tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript]. The TypeScript feature test files Forge generates (apps/api/test/customers.e2e-spec.ts, invoices.e2e-spec.ts) fail the app's own lint (dot-notation, prefer-spread, no-useless-assignment, new-for-builtins, prefer-set-has, non-nullable-type-assertion-style). It also failed on 4 Dec, so v1.2.57 shipped it.",
