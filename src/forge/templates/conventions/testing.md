@@ -91,6 +91,8 @@ a sample-data prototype.
 Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
 Close runs this check only when its test command runs the browser tests.
+`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder, and review
+shows only screenshots made after the reviewed commit.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
 run, outside `fast_test`, even when shared settings select all other tests. This is the default

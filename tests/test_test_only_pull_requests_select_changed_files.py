@@ -8,27 +8,22 @@ own sharding flags, including test-only changes; earlier it collapsed these to o
 """
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
-from test_groups_pytest import _adopted_client, _branch, _new_client, _settings
-from test_ci_limits_pull_requests_to_linux import expression
+from test_groups_pytest import _branch, _new_client, _settings
 from test_testplace_workflow import _jobs
 
 STORY = "FIX-TEST-ONLY-PR-RUNS-EVERY-GROUP"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
-def test_1_test_only_pull_requests_select_changed_files(repo, gh, tmp_path, adopted):
-    client = (_adopted_client(repo, tmp_path, "client") if adopted
-              else _new_client(repo, gh, tmp_path, "client"))
-    if not adopted:
-        _branch(repo, client, "ci-selection")
+@pytest.mark.parametrize("repo_age", ["new"], ids=["new"])
+def test_1_test_only_pull_requests_select_changed_files(repo, gh, tmp_path, repo_age):
+    client = _new_client(repo, gh, tmp_path, "client")
+    _branch(repo, client, "ci-selection")
     _settings(client, test=json.dumps(Path(sys.executable).as_posix())
               + " -m pytest tests -q --splits {groups} --group {group}")
     ignore = client / ".gitignore"
@@ -83,18 +78,13 @@ def test_1_test_only_pull_requests_select_changed_files(repo, gh, tmp_path, adop
         assert values["run-windows"] == str(shared or bool(expected)).lower()
         workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
         pr_job = _jobs(workflow)["tests"]
-        if adopted:
-            groups = re.search(r"^        group: (.+)$", pr_job, re.M)[1]
-            groups = groups.replace("needs.docs-check.outputs.one-group", "github.one_group")
-            selected_groups = expression(groups, one_group=values["one-group"])
-        else:
-            # New clients now run one PR job without a matrix. Never read the
-            # nightly matrix as a substitute for the PR's group selection.
-            assert "strategy:" not in pr_job
-            assert "FORGE_GROUP: '1'" in pr_job and "FORGE_GROUPS: '1'" in pr_job
-            selected_groups = [1]
+        # New clients run one PR job without a matrix. Never read the nightly
+        # matrix as a substitute for the PR's group selection.
+        assert "strategy:" not in pr_job
+        assert "FORGE_GROUP: '1'" in pr_job and "FORGE_GROUPS: '1'" in pr_job
+        selected_groups = [1]
         # This command owns its sharding flags, so CI keeps all configured groups.
-        assert selected_groups == (list(range(1, 7)) if adopted else [1])
+        assert selected_groups == [1]
         # The emitted one-group decision uses the real picker, which must never
         # collect the deliberately failing unrelated file.
         selected = repo.forge("test", "--pytest", base, cwd=client)

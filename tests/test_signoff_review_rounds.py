@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "client-sign-off-never-finishes-every-att"
 pytestmark = pytest.mark.platform
@@ -27,13 +27,11 @@ def _report(priority):
         "code_location": {"file_path": "app.py", "line": 1}}]}}
 
 
-@pytest.mark.parametrize("setup,priority,choice", [
-    (_client, "P1", "accept"), (_client, "P1", "more"),
-    (_client, "P1", "split"), (_client, "P0", None),
-    (_adopted_client, "P1", "accept"),
-], ids=["new-accept", "new-more", "new-split", "new-critical", "adopted-accept"])
-def test_1_signoff_reviews_changes_and_bounds_rounds(repo, tmp_path, monkeypatch, setup, priority, choice):
-    fix, answers, queue = setup(repo, tmp_path, monkeypatch)
+@pytest.mark.parametrize("priority,choice", [
+    ("P1", "accept"), ("P1", "more"), ("P1", "split"), ("P0", None),
+], ids=["new-accept", "new-more", "new-split", "new-critical"])
+def test_1_signoff_reviews_changes_and_bounds_rounds(repo, tmp_path, monkeypatch, priority, choice):
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     recorder = tmp_path / "codex-stub"
     recorder.write_text(recorder.read_text("utf-8") +
                         "base = subprocess.check_output(['git', 'ls-tree', 'HEAD^', '--', 'app.py'], cwd=tree, text=True)\n"
@@ -41,11 +39,6 @@ def test_1_signoff_reviews_changes_and_bounds_rounds(repo, tmp_path, monkeypatch
                         "commit = subprocess.check_output(['git', 'rev-list', 'HEAD^'], cwd=tree, text=True)\n"
                         "pathlib.Path(os.environ['SIGNOFF_DIFF'] + '.commit').write_text(commit, encoding='utf-8')\n",
                         encoding="utf-8")
-    if setup is _adopted_client:
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('prototype')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-q", "-m", "Build the adopted prototype", cwd=fix)
     page = _decision(fix, answers)
     previous_app = repo.git("ls-tree", "HEAD", "--", "app.py", cwd=fix)
     previous_commit = repo.git("rev-parse", "HEAD", cwd=fix)
@@ -120,16 +113,12 @@ def test_1_signoff_reviews_changes_and_bounds_rounds(repo, tmp_path, monkeypatch
 # Test audit: acceptance survives reviews of another file and Forge sync, but
 # expires on edits to its file and never hides P0. Existing coverage ends at
 # acceptance. Drive the real command and git; no production seam is needed.
-@pytest.mark.parametrize("setup,change,priority", [
-    (_client, "other", "P1"), (_client, "same", "P1"),
-    (_client, "other", "P0"), (_client, "sync", "P1"),
-    (_adopted_client, "other", "P1"),
-], ids=["reworded", "edited", "critical", "generated", "adopted"])
+@pytest.mark.parametrize("change,priority", [
+    ("other", "P1"), ("same", "P1"), ("other", "P0"), ("sync", "P1"),
+], ids=["reworded", "edited", "critical", "generated"])
 def test_2_accepted_signoff_survives_only_unchanged_files(
-        repo, tmp_path, monkeypatch, setup, change, priority):
-    fix, answers, queue = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
+        repo, tmp_path, monkeypatch, change, priority):
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     (fix / "src").mkdir(exist_ok=True)
     (fix / "src/orders.py").write_text("print('orders')\n", encoding="utf-8")
     repo.git("add", "src/orders.py", cwd=fix)

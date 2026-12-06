@@ -11,17 +11,28 @@ from test_close import GREEN, STORY_DOC, env  # noqa: F401
 STORY = "recording-that-a-story-is-done-opens-a-s"
 
 
-def github_merge(env, branch):
+def github_merge(env, branch, *, body=None, merged_at=None):
     """Fake only GitHub: squash the pushed branch into the real bare remote."""
     code = '''import json, pathlib, subprocess, sys
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
+if args[:4] == ["pr", "list", "--head", BRANCH] and MERGED_AT and (here / "github-merged").exists():
+    checkout = here / "github-merge"
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
+    message = subprocess.check_output(["git", "show", "-s", "--format=%B"], cwd=checkout, text=True)
+    head = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], cwd=checkout, text=True).strip()
+    print(json.dumps([{"number": 7, "state": "MERGED", "baseRefName": "main", "body": BODY,
+                       "headRefName": BRANCH, "headRefOid": head, "title": "Save a basket", "isDraft": False,
+                       "mergedAt": MERGED_AT, "mergeCommit": {"oid": commit, "message": message},
+                       "mergedBy": {"login": "owner"}}]))
+    sys.exit(0)
 if args[:2] == ["pr", "view"]:
     head = subprocess.check_output(["git", "rev-parse", BRANCH], text=True).strip()
     state = "MERGED" if (here / "github-merged").exists() else "OPEN"
     print(state if "--jq" in args else json.dumps({
         "number": 7, "state": state, "baseRefName": "main", "headRefOid": head,
-        "headRefName": BRANCH, "title": "Save a basket", "isDraft": False}))
+        "headRefName": BRANCH, "title": "Save a basket", "isDraft": False,
+        **({"body": BODY} if BODY is not None else {})}))
     sys.exit(0)
 if args[:2] == ["pr", "merge"]:
     with (here / "gh-calls.jsonl").open("a") as log:
@@ -46,7 +57,8 @@ if args[:2] == ["pr", "merge"]:
     subprocess.run(["git", "push", "-q", "origin", "main"], cwd=checkout, check=True)
     (here / "github-merged").touch()
     sys.exit(0)
-'''.replace("BRANCH", repr(branch)).replace("REMOTE", repr(env.repo.git("remote", "get-url", "origin")))
+'''.replace("BRANCH", repr(branch)).replace("REMOTE", repr(env.repo.git("remote", "get-url", "origin"))
+    ).replace("MERGED_AT", repr(merged_at)).replace("BODY", repr(body))
     _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code
              + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
 

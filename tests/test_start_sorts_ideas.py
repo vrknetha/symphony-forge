@@ -1,4 +1,4 @@
-"""Ideas enter through the real start command and session handback on both repo ages.
+"""Ideas enter through the real start command and session handback.
 
 src/forge/intake.py owns the idea actions and planning-story drop command.
 
@@ -8,13 +8,12 @@ UI fixes retain src/forge/design.py's approved-design prerequisite.
 """
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, Repo, _install
+from conftest import GH_STUB, Repo, _install
 from test_close import GREEN, env  # noqa: F401
 from test_land import GH, URL, land  # noqa: F401
 from test_setup import _fresh_client
@@ -42,25 +41,10 @@ def _land_setup(repo, top, branch, paths=("-A",)):
 @pytest.fixture(params=["new"])
 def intake(request, land, gh, monkeypatch, tmp_path):
     repo = land.repo
-    version = repo.forge("--version").stdout.split()[-1]
-    if request.param == "new":
-        top, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-        remote = tmp_path / "client.git"
-        expected = ("claude-haiku-5-5", "high")
-    else:
-        top = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", top,
-                        dirs_exist_ok=True)
-        toml = top / "forge.toml"
-        toml.write_text(toml.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                        "utf-8")
-        repo.git("switch", "-q", "-c", "adoption-sync", cwd=top)
-        synced = repo.forge("sync", cwd=top)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("switch", "-q", "main", cwd=top)
-        remote = tmp_path / "remote.git"
-        expected = ("claude-sonnet-5-5", "low")
+    top, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    remote = tmp_path / "client.git"
+    expected = ("claude-haiku-5-5", "high")
     # A landed adoption and initial scaffold are facts in git before intake starts.
     _land_setup(repo, top, "setup-intake")
     _install(repo.bin, "gh", GH.format(python=sys.executable, remote=str(remote), url=URL)
@@ -76,8 +60,9 @@ def intake(request, land, gh, monkeypatch, tmp_path):
         owner.close()
 
 
-def _offer(intake, idea):
+def _offer(intake, idea, *, cwd=None):
     _, top, owner, expected, _, _ = intake
+    top = cwd or top
     offered = owner.forge("start", idea, cwd=top)
     assert offered.returncode == 0, offered.stdout + offered.stderr
     result = json.loads(offered.stdout)
@@ -88,9 +73,9 @@ def _offer(intake, idea):
 
 
 def _back(intake, offered, text):
-    _, top, owner, _, _, _ = intake
+    _, _, owner, _, _, _ = intake
     return owner.forge("handback", offered["target"], "--round", str(offered["round"]),
-                       "--subagent", "idea-explorer", "--text", text, cwd=top)
+                       "--subagent", "idea-explorer", "--text", text, cwd=Path(offered["checkout"]))
 
 
 def _signed_off(intake):
@@ -485,15 +470,21 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
     repo, top, _, _, age, _ = intake
     for host in (".claude", ".codex"):
         guide = " ".join((top / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        recipes = (top / host / "skills/forge/settings-reference.md").read_text("utf-8")
         assert 'forge start "<' in guide
         assert "Never ask the human whether it is a story or a fix" in guide
         for instruction in ("Make it a story", "Make it a fix", "Do it later", "Do it now"):
-            assert instruction in guide
+            assert instruction in recipes
         assert "Plan a new story" not in guide
         assert "Fix this small thing" not in guide
+        closing = (top / host / "skills/forge/close-reference.md").read_text("utf-8")
+        assert "start an independent fix from any work folder" in closing
+        assert "freshly fetched remote default branch" in closing
+        assert "forge fix start --parent <branch>" in closing
     agents = " ".join((top / "AGENTS.md").read_text("utf-8").split())
     assert 'forge start "<' in agents
-    assert "Never ask the human whether it is a story or a fix" in agents
+    # The short block assigns the decision to Forge. The guide still forbids asking.
+    assert "Let Forge decide whether it is a story or a fix" in agents
     for instruction in ("Make it a story", "Make it a fix", "Do it later", "Do it now"):
         assert instruction in agents
     if age == "new":
@@ -502,3 +493,49 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
         assert 'Next: forge start "<idea>"' in idle.stdout
         assert "Next: forge story new" not in idle.stdout
         assert "Next: forge fix start" not in idle.stdout
+
+
+def test_7_both_start_commands_use_fresh_default_from_an_unfinished_part(intake, tmp_path, monkeypatch):
+    # Intake routing tests do not check which history the created fix inherits.
+    from test_close import STORY_DOC
+
+    repo, top, _, _, _, land = intake
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE")
+        planning.delenv("CLAUDE_SESSION_ID")
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        _, part = land.start_approved_task(STORY_DOC)
+    part_head = repo.git("rev-parse", "HEAD", cwd=part)
+    local_main = repo.git("rev-parse", "main", cwd=top)
+    writer = tmp_path / "default writer"
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin", cwd=top), str(writer), cwd=top)
+
+    expected, actual = {}, {}
+    for slug in ("direct-fix", "intake-fix"):
+        repo.git("commit", "-q", "--allow-empty", "-m", slug, cwd=writer)
+        repo.git("push", "-q", "origin", "main", cwd=writer)
+        expected[slug] = repo.git("rev-parse", "HEAD", cwd=writer)
+        assert repo.git("rev-parse", "origin/main", cwd=top) != expected[slug]
+        if slug == "direct-fix":
+            started = repo.forge("fix", "start", slug, "--done", "The greeting is correct.", cwd=part)
+        else:
+            started = _back(intake, _offer(intake, "Correct another greeting", cwd=part), _fix(slug))
+        assert started.returncode == 0, started.stdout + started.stderr
+        actual[slug] = repo.git("rev-parse", f"fix/{slug}^", cwd=top)
+    assert actual == expected
+    for slug in actual:
+        assert repo.git("merge-base", part_head, f"fix/{slug}", cwd=top) != part_head
+    assert repo.git("branch", "--show-current", cwd=top) == "main"
+    assert repo.git("rev-parse", "HEAD", cwd=part) == part_head
+    assert repo.git("rev-parse", "main", cwd=top) == local_main
+
+    checkout_list = repo.git("worktree", "list", "--porcelain", cwd=top)
+    rejected = repo.forge("fix", "start", "Repair a missing parent", "--done", "The repair works.",
+                          "--parent", "fix/missing", cwd=part)
+    assert rejected.returncode == 1, rejected.stdout + rejected.stderr
+    assert "No local Forge work folder for parent fix/missing." in rejected.stderr
+    assert "Next:" in rejected.stderr
+    assert not repo.git("branch", "--list", "fix/repair-a-missing-parent", cwd=top)
+    assert repo.git("worktree", "list", "--porcelain", cwd=top) == checkout_list

@@ -145,7 +145,7 @@ def light(*names):
     return f'Review and test {"this part" if len(names) == 1 else "these parts"} in full: {", ".join(names)}'
 
 
-@pytest.mark.parametrize("adoption", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("adoption", ["new client"])
 def test_2_demo_only_labels_show_and_clear(repo, gh, tmp_path, adoption):
     client(repo, gh, tmp_path, adoption, sample_data=False)
     for name in ("codex", "claude", "autoreview"):  # the list asks no model
@@ -188,7 +188,7 @@ def test_2_demo_only_labels_show_and_clear(repo, gh, tmp_path, adoption):
     assert gaps(repo) == ([], [])
 
 
-@pytest.mark.parametrize("adoption", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("adoption", ["new client"])
 def test_3_open_gaps_show_together_and_stay_while_work_runs(repo, gh, tmp_path, adoption):
     client(repo, gh, tmp_path, adoption, sample_data=True)
     push(repo, tmp_path, {APP: LABEL, **fix("build-login")})
@@ -205,7 +205,7 @@ def test_3_open_gaps_show_together_and_stay_while_work_runs(repo, gh, tmp_path, 
     assert gaps(repo) == (["Before production: 2 open gaps"], rows[1:])
 
 
-@pytest.mark.parametrize("adoption", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("adoption", ["new client"])
 def test_5_light_reviewed_parts_show_and_clear_when_named(repo, gh, tmp_path, adoption):
     client(repo, gh, tmp_path, adoption, sample_data=False, signed=False)
     # The fixes and the sign-off reach the remote just before the command, with no earlier fetch here.

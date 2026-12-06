@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/function_map.py\tRecorder.launch marks every test in Forge's suite as mandatory\tFORGE-FUNCSEL-1/RECORD",
+      "kind": "bug",
+      "path": "src/forge/function_map.py",
+      "line": 99,
+      "text": "Recorder.launch marks every test in Forge's suite as mandatory",
+      "from": "blocking",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/function_map.py\tA program a session-scoped fixture starts during a test's setup (here `python -m venv` for the empty SDK environment) marks only that worker's first test as required, though its coverage belongs to shared setup.",
+      "kind": "edge",
+      "path": "src/forge/function_map.py",
+      "line": 104,
+      "text": "A program a session-scoped fixture starts during a test's setup (here `python -m venv` for the empty SDK environment) marks only that worker's first test as required, though its coverage belongs to shared setup.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/function_map.py\tRecorder.profile records its own hooks for every test, disabling the unreached-test guard",
+      "kind": "edge",
+      "path": "src/forge/function_map.py",
+      "line": 64,
+      "text": "Recorder.profile records its own hooks for every test, disabling the unreached-test guard",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_map_release.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_function_map_release.py",
+      "line": 1,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_function_map_release.py\tMissing STORY constant breaks test_4_one_test_per_rule",
+      "kind": "edge",
+      "path": "tests/test_function_map_release.py",
+      "line": 10,
+      "text": "Missing STORY constant breaks test_4_one_test_per_rule",
+      "from": "review",
+      "item": "FORGE-FUNCSEL-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

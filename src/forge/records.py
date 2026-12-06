@@ -591,9 +591,10 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
         details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})"
                             for _, f in held)
         repair = (f"forge fix start {quote(f'Sign-off findings: {details}')} "
-                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical")
+                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical "
+                  f"--parent {quote(repo.current_branch(top))}")
         problem = "Customer sign-off review found a blocking issue: " + "; ".join(f["title"] for f in opened)
-        repo.refuse((problem + f".\nRun the next command from this sign-off checkout: {top}", repair +
+        repo.refuse((problem + ".", repair +
             '\nThen fix and merge it, then from the repair checkout run '
             'forge decision accept client-signoff --by "<name>"'))
     return result["commit"]

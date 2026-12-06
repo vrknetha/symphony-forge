@@ -1,0 +1,91 @@
+{
+  "base": "abacd47e911335e5bb90b2aae9e1738d20750a4d",
+  "branch": "fix/main-s-full-run-47588366275-on-abacd47e9",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a248e0-2b1c-7813-b894-f81caac567f9",
+    "head": null,
+    "start": "20c1c2bee3f6f56daa4fb0f124507a0ec2cf8578"
+  },
+  "done_when": "Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_the_guides_state_hand_over() in tests/test_handover_guide.py",
+      "file": "tests/test_handover_guide.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 65,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e5a8b160ea60b7c39867d30530bd65d97385078d7be092c9e827df39290bd2da",
+    "changed": "444b1cd5c133428c7be039fa9f80d6e0a872bc8ac56154e784e8bdb279b84397",
+    "commit": "9bae8c9f2ee4b825a31c116568325f2ea7cb1be7",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCarried from round 1 and still pending. The proof list says the GitHub Actions run on main checks the full suite on the merge commit. That result can only exist after the merge. This round changes only tests/test_handover_guide.py, which adds assertions for the closing handover text. It does not change any of the other 16 repointed tests, and none of them were reopened.\nCheck: read the full-suite GitHub Actions run on main for the merge commit and confirm that all 17 previously failing node IDs pass.\nOwner: coordinator.",
+        "file": ".test_durations",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 675,
+        "priority": "P2",
+        "title": "After merge: Main's full test suite passes on the merge commit",
+        "work": 1
+      }
+    ],
+    "id": "75741cb0-d1d7-45ad-a569-8e0f1585237b",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T01:02:32.532193+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T01:02:58.552498+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T01:13:31.973858+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T01:13:51.703233+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T01:15:42.612853+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e3e9fdc6-07ec-4c2b-8975-83bb4579da2a",
+    "head": "e4a202a522fca77de230fc5fb0f0746845e9b0dd",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Main's full run 47588366275 on abacd47e9 fails 17 tests. Most read text from .claude/skills/forge/SKILL.md that the shorter-guides story moved into reference files or removed (for example '## Principles', 'Jest', starter guidance), which the pull request test sets did not select. Failing: test_aha_demo test_6 [init,sync]; test_ci_timing_inventory test_1; test_close_keeps_full_tests_in_ci test_2 [jest-init, vitest-init]; test_done_when_additions test_1 [new-client]; test_fix_workers_stop_or_skip_work_for_two_reason test_1; test_four_principles test_1 [new init]; test_handover_guide test_3 [new init]; test_land_releases_check_wait_slots test_1 [new]; test_outside_scope_and_runtime_tests test_6; test_phases test_40_interfaces; test_starter_app test_3 [adopted, new]; test_upgrade_command test_2 [CLAUDECODE, CODEX_THREAD_ID, None]. For each, decide whether the rule still holds and its text now lives in a reference file or the brief (point the test there), or the rule was cut on purpose (remove the test with its rule).",
+  "worker": "codex"
+}

@@ -56,7 +56,9 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     checkout = (checkout or top).resolve()
     root = home(top)
     folder = root / ("full" if mode == "full" else "read-profile")
-    if mode == "full":
+    if shared := os.environ.get("FORGE_BOX_AGY_PROFILE"):
+        folder = Path(shared)
+    elif mode == "full":
         folder /= _key(checkout)
 
     def write(name: str, value: dict) -> None:
@@ -89,12 +91,30 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     if mode == "full":
         write("config/skills.json", {"entries": [{"path": str(checkout / ".codex/skills")}]})
     else:
+        if shared:
+            (folder / "config/skills.json").unlink(missing_ok=True)
         settings.update(toolPermission="strict", permissions={
             "deny": ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
             "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
+
+
+@contextmanager
+def _profile_lock(again: str):
+    if not (shared := os.environ.get("FORGE_BOX_AGY_PROFILE")):
+        yield
+        return
+    folder = Path(shared)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / ".lock").open("ab") as handle:
+        if not codex._try_lock(handle):
+            repo.refuse(("Antigravity's profile is busy.", again))
+        try:
+            yield
+        finally:
+            codex._unlock(handle)
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -219,6 +239,7 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
                   sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
                   spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
     paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
+    paths.extend(path.relative_to(checkout).as_posix() for path in (checkout / "forge-screens").glob("*.png"))
     copy_for_reading(checkout, copy, paths, sensitive(paths))
     ran = {"model_kind": "review"}
     try:
@@ -291,7 +312,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
     path = codex._item_file(top, target, ".json", "Grill")
     saved = codex.record(top, target, "Grill") if kind == "grill" else {}
     resume = (saved.get("antigravity") or {}).get("id")
-    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind == "explore" else nullcontext()) as scratch, \
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind in ("explore", "ask") else nullcontext()) as scratch, \
             repo.record_run(top, target, "read", family="antigravity", **models) as ran:
         cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
         copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
@@ -360,10 +381,20 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
          exact_effort: bool = False) -> dict:
+    with _profile_lock(again):
+        return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
+                     again=again, ran=ran, resume=resume, group=group, probe=probe,
+                     extract_json=extract_json, exact_effort=exact_effort)
+
+
+def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
+          effort: str, again: str, ran: dict, resume: str | None, group: bool,
+          probe: bool, extract_json: Callable[[str], dict] | None, exact_effort: bool) -> dict:
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
-    refused_tool, message_id = "", None
+    refused_tools: list[str] = []
+    message_id = None
     message_starts = [0]
     tool_names: dict[str, str] = {}
     shell_calls: set[str] = set()
@@ -371,7 +402,6 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
     unfinished = (("{detail}", "") if probe else
                   ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
-        cwd = cwd.resolve()
         folder = profile(top, mode, top if probe else cwd)
         program = shutil.which(PROGRAM)
         if not program:
@@ -392,7 +422,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 process.stdin.flush()
 
             def call(method: str, params: dict) -> dict:
-                nonlocal serial, refused_tool, message_id
+                nonlocal serial, message_id
                 serial += 1
                 send({"id": serial, "method": method, "params": params})
                 for line in process.stdout:
@@ -407,14 +437,15 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                             tool_id = tool.get("toolCallId")
                             id_only = (mode == "read" and tool_id and not tool.get("kind")
                                        and not tool_id.startswith("interaction_"))
-                            if (kind == "review" or tool_id in shell_calls
+                            if (kind == "review" or kind == "ask" and not (tool_id or "").startswith("interaction_")
+                                    or tool_id in shell_calls
                                     or id_only or mode == "read" and tool.get("kind") == "execute") and (
                                 outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
                             )):
-                                refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
-                                                or tool.get("name") or tool.get("kind") or "unknown tool")
+                                refused_tools.append(tool.get("title") or tool_names.get(tool_id) or tool_id
+                                                     or tool.get("name") or tool.get("kind") or "unknown tool")
                                 message_starts.append(len(chunks))
                             answer = {"result": {"outcome": outcome}}
                         else:
@@ -437,11 +468,11 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                                 if tool_id and (title := update.get("title") or update.get("name")):
                                     tool_names[tool_id] = title
                             raw_output = update.get("rawOutput")
-                            if ((kind == "review" or tool_id in shell_calls)
+                            if ((kind in ("ask", "review") or tool_id in shell_calls)
                                     and update.get("status") == "failed" and isinstance(raw_output, str)
                                     and "permission check failed" in raw_output.lower()):
-                                refused_tool = (update.get("title") or tool_names.get(tool_id)
-                                                or update.get("name") or update.get("kind") or "unknown tool")
+                                refused_tools.append(update.get("title") or tool_names.get(tool_id)
+                                                     or update.get("name") or update.get("kind") or tool_id or "unknown tool")
                                 message_starts.append(len(chunks))
                         if event == "tool_call":
                             raw = update.get("rawInput") or {}
@@ -540,7 +571,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 return result
 
             def review_report(result: dict) -> str:
-                if not (extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled")):
+                if not (extract_json and refused_tools and result.get("stopReason") in ("end_turn", "cancelled")):
                     return ""
                 # Tool calls can interrupt the text stream. Autoreview validates the report.
                 messages = ["".join(chunks[start:end]) for start, end in
@@ -560,9 +591,10 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
             report = review_report(result)
             # ACP permission requests can omit the tool kind.
             stop = result.get("stopReason")
-            retry = (not report if extract_json else stop == "cancelled"
+            retry = (not report if extract_json else kind == "ask" or stop == "cancelled"
                      or not "".join(chunks[message_starts[-1]:]).strip())
-            if refused_tool and stop in ("end_turn", "cancelled") and retry:
+            before_retry = len(refused_tools)
+            if refused_tools and stop in ("end_turn", "cancelled") and retry:
                 chunks.clear()
                 questions.clear()
                 message_starts[:] = [0]
@@ -572,15 +604,27 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                              + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
             stop = result.get("stopReason")
-            if stop != "end_turn" and not (extract_json and refused_tool):
+            if kind == "ask" and stop == "end_turn":
+                if not "".join(chunks).strip():
+                    raise repo.Refused("Antigravity finished without answer text.", again)
+                if len(refused_tools) == before_retry:
+                    refused_tools.clear()
+                if refused_tools:
+                    raise repo.Refused("Antigravity could not finish the answer.", again)
+            if stop != "end_turn" and not (extract_json and refused_tools):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
             response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
                         "model": current, "tokens": tokens}
-            if refused_tool:
-                response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
+            if refused_tools:
+                response["refused_tool"] = " ".join(refused_tools[-1].split()) or "unknown tool"
                 response["report"] = report
             return response
+    except repo.Refused as error:
+        if kind == "ask" and refused_tools:
+            names = dict.fromkeys(" ".join(name.split()) or "unknown tool" for name in refused_tools)
+            raise repo.Refused(f"Refused calls: {', '.join(names)}.\n{error}", "", error.code) from None
+        raise
     except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)
 
