@@ -9,6 +9,13 @@
     "start": "c5eb465f1e94823ffa6306f438a2e627e2560818"
   },
   "done_when": "New repos at setup and existing repos after upgrading and syncing get a guide at least 4,000 characters below the current limit, with the first upgrade step still in the guide, the detailed steps in a shipped reference linked from the action table, and the existing size and reference checks passing.",
+  "drop": {
+    "at": "2026-12-06T03:45:39.534495+00:00",
+    "because": "The owner dropped it: an earlier story already made the guide small enough",
+    "by": "vrknetha <vrknetha@gmail.com> 1796528739 +0530",
+    "pull_request": 224,
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
@@ -111,7 +118,7 @@
     "tests/test_setup.py",
     "tests/test_split_ships.py"
   ],
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-02T17:07:06.944573+00:00",
@@ -125,6 +132,10 @@
     {
       "at": "2026-12-02T17:25:36.411454+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T03:45:39.534919+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
