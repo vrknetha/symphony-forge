@@ -99,7 +99,7 @@ def test_2_new_and_previously_adopted_clients_receive_local_selection_and_relate
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for host in (".claude", ".codex"):
         skills = client / host / "skills/forge"
-        guide = " ".join((skills / "SKILL.md").read_text("utf-8").split())
+        guide = " ".join((skills / "close-reference.md").read_text("utf-8").split())
         for rule in ("pytest", "Vitest", "Jest", "--changed", "--changedSince"):
             assert rule in guide, rule
         reference = " ".join((skills / "slow-ci-reference.md").read_text("utf-8").split())
