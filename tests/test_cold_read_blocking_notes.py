@@ -72,7 +72,7 @@ def test_1_only_blocking_notes_need_another_round(
         started = repo.forge("task", "start", "SHOP/SAVE")
         assert started.returncode == 0, started.stdout + started.stderr
     for host in (".codex", ".claude"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert "Advisory:" in skill and "builder could not act on it" in skill
     prompt = json.loads((repo.bin / "claude-calls.jsonl").read_text("utf-8").splitlines()[-1])["prompt"]
     for rule in ("the plan is wrong", "contradicts itself", "builder could not act on it",

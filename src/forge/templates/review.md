@@ -299,6 +299,11 @@ position or counting unrelated calls. Report it as P2 with Gain 2, Work 1, Harm 
 block close. A real gap where today's code can do the wrong thing and the test still passes
 keeps its normal blocking score. Name that present failure and how the test misses it.
 
+Review new browser specs for what they prove. Reserve browser specs for user journeys and screen
+behaviour. If an API or unit test can prove the entire case, including any data rules, validation,
+permissions or edge cases it checks, report an advisory P2 `Follow-up: browser test layer for <case>` with
+Gain 2, Work 1, Harm 1. Cite the spec and name the lower-level test that can replace it.
+
 Every test the change needs must exist, run in the repository's test suite, and fail if the
 behaviour it names broke. Report a missing test, or a hollow one (it checks only a mock, asserts
 nothing the change does, is skipped, or always passes), as a P1 finding titled

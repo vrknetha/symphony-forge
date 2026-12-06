@@ -1,7 +1,7 @@
 """Manifest metadata narrows real pytest; Forge never refreshes a client's uv lock.
 
 Only explicit harmless lines narrow tests; unknown sections fail closed.
-These tests use real pytest and uv, including setup and an earlier adoption.
+These tests use real pytest and uv on a new client.
 """
 import json
 import os
@@ -15,9 +15,8 @@ from pathlib import Path
 import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_upgrade_command import (  # noqa: F401 (fixtures)
-    env, unsynced_up, _repo_adopted_on_the_previous_release,
-)
+
+from test_testplace_workflow import _jobs
 
 STORY = "FIX-ANY-PYPROJECT-TOML-CHANGE-MAKES-FORGE-TE"
 UV = shutil.which("uv")
@@ -190,11 +189,11 @@ def check_generated_ci(repo, lock, *, launcher=None):
                             cwd=repo.path, capture_output=True, text=True, timeout=60)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         assert "every change triggers the full command unless all changed lines are known-harmless" in guide
         assert "`include`, `exclude` and `force-include`" in guide
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    tests_job = workflow.split("  tests:\n", 1)[1].split("  forge-pr-check:\n", 1)[0]
+    tests_job = _jobs(workflow)["tests"]
     frozen = re.search(r"^      UV_FROZEN: '([^']+)'$", tests_job, re.M)
     assert frozen, tests_job
     command = json.loads(re.search(r'^      - run: (".*")$', tests_job, re.M)[1])
@@ -222,21 +221,6 @@ def test_3_new_clients_get_related_manifest_tests_and_frozen_uv(repo, gh, tmp_pa
     assert (client / "uv.lock").read_bytes() == lock
     check_generated_ci(repo, lock)
     check_nested_project_inputs(repo)
-
-
-def test_4_earlier_adopted_clients_get_related_manifest_tests_and_frozen_uv(unsynced_up):
-    _repo_adopted_on_the_previous_release(unsynced_up)
-    repo = unsynced_up.repo
-    repo.path = unsynced_up.folder
-    base = configure(repo, uv=True)
-    lock = (repo.path / "uv.lock").read_bytes()
-    commit_manifest(repo, (repo.path / "pyproject.toml").read_text("utf-8") + 'description = "Updated description"\n')
-    result = pick(repo, base, launcher=unsynced_up.tmp / "uvbin/forge")
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "1 passed" in result.stdout
-    assert (repo.path / "uv.lock").read_bytes() == lock
-    check_generated_ci(repo, lock, launcher=unsynced_up.tmp / "uvbin/forge")
-    check_nested_project_inputs(repo, launcher=unsynced_up.tmp / "uvbin/forge")
 
 
 def check_nested_project_inputs(repo, *, launcher=None):

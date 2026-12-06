@@ -41,7 +41,7 @@ POLL = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
 _progress_at: float | None = None
 
 
-def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
+def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
     from forge import close, review, story
     # Picking up the item already read this command's worktree snapshot.
@@ -56,7 +56,12 @@ def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
         return result
     except subprocess.CalledProcessError as error:
         # The push already exhausted its bounded retries; keep the records local.
-        flush = error.cmd[:2] != ["git", "push"]
+        command = error.cmd[:2]
+        flush = command != ["git", "push"]
+        if command in (["git", "add"], ["git", "commit"], ["git", "push"]):
+            problem = (error.stderr or str(error)).strip()
+            action = "commit the item record" if flush else "push the branch"
+            repo.refuse((f"Git could not {action}.\n{problem}", "forge close {item}"), item=item)
         raise
     finally:
         # Windows can keep the folder after Git removes the checkout registration.
@@ -71,14 +76,24 @@ def publish_on_exit(top: Path, run: Callable[[], int]) -> int:
 
 
 def push_after_checks(top: Path, branch: str, *, reviewed: bool = False,
-                      slot: Callable[[bool], None] | None = None) -> None:
+                      slot: Callable[[bool], None] | None = None, wait: bool = True) -> bool:
     """Wait before record pushes, but flush saved records even when the wait stops."""
     from forge import close, review
+    item = (review.branch_item(branch, top) or (branch, {}))[0]
+    if not wait:
+        try:
+            idle = after_code_ci(top, item, branch, repo.config(top), wait=False)
+        except repo.Refused:
+            # Keep the choice local if GitHub cannot confirm the code run is idle.
+            return False
+        if not idle:
+            return False
+        return close._push_ready(top, branch, reviewed=reviewed, wait=False)
     try:
-        after_code_ci(top, (review.branch_item(branch, top) or (branch, {}))[0],
-                      branch, repo.config(top), slot)
+        after_code_ci(top, item, branch, repo.config(top), slot)
     finally:
         close._push_ready(top, branch, reviewed=reviewed)
+    return True
 
 
 def _notice(message: str) -> None:
@@ -90,7 +105,7 @@ def _notice(message: str) -> None:
 
 
 def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
-    """A check removal travels alone, apart from its records and synced workflow."""
+    """A check removal travels alone, apart from its records and synced workflows."""
     from forge import prcheck, review, story
 
     after = story.show(top, head, "forge.toml")
@@ -106,12 +121,15 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
         return None
     files = repo.git("diff", "--name-only", "--no-renames", "-z",
                      base, head, cwd=top).split("\0")
-    others = [path for path in files if path and path not in
-              ("forge.toml", ".github/workflows/forge.yml") and not path.startswith(review.BOOKKEEPING)]
-    workflow = ".github/workflows/forge.yml"
-    if workflow in files and story.show(top, head, workflow) != prcheck.ships(
-            top, repo._config_text(after or "")).get(workflow):
-        others.append(workflow)
+    workflows = (prcheck.WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
+    others = [path for path in files if path and path not in ("forge.toml", *workflows)
+              and not path.startswith(review.BOOKKEEPING)]
+    affected_workflows = [workflow for workflow in workflows if workflow in files]
+    if affected_workflows:
+        shipped = prcheck.ships(top, repo._config_text(after or ""))
+        for workflow in affected_workflows:
+            if story.show(top, head, workflow) != shipped.get(workflow):
+                others.append(workflow)
     for config in (old, new):
         for key in ("checks", "test_place"):
             config.pop(key, None)
@@ -180,7 +198,8 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
 
 
 def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
-                slot: Callable[[bool], None] | None, admit: Callable[[], None]) -> None:
+                slot: Callable[[bool], None] | None, admit: Callable[[], None],
+                *, wait: bool = True) -> bool:
     explicit = "FORGE_CHECKS_WAIT" in os.environ
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     deadline = time.monotonic() + timeout
@@ -193,13 +212,14 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             seen = [(name, PASS if name in ("forge-pr-check", "Review pull request") else state)
                     for name, state in seen]
             failed = False
-            try:
-                _recover(top, item, sha, names, runs, seen)
-                _pending(item, [name for name in names if name != "forge-pr-check"], seen)
-            except repo.Refused as error:
-                if error.entry not in (REFUSALS["red"], REFUSALS["timeout"]):
-                    raise
-                failed = True  # Still let an earlier same-code retry finish before publishing.
+            if wait:
+                try:
+                    _recover(top, item, sha, names, runs, seen)
+                    _pending(item, [name for name in names if name != "forge-pr-check"], seen)
+                except repo.Refused as error:
+                    if error.entry not in (REFUSALS["red"], REFUSALS["timeout"]):
+                        raise
+                    failed = True  # Still let an earlier same-code retry finish before publishing.
             states = [] if failed else [state for _, state in seen]
             # Active jobs already keep the wait open. Recovery also reads their workflow;
             # another read here can get ahead of its still-stale aggregate check.
@@ -229,8 +249,8 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             active = any(state in (PENDING, QUEUED) for state in states)
             # Missing checks belong to the final gate after push. Only existing
             # queued or running CI can be cancelled by publishing these records.
-            if not active:
-                return
+            if not wait or not active:
+                return not active
             now = time.monotonic()
             if explicit and timeout > 0 and QUEUED in states:
                 deadline = now + timeout
@@ -249,7 +269,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
 
 
 def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
-                  slot: Callable[[bool], None] | None = None) -> None:
+                  slot: Callable[[bool], None] | None = None, *, wait: bool = True) -> bool:
     """Let the code's CI run end before close pushes only Forge's records on top of it."""
     from forge import close
     # Three dots: a replayed branch, whose remote head is no ancestor, shows its code and is skipped.
@@ -259,11 +279,14 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
     if (changed.returncode
             or any(path and not path.startswith((".factory/", "plans/spotted/"))
                    for path in paths)):
-        return
+        return True
     remote, head = repo.git("rev-parse", f"origin/{branch}", "HEAD", cwd=top).splitlines()
     if remote == head or close._pull_request(top, branch) is None:
-        return
+        return True
+    if not wait:
+        return _let_finish(top, item, remote, cfg["checks"], branch, None, lambda: None, wait=False)
     let_finish(top, item, remote, cfg["checks"], branch, slot)
+    return True
 
 
 def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progress: bool,
@@ -363,6 +386,8 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             queued_since = None
             if running:
                 _notice(f"Waiting: {reason}.")
+                if "FORGE_CHECKS_WAIT" not in os.environ:
+                    deadline = time.monotonic() + timeout
         # An explicit override still permits a bounded wait for operators.
         left = (POLL if (queued or running) and "FORGE_CHECKS_WAIT" not in os.environ
                 else deadline - time.monotonic())
@@ -513,6 +538,8 @@ def _review_workflow(top: Path, item: str, run_id: str) -> dict[str, Any]:
 
 def _retry_failed_review(top: Path, item: str, names: list[str],
                          seen: list[tuple[str, str]], statuses: list[dict[str, Any]]) -> str | None:
+    from forge import prcheck
+
     failed = [i for i, (name, state) in enumerate(seen)
               if state in (RED, SKIPPED) and any(
                   name == want or name.startswith(want + " (") for want in names)]
@@ -523,13 +550,16 @@ def _retry_failed_review(top: Path, item: str, names: list[str],
     if index < first_status or seen[index] != ("forge-pr-check", RED):
         return None
     status = statuses[index - first_status]
-    run_link = re.search(r"/actions/runs/(\d+)/job/\d+(?:\?|$)", str(status.get("target_url", "")))
+    run_link = re.search(r"/actions/runs/(\d+)(?:/job/\d+)?(?:\?|$)",
+                         str(status.get("target_url", "")))
     if not run_link:
         return None
     run_id = run_link[1]
     workflow = _review_workflow(top, item, run_id)
-    if (workflow.get("event") != "pull_request_target"
-            or str(workflow.get("path", "")).partition("@")[0] != ".github/workflows/forge.yml"):
+    event = workflow.get("event")
+    path = str(workflow.get("path", "")).partition("@")[0]
+    if not ((event == "pull_request_target" and path == prcheck.WORKFLOW_PATH)
+            or (event == "workflow_run" and path == prcheck.REVIEW_WORKFLOW_PATH)):
         return None
     if workflow.get("status") != "completed":
         return run_id if workflow.get("run_attempt") == 2 else None

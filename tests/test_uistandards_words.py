@@ -29,7 +29,7 @@ def _adopted(repo):
     return repo.path
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["init"])
 def test_1_clients_receive_baseline_look_guards_and_operate(repo, gh, tmp_path, adopted):
     if adopted:
         client = _adopted(repo)

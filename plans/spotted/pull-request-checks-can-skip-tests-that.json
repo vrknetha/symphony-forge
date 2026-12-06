@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tNot done: workflow/generator changes still skip pytest tests that read generated workflows via .parent.glob or repo-relative paths\tpull-request-checks-can-skip-tests-that",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 435,
+      "text": "Not done: workflow/generator changes still skip pytest tests that read generated workflows via .parent.glob or repo-relative paths",
+      "from": "blocking",
+      "item": "pull-request-checks-can-skip-tests-that",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fasttest.py\tWorkflow reader substring match pulls in test_close.py and most of the suite, breaking release picker test",
+      "kind": "edge",
+      "path": "src/forge/fasttest.py",
+      "line": 435,
+      "text": "Workflow reader substring match pulls in test_close.py and most of the suite, breaking release picker test",
+      "from": "review",
+      "item": "pull-request-checks-can-skip-tests-that",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

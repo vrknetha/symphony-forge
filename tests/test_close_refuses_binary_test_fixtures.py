@@ -51,7 +51,7 @@ def test_2_sync_and_work_deliver_plain_text_fixture_guidance(env, existing):
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert version in (where / ".forge/hooks.sh").read_text("utf-8")
     for host in (".codex", ".claude"):
-        skill = (where / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (where / host / "skills/forge/close-reference.md").read_text("utf-8")
         assert RULE in " ".join(skill.split())
     env.repo.git("add", "-A", cwd=where)
     env.repo.git("commit", "--allow-empty", "-q", "-m", "Sync the fixture guidance", cwd=where)

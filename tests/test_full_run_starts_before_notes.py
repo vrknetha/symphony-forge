@@ -30,7 +30,7 @@ def test_1_full_run_starts_after_last_product_merge_before_notes(repo, gh, tmp_p
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert ("workflow_dispatch:" in workflow) == (mode == "ci")
     for host in (".codex", ".claude"):
-        path = client / host / "skills/forge/SKILL.md"
+        path = client / host / "skills/forge/close-reference.md"
         guide = " ".join(path.read_text(encoding="utf-8").split())
         assert "After the last product merge for a release or sign-off, start the full run at once" in guide
         assert "gh workflow run forge.yml --ref <default>" in guide
