@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-06T17:35:59.913143+00:00
-seconds: 643.386
-read_hash: e953e94ebe0ad4ed7a1b4cbeed119eba02d10fc3
-round: 1
-passed: no
-doc_seen: e953e94ebe0ad4ed7a1b4cbeed119eba02d10fc3
+read_at: 2026-12-06T18:08:32.944992+00:00
+seconds: 42.186
+read_hash: b34fe4bfd213307dd3f53021936fb2144dd0655e
+round: 2
+passed: yes
+doc_seen: b34fe4bfd213307dd3f53021936fb2144dd0655e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 5f3959ebda9ed911c76538eb62dc0eb62839e20d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -66,3 +66,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Not done
    `src/forge/templates/skill.md:403, 2006` directs readers to `src/forge/templates/slow-ci-reference.md` (synced to `.claude/skills/forge/slow-ci-reference.md` and `.codex/skills/forge/slow-ci-reference.md` via `src/forge/story.py:99-102`), where lines `99-100` and `156-162`—along with `src/forge/templates/brief.md:398-406`—describe `test_select = "small"` and docs-only pull request selection without mentioning that shared templates, settings, or ignore files now trigger the full `test` command and full groups. Include those two templates (and synced copies) in `SHARED-INPUTS` to keep the shipped guides consistent.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+No findings.
