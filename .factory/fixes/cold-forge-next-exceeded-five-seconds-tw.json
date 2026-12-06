@@ -1,6 +1,13 @@
 {
   "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
   "branch": "fix/cold-forge-next-exceeded-five-seconds-tw",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c59-a947-7f91-8938-55e900d3fc8a",
+    "head": null,
+    "start": "5a19eca5a97db1c5f49bdc711014fcfe02d4ac05"
+  },
   "done_when": "The v1.2.58 full run passes the existing five-second cold forge next check and still produces a valid release test map that includes the timing test.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
