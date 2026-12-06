@@ -1,18 +1,18 @@
 ---
 reader: codex (gpt-6.1-terra)
-read_at: 2026-12-06T00:49:53.977184+00:00
-seconds: 529.301
-read_hash: dce3ddbd4596f966692a146f08e5e08777765e96
-round: 2
-passed: no
-doc_seen: dce3ddbd4596f966692a146f08e5e08777765e96
+read_at: 2026-12-06T03:57:38.218490+00:00
+seconds: 533.374
+read_hash: d46fa4594c1294ca2ab4f099f3ee28cb88bfcf87
+round: 3
+passed: yes
+doc_seen: d46fa4594c1294ca2ab4f099f3ee28cb88bfcf87
 spec_seen: b74ed799f55756511e271f76fb337ed337451f57
-notes_seen: ac4047c6c086ff1604ad6522e17aa1a84fa19f3d
+notes_seen: c3bc6cf5d22935d971a8d6c6e8bf63bd9902cc09
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a248cc-2696-7fc2-afa7-3df24908004f
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -81,3 +81,17 @@ Only a genuine trade-off goes to the human, as a question with options.
 8. Advisory: Unproven: item 6: upgrade can miss counts kept only in older turn logs.
    Raise: Test. [codex.py](/src/forge/codex.py:728) keeps turn counts separately, while [time_records.py](/src/forge/time_records.py:562) reads run-end events. The [confirmed spec](/docs/specs/item-cost.md:32) identifies 16 cold reads whose turn logs had counts that their run records lacked. The planned upgrade test does not name that case; it can pass using older run-end counts while those reads remain unknown.
    Gain 3, Work 2, Harm 3
+
+## Round 3
+
+9. Blocking: Unproven: item 3: a story read after its parts start can be lost from the finished story.
+   Raise: Data loss. Forge permits an already approved story to be read again, as [this test](/tests/test_story_reads_limit_done_when_items.py:82) shows. [Task start](/src/forge/task.py:580) copies the notes when it creates each part; it does not update already-started parts. The [finished-story board](/src/forge/board.py:717) reads the notes on the default branch. The plan tests a late receipt before approval, but does not cover a later read whose snapshot remains on the story branch.
+   Case: normal use - all parts have started, then a change to the story’s risks needs another read without a new approval. When the parts merge, a fresh clone can miss that read’s recorded usage.
+   Gain 3, Work 4, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+10. Disputed keep 5: an older pinned checkout can overwrite the enlarged record.
+    Raise: Data loss. [Forge runs a checkout’s pinned release](/src/forge/repo.py:1001), and [close refreshes an already merged pull request](/src/forge/close.py:208) before updating the branch. The older release’s [record reader](/src/forge/time_records.py:824) still rejects the newly allowed 345 million token total; its refresh can replace the structured record with partial local history. The new test uses the upgraded reader and does not exercise this older writer.
+    Case: normal use - one developer upgrades and publishes the total, then another closes the merged item from a checkout still pinned to the earlier release.
+    Gain 4, Work 4, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
