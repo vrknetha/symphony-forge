@@ -1,6 +1,13 @@
 {
   "base": "30e6225159e9ae6c7c90f318d4df7fcab2ac9b20",
   "branch": "fix/the-default-branch-fails-these-tests-tes-17",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24a83-d303-7fb0-b4c8-ed4517857eaf",
+    "head": null,
+    "start": "fc6295581c6c257f1e2d37c28a8777f87a10fa6e"
+  },
   "done_when": "These tests pass on the default branch: tests/test_background_refresh_guidance.py::test_1_new_repo_gets_the_refresh_rule_from_init, tests/test_background_refresh_guidance.py::test_2_sync_replaces_stale_copies_in_a_new_repo, tests/test_cleanup_preserves_local_files.py::test_1_cleanup_keeps_and_names_local_files[merge-generated-hooks], tests/test_fix_app_baseline.py::test_1_installed_sync_ships_app_baseline_to_both_agents, tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[fix], tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[task]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
