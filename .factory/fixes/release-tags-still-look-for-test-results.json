@@ -1,0 +1,26 @@
+{
+  "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
+  "branch": "fix/release-tags-still-look-for-test-results",
+  "done_when": "After confirming both findings with a repository search and Git history, remove the proof-reuse script, its workflow step and all six guards, and the obsolete Codex smoke concurrency block while preserving workflow triggers, test commands, and independent manual runs.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    ".github/reuse-test-proof.py",
+    ".github/workflows/codex-smoke.yml",
+    ".github/workflows/forge-next.yml",
+    "tests/test_ci_cancels_superseded_pull_request_runs.py",
+    "tests/test_ci_reuses_proof_without_pr_snapshots.py",
+    "tests/test_ci_reuses_tested_trees.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:23:52.010074+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Release tags still look for test results from main pushes that forge-next no longer runs, and Codex smoke still has pull request cancellation rules even though it runs only by hand."
+}
