@@ -520,10 +520,6 @@ def work_state(row: Item) -> str:
             else "to do" if row["stage"] == "unstarted" else "in progress")
 
 
-def _branch(row: Item, state: Item) -> str:
-    return state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task" else f"fix/{row['id']}")
-
-
 def _entry(row: Item, reason: str, detail: str | None, since: Any, now: datetime) -> Item:
     at = time_records.when(since)
     return {"id": row["id"], "kind": row["kind"], "title": row["title"], "reason": reason, "detail": detail,
