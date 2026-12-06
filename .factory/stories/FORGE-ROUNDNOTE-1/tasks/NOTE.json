@@ -35,6 +35,7 @@
       "work": 3
     }
   ],
+  "main_red_fix": "the-default-branch-fails-these-tests-tes-15",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "5e5c39a65254dbbac00cb6e1ab9c342b1952602b72027338bc4803a763139ada",
@@ -74,8 +75,8 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
-  "status": "fixing",
+  "round": 1,
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T05:02:30.820119+00:00",
@@ -89,18 +90,13 @@
     {
       "at": "2026-12-06T05:54:43.590185+00:00",
       "step": "review"
-    },
-    {
-      "at": "2026-12-06T06:08:47.525824+00:00",
-      "round": 2,
-      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "61817bd2-ff60-4ac8-8b59-6da84ccd3b8f",
-    "head": "ee699e4c9d72e01e4dba70ba73682c4907a468b3",
+    "close": null,
+    "head": "0985faa8741afae46261cb3dbb1e310d9cc7d6dc",
     "keys": {},
-    "round": 1
+    "round": null
   },
   "worker": "codex"
 }
