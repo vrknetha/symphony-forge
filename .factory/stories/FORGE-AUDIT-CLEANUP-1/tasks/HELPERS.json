@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-AUDIT-CLEANUP-1-HELPERS",
+  "chat": {
+    "approval": "e887eced8bd2d36e3407ea615f078e33d78f7b9e84d2602f337fd458a4722831",
+    "claude": null,
+    "conversation": "01a24d7e-dcfa-7d30-8a49-4e6491b5d0f7",
+    "head": null,
+    "start": "89e362536d33c6ded6e95e65d2f51ee9b43d9f24"
+  },
   "round": 1,
   "status": "working",
   "steps": [
