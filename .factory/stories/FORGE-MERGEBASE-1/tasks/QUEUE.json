@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-MERGEBASE-1-QUEUE",
+  "chat": {
+    "approval": "e94be2c7d070c67a3fb5d1198a382288b0f7fcdddf3610cfc230298757143dc0",
+    "claude": null,
+    "conversation": "01a24aab-720a-7510-b86a-c04d0e6f3c0e",
+    "head": null,
+    "start": "890b015c671a3b302d1c157b96b9a626dc811fd9"
+  },
   "round": 1,
   "status": "working",
   "steps": [
