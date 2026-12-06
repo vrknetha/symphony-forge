@@ -27,14 +27,14 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "tests/test_deploy_setup_guide.py",
     "tests/test_deployment_requires_an_explicit_request.py",
     "tests/test_services_guide.py",
     "tests/test_short_guide.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T15:30:51.687975+00:00",
@@ -48,13 +48,18 @@
     {
       "at": "2026-12-06T15:45:26.694740+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T16:19:17.970572+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "754b64eab6cf04205e27ae168799e2ccd8eee92c",
+    "close": "0abadbdb-cdcd-4c94-9f25-91ba40013cd5",
+    "head": "6cdfc2f8313ed5f9234117958b3cc968234a1df0",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Routine Forge runs still carry rarely used instructions, including deployment setup in a builder brief that already tells workers never to deploy. The existing size check covers only the coordinator guide and counts words.",
