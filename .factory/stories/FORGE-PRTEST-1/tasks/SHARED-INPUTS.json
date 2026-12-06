@@ -1,0 +1,10 @@
+{
+  "branch": "task/FORGE-PRTEST-1-SHARED-INPUTS",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T23:13:57.131686+00:00",
+      "step": "start"
+    }
+  ]
+}
