@@ -7,8 +7,59 @@
     "head": null,
     "start": "9ff1d4e0c93946583efd6a8055abe60047d0eba9"
   },
+  "known": [
+    {
+      "area": "review_attempt() in src/forge/box_rounds.py",
+      "file": "src/forge/box_rounds.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 285,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Host review result is refused whenever origin/<default> moves during the review",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dcc5c822d5c61fc2f662b8f292c027a8271ab075bc820d5bc68e8906e6198f6b",
+    "changed": "6350ac21a92bc4b805a861c859258f5e3adf49295e96cb943952cd485a201baa",
+    "commit": "1eee1c7f24abad9debc56f855e43959d94e08463",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional. `review_attempt` waits for the whole remote review to finish, then refuses the result if `repo.git(\"rev-parse\", base_ref, cwd=top) != base` (src/forge/box_rounds.py:285). Here `base_ref` is `origin/<default>` (close.py:252) and `base` is its tip taken before the review started (review.py:852). Remote-tracking refs are shared by every worktree of the repo. Many commands run `git fetch origin` while a close is reviewing, including `forge land` (land.py:225, 344, 678, 765), `forge merge` (merge.py:68, 374), the background runner (runner.py:730), intake and nextstep. So if any other item merges and is fetched during the several minutes a host review takes, close raises \"Forge received a review for an unexpected snapshot or branch.\" The finished review and its model cost are thrown away and the close fails. When the user reruns close, it merges the new default and pays for another review, which can fail the same way in a busy repo. The laptop path has no such check, so the same close would pass if run locally. The check is not needed for correctness. The receipt already binds the result to the request, and the snapshot commits are checked, so the result is tied to the exact base and head that were reviewed. The item's HEAD and branch checks already catch local changes. Fix: drop the `base_ref` comparison, or compare against the request's own recorded base instead of the live shared ref.\nCase: normal use - with `boxes = \"ssh\"` and parallel items, another item's land or merge, or the runner, fetches a newer `origin/main` while this item's Linux review is running, and close refuses the finished review.",
+        "file": "src/forge/box_rounds.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 285,
+        "priority": "P1",
+        "title": "Host review result is refused whenever origin/<default> moves during the review",
+        "work": 1
+      },
+      {
+        "body": "Check: Run the live Linux trial in Notes before release to verify subscription and Linux behavior outside CI. Done when and the task tests use automated SSH command proof.\nOwner: Forge release coordinator",
+        "file": "plans/REMOTE-2.read.md",
+        "follow_up": "Pending after merge",
+        "line": 1,
+        "plan_pending": true,
+        "priority": "P2",
+        "title": "After merge: Plan check 4"
+      }
+    ],
+    "id": "7249699b-093b-42d7-9eb9-f1524ef6679a",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T04:35:59.668417+00:00",
@@ -18,6 +69,10 @@
       "at": "2026-12-06T04:36:51.959927+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T04:58:21.098982+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
