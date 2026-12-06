@@ -1,0 +1,25 @@
+{
+  "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
+  "branch": "fix/starter-smoke-still-runs-a-separate-sele",
+  "done_when": "Scheduled and manual runs use one matrix with no selector or pull request concurrency rules, and all eight smoke jobs keep their names, steps, test arguments, and time limits and run independently when a job fails.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    ".github/workflows/starter-smoke.yml",
+    "scripts/smoke_select.py",
+    "tests/test_affected_own.py",
+    "tests/test_live_starter_nightly.py",
+    "tests/test_smoke_fixture_selection.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:24:43.012169+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Starter smoke still runs a separate selection job and carries pull request concurrency rules, while eight job definitions repeat the same setup."
+}
