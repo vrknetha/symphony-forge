@@ -13,7 +13,7 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
-  "round": 1,
+  "round": 2,
   "status": "working",
   "steps": [
     {
@@ -23,6 +23,11 @@
     {
       "at": "2026-12-06T14:05:57.133768+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:06:54.187280+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
