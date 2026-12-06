@@ -1,0 +1,16 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-18",
+  "done_when": "These tests pass on the default branch: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:57:24.378366+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "The default branch fails these tests: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]"
+}
