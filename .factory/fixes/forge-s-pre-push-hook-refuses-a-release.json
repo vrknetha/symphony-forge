@@ -1,0 +1,18 @@
+{
+  "base": "1e6f5e4f011d320ec06d34a4c132106eff9c9a54",
+  "branch": "fix/forge-s-pre-push-hook-refuses-a-release",
+  "done_when": "Pushing a version tag succeeds when the tagged commit is on main's first-parent history, has its own green full run (fullrun.green with exact= that commit) and passes the release notes check; it is still refused when that commit's full run is missing or failed, or the commit is not on main. The shared guide and release steps say this.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T23:49:03.651851+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge's pre-push hook refuses a release tag unless it is the newest commit on main with a green full run (src/forge/githooks.py, fullrun.green(top) and the release_tag refusal). While the background runner keeps merging, main moves ahead of every 35-minute full run, so a fully tested release commit (v1.2.58 on a21b6728d, full run 47698508695 green) cannot be tagged."
+}
