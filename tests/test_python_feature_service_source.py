@@ -5,6 +5,8 @@ import re
 import shutil
 from pathlib import Path
 
+import pytest
+
 from test_setup import _fresh_client
 
 SOURCE = Path(__file__).resolve().parents[1] / "src"
@@ -12,6 +14,7 @@ SERVICE = Path("apps/api/app/projects/service.py")
 STORY = "forge-maintains-the-python-projects-serv"
 
 
+@pytest.mark.platform
 def test_1_python_feature_uses_the_installed_projects_service(repo, gh, tmp_path):
     # Exercise the real command from a private copy of the package.
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")
