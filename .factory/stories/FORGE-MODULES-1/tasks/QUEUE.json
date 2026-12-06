@@ -22,8 +22,8 @@
     "status": "clean"
   },
   "reviewer": "claude",
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T19:21:40.619712+00:00",
@@ -37,13 +37,18 @@
     {
       "at": "2026-12-06T20:10:29.355039+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T21:20:05.472467+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "575d156fc6ee8a6b61339b25f5c8bed6c74e5cf0",
+    "close": "d6ed7eb1-9aaf-4d17-bbb1-b0e29e6bffaa",
+    "head": "ef0935b387cee44df1a7e82cabf40d726ca4e598",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "worker": "codex"
 }
