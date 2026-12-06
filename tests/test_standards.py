@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from test_split_commands import callable_root_commands
 from test_task import story
 from test_worker import calls, install_claude
 
@@ -105,9 +106,9 @@ def test_36_client_apps_simple(repo, tmp_path):
         brief = calls(log)[-1]["brief"]
         assert f"`{(ROOT / 'src/forge/standards.md').as_posix()}`" in brief, item
 
-    # The separate command page names every command exposed by help, and nothing else.
+    # The command page names every callable command, including internal routes.
     table: set[str] = set()
-    for name in re.search(r"\{([^}]+)\}", repo.forge("--help").stdout)[1].split(","):
+    for name in callable_root_commands(repo):
         # Only the commands section lists subcommands; option choices are not commands.
         subs = re.search(r"(?m)^commands:\n\s+\{([^}]+)\}", repo.forge(name, "--help").stdout)
         table |= {f"{name} {sub}" for sub in subs[1].split(",")} if subs else {name}

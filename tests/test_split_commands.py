@@ -21,59 +21,50 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Amend now offers --append alongside --done and describes the preview of both texts.
 # Open decisions adds listing and answer commands to the existing decision group.
 # Sign-off review stops add owner choices to decision accept, keeping the exact help contract.
-HELP_GOLDEN = {'': 'usage: forge [-h] [--version]\n'
-     '             '
-     '{init,sync,doctor,test,migrate,upgrade,next,board,lanes,stop,start,ask,story,read,assign,task,fix,work,handback,close,merge,land,release,spec,decision,roadmap,hook}\n'
-     '             ...\n'
-     '\n'
-     'Forge takes a story from approval to a merged pull request.\n'
-     '\n'
-     'options:\n'
-     '  -h, --help            show this help message and exit\n'
-     "  --version             show program's version number and exit\n"
-     '\n'
-     'commands:\n'
-     '  '
-     '{init,sync,doctor,test,migrate,upgrade,next,board,lanes,stop,start,ask,story,read,assign,task,fix,work,handback,close,merge,land,release,spec,decision,roadmap,hook}\n'
-     '    init                Set up a new repo: forge.toml, the docs skeleton, the\n'
-     '                        first commit, then sync\n'
-     '    sync                Write the generated adapter files and git hooks for\n'
-     '                        the pinned version\n'
-     '    doctor              Check tools, versions, hooks, adapter drift and the\n'
-     '                        named CI checks\n'
-     "    test                Run tests in the machine test lane; --change selects\n"
-     "                        related tests and checks\n"
-     '    migrate             Move a client from the copied-in Forge to v1 in one\n'
-     '                        pull request\n'
-     '    upgrade             Upgrade Forge in this repo to a release, or the\n'
-     '                        newest, through one fix\n'
-     '    next                Say where things stand and give the exact next command\n'
-     '    board               Open the live board page on this computer\n'
-     "    lanes               Show this release's machine-wide runs\n"
-     '    stop                Stop a running or waiting run (only a person)\n'
-     '    start               Choose how an idea starts\n'
-     '    ask                 Ask Codex, Claude or Gemini a question in a read-only\n'
-    '                        turn\n'
-     '    story               Start a story, or record its outcome\n'
-     '    read                Run a round of the cold read of a story doc, spec or\n'
-     '                        decision\n'
-     '    assign              Give a story or part to a developer by GitHub username\n'
-     '    task                Start a task\n'
-     '    fix                 Start a fix, let it go over the fix limit, or change\n'
-     '                        its done-when\n'
-     '    work                Run the configured worker on a task or fix\n'
-     '    handback            Record the result of a session subagent\n'
-     '    close               Close a task or fix by the close rule\n'
-     '    merge               Merge a ready item when this repo allows it\n'
-     '    land                Build, close, fix and merge a task or fix\n'
-     '    release             Publish the latest tested default commit to the\n'
-     '                        release branch\n'
-     '    spec                Save and confirm specs, weigh whether a build pays\n'
-     '                        back, and record its result\n'
-     '    decision            Write, accept, list and answer decisions\n'
-     '    roadmap             Add and retire roadmap items\n'
-     '    hook                Internal: the one entry point that git hooks, host\n'
-     '                        hooks and CI call\n',
+# Root help used to show one list, including internal routes. The public
+# sections replace that list, and direct help remains in this same matrix.
+HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
+                   '\n'
+                   'Forge takes a story from approval to a merged pull request.\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help  show this help message and exit\n'
+                   "  --version   show program's version number and exit\n"
+                   '\n'
+                   'Everyday:\n'
+                   '  start     Choose how an idea starts\n'
+                   '  next      Say where things stand and give the exact next command\n'
+                   '  board     Open the live board page on this computer\n'
+                   "  lanes     Show this release's machine-wide runs\n"
+                   '  ask       Ask Codex, Claude or Gemini a question in a read-only turn\n'
+                   '  work      Run the configured worker on a task or fix\n'
+                   '  test      Run tests in the machine test lane; --change selects related tests\n'
+                   '            and checks\n'
+                   '  close     Close a task or fix by the close rule\n'
+                   '  land      Build, close, fix and merge a task or fix\n'
+                   '  merge     Merge a ready item when this repo allows it\n'
+                   '\n'
+                   'Advanced:\n'
+                   '  init      Set up a new repo: forge.toml, the docs skeleton, the first\n'
+                   '            commit, then sync\n'
+                   '  sync      Write the generated adapter files and git hooks for the pinned\n'
+                   '            version\n'
+                   '  doctor    Check tools, versions, hooks, adapter drift and the named CI\n'
+                   '            checks\n'
+                   '  migrate   Move a client from the copied-in Forge to v1 in one pull request\n'
+                   '  upgrade   Upgrade Forge in this repo to a release, or the newest, through\n'
+                   '            one fix\n'
+                   '  stop      Stop a running or waiting run (only a person)\n'
+                   '  story     Start a story, or record its outcome\n'
+                   '  read      Run a round of the cold read of a story doc, spec or decision\n'
+                   '  assign    Give a story or part to a developer by GitHub username\n'
+                   '  task      Start a task\n'
+                   '  fix       Start a fix, let it go over the fix limit, or change its done-when\n'
+                   '  release   Publish the latest tested default commit to the release branch\n'
+                   '  spec      Save and confirm specs, weigh whether a build pays back, and\n'
+                   '            record its result\n'
+                   '  decision  Write, accept, list and answer decisions\n'
+                   '  roadmap   Add and retire roadmap items\n',
  'decision': 'usage: forge decision [-h] {new,accept,open,answer} ...\n'
              '\n'
              'Write, accept, list and answer decisions\n'
@@ -572,6 +563,14 @@ def _copy_forge(repo, tmp_path):
         encoding="utf-8",
     )
     return package
+
+
+def callable_root_commands(repo):
+    # An invalid choice still reports the parser's full inventory, including
+    # internal routes that are deliberately absent from root help.
+    invalid = repo.forge("unknown-command")
+    assert invalid.returncode != 0 and "invalid choice" in invalid.stderr
+    return invalid.stderr.split("{", 1)[1].split("}", 1)[0].split(",")
 
 
 def commands_keep_their_help_and_register_a_new_owner(repo, tmp_path, monkeypatch):
