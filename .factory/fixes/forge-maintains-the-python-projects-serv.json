@@ -1,0 +1,46 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/forge-maintains-the-python-projects-serv",
+  "done_when": "After checking each audit finding against code references and Git history, Forge generates Python services from the marked Projects starter and removes only confirmed duplication while the existing Python and TypeScript feature checks still pass.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/feature_api.py",
+    "src/forge/feature_python.py",
+    "src/forge/feature_python_contracts.py",
+    "src/forge/feature_python_tests.py",
+    "src/forge/feature_python_tools.py",
+    "src/forge/feature_tests.py",
+    "src/forge/templates/starter-python/apps/api/app/projects/service.py",
+    "tests/test_agent_ready.py",
+    "tests/test_feature_access.py",
+    "tests/test_feature_command.py",
+    "tests/test_feature_projects.py",
+    "tests/test_mcp.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:28:33.769237+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-06T16:28:33.050807+00:00",
+    "predicted_files": [
+      "src/forge/feature_api.py",
+      "src/forge/feature_python.py",
+      "src/forge/feature_python_contracts.py",
+      "src/forge/feature_python_tests.py",
+      "src/forge/feature_python_tools.py",
+      "src/forge/feature_tests.py",
+      "src/forge/templates/starter-python/apps/api/app/projects/service.py"
+    ],
+    "question": "Allow this fix to change 7 code files: src/forge/feature_api.py, src/forge/feature_python.py, src/forge/feature_python_contracts.py, src/forge/feature_python_tests.py, src/forge/feature_python_tools.py, src/forge/feature_tests.py, src/forge/templates/starter-python/apps/api/app/projects/service.py?",
+    "wait_id": "e69053ef-5ae7-457f-b8bf-1909b607566e"
+  },
+  "touch_tracking": true,
+  "why": "Forge maintains the Python Projects service and much of its generated counterpart separately, so changes can drift between them, and several generator modules repeat the same helper logic."
+}
