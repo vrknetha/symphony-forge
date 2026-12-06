@@ -39,6 +39,8 @@ ROUTES = {
 }
 GROUP_OWNERS = {"story": "story", "task": "task", "fix": "task", "spec": "records",
                 "decision": "records", "roadmap": "records", "hook": "nextstep"}
+EVERYDAY = ("start", "next", "board", "lanes", "ask", "work", "test", "close", "land", "merge")
+INTERNAL = {"hook", "handback"}
 
 
 class _Commands(argparse._SubParsersAction):
@@ -68,6 +70,15 @@ class _Commands(argparse._SubParsersAction):
         return [self._ChoicesPseudoAction(name, [], self._description(self.prefix + name))
                 for name in self._name_parser_map]
 
+    def format_root_help(self, formatter: argparse.HelpFormatter) -> str:
+        advanced = [name for name in self.choices if name not in INTERNAL and name not in EVERYDAY]
+        for title, names in (("Everyday", EVERYDAY), ("Advanced", advanced)):
+            formatter.start_section(title)
+            for name in names:
+                formatter.add_argument(self._ChoicesPseudoAction(name, [], self._description(name)))
+            formatter.end_section()
+        return formatter.format_help()
+
     def __call__(self, parser: Any, namespace: Any, values: Any, option_string: Any = None) -> None:
         name = values[0]
         if name in self._name_parser_map and self._name_parser_map[name] is None:
@@ -93,10 +104,17 @@ class _Parser(argparse.ArgumentParser):
         repo.refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
 
 
+class _RootParser(_Parser):
+    commands: _Commands
+
+    def format_help(self) -> str:
+        return super().format_help() + "\n" + self.commands.format_root_help(self._get_formatter())
+
+
 @functools.cache
 def _parser() -> _Parser:
-    parser = _Parser(prog="forge",
-                     description="Forge takes a story from approval to a merged pull request.")
+    parser = _RootParser(prog="forge", usage="%(prog)s [-h] [--version] command ...",
+                         description="Forge takes a story from approval to a merged pull request.")
     parser.add_argument("--version", action="version", version=f"forge v{__version__}")
     declarations: dict[str, dict[str, Any]] = {}
 
@@ -111,7 +129,8 @@ def _parser() -> _Parser:
                 if isinstance(target, ast.Name) and target.id in ("COMMANDS", "GROUP_HELP")}
         return declarations[owner]
 
-    parser.add_subparsers(action=_Commands, required=True, title="commands", prefix="", load=load)
+    parser.commands = parser.add_subparsers(action=_Commands, prog=parser.prog, required=True,
+                                            help=argparse.SUPPRESS, prefix="", load=load)
     return parser
 
 
