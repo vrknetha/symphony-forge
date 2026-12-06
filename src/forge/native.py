@@ -378,6 +378,15 @@ def cancel(entry: dict[str, Any]) -> None:
                 lock.unlink(missing_ok=True)
 
 
+def opening_pin(top: Path, item: str) -> str:
+    """Read the build round's pin before handback restores any settings it changed."""
+    pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
+    if not pending.get("head"):
+        return ""
+    handed = repo.run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
+    return repo._pin(handed.stdout)
+
+
 def handback(args: Any) -> int:
     from forge import story
 
