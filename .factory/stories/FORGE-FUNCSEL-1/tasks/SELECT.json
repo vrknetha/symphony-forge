@@ -199,5 +199,9 @@
     "round": 3
   },
   "tool": "claude",
+  "touch_ids": [
+    "3b5415f835004e1338c4fd90"
+  ],
+  "touches": 1,
   "worker": "claude"
 }
