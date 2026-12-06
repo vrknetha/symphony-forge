@@ -1,6 +1,7 @@
 """The pending report and the next work round use the right Forge after an upgrade."""
 import re
 import sys
+import tomllib
 
 from conftest import ROOT, _install
 from test_close import env  # noqa: F401
@@ -24,6 +25,14 @@ def test_1_pending_handback_runs_the_release_that_opened_the_round(rounds, monke
     config = (where / "forge.toml").read_text("utf-8")
     _advance(environment, remote, "forge.toml", _old_pin(config))
     _earlier_release(environment)
+    # Supply the current release to Git hooks even before it is published.
+    version = tomllib.loads(config)["version"].removeprefix("v")
+    current = (environment.tmp / "current-bin" / "forge").as_posix()
+    _install(repo.bin, "uvx", f"""#!{sys.executable}
+import subprocess, sys
+assert sys.argv[1:5] == ["-q", "--from", "symphony-forge=={version}", "forge"], sys.argv
+sys.exit(subprocess.call([sys.executable, {current!r}, *sys.argv[5:]], timeout=60))
+""")
     number, _ = _handout(host)
     launcher.write_text(installed, "utf-8")
     _advance(environment, remote, "forge.toml", 'repo = "forge-source"\n' + config)
