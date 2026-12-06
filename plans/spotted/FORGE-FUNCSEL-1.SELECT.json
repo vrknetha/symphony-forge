@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_aha_demo.py\tOn the default branch, forge decision accept client-signoff fails with \"git rev-parse failed: ambiguous argument ''\", so the sign-off review test fails in both its init and sync cases.",
+      "kind": "bug",
+      "path": "tests/test_aha_demo.py",
+      "line": 135,
+      "text": "On the default branch, forge decision accept client-signoff fails with \"git rev-parse failed: ambiguous argument ''\", so the sign-off review test fails in both its init and sync cases.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_fix_merging_the_default_branch_into_a_task_m.py\tOn the default branch, close no longer writes the dismissed-finding line into the pull request body after a later review.",
       "kind": "bug",
       "path": "tests/test_fix_merging_the_default_branch_into_a_task_m.py",

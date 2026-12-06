@@ -99,56 +99,21 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ad8ab9548329c0659272ef849c9c8f23daeb10a9009d864afaaf26841cff6427",
-    "changed": "8694d75f9c7a14e294e33257eb4f053eec44ccc5cb5bcd17bfc21ef9d59a5300",
-    "commit": "470800779581838bb687b4a18ac7ecdacd52864a",
-    "dismissals": [
-      {
-        "because": "known: Named follow-up at the round limit",
-        "carried": true,
-        "finding": 1
-      },
-      {
-        "because": "known: Named follow-up at the round limit",
-        "carried": true,
-        "finding": 2
-      }
-    ],
+    "branch_diff": "b954e349f2d7e072dca8bef9aebec0f4eaa19ade06dfcf107df292453f213d18",
+    "changed": "75aba818794bb5747ab6f1b5c0d5bf0ded0ddcc6d2c687eac49f5881f225f73d",
+    "commit": "d8211b7e87385ade6cff0207f70f8133eb92959d",
+    "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4,
-      "2": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a grouped PR job has downloaded a release map before running this test. When `maps` omits group 1, `_run` leaves the parent job's map path and tag in the environment. Group 1 can then report a release mismatch, which fails the assertion that no map was downloaded. Clear `FORGE_FUNCTION_MAP_PATH` and `FORGE_FUNCTION_MAP_TAG` inside each group's environment before applying its explicit map settings.",
-        "file": "tests/test_function_selection.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 83,
-        "priority": "P1",
-        "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client configures `tests/test_required.py::test_required` and runs `forge test --change`. The assertions at lines 215\u2013216 pass if both runs skip that required test, even if both receipt sets are empty. Give the fixture a test the ordinary file picker selects and assert that it and the required test ran both with and without the map. The one-group comparison at lines 176\u2013179 also changes the source under test between runs. Use the same source change for both so the comparison isolates the map setting.",
-        "file": "tests/test_function_selection.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 215,
-        "priority": "P1",
-        "title": "Test: New and existing client repositories keep their current test selection behavior.",
-        "work": 2
-      }
-    ],
-    "id": "33bb7ae7-808d-4658-99f4-c552743a1327",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b7149100-b700-4edf-899f-114cf4076a86",
     "last_finding_number": 4,
     "status": "clean"
   },
   "reviewer": "codex",
   "round": 5,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -195,6 +160,10 @@
       "at": "2026-12-06T06:10:13.891680+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T06:33:02.706288+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
