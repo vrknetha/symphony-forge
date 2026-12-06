@@ -6,11 +6,15 @@
 
 - In repos where tests run in CI, builders run a time-limited check for files they changed in the current build or repair round. They fix failures they find and rerun the check before handing back the work. The regular checks cover tests that run out of time or cannot be safely selected for a local run. Builders in repos that test locally keep their existing check across the whole change. (Source: your request, 4 Dec 2026)
 
+- Builders run Forge’s existing checks for proof list entries, applicable UI rules and configured fast lint before handing back a build or repair round.
+
 Design: none (the check runs inside the existing builder round)
 
 ## Why
 
 On Forge’s merged pull requests from 25 Nov to 3 Dec, tests failed after the build in 68 of 209 story-part rounds and 55 of 234 fix rounds. Serious review findings also caught existing tests broken by removed names or arguments.
+
+Forge can first report these mechanical failures after handback, costing another builder round. The December 6 audit found that 8 of 62 measured story parts merged in one round.
 
 ## Done when
 
@@ -19,6 +23,12 @@ On Forge’s merged pull requests from 25 Nov to 3 Dec, tests failed after the b
 3. **The builder fixes and reruns failures from the round check within the same round. Local-test repos keep their existing builder test run across the whole change.**
 4. **CI continues to run as before.**
 5. **The worker brief and shared guide describe the new step, which ships in the next release for new client repos at setup and existing client repos on upgrade.**
+
+6. **Each applicable check reports failures while the builder can still fix them, and the builder reruns the failed checks before handback.**
+7. **The round reuses Forge’s existing check rules, and close and CI keep their current coverage.**
+8. **The builder brief and shared guide explain the step for new and newly adopted repos at setup and for existing repos on upgrade.**
+
+<!-- Update the tasks and evidence for the added idea. -->
 
 ## Risks
 
