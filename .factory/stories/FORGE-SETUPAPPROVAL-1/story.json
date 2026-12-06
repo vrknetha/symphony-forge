@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-SETUPAPPROVAL-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-06T15:34:31.646633+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Set up Forge and approve plans from any supported agent",
+  "touch_tracking": true,
+  "touches": 0
+}
