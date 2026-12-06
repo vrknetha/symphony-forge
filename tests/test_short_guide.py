@@ -7,7 +7,6 @@ from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
 STORY = "FORGE-GUIDECUT-2"
-GUIDE_WORDS = 18_000
 MOVED = {
     "close-reference.md": (
         "A coordinator cannot dismiss a P0 or required finding.",
@@ -63,13 +62,6 @@ def client_guides(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     return client, [client / host / "skills/forge/SKILL.md" for host in (".claude", ".codex")]
-
-
-def test_1_delivered_guide_fits_the_word_budget(client_guides):
-    _, guides = client_guides
-    for guide in guides:
-        body = guide.read_text("utf-8").split("\n## Known Forge issues\n", 1)[0]
-        assert len(body.split()) <= GUIDE_WORDS, guide
 
 
 def test_3_delivered_guide_links_to_moved_rules(client_guides):

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useState, type ReactNode } from "react"
 import { CircleAlert, Inbox, type LucideIcon } from "lucide-react"
 import { Button } from "./ui/button"
 import {
@@ -17,27 +17,22 @@ const skeletonDelay = 200
 const minimumSkeletonTime = 400
 
 function useLoadingView(loading: boolean) {
-  const started = useRef<number | null>(null)
   const [keepView, setKeepView] = useState(false)
+  const showView = loading || keepView
 
   useLayoutEffect(() => {
-    if (loading) {
-      started.current = performance.now()
-      setKeepView(true)
-      return
-    }
-    if (started.current === null) return
+    if (!showView) return
 
-    const elapsed = performance.now() - started.current
-    if (elapsed < skeletonDelay || elapsed >= skeletonDelay + minimumSkeletonTime) {
-      setKeepView(false)
-      return
+    // Hold the view only while the skeleton rows need their minimum display time.
+    const holdTimer = setTimeout(() => setKeepView(true), skeletonDelay)
+    const releaseTimer = setTimeout(() => setKeepView(false), skeletonDelay + minimumSkeletonTime)
+    return () => {
+      clearTimeout(holdTimer)
+      clearTimeout(releaseTimer)
     }
-    const timer = setTimeout(() => setKeepView(false), skeletonDelay + minimumSkeletonTime - elapsed)
-    return () => clearTimeout(timer)
-  }, [loading])
+  }, [showView])
 
-  return loading || keepView
+  return showView
 }
 
 function LoadingState({ label = "Loading", rows = 3 }: { label?: string; rows?: number }) {

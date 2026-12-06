@@ -108,7 +108,13 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         part = committed[len(template.rstrip("\n")):]  # the open known issues follow the template
         expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + part.rstrip("\n")
         for host in (".claude", ".codex"):
-            assert upgrade.repo.git("show", f"fix/{name}:{host}/skills/forge/SKILL.md") == expected
+            folder = f"fix/{name}:{host}/skills/forge"
+            guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
+            assert guide == expected
+            assert "](prototype-reference.md#mainline-deploy)" in guide
+            deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
+            assert "## Mainline Deploy\n" in deployment
+            assert "Deploy dev, and wait until dev reports healthy" in deployment
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path

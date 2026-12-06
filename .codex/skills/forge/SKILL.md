@@ -82,50 +82,8 @@ sign-off through the normal flow.
 
 ### Mainline Deploy
 
-Mainline Deploy is available to install through the organization's plugin catalog. Do not assume
-that the plugin and MCP are installed or that the user is signed in.
-Use Mainline Deploy only when the user explicitly requests deployment. First check whether it is
-installed in the current host. If it is missing, use the organization's plugin catalog and the
-host's installation flow. Do not invent an installation command or marketplace address.
-Then follow the Mainline Deploy skill. Check OAuth sign-in and have the user complete it if needed.
-Wait for successful authentication before deployment. Installation alone does not mean the user is signed in.
-Deploy only the requested app to the requested environment. A build, fix, merge, ship/land request,
-successful test or review, demo preparation, or Forge next step does not by itself authorize deployment.
-Do not install Mainline or start OAuth sign-in for those requests. An explicit request such as
-"deploy this to staging" or "publish this on Mainline" needs no separate routine deployment approval.
-
-Our deploy platform reads `services.toml` at the repo root: one `[[service]]` per service,
-with `name`, `dockerfile`, `port`, `health`, `expose` (`main`, `subdomain` or `internal`) and,
-when needed, `subdomain` and `command`, and `mcp` with the path of the service's MCP server;
-deploy.md in Forge's conventions has the details.
-Close refuses a list that names a Dockerfile the branch does not have or does not have
-exactly one `main` service. When a client repo has a Dockerfile and no `services.toml`, write
-it before the first deployment the owner asks for: one service per Dockerfile the app runs,
-the port from its `EXPOSE` line and the health path from the code. Show it to the owner and
-ask with options: confirm it, or change a service's exposure. Then merge it in a fix. The
-owner picks the main subdomain on the platform, so the list does not hold it.
-In a starter app, the API service has mcp = "/mcp".
-
-The first deployment that the owner asks for in a client repo is its deploy setup, and that
-request is the explicit request above. Follow the installed Mainline Deploy skill in this
-order, and skip a step that is already done:
-
-1. Have the owner sign in in the browser with Google or GitHub, and wait until the sign-in
-   succeeds.
-2. Connect the client GitHub repository.
-3. Read `services.toml`. When the repo has none, write it as the paragraph above says and get
-   the owner's confirmation.
-4. Set the main subdomain that the owner picks.
-5. Set each variable that `.env.example` names, with the values the owner gives, except the
-   ones that the platform provides, such as `DATABASE_URL`.
-6. Deploy dev, and wait until dev reports healthy. Always deploy dev first.
-
-After the setup, do not deploy. Mainline deploys dev at each merge to the default branch and
-a preview for each pull request. These deploys are Mainline's, not an agent's, and need no
-request. Production changes only when a person presses Promote in Mainline. Never deploy or
-promote production, also when the owner asks: tell them to press Promote in Mainline. When
-the owner asks for another deployment after the setup, tell them that Mainline deploys dev at
-the next merge.
+Use Mainline Deploy only when the user explicitly requests deployment. Open the
+[Mainline setup and deployment rules](prototype-reference.md#mainline-deploy).
 
 | The human says | Run |
 |---|---|
