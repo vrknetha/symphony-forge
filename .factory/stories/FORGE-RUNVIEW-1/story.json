@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c56-93ad-7cd2-b7a4-de8414307584",
+    "head": null,
+    "start": "e248a20cb66b135d5fddf6f038a10c0366a26697"
+  },
   "doc": "plans/FORGE-RUNVIEW-1.md",
   "human_touches": 0,
   "status": "planning",
