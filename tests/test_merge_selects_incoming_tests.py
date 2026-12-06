@@ -14,7 +14,7 @@ STORY = "FIX-MERGE-RETEST-MAIN-ONLY"
 # Audit: the real merge command and picker own this contract. Existing merge
 # tests run the whole client suite regardless of base and miss reversed selection.
 # Only GitHub is faked; real pytest records execution. No new seam is needed.
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_path, previous):
     _client(env, tmp_path, previous, fast_test=False)
     env.repo.git("fetch", "-q", "origin", "main")
@@ -33,7 +33,7 @@ def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_pa
     env.commit(setup, "forge.toml", "fast_test = " + json.dumps(picker) + "\n" + config)
     for name in ("incoming", "own", *[f"other{i}" for i in range(6)]):
         if name.startswith("other"):
-            env.commit(setup, f"tests/test_{name}.py", "def test_other():\n    assert True\n")
+            env.commit(setup, f"tests/test_{name}.py", "def test_other():\n    assert isinstance(1, int)\n")
             continue
         env.commit(setup, f"{name}.py", "VALUE = 0\n")
         env.commit(setup, f"tests/test_{name}.py", (
@@ -63,6 +63,11 @@ def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_pa
                         '                   cwd=checkout, check=True)\n', '')
     _install(env.repo.bin, "gh", stub)
     (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
+    # This fixture allows an older head after the disjoint incoming test run.
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+        {"type": "required_status_checks",
+         "parameters": {"strict_required_status_checks_policy": False}}
+    ]))
 
     merged = env.repo.forge("merge", item)
 

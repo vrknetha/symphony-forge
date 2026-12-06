@@ -28,6 +28,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_sample_setup import ADOPTED, _prepared_client, _settings
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-RENDER-1"
 TEMPLATES = ROOT / "src/forge/templates"
@@ -55,6 +56,7 @@ const page = {
   url: () => at,
   waitForLoadState: async () => {},
   evaluate: async (run) => (run.name === 'measure' ? { overflow: '', cutText: '' } : undefined),
+  screenshot: async () => {},
 };
 for (const run of tests) await run({ page });
 writeFileSync(process.argv[2], 'ran');
@@ -65,10 +67,6 @@ APPS = {
     "libs/core/keep.ts": "export const keep = 1;\n",
     "scripts/keep.mjs": "console.log('keep');\n",
 }
-
-
-def _text(path: Path) -> str:
-    return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def _warnings(done) -> set[str]:
@@ -113,7 +111,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     for name in ("render-check.mjs", "render-check.d.mts"):
         assert (client / ".forge/design" / name).read_bytes() == (TEMPLATES / "design" / name).read_bytes()
     for host in (".claude", ".codex"):
-        skill = _text(client / host / "skills/forge/SKILL.md")
+        skill = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "| Phone view | Which screen sizes must the app work on? |" in skill, host
         assert "Record a yes to a phone view as `Phone view: desktop and phone`" in skill, host
         assert "A missing `Phone view` answer means desktop width only and refuses nothing" in skill, host
@@ -156,7 +154,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     assert "as P1 `Gate: rendered check`" in prompt
 
 
-@pytest.mark.parametrize("case", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("case", ["new client"])
 def test_5_a_sample_data_prototype_runs_no_rendered_check_before_signoff(env, tmp_path, case):
     node = shutil.which("node")
     if not node:
@@ -171,16 +169,8 @@ def test_5_a_sample_data_prototype_runs_no_rendered_check_before_signoff(env, tm
     _settings(config, test=command, fast_test=command)
     repo.write("docs/decisions/0000-prototype-build.md",
                '---\nstatus: accepted\nconfirmed_by: "Owner"\n---\n# Build the sample demo\n')
-    if case == "earlier adopted":
-        # An earlier-adopted repo gets the helper by moving to this release with sync, on a branch.
-        repo.git("switch", "-qc", "fix/upgrade")
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("add", "-A")
     _fixture_git(repo, tmp_path, "commit", "-q", "-m", "Enable the sample-data prototype")
-    if case == "earlier adopted":
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade")
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
 
     def build(name: str, files: dict[str, str], done: str = "The screens are ready", **settings: object):

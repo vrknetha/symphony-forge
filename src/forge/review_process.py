@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import runpy
 import shutil
 import signal
@@ -132,6 +133,7 @@ def main() -> None:
         return
     implementation = entry.__globals__
     validate = implementation["validate_report"]
+    review_pass = threading.local()  # Parallel sign-off passes validate on their own threads.
     if os.name != "nt":
         def terminate_engine(proc: subprocess.Popen[Any], *args: Any, **kwargs: Any) -> None:
             # Engines share close's group, so a per-engine timeout must stop
@@ -143,13 +145,31 @@ def main() -> None:
     def validate_paths(report: Any, repo: Path, *args: Any) -> None:
         # Translate checkout and disposable review-tree paths before the helper rejects absolute paths.
         changed = args[0] if args and isinstance(args[0], (set, frozenset)) else set()
+        dropped_all = False
         if isinstance(report, dict) and isinstance(report.get("findings"), list):
+            kept = []
             for finding in report["findings"]:
                 location = finding.get("code_location") if isinstance(finding, dict) else None
                 file = location.get("file_path") if isinstance(location, dict) else None
                 if isinstance(file, str):
-                    location["file_path"] = _relative_path(file, roots, changed)
-        validate(report, repo, *args)
+                    path = _relative_path(file, roots, changed).replace("\\", "/")
+                    location["file_path"] = path
+                    if path.startswith("/") or re.match(r"^[A-Za-z]:/", path):
+                        print("Forge dropped a review finding because its file is outside the review checkout.",
+                              file=sys.stderr)
+                        continue
+                kept.append(finding)
+            dropped_all = bool(report["findings"]) and not kept
+            report["findings"] = kept
+        try:
+            validate(report, repo, *args)
+        except (SystemExit, ValueError, RecursionError) as error:
+            if refusal := getattr(review_pass, "tool_refusal", ""):
+                raise SystemExit(f"{refusal}. {' '.join(str(error).split())}") from None
+            raise
+        if dropped_all and report["overall_correctness"] == "patch is incorrect":
+            report["overall_correctness"] = "patch is correct"
+            report["overall_explanation"] = "The review cited only files outside the review checkout."
 
     implementation["validate_report"] = validate_paths
     if os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity":
@@ -168,9 +188,10 @@ def main() -> None:
                 for candidate in (copy, copy.resolve()):
                     if candidate not in roots:
                         roots.append(candidate)
-                return antigravity.review_engine(
+                text, review_pass.tool_refusal = antigravity.review_engine(
                     top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
-                    context["model"], context["effort"], Path(context["spent"]))
+                    context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"])
+                return text
 
         implementation["run_engine"] = run_engine
     if mode == "serial":

@@ -15,9 +15,7 @@ from test_worker_liveness_controls_next_step import live_identity
 STORY = "FIX-STALE-WORKER-RUNNING"
 
 
-@pytest.mark.parametrize("client, leftover", [
-    (False, ""), (False, "legacy"), (False, "current"), (True, "legacy"),
-], indirect=["client"], ids=["new-handback", "new-legacy-leftover", "new-leftover", "adopted-leftover"])
+@pytest.mark.parametrize("client, leftover", [(False, ""), (False, "legacy"), (False, "current")], indirect=["client"], ids=["new-handback", "new-legacy-leftover", "new-leftover"])
 def test_1_handback_releases_the_lock_of_a_completed_round(client, monkeypatch, tmp_path, leftover):
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("CLAUDECODE", "1")

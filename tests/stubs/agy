@@ -33,6 +33,7 @@ def update(**data):
 record(argv=sys.argv[1:], cwd=str(Path.cwd()))
 profile = Path(sys.argv[sys.argv.index("--gemini-dir") + 1])
 model = "gemini-4-argon"
+review_session = None
 effort = "low"
 models = [model, "gemini-3.8-flash"]
 if os.environ.get("STUB_AGY_PLAN") != "plus":
@@ -85,6 +86,66 @@ for line in sys.stdin:
     elif method == "session/prompt":
         if os.environ.get("STUB_AGY_HOLD"):
             continue
+        recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
+        ask_file = os.environ.get("STUB_AGY_ASK_FILE")
+        if recovery and review_session == session:
+            if recovery == "connection-error":
+                send(id=identifier, error={"code": -32000, "message": "Review connection lost"})
+                continue
+            if answer := os.environ.get("STUB_AGY_READ_ANSWER"):
+                update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": answer})
+                send(id=identifier, result={"stopReason": "end_turn"})
+                continue
+            send(id="review-read", method="session/request_permission", params={
+                "toolCall": {"kind": "read", "locations": [{"path": ask_file or "app.py"}]},
+                "options": [{"kind": "allow_once", "optionId": "yes"}],
+            })
+            permission = json.loads(next(sys.stdin))
+            if permission["result"]["outcome"].get("optionId") != "yes":
+                raise RuntimeError("The reader could not read the requested file")
+            update(sessionUpdate="agent_message_chunk", content={
+                "type": "text", "text": Path(ask_file).read_text(encoding="utf-8").strip() if ask_file else json.dumps({
+                    "review_completion": "complete", "overall_correctness": "patch is correct",
+                    "overall_confidence": 1,
+                    "overall_explanation": Path("app.py").read_text(encoding="utf-8").strip(),
+                    "findings": [],
+                }),
+            })
+            send(id=identifier, result={"stopReason": "end_turn"})
+            continue
+        if recovery:
+            review_session = session
+        if refusal := os.environ.get("STUB_AGY_REVIEW_PERMISSION"):
+            if not ask_file:
+                update(sessionUpdate="agent_message_chunk", content={
+                    "type": "text", "text": "I will inspect the patch.",
+                })
+            tool = {"toolCallId": "review-tool", "kind": "execute", "name": "run_command",
+                    "title": "Inspect rate limit configuration"}
+            if refusal != "id-only":
+                update(sessionUpdate="tool_call", status="pending", **tool)
+            if refusal in ("request", "id-only"):
+                send(id="review-tool", method="session/request_permission", params={
+                    "toolCall": {"toolCallId": tool["toolCallId"]},
+                    "options": [{"kind": "allow_once", "optionId": "yes"},
+                                {"kind": "reject_once", "optionId": "no"}],
+                })
+                decision = json.loads(next(sys.stdin))
+                if decision["result"]["outcome"].get("optionId") != "no":
+                    raise RuntimeError("The read-only review must refuse the command")
+            else:
+                settings = json.loads((profile / "antigravity-cli/settings.json").read_text("utf-8"))
+                if "command(*)" not in settings["permissions"]["deny"]:
+                    raise RuntimeError("The read-only profile must refuse the command")
+                update(sessionUpdate="tool_call_update", toolCallId=tool["toolCallId"],
+                       status="failed", rawOutput="permission check failed")
+        if recovery:
+            result = {"stopReason": recovery}
+            if recovery == "connection-error":
+                result = {"stopReason": "end_turn",
+                          "usage": {"inputTokens": 200, "cachedReadTokens": 1000, "outputTokens": 300}}
+            send(id=identifier, result=result)
+            continue
         if names := os.environ.get("STUB_AGY_SHOW"):
             settings = json.loads((profile / "antigravity-cli/settings.json").read_text("utf-8"))
             permissions = settings.get("permissions", {})
@@ -129,13 +190,23 @@ for line in sys.stdin:
             })
         if os.environ.get("STUB_AGY_DIRTY"):
             Path("antigravity.txt").write_text("Antigravity worked.\n", encoding="utf-8")
+        if os.environ.get("STUB_AGY_BUILD"):
+            subprocess.run(["forge", "test"], check=True, capture_output=True)
+            subprocess.run(["git", "add", "remote-proof.json"], check=True)
+            subprocess.run(["git", "commit", "-qm", "Build with Antigravity"], check=True)
+            if gate := os.environ.get("STUB_AGY_BUILD_GATE"):
+                import time
+                deadline = time.monotonic() + 60
+                while not Path(gate).exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                assert Path(gate).exists()
         if os.environ.get("STUB_AGY_COMMIT"):
             Path("antigravity.txt").write_text(f"{session} {effort}\n", encoding="utf-8")
             subprocess.run(["git", "add", "antigravity.txt"], check=True)
             subprocess.run(["git", "commit", "--allow-empty", "-qm", "Build with Antigravity"], check=True)
-        update(sessionUpdate="agent_message_chunk", content={
-            "type": "text", "text": os.environ.get("STUB_AGY_REVIEW", "Built it."),
-        })
+        text = os.environ.get("STUB_AGY_REVIEW", "" if refusal else "Built it.")
+        if text:
+            update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
         usage = {"inputTokens": 200, "outputTokens": 300, "thoughtTokens": 120}
         if not os.environ.get("STUB_AGY_NO_CACHE"):
             usage["cachedReadTokens"] = 1000

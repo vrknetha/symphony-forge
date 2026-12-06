@@ -109,7 +109,7 @@ def test_1_one_plan_approval_opens_the_prototype_gates(env, tmp_path, case):
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stdout + shown.stderr
-    assert "Write the prototype plan" not in shown.stdout
+    assert "Merged and waiting for a release: Write the prototype plan." in shown.stdout
     if case == "adopted live app":
         started = repo.forge("story", "new", "SHOP", "Shoppers save baskets")
         assert started.returncode == 0, started.stdout + started.stderr

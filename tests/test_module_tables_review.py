@@ -38,7 +38,7 @@ SIGNOFF_RULE = (
 )
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_path, monkeypatch, adopted):
     # Test-audit: commands own prompt delivery and the hold, including low model scores.
     # Existing floor tests cover other titles, so miss this rule being absent or unscored.
@@ -60,7 +60,9 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
 
     with monkeypatch.context() as patch:
         patch.setattr(repo, "git", fixture_git)
-        item, where = env.start_approved_task(STORY_DOC)
+        module_doc = STORY_DOC.replace("Shoppers can save their basket with one click",
+                                       "The basket module saves a shopper's basket")
+        item, where = env.start_approved_task(module_doc)
     log = install_claude(repo)
     worked = repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr
@@ -88,11 +90,12 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
     assert read.returncode == 0, read.stdout + read.stderr
     assert READ_RULE in " ".join(_read_prompt(repo).split())
     notes = (shop / "plans/MODULES.read.md").read_text("utf-8")
-    held = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)[0]
+    held, advisory = notes.split("1. Blocking:", 1)[1].split("2. Advisory:", 1)
     assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in held
     assert "below the bar" not in held
     assert "passed: no\n" in notes
-    assert "Disposition: keep - below the bar (follow-up)" in notes
+    assert "Gain 4, Work 1, Harm 1 (floor: module tables)" in advisory
+    assert "Disposition:" not in advisory
     assert "give finding 1" in repo.forge("next").stdout
 
     # Later findings keep their scores; fixing the current query releases normal close.

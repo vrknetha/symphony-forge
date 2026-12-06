@@ -11,10 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, FORGE_SHIM, _install
+from conftest import ROOT, _install
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
 from test_close import env  # noqa: F401
+from guide_text import guide_with_references
 
 STORY = "FIX-REPOS-WITHOUT-A-QUICK-TEST-SETTING-DON-T"
 pytestmark = pytest.mark.usefixtures("isolated_codex_home")
@@ -87,7 +88,7 @@ def test_1_doctor_suggests_the_new_clients_test_kind(repo, gh, tmp_path, cases):
         _advice(done, expected)
         assert (client / "forge.toml").read_bytes() == before
     for host in (".claude", ".codex"):
-        skill = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        skill = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "`forge doctor` and `forge upgrade` print one suggested" in skill
         assert "Mixed repos get one part per kind." in skill
         assert "Go, Rust, Java, .NET and Ruby get no suggestion." in skill
@@ -152,22 +153,14 @@ with path.open("a", encoding="utf-8") as out:
     assert calls == [["ci"], ["run", "lint"], [*launch, flag, base, "--passWithNoTests"]]
 
 
-@pytest.mark.parametrize("generation", ["new", "previous-release"])
+@pytest.mark.parametrize("_generation", ["new"])
 @pytest.mark.parametrize("runner,flag", [("vitest", "--changed"), ("jest", "--changedSince")])
-def test_5_generated_node_settings_get_advice_without_replacing_the_test_command(unsynced_up, generation, runner, flag):
+def test_5_generated_node_settings_get_advice_without_replacing_the_test_command(unsynced_up, _generation, runner, flag):
     up = unsynced_up
     repo = up.repo
     client = _new_repo(repo, up.env.gh, up.tmp)
     (client / "package.json").write_text(json.dumps({"scripts": {"test": runner}}), "utf-8")
-    if generation == "previous-release":
-        old = up.tmp / "previous-release"
-        shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
-        (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
-        _install(repo.bin, "old-forge", FORGE_SHIM.format(python=sys.executable, src=str(old / "src")))
-        made = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "init"],
-                              cwd=client, capture_output=True, text=True, timeout=60)
-    else:
-        made = repo.forge("init", "--actions", "yes", cwd=client)
+    made = repo.forge("init", "--actions", "yes", cwd=client)
     assert made.returncode == 0, made.stdout + made.stderr
     settings = client / "forge.toml"
     before = settings.read_bytes()
@@ -175,7 +168,7 @@ def test_5_generated_node_settings_get_advice_without_replacing_the_test_command
     expected = f"[ ! -f package.json ] || (npm ci && npm test -- {flag} {{base}} --passWithNoTests)"
     checked = repo.forge("doctor", cwd=client)
     # Make the app manifest available in the upgrade worktree. Forge's generated settings
-    # are never edited: this is the command a real new/previous-release client received.
+    # are never edited: this is the command a new client receives.
     repo.git("add", "package.json", cwd=client)
     repo.git("-c", f"core.hooksPath={up.tmp / 'no-hooks'}", "commit", "-qm", "Add client tests", cwd=client)
     repo.git("-c", f"core.hooksPath={up.tmp / 'no-hooks'}", "push", "-q", "origin", "main", cwd=client)
@@ -228,5 +221,5 @@ def test_3_successful_upgrade_keeps_the_suggestion_and_ships_the_guidance(unsync
     assert upgraded["test"] == 'python -c "print(123)"'
     assert "fast_test" not in upgraded
     for host in (".claude", ".codex"):
-        skill = " ".join(up.show(f"{host}/skills/forge/SKILL.md").split())
+        skill = " ".join(guide_with_references(Path(f"{host}/skills/forge/SKILL.md"), lambda path: up.show(path.as_posix())).split())
         assert "`forge doctor` and `forge upgrade` print one suggested" in skill

@@ -79,7 +79,7 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     [encoded_step] = re.findall(r'^\s+- run: ("(?:[^"\\]|\\.)*")\s*$', tests_job, re.M)
     run = json.loads(encoded_step)
     assert run == "forge test --change"
-    assert f"uv tool install git+https://github.com/knacklabs/symphony-forge@{version}" in tests_job
+    assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in tests_job
     assert "--splits" not in tests_job
 
     doctor = repo.forge("doctor", cwd=client)
@@ -126,4 +126,5 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     names = _jobs(workflow)
     assert "tests" not in names and "tests-passed" not in names and "docs-check" not in names
-    assert "forge-pr-check" in names
+    review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    assert "forge-pr-check" in _jobs(review)

@@ -47,7 +47,7 @@ def test_1_only_blocking_notes_need_another_round(
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q", "origin", "main")
     approved_constitution(repo)
     _install(repo.bin, "claude", READER.format(python=sys.executable))
-    advisory = "1. Advisory: Use a shorter heading.\n   Wording preference only.\n"
+    advisory = "1. Advisory: Use a shorter heading.\n   Wording preference only.\n   Gain 5, Work 1, Harm 5\n"
     reply = advisory + (f"2. {blocking}Saving requires an account but sign-in is out of scope.\n"
                         if blocking is not None else "")
     (repo.bin / "claude-says.md").write_text(reply, encoding="utf-8")
@@ -72,7 +72,7 @@ def test_1_only_blocking_notes_need_another_round(
         started = repo.forge("task", "start", "SHOP/SAVE")
         assert started.returncode == 0, started.stdout + started.stderr
     for host in (".codex", ".claude"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert "Advisory:" in skill and "builder could not act on it" in skill
     prompt = json.loads((repo.bin / "claude-calls.jsonl").read_text("utf-8").splitlines()[-1])["prompt"]
     for rule in ("the plan is wrong", "contradicts itself", "builder could not act on it",

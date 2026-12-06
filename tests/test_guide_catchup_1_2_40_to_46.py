@@ -4,6 +4,7 @@ from pathlib import Path
 
 from conftest import ROOT
 from test_setup import _fresh_client
+from guide_text import guide_with_references
 
 STORY = "guide-catchup-1-2-40-to-46"
 
@@ -17,7 +18,7 @@ def test_1_new_repo_guides_and_brief_state_the_audit_items(repo, gh, tmp_path):
     assert made.returncode == 0, made.stdout + made.stderr
     brief = _flat(ROOT / "src/forge/templates/brief.md")
     for host in (".claude", ".codex"):
-        guide = _flat(client / host / "skills/forge/SKILL.md")
+        guide = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         for claim in (
             "after an earlier review it reviews only changes made since that review. An amend with no "
             "new commit does not recheck existing code against the new text",

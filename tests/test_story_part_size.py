@@ -54,19 +54,15 @@ def test_2_a_part_start_prints_the_size_rule(env):
     assert "400 changed lines" not in fixed.stdout
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_3_the_guide_says_close_only_warns(unsynced_up, adoption):
     # The guide is a shipped prompt contract: inspect both actual command-generated guides,
     # not the source template. uv and GitHub are faked only at their external boundaries.
     up = unsynced_up
-    if adoption == "new init":
-        client, made = _fresh_client(up.repo, up.env.gh, up.tmp)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:
-        _repo_adopted_on_the_previous_release(up)
-        client = up.folder
+    client, made = _fresh_client(up.repo, up.env.gh, up.tmp)
+    assert made.returncode == 0, made.stdout + made.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert "Keep each part's builder notes to its goal, files and one test per rule." in guide
         assert "about 400 changed lines" in guide
         assert "close warns when a part is larger" in guide

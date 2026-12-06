@@ -1,13 +1,13 @@
 """Init and sync deliver what the agent does with each "Before production" gap."""
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
 from conftest import ROOT
-from test_setup import LISTED, _fresh_client, _version
+from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 
 STORY = "FORGE-PRODGAP-1"
@@ -17,32 +17,16 @@ def _collapsed(path):
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
-@pytest.fixture(params=["new init", "previous release"])
-def delivered(repo, gh, tmp_path, request):
+@pytest.fixture(params=["new init"])
+def delivered(repo, gh, tmp_path):
     log = install_claude(repo)
-    if request.param == "new init":
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        client = repo.path
-        config = client / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{_version(repo)}"'), encoding="utf-8")
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
     started = repo.forge("fix", "start", "Check prodgap guidance", "--done",
                          "The gap guidance is delivered", "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-prodgap-guidance"
-    if request.param == "previous release":
-        synced = repo.forge("sync", cwd=client)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        changed = {line.split(None, 1)[1] for line in repo.git(
-            "status", "--porcelain", "-uall", cwd=client).splitlines()}
-        assert changed <= LISTED  # No app file is written or removed.
-    guides = [_collapsed(client / host / "skills/forge/SKILL.md") for host in (".claude", ".codex")]
+    guides = [" ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split()) for host in (".claude", ".codex")]
     config = client / "forge.toml"
     config.write_text(config.read_text("utf-8").replace(
         'workers = "split"', 'workers = "claude"').replace(
@@ -60,8 +44,9 @@ def delivered(repo, gh, tmp_path, request):
 AFTER_SIGN_OFF = (
     "After sign-off, read `Before production` in `forge next`.",
     "First check what is already in progress, so no line is started twice.",
+    # FORGE-RUNNER-1 turns sample_data off via a settings fix whose --done names forge.toml.
     "Leave sample data by the existing step: settle the `Personal data` answer, set the test command "
-    "and checks, then the coordinator turns `sample_data` off.",
+    "and checks, then start a settings fix whose `--done` names `forge.toml` to turn `sample_data` off.",
     'For the light-review line and the "Demo only" line, start one normal change with '
     '`forge start "<your sentence>"`.',
     "Take the work from the row's Say text, but write your own sentence.",

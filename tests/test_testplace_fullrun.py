@@ -27,6 +27,7 @@ from conftest import Repo
 from test_githooks import hooked
 from test_proto_signoff import SOL_HIGH, _client, _decision
 from test_setup import _fresh_client
+from test_story import worktree
 from test_testplace_upgrade import prepare_adopted_client
 from test_testplace_workflow import _jobs
 
@@ -227,7 +228,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert "fetch-depth: 0" in full_job
     assert "actions/setup-python@" in full_job and "astral-sh/setup-uv@" in full_job
     version = repo.forge("--version").stdout.split()[-1]
-    assert f"uv tool install git+https://github.com/knacklabs/symphony-forge@{version}" in full_job
+    assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in full_job
     assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in full_job
     for name, body in _jobs(ci_workflow.split("\njobs:\n", 1)[1]).items():
         if name not in {"full-suite", "full-suite-result"}:
@@ -238,7 +239,10 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     local_client, initialized = _fresh_client(repo, gh, local_tmp, "--actions", "no")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     local_workflow = (local_client / ".github/workflows/forge.yml").read_text("utf-8")
-    assert all(name not in local_workflow for name in ("schedule:", "workflow_dispatch:", "full-suite:"))
+    local_review = (local_client / ".github/workflows/forge-review.yml").read_text("utf-8")
+    assert all(name not in local_workflow for name in
+               ("schedule:", "workflow_dispatch:", "full-suite:"))
+    assert "launch-full-suite:" not in local_review
 
     adopted_repo = _adopted_repo(repo, tmp_path / "adopted-client")
     prepare_adopted_client(SimpleNamespace(repo=adopted_repo), [])
@@ -251,25 +255,26 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert (adopted_repo.path / "test-count").read_text("utf-8") == "run\n"
     assert _status_post_endpoint(adopted_sha) in _status_posts(gh)[-1]
     assert "state=success" in _status_posts(gh)[-1]
-    worktrees = adopted_repo.git("worktree", "list", "--porcelain").splitlines()
-    upgrade_tree = Path(next(worktrees[index - 2].removeprefix("worktree ")
-                             for index, line in enumerate(worktrees)
-                             if line == "branch refs/heads/fix/upgrade-the-test-place"))
-    adopted_config = (upgrade_tree / "forge.toml").read_text("utf-8")
-    (upgrade_tree / "forge.toml").write_text(adopted_config.replace(
+    started = adopted_repo.forge("fix", "start", "Enable nightly CI",
+                                 "--done", "forge.toml enables CI checks")
+    assert started.returncode == 0, started.stdout + started.stderr
+    ci_branch = "fix/enable-nightly-ci"
+    ci_tree = worktree(adopted_repo, ci_branch)
+    adopted_config = (ci_tree / "forge.toml").read_text("utf-8")
+    (ci_tree / "forge.toml").write_text(adopted_config.replace(
         "checks = []", 'checks = ["tests", "forge-pr-check"]'))
-    synced = adopted_repo.forge("sync", cwd=upgrade_tree)
+    synced = adopted_repo.forge("sync", cwd=ci_tree)
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    adopted_workflow = (upgrade_tree / ".github/workflows/forge.yml").read_text("utf-8")
+    adopted_workflow = (ci_tree / ".github/workflows/forge.yml").read_text("utf-8")
     assert "full-suite:" in adopted_workflow and "forge test --full" in adopted_workflow
 
     # Actions fetches explicit refspecs, which leave origin/HEAD unset. An upgraded client
     # whose default branch is master must run the generated preparation before the full run.
-    adopted_repo.git("add", "-A", cwd=upgrade_tree)
-    adopted_repo.git("commit", "-q", "-m", "Use the upgraded CI workflow", cwd=upgrade_tree)
-    adopted_repo.git("push", "-q", "origin", "HEAD", cwd=upgrade_tree)
+    adopted_repo.git("add", "-A", cwd=ci_tree)
+    adopted_repo.git("commit", "-q", "-m", "Use the upgraded CI workflow", cwd=ci_tree)
+    adopted_repo.git("push", "-q", "origin", "HEAD", cwd=ci_tree)
     remote = Path(adopted_repo.git("remote", "get-url", "origin"))
-    adopted_repo.git("update-ref", "refs/heads/main", "refs/heads/fix/upgrade-the-test-place", cwd=remote)
+    adopted_repo.git("update-ref", "refs/heads/main", f"refs/heads/{ci_branch}", cwd=remote)
     adopted_repo.git("branch", "-m", "main", "master", cwd=remote)
     adopted_repo.git("symbolic-ref", "HEAD", "refs/heads/master", cwd=remote)
     actions = tmp_path / "actions-checkout"
@@ -298,6 +303,28 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert (actions / "test-count").read_text("utf-8") == "run\n"
     assert _status_post_endpoint(adopted_repo.git("rev-parse", "HEAD", cwd=actions)) in _status_posts(gh)[-1]
     assert "state=success" in _status_posts(gh)[-1]
+
+    # A generated recovery run queued on the default branch still tests its event
+    # commit after the branch advances. Dispatches on other branches keep the gate.
+    event_sha = adopted_repo.git("rev-parse", "HEAD", cwd=actions)
+    adopted_repo.git("commit", "--allow-empty", "-m", "Advance the default branch", cwd=ci_tree)
+    latest = adopted_repo.git("rev-parse", "HEAD", cwd=ci_tree)
+    adopted_repo.git("push", "-q", "origin", "HEAD", cwd=ci_tree)
+    adopted_repo.git("update-ref", "refs/heads/master", latest, event_sha, cwd=remote)
+    (actions / "test-count").unlink()
+    for name, value in {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ID": "12345",
+                        "GITHUB_SHA": event_sha, "FORGE_GROUP": "1"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/fix/enable-nightly-ci")
+    wrong_branch = subprocess.run("forge test --full", shell=True, cwd=actions,
+                                  capture_output=True, text=True, timeout=60)
+    assert wrong_branch.returncode == 1 and "latest commit on master" in wrong_branch.stderr
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/master")
+    run = subprocess.run("forge test --full", shell=True, cwd=actions,
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert (actions / "test-count").read_text("utf-8") == "run\n"
+    assert adopted_repo.git("rev-parse", "HEAD", cwd=actions) == event_sha
 
     _local_config(repo, "")
     before = len(_status_posts(gh))

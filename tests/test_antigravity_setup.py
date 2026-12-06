@@ -126,16 +126,10 @@ def test_5_doctor_reports_antigravity(repo, gh, tmp_path, monkeypatch):
     assert "Antigravity" not in checked.stdout + checked.stderr
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
 
-    # Sync the opt-in on the approved story branch, then fast-forward the initialized checkout.
+    # Init already installed the workspace files. Bring the story and its worker settings to main.
     client_repo = type(repo)(client, repo.bin)
     _doctor_settings(repo, client, workers="antigravity", reviews="antigravity")
     seed_story(client_repo)
-    client_repo.git("checkout", "story/BOARD")
-    synced = repo.forge("sync", cwd=client)
-    assert synced.returncode == 0, synced.stdout + synced.stderr
-    client_repo.git("add", "-A")
-    client_repo.git("commit", "-qm", "Sync Antigravity setup")
-    client_repo.git("checkout", "main")
     client_repo.git("merge", "--ff-only", "story/BOARD")
     monkeypatch.delenv("STUB_AGY_SIGNED_OUT", raising=False)
     monkeypatch.setenv("SSH_CONNECTION", "127.0.0.1 1234 127.0.0.1 22")
@@ -192,12 +186,12 @@ def test_6_new_repo_says_antigravity_is_installed_and_other_repos_are_unchanged(
     config = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
     assert config["workers"] == "claude"
     assert "reviews" not in config
-    assert "antigravity" not in json.dumps(config)
+    assert {kind for kind, entries in config["models"].items() if "antigravity" in entries} == {"explore"}
     assert not log.exists()
 
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert not (client / ".agents").exists()
+    assert {path.name for path in (client / ".agents").iterdir()} == {"skills.json", "hooks.json"}
 
     if installed:
         _install_autoreview(tmp_path, monkeypatch)

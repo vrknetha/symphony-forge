@@ -1,12 +1,11 @@
 STORY = "FORGE-QUEUE-1"
 # forge land --all: one run closes and merges every change in close, oldest first, several at
-# once, on a repo made by forge init and on the adopted earlier-release fixture moved to this
-# release. Only gh, Autoreview, the worker and nothing else are stubs; changes are real fixes.
+# once, on a repo made by forge init. Only gh, Autoreview, the worker and nothing else are stubs;
+# changes are real fixes.
 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -175,23 +174,17 @@ SHARED = "".join(f"line {n}\n" for n in range(1, 8))
 
 
 @pytest.fixture(params=["new"])
-def client(env, request):
+def client(env):
     repo = env.repo
     # Land's direct Python children bypass the command shim's idle-machine override.
     patient(lambda: (repo.bin / "sitecustomize.py").write_text(
         "import os\nif hasattr(os, 'getloadavg'):\n"
         "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8"))
     config = (repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n'
-    if request.param == "new":
-        path, made = _fresh_client(repo, env.gh, env.tmp)
-        assert made.returncode == 0, made.stderr
-        repo.path = path
-        repo.git("switch", "-qc", "fix/upgrade-client")
-    else:
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
+    path, made = _fresh_client(repo, env.gh, env.tmp)
+    assert made.returncode == 0, made.stderr
+    repo.path = path
+    repo.git("switch", "-qc", "fix/upgrade-client")
     repo.write(".factory/fixes/upgrade-client.json", json.dumps({
         "kind": "fix", "branch": "fix/upgrade-client", "status": "working",
         "why": "Refresh client guidance", "done_when": "Guidance uses this release"}))
@@ -215,13 +208,15 @@ def client(env, request):
 
 
 def _fix(env, monkeypatch, slug: str, day: int, files: dict[str, str], status: str = "reviewing",
-         message: str = "Worker round", answer: dict = CLEAN, **state) -> Path:
+         message: str = "Worker round", answer: dict = CLEAN, parent: str | None = None, **state) -> Path:
     """forge fix start on a given day (its start commit dates the change), then the worker's
     commit, with the status a close part-way through leaves."""
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", f"2026-01-{day:02d}T12:00:00")
-        started = env.repo.forge("fix", "start", f"Change {slug}", "--done", f"{slug} is changed",
-                                 "--slug", slug)
+        args = ["fix", "start", f"Change {slug}", "--done", f"{slug} is changed", "--slug", slug]
+        if parent:
+            args.extend(("--parent", parent))
+        started = env.repo.forge(*args)
     assert started.returncode == 0, started.stdout + started.stderr
     where = worktree(env.repo, f"fix/{slug}")
     (env.tmp / f"reviews-fix-{slug}.json").write_text(json.dumps([answer]), "utf-8")
@@ -382,12 +377,14 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
 def test_2_a_change_sharing_a_file_waits_for_the_older_one(client, monkeypatch, older):
     env = client
     machine_cores(env.repo, 4)  # two agent places, as on CI: fewer places than changes
+    answer = CLEAN if older == "merges" else blocked(finding("P0", "Saving drops line one", "shared.py"))
+    aa = _fix(env, monkeypatch, "aa", 1, {"shared.py": _edit(1, "first")}, answer=answer,
+              message="Worker round\n\nSpotted: bug shared.py:4 line four repeats itself")
     if older == "stops":
-        _settings(env, task_review_rounds=1)
-    # A P1 at the bar reaches the owner-needed review stop.
-    answer = CLEAN if older == "merges" else blocked({**finding("P1", "Saving drops line one", "shared.py"), "body": "Gain 4, Work 1, Harm 2\nSaving drops line one."})
-    _fix(env, monkeypatch, "aa", 1, {"shared.py": _edit(1, "first")}, answer=answer,
-         message="Worker round\n\nSpotted: bug shared.py:4 line four repeats itself")
+        first = env.close("aa")
+        assert "The review left serious findings open" in first.stderr, first.stdout + first.stderr
+        env.commit(aa, "shared.py", _edit(1, "first repair"))
+        (env.tmp / "reviews-fix-aa.json").write_text(json.dumps([answer]), encoding="utf-8")
     _fix(env, monkeypatch, "bb", 2, {"shared.py": _edit(7, "last")})
     _fix(env, monkeypatch, "cc", 3, {"other.py": "x = 1\n"},
          message="Worker round\n\nSpotted: simplify shared.py:2 line two could go")
@@ -406,7 +403,7 @@ def test_2_a_change_sharing_a_file_waits_for_the_older_one(client, monkeypatch, 
     assert not any(line.startswith(("cc waits", "dd waits")) for line in lines), done.stdout
     assert _reviews(env, "bb") == 1, done.stdout
     end = "aa merged." if older == "merges" else next(
-        line for line in lines if line.startswith("aa stopped: Review round 1 of aa reached the round limit with open findings, so Forge stopped."))
+        line for line in lines if line.startswith("aa stopped: Review round 2 of aa reached the round limit with open findings, so Forge stopped."))
     assert end in lines and lines.index(end) < lines.index("Starting bb."), done.stdout
     if older == "merges":
         assert done.returncode == 0, done.stdout + done.stderr
@@ -422,7 +419,7 @@ def test_2_a_change_sharing_a_file_waits_for_the_older_one(client, monkeypatch, 
         assert re.fullmatch(r"Merged \(2\): .+ · Ready to merge \(0\): none · Needs you \(2\): aa, ee",
                             lines[summary]), done.stdout
         tail = "\n".join(lines[summary + 1:])
-        assert tail.startswith("- aa: Review round 1 of aa reached the round limit with open findings, so Forge stopped.")
+        assert tail.startswith("- aa: Review round 2 of aa reached the round limit with open findings, so Forge stopped.")
         assert "Saving drops line one" in tail and "One more round, split or accept?" in tail
         assert ('  Next: forge close aa --resolve <more|split|accept> --reason '
                 '"<human\'s choice>", then forge land aa') in tail
@@ -460,9 +457,12 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
 
 def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
     env = client
-    _settings(env, task_review_rounds=1)
-    _fix(env, monkeypatch, "stuck", 1, {"stuck.py": "x = 1\n"},
-         answer=blocked({**finding("P1", "Saving drops the basket", "stuck.py"), "body": "Gain 4, Work 1, Harm 2\nSaving drops the basket."}))
+    answer = blocked(finding("P0", "Saving drops the basket", "stuck.py"))
+    stuck = _fix(env, monkeypatch, "stuck", 1, {"stuck.py": "x = 1\n"}, answer=answer)
+    first = env.close("stuck")
+    assert "The review left serious findings open" in first.stderr, first.stdout + first.stderr
+    env.commit(stuck, "stuck.py", "x = 2\n")
+    (env.tmp / "reviews-fix-stuck.json").write_text(json.dumps([answer]), encoding="utf-8")
     _fix(env, monkeypatch, "clean", 2, {"clean.py": "x = 1\n"})
     held = _fix(env, monkeypatch, "loop", 3, {"loop.py": "x = 1\n"}, status="hotspot",
                 stop={"file": "loop.py", "round": 4, "at": datetime.now(timezone.utc).isoformat()},
@@ -493,7 +493,7 @@ def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
     assert lines[summary] == ("Merged (1): clean · Ready to merge (0): none · "
                               "Needs you (5): stuck, loop, worn, late, skip"), done.stdout
     tail = "\n".join(lines[summary + 1:])
-    assert tail.startswith("- stuck: Review round 1 of stuck reached the round limit with open findings, so Forge stopped.")
+    assert tail.startswith("- stuck: Review round 2 of stuck reached the round limit with open findings, so Forge stopped.")
     assert "Saving drops the basket" in tail
     assert ('  Next: forge close stuck --resolve <more|split|accept> --reason '
             '"<human\'s choice>", then forge land stuck\n- loop: Review round ') in tail

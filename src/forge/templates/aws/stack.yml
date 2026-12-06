@@ -1,0 +1,223 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Forge: one-job GitHub Actions runners for one private repo. Written as JSON, which YAML also reads, so Forge can compare the boundary without a YAML library.",
+  "Parameters": {
+    "RepoId": {"Type": "String", "AllowedPattern": "[0-9]+"},
+    "ImageId": {"Type": "String", "AllowedPattern": "ami-[0-9a-f]+"},
+    "MachineLimit": {"Type": "Number", "MinValue": 1, "MaxValue": 4, "Default": 2},
+    "BudgetAmount": {"Type": "Number", "MinValue": 1},
+    "BudgetEmail": {"Type": "String"},
+    "SpendStop": {"Type": "Number", "MinValue": 0, "Default": 0},
+    "RunnersEnabled": {"Type": "String", "AllowedValues": ["true", "false"], "Default": "true"},
+    "BoxesEnabled": {"Type": "String", "AllowedValues": ["true", "false"], "Default": "false"}
+  },
+  "Conditions": {
+    "HasSpendStop": {"Fn::Not": [{"Fn::Equals": [{"Ref": "SpendStop"}, "0"]}]}
+  },
+  "Resources": {
+    "Vpc": {"Type": "AWS::EC2::VPC", "Properties": {"CidrBlock": "10.80.0.0/16", "EnableDnsSupport": true, "EnableDnsHostnames": true}},
+    "Gateway": {"Type": "AWS::EC2::InternetGateway"},
+    "GatewayAttachment": {"Type": "AWS::EC2::VPCGatewayAttachment", "Properties": {"VpcId": {"Ref": "Vpc"}, "InternetGatewayId": {"Ref": "Gateway"}}},
+    "Subnet": {"Type": "AWS::EC2::Subnet", "Properties": {
+      "VpcId": {"Ref": "Vpc"}, "CidrBlock": "10.80.0.0/20", "MapPublicIpOnLaunch": true,
+      "AvailabilityZone": {"Fn::Select": [0, {"Fn::GetAZs": ""}]}, "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}},
+    "RouteTable": {"Type": "AWS::EC2::RouteTable", "Properties": {"VpcId": {"Ref": "Vpc"}}},
+    "DefaultRoute": {"Type": "AWS::EC2::Route", "DependsOn": "GatewayAttachment", "Properties": {
+      "RouteTableId": {"Ref": "RouteTable"}, "DestinationCidrBlock": "0.0.0.0/0", "GatewayId": {"Ref": "Gateway"}}},
+    "SubnetRoutes": {"Type": "AWS::EC2::SubnetRouteTableAssociation", "Properties": {"SubnetId": {"Ref": "Subnet"}, "RouteTableId": {"Ref": "RouteTable"}}},
+    "MachineGroup": {"Type": "AWS::EC2::SecurityGroup", "Properties": {
+      "GroupDescription": "Forge runner machines: no inbound access", "VpcId": {"Ref": "Vpc"}, "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}},
+
+    "Boundary": {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
+      "ManagedPolicyName": {"Fn::Sub": "forge-runners-${RepoId}-boundary"},
+      "Description": "The most any Forge role in this stack may do.",
+      "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Sid": "Table", "Effect": "Allow",
+         "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:ConditionCheckItem"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forge-runners-${RepoId}"}},
+        {"Sid": "Secrets", "Effect": "Allow",
+         "Action": ["secretsmanager:GetSecretValue", "secretsmanager:CreateSecret", "secretsmanager:DeleteSecret", "secretsmanager:TagResource"],
+         "Resource": [{"Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:forge-jit/${RepoId}/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:forge-runners-${RepoId}-app-*"}]},
+        {"Sid": "LaunchMachine", "Effect": "Allow", "Action": "ec2:RunInstances",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},
+         "Condition": {"StringEquals": {"ec2:InstanceType": "m7i.xlarge", "aws:RequestTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}},
+                       "ArnLike": {"ec2:LaunchTemplate": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/*"}}}},
+        {"Sid": "LaunchParts", "Effect": "Allow", "Action": "ec2:RunInstances",
+         "Resource": [{"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}::image/${ImageId}"}]},
+        {"Sid": "LaunchInTheStack", "Effect": "Allow", "Action": "ec2:RunInstances",
+         "Resource": [{"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"},
+                      {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/*"}],
+         "Condition": {"StringEquals": {"aws:ResourceTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}}}},
+        {"Sid": "TagAtLaunch", "Effect": "Allow", "Action": "ec2:CreateTags",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:*"},
+         "Condition": {"StringEquals": {"ec2:CreateAction": "RunInstances"}}},
+        {"Sid": "Terminate", "Effect": "Allow", "Action": "ec2:TerminateInstances",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},
+         "Condition": {"StringEquals": {"aws:ResourceTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}}}},
+        {"Sid": "Describe", "Effect": "Allow", "Action": "ec2:DescribeInstances", "Resource": "*"},
+        {"Sid": "PassMachineRole", "Effect": "Allow", "Action": "iam:PassRole",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forge-runners-${RepoId}-machine"},
+         "Condition": {"StringEquals": {"iam:PassedToService": "ec2.amazonaws.com"}}},
+        {"Sid": "Logs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/forge-runners-${RepoId}-*"}},
+        {"Sid": "Tick", "Effect": "Allow", "Action": "lambda:InvokeFunction",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forge-runners-${RepoId}-timer"}},
+        {"Sid": "SpendStop", "Effect": "Allow", "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forge-runners-${RepoId}-timer"},
+         "Condition": {"ArnEquals": {"iam:PolicyARN": {"Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/forge-runners-${RepoId}-stop"}}}},
+        {"Sid": "SpendStopAction", "Effect": "Allow", "Action": ["budgets:ExecuteBudgetAction", "budgets:DescribeBudgetAction"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/forge-runners-${RepoId}/action/*"}}
+      ]}}},
+
+    "MachineRole": {"Type": "AWS::IAM::Role", "Properties": {
+      "RoleName": {"Fn::Sub": "forge-runners-${RepoId}-machine"},
+      "PermissionsBoundary": {"Ref": "Boundary"},
+      "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+      "Policies": [{"PolicyName": "own-config-and-mark", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue", "secretsmanager:DeleteSecret"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:forge-jit/${RepoId}/*"},
+         "Condition": {"StringEquals": {"secretsmanager:ResourceTag/forge-machine": "${aws:userid}"}}},
+        {"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:UpdateItem"], "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+         "Condition": {"ForAllValues:StringEquals": {"dynamodb:LeadingKeys": ["${aws:userid}"]}}}
+      ]}}]}},
+    "MachineProfile": {"Type": "AWS::IAM::InstanceProfile", "Properties": {
+      "InstanceProfileName": {"Fn::Sub": "forge-runners-${RepoId}-machine"}, "Roles": [{"Ref": "MachineRole"}]}},
+
+    "LaunchTemplate": {"Type": "AWS::EC2::LaunchTemplate", "Properties": {
+      "LaunchTemplateName": {"Fn::Sub": "forge-runners-${RepoId}"},
+      "TagSpecifications": [{"ResourceType": "launch-template", "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}],
+      "LaunchTemplateData": {
+        "ImageId": {"Ref": "ImageId"},
+        "InstanceType": "m7i.xlarge",
+        "IamInstanceProfile": {"Arn": {"Fn::GetAtt": ["MachineProfile", "Arn"]}},
+        "InstanceInitiatedShutdownBehavior": "terminate",
+        "MetadataOptions": {"HttpEndpoint": "enabled", "HttpTokens": "required", "HttpPutResponseHopLimit": 1},
+        "BlockDeviceMappings": [{"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 30, "VolumeType": "gp3", "Encrypted": true, "DeleteOnTermination": true}}],
+        "NetworkInterfaces": [{"DeviceIndex": 0, "AssociatePublicIpAddress": true, "DeleteOnTermination": true,
+                               "SubnetId": {"Ref": "Subnet"}, "Groups": [{"Ref": "MachineGroup"}]}],
+        "TagSpecifications": [
+          {"ResourceType": "instance", "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]},
+          {"ResourceType": "volume", "Tags": [{"Key": "forge-stack", "Value": {"Fn::Sub": "forge-runners-${RepoId}"}}]}]}}},
+
+    "Table": {"Type": "AWS::DynamoDB::Table", "Properties": {
+      "TableName": {"Fn::Sub": "forge-runners-${RepoId}"}, "BillingMode": "PAY_PER_REQUEST",
+      "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "S"}],
+      "KeySchema": [{"AttributeName": "pk", "KeyType": "HASH"}],
+      "TimeToLiveSpecification": {"AttributeName": "ttl", "Enabled": true}}},
+
+    "AppSecret": {"Type": "AWS::SecretsManager::Secret", "Properties": {
+      "Name": {"Fn::Sub": "forge-runners-${RepoId}-app"},
+      "Description": "The GitHub App's identity; setup fills it.", "SecretString": "{}"}},
+
+    "WebhookRole": {"Type": "AWS::IAM::Role", "Properties": {
+      "RoleName": {"Fn::Sub": "forge-runners-${RepoId}-webhook"},
+      "PermissionsBoundary": {"Ref": "Boundary"},
+      "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+      "Policies": [{"PolicyName": "queue-and-app", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
+         "Resource": {"Fn::GetAtt": ["Table", "Arn"]}},
+        {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": {"Ref": "AppSecret"}},
+        {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::Sub": "${WebhookLogs.Arn}:*"}}
+      ]}}]}},
+    "TimerRole": {"Type": "AWS::IAM::Role", "Properties": {
+      "RoleName": {"Fn::Sub": "forge-runners-${RepoId}-timer"},
+      "PermissionsBoundary": {"Ref": "Boundary"},
+      "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+      "Policies": [{"PolicyName": "launch-and-reap", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"],
+         "Resource": {"Fn::GetAtt": ["Table", "Arn"]}},
+        {"Effect": "Allow", "Action": "ec2:DescribeInstances", "Resource": "*"},
+        {"Effect": "Allow", "Action": "ec2:RunInstances",
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},
+         "Condition": {"StringEquals": {"ec2:InstanceType": "m7i.xlarge", "aws:RequestTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}},
+                       "ArnEquals": {"ec2:LaunchTemplate": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}"}}}},
+        {"Effect": "Allow", "Action": "ec2:RunInstances", "Resource": [
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"},
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*"},
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/${Subnet}"},
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${MachineGroup}"},
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}"},
+          {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}::image/${ImageId}"}]},
+        {"Effect": "Allow", "Action": "ec2:CreateTags", "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:*"},
+         "Condition": {"StringEquals": {"ec2:CreateAction": "RunInstances"}}},
+        {"Effect": "Allow", "Action": "ec2:TerminateInstances", "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},
+         "Condition": {"StringEquals": {"aws:ResourceTag/forge-stack": {"Fn::Sub": "forge-runners-${RepoId}"}}}},
+        {"Effect": "Allow", "Action": "iam:PassRole", "Resource": {"Fn::GetAtt": ["MachineRole", "Arn"]},
+         "Condition": {"StringEquals": {"iam:PassedToService": "ec2.amazonaws.com"}}},
+        {"Effect": "Allow", "Action": ["secretsmanager:CreateSecret", "secretsmanager:TagResource", "secretsmanager:DeleteSecret"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:forge-jit/${RepoId}/*"}},
+        {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": {"Ref": "AppSecret"}},
+        {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::Sub": "${TimerLogs.Arn}:*"}}
+      ]}}]}},
+    "SchedulerRole": {"Type": "AWS::IAM::Role", "Properties": {
+      "RoleName": {"Fn::Sub": "forge-runners-${RepoId}-scheduler"},
+      "PermissionsBoundary": {"Ref": "Boundary"},
+      "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "scheduler.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+      "Policies": [{"PolicyName": "tick", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "lambda:InvokeFunction", "Resource": {"Fn::GetAtt": ["Timer", "Arn"]}}]}}]}},
+
+    "WebhookLogs": {"Type": "AWS::Logs::LogGroup", "Properties": {"LogGroupName": {"Fn::Sub": "/aws/lambda/forge-runners-${RepoId}-webhook"}, "RetentionInDays": 14}},
+    "TimerLogs": {"Type": "AWS::Logs::LogGroup", "Properties": {"LogGroupName": {"Fn::Sub": "/aws/lambda/forge-runners-${RepoId}-timer"}, "RetentionInDays": 14}},
+    "Webhook": {"Type": "AWS::Lambda::Function", "Properties": {
+      "FunctionName": {"Fn::Sub": "forge-runners-${RepoId}-webhook"},
+      "Runtime": "nodejs22.x", "Handler": "index.handler", "Timeout": 60,
+      "Role": {"Fn::GetAtt": ["WebhookRole", "Arn"]},
+      "LoggingConfig": {"LogGroup": {"Ref": "WebhookLogs"}},
+      "Environment": {"Variables": {"TABLE_NAME": {"Ref": "Table"}, "REPO_ID": {"Ref": "RepoId"}, "RUNNERS_ENABLED": {"Ref": "RunnersEnabled"}, "BOXES_ENABLED": {"Ref": "BoxesEnabled"}}},
+      "Code": {"ZipFile": "exports.handler = async (event) => (await import('./webhook.mjs')).handler(event);\n"}}},
+    "Timer": {"Type": "AWS::Lambda::Function", "Properties": {
+      "FunctionName": {"Fn::Sub": "forge-runners-${RepoId}-timer"},
+      "Runtime": "nodejs22.x", "Handler": "index.handler", "Timeout": 60, "ReservedConcurrentExecutions": 1,
+      "Role": {"Fn::GetAtt": ["TimerRole", "Arn"]},
+      "LoggingConfig": {"LogGroup": {"Ref": "TimerLogs"}},
+      "Environment": {"Variables": {"TABLE_NAME": {"Ref": "Table"}, "REPO_ID": {"Ref": "RepoId"}, "MACHINE_LIMIT": {"Ref": "MachineLimit"},
+                                    "LAUNCH_TEMPLATE": {"Ref": "LaunchTemplate"}, "RUNNERS_ENABLED": {"Ref": "RunnersEnabled"}, "BOXES_ENABLED": {"Ref": "BoxesEnabled"}}},
+      "Code": {"ZipFile": "exports.handler = async () => ({ started: 0 });\n"}}},
+    "WebhookUrl": {"Type": "AWS::Lambda::Url", "Properties": {"TargetFunctionArn": {"Ref": "Webhook"}, "AuthType": "NONE"}},
+    "WebhookUrlGrant": {"Type": "AWS::Lambda::Permission", "Properties": {
+      "FunctionName": {"Ref": "Webhook"}, "Action": "lambda:InvokeFunctionUrl", "Principal": "*", "FunctionUrlAuthType": "NONE"}},
+    "WebhookInvokeGrant": {"Type": "AWS::Lambda::Permission", "Properties": {
+      "FunctionName": {"Ref": "Webhook"}, "Action": "lambda:InvokeFunction", "Principal": "*", "InvokedViaFunctionUrl": true}},
+    "Tick": {"Type": "AWS::Scheduler::Schedule", "Properties": {
+      "Name": {"Fn::Sub": "forge-runners-${RepoId}-tick"}, "ScheduleExpression": "rate(1 minute)",
+      "FlexibleTimeWindow": {"Mode": "OFF"},
+      "Target": {"Arn": {"Fn::GetAtt": ["Timer", "Arn"]}, "RoleArn": {"Fn::GetAtt": ["SchedulerRole", "Arn"]}}}},
+
+    "Budget": {"Type": "AWS::Budgets::Budget", "Properties": {
+      "Budget": {"BudgetName": {"Fn::Sub": "forge-runners-${RepoId}"}, "BudgetType": "COST", "TimeUnit": "MONTHLY",
+                 "BudgetLimit": {"Amount": {"Ref": "BudgetAmount"}, "Unit": "USD"}},
+      "NotificationsWithSubscribers": [{
+        "Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 100, "ThresholdType": "PERCENTAGE"},
+        "Subscribers": [{"SubscriptionType": "EMAIL", "Address": {"Ref": "BudgetEmail"}}]}]}},
+    "StopPolicy": {"Type": "AWS::IAM::ManagedPolicy", "Condition": "HasSpendStop", "Properties": {
+      "ManagedPolicyName": {"Fn::Sub": "forge-runners-${RepoId}-stop"},
+      "Description": "AWS Budgets attaches this to the timer's role at the spend stop, so no new machine starts.",
+      "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Deny", "Action": "ec2:RunInstances", "Resource": "*"}]}}},
+    "BudgetsRole": {"Type": "AWS::IAM::Role", "Condition": "HasSpendStop", "Properties": {
+      "RoleName": {"Fn::Sub": "forge-runners-${RepoId}-budgets"},
+      "PermissionsBoundary": {"Ref": "Boundary"},
+      "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "budgets.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+      "Policies": [{"PolicyName": "spend-stop", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"], "Resource": {"Fn::GetAtt": ["TimerRole", "Arn"]},
+         "Condition": {"ArnEquals": {"iam:PolicyARN": {"Ref": "StopPolicy"}}}},
+        {"Effect": "Allow", "Action": ["budgets:ExecuteBudgetAction", "budgets:DescribeBudgetAction"],
+         "Resource": {"Fn::Sub": "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/forge-runners-${RepoId}/action/*"}}
+      ]}}]}},
+    "SpendStopAction": {"Type": "AWS::Budgets::BudgetsAction", "Condition": "HasSpendStop", "Properties": {
+      "BudgetName": {"Ref": "Budget"}, "ActionType": "APPLY_IAM_POLICY", "ApprovalModel": "AUTOMATIC", "NotificationType": "ACTUAL",
+      "ActionThreshold": {"Type": "ABSOLUTE_VALUE", "Value": {"Ref": "SpendStop"}},
+      "ExecutionRoleArn": {"Fn::GetAtt": ["BudgetsRole", "Arn"]},
+      "Definition": {"IamActionDefinition": {"PolicyArn": {"Ref": "StopPolicy"}, "Roles": [{"Ref": "TimerRole"}]}},
+      "Subscribers": [{"Type": "EMAIL", "Address": {"Ref": "BudgetEmail"}}]}}
+  },
+  "Outputs": {
+    "WebhookUrl": {"Value": {"Fn::GetAtt": ["WebhookUrl", "FunctionUrl"]}},
+    "TableName": {"Value": {"Ref": "Table"}},
+    "TimerRole": {"Value": {"Ref": "TimerRole"}},
+    "SpendStopActionId": {"Condition": "HasSpendStop", "Value": {"Fn::GetAtt": ["SpendStopAction", "ActionId"]}}
+  }
+}

@@ -15,8 +15,8 @@ from test_worker import install_claude
 STORY = "FIX-WHERE-TIME-WENT"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
-@pytest.mark.parametrize("checkpoint", [True, False], ids=["recorded-checkpoint", "earlier-published-format"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
+@pytest.mark.parametrize("checkpoint", [True], ids=["recorded-checkpoint"])
 def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(env, previous, checkpoint):
     client(env, previous)
     version = env.repo.forge("--version").stdout.split()[-1]

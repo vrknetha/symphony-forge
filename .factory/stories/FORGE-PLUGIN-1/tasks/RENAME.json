@@ -1,0 +1,195 @@
+{
+  "branch": "task/FORGE-PLUGIN-1-RENAME",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7d25d10f-1a80-4016-bb78-d144cebc5853",
+      "rounds": 0,
+      "start": "c23f20dd8c209e796cc13bec0e3be245091373a8"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 835,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Verify the replacement marketplace\u2019s source before installing at user scope",
+      "work": 2
+    },
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 848,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Verify the installed plugin\u2019s manifest name before removing forge@forge",
+      "work": 2
+    },
+    {
+      "area": "real_claude_sync_installs_from_local_release_tag() in tests/test_mod_install.py",
+      "file": "tests/test_mod_install.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 120,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Reload the replacement in a session with the old plugin enabled",
+      "work": 1
+    },
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 835,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Verify the replacement marketplace\u2019s publisher before installing from it",
+      "work": 2
+    },
+    {
+      "area": "install_mod() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 855,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep legacy cleanup from removing a project\u2019s marketplace declaration",
+      "work": 2
+    },
+    {
+      "area": "real_claude_sync_installs_from_local_release_tag() in tests/test_mod_install.py",
+      "file": "tests/test_mod_install.py",
+      "gain": 3,
+      "harm": 4,
+      "line": 120,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test the real rename with the old user settings intact",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d706acccfe3bef3d66a13233a055ede268fdb0fbfca1e63edd6006ba4560dd9b",
+    "changed": "5ffdd9a1f8b71fcb47505762b440864cc7a74e73e2a409ffa2073efbf9d7376a",
+    "commit": "718736d8d42dc04a3393c289a7d53520b76d07d7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "53233c8e-94c4-47b2-8719-8eb535763439",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T03:24:14.398873+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T03:24:33.641948+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T03:47:23.882431+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T03:58:39.944000+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:15:52.820685+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:32:54.680076+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:42:46.698391+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:42:46.700024+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-02T04:49:40.639490+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-02T04:52:10.248207+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:31:15.103461+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T10:05:51.298274+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T12:03:31.001775+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T12:10:34.297208+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-02T04:42:46.700024+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/sync.py",
+    "reason": "Owner chose one more round: verify the installed plugin's manifest name before removing forge@forge",
+    "wait_id": "cb1e7986-eabb-48a7-b522-9feb4f90bc76",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "56316a33-e463-4a0a-9277-6a292e0396d3",
+    "head": "43ad26b09817f237038899afc9262057c1d2965b",
+    "keys": {},
+    "round": 5
+  },
+  "tool": "claude",
+  "worker": "claude"
+}

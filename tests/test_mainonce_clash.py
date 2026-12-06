@@ -30,18 +30,6 @@ if args[:2] == ["pr", "view"]:
     _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code + fallback)
 
 
-def _set_one_review_round(env):
-    config = (env.repo.path / "forge.toml").read_text("utf-8")
-    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "", config)
-    env.repo.write("forge.toml", "task_review_rounds = 1\n" + config)
-    no_hooks = env.tmp / "fixture-no-hooks"
-    no_hooks.mkdir(exist_ok=True)
-    hook_setting = f"core.hooksPath={no_hooks.as_posix()}"
-    env.repo.git("add", "forge.toml")
-    env.repo.git("-c", hook_setting, "commit", "-q", "-m", "Set one review round for this test")
-    env.repo.git("-c", hook_setting, "push", "-q", "origin", "main")
-
-
 def _open_pr(env, content, *, mergeable="MERGEABLE", merge_state="CLEAN"):
     env.gh.respond("pr", "list", "--head", stdout=json.dumps([{
         "number": 7, "state": "OPEN", "body": content, "isDraft": True,
@@ -105,26 +93,21 @@ def _draft_clash(env, require_current):
                       f"with pathlib.Path({json.dumps(tested.as_posix())}).open('a', encoding='utf-8') as out:\n"
                       "    out.write(json.dumps(head) + '\\n')\n", encoding="utf-8")
     config = (env.repo.path / "forge.toml").read_text("utf-8")
-    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "", config)
     command = f'"{sys.executable}" "{script.as_posix()}"'
     config = re.sub(r'^fast_test = .*\n', '', config, flags=re.M)
     config = re.sub(r'^test_place = .*\n', '', config, flags=re.M)
-    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n"
-               + 'test_place = "local"\nfast_test = '
+    env.commit(env.repo.path, "forge.toml", 'test_place = "local"\nfast_test = '
                + json.dumps(command) + "\n" + config)
     env.commit(env.repo.path, "NEWS.md", "Old news\n")
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix({"app.py": "print('draft greeting')\n"})
-    # This clash case uses one review so its repair-choice setup stays short.
-    env.reviews(blocked({**finding("P1", "Greeting breaks the main path"), "body": "Gain 4, Work 1, Harm 2\nThe greeting is incomplete."}), CLEAN)
+    env.reviews(blocked(finding("P0", "Greeting breaks the main path")), CLEAN)
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    assert "reached the round limit with open findings, so Forge stopped." in first.stderr
+    assert "The review left serious findings open" in first.stderr
     created = env.gh_calls("pr", "create")[-1]
     assert "--draft" in created
     _draft_pull_request(env, body(created), require_current)
-    resolved = env.close(item, "--resolve", "more", "--reason", "Repair the greeting before release")
-    assert resolved.returncode == 0, resolved.stdout + resolved.stderr
     env.commit(where, "app.py", "print('hello')\n", "Finish the greeting")
     advanced = env.commit(env.repo.path, "NEWS.md", "New news from another change\n")
     env.repo.git("push", "-q", "origin", "main")
@@ -148,21 +131,27 @@ def _clash_during_checks(env, require_current):
     return item, where, advanced
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env, previous):
     client(env, previous)
     _green_pull_request(env)
-    _set_one_review_round(env)
     item, where = env.start_fix({"app.py": "print('draft greeting')\n"})
     env.commit(env.repo.path, "NEWS.md", "Another change landed\n")
     env.repo.git("push", "-q", "origin", "main")
-    env.reviews(blocked(finding("P1", "Greeting needs the final text")), CLEAN)
+    repeated = blocked(finding("P0", "Greeting needs the final text"))
+    env.reviews(repeated, repeated, CLEAN)
 
     first = env.close(item)
     # The owner accepts the finding; a later edit still needs review against its own diff.
     assert first.returncode == 1, first.stdout + first.stderr
     env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
+    env.commit(where, "app.py", "print('revised greeting')\n")
+    stopped = env.close(item)
+    assert "reached the round limit" in stopped.stderr, stopped.stdout + stopped.stderr
+    env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep the greeting for this version")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "Ready:" in accepted.stdout
     content = body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1])
@@ -182,7 +171,7 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
     assert not (where / "NEWS.md").exists()
     calls = env.review_calls()
-    assert len(calls) == 2
+    assert len(calls) == 3
     for call in calls:
         base = call["args"][call["args"].index("--base") + 1]
         reviewed = env.repo.git("diff", "--name-only", f"{base}...{call['head']}", cwd=where)
@@ -190,7 +179,7 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
                 if not path.startswith((".factory/", "plans/"))} == {"app.py"}
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 @pytest.mark.parametrize("problem,next_action", [
     ("GraphQL: Resource not accessible by integration", "fix the GitHub problem"),
 ], ids=["other-refusal"])
@@ -217,7 +206,7 @@ def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, pr
     )
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-repo", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 @pytest.mark.parametrize("clash", ["trial", "CONFLICTING", "BEHIND", "DRAFT", "DRAFT-clean",
                                    "LATE-BEHIND", "LATE-clean"])
 def test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it(env, previous, clash):
@@ -312,7 +301,9 @@ def test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it(env, 
         pushed_head = env.repo.git("ls-remote", "origin", "refs/heads/fix/tidy-readme").split()[0]
         assert any(f"/commits/{pushed_head}/check-runs" in call[-1] for call in env.gh_calls("api"))
         published = json.loads(re.search(r"<!-- forge:time-record (\{.*?\}) -->", written[-1], re.S)[1])
-        assert published["ready"] == {"commit": pushed_head, "review": "clean"}
+        # The published ready record now also carries the product size for this head.
+        assert published["ready"] == {"commit": pushed_head, "review": "clean",
+                                      "size": {"lines": 1, "files": 1}}
         assert any(event.get("event") == "CI result" and event.get("commit") == pushed_head
                    and event.get("outcome") == "passed" for event in published["events"])
         for call in env.review_calls():

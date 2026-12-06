@@ -11,7 +11,7 @@ STORY = "FORGE-MCPRES-1"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new init", "previous release"])
+@pytest.mark.parametrize("setup", ["new init"])
 def test_3_the_guides_name_resources_and_prompts(repo, gh, tmp_path, setup):
     log = install_claude(repo)
     if setup == "new init":
@@ -40,7 +40,7 @@ def test_3_the_guides_name_resources_and_prompts(repo, gh, tmp_path, setup):
         assert changed <= LISTED  # Sync delivers guidance without writing app files.
 
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         built_in = ("- Built in: each feature also offers its items, its field guide and its "
                     "allowed values as MCP resources; agents get a prompt only for a task "
                     "under `## Agent tasks`; the MCP server never uses elicitation or sampling.")

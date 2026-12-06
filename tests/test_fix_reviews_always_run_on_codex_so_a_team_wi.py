@@ -47,14 +47,16 @@ def test_1_close_without_codex_reviews_with_claude_on_autoreviews_defaults(
         env, tmp_path, monkeypatch):
     toml = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", toml.read_text("utf-8")
-               + '\n[models.review]\nmodel = "gpt-6-sol"\neffort = "xhigh"\n'
+               + '\ntools = "claude"\n'
+               + '[models.review]\nmodel = "gpt-6-sol"\neffort = "xhigh"\n'
                + '\n[models.grill.claude]\nmodel = "opus"\neffort = "high"\n')
     env.repo.git("push", "-q", "origin", "main")
     _claude_only(tmp_path, monkeypatch, env.repo.bin,
                  (ROOT / "tests" / "stubs" / "autoreview").read_text("utf-8"))
     # close still reaches the gh stub (gh.CMD on Windows)
     assert Path(shutil.which("gh")).parent == env.repo.bin
-    item, _ = env.start_fix()
+    # A repo configured for one tool can still review work built with it.
+    item, _ = env.start_fix(worker="claude")
     env.open_pr("Readme greets new readers")
 
     closed = env.close(item)
@@ -63,7 +65,8 @@ def test_1_close_without_codex_reviews_with_claude_on_autoreviews_defaults(
     [call] = env.review_calls()  # the helper found under ~/.claude/skills ran
     options = dict(zip(call["args"][::2], call["args"][1::2]))
     assert options["--engine"] == "claude"
-    assert "--model" not in options and "--thinking" not in options
+    assert options["--model"] == "claude=claude-opus-5-5"
+    assert options["--thinking"] == "claude=high"
     assert "--codex-bin" not in call["args"]
 
 

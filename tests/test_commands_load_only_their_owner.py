@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from conftest import IDLE_MACHINE
 from test_close import env  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_split_commands import HELP_GOLDEN
-from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from test_upgrade_command import NAME, RELEASE, unsynced_up  # noqa: F401
 
 STORY = "FIX-EVERY-FORGE-PROCESS-INCLUDING-EACH-GIT-H"
 # The shared golden now includes fix drop; its help must keep the same lazy-owner contract.
@@ -16,12 +17,13 @@ HELP = {**HELP_GOLDEN,
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
                 "  --pytest BASE\n  --full\n  --change\n",
-        "land": "usage: forge land [-h] [--note TEXT] [--all] [item ...]\n\n"
+        "land": "usage: forge land [-h] [--note TEXT] [--tool FAMILY] [--all] [item ...]\n\n"
                 "Build, close, fix and merge a task or fix\n\n"
-                "positional arguments:\n  item         the task or fix to land; name several to land only those\n\n"
-                "options:\n  -h, --help   show this help message and exit\n"
-                "  --note TEXT  guide the first round this run starts\n"
-                "  --all        close and merge every change in close, oldest first\n",
+                "positional arguments:\n  item           the task or fix to land; name several to land only those\n\n"
+                "options:\n  -h, --help     show this help message and exit\n"
+                "  --note TEXT    guide the first round this run starts\n"
+                "  --tool FAMILY  build this item with this tool, now and in later rounds\n"
+                "  --all          close and merge every change in close, oldest first\n",
         "hook handoff": "usage: forge hook handoff [-h]\n\n"
                         "Before compaction: save forge next beside the agent's decisions and lessons\n\n"
                         "options:\n  -h, --help  show this help message and exit\n",
@@ -34,8 +36,16 @@ HELP = {**HELP_GOLDEN,
 def _trace(repo, log):
     # Observe the real entry point; neither parsing nor command results are replaced.
     shim = repo.bin / "forge"
-    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main", f'''
-import argparse, ast, atexit, json
+    # Exercise the full-run startup path in a focused test run too.
+    trace = log.parent / "release-trace"
+    trace.mkdir()
+    (trace / "run.json").write_text(
+        json.dumps({"run": "startup", "commit": "startup", "group": 1, "sources": {}}), "utf-8")
+    # Machine load is irrelevant here, and the fixture's stub would import an extra module.
+    source = shim.read_text("utf-8").replace(IDLE_MACHINE, "")
+    shim.write_text(source.replace("from forge.cli import main", f'''
+import argparse, ast, atexit, json, os
+os.environ.setdefault("_FORGE_MAP_TRACE", {json.dumps(trace.as_posix())})
 parsers, sources = [], []
 original_init, original_parse = argparse.ArgumentParser.__init__, ast.parse
 def observe_init(self, *args, **kwargs):
@@ -57,9 +67,10 @@ from forge.cli import main
 '''), "utf-8")
 
 
-def _assert_hooks_are_small(repo, client, log):
+def _assert_hooks_are_small(repo, client, log, *, parent=None):
+    parent_args = ("--parent", parent) if parent else ()
     started = repo.forge("fix", "start", "Small hook client", "--done", "A small commit",
-                         "--kind", "mechanical", cwd=client)
+                         "--kind", "mechanical", *parent_args, cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     work = Path(started.stdout.splitlines()[0].split(" in ", 1)[1].removesuffix("."))
     _trace(repo, log)
@@ -68,8 +79,14 @@ def _assert_hooks_are_small(repo, client, log):
     repo.git("commit", "-qm", "Small change", cwd=work)
     repo.git("push", "-q", "-u", "origin", "HEAD", cwd=work)
     runs = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
-    assert [run["argv"][:2] for run in runs] == [["hook", "pre-commit"], ["hook", "pre-push"]]
-    for run in runs:
+    assert [run["argv"][:2] for run in runs] == [
+        ["--version"], ["hook", "pre-commit"], ["--version"], ["hook", "pre-push"],
+    ]
+    for probe in runs[::2]:
+        assert probe["parsers"] == ["forge"]
+        assert probe["sources"] == []
+        assert len(probe["modules"]) <= 4, probe["modules"]
+    for run in runs[1::2]:
         assert len(run["modules"]) <= 6, run["modules"]
         assert run["parsers"] == ["forge", "forge hook", "forge " + " ".join(run["argv"][:2])]
         assert len(run["sources"]) == 1, run["sources"]
@@ -90,7 +107,7 @@ def test_2_upgraded_clients_get_small_hooks(unsynced_up):
     assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
     # Use the installed release launcher and its hook shims, not this checkout's launcher.
     up.repo.bin = up.tmp / "uvbin"
-    _assert_hooks_are_small(up.repo, up.folder, up.tmp / "starts.jsonl")
+    _assert_hooks_are_small(up.repo, up.folder, up.tmp / "starts.jsonl", parent=f"fix/{NAME}")
 
 
 @pytest.mark.parametrize("words,expected", HELP.items())

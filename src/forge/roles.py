@@ -1,7 +1,7 @@
 """Forge's subagent roles for both hosts, from forge.toml and the host's built-in defaults.
 
 A Codex role whose kind's model belongs to the other family inherits the session's model.
-Claude planning uses grill, diagnostics use Opus, and implementation uses its worker settings.
+Claude planning uses grill, diagnostics use Sonnet at high effort, and implementation uses its worker settings.
 Roles set no tools or permission mode: they inherit the session's.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from forge import repo
 
@@ -70,48 +70,115 @@ ROLES = {
 }
 
 
-def _family(model: str) -> str:
+def model_family(model: str) -> str:
     if model.startswith("gemini"):
         return "antigravity"
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
 
 
+def earlier_builders(item: str) -> set[str]:
+    """Find past worker choices in Git, since each round replaces the worker in the state."""
+    from forge.story import json_of
+
+    top, path = repo.root(), repo.state_path(item)
+    branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+    refs = [f"refs/heads/{branch}" for branch in branches]
+    tips = repo.blob_texts(top, [f"{ref}:{path}" for ref in refs])
+    for ref in refs:
+        if json_of(tips.get(f"{ref}:{path}")).get("branch") != ref.removeprefix("refs/heads/"):
+            continue
+        commits = repo.git("log", "--full-history", "--format=%H", ref, "--", path, cwd=top)
+        snapshots = repo.blob_texts(top, [f"{sha}:{path}" for sha in commits.splitlines()])
+        return {worker for text in snapshots.values()
+                if (worker := json_of(text).get("worker")) in repo.FAMILIES}
+    return set()
+
+
+# Claude must match Terra max on the recorded cases (11 of 13 defects, no more false blocks).
+CODEX_BUILD_REVIEW_EXCEPTION = "codex"
+FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+
+
 def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
-    """Select this repo's reviewer and keep a family from reviewing its own build."""
+    """Select the reviewer for this build and honor explicit family exclusions."""
     selected = cfg.get("reviews")
     codex_bin = os.environ.get("CODEX_BIN") or "codex"
-    if not selected and cfg["tools"] == "both":
+    tools = cfg["tools"]
+    if not selected and tools == "both" and not built_by:
+        # Old work without a builder record has no family to exclude.
         return "codex" if shutil.which(codex_bin) else "claude"
-    family = selected or cfg["tools"]
-    name = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}[family]
-    if selected and family == built_by:
+    family = selected or tools
+    if family == "both":
+        family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
+    if cfg.get("_merge_reviewer"):
+        return _require_reviewer(family, tools, codex_bin, selected)
+    earlier = earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
+    if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
+        candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
+                      if candidate != built_by]
+        for candidate in candidates[:-1]:
+            try:
+                return _require_reviewer(candidate, tools, codex_bin, True)
+            except repo.Refused:
+                pass
+        return _require_reviewer(candidates[-1], tools, codex_bin, True)
+    if selected and (family == built_by or family in earlier):
+        name = FAMILY_NAMES[family]
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
-                     "ask the owner, then set reviews in forge.toml to another family"))
+                     f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
+    return _require_reviewer(family, tools, codex_bin, bool(selected))
+
+
+def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -> str:
+    name = FAMILY_NAMES[family]
     if family == "antigravity":
         from forge import antigravity
         if message := antigravity.problem():
             repo.refuse((message, antigravity.INSTALL))
     elif not shutil.which(codex_bin if family == "codex" else "claude"):
         if not selected:
-            repo.refuse(repo.REFUSALS["tool_missing"], tool=family, name=name)
+            repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
         repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
     return family
 
 
-def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, bool]:
+def read_family(cfg: dict[str, Any], here: str, recorded: str,
+                available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
     from forge import claude_sdk, codex
 
     configured = cfg.get("reviews")
+    if configured == here:
+        name = FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
+    if available is not None:
+        selected = configured or cfg["tools"]
+        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
+            family for family in (recorded, "codex", "claude")
+            if family in ("codex", "claude") and (family != here or family == recorded))))
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
     if configured == "antigravity":
         return configured, False
     installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
                  "codex": here == "codex" or codex.installed()}
     gone = recorded in installed and not installed[recorded]
     other = "claude" if here == "codex" else "codex"
-    # Both keeps the earlier reader while it is installed.
-    reader = (cfg["tools"] if cfg["tools"] != "both" else
-              recorded if recorded in installed and not gone else other if installed[other] else here)
-    return configured or reader, gone
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if here == "antigravity" and not any(installed.values()):
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        name = "Claude Agent SDK" if other == "claude" else "Codex SDK"
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both", name=name)
+    return other, gone
 
 
 def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False) -> tuple[str, str]:
@@ -120,8 +187,10 @@ def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False)
     if building and kind == "design":  # the frontend role builds on the design model
         entry = repo.design_models(cfg, family)
         return entry["model"], "max" if family == "claude" and entry["effort"] == "ultra" else entry["effort"]
-    if kind == "explore" and kind not in models:
-        kind = "lite"
+    if kind == "explore":
+        entry = repo.worker_models(cfg, kind, family)
+        effort = entry["effort"]
+        return entry["model"], "max" if family == "claude" and effort == "ultra" else effort
     if family == "claude":
         entry = (repo.CLAUDE_GRILL_DEFAULT if kind == "review" else
                  repo.models(cfg, "grill", family) if kind in ("design", "grill") else
@@ -138,7 +207,7 @@ def _chosen(cfg: dict[str, Any], kind: str, family: str, building: bool = False)
         entry = entry.get(family, {})
     model, effort = entry.get("model", ""), entry.get("effort", "")
     # A per-family entry is already the host's own; a single entry names one model for both hosts.
-    return (model if model and (per_family or _family(model) == family) else ""), effort
+    return (model if model and (per_family or model_family(model) == family) else ""), effort
 
 
 def subagent_defaults(cfg: dict[str, Any]) -> dict[str, str]:

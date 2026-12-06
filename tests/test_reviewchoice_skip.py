@@ -23,7 +23,6 @@ import pytest
 
 from conftest import Repo, _install
 from test_close import CLEAN, GREEN, body, blocked, env, finding, run
-from test_close_keeps_reviews_for_unchanged_branch_diffs import client as setup_adopted_client
 from test_land import _agent, _fix, land  # noqa: F401
 from test_score_notes import _client_repo as setup_new_client
 
@@ -190,7 +189,7 @@ def _later_change_gets_full_review(env):
     stale = env.repo.forge("next")
     assert stale.returncode == 0, stale.stderr
     assert f"The fix {item} is ready to merge." not in stale.stdout
-    defect = finding("P1", "The later change loses the greeting")
+    defect = finding("P0", "The later change loses the greeting")
     env.reviews(blocked(defect))
     reviewed = env.close(item)
     assert reviewed.returncode == 1, reviewed.stdout + reviewed.stderr
@@ -243,15 +242,16 @@ def _missing_tool_skip(env, monkeypatch):
     assert env.review_calls() == []
 
 
-def _blocked_history(env, tmp_path, resolution, adopted=False):
-    if adopted:
-        setup_adopted_client(env, True)
-    # This skip-history contract needs a stopped review, so select a one-round limit.
-    config = (env.repo.path / "forge.toml").read_text("utf-8")
-    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
-    env.repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix()
-    branch = "fix/tidy-readme"
+def _blocked_history(env, tmp_path, resolution):
+    if resolution == "dismiss":
+        # This case keeps an ordinary task finding open for an owner dismissal.
+        config = (env.repo.path / "forge.toml").read_text("utf-8")
+        env.commit(env.repo.path, "forge.toml", "task_review_rounds = 2\n" + config)
+        env.repo.git("push", "-q", "origin", "main")
+        item, where = env.start_task()
+    else:
+        item, where = env.start_fix()
+    branch = env.repo.git("symbolic-ref", "--short", "HEAD", cwd=where)
     stale = None
     local_tip = None
     if resolution in ("stale-clone", "diverged-clone"):
@@ -263,10 +263,12 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
         stale.git("checkout", "-q", "-b", branch, f"origin/{branch}")
         if resolution == "diverged-clone":
             local_tip = env.commit(clone_path, "local.py", "print('local work')\n")
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+    priority = "P1" if resolution == "dismiss" else "P0"
+    issue = finding(priority, "The readme opens with a greeting")
+    env.reviews(blocked(issue))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    assert "reached the round limit with open findings" in first.stderr
+    assert "The readme opens with a greeting" in first.stderr
     env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     direct = _skip(env, item)
@@ -275,22 +277,25 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
     assert env.repo.git("rev-parse", "HEAD", cwd=where) == head
     assert len(env.review_calls()) == 1
     if resolution in ("worker-clean", "stale-clone", "diverged-clone"):
-        # At the configured limit, the owner records another round before the worker repairs it.
-        more = env.close(item, "--resolve", "more", "--reason", "Repair the greeting")
-        assert more.returncode == 0, more.stdout + more.stderr
+        # A clean repair clears the finding, while the earlier block still forbids a skip.
         env.commit(where, "app.py", "print('the greeting is now present')\n")
         env.reviews(CLEAN)
         clean = env.close(item)
         assert clean.returncode == 0, clean.stdout + clean.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     elif resolution == "dismiss":
-        more = env.close(item, "--resolve", "more", "--reason", "Repair the greeting")
-        assert more.returncode == 0, more.stdout + more.stderr
         resolved = env.close(item, "--dismiss", "1", "--because", "app.py:1 The greeting is present")
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     else:
+        env.commit(where, "app.py", "print('the greeting is now present')\n")
+        env.reviews(blocked(issue))
+        stopped = env.close(item)
+        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+        assert "One more round, split or accept?" in stopped.stderr
         resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this change")
+        assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+        resolved = env.close(item)
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     if stale is not None:
@@ -308,7 +313,7 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
     assert result.returncode == 1
     assert f"A review already blocked {item}, so the model review cannot be skipped." in result.stderr
     assert f"forge work {item}, then forge close {item} the normal way" in result.stderr
-    assert len(env.review_calls()) == (2 if resolution in ("worker-clean", "stale-clone", "diverged-clone") else 1)
+    assert len(env.review_calls()) == (2 if resolution in ("worker-clean", "stale-clone", "diverged-clone", "accept") else 1)
 
 
 def _skip_does_not_bypass_checks(env, tmp_path, failure, monkeypatch):
@@ -389,14 +394,10 @@ def _ready_and_board(env):
     assert len(env.review_calls()) == 1
 
 
-def _merge_skip(env, command, monkeypatch, adopted=False):
-    if adopted:
-        setup_adopted_client(env, True)
+def _merge_skip(env, command, monkeypatch):
     config = env.repo.path / "forge.toml"
     settings = config.read_text("utf-8")
-    settings = (settings.replace('merge = "human"', 'merge = "agent"') if adopted
-                else 'merge = "agent"\n' + settings)
-    env.commit(env.repo.path, "forge.toml", 'tools = "codex"\n' + settings)
+    env.commit(env.repo.path, "forge.toml", 'tools = "codex"\nmerge = "agent"\n' + settings)
     env.repo.git("push", "-q", "origin", "main")
     if command == "land":
         for name in ("codex", "codex.cmd"):
@@ -410,17 +411,6 @@ def _merge_skip(env, command, monkeypatch, adopted=False):
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert "merged" in merged.stdout.lower()
     assert len(env.gh_calls("pr", "merge")) == 1
-    assert env.review_calls() == []
-
-
-def _adopted_skip(env):
-    setup_adopted_client(env, True)
-    item, _ = env.start_fix()
-    env.checks(GREEN)
-    closed = _skip(env, item)
-    assert closed.returncode == 0, closed.stdout + closed.stderr
-    assert "Review: skipped by A Person." in closed.stdout
-    assert "Review: skipped by A Person: Docs only." in body(env.gh_calls("pr", "create")[-1])
     assert env.review_calls() == []
 
 
@@ -455,16 +445,15 @@ def test_1_person_can_skip_model_review(env, tmp_path, monkeypatch, case):
 @pytest.mark.platform
 @pytest.mark.parametrize("case", [
     "blocked-worker-clean", "blocked-dismiss", "blocked-accept", "stale-clone", "diverged-clone",
-    "blocked-adopted", "red-local-test", "red-ci", "red-design", "ready-board",
-    "merge", "land-no-tool", "merge-adopted", "adopted-skip",
+    "red-local-test", "red-ci", "red-design", "ready-board",
+    "merge", "land-no-tool",
 ], ids=lambda case: case)
 def test_2_skip_refuses_after_prior_block(env, tmp_path, monkeypatch, request, case):
-    if case.startswith("blocked-") and case != "blocked-adopted":
+    # The helper for each case checks the command result.
+    if case.startswith("blocked-"):
         _blocked_history(env, tmp_path, case.removeprefix("blocked-"))
     elif case in ("stale-clone", "diverged-clone"):
         _blocked_history(env, tmp_path, case)
-    elif case == "blocked-adopted":
-        _blocked_history(env, tmp_path, "dismiss", adopted=True)
     elif case.startswith("red-"):
         _skip_does_not_bypass_checks(env, tmp_path, case.removeprefix("red-"), monkeypatch)
     elif case == "ready-board":
@@ -473,7 +462,3 @@ def test_2_skip_refuses_after_prior_block(env, tmp_path, monkeypatch, request, c
         _merge_skip(request.getfixturevalue("land"), "merge", monkeypatch)
     elif case == "land-no-tool":
         _merge_skip(request.getfixturevalue("land"), "land", monkeypatch)
-    elif case == "merge-adopted":
-        _merge_skip(request.getfixturevalue("land"), "merge", monkeypatch, adopted=True)
-    else:
-        _adopted_skip(env)

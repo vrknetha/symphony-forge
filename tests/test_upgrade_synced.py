@@ -32,6 +32,9 @@ def test_2_upgrade_is_not_ready_while_synced_files_are_out_of_date(env):
     manifest = ".agents/skills.json"
     client_entry = {"path": "tools/skills"}
     env.commit(env.repo.path, manifest, json.dumps({"entries": [client_entry]}), "Add client skills")
+    hooks = ".agents/hooks.json"
+    client_hooks = {"forge": {"SessionStart": [{"type": "command", "command": "echo client"}]}}
+    env.commit(env.repo.path, hooks, json.dumps(client_hooks), "Add client hooks")
     env.repo.git("push", "-q", "origin", "main")
     # This repo was never synced, so the fix writes every synced file and needs a reason to be large.
     item, where = env.start("tidy-readme", "fix/tidy-readme", ".factory/fixes/tidy-readme.json",
@@ -61,7 +64,15 @@ def test_2_upgrade_is_not_ready_while_synced_files_are_out_of_date(env):
     assert "SKILL.md isn't what forge sync writes" in done.stderr
     assert env.review_calls() == []
 
+    _commit(env, where)
+    env.commit(where, hooks, json.dumps(client_hooks), "Keep only the old workspace hooks")
+    done = env.repo.forge("close", item, cwd=where)
+    assert done.returncode == 1
+    assert f"{hooks} isn't what forge sync writes" in done.stderr
+    assert env.review_calls() == []
+
     # Committing what sync wrote makes the upgrade ready.
+    _sync(env, where)
     _commit(env, where)
     done = env.repo.forge("close", item, cwd=where)
 
@@ -71,6 +82,9 @@ def test_2_upgrade_is_not_ready_while_synced_files_are_out_of_date(env):
     assert json.loads((where / manifest).read_text("utf-8")) == {
         "entries": [client_entry, {"path": ".codex/skills"}],
     }
+    written = json.loads((where / hooks).read_text("utf-8"))
+    assert written["forge"] == client_hooks["forge"]
+    assert written["forge-chat"]["SessionStart"]
 
     # The review close recorded, after its throwaway sync checkout, is the one forge-pr-check
     # finds current on the same head.
@@ -117,7 +131,7 @@ def test_2_upgrade_is_not_ready_while_synced_files_are_out_of_date(env):
     assert done.stderr == (
         f"This fix pins Forge v9.9.9, but Forge {installed} is running close, so it can't tell "
         "whether the fix's files are what v9.9.9 writes.\n"
-        "Next: uv tool install git+https://github.com/knacklabs/symphony-forge@v9.9.9, then "
+        "Next: uv tool install symphony-forge==9.9.9, then "
         f"forge close {item}\n")
     assert "Ready" not in done.stdout
     assert len(env.review_calls()) == reviews

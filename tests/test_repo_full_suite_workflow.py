@@ -56,7 +56,8 @@ def test_1_repo_workflow_replaces_only_the_optional_full_suite(repo, gh, adopted
     for entry in ("schedule:", "workflow_dispatch:", "  full-suite:", "  full-suite-result:"):
         assert (entry in workflow) == adopted
     assert re.search(r"^  pull_request:\s*$", workflow, re.M)
-    tests_job = _jobs(workflow.split("\njobs:\n", 1)[1])["tests"]
+    jobs = _jobs(workflow.split("\njobs:\n", 1)[1])
+    tests_job = jobs["tests"]
     # An external full-suite workflow replaces only the nightly run. Related
     # tests remain on pull requests and never repeat after a merge.
     assert "    if: github.event_name == 'pull_request'\n" in tests_job
@@ -68,6 +69,8 @@ def test_1_repo_workflow_replaces_only_the_optional_full_suite(repo, gh, adopted
     refused = repo.forge("hook", "pre-push", input=tag_input)
     assert refused.returncode != 0
     expected = "forge.yml" if adopted else "nightly.yml"
+    review = (repo.path / ".github/workflows/forge-review.yml").read_text("utf-8")
+    assert f'FULL_WORKFLOW: "{expected}"' in _jobs(review)["launch-full-suite"]
     assert f"gh workflow run {expected} --ref main" in refused.stderr
     _set_status(gh, sha, "success")
     accepted = repo.forge("hook", "pre-push", input=tag_input)

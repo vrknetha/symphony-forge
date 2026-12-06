@@ -16,7 +16,7 @@ from test_close import CLEAN, blocked, env, finding  # noqa: F401
 STORY = "known-issue-fixed-means-repaired"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_only_a_repair_review_closes_its_own_findings(env, adopted):
     version = env.repo.forge("--version").stdout.split()[-1]
     if adopted:

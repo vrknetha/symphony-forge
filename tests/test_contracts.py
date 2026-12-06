@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import conftest
+from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
 from test_setup import _executable, _hook_commands, _version
@@ -27,6 +28,7 @@ from test_walkthrough import DOC as CART_DOC
 from test_walkthrough import walk, with_models
 from test_worker import calls, install_claude
 from test_tools_session_hold import Session
+from test_release_branch import _enable_release, _set_status
 
 pytestmark = pytest.mark.platform
 
@@ -310,10 +312,37 @@ def test_3_every_refusal_is_tested(repo, gh, tmp_path, monkeypatch, request, cas
 EXTRA = {"a_field_forge_never_heard_of": {"added": "in a later version"}}
 
 
-@pytest.mark.parametrize("tool", ["autoreview", "gh", "claude", "codex"])
-def test_6_third_party_contracts(env, claude_payload, codex_payload, tool):
+@pytest.mark.parametrize("tool", ["autoreview", "gh", "claude", "codex", pytest.param(
+    "aws", marks=pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows"))])
+def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monkeypatch):
     repo = env.repo
-    if tool == "autoreview":
+    if tool == "aws":
+        # The AWS CLI's replies for setup, with fields Forge doesn't use at every level it reads.
+        monkeypatch.delenv("AWS_REGION", raising=False)
+        monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+        install_fake_aws(repo.bin, {"region": "ap-south-1", "extra": EXTRA,
+                                    "identity": {"Account": "123456789012", **EXTRA}})
+        client = aws_client(repo, env.gh, repo.path.parent / "aws-client", "123456789012/ap-south-1")
+        toml = client / "forge.toml"
+        toml.write_text("aws_spend_stop = 100\n" + toml.read_text("utf-8"), "utf-8")
+        for attempt in range(2):  # the first run makes the stack; the second reads it back and raises the stop
+            done = repo.forge("lanes", "--runners", "setup", "--budget", "50", "--email", "owner@example.com",
+                              cwd=client)
+            assert done.returncode == 0, done.stdout + done.stderr
+            if attempt == 0:
+                # Pricing's product text, the function's code hash, the deployed template and the Budgets
+                # action (its definition too) carry extra fields.
+                assert "about $0.210 an hour each" in done.stdout
+                cross_budget(repo.bin, 120)
+                toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 100", "aws_spend_stop = 200"), "utf-8")
+                clear_aws_calls(repo.bin)
+        assert "so setup made no second one." in done.stdout
+        assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
+        assert ["lambda", "get-function"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert "Verified the GitHub App can reach only acme/demo." in done.stdout
+        assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
+    elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
                                                      **EXTRA}), **EXTRA}})
@@ -362,8 +391,11 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool):
             return repo.forge("hook", name, input=json.dumps({**payload, **EXTRA}))
 
         context = hooked("context", build("SessionStart"))
-        assert context.returncode == 0 and context.stdout.startswith(
-            "Run forge next for the full picture."), context.stdout
+        assert context.returncode == 0, context.stdout + context.stderr
+        assert context.stdout.splitlines() == [
+            "Ideas: 1 open (1 planned); 0 merged and waiting for a release.",
+            "Run forge next for the full picture.",
+        ]
         for command, code in (("rm -rf build", 2), ("ls", 0)):
             denied = hooked("deny", build("PreToolUse", "Bash", {"command": command, **EXTRA}))
             assert denied.returncode == code, (command, denied.stderr)
@@ -565,7 +597,8 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     repo, commands = env.repo, _commands()
     groups = {words.split()[0] for words in commands if " " in words}
     ran: set[str] = set()
-    forge = repo.forge
+    repo_forge = repo.forge
+    forge = repo_forge
 
     def default_branch():
         return (repo.git("rev-parse", "refs/heads/main"),
@@ -612,7 +645,8 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
             # Valid command arguments must reach the branch guard, not a usage refusal.
             assert done.returncode == 1, done.stdout + done.stderr
             assert "Forge changes nothing on main" in done.stderr
-    # Intake holds its place outside the checkout; handback writes each draft on its own branch.
+    # The Codex coordinator runs intake through the configured Claude builder.
+    # Forge writes each draft on its own branch.
     with monkeypatch.context() as host:
         host.delenv("CLAUDECODE", raising=False)
         host.setenv("CODEX_THREAD_ID", "intake-contract-session")
@@ -630,11 +664,8 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
                  "Problem: Shoppers lose baskets.\nDone: A saved basket returns.",
                  "story/IDEA"),
             ):
-                offered = repo.forge("start", idea)
-                assert offered.returncode == 0, offered.stdout + offered.stderr
-                pending = json.loads(offered.stdout)
-                done = repo.forge("handback", pending["target"], "--round", str(pending["round"]),
-                                  "--subagent", "idea-explorer", "--text", reply)
+                host.setenv("STUB_CLAUDE_RESULT", reply)
+                done = repo.forge("start", idea)
                 assert done.returncode == 0, done.stdout + done.stderr
                 assert repo.git("branch", "--list", branch)
             # Dropping the intake plan publishes its state without changing main.
@@ -643,6 +674,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
             assert repo.git("show", "origin/story/IDEA:plans/IDEA.md")
         finally:
             owner.close()
+    forge = repo_forge
+    # Release writes a non-default branch. Give it exact full-run proof and
+    # exercise its successful command path under the default-branch invariant.
+    release_head = _enable_release(repo)
+    _set_status(env.gh, release_head, "success")
+    released = repo.forge("release", "v1.4.0")
+    assert released.returncode == 0, released.stdout + released.stderr
     changing = {words for words, changes in commands.items() if changes}
     assert not changing - ran, f"state-changing commands not run: {sorted(changing - ran)}"
 
@@ -655,7 +693,7 @@ ELSEWHERE = ("github.com", "/pull/", "forge-pr-check", "success", "failure", "No
 
 
 def test_25_state_only(env, claude_payload, monkeypatch):
-    walk(env, claude_payload, monkeypatch)
+    heads = walk(env, claude_payload, monkeypatch)["heads"]
     repo = env.repo
     story = ".factory/stories/CART/story.json"
     # Each branch's own commits (the first task's branch starts from the story's) write only its
@@ -666,14 +704,14 @@ def test_25_state_only(env, claude_payload, monkeypatch):
            "fix/cart-done": ("main", ".factory/fixes/cart-done.json")}
     for branch, (start, state) in own.items():
         for line in repo.git("log", "--no-merges", "--format=%H %s",
-                             f"{start}..{branch}").splitlines():
+                             f"{heads.get(start, start)}..{heads[branch]}").splitlines():
             sha, subject = line.split(" ", 1)
             wrote = set(repo.git("diff-tree", "--no-commit-id", "--name-only", "-r", sha, "--",
                                  ".factory").splitlines())
             allowed = {state, story} if subject.startswith("Record the outcome of ") else {state}
             assert wrote <= allowed, (branch, subject, wrote)
     # Nothing in .factory/ repeats a pull request link, a check result or a tool's output.
-    for ref in ["main", *own]:
+    for ref in ["main", *heads.values()]:
         for rel in repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory").splitlines():
             text = repo.git("show", f"{ref}:{rel}")
             assert not [word for word in ELSEWHERE if word in text], (ref, rel, text)

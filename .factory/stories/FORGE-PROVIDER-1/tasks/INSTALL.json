@@ -1,0 +1,447 @@
+{
+  "branch": "task/FORGE-PROVIDER-1-INSTALL",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7b427c0f-cb5d-4e94-b093-9b32969f89e2",
+      "rounds": 0,
+      "start": "b22876ce3d440b90fd55d4c7bbb91b80197ef111"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 98,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 75: a raised spend stop may not be armed again",
+      "work": 2
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 94,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Limit reversal to the stack-owned spend-stop action",
+      "work": 2
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 106,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Confirm restoration after CloudFormation applies the new spend stop",
+      "work": 2
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 320,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve existing account tags when updating the stack",
+      "work": 2
+    },
+    {
+      "area": "sync_code() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 68,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Require a successful Lambda code lookup before deciding to upload",
+      "work": 2
+    },
+    {
+      "area": "test_2_setup_makes_the_stack_once() in tests/test_aws_setup.py",
+      "file": "tests/test_aws_setup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 412,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Remove a fired spend stop while its deny policy is still attached",
+      "work": 2
+    },
+    {
+      "area": "_package() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 52,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Make the Lambda package hash independent of the laptop OS",
+      "work": 1
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 94,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Reverse only the budget action owned by the Forge stack",
+      "work": 2
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 321,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The template fingerprint forces an update the shipped setup policy cannot perform",
+      "work": 2
+    },
+    {
+      "area": "lift_stop() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 99,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: setup run again with the setting raised or removed lets machines start again",
+      "work": 2
+    },
+    {
+      "area": "test_6_third_party_contracts() in tests/test_contracts.py",
+      "file": "tests/test_contracts.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 328,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_6_third_party_contracts[gh] fails before checking GitHub",
+      "work": 1
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 317,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Changing the budget email requests replacement of a fixed-name budget",
+      "work": 2
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 320,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stack updates discard existing owner and cost-allocation tags",
+      "work": 1
+    },
+    {
+      "area": "sync_code() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 69,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A failed Lambda lookup triggers an unconditional code upload",
+      "work": 1
+    },
+    {
+      "area": "test_2_setup_makes_the_stack_once() in tests/test_aws_setup.py",
+      "file": "tests/test_aws_setup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 412,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: removing an active spend stop lets machines start again",
+      "work": 2
+    },
+    {
+      "area": "test_2_setup_makes_the_stack_once() in tests/test_aws_setup.py",
+      "file": "tests/test_aws_setup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 342,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 69: the proof omits a sponsor-region change",
+      "work": 1
+    },
+    {
+      "area": "_package() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 53,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: identical packages hash differently on Windows and Unix",
+      "work": 1
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 361,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "work": 2
+    },
+    {
+      "area": "stop_lifted() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 139,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Preserve the spend block when actual cost already exceeds the raised limit",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 490,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Plan check 69: the guide omits the sponsor-change step for a fresh clone",
+      "work": 1
+    },
+    {
+      "area": "_make_stack() in src/forge/aws.py",
+      "file": "src/forge/aws.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 359,
+      "outcome": "follow-up",
+      "reason": "Split into the follow-up task",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Plan check 75: an existing stack cannot lift its stop on the first setup after upgrade",
+      "work": 2
+    },
+    {
+      "area": "_settle() in src/forge/aws_install.py",
+      "file": "src/forge/aws_install.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 154,
+      "outcome": "follow-up",
+      "reason": "Split into the follow-up task",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Plan check 75: retrying setup can leave the raised spend stop disarmed",
+      "work": 2
+    },
+    {
+      "area": "tests/aws_fakes.py",
+      "file": "tests/aws_fakes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 231,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 3,
+      "security": false,
+      "title": "Test: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-02T07:24:42.673164+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/aws_install.py",
+      "reason": "Owner chose one more round: fix all 4 spend-stop and guide findings",
+      "wait_id": "b4dc8191-5b85-41d0-90c2-40dd7a54af9a",
+      "worker_round": 2
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fdca48759cbd982d6712a3e180aff7bd000b03cd4fad28534249d0e9d0341edd",
+    "changed": "7bb7b81535f35e0bf7561939bd8021947303f9504f8de087e61bf2a4db7d3c41",
+    "commit": "73160d68183efc538bfa52a9bf696968a572d422",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1c5db37f-d436-4582-b017-27f95d745cb1",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T04:20:32.040690+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:20:50.212742+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:40:12.090434+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:48:38.477791+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:24:42.670576+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T07:24:42.673164+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-02T08:33:05.073909+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-02T08:34:02.038645+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:09:38.745671+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:09:38.752566+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-02T09:21:06.924686+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-02T09:52:39.468283+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:55:32.100756+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:47:30.914095+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:57:22.911304+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T11:28:47.132555+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T11:32:19.696559+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-02T09:09:38.752566+00:00",
+    "by": "owner",
+    "choice": "split",
+    "file": "src/forge/aws.py",
+    "fixes": [
+      "review-findings-split-from-forge-provide-2"
+    ],
+    "reason": "Owner chose split: the 3 remaining spend-stop upgrade, reset-failure and test-fake findings move to their own fix",
+    "wait_id": "ea65f242-fb2e-4623-8885-78605d2231cc",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "fd3a2d9e-27f7-4aaa-95ae-8c8e2c911dcf",
+    "head": "f83152ff52c7aade30b87dc01302e57e58d011f4",
+    "keys": {},
+    "round": 5
+  },
+  "tool": "claude",
+  "worker": "claude"
+}

@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import repo, score
 
 PATH = "plans/spotted.json"
 DIRECTORY = "plans/spotted"
@@ -118,14 +118,31 @@ def read(top: Path, ref: str | None = None) -> list[dict[str, Any]]:
     return sorted(entries.values(), key=lambda entry: entry["key"])
 
 
-def hotspots(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _source_path(path: str, files: set[str]) -> str:
+    host, _, rest = path.partition("/skills/")
+    if host not in (".claude", ".codex"):
+        return path
+    if rest == "forge/standards.md":
+        source = "src/forge/standards.md"
+    elif rest.startswith("forge/"):
+        guide = rest.removeprefix("forge/")
+        source = "src/forge/templates/" + ("skill.md" if guide == "SKILL.md" else guide)
+    else:
+        source = f"src/forge/templates/skills/{rest}"
+    return source if source in files else path
+
+
+def hotspots(items: list[dict[str, Any]], files: set[str]) -> list[dict[str, Any]]:
     """Files with repeated open advice or the same serious finding across changes."""
-    paths: dict[str, list[dict[str, Any]]] = {}
+    paths: dict[str, dict[str, dict[str, Any]]] = {}
     for entry in sorted(items, key=lambda entry: entry["key"]):
-        if entry["status"] == "open":
-            paths.setdefault(entry["path"], []).append(entry)
+        path = _source_path(entry["path"], files)
+        if entry["status"] == "open" and path in files:
+            identity = key(entry["kind"], path, entry["text"], entry["from"], entry["item"])
+            paths.setdefault(path, {}).setdefault(identity, entry)
     found = []
-    for path, entries in sorted(paths.items()):
+    for path, notes in sorted(paths.items()):
+        entries = notes.values()
         count = sum(entry["from"] in ("worker", "review") for entry in entries)
         blocking = max((len({entry["item"] for entry in entries
                              if entry["from"] == "blocking" and entry["kind"] == kind})
@@ -227,7 +244,8 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
     if "/" not in item:
         for entry in items:
             if (entry["status"] == "open" and entry["item"] != item
-                    and names(state.get("done_when", ""), entry["path"])):
+                    and (names(state.get("done_when", ""), entry["path"])
+                         or names(state.get("done_when", ""), _source_path(entry["path"], tree)))):
                 own[entry["key"]] = {**entry, "status": "done", "closed_by": item}
                 changed = True
 
@@ -250,6 +268,8 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
                 path = found[2].replace("\\", "/").removeprefix("./")
                 add(found[1], path, int(found[3]), found[4], "worker")
     for finding in result.get("findings", []):
+        if score.pending(finding):
+            continue
         title = finding["title"]
         if (finding.get("follow_up") or finding["priority"] in ("P2", "P3")) and not title.startswith("Later:"):
             kind = ("simplify" if title.startswith("Simpler")

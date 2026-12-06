@@ -16,7 +16,7 @@ from test_worker import calls, install_claude
 STORY = "FIX-MAINLINE-EXPLICIT-DEPLOY"
 
 
-@pytest.mark.parametrize("setup", ["new", "previous-release adoption"])
+@pytest.mark.parametrize("setup", ["new"])
 def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path, setup):
     log = install_claude(repo)
     if setup == "new":
@@ -57,8 +57,16 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
     worked = repo.forge("work", item, cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
 
-    delivered = {"worker brief": calls(log)[-1]["brief"],
-                 "AGENTS.md": (client / "AGENTS.md").read_text("utf-8")}
+    # AGENTS.md keeps the authorization gate and points to the skill for setup details.
+    agents = " ".join((client / "AGENTS.md").read_text("utf-8").split())
+    for instruction in (
+        "Require an explicit deployment request before Mainline Deploy setup or use",
+        "Deploy only the requested app to the requested environment",
+        "Install via the organization's catalog and host flow if needed",
+        "Follow its skill and wait for OAuth sign-in",
+    ):
+        assert instruction in agents
+    delivered = {"worker brief": calls(log)[-1]["brief"]}
     delivered["installed deploy convention"] = (
         ROOT / "src/forge/templates/conventions/deploy.md").read_text("utf-8")
     for host in (".claude", ".codex"):
@@ -83,7 +91,8 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
             "successful test or review, demo preparation, or Forge next step",
         ):
             assert instruction in text, (name, instruction)
-    for name in (".claude guide", ".codex guide"):
-        text = " ".join(delivered[name].split())
+    for host in (".claude", ".codex"):
+        reference = client / host / "skills/forge/prototype-reference.md"
+        text = " ".join(reference.read_text("utf-8").split())
         assert "Say a version is live only after the requested deployment is verified" in text
         assert 'the demo: "the next version is live"' not in text

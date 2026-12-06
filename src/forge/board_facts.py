@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import board_trends, repo, story, time_records
+from forge import board_trends, repo, story, task, time_records
 
 Item = dict[str, Any]
 
@@ -410,16 +410,19 @@ def full_workflow(cfg: Item) -> str | None:
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
 
 
-def finished_full_run(top: Path, run: Item) -> Item | None:
-    """The run, or for a rerun in progress or cancelled the latest attempt that finished."""
+def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | None:
+    """The latest successful or failed attempt of a workflow run, including a full test run.
+    With strict, an attempt GitHub cannot return raises ValueError with what GitHub said."""
     if run.get("conclusion") in ("success", "failure"):
         return run
     for attempt in range(run["run_attempt"] - 1 if type(run.get("run_attempt")) is int else 0, 0, -1):
         got = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{run.get('id')}/attempts/{attempt}", cwd=top)
         try:
-            conclusion = json.loads(got.stdout).get("conclusion") if got.returncode == 0 else None
+            conclusion, read = (json.loads(got.stdout).get("conclusion"), True) if got.returncode == 0 else (None, False)
         except (ValueError, AttributeError):
-            conclusion = None
+            conclusion, read = None, False
+        if strict and not read:
+            raise ValueError(got.stderr.strip() or got.stdout.strip() or "no readable answer")
         if conclusion in ("success", "failure"):
             return {**run, "conclusion": conclusion, "run_attempt": attempt, "earlier": True}
     return None
@@ -473,10 +476,10 @@ def failed_schedules(top: Path) -> list[Item]:
         for run in runs:  # newest first
             if run.get("workflow_id") in latest:  # a newer run decided it: read no attempts for this one
                 continue
-            if full and file_of(run) == full:  # only scheduled and manual runs count, and only finished ones
-                run = finished_full_run(top, run) if run.get("event", "schedule") in ways else None
-                if run is None:
-                    continue
+            if full and file_of(run) == full and run.get("event", "schedule") not in ways:
+                continue
+            if (run := finished_full_run(top, run)) is None:
+                continue
             latest.setdefault(run.get("workflow_id"), run)
         def failure(run: Item) -> Item:
             def read(_now: datetime) -> Item | None:
@@ -614,6 +617,31 @@ def blocked(top: Path, rows: list[Item], best: dict[str, Any], maps: list[Item],
     return sorted(found, key=lambda entry: (entry["seconds"] is None, -(entry["seconds"] or 0)))
 
 
+def _parts(text: str) -> dict[str, dict[str, str]]:
+    return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
+
+
+def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, history: Item
+                  ) -> tuple[str, str | None]:
+    parts = _parts(plan)
+    removed = tid not in parts
+    if removed:
+        path = f"plans/{key}.md"
+        state_path = repo.state_path(f"{key}/{tid}")
+        if state_path in history["dates"]:
+            commit = task._merge_commit(history["landed"], f"{key}/{tid}", top)
+            parts = _parts(story.show(top, commit, path) or "") if commit else {}
+        if tid not in parts and where != history["landed"]:
+            saved = where / path if isinstance(where, Path) else None
+            text = (saved.read_text(encoding="utf-8") if saved and saved.is_file()
+                    else history["docs"].get(f"{where}:{path}", ""))
+            parts = _parts(text)
+    if tid not in parts:
+        return "A part with no name yet", None
+    position = f"Part {list(parts).index(tid) + 1} of {len(parts)}"
+    return parts[tid].get("Name") or "A part with no name yet", position + (" · Removed from plan" if removed else "")
+
+
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
          person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
@@ -646,9 +674,24 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
             return "planning"
         return "no plan yet"
 
+    def merged_plan(key: str, children: dict[str, Item]) -> set[str]:
+        # A draft or an active plan read can change the next action while the approved work is merged.
+        for ref in dict.fromkeys((story.plan_ref(top, key, history), history["landed"])):
+            saved = story.state_of(top, key, ref, history)
+            text = history["docs"].get(f"{ref}:plans/{key}.md", "")
+            approval = saved.get("approval") or {}
+            digest = approval.get("hash")
+            approved_here = (digest == story.approval_hash(text) if digest
+                             else bool(approval) or saved.get("status") == "approved")
+            if approved_here:
+                ids = {f"{key}/{tid}" for tid in _parts(text)}
+                return ids if all(repo.state_path(item) in history["states"]
+                                  or children.get(item, {}).get("state") == "done" for item in ids) else set()
+        return set()
+
     counts: Item = {"stories": dict.fromkeys(STORY_STATES, 0), "parts": dict.fromkeys(WORK_STATES, 0),
                     "fixes": dict.fromkeys(WORK_STATES, 0), "finished_last_7_days": {"parts": 0, "fixes": 0}}
-    plans = {entry["id"]: entry["parts"] for entry in maps}
+    plans = {entry["id"]: entry for entry in maps}
     cutoff = (time_records.when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
 
     def recent(row: Item) -> bool:
@@ -657,18 +700,32 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     for key in dict.fromkeys([*plans, *(k for k, r in items.items() if r["kind"] == "story")]):
         row = items.get(key)
         state = story_state(key, row)
-        counts["stories"][state] += 1
         children = {child["id"]: child for child in (row or {}).get("children", [])}
         for child in children.values():
             child["state"] = work_state(child)
+        approved_merged = merged_plan(key, children) if row and state != "done" and key in approvals else set()
+        plan = plans.get(key, {})
+        if row and approved_merged:
+            state = "done"
+            row.update(stage="merged", status="All approved parts merged")
+            plan["stage"] = "merged"
         if row:
             row["state"] = state
+        counts["stories"][state] += 1
+        label = ("Story finished" if state == "done" else "Story in progress" if state == "building"
+                 else f"Story {state}")
+        for child in children.values():
+            if child["stage"] == "merged":
+                child["story_status"] = "All approved parts merged" if approved_merged else label
+        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
         if state not in ("done", "building", "approved, not started"):
             continue  # parts of a story not yet approved are not counted
-        for part in plans.get(key, []):
+        if approved_merged:
+            counts["parts"]["done"] += len(approved_merged)
+            continue
+        for part in plan.get("parts", []):
             child = children.get(part["id"])
             counts["parts"][child["state"] if child else "done" if part["status"] == "Merged" else "to do"] += 1
-        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
     for rel, (state, _) in best.items():
         name = rel.removeprefix(".factory/fixes/").removesuffix(".json")
         if not rel.startswith(".factory/fixes/") or state.get("kind") == "story-done":

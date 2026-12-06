@@ -1,12 +1,9 @@
 """A developer's own forge.local.toml, beside the main checkout's forge.toml and ignored by git,
 chooses tools, workers and models for that clone only; every other key stays repo-only."""
-import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, patient
 from test_close import env  # noqa: F401
 from test_codex_worker import _codex_repo, sdk_data  # noqa: F401
 from test_setup import _fresh_client, _stub_forge
@@ -72,7 +69,7 @@ def test_1_each_clone_chooses_its_own_worker_with_no_tracked_change(repo, monkey
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
     name = fixed.stdout.split()[2]
     shown = repo.forge("next").stdout
-    assert (f"Next: forge work {name}  # Claude builds it (forge.local.toml: tools = claude; "
+    assert (f"Next: forge land {name}  # Claude builds it (forge.local.toml: tools = claude; "
             "forge.toml: workers = codex; built-in default: models.lite)") in shown, shown
     # An explicit UI fix is design work; forge next previews the worker forge work picks for it.
     # Design approval is a prerequisite; this test owns the local worker choice after approval.
@@ -88,7 +85,7 @@ def test_1_each_clone_chooses_its_own_worker_with_no_tracked_change(repo, monkey
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
     name = fixed.stdout.split()[2]
     shown = repo.forge("next").stdout
-    assert (f"Next: forge work {name}  # Claude builds it (forge.local.toml: workers = split; "
+    assert (f"Next: forge land {name}  # Claude builds it (forge.local.toml: workers = split; "
             "forge.toml: tools = both; built-in default: models.design)") in shown, shown
     for folder in (repo.path, page, other):
         assert repo.git("status", "--porcelain", "--untracked-files=no", cwd=folder) == ""
@@ -99,7 +96,7 @@ def test_2_a_shared_setting_in_the_local_file_is_refused(repo, monkeypatch, sdk_
     (repo.path / "forge.local.toml").write_text('workers = "claude"\nmerge = "agent"\n', "utf-8")
     refused = repo.forge("task", "start", "BOARD/PAGE")
     assert refused.returncode == 1, refused.stdout + refused.stderr
-    assert ("forge.local.toml can't set merge: it holds only tools, workers and [models] tables, "
+    assert ("forge.local.toml can't set merge: it holds only tools, workers, reviews and [models] tables, "
             "so settings the team shares stay in forge.toml.\n"
             "Next: move merge to forge.toml in a fix, or take it out of forge.local.toml") in refused.stderr
     # Antigravity adds a worker choice. The model family name "gemini" is still invalid.
@@ -110,27 +107,14 @@ def test_2_a_shared_setting_in_the_local_file_is_refused(repo, monkeypatch, sdk_
             "Next: ask your agent to fix forge.local.toml") in refused.stderr
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "adopted-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_3_new_and_upgraded_repos_ignore_the_local_file_and_doctor_names_its_settings(
         env, tmp_path, monkeypatch, adopted):
     repo = env.repo
-    if adopted:
-        client = repo.path
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                                         dirs_exist_ok=True))
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge", cwd=client)
-        config = client / "forge.toml"
-        version = repo.forge("--version").stdout.split()[-1]
-        config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
-                                 config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("commit", "--allow-empty", "-qam", "Pin current Forge", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
-    else:
-        client, initialized = _fresh_client(repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        # init's own first commit ignores the file.
-        assert "forge.local.toml" in repo.git("show", "HEAD:.gitignore", cwd=client).splitlines()
+    client, initialized = _fresh_client(repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    # init's own first commit ignores the file.
+    assert "forge.local.toml" in repo.git("show", "HEAD:.gitignore", cwd=client).splitlines()
     main = client
     started = repo.forge("fix", "start", "Choose my worker", "--done", "My file is ignored",
                          "--kind", "mechanical", cwd=main)

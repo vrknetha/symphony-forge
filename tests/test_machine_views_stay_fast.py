@@ -67,7 +67,7 @@ def progress(repo, tmp_path, names):
     repo.git("fetch", "-q", "origin")
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("command", ["board"])
 def test_1_machine_views_cost_no_git_calls_per_finished_item(repo, gh, monkeypatch, tmp_path, history, command):
     client(repo, gh, history)
@@ -89,7 +89,7 @@ def test_1_machine_views_cost_no_git_calls_per_finished_item(repo, gh, monkeypat
 PER_ITEM = 26  # git commands one more fix and diverged story in progress may cost; measured 17
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("command", ["board"])
 def test_2_machine_views_cost_a_small_fixed_number_of_git_calls_per_item_in_progress(
         repo, gh, monkeypatch, tmp_path, history, command):

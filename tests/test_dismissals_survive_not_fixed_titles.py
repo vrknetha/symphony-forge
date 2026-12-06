@@ -8,9 +8,7 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "issue-1043-a-dismissed-finding-comes-bac"
 
 
-@pytest.mark.parametrize("previous, change", [
-    (False, "unrelated"), (True, "unrelated"), (False, "cited"), (False, "file"),
-], ids=["new", "earlier-adopted", "changed-evidence", "different-file"])
+@pytest.mark.parametrize("previous, change", [(False, "unrelated"), (False, "cited"), (False, "file")], ids=["new", "changed-evidence", "different-file"])
 def test_1_not_fixed_keeps_dismissal_only_for_unchanged_evidence_in_the_same_file(env, previous, change):
     client(env, previous)
     item, where = env.start_task(changes={"app.py": "safe = True\n", "other.py": "safe = True\n"})
@@ -38,6 +36,7 @@ def test_1_not_fixed_keeps_dismissal_only_for_unchanged_evidence_in_the_same_fil
         assert "Ready:" in result.stdout
         assert f"Not fixed: Saving skips the coupon (app.py:1): dismissed because {reason}" in shown
     else:
-        assert result.returncode == 1, result.stdout + result.stderr
-        assert "One more round, split or accept?" in result.stderr
-        assert f"Not fixed: Saving skips the coupon ({path}:1): blocks the merge" in shown
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert f"Not fixed: Saving skips the coupon ({path}:1): blocks the merge" not in shown
+        assert (f"Not fixed: Saving skips the coupon ({path}:1): "
+                "Named follow-up at the round limit; Gain 4, Work 1, Harm 2") in shown

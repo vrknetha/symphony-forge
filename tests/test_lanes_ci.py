@@ -1,9 +1,9 @@
-"""Slow container and model tests are opt-in locally and enabled in their CI jobs."""
+"""Container tests opt in, and the manual model smoke job uses local stand-ins."""
 import os
 import re
-import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -39,13 +39,21 @@ def test_3_slow_tests_run_only_when_ci_opts_in():
         assert "test_1_old_labelled_leftover_is_removed_and_a_fresh_one_is_kept" in enabled.stdout
 
     # These settings are the independent CI routing contract, not Forge source internals.
-    workflow = (ROOT / ".github/workflows/forge-next.yml").read_text(encoding="utf-8")
-    tests_job = workflow.split("  tests:\n", 1)[1].split("  net-lines:\n", 1)[0]
-    assert re.search(r"^    env:\n      FORGE_CONTAINERS: \$\{\{ matrix.os == 'ubuntu-24.04' && '1' \|\| '0' \}\}$",
-                     tests_job, re.M), "Only the Ubuntu suite must opt in to Linux containers"
+    workflow = (ROOT / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    jobs = set(re.findall(r"^  ([\w-]+):$", workflow, re.M))
+    settings = tomllib.loads((ROOT / "forge.toml").read_text(encoding="utf-8"))
+    checks = settings.get("checks", [])
+    place = settings.get("test_place", "ci" if any(
+        check != "forge-pr-check" for check in checks) else "local")
+    if place == "ci":
+        for name in ("tests", "full-suite"):
+            job = re.split(r"^  [\w-]+:\n", workflow.split(f"\n  {name}:\n", 1)[1],
+                           maxsplit=1, flags=re.M)[0]
+            assert 'runs-on: "ubuntu-24.04"' in job
+            assert "FORGE_CONTAINERS: '1'" in job
+    else:
+        assert "tests" not in jobs and "full-suite" not in jobs
     smoke = (ROOT / ".github/workflows/codex-smoke.yml").read_text(encoding="utf-8")
-    assert re.search(r'^      FORGE_LIVE_CODEX: "1"$', smoke, re.M)
-    command = re.search(r"^        run: (.*pytest .*test_.*)$", smoke, re.M)
-    assert command, "The smoke job must run the real-model tests"
-    assert {"tests/test_codex_smoke.py", "tests/test_fix_codex_test_home.py"} <= set(
-        shlex.split(command[1]))
+    assert re.search(r"^      - run: .*pytest tests/test_codex_threads_are_quiet\.py\b", smoke, re.M)
+    assert re.search(r"^      - run: FORGE_LIVE_CODEX=1 .*pytest tests/test_claude_agent_sdk_smoke\.py\b",
+                     smoke, re.M)

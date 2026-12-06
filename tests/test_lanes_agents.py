@@ -19,6 +19,7 @@ from test_story import worktree
 from test_fix_agent_runs_wait_in_line import (
     HOLDING_CLAUDE, HOLDING_AUTOREVIEW, _other_repo, _until,
 )
+from test_close_keeps_reviews_for_unchanged_branch_diffs import legacy_forge_source
 
 pytestmark = pytest.mark.platform
 
@@ -57,10 +58,11 @@ def person(monkeypatch):
 
 
 def hold_agents(env):
-    # forge upgrade updates the tool and reads its version; only a session is held.
+    # Tool maintenance must finish while the session is held.
     _install(env.repo.bin, "claude", HOLDING_CLAUDE.format(python=sys.executable).replace(
         "sys.stdin.read()\n", 'if sys.argv[1:] in (["update"], ["--version"]):\n'
-        '    print("2.1.291 (Claude Code)")\n    sys.exit(0)\nsys.stdin.read()\n', 1).replace(
+        '    print("2.1.291 (Claude Code)")\n    sys.exit(0)\n'
+        'if sys.argv[1:2] == ["plugin"]:\n    print("[]")\n    sys.exit(0)\nsys.stdin.read()\n', 1).replace(
         'while not (here / f"go-{name}").exists():',
         'while not (here / f"go-{name}").exists() and not (here / "go-all").exists():'))
     sdk = env.repo.bin / "claude_agent_sdk" / "__init__.py"
@@ -149,10 +151,7 @@ def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_lin
     legacy = None
     if cancel_between and os.name != "nt":
         # The supported base checker really launches an ungrouped reviewer.
-        source = tmp_path / "base-src"
-        shutil.copytree(ROOT / "src/forge", source / "forge", ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
-            shutil.copy(ROOT / "tests/fixtures/pr-check-before-branch-diff" / name, source / "forge" / name)
+        source = legacy_forge_source(tmp_path)
         legacy = tmp_path / "base-forge"
         # Keep the same simulated six-core OS boundary for the older checker.
         legacy.write_text((repo.bin / "forge").read_text("utf-8").replace(

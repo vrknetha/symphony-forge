@@ -591,9 +591,10 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
         details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})"
                             for _, f in held)
         repair = (f"forge fix start {quote(f'Sign-off findings: {details}')} "
-                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical")
+                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical "
+                  f"--parent {quote(repo.current_branch(top))}")
         problem = "Customer sign-off review found a blocking issue: " + "; ".join(f["title"] for f in opened)
-        repo.refuse((problem + f".\nRun the next command from this sign-off checkout: {top}", repair +
+        repo.refuse((problem + ".", repair +
             '\nThen fix and merge it, then from the repair checkout run '
             'forge decision accept client-signoff --by "<name>"'))
     return result["commit"]
@@ -726,7 +727,8 @@ def roadmap_retire(args: argparse.Namespace) -> None:
         repo.refuse(REFUSALS["not_on_roadmap"], key=key, spec=slug)
     started = repo.read_state(key, top) is not None or repo.git(
         "for-each-ref", f"refs/heads/story/{key}", f"refs/remotes/origin/story/{key}", cwd=top)
-    status = "started" if started and item.get("status") == "pending" else item.get("status")
+    current = item.get("status") or "pending"
+    status = "started" if started and current == "pending" else current
     if status != "pending":
         repo.refuse(REFUSALS["not_pending"], key=key, status=status or "without a status")
     if not (top / rel).is_file():

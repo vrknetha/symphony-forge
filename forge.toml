@@ -1,11 +1,13 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.2.48"
+version = "v1.2.57"
 repo = "forge-source"
 workers = "codex"
 merge = "agent"
 test = "uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread"
 fast_test = "uv run --frozen --python 3.11 forge test --pytest {base}"
 checks = ["tests", "forge-pr-check"]
+test_place = "ci"
+test_select = "small"
 interfaces = ["**/routes/**", "**/*.controller.*", "**/migrations/**", "**/schema.*", "**/*.schema.*", "**/cli.*"]
 
 [models.build.codex]
@@ -66,6 +68,10 @@ effort = "high"
 model = "gpt-6.2-sol"
 effort = "high"
 
-[models.review]
+[models.review.codex]
 model = "gpt-6.1-terra"
 effort = "max"
+
+[models.review.claude]
+model = "claude-sonnet-5-5"
+effort = "high"

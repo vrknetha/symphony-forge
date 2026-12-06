@@ -44,7 +44,7 @@ def test_1_close_keeps_a_finding_citing_an_absolute_checkout_path(env):
 
     findings = [
         {"title": title,
-         "body": "Gain 4, Work 2, Harm 1\nThe normal save path loses data.",
+         "body": "Gain 5, Work 1, Harm 4\nThe normal save path loses data.",
          "priority": "P1", "confidence": 0.9, "category": "bug",
          "code_location": {"file_path": path, "line": line}}
         for title, path, line in cases

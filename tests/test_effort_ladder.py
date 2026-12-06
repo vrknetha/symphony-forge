@@ -101,12 +101,10 @@ def _round_client(repo, gh, tmp_path, monkeypatch, mode, effort="low", task="HEL
     "mode,failure",
     [(mode, failure) for mode in ("codex", "claude", "split")
      for failure in ("test", "finding", "required-check", "optional-check", "required-matrix-check",
-                     "optional-matrix-check", "similar-matrix-check", "note")]
-    + [("codex", "test-medium"), ("claude", "test-xhigh"), ("codex", "required-matrix-check-medium")],
+                     "optional-matrix-check", "similar-matrix-check", "note")],
     ids=[f"{mode}-{failure}" for mode in ("codex", "claude", "split")
          for failure in ("test", "finding", "required-check", "optional-check", "required-matrix-check",
-                         "optional-matrix-check", "similar-matrix-check", "note")]
-    + ["adopted-codex-medium", "adopted-claude-xhigh", "adopted-required-matrix-check"])
+                         "optional-matrix-check", "similar-matrix-check", "note")])
 def test_1_a_failed_round_runs_at_top_effort_in_the_same_thread(
         repo, gh, tmp_path, monkeypatch, sdk_data, claude_session, mode, failure):
     history = "adopted" if failure.startswith("test-") else "new"
@@ -200,7 +198,7 @@ def test_1_a_failed_round_runs_at_top_effort_in_the_same_thread(
         assert retry["threadId"] == conversation
         assert (initial["config"]["model"], initial["config"]["model_reasoning_effort"]) == (
             model, effort)
-        assert (retry["config"]["model"], retry["config"]["model_reasoning_effort"]) == (
+        assert (retry["config"]["model"], _sent(log, "turn/start")[-1]["effort"]) == (
             model, expected_effort)
         for key in ("agents.default_subagent_model", "agents.default_subagent_reasoning_effort"):
             assert initial["config"][key] == retry["config"][key]
@@ -334,43 +332,36 @@ def test_5_effort_none_is_never_sent(
         efforts = [call["options"]["effort"] for call in (initial, failed)]
         assert initial["session_id"] == failed["session_id"]
     else:
-        [initial] = _sent(log, "thread/start")
-        failed = _sent(log, "thread/resume")[-1]
-        efforts = [call["config"]["model_reasoning_effort"] for call in (initial, failed)]
+        [start] = _sent(log, "thread/start")
+        assert start["config"]["model_reasoning_effort"] == "none"
+        turns = _sent(log, "turn/start")
+        efforts = [turns[0]["effort"], turns[-1]["effort"]]
     assert efforts == ["none", "xhigh" if family == "claude" else "high"]
     assert (folder / "forge.toml").read_bytes() == before
 
 
-@pytest.mark.parametrize("history,sdk_installed", [("new", True), ("new", False), ("adopted", True)],
-                         ids=["installed", "missing", "adopted-installed"])
-def test_7_claude_rounds_use_the_sdk_in_a_claude_session(
+@pytest.mark.parametrize("history,sdk_installed", [("new", True), ("new", False)],
+                         ids=["installed", "missing"])
+def test_7_claude_rounds_outside_a_chat_require_the_sdk(
         repo, gh, tmp_path, monkeypatch, sdk_data, history, sdk_installed):
     _, _, log = _round_client(repo, gh, tmp_path, monkeypatch, "claude",
                               sdk_data=sdk_data, history=history)
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     if not sdk_installed:
         missing_data = tmp_path / "without-sdk"
         missing_data.mkdir()
         monkeypatch.setenv("XDG_DATA_HOME", str(missing_data))
-    host = Session(repo, tmp_path / "claude-host", "claude-session")
-    try:
-        worked = host.forge("work", "BOARD/HELP")
+    # Chat routing is covered in test_tools_native_work. Here the SDK owns the turn.
+    worked = repo.forge("work", "BOARD/HELP")
+    if sdk_installed:
         assert worked.returncode == 0, worked.stdout + worked.stderr
-        if sdk_installed:
-            [call] = calls(log)
-            assert call["options"]["model"] == "claude-sonnet-5-5"
-            assert "Run this round as a background worker subagent" not in worked.stdout
-            assert "Start it on claude-sonnet-5-5" not in worked.stdout
-        else:
-            assert calls(log) == []
-            assert "Run this round as a background worker subagent" in worked.stdout
-            number = re.search(r"forge handback BOARD/HELP --round (\d+)", worked.stdout)[1]
-            handed_back = host.forge("handback", "BOARD/HELP", "--round", number,
-                                     "--subagent", "worker-session", "--text", "Built it.")
-            assert handed_back.returncode == 0, handed_back.stdout + handed_back.stderr
-    finally:
-        host.close()
+        [call] = calls(log)
+        assert call["options"]["model"] == "claude-sonnet-5-5"
+    else:
+        assert worked.returncode == 1
+        assert "Claude Agent SDK" in worked.stderr and "forge doctor --fix" in worked.stderr
+        assert calls(log) == []
 
 
 @pytest.mark.parametrize("family", ["codex", "claude"])

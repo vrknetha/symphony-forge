@@ -34,11 +34,15 @@ def test_1_worker_changes_needed_outside_scope_files_and_names_them(repo):
     # Design context is a subsection of the worker brief. Check its guidance before the
     # separate standards page, rather than treating the first subsection as the end.
     rules = flat(brief.split("# Worker brief", 1)[1].split("\n## Standards", 1)[0])
-    # Needed outside-Scope edits remain allowed unless another open task owns the file.
+    # Needed outside-Scope edits follow the same ownership rule as planned edits.
     assert ("You may change a file outside your Scope that the change needs, such as a caller, "
-            "a type or an existing test it breaks, unless another open task's Scope owns it; "
+            "a type or an existing test it breaks, subject to the file ownership rule above; "
             "name each such file and why in your handoff."
             ) in rules
+    assert "Do not change a file that another open task's Scope owns." in rules
+    assert ("Parts can also share these exact coordinator guide paths: "
+            ".claude/skills/forge/SKILL.md, .codex/skills/forge/SKILL.md, "
+            "docs/commands.md, src/forge/templates/skill.md.") in rules
     assert ("Stop only for a one-way step, a security question, a new moving part, or Done-when "
             "items that contradict each other") in rules
     assert "path outside" not in flat(brief.split("## Standards", 1)[0])
@@ -108,7 +112,7 @@ NAMED_CHECK = re.compile(r"check (the item|it) names|test or check")
 def per_item_test_demands(name: str, text: str) -> list[str]:
     sentences = re.split(r"(?<=[.;:])\s+", flat(text))
     return [f"{name}: {s}" for s in sentences if PER_ITEM.search(s) and TEST.search(s)
-            and "runtime behaviour" not in s and not NAMED_CHECK.search(s)]
+            and not re.search(r"\bruntime (behaviour|tests?)\b", s) and not NAMED_CHECK.search(s)]
 
 
 def test_6_no_worker_guidance_demands_a_test_for_every_item_regardless_of_runtime_behaviour(repo):

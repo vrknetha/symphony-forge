@@ -12,7 +12,7 @@ def next_line(env, text):
 def test_1_open_findings_below_the_limit_send_the_item_back_to_work(env, tmp_path):
     item, where = client_item(env, tmp_path, False)
     env.commit(where, "app.py", "print('round 1')\n")
-    env.reviews(blocked(finding("P1", "First defect", "app.py")))
+    env.reviews(blocked(finding("P0", "First defect", "app.py")))
     assert env.close(item).returncode == 1
     refused = env.close(item, "--resolve", "split", "--reason", "Split it")
     assert refused.returncode == 1
@@ -33,8 +33,7 @@ def test_3_a_repeated_choice_is_refused_as_already_recorded(env, tmp_path):
     item, where = client_item(env, tmp_path, False)
     for number in (1, 2):
         env.commit(where, "app.py", f"print('round {number}')\n")
-        env.reviews(blocked({**finding("P1", "Defect", "app.py"),
-                             "body": "Gain 4, Work 1, Harm 2\nNormal saves lose work."}))
+        env.reviews(blocked(finding("P0", "Defect", "app.py")))
         assert env.close(item).returncode == 1
     reason = "The owner wants one more round"
     assert env.close(item, "--resolve", "more", "--reason", reason).returncode == 0

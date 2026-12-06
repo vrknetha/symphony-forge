@@ -102,7 +102,7 @@ def traced(repo, monkeypatch, command, trace):
     return json.loads(result.stdout), sum(call.get("event") == "start" for call in calls)
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
         repo, gh, monkeypatch, tmp_path, history):
     # Old contract retained all landed work. JSON now drops only work older than
@@ -193,9 +193,11 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     # retain that history; verify their additions separately from the live OS load.
     changing = {"machine", "dependency_maps", "team"}
     assert rows["LIVE"]["status"] == "In progress: 2 of 3 parts finished"
-    # The progress sentence includes the twelve archived parts in the current plan.
+    # The progress and part position both count all parts in the current plan.
     expected = {**first, "items": [
-        {**row, "status": "In progress: 14 of 15 parts finished"} if row["id"] == "LIVE" else row
+        {**row, "status": "In progress: 14 of 15 parts finished", "children": [
+            {**rows["LIVE"]["children"][0], "part_position": "Part 2 of 15"}
+        ]} if row["id"] == "LIVE" else row
         for row in first["items"]]}
     assert {key: value for key, value in second.items() if key not in changing} == {
         key: value for key, value in expected.items() if key not in changing}
@@ -270,7 +272,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_2_machine_next_preserves_due_spec_guidance_with_crlf(
         repo, gh, monkeypatch, tmp_path, history):
     # Git retains CRLF bytes even on POSIX, reproducing the Windows checkout

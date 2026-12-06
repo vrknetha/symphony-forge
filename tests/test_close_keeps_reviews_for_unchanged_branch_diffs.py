@@ -20,6 +20,26 @@ from test_story import DESIGN_IMAGE
 STORY = "after-forge-close-merges-the-latest-defa"
 
 
+def legacy_forge_source(tmp_path: Path) -> Path:
+    """Copy the current CLI with the earlier close/check/review implementation."""
+    source = tmp_path / "base-src"
+    shutil.copytree(ROOT / "src/forge", source / "forge",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
+    for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
+        shutil.copy(fixture / name, source / "forge" / name)
+    # The fixture's older close parser has no --reviewer or --resolve. Keep the copied current
+    # launcher compatible with that parser while retaining the actual older checker modules.
+    cli = source / "forge/cli.py"
+    current = cli.read_text(encoding="utf-8")
+    cli.write_text(
+        current.replace("args.reviewer", 'getattr(args, "reviewer", None)')
+        .replace("args.resolve", 'getattr(args, "resolve", None)'),
+        encoding="utf-8",
+    )
+    return source
+
+
 def client(env, previous):
     if previous:
         shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
@@ -125,11 +145,7 @@ def test_2_close_keeps_review_when_main_absorbs_a_reviewed_change(env):
 def test_3_default_branch_checker_accepts_new_and_reused_reviews(env, review_before_fix):
     # CI installs Forge from the PR base. Pin its actual checker and fingerprint owner, so the
     # current close command cannot silently change the required check's record contract.
-    source = env.tmp / "base-src"
-    shutil.copytree(ROOT / "src/forge", source / "forge", ignore=shutil.ignore_patterns("__pycache__"))
-    fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
-    for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
-        shutil.copy(fixture / name, source / "forge" / name)
+    source = legacy_forge_source(env.tmp)
     # This earlier close commits the shared list, so it also needs its earlier writer.
     shutil.copy(ROOT / "tests/fixtures/spotted-before-per-change.txt", source / "forge/spotted.py")
     command = env.tmp / "base-forge"

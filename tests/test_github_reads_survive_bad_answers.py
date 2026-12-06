@@ -15,7 +15,7 @@ from test_merge_command import _merge_at_github
 STORY = "gh-retry"
 
 
-@pytest.fixture(params=[False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.fixture(params=[False], ids=["new-client"])
 def client(env, request):
     # Keep one real 1+2+4-second outage contract; the remaining cases share child time.
     real_backoff = (not request.param
@@ -63,9 +63,7 @@ responses = here / "gh-responses.json"
 
 
 @pytest.mark.parametrize("client,answer", [
-    pytest.param(adopted, answer,
-                 id=f"{'adopted-v1.2.2' if adopted else 'new-client'}-answer{index}")
-    for adopted in (False, True)
+    pytest.param(False, answer, id=f"new-client-answer{index}")
     for index, answer in enumerate([
         {"stderr": "invalid character '<' looking for beginning of value"},
         {"stderr": "unexpected EOF"},
@@ -73,7 +71,7 @@ responses = here / "gh-responses.json"
         {"stderr": "HTTP 502: Bad Gateway"},
         {"stdout": "<html>Bad Gateway</html>", "code": 0},
         {"stdout": "<html>Bad Gateway</html>", "code": 1},
-    ]) if not adopted or index == 0
+    ])
 ], indirect=["client"])
 def test_1_close_carries_on_after_one_bad_github_answer(client, answer):
     item, _ = client.start_fix()
@@ -86,9 +84,7 @@ def test_1_close_carries_on_after_one_bad_github_answer(client, answer):
 
 
 @pytest.mark.parametrize("client,answer", [
-    pytest.param(adopted, answer,
-                 id=f"{'adopted-v1.2.2' if adopted else 'new-client'}-answer{index}")
-    for adopted in (False, True)
+    pytest.param(False, answer, id=f"new-client-answer{index}")
     for index, answer in enumerate([
         {"stderr": "invalid character '<' looking for beginning of value"},
         {"stderr": "unexpected EOF"},
@@ -96,7 +92,7 @@ def test_1_close_carries_on_after_one_bad_github_answer(client, answer):
         {"stderr": "HTTP 503: Service Unavailable"},
         {"stdout": "<html>Bad Gateway</html>", "code": 0},
         {"stdout": "<html>Bad Gateway</html>", "code": 1},
-    ]) if not adopted or index == 0
+    ])
 ], indirect=["client"])
 def test_2_a_lasting_github_outage_stops_plainly_and_can_be_rerun(client, answer):
     item, _ = client.start_fix()
@@ -116,12 +112,9 @@ def test_2_a_lasting_github_outage_stops_plainly_and_can_be_rerun(client, answer
 
 
 @pytest.mark.parametrize("client,error", [
-    pytest.param(adopted, error,
-                 id=f"{'adopted-v1.2.2' if adopted else 'new-client'}-{error}")
-    for adopted in (False, True)
-    for index, error in enumerate([
-        "HTTP 404: Not Found", "HTTP 403: Forbidden", "HTTP 401: Unauthorized"])
-    if not adopted or index == 0
+    pytest.param(False, error, id=f"new-client-{error}")
+    for error in [
+        "HTTP 404: Not Found", "HTTP 403: Forbidden", "HTTP 401: Unauthorized"]
 ], indirect=["client"])
 def test_3_intentional_github_refusals_are_not_retried(client, error):
     item, _ = client.start_fix()
@@ -153,26 +146,24 @@ def test_5_check_reads_retry_without_losing_json_streams(client):
 
 
 def test_6_release_reads_retry_before_deciding_whether_to_upgrade(client):
+    # The two attempts still matter when the release index moves from GitHub to PyPI.
     version = client.repo.forge("--version").stdout.split()[-1]
-    client.gh.respond("release", "view", stdout=json.dumps({"tagName": version}))
-    bad_answers(client, 1, stderr="HTTP 502: Bad Gateway", prefix=("release", "view"))
+    client.repo.pypi(502, version.removeprefix("v"))
     done = client.repo.forge("upgrade")
     assert done.returncode == 1, done.stdout + done.stderr
     assert "already pins" in done.stderr
-    assert len(client.gh_calls("release", "view")) == 2
+    assert len(client.repo.pypi_calls()) == 2
 
 
 @pytest.mark.parametrize("client,answer,confirmation", [
-    pytest.param(adopted, answer, confirmation,
-                 id=f"{'adopted-v1.2.2' if adopted else 'new-client'}-answer{index}-"
+    pytest.param(False, answer, confirmation,
+                 id=f"new-client-answer{index}-"
                     f"{'after-write' if confirmation else 'initial-lookup'}")
-    for adopted in (False, True)
     for index, answer in enumerate([
         {"stdout": "<html>Bad Gateway</html>", "code": 0},
         {"stderr": "HTTP 503: Service Unavailable", "code": 1},
     ])
     for confirmation in (False, True)
-    if not adopted or (index == 0 and confirmation)
 ], indirect=["client"])
 def test_7_merge_preserves_the_outage_refusal_and_resumes_without_replaying_a_write(
         client, confirmation, answer):

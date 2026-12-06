@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/aws/webhook.mjs\tReplacing the 503 webhook stub with 401 breaks tests/test_aws_setup.py::test_2_setup_makes_the_stack_once\tFORGE-PROVIDER-1/INTAKE",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/webhook.mjs",
+      "line": 76,
+      "text": "Replacing the 503 webhook stub with 401 breaks tests/test_aws_setup.py::test_2_setup_makes_the_stack_once",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INTAKE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

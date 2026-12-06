@@ -31,7 +31,7 @@ def _parts() -> tuple[str, str]:
 
 def _skills(repo, gh, tmp_path) -> list[str]:
     client = _client(repo, gh, tmp_path)  # forge init syncs the skill into a new client repo
-    return [_flat((client / host / "skills/forge/SKILL.md").read_text("utf-8")) for host in HOSTS]
+    return [_flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8")) for host in HOSTS]
 
 
 def _first_round_prompt(repo, monkeypatch, sdk_data, tmp_path) -> str:  # noqa: F811
@@ -88,7 +88,7 @@ def test_3_kept_findings_are_settled_not_argued(repo, gh, tmp_path):
                  "Raise a kept finding again only with new evidence of a distinct defect, as "
                  "`Disputed keep <n>: <why>`",
                  "Never raise again a finding whose disposition cites a `Decided:` line",
-                 "P0", "normal use",
+                 "only at Harm 4 or 5",
                  "a numbered list starting at $next",
                  "write exactly `No findings.` and nothing else"):
         assert rule in round_part, rule

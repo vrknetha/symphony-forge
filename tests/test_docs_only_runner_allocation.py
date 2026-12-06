@@ -87,9 +87,8 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
         assert "needs: [docs-check, tests]" in jobs["tests-passed"]
         gate_name = re.search(r"^    name: (.+)$", jobs["tests-passed"], re.M)[1]
         gate_guard = re.search(r"^    if: (.+)$", jobs["tests-passed"], re.M)[1]
-        for event in ("pull_request", "push", "pull_request_target"):
-            assert evaluate(gate_name, event) == ("tests (other event)"
-                                                  if event == "pull_request_target" else "tests")
+        assert gate_name == "tests"
+        for event in ("pull_request", "push", "workflow_run"):
             assert bool(evaluate(gate_guard, event)) == (event == "pull_request")
     base = repo.git("rev-parse", "HEAD", cwd=client)
     repo.git("update-ref", "refs/remotes/origin/main", base, cwd=client)

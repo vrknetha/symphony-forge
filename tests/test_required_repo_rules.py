@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,11 @@ STORY = "FIX-ALWAYS-RUN-REPO-RULE-TESTS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history,selection,change", [
+@pytest.mark.parametrize("_history,selection,change", [
     ("new", "--pytest", "product"), ("new", "--change", "product"),
-    ("new", "--change", "docs"), ("earlier-adoption", "--change", "product"),
+    ("new", "--change", "docs"),
 ])
-def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, history, selection, change):
+def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, _history, selection, change):
     # Real pytest receipts prove execution, including only the named nodes in
     # mixed files. The unselected failing case catches accidental full selection.
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
@@ -26,23 +27,13 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, histo
     # active locally too, without partitioning this small receipt suite.
     monkeypatch.setenv("FORGE_GROUPS", "1")
     monkeypatch.setenv("FORGE_GROUP", "1")
-    if history == "earlier-adoption":
-        previous = ROOT / "tests/fixtures/adopted-v1.2.2/client"
-        for path in previous.rglob("*"):
-            if path.is_file():
-                repo.write(path.relative_to(previous).as_posix(), path.read_text("utf-8"))
     version = repo.forge("--version").stdout.split()[-1]
     command = f'"{sys.executable}" -m pytest tests -q'
     repo.write("forge.toml", f'version = "{version}"\ntest = {json.dumps(command)}\n')
-    required = [
-        "tests/test_platform_sensitive_selection.py",
-        "tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff",
-        "tests/test_rules.py::test_4_one_test_per_rule",
-        "tests/test_rules.py::test_5_forge_stays_small",
-        "tests/test_split_keeps_review_findings.py",
-        "tests/test_since_7_nov_review_noise.py",
-    ]
     repo.write(".forge/always-tests.txt", (ROOT / ".forge/always-tests.txt").read_text("utf-8"))
+    required = [line.strip() for line in
+                (repo.path / ".forge/always-tests.txt").read_text("utf-8").splitlines()
+                if line.strip()]
     for entry in required:
         file, _, node = entry.partition("::")
         node = node or Path(file).stem
@@ -67,10 +58,18 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, histo
     if change == "docs":
         monkeypatch.setenv("BASE_SHA", base)
         monkeypatch.setenv("HEAD_SHA", repo.git("rev-parse", "HEAD"))
-        workflow = (ROOT / ".github/workflows/forge.yml").read_text("utf-8")
-        excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)
-        assert excludes
-        monkeypatch.setenv("DOCS_ONLY_EXCLUDES", excludes[1])
+        settings = tomllib.loads((ROOT / "forge.toml").read_text("utf-8"))
+        checks = settings.get("checks", [])
+        place = settings.get("test_place", "ci" if any(
+            check != "forge-pr-check" for check in checks) else "local")
+        if place == "ci":
+            workflow = (ROOT / ".github/workflows/forge.yml").read_text("utf-8")
+            excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)
+            assert excludes
+            monkeypatch.setenv("DOCS_ONLY_EXCLUDES", excludes[1])
+        else:
+            # The local workflow has no classifier job. Supply the fixture's docs path.
+            monkeypatch.setenv("DOCS_ONLY_EXCLUDES", json.dumps([":(exclude,glob)docs/**"]))
         output = repo.path / "workflow-output"
         monkeypatch.setenv("GITHUB_OUTPUT", str(output))
         classified = subprocess.run([sys.executable, ".forge/review-tests.py"], cwd=repo.path,

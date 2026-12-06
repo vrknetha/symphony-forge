@@ -7,6 +7,7 @@ import type { CoreEngineInterface, Register, RenderNode, Timer } from 'claude-co
 const PANE = 'forge'
 const OUTPUT = 'forge-output'
 const READ_EVERY_MS = 3000
+const FORGE_TIMEOUT_MS = 20000
 // $.fs.read rejects a file over 4 MiB (the API has no range read): such a log is named by its path instead of read.
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 const TAIL_CHARS = 64 * 1024
@@ -21,7 +22,7 @@ const OLDER = "This laptop's Forge is older than the pane. Update Forge to see w
 const MODELS = [/claude-([a-z]+)/, /gpt-[\d.]+-([a-z]+)/]
 
 type Run = {
-  id: string; group: string; title: string; repoRoot: string; repoName: string; round: number | null
+  id: string; group: string; title: string; repoRoot: string; repoName: string; round: number | null; host: string | null
   model: string | null; step: string | null; seconds: number; progress: { done: number; total: number } | null
   waiting: boolean; lent: boolean; free: boolean; native: boolean; joined: number; outputPath: string | null
 }
@@ -29,7 +30,7 @@ type Need = { title: string; repoRoot: string; repoName: string }
 type Places = { used: number; size: number }
 type Lanes = { runs: Run[]; needs: Need[]; busy: boolean; agents: Places; tests: Places; older?: boolean }
 type Answer = { at: number; lanes: Lanes }
-type Row = Run & { label: string; repo: string | null; tag: string | null; wait: string | null }
+type Row = Run & { label: string; location: string; tag: string | null; wait: string | null }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -63,7 +64,7 @@ function parse(text: string): Lanes {
     const progress = rec(r.progress), done = num(progress.done), total = num(progress.total)
     runs.push({
       id, group: GROUPS[kind]!, title, repoRoot: str(r.repo_root) ?? '', repoName: str(r.repo_name) ?? '',
-      round: num(r.round), model: str(r.model), step: str(r.step), seconds: num(r.elapsed) ?? 0,
+      round: num(r.round), model: str(r.model), step: str(r.step), seconds: num(r.elapsed) ?? 0, host: str(r.host),
       progress: done !== null && total ? { done, total } : null, waiting: r.waiting === true || (r.waiting === undefined && (num(r.place) ?? 0) > 0),
       lent: !!r.suspended_by, free: r.free === true, native: r.native === true, joined, outputPath: str(r.output_path),
     })
@@ -103,8 +104,18 @@ const meter = ({ used, size }: Places) => (size > 8
   ? fill(used, size)
   : svg(Array.from({ length: size }, (_, i) => bar((100 / size) * i + 0.5, 100 / size - 1, i < used ? BLUE : TRACK)).join('')))
 
+const NO_ANSWER = 'Forge did not answer.'
+const MISSING = 'Forge executable was not found.'
+const TIMEOUT = 'Forge took too long to answer.'
+const COMMAND_FAILED = 'Forge command failed.'
+
+function failureMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : ''
+  return [MISSING, TIMEOUT, COMMAND_FAILED].includes(message) ? message : NO_ANSWER
+}
+
 type Ctx = {
-  answer: Answer | undefined; failed: boolean; reading: boolean; lastRead: number
+  answer: Answer | undefined; failure: string | null; reading: boolean; lastRead: number
   selected: string; outputPath: string | null; note: string | null; ticker: Timer | undefined
   home: { root: string; main: string } | undefined; rich: boolean | undefined
   peak: Map<string, { state: string; seconds: number }>; latest: Map<string, string[]>
@@ -141,12 +152,54 @@ async function isDesktop(c: Ctx, $: CoreEngineInterface) {
   return c.rich
 }
 
-async function read(c: Ctx, $: CoreEngineInterface): Promise<Lanes> {
+async function runForge($: CoreEngineInterface, args: string[]) {
   let cwd: string | undefined
   try { cwd = await $.session.root() } catch { /* any folder will do: the answer is for the whole laptop */ }
-  const windows = (await $.env.get('OS')) === 'Windows_NT'
-  const done = await $.process.run(['forge', 'lanes', '--json'], { cwd, timeoutMs: windows ? 600 : 300 })
-  if (done.exitCode !== 0) throw new Error('Forge did not answer')
+  try {
+    const windows = (await $.env.get('OS')) === 'Windows_NT'
+    const options: { cwd?: string; timeoutMs: number; env?: Record<string, string> } = { cwd, timeoutMs: FORGE_TIMEOUT_MS }
+    if (windows) {
+      // Forge calls Git even when the pane opens outside a repository.
+      const bash = await $.env.get('CLAUDE_CODE_GIT_BASH_PATH')
+      const programFiles = await $.env.get('ProgramFiles')
+      const localAppData = await $.env.get('LOCALAPPDATA')
+      const folders = [bash && `${up(up(norm(bash)))}/cmd`, programFiles && `${programFiles}/Git/cmd`,
+        localAppData && `${localAppData}/Programs/Git/cmd`]
+      for (const folder of folders) {
+        const path = folder && norm(folder)
+        if (!path || !/^(?:[a-z]:\/|\/\/)/i.test(path) || !await $.fs.exists(`${path}/git.exe`)) continue
+        const inherited = await $.env.get('PATH') ?? await $.env.get('Path')
+        const searchPath = inherited ? `${inherited};${path}` : path
+        // The host merges variables by spelling. Windows can supply either name.
+        options.env = { PATH: searchPath, Path: searchPath }
+        break
+      }
+    }
+    try {
+      return await $.process.run(['forge', ...args], options)
+    } catch (error) {
+      if (!String(error).includes('failed to start: ENOENT')) throw error
+    }
+    const home = windows ? await $.env.get('USERPROFILE') : await $.env.get('HOME')
+    const data = await $.env.get('XDG_DATA_HOME')
+    const folders = [await $.env.get('UV_TOOL_BIN_DIR'), await $.env.get('XDG_BIN_HOME'),
+      data && `${data}/../bin`, home && `${home}/.local/bin`]
+    for (const folder of folders) {
+      const path = folder && norm(folder)
+      if (!path || !(windows ? /^(?:[a-z]:\/|\/\/)/i : /^\//).test(path)) continue
+      const executable = `${path}/forge${windows ? '.exe' : ''}`
+      if (await $.fs.exists(executable)) return await $.process.run([executable, ...args], options)
+    }
+    throw new Error(MISSING)
+  } catch (error) {
+    if (String(error).includes('aborted: still running after')) throw new Error(TIMEOUT)
+    throw error
+  }
+}
+
+async function read($: CoreEngineInterface): Promise<Lanes> {
+  const done = await runForge($, ['lanes', '--json'])
+  if (done.exitCode !== 0) throw new Error(COMMAND_FAILED)
   return parse(done.stdout)
 }
 
@@ -167,7 +220,7 @@ async function lastLines(c: Ctx, $: CoreEngineInterface, path: string | null) {
 // The answer lives for this session only: a new session shows no row from an earlier one until Forge answers.
 function take(c: Ctx, lanes: Lanes, at: number) {
   c.answer = { at, lanes }
-  c.failed = false
+  c.failure = null
   for (const map of [c.peak, c.latest]) for (const id of [...map.keys()]) if (!lanes.runs.some(run => run.id === id)) map.delete(id)
 }
 
@@ -177,13 +230,13 @@ async function refresh(c: Ctx, $: CoreEngineInterface) {
   try {
     c.lastRead = await $.clock.now()
     // A note follows a person's action: it stays through refreshes until the person acts again.
-    take(c, await read(c, $), await $.clock.now())
+    take(c, await read($), await $.clock.now())
     if ((await $.session.surfaces()).includes('desktop') && await isDesktop(c, $)) {
       const rows = rowsOf(c, c.answer!, c.answer!.at, await mainRoot(c, $))
       const row = rows.find(r => r.id === c.selected) ?? rows[0]
       if (row) c.latest.set(row.id, (await lastLines(c, $, row.outputPath)).slice(-3))
     }
-  } catch { c.failed = true } finally {
+  } catch (error) { c.failure = failureMessage(error) } finally {
     c.reading = false
     $.ui.invalidate('ui.render')
   }
@@ -198,13 +251,14 @@ async function tick(c: Ctx, $: CoreEngineInterface) {
 function rowsOf(c: Ctx, have: Answer, now: number, main: string): Row[] {
   return have.lanes.runs.map(run => {
     const repo = run.repoName && !same(run.repoRoot, main) ? run.repoName : null
+    const location = (repo ? ` in ${repo}` : '') + (run.host ? ` on ${run.host}` : '')
     // A time that has been shown never goes back, even when a read lands a little early.
     // A run that starts after a wait counts from its first start, so the guard resets when its state changes.
     const state = run.lent ? 'lent' : run.waiting ? 'waiting' : 'running', before = c.peak.get(run.id)
     const seconds = Math.max(before?.state === state ? before.seconds : 0, run.seconds + (now - have.at) / 1000)
     c.peak.set(run.id, { state, seconds })
     return {
-      ...run, seconds, repo, label: repo ? `${run.title} in ${repo}` : run.title, tag: modelTag(run.model),
+      ...run, seconds, location, label: run.title + location, tag: modelTag(run.model),
       wait: run.lent ? 'Waiting for its tests' : run.waiting ? 'Waiting for a free place' : null,
     }
   })
@@ -215,9 +269,9 @@ function view(c: Ctx, now: number, main: string) {
   const rows = c.answer ? rowsOf(c, c.answer, now, main) : []
   const groups = ['Building', 'Tests', 'Review', 'Questions'].map(name => ({ name, rows: rows.filter(row => row.group === name) })).filter(group => group.rows.length)
   return {
-    rows, groups, busy: c.answer?.lanes.busy === true, loading: !c.answer && !c.failed, attention: needs.length > 0 && !c.answer?.lanes.older,
+    rows, groups, busy: c.answer?.lanes.busy === true, loading: !c.answer && !c.failure, attention: needs.length > 0 && !c.answer?.lanes.older,
     needs: !c.answer ? [] : c.answer.lanes.older ? [OLDER] : !needs.length ? ['Nothing needs you.'] : needs.length === 1 ? [`${needs[0]} needs you.`] : [`${needs.length} items need you.`, `First: ${needs[0]}.`],
-    failure: !c.failed ? null : c.answer ? `Last update ${span((now - c.answer.at) / 1000)} ago. Forge did not answer.` : 'Forge did not answer.',
+    failure: c.failure && (c.answer ? `Last update ${span((now - c.answer.at) / 1000)} ago. ${c.failure}` : c.failure),
   }
 }
 type View = ReturnType<typeof view>
@@ -250,7 +304,7 @@ async function inForgeRepo(c: Ctx, $: CoreEngineInterface) {
 
 
 export const register: Register = (on, options) => {
-  const c: Ctx = { answer: undefined, failed: false, reading: false, lastRead: -Infinity, selected: '', outputPath: null, note: null, ticker: undefined, home: undefined, rich: undefined, peak: new Map(), latest: new Map() }
+  const c: Ctx = { answer: undefined, failure: null, reading: false, lastRead: -Infinity, selected: '', outputPath: null, note: null, ticker: undefined, home: undefined, rich: undefined, peak: new Map(), latest: new Map() }
   on('session.start', async ($, e, next) => {
     // The guide skill may already own the name /forge: Claude Code then refuses it. The
     // command.run hook below answers the typed command either way.
@@ -264,9 +318,9 @@ export const register: Register = (on, options) => {
   })
 
   // /clear starts a new session in the same process and runs no session.start: forget the earlier session's answer,
-  // so its first read, if it fails, shows only that Forge did not answer.
+  // so its first read, if it fails, shows only the current error.
   on('session.end', ($, e, next) => {
-    Object.assign(c, { answer: undefined, failed: false, note: null, selected: '', outputPath: null, lastRead: -Infinity })
+    Object.assign(c, { answer: undefined, failure: null, note: null, selected: '', outputPath: null, lastRead: -Infinity })
     c.peak.clear()
     c.latest.clear()
     return next(e)
@@ -310,7 +364,7 @@ export const register: Register = (on, options) => {
         if ((await $.ui.ask(`Stop the run "${target.title}"?`, ['Keep running', 'Stop'])) !== 'Stop') return
       } catch { return }
       try {
-        const fresh = await read(c, $)
+        const fresh = await read($)
         const now = fresh.runs.find(r => r.id === target.id)
         // A run that joined a Claude session while the question was open: forge stop would clear Forge's record but not the subagent.
         if (!now || now.native) {
@@ -318,15 +372,14 @@ export const register: Register = (on, options) => {
           take(c, fresh, await $.clock.now())
           return
         }
-        const cwd = await $.session.root().catch(() => undefined)
-        const done = await $.process.run(['forge', 'stop', '--id', target.id], { cwd, timeoutMs: 20000 })
-        if (done.exitCode !== 0) c.note = 'Forge could not stop the run.'
+        const done = await runForge($, ['stop', '--id', target.id])
+        if (done.exitCode !== 0) c.note = done.stderr.trim() || 'Forge could not stop the run.'
         // Forge's own words stay visible: the first line of the stop result, else of stderr. The plain result needs no note.
         else {
           const said = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
           c.note = (said(done.stdout).length ? said(done.stdout).find(line => line !== 'Stopped the run.') : said(done.stderr)[0]) ?? null
         }
-      } catch { c.note = 'Forge did not answer.' } finally { $.ui.invalidate('ui.render') }
+      } catch (error) { c.note = failureMessage(error) } finally { $.ui.invalidate('ui.render') }
     }
     const buttons = (): RenderNode[] => (row ? [
       t.Button({ key: 'open-output', label: 'Open output', variant: 'primary', onPress: open }),
@@ -354,7 +407,7 @@ export const register: Register = (on, options) => {
         const chosen = r.id === row?.id, out = c.latest.get(r.id) ?? []
         return d.Box({ key: `card-${r.id}`, flexDirection: 'column', gap: 1, padding: 1, borderStyle: 'round', borderColor: chosen ? 'text' : 'subtle', children: [
           d.Box({ flexDirection: 'row', justifyContent: 'space-between', children: [
-            d.Box({ flexDirection: 'row', gap: 1, children: [d.Text({ color: BLUE, children: r.wait ? '○' : '●' }), d.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [d.Text({ weight: 'bold', children: r.title }), ...(r.repo ? [d.Text({ dimColor: true, children: ` in ${r.repo}` })] : [])] })] }),
+            d.Box({ flexDirection: 'row', gap: 1, children: [d.Text({ color: BLUE, children: r.wait ? '○' : '●' }), d.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [d.Text({ weight: 'bold', children: r.title }), ...(r.location ? [d.Text({ dimColor: true, children: r.location })] : [])] })] }),
             d.Text({ tabular: true, dimColor: true, children: span(r.seconds) }),
           ] }),
           ...(r.round !== null || r.tag || r.step ? [d.Box({ flexDirection: 'row', gap: 1, children: [...(r.round !== null ? [tag(`Round ${r.round}`)] : []), ...(r.tag ? [tag(r.tag)] : []), ...(r.step ? [d.Text({ mono: true, children: r.step })] : [])] })] : []),
@@ -388,7 +441,7 @@ export const register: Register = (on, options) => {
     if (e.props.placement === 'inline') {
       const lines = v.groups.flatMap(group => group.rows.map(r => {
         const prefix = `${group.name}  `, tail = ` · ${detail(r).replace(/^Round/, 'round').replace(/ · Waiting/, ' · waiting')}`
-        const named = r.repo ? ` in ${r.repo}` : ''
+        const named = r.location
         const room = Math.max(4, e.props.bodyColumns - prefix.length - tail.length - named.length)
         const shown = r.title.length > room ? `${r.title.slice(0, room - 1)}…` : r.title
         return t.Box({ key: `row-${r.id}`, flexDirection: 'row', children: [
@@ -400,7 +453,7 @@ export const register: Register = (on, options) => {
       }))
       return t.Box({ flexDirection: 'column', children: [...needs, ...empty, ...lines, ...busy, ...footer, ...controls] })
     }
-    const title = (r: Row) => t.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [r.id === row?.id ? t.Text({ inverse: true, children: r.title }) : r.title, ...(r.repo ? [t.Text({ dimColor: true, children: ` in ${r.repo}` })] : [])] })
+    const title = (r: Row) => t.Button({ key: `run-${r.id}`, plain: true, onPress: select(r.id), children: [r.id === row?.id ? t.Text({ inverse: true, children: r.title }) : r.title, ...(r.location ? [t.Text({ dimColor: true, children: r.location })] : [])] })
     return t.Box({ flexDirection: 'column', gap: 1, children: [
       ...needs, ...empty,
       ...v.groups.map(group => t.Box({ flexDirection: 'column', children: [

@@ -65,7 +65,7 @@ def test_2_a_top_part_edit_after_a_pass_needs_a_round_on_the_diff(repo, claude_p
                  "-Shoppers can save a basket and come back to it later.",
                  "+Shoppers can save a basket and come back to it within a week.",
                  "Is each of those findings closed?",
-                 "Block on anything new only for a P0 that happens in normal use"):
+                 "Block on anything new only at Harm 4 or 5"):
         assert part in prompt, part
     assert "Check only this diff and the sections it touches" not in prompt
 

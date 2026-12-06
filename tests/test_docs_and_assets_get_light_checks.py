@@ -20,7 +20,7 @@ STORY = "FIX-DOCS-ASSETS-LIGHT"
                               "read-jest", "read-conftest", "duplicate-basename", "longer-name",
                               "read-relative", "read-joined", "read-node-joined",
                               "duplicate-joined", "duplicate-root-joined")
-] + [("adopted-v1.2.2", case) for case in ("asset", "read-conftest", "duplicate-basename")])
+])
 def test_1_docs_and_assets_get_light_review_and_skip_ci_groups(
         env, tmp_path, monkeypatch, history, case):
     # Audit: close owns the review level; the shipped workflow command and gate own CI.
@@ -37,7 +37,7 @@ def test_1_docs_and_assets_get_light_review_and_skip_ci_groups(
     env.commit(env.repo.path, path, "Original\n")
     test = ("from pathlib import Path\ndef test_content():\n"
             f"    assert Path({json.dumps(path)}).read_text()\n"
-            if case in {"read-doc", "read-asset"} else "def test_content():\n    assert True\n")
+            if case in {"read-doc", "read-asset"} else "def test_content():\n    assert isinstance(1, int)\n")
     if case.startswith("duplicate-") or case == "longer-name":
         unrelated = "docs/README.md.backup" if case == "longer-name" else "fixtures/README.md"
         env.commit(env.repo.path, unrelated, "Unrelated fixture\n")

@@ -22,10 +22,10 @@ def _stop_with_remaining_findings(env):
     assert env.close(item).returncode == 1
     assert env.close(item, "--dismiss", "1", "--because", "src/a.py:1 Proven safe").returncode == 0
     env.commit(where, "app.py", "print(2)\n")
-    # A P1 at the bar stops review two; the dismissal's cited line stays intact.
+    # A new P0 at review two stops; the dismissal's cited line stays intact.
     env.commit(where, "src/a.py", "pass\nprint(2)\n")
-    env.reviews(blocked(safe, {**finding("P1", "Remaining defect", "src/a.py", line=2), "body": "Gain 4, Work 1, Harm 2\nEvidence for the remaining defect."},
-                        finding("P2", "Remaining advice", "src/a.py")))
+    env.reviews(blocked(safe, {**finding("P0", "Remaining defect", "src/a.py", line=2), "body": "Gain 5, Work 1, Harm 4\nEvidence for the remaining defect."},
+                        finding("P2", "Remaining advice", "app.py")))
     assert env.close(item).returncode == 1
     assert saved(where, item)["status"] == "hotspot"
     return item, where
@@ -39,7 +39,7 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     client(env, previous)
     item, where = _stop_with_remaining_findings(env)
     if drift == "default":
-        env.repo.git("merge", "-q", "--ff-only", saved(where, item)["review"]["commit"])
+        # Move main independently; merging the review commit would absorb the whole task.
         env.commit(env.repo.path, "NEWS.md", "Other work landed\n")
         env.repo.git("push", "-q", "origin", "main")
     elif drift == "code":
@@ -49,6 +49,8 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     before = len(env.review_calls())
     reason = "Owner accepts the remaining risk"
     result = env.close(item, "--resolve", "accept", "--reason", reason)
+    assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Ready:" in result.stdout
     assert len(env.review_calls()) == before
@@ -78,8 +80,8 @@ def test_5_clients_receive_the_choice_and_clean_review_rules(repo, gh, tmp_path,
         folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
     for host in (".codex", ".claude"):
-        text = " ".join((folder / host / "skills/forge/SKILL.md").read_text(encoding="utf-8").split())
+        text = " ".join((folder / host / "skills/forge/run-reference.md").read_text(encoding="utf-8").split())
         assert "every remaining finding" in text
         assert "owner's reason" in text
-        assert "without checking whether code or the default branch changed" in text
+        assert "Close saves the choice and returns while checks run." in text
         assert "A merge of the default branch or a clean review does not clear it." in text

@@ -19,7 +19,8 @@ ENABLE = "let-the-agent-merge"
 
 REFUSALS = {
     "red_default": ("The full run {run} failed. Hold this task.",
-                    "start a fix for it and merge that fix. After the repair, start a full run by hand on the default branch to clear the hold."),
+                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
+                    "after that fix merges, and this task continues when the suite passes."),
     "disabled": ("forge merge is disabled by merge = \"human\" in the default branch's forge.toml.",
                  "the repo owner runs forge merge enable in their own terminal"),
     "owner_only": ("Only the repo owner switches on agent merges, on {default}, from a terminal outside Claude Code or Codex.", "the repo owner runs forge merge enable on {default} in a terminal outside Claude Code or Codex"),
@@ -37,6 +38,8 @@ REFUSALS = {
                    "forge merge {item}"),
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
+    "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
+              "mark the pull request ready for review, then forge merge {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -50,6 +53,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     top, item = repo.root(), args.item
     if item == "enable":
         return _enable(top)
+    from forge import box_rounds
+    box_rounds.require_recovered(top, item)
     if repo.merge_setting(top) != "agent":
         repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
     worktree = close._worktree(item)
@@ -70,14 +75,32 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     except (OSError, ValueError, UnicodeDecodeError):
         receipt = {}
     head = receipt.get("commit") if isinstance(receipt, dict) else None
-    shown = repo.run("gh", "pr", "view", branch, "--json",
-                     "number,state,baseRefName,headRefName,headRefOid,title,isDraft,body", cwd=top)
+    pr_fields = "number,state,baseRefName,headRefName,headRefOid,title,isDraft"
+    shown = repo.run("gh", "pr", "view", branch, "--json", f"{pr_fields},body", cwd=top)
     if shown.returncode and shown.stderr.strip() == repo.REFUSALS["no_github"][0]:
         repo.refuse(repo.REFUSALS["no_github"])
     try:
         pr = json.loads(shown.stdout) if shown.returncode == 0 else {}
     except ValueError:
         pr = {}
+    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED")
+            or pr.get("baseRefName") != default or pr.get("headRefName") != branch):
+        listed = repo.run("gh", "pr", "list", "--head", branch, "--base", default, "--state", "all",
+                          "--json", f"{pr_fields},isCrossRepository,body", cwd=top)
+        if listed.returncode and listed.stderr.strip() == repo.REFUSALS["no_github"][0]:
+            repo.refuse(repo.REFUSALS["no_github"])
+        try:
+            candidates = json.loads(listed.stdout) if listed.returncode == 0 else []
+        except ValueError:
+            candidates = []
+        found = (next((candidate for state in ("OPEN", "MERGED") for candidate in candidates
+                       if isinstance(candidate, dict) and candidate.get("state") == state
+                       and candidate.get("baseRefName") == default
+                       and candidate.get("headRefName") == branch
+                       and candidate.get("isCrossRepository") is False), None)
+                 if isinstance(candidates, list) else None)
+        if found is not None:
+            pr = found
     local_ready = (isinstance(receipt, dict) and receipt.get("review") == "clean"
                    and isinstance(head, str) and re.fullmatch(r"[0-9a-f]{40,64}", head))
     if not local_ready or (isinstance(pr, dict) and head != pr.get("headRefOid")):
@@ -90,10 +113,12 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             head = shared_head
         elif not local_ready:
             repo.refuse(REFUSALS["not_ready"], item=item)
-    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED") or (pr.get("state") == "OPEN" and pr.get("isDraft") is not False)
+    if (not isinstance(pr, dict) or pr.get("state") not in ("OPEN", "MERGED")
             or pr.get("baseRefName") != default or pr.get("headRefName") != branch
             or not isinstance(pr.get("number"), int) or not isinstance(pr.get("title"), str)):
         repo.refuse(REFUSALS["pr"], item=item, default=default, branch=branch)
+    if pr.get("state") == "OPEN" and pr.get("isDraft") is not False:
+        repo.refuse(REFUSALS["draft"], item=item)
     if pr.get("headRefOid") != head:
         repo.refuse(REFUSALS["changed"], item=item)
     if pr["state"] == "OPEN":
@@ -117,12 +142,17 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
             retested = checked_default != base and not train
             overlap = False
-            ci_retest = False
+            ci_tests = False
             if retested:
                 default_files = set(repo.git("diff", "--name-only", "--no-renames", "-z", base,
                                              checked_default, cwd=top).split("\0")) - {""}
                 overlap = bool(item_files & default_files)
-            if retested and (not combined_tested or overlap):
+            requires_update = False
+            was_ci = repo.test_place(config) == "ci"
+            if retested and not overlap and was_ci:
+                from forge.land import _up_to_date_rule
+                requires_update = _up_to_date_rule(top, default) is not False
+            if retested and (not combined_tested or overlap or requires_update):
                 if not worktree.exists():
                     # A hand-deleted checkout may still be registered with Git.
                     repo.run("git", "worktree", "remove", str(worktree), cwd=top)
@@ -134,30 +164,51 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if any(changes):
                     repo.refuse(REFUSALS["dirty_retest"], item=item,
                                 files="\n".join(f"- {entry[3:]}" for entry in changes if entry))
-                print(f"{default} moved; Forge will merge it into this branch and run the related tests.", flush=True)
                 close._merge_default(worktree, item, branch, default,
-                                     {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree))
-                # Keep guide repairs even when the original source-file sets did not overlap.
-                overlap = overlap or bool(repo.git("diff", "--name-only", checked_default, "HEAD", "--",
-                                                   ".claude/skills", ".codex/skills", cwd=worktree))
-                base = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
-                checked_default = base
+                                     {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree),
+                                     publish=False)
+                merged_base = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
+                if merged_base != checked_default:
+                    incoming = set(repo.git("diff", "--name-only", "--no-renames", "-z",
+                                             base, merged_base, cwd=top).split("\0"))
+                    overlap = bool(item_files & incoming)
+                    checked_default = merged_base
+                # A replay may replace the original commits when their parent merged.
+                requires_update = requires_update or repo.run(
+                    "git", "merge-base", "--is-ancestor", head, "HEAD", cwd=worktree).returncode != 0
+                if not overlap and not requires_update:
+                    # Compare against the plain Git merge so the item's guide edits
+                    # do not count as repairs made during the merge.
+                    trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages",
+                                     head, checked_default, cwd=worktree)
+                    if trial.returncode not in (0, 1):
+                        trial.check_returncode()
+                    overlap = trial.returncode == 1 or bool(repo.git(
+                        "diff", "--name-only", trial.stdout.strip(), "HEAD", "--",
+                        ".claude/skills", ".codex/skills", cwd=worktree))
+                base = checked_default
+                previous_checks = config["checks"]
                 config = repo.config(worktree)
-                # CI covered this head; only the incoming default-branch diff needs tests.
-                command = (config["fast_test"] or config["test"]).replace("{base}", head)
-                ci_retest = repo.test_place(config) == "ci" and any(
+                ci_tests = repo.test_place(config) == "ci" and any(
                     check != "forge-pr-check" for check in config["checks"])
-                if ci_retest:
+                # The old head cannot prove newly required CI checks.
+                if ci_tests and (not was_ci or config["checks"] != previous_checks):
+                    requires_update = True
+                if not ci_tests or overlap or requires_update:
+                    print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
+                          flush=True)
+                if ci_tests and (overlap or requires_update):
                     print("Pull request CI runs the combined change's tests.",
                           flush=True)
-                else:
+                elif not ci_tests:
+                    command = (config["fast_test"] or config["test"]).replace("{base}", head)
                     failed, tested = review.test_run(worktree, command, head, always=True)
                     print(tested, flush=True)
                     if failed:
                         repo.refuse(REFUSALS["retest_failed"], item=item,
                                     tests=tested.rsplit("Failed tests:\n", 1)[-1])
                 combined_tested = True
-                if overlap or ci_retest:
+                if overlap or requires_update:
                     head = repo.git("rev-parse", "HEAD", cwd=worktree)
                     state = story.json_of(story.show(worktree, head, repo.state_path(item)))
                     state["review"].update(
@@ -169,11 +220,12 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     receipt["commit"] = head
                     _save_ready(path, receipt)
                 else:
-                    # Only the local test needs this merge. Keep GitHub's already checked head.
+                    # Keep GitHub's already checked head.
                     repo.git("reset", "--keep", head, cwd=worktree)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None or
-                        config["test_place"] == "ci" and (not retested or overlap or ci_retest)):
+                        config["test_place"] == "ci" and (not retested or overlap or requires_update
+                                                         or ci_tests)):
                     checks.wait(top, item, head, config["checks"],
                                 branch=branch, progress=getattr(args, "wait_for_progress", False),
                                 slot=getattr(args, "check_slot", None), command="merge", home=worktree)
@@ -182,6 +234,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     raise
                 print("GitHub reports a clash. Forge will run close again, then retry the merge.", flush=True)
                 close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                            retry_review=True,
                             wait_for_progress=getattr(args, "wait_for_progress", False),
                             check_slot=getattr(args, "check_slot", None),
                             land_rounds=getattr(args, "land_rounds", None),
@@ -217,6 +270,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             base = checked_default
         if train and repo.git("rev-parse", f"origin/{default}^{{tree}}", cwd=top) != train:
             repo.refuse(REFUSALS["train_moved"], item=item, default=default)
+        from forge import stops
+        if "/" in item:
+            task.require_active(item, top)
+        elif stops.stopped(top, item):
+            raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                         "--subject", pr["title"], *completion, "--match-head-commit", head, cwd=top, input=body)
         after = repo.run("gh", "pr", "view", str(pr["number"]), "--json", "state", "--jq", ".state", cwd=top)
@@ -239,6 +297,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                         print(f"{default} moved; Forge is merging it into this branch, running "
                               "close again and retrying the merge.", flush=True)
                         close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                                    retry_review=True,
                                     wait_for_progress=getattr(args, "wait_for_progress", False),
                                     check_slot=getattr(args, "check_slot", None),
                                     land_rounds=getattr(args, "land_rounds", None),
@@ -316,10 +375,27 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
+    from forge import land
+
+    with land.worktree_cleanup(top, item, own_merge=True) as allowed:
+        if allowed:
+            _tidy_worktree(top, item, branch, worktree, head, path, receipt)
+        else:
+            receipt["tidied"] = True  # The normal finished-folder cleanup can try again.
+            _save_ready(path, receipt)
+            print(f"Merged {item}. Forge kept its worktree while another command uses it.")
+    if failed_archives:
+        print(f"Forge could not archive these Codex conversations for {item}: "
+              f"{', '.join(failed_archives)}. Codex can archive them later.")
+    return 0
+
+
+def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
+                   path: Path, receipt: dict) -> None:
     if not worktree.exists():
         print(f"Merged {item}. Its worktree was already removed.")
         path.unlink(missing_ok=True)
-        return 0
+        return
     status = repo.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
                       cwd=worktree).split("\0")
     untracked = {worktree / entry[3:] for entry in status if entry.startswith("?? ")}
@@ -351,16 +427,14 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         _save_ready(path, receipt)
     else:
         path.unlink(missing_ok=True)
-    if failed_archives:
-        print(f"Forge could not archive these Codex conversations for {item}: "
-              f"{', '.join(failed_archives)}. Codex can archive them later.")
-    return 0
 
 
 def _enable(top: Path) -> int:
     """Open, or continue after an interruption, the fix that sets merge = "agent", and close it."""
     default = repo.default_branch(top)
-    if any(os.environ.get(name) for name in ("CLAUDECODE", "CODEX_THREAD_ID")) or repo.current_branch(top) != default:
+    if (any(os.environ.get(name) for name in ("CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"))
+            or "FORGE_WORKER" in os.environ or "FORGE_RUNNER" in os.environ
+            or repo.current_branch(top) != default):
         repo.refuse(REFUSALS["owner_only"], default=default)
     if repo.default_config(top)["merge"] == "agent":
         repo.refuse(REFUSALS["enabled"])
@@ -452,8 +526,12 @@ def red(top: Path, *, item: str = "") -> str:
         runs.extend(found)
     runs.sort(key=lambda run: run.get("created_at", ""), reverse=True)
     for run in runs:
-        if (run := board_facts.finished_full_run(top, run)) is None:
-            continue
+        try:
+            if (run := board_facts.finished_full_run(top, run, strict=True)) is None:
+                continue
+        except ValueError as error:  # an unreadable earlier attempt must not let an older run decide
+            repo.refuse(checks.REFUSALS["not_green"], item=item,
+                        reason=f"GitHub did not answer: {str(error).rstrip('.')}")
         if run.get("conclusion") != "failure":
             return ""
         name = run.get("display_title") or run.get("name") or "Full test suite"

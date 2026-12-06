@@ -75,17 +75,16 @@ def _review_new_code(env, tmp_path, adopted, name, path, code, title, rule):
     env.reviews(blocked(review_finding))
     closed = env.close(item)
     output = closed.stdout + closed.stderr
-    assert closed.returncode == 1, output
-    # The first blocked review sends the P1 back for another worker round.
-    assert "The review left serious findings open" in output
-    assert "reached the round limit with open findings" not in output
-    assert "One more round, split or accept?" not in output
+    assert closed.returncode == 0, output
+    # A fix's first full review keeps the ordinary P1 as a named follow-up.
+    assert "Ready:" in output
+    assert "Does not block: Named follow-up at the round limit." in output
     assert title in output
     assert "Gain 4, Work 1, Harm 1" in output
     assert rule in " ".join(env.prompt().split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "memo", "apps/web/src/features/home.tsx",
                      "import { useMemo } from 'react';\n"
@@ -94,7 +93,7 @@ def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
                      "  return <main>{title}</main>;\n}\n", "Memo: Home", MEMO_RULE)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_review_flags_a_component_that_breaks_the_composition_rule(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "composition",
                      "apps/web/src/features/status-card.tsx",

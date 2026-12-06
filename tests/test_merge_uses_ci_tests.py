@@ -21,9 +21,7 @@ from test_merge_refreshes_behind_base import _client, _github_moves_default
 STORY = "FIX-MERGE-RETEST-IN-CI"
 
 
-@pytest.mark.parametrize("previous,configuration", [
-    (False, "same"), (True, "same"), (False, "local"), (False, "rename"),
-], ids=["new-repo", "earlier-adoption", "enable-ci", "rename-check"])
+@pytest.mark.parametrize("previous,configuration", [(False, "same"), (False, "local"), (False, "rename")], ids=["new-repo", "enable-ci", "rename-check"])
 def test_1_merge_waits_for_combined_ci_without_laptop_tests(env, tmp_path, previous, configuration):
     log = _client(env, tmp_path, previous)
     env.repo.git("fetch", "-q", "origin", "main")
@@ -61,7 +59,7 @@ def test_1_merge_waits_for_combined_ci_without_laptop_tests(env, tmp_path, previ
     remote = env.repo.git("remote", "get-url", "origin")
     other = tmp_path / "incoming"
     env.repo.git("clone", "-q", remote, str(other))
-    env.commit(other, "README.md" if previous else "incoming.txt",
+    env.commit(other, "README.md",
                "Original greeting\n\nKeep this paragraph.\n\nOther closing\n")
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)

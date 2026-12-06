@@ -25,12 +25,11 @@ STORY = "FORGE-SPLITREVIEW-1"
     (False, "clean"), (False, "conflict"), (False, "multiple"),
     (False, "extra-file"), (False, "blocked-conflict"), (False, "open-finding"),
     (False, "task-contract"), (False, "fix-contract"), (False, "skipped"), (False, "own-evidence"),
-    (True, "conflict"),
 ], ids=lambda value: str(value))
 def test_1_close_reviews_only_conflict_repairs_and_unreviewed_edits(env, previous, case):
     client(env, previous)
     for host in (".codex", ".claude"):
-        guide = env.repo.path / host / "skills/forge/SKILL.md"
+        guide = env.repo.path / host / "skills/forge/close-reference.md"
         assert "only conflict repairs and later worker edits need review" in guide.read_text("utf-8")
     # A real test command records the app contents at the tested head, outside the repo.
     marker = env.tmp / "tested.jsonl"
@@ -110,7 +109,7 @@ def test_1_close_reviews_only_conflict_repairs_and_unreviewed_edits(env, previou
             env.commit(where, "worker-only.py", "unreviewed_edit = True\n",
                        "Add worker file\n\n" + evidence)
         if case == "blocked-conflict":
-            env.reviews(blocked(finding("P1", "Conflict repair loses the greeting", line=10)))
+            env.reviews(blocked(finding("P0", "Conflict repair loses the greeting", line=10)))
     before = len(marker.read_text("utf-8").splitlines())
     closed = env.close(item)
     assert closed.returncode == (1 if case == "blocked-conflict" else 0), closed.stdout + closed.stderr

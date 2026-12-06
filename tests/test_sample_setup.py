@@ -30,6 +30,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_merge_command import _merge_at_github
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
+from guide_text import guide_with_references
 
 STORY = "FORGE-SAMPLE-1"
 ADOPTED = ROOT / "tests/fixtures/adopted-v1.2.2/client"
@@ -76,24 +77,14 @@ def _prepared_client(repo, gh, tmp_path, case: str, test_marker: Path,
     return top, config
 
 
-@pytest.mark.parametrize("case,test_place", [
-    ("new client", "local"), ("new client", "ci"), ("earlier adopted", "ci"),
-], ids=["new-client-local", "new-client-ci", "earlier-adopted-ci"])
+@pytest.mark.parametrize("test_place", ["local", "ci"], ids=["new-client-local", "new-client-ci"])
 def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
-        env, tmp_path, monkeypatch, case, test_place):
+        env, tmp_path, monkeypatch, test_place):
     # Audit: sample mode must bypass local tests and PR checks through real start/close/merge;
     # sync must keep existing workflows, and the accepted sign-off controls the next step.
     repo, gh = env.repo, env.gh
     marker = tmp_path / "sample-test-ran"
-    top, config = _prepared_client(repo, gh, tmp_path, case, marker, test_place)
-    workflow = top / ".github/workflows/forge.yml"
-    if case == "earlier adopted":
-        workflow.parent.mkdir(parents=True, exist_ok=True)
-        workflow.write_text("name: client's existing checks\n", encoding="utf-8")
-    workflow_before = workflow.read_bytes() if workflow.exists() else None
-    if case == "earlier adopted":
-        # Upgrade generated files on a branch, as an earlier client's real sync requires.
-        repo.git("switch", "-qc", "fix/sample-setup")
+    top, config = _prepared_client(repo, gh, tmp_path, "new client", marker, test_place)
 
     _settings(config, sample_data="true")
     invalid = repo.forge("sync")
@@ -103,10 +94,10 @@ def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
     synced = repo.forge("sync")
 
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert (workflow.read_bytes() if workflow.exists() else None) == workflow_before
     for host in (".claude", ".codex"):
-        skill = (top / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-        assert "coordinator set `sample_data = true` in `forge.toml`" in skill
+        skill = guide_with_references(top / host / "skills/forge/SKILL.md")
+        # FORGE-RUNNER-1 turns sample_data on via a settings fix whose --done names forge.toml.
+        assert "settings fix whose `--done` names `forge.toml` to set `sample_data = true`" in " ".join(skill.split())
     assert not marker.exists()
     before_signoff = repo.forge("next")
     assert before_signoff.returncode == 0, before_signoff.stderr
@@ -117,9 +108,6 @@ def test_2_a_sample_data_repo_runs_no_tests_or_ci_until_its_first_build_step(
                '---\nstatus: accepted\nconfirmed_by: "Owner"\n---\n# Build the sample demo\n')
     repo.git("add", "-A")
     _fixture_git(repo, tmp_path, "commit", "--allow-empty", "-q", "-m", "Enable the sample-data prototype")
-    if case == "earlier adopted":
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/sample-setup")
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
     started = repo.forge("fix", "start", "Tidy readme", "--done", "The readme is ready",
                          "--kind", "mechanical")

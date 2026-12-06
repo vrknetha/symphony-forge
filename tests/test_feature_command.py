@@ -57,6 +57,10 @@ def _written_paths(result: subprocess.CompletedProcess[str], client: Path) -> se
     return paths
 
 
+def _lint_config(client: Path) -> str:
+    return ".oxlintrc.json" if (client / ".oxlintrc.json").is_file() else "eslint.config.mjs"
+
+
 def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str]) -> Path:
     model = "".join(part.capitalize() for part in one.split("-"))
     title = "".join(part.capitalize() for part in plural.split("-"))
@@ -83,10 +87,11 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
         "apps/api/src/app.module.ts",
         "apps/api/package.json",
         "apps/api/tsconfig.json",
-        "eslint.config.mjs",
         "pnpm-lock.yaml",
         "scripts/test-build.mjs",
     }
+    lint_config = _lint_config(client)
+    required.add(lint_config)
     assert required <= shell_paths
     migration_paths = [rel for rel in shell_paths
                        if re.fullmatch(
@@ -99,6 +104,11 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
     assert project["tags"] == ["type:contracts", f"scope:{plural}"]
     server_project = json.loads((client / f"libs/{plural}/server/project.json").read_text("utf-8"))
     assert server_project["tags"] == ["type:server", f"scope:{plural}"]
+    linter = "oxlint" if lint_config == ".oxlintrc.json" else "eslint"
+    for kind, project in (("contracts", project), ("server", server_project)):
+        assert project["targets"]["lint"]["options"]["command"] == (
+            f"{linter} libs/{plural}/{kind}"
+        )
     base = (client / "apps/api/prisma/schema/base.prisma").read_text("utf-8")
     assert re.search(r'schemas\s*=\s*\[[^\]]*"' + re.escape(plural) + r'"', base)
     auth = (client / "apps/api/prisma/schema/auth.prisma").read_text("utf-8")
@@ -114,12 +124,19 @@ def _assert_api_output(client: Path, plural: str, one: str, shell_paths: set[str
     assert f"@app/{plural}-server" in api_package["dependencies"]
     api_tsconfig = json.loads((client / "apps/api/tsconfig.json").read_text("utf-8"))
     assert {"path": f"../../libs/{plural}/server"} in api_tsconfig["references"]
-    constraints = (client / "eslint.config.mjs").read_text("utf-8")
-    assert re.search(
-        rf"sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
-        rf"\['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'\]",
-        constraints,
-    )
+    constraints = (client / lint_config).read_text("utf-8")
+    if lint_config == ".oxlintrc.json":
+        assert re.search(
+            rf'"sourceTag": "scope:{plural}", "onlyDependOnLibsWithTags": '
+            rf'\["scope:{plural}", "scope:core", "scope:shared", "type:contracts"\]',
+            constraints,
+        )
+    else:
+        assert re.search(
+            rf"sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
+            rf"\['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'\]",
+            constraints,
+        )
     lock = (client / "pnpm-lock.yaml").read_text("utf-8")
     assert f"libs/{plural}/contracts:" in lock
     assert f"libs/{plural}/server:" in lock
@@ -393,7 +410,7 @@ def require_feature_cases(cases: list[str], report: str, expected) -> None:
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_factory, starter):
     # Audit: the real command must retain API output and leave all web bytes alone.
     # Old coverage required pages; this catches rendering or wiring that survives removal.
@@ -401,6 +418,8 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     starter_name = "react" if starter == "typescript" else "python"
     if starter == "earlier adopted":
         client = _adopted_starter(repo)
+        assert (client / "eslint.config.mjs").is_file()
+        assert not (client / ".oxlintrc.json").exists()
     else:
         client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", starter_name)
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
@@ -426,6 +445,14 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     else:
         _assert_api_output(client, "jobs", "job", written)
     if starter == "earlier adopted":
+        for plural in ("clients", "jobs"):
+            for kind in ("contracts", "server"):
+                project = json.loads(
+                    (client / f"libs/{plural}/{kind}/project.json").read_text("utf-8")
+                )
+                assert project["targets"]["lint"]["options"]["command"] == (
+                    f"eslint libs/{plural}/{kind}"
+                )
         return
     if LIVE:
         live = (feature_live_run(repo, gh, tmp_path_factory) if starter == "typescript"
@@ -733,7 +760,9 @@ def test_4_the_feature_keeps_history_and_its_tests_pass_at_once(
     for kind, scope in (("contracts", "type:contracts"), ("server", "type:server")):
         project = json.loads((client / f"libs/jobs/{kind}/project.json").read_text("utf-8"))
         assert project["tags"] == [scope, "scope:jobs"]
-    assert "sourceTag: 'scope:jobs'" in (client / "eslint.config.mjs").read_text("utf-8")
+    constraints = (client / _lint_config(client)).read_text("utf-8")
+    assert ('"sourceTag": "scope:jobs"' in constraints
+            or "sourceTag: 'scope:jobs'" in constraints)
     if LIVE:
         live = feature_live_run(repo, gh, tmp_path_factory)
         for plural, one in (("clients", "client"), ("jobs", "job"), ("notes", "note")):
@@ -742,8 +771,8 @@ def test_4_the_feature_keeps_history_and_its_tests_pass_at_once(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ["plain init", "earlier-adopted", "typescript", "python"],
-                         ids=["plain-init", "adopted-v1.2.2", "typescript", "python"])
+@pytest.mark.parametrize("case", ["plain init", "typescript", "python"],
+                         ids=["plain-init", "typescript", "python"])
 def test_6_unsupported_apps_refuse_without_changing_the_worktree(repo, gh, tmp_path, case):
     """Non-starters and incomplete older starters get actionable, side-effect-free refusals.
 
@@ -851,7 +880,7 @@ def _assert_feature_guidance(repo, client: Path, log: Path) -> str:
     # do not cover prompts, so extend their new/adopted owner test;
     # (4) this uses real commands, with no new production seam or model result.
     for host in (".claude", ".codex"):
-        skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (client / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert CLIENT_LINE in skill
         assert JOBS_LINE in skill.replace("\n", " ")
         assert "When a plan adds a new feature" in skill
@@ -947,7 +976,7 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                     "apps/api/src/app.module.ts",
                     "apps/api/package.json",
                     "apps/api/tsconfig.json",
-                    "eslint.config.mjs",
+                    _lint_config(client),
                     "scripts/test-build.mjs",
                     "pnpm-lock.yaml",
                 )
@@ -965,7 +994,15 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                 rel: (client / rel).read_bytes() for rel in written
             }
             if starter == "typescript":
+                # Each app uses its own linter; compare the rest of the generated project
+                # settings after checking each exact lint command in _assert_api_output.
+                for kind in ("contracts", "server"):
+                    rel = f"libs/{plural}/{kind}/project.json"
+                    project = json.loads(outputs[label][plural][rel])
+                    project["targets"]["lint"]["options"]["command"] = "<lint command>"
+                    outputs[label][plural][rel] = json.dumps(project).encode("utf-8")
                 model = one.capitalize()
+                lint_config = _lint_config(client)
                 additions = {
                     "apps/api/prisma/schema/auth.prisma": "\n" + "\n".join(
                         f'  {verb}{plural.capitalize()} {model}[] @relation("{model}{relation}By")'
@@ -979,7 +1016,11 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                         f"\nimport {{ {plural.capitalize()}Module }} from '@app/{plural}-server';",
                         f"\n    {plural.capitalize()}Module,",
                     ),
-                    "eslint.config.mjs": (
+                    lint_config: (
+                        f'\n              {{ "sourceTag": "scope:{plural}", '
+                        f'"onlyDependOnLibsWithTags": ["scope:{plural}", "scope:core", '
+                        '"scope:shared", "type:contracts"] },'
+                        if lint_config == ".oxlintrc.json" else
                         f"\n          {{ sourceTag: 'scope:{plural}', onlyDependOnLibsWithTags: "
                         f"['scope:{plural}', 'scope:core', 'scope:shared', 'type:contracts'] }},"
                     ),
@@ -992,9 +1033,11 @@ def _plan_line_builds_the_feature_in_one_step(repo, gh, tmp_path, shell, starter
                         assert after.count(part) == 1, rel
                         after = after.replace(part, "", 1)
                     assert after == shared_before[rel], rel
-                    # Compare only this feature's addition across releases. The preservation
-                    # assertion above checks every other character, with native newlines read as LF.
-                    outputs[label][plural][rel] = "".join(parts).encode("utf-8")
+                    # Each app's lint addition is checked above. Compare shared additions as well.
+                    if rel == lint_config:
+                        outputs[label][plural].pop(rel, None)
+                    else:
+                        outputs[label][plural][rel] = "".join(parts).encode("utf-8")
                 for rel, key, addition in (
                     ("apps/api/package.json", "dependencies", {f"@app/{plural}-server": "workspace:*"}),
                     ("apps/api/tsconfig.json", "references", [{"path": f"../../libs/{plural}/server"}]),

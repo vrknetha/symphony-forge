@@ -21,7 +21,7 @@ pytestmark = pytest.mark.platform
 
 
 @pytest.mark.parametrize("adopted,failure", [(False, "assertion"), (False, "runner-loss"),
-                                           (False, "timeout"), (True, "runner-loss")])
+                                           (False, "timeout")])
 def test_1_grouped_full_run_retries_only_failed_files(repo, gh, tmp_path, monkeypatch, adopted, failure):
     if adopted:
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)

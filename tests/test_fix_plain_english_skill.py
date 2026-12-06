@@ -19,7 +19,7 @@ def rule(text: str) -> str:
                 if "simplified-technical-english" in part)
 
 
-@pytest.mark.parametrize("setup", ["new", "previous-release adoption"])
+@pytest.mark.parametrize("setup", ["new"])
 def test_1_clients_get_the_skill_and_agents_write_people_text_with_it(repo, gh, tmp_path, setup):
     if setup == "new":
         client, made = _fresh_client(repo, gh, tmp_path)

@@ -23,6 +23,7 @@ def test_1_upgrade_blocks_only_while_the_recorded_process_is_alive(up, tmp_path,
     hold_agents(up.env)
     owner = None
     reader = None
+    upgrading = None
     try:
         if kind == "intake":
             monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
@@ -56,9 +57,10 @@ def test_1_upgrade_blocks_only_while_the_recorded_process_is_alive(up, tmp_path,
             assert any(row["event"] == "run start" for row in events)
         (up.repo.bin / "uv-install-fails").touch()
 
-        live = up.run(RELEASE)
-        assert live.returncode == 1, live.stdout + live.stderr
-        assert "Forge runs are still in progress" in live.stderr
+        upgrading, upgrade_output = start(up.repo.path, tmp_path / "upgrade", up.repo, "upgrade", RELEASE)
+        _until(lambda: upgrading.poll() is not None or
+               "Waiting for " in upgrade_output.read_text("utf-8"), "the upgrade to wait")
+        assert upgrading.poll() is None, upgrade_output.read_text("utf-8")
         assert up.uv() == []
 
         queue = next((tmp_path / "config").rglob("agent-runs.json"))
@@ -78,13 +80,10 @@ def test_1_upgrade_blocks_only_while_the_recorded_process_is_alive(up, tmp_path,
         events = [json.loads(line) for line in events_path.read_text("utf-8").splitlines()]
         assert any(row["event"] == "lane left" and row.get("end_known") is False for row in events)
         assert not any(row["event"] == "run end" for row in events)
-        ended = up.run(RELEASE)
-        assert ended.returncode == 1, ended.stdout + ended.stderr
-        assert "Installing Forge" in ended.stderr, ended.stdout + ended.stderr
-        assert "Forge runs are still in progress" not in ended.stderr
+        assert upgrading.wait(timeout=30) == 1
+        assert "Installing Forge" in upgrade_output.read_text("utf-8")
         assert [call["args"] for call in up.uv()] == [install()]
     finally:
         if owner:
             owner.close()
-        if reader:
-            finish(up.repo, [reader])
+        finish(up.repo, [process for process in (reader, upgrading) if process])
