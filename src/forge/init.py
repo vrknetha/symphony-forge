@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, antigravity, githooks, repo, story, sync
+from forge import __version__, antigravity, githooks, owner_touches, repo, story, sync
 
 COMMANDS = [{
     # False: init checks the pin itself, after adoption lists a forge.toml Forge didn't write.
@@ -488,6 +488,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
            "status": "started", "base": repo.git("rev-parse", ref, cwd=path), "touches": 0,
            "allow_large": f"Adopting Forge adds its settings, skills and hooks in one change; "
                           f"{who} allowed it by running forge init."}
+    owner_touches.begin(fix)
     touched.add(repo.write_state(ADOPT_ITEM, repo.add_step(fix, "start"), path))
     # Exactly these paths, even ones the team's .gitignore matches.
     repo.git("add", "-f", "--", *sorted(touched), cwd=path)

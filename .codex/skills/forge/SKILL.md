@@ -154,6 +154,10 @@ Merge and each item in land print the start time, merge time, elapsed hours and 
 and largest wait from How it went. The board shows the median start-to-merge time for
 items merged today in UTC.
 
+New stories, parts and fixes record accepted owner actions from the time they start. After an
+upgrade, newly started work does the same. Earlier work keeps any measured owner-wait history and
+shows its human-touch count as unknown unless its history proves the count.
+
 A background runner starts automatically when you use Forge, approve a plan, or open a chat in a
 Forge repo. With no chat open, it writes plans for local stories that need approval, has each plan
 read cold, answers blocking notes, and repeats until the plan is ready or needs the owner. The

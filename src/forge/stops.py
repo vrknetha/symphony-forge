@@ -515,7 +515,8 @@ def _answer(top: Path, item: str) -> bool:
             return False
 
         repo.record_event(tree, item, "auto answer", question_id=question_id, source=source)
-        built = repo.run(*runner._child_cmd(["work", item, f"--note={answer}"]), cwd=tree, env=env)
+        built = repo.run(*runner._child_cmd(["work", item, f"--note={answer}"]), cwd=tree,
+                         env={**env, "FORGE_AUTO_ANSWER_ID": question_id})
         print(built.stdout + built.stderr, end="")
         return built.returncode == 0
     except Exception:
