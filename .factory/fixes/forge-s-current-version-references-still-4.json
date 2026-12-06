@@ -1,6 +1,13 @@
 {
   "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
   "branch": "fix/forge-s-current-version-references-still-4",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bad-01d7-79a3-95cb-0b5eaf08f374",
+    "head": null,
+    "start": "cdeb8f20b332fd6b5386b8d90e03143cdfaa71c3"
+  },
   "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.58, older minimum-version references are preserved, and src/forge/release-notes/v1.2.58.md gives agents one actionable line per merged change since v1.2.57, with known issues in the required form and Fixed known issues for any v1.2.57 known issue this release fixes. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
