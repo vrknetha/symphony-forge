@@ -66,11 +66,15 @@ def test_1_clients_receive_explicit_deployment_authorization(repo, gh, tmp_path,
         "Follow its skill and wait for OAuth sign-in",
     ):
         assert instruction in agents
-    delivered = {"worker brief": calls(log)[-1]["brief"]}
+    brief = " ".join(calls(log)[-1]["brief"].split())
+    assert "A worker never deploys" in brief
+    assert "host's installation flow" not in brief
+    delivered = {}
     delivered["installed deploy convention"] = (
         ROOT / "src/forge/templates/conventions/deploy.md").read_text("utf-8")
     for host in (".claude", ".codex"):
-        delivered[host + " guide"] = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        delivered[host + " deploy reference"] = (
+            client / host / "skills/forge/prototype-reference.md").read_text("utf-8")
     for name, content in delivered.items():
         text = " ".join(content.split())
         for instruction in (
