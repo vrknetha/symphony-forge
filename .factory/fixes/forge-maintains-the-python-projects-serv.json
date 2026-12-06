@@ -1,10 +1,11 @@
 {
+  "allow_large": "Owner chose all of Neon's 6 Dec cleanups; the Python feature generator cleanup spans its 6 generator modules and the starter service template",
   "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
   "branch": "fix/forge-maintains-the-python-projects-serv",
   "done_when": "After checking each audit finding against code references and Git history, Forge generates Python services from the marked Projects starter and removes only confirmed duplication while the existing Python and TypeScript feature checks still pass.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "scope": [
     "src/forge/feature_api.py",
@@ -27,20 +28,10 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-12-06T16:28:33.050807+00:00",
-    "predicted_files": [
-      "src/forge/feature_api.py",
-      "src/forge/feature_python.py",
-      "src/forge/feature_python_contracts.py",
-      "src/forge/feature_python_tests.py",
-      "src/forge/feature_python_tools.py",
-      "src/forge/feature_tests.py",
-      "src/forge/templates/starter-python/apps/api/app/projects/service.py"
-    ],
-    "question": "Allow this fix to change 7 code files: src/forge/feature_api.py, src/forge/feature_python.py, src/forge/feature_python_contracts.py, src/forge/feature_python_tests.py, src/forge/feature_python_tools.py, src/forge/feature_tests.py, src/forge/templates/starter-python/apps/api/app/projects/service.py?",
-    "wait_id": "e69053ef-5ae7-457f-b8bf-1909b607566e"
-  },
+  "touch_ids": [
+    "1a4db135fa719b4700f05c50"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge maintains the Python Projects service and much of its generated counterpart separately, so changes can drift between them, and several generator modules repeat the same helper logic."
 }
