@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_deploy_setup_guide.py",
     "tests/test_deployment_requires_an_explicit_request.py",
     "tests/test_services_guide.py",
     "tests/test_short_guide.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T15:30:51.687975+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T15:34:56.073425+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "754b64eab6cf04205e27ae168799e2ccd8eee92c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Routine Forge runs still carry rarely used instructions, including deployment setup in a builder brief that already tells workers never to deploy. The existing size check covers only the coordinator guide and counts words."
+  "why": "Routine Forge runs still carry rarely used instructions, including deployment setup in a builder brief that already tells workers never to deploy. The existing size check covers only the coordinator guide and counts words.",
+  "worker": "codex"
 }
