@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/antigravity.py",
     "src/forge/ask.py",
     "tests/stubs/agy",
     "tests/test_ask_command.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T07:01:48.580352+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T07:02:33.061436+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "b0c30f240580d960094634c15fe6a35b37df70c0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "An empty answer or an unresolved tool refusal can leave the caller with exit code zero and no explanation."
+  "why": "An empty answer or an unresolved tool refusal can leave the caller with exit code zero and no explanation.",
+  "worker": "codex"
 }
