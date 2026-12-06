@@ -1,0 +1,27 @@
+{
+  "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
+  "branch": "fix/forge-still-scans-for-retired-windows-ci",
+  "done_when": "The obsolete outputs, Windows marker scan, push-base check, and unused helper are gone while Linux test selection and its syntax-error fallback stay the same. Keep the legacy setting, AWS commands, and Python name replacements because removing them would change behavior.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/fasttest.py",
+    "src/forge/templates/review-tests.py",
+    "tests/test_ci_selects_own_changes_after_merge.py",
+    "tests/test_required_repo_rules.py",
+    "tests/test_small_change_runs_one_group.py",
+    "tests/test_test_only_pull_requests_select_changed_files.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T16:26:15.532437+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge still scans for retired Windows CI outputs, checks a variable its workflows no longer set, and carries an unused board helper."
+}
