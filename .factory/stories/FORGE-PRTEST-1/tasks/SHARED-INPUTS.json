@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PRTEST-1-SHARED-INPUTS",
+  "chat": {
+    "approval": "2bec5c7aa9771b7d33f5d9eda1eba4e5025d458fda6b24b347e83e7db2e96fed",
+    "claude": null,
+    "conversation": "01a24da3-4988-7933-9d00-75f73076eb81",
+    "head": null,
+    "start": "91ef27dd932ee745ca11fbd511fb544de5834255"
+  },
   "round": 1,
   "status": "working",
   "steps": [
