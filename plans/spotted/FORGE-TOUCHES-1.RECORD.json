@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close.py\tA merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 971,
+      "text": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "from": "review",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

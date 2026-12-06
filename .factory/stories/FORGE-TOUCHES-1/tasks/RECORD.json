@@ -7,8 +7,74 @@
     "head": null,
     "start": "cd9696fee4663afa9b331fce9008fb1e2ebeafa6"
   },
+  "known": [
+    {
+      "area": "_in_fix() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 538,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Forge-started fixes (upgrade, doctor files fix, merge switch) never start touch tracking, so their PRs always show unknown",
+      "work": 1
+    },
+    {
+      "area": "_refresh_record() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 971,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b51d88b11929d17cd9b4266ccb83b9308efbac7589599582dd9cd592fa3fdddc",
+    "changed": "9bc7719c3f35275b68abe22719bbdb66fb55650229bf99521ab1cddecd2838ef",
+    "commit": "84f384af93e101ab87aa1ceab590769873d1e572",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a client runs `forge upgrade` to a later release. Forge opens an upgrade fix PR, and the owner merges it on GitHub. Its How it went shows `Human touches: unknown`, and the human merge is never counted, even though the new release started that fix from scratch.\n- The branch adds `owner_touches.begin(...)` to `forge fix start` (`src/forge/task.py:851`), `task.start`, `story new` and the adoption fix (`src/forge/init.py:491`).\n- Three other start sites that use `task._new_checkout` still write untracked state:\n  - this doctor files fix (`src/forge/doctor.py:538-543`)\n  - the upgrade fix (`src/forge/upgrade.py:200,246`)\n  - the merge-switch fix (`src/forge/merge.py:442-443`)\n- `time_records.how_it_went` prints a count only when `touch_tracking` is true. Otherwise it prints `unknown`.\n- The guidance says freshly started items after an upgrade record touches from the start, and only earlier work shows unknown. These fixes are new work, and the owner always merges them by hand.\n- The fix is to call `owner_touches.begin` on the state at each of these three start sites.\nAdds work: none beyond the start rule the guidance already states.",
+        "file": "src/forge/doctor.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 538,
+        "priority": "P1",
+        "title": "Forge-started fixes (upgrade, doctor files fix, merge switch) never start touch tracking, so their PRs always show unknown",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: rare - an item with a long review history had its body trimmed to GitHub's limit before the merge (the case `tests/test_pull_request_body_limit.py` covers).\n- Before this branch, `_refresh_record` passed every body through `_bounded_body`.\n- Now a merged refresh skips that step and calls `repo.refuse(... 'the pull request description is too long')` when the body is over 65,536 bytes (`src/forge/close.py:969-973`).\n- A body already trimmed close to the limit grows on the post-merge refresh: `how_it_went` adds back the `forge:history` checkpoint that `_bounded_body` removed, plus the merge line and the touch IDs.\n- After an agent merge, `forge merge` then exits with an error at `src/forge/merge.py:313`, after GitHub has already merged. It also skips the later child-PR handling.\n- In the GitHub-merge path, `doctor.tidy_finished` catches the refusal and keeps the worktree. Every `forge next` scan then retries and fails, and the owner is told to shorten notes on a PR that is already merged.",
+        "file": "src/forge/close.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 2,
+        "line": 971,
+        "priority": "P1",
+        "title": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+        "work": 1
+      }
+    ],
+    "id": "02447faf-6b72-4fca-b0a7-fb53247347c9",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T01:50:21.844699+00:00",
@@ -18,6 +84,10 @@
       "at": "2026-12-06T01:50:42.363645+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T02:45:05.303163+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
