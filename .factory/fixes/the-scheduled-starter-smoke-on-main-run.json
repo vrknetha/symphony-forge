@@ -1,6 +1,13 @@
 {
   "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
   "branch": "fix/the-scheduled-starter-smoke-on-main-run",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bc7-4531-7193-b056-608ff882ad19",
+    "head": null,
+    "start": "4b86b9ce14b4b63e062d6032958af34becd90896"
+  },
   "done_when": "The generated TypeScript feature test files pass the app's lint, and tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in the starter-smoke job of the Starter smoke workflow",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
