@@ -38,7 +38,8 @@ def test_3_the_guides_state_hand_over(repo, gh, tmp_path, setup):
                    repo.git("status", "--porcelain", "-uall", cwd=client).splitlines()}
         assert changed <= LISTED
 
-    sources = [ROOT / "docs/guide.md", ROOT / "src/forge/templates/skill.md"]
+    public_guide = ROOT / "docs/guide.md"
+    sources = [public_guide, ROOT / "src/forge/templates/skill.md"]
     guides = [client / host / "skills/forge/SKILL.md" for host in (".claude", ".codex")]
     assert not (client / "docs/handover.md").exists()
     sections = []
@@ -60,8 +61,14 @@ def test_3_the_guides_state_hand_over(repo, gh, tmp_path, setup):
             "forge close",
             "forge merge",
             "checkout from GitHub",
+            "A new clone shows the default branch's committed decisions and lessons at session start.",
         ):
             assert instruction.lower() in text.lower(), (path, instruction)
+        first_handover = (
+            "Neither gets `docs/handover.md` until its first hand over."
+            if path == public_guide else "Forge creates `docs/handover.md` at the first handover."
+        )
+        assert first_handover in text, path
         sections.append(text.split("A new clone ", 1)[0])
 
     assert all(section == sections[0] for section in sections)
