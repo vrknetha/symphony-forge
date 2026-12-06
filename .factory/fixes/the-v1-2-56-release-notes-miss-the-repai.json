@@ -1,0 +1,96 @@
+{
+  "base": "8adec849a023f1ff34a18a260762f376ac119d66",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-repai",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a235be-f833-7e32-9130-617fd6114c3a",
+    "head": null,
+    "start": "82bc8e2a67f7a6de2ba9a56610eb1636d0a48df0"
+  },
+  "done_when": "src/forge/release-notes/v1.2.56.md tells agents that any merged repair of a failed full run starts the full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Release note omits required GitHub run reference format for custom repairs",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 9,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing approach-before-code commit \u2192 record Before coding lines",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "63f6a1658bf220f3d2be22ee3eb0f3080a6bc02ce34e0adaeb303adcb9f309ca",
+    "changed": "9d7da38a6f88bf496d0526115654d2204bc5489904ddb5640f690dfc29d54c7d",
+    "commit": "2de96ab8c778f1f1562cfe9d36ee8846b76e9e70",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "78085654-9fec-4d83-b136-66df71cb7791",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T07:43:35.725760+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T07:50:47.462826+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T07:53:54.647960+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:58:36.388392+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e6f243a1-93af-4b15-be60-c9a8be6f6605",
+    "head": "f2825246eadf070429c068cc93ccca3c61c38b0d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 release notes miss the repair fix: a repair named in its own words now starts the full run after it merges",
+  "worker": "codex"
+}

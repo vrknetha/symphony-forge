@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.56
+uv tool install symphony-forge==1.2.57
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -563,8 +563,9 @@ no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design d
 Ask your agent to change these settings in a fix.
 
 `forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.1-terra` at max effort.
-Claude design keeps Sonnet at xhigh. Claude grill and review use Sonnet at high in new repos.
+It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
+Claude design keeps Sonnet at xhigh. New repos use Sonnet at high for Claude plan reads
+and `claude-opus-5-5` at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -587,7 +588,7 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
-Claude implementation entries, and Sonnet at high in grill and review. A missing implementation entry
+Claude implementation entries. Set Sonnet at high in grill and Opus at high in review. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -599,8 +600,11 @@ Normal, light and prototype sign-off reviews run through Autoreview. A one-tool 
 own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
 keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
-New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
-settings. Unset model or effort values use Autoreview's defaults.
+If all three families built the item, close selects an installed family that did not build
+the latest round. If merge needs another review, it uses the family that reviewed at close.
+New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
+settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
@@ -629,10 +633,16 @@ New repos get this behavior at init. Existing repos get it on upgrade.
 
 ### Notes, worker questions and quick answers
 
-Use `forge work <item> --note "<text>"` when one sentence of guidance would help the worker in
-this round. Forge puts it under "From the coordinator" in the brief and records it in the turn
-log. An empty note is refused. Repeat the note if a later round needs it; the flag guides only
-the current round and never extends the task or fix's Scope.
+Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide the
+current round from any checkout of the same repo on the runner's machine. Forge confirms when it
+queues the note. A starting builder sees it under "From the coordinator" in its first brief.
+A running builder gets it in the same conversation before the round ends. If
+`forge handback` prints a note, send it to the same subagent and hand back its reply.
+If the round ends while you send the note, run `forge next` for the current step. If land
+is waiting for checks, wait for that run to end before you run `forge next`.
+With no active run, either command can start a round with the note. Use work for one round or
+land to continue through close. Each note applies to one round and keeps the approved Scope.
+Forge refuses empty notes.
 
 When a worker needs a decision it cannot make, its final message ends with a `Question:`
 paragraph. Forge prints the question and waits for `forge work <item> --note "<answer>"`.
@@ -894,7 +904,10 @@ Hold merges from the cut until you push the tag and check the installed version.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Merge it last: the cut commit is this fix's merge commit. A fix that must join the
+   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
+   the last nine complete UTC days. Review the results and include the README in the release fix.
+   Merge it last: the cut commit is this fix's merge commit. A fix that must join the
    release after it (a fix without which the release is unsafe) also updates that notes file.
 2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
    If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.
@@ -905,6 +918,20 @@ Hold merges from the cut until you push the tag and check the installed version.
    Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
    If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
+   The same run records the release function map for an unreleased Forge version. The map is
+   only for Forge's own tests. New and existing client repos keep their current test selection.
+   Use the Actions run linked from the passing full-run status. Check its `headSha` and
+   `conclusion` with `gh run view <run ID> --json headSha,conclusion`. They must match the cut
+   commit and `success`. In a fresh scratch folder, download the shards and build the map
+   with the code from the cut checkout:
+
+   ```sh
+   gh run download <run ID> --pattern 'forge-function-traces-*' --dir <scratch>/shards
+   uv run --frozen --python 3.11 python -m forge.function_map <full cut SHA> 6 <scratch>/shards <scratch>/forge-function-map.json.gz
+   ```
+
+   If the map cannot be built, wait for a complete passing Linux run on the cut commit.
+   For the first recorded release, compare its Linux group timings with an ordinary full run.
 3. Before you create the tag, run `uv run --frozen --python 3.11 python
    .github/release-notes-check.py vX.Y.Z <full cut SHA>`. When it fails, do not tag: add the
    missing change to the notes in a fix, merge it, and use its merge commit as the cut.
@@ -915,7 +942,7 @@ Hold merges from the cut until you push the tag and check the installed version.
    Confirm that run is green too.
 4. Install from the tag and check that `forge --version` prints `vX.Y.Z`. Then allow merges again.
    Publish the GitHub release from the cut commit's notes file, not the local one:
-   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z --notes-file -`.
+   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz --notes-file -`.
 5. Score the release. Nothing else starts this, a pull request never does, and it never holds the
    release. Use Claude only, in your own Claude Code session. Use no model whose id contains
    `fable` or `astra`.

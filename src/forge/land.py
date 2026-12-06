@@ -11,15 +11,18 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
+from collections.abc import Callable
+from contextlib import contextmanager
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import mainred
+from forge import mainred, round_notes
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -46,6 +49,57 @@ UP_TO_DATE = ("Train: GitHub requires each pull request to be up to date with {d
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 say = partial(print, flush=True)
 _active_lock = None
+_worktree_releases: set[Callable[[], None]] = set()
+
+
+@contextmanager
+def using_worktree(top: Path, item: str):
+    """Keep cleanup out from checkout lookup through the last use."""
+    repo.state_path(item)  # Validate before using the name in a lock path.
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        lease = tempfile.NamedTemporaryFile(mode="ab", dir=key.parent,
+                                            prefix=f"{key.name}.{os.getpid()}.", suffix=".use", delete=False)
+        if not codex._try_lock(lease):
+            lease.close()
+            Path(lease.name).unlink()
+            raise OSError(f"Could not protect worktree for {item}")
+
+    def release() -> None:
+        if lease.closed:
+            return
+        with codex._one_at_a_time(key):
+            codex._unlock(lease)
+            lease.close()
+            Path(lease.name).unlink()
+
+    _worktree_releases.add(release)
+    try:
+        yield
+    finally:
+        _worktree_releases.remove(release)
+        release()
+
+
+def release_for_handoff() -> None:
+    """Release this process's locks before it waits for the replacement command."""
+    _release_lock()
+    for release in _worktree_releases:
+        release()
+
+
+@contextmanager
+def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
+    """Hold the guard from the check for active users through removal."""
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        for path in key.parent.glob(f"{key.name}.*.use"):
+            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
+                continue  # This land command is done with its checkout when merge finishes.
+            if not codex._dropped_if_dead(path):
+                yield False
+                return
+        yield True
 
 
 def _release_lock() -> None:
@@ -77,6 +131,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         for branch in branches:
             if (folder := trees.get(branch)) is not None and folder != top:
                 if command := checkout_command(folder):
+                    _release_lock()
                     return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
     if checkout_command(top):
         release = "v" + repo._pin((top / "forge.toml").read_text("utf-8"))  # pyright: ignore[reportPrivateUsage]
@@ -108,7 +163,8 @@ def land(args: argparse.Namespace) -> int:
             if task._merged(main, name, top):
                 say(f"Left out {name}: its pull request already merged.")
                 continue
-            close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
+            with using_worktree(top, name):
+                close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
         return _land_all(set(args.item))
     queued = os.environ.pop(QUEUED, "") == "1"
     member, hold = os.environ.pop(TRAIN, ""), os.environ.pop(HOLD, "") == "1"
@@ -121,24 +177,22 @@ def land(args: argparse.Namespace) -> int:
         repo.refuse(merge.REFUSALS["owner_merges"], item=item)
     global _active_lock
     main_root = repo.root()
-    lock_path = repo.forge_dir(main_root) / f"land-{item.replace('/', '-')}.lock"
-    land_lock = lock_path.open("ab")
-    if not codex._try_lock(land_lock):
-        land_lock.close()
+    _active_lock = _active_lock or round_notes.land_lock(main_root, item)
+    if _active_lock is None:
         repo.refuse(REFUSALS["item_locked"], item=item)
-    _active_lock = land_lock
     try:
-        if tool:
-            task.require_active(item, allow_stopped=not queued and not os.environ.get("FORGE_RUNNER"))
-            branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
-            top = task.pick_up(item, branches, tool=tool)
-            if top is None:
-                repo.refuse(close.REFUSALS["not_started"], item=item)
-        if not queued and not os.environ.get("FORGE_RUNNER"):
-            stops.lift(main_root, item)
-        if not tool:
-            top = close._worktree(item)
-        return _land_one(args, item, top, queued, member, hold, left)
+        with using_worktree(main_root, item):
+            if tool:
+                task.require_active(item, allow_stopped=not queued and not os.environ.get("FORGE_RUNNER"))
+                branches = [f"task/{item.replace('/', '-')}"] if "/" in item else [f"fix/{item}", f"forge/{item}"]
+                top = task.pick_up(item, branches, tool=tool)
+                if top is None:
+                    repo.refuse(close.REFUSALS["not_started"], item=item)
+            if not queued and not os.environ.get("FORGE_RUNNER"):
+                stops.lift(main_root, item)
+            if not tool:
+                top = close._worktree(item)
+            return _land_one(args, item, top, queued, member, hold, left)
     finally:
         _release_lock()
 
@@ -198,21 +252,23 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
         head = repo.git("rev-parse", "HEAD", cwd=top)
         # A completed session round handed back at this HEAD made no commit; it goes to close.
         handed = codex.record(top, item).get("native") or {}
-        if not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
+        from forge import box_rounds
+        remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
+        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
                 step.note is not None or (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
                 repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
                 (handed.get("head"), handed.get("outcome")) != (head, "completed")))):
-            if released:
+            if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
-                say(f"Fix round {rounds} of 1: the worker fixes the failing checks.")
+                announcement = f"Fix round {rounds} of 1: the worker fixes the failing checks."
             else:
-                say(f"Building {item}.")
+                announcement = f"Building {item}."
             step.land_rounds = rounds
             step.tool = tool
-            if _handed_out(step, top):
+            if _handed_out(step, top, announcement):
                 return 0
             del step.tool
         else:
@@ -262,10 +318,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool,
                     say(f"Stopped after one fix round: {item} still has {what}.")
                     raise
                 rounds += 1
-                say("The owner's policy permits this repair round." if policy else
-                    f"Fix round {rounds} of 1: the worker fixes {what}.")
+                announcement = ("The owner's policy permits this repair round." if policy else
+                                f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
-                if _handed_out(step, top):
+                if _handed_out(step, top, announcement):
                     return 0
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
@@ -315,9 +371,11 @@ def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
         repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
 
 
-def _handed_out(step: argparse.Namespace, top: Path) -> bool:
+def _handed_out(step: argparse.Namespace, top: Path, announcement: str) -> bool:
     """Run a round; a round handed to the session's subagent stops land until its hand-back."""
-    worker.work(step)
+    with codex.hold(top, step.item, "Build", notes=True):
+        say(announcement)
+        worker.work(step)
     step.note = None
     if not _pending(top, step.item):
         return False
@@ -576,6 +634,16 @@ def _land_all(only: set[str]) -> int:
             codex._unlock(lock)
 
 
+def _item_worktrees(top: Path):
+    for branch, tree in story.worktrees(top).items():
+        kind, _, name = branch.partition("/")
+        if kind not in ("task", "fix", "forge") or not repo.ITEM.fullmatch(name):
+            continue
+        with using_worktree(top, name):
+            if tree.is_dir():  # Cleanup may have finished while we acquired the lease.
+                yield branch, tree
+
+
 def ready_items(top: Path, current: str) -> set[str]:
     """Other active agent-merge items with close evidence at their current head.
 
@@ -584,8 +652,8 @@ def ready_items(top: Path, current: str) -> set[str]:
     """
     found = set()
     main = story.landed_ref(top)
-    for branch, tree in story.worktrees(top).items():
-        entry = None if branch.startswith("story/") else task.branch_item(branch, tree)
+    for branch, tree in _item_worktrees(top):
+        entry = task.branch_item(branch, tree)
         if not entry:
             continue
         item, state = entry
@@ -613,8 +681,8 @@ def _queue(top: Path, only: set[str]) -> int:
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
     changes, needs, stacked, branches = [], {}, {}, {}
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
-    for branch, tree in story.worktrees(top).items():
-        found = None if branch.startswith("story/") else task.branch_item(branch, tree)
+    for branch, tree in _item_worktrees(top):
+        found = task.branch_item(branch, tree)
         if not found:
             continue
         item, state = found

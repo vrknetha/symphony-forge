@@ -491,6 +491,10 @@ try:
                             one_group = short_pytest_selection(os.environ["BASE_SHA"], cfg)
                 except (ImportError, subprocess.CalledProcessError, ValueError, OSError):
                     one_group = False  # Unavailable estimates keep the normal groups.
+        if one_group and cfg.get("repo") == "forge-source":
+            # Forge's grouped run selects by the release test map, which one group never reads.
+            one_group = not any(re.fullmatch(r"src/forge/.*\.py", name) for name in run(
+                "git", "diff", "--name-only", "--no-renames", f"{os.environ['BASE_SHA']}...HEAD").splitlines())
     # An earlier docs-only run could have skipped the named test.
     parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:

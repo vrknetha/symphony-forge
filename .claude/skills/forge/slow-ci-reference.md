@@ -173,6 +173,20 @@ and adoption name such a script, and step 9 of [Adopt a live app](adopt-referenc
 Set `fast_test` in a settings fix whose `--done` names `forge.toml` for a different selection. Supported runners with no related tests run none locally. A red CI still sends
 the item back to the worker.
 
+### Parallel test groups
+
+Set `groups = 4` in `forge.toml` to run four parallel jobs with any test runner. Each job runs its
+share of the tests related to the pull request. In the same settings fix, put `{group}` and
+`{groups}` in the `test` or `fast_test` command where the runner expects its shard number and total,
+for example `vitest run --shard={group}/{groups}`. The fix's `--done` names `forge.toml`.
+Forge fills these values per job and uses `1` for both outside CI. For a direct pytest command
+with pytest-split, Forge adds the split options automatically.
+
+The pull request job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
+When `groups` exceeds 1 and the command has no `{group}` placeholder or automatic pytest split,
+Forge uses one group. `forge doctor` and the generated workflow each show one warning. Add the
+runner's shard options in a settings fix whose `--done` names `forge.toml` to use more groups.
+
 ### Fast checks and always-run pytest files
 
 To include fast checks or a wider selection, set `fast_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), with
@@ -193,3 +207,32 @@ Close refuses a removed check together with other changes. Land the removal in i
 own fix whose `--done` names `forge.toml` and that changes only `checks`, `test_place` and the generated workflow from
 `forge sync`. The refusal names each removed check. Merge then waits for the checks
 that the branch and default branch share. Added checks keep their usual checks.
+
+## Faster checks for an existing app
+
+### TypeScript 7
+
+In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
+`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
+need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
+the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
+run the app's type checks, build and tests.
+
+### Oxlint
+
+Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
+seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
+custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
+plugin so the existing module rules still run. Move the shared-format, React and import rules to
+Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
+root scripts and project targets to run `oxlint`.
+
+### Testing rules
+
+Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
+`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
+no other plugin from that package. Turn on
+`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
+errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
+cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
+cases.
