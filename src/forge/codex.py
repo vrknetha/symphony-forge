@@ -11,7 +11,6 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -23,6 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import machine, repo, routing, sync
+from forge import sdk_env as sdk
+from forge.sdk_env import READY as READY
 
 if os.name == "nt":
     import msvcrt
@@ -33,7 +34,6 @@ else:
 # smoke tests.
 SDK_PIN = "0.171.0"
 # Written last by the install, so a half-finished install never looks ready.
-READY = "forge-sdk-ready"
 # Loads the SDK and makes its client, which starts no server, to see it has the approval handler
 # Forge replaces. Then runs its bundled Codex program with --version (a missing program, a failing
 # one or a hang raises), and prints both package versions and what the program said.
@@ -123,13 +123,7 @@ TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 def sdk_env() -> Path:
     """The SDK's environment, with the user's other app data. XDG_DATA_HOME moves it."""
-    data = (os.environ.get("XDG_DATA_HOME") or os.environ.get("LOCALAPPDATA")
-            or Path.home() / ".local" / "share")
-    return Path(data) / "forge" / "codex-sdk" / f"openai-codex-{SDK_PIN}"
-
-
-def _python(env: Path) -> Path:
-    return env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return sdk.data_root() / "codex-sdk" / f"openai-codex-{SDK_PIN}"
 
 
 def sdk_problem(*, reuse: bool = False) -> str:
@@ -153,7 +147,7 @@ def sdk_problem(*, reuse: bool = False) -> str:
             problem = sdk_problem()
             _record(cache, marker=key, problem=problem)
             return problem
-    done = repo.run(str(_python(env)), "-c", PROBE)
+    done = repo.run(str(sdk.python(env)), "-c", PROBE)
     said = (done.stdout.strip() or done.stderr.strip()
             or f"it exited with status {done.returncode} without output").splitlines()[-1]
     if done.returncode or not GOOD.fullmatch(said):
@@ -165,16 +159,7 @@ def install() -> None:
     """Install the pinned SDK with uv into a fresh environment; the ready marker goes in last."""
     env = sdk_env()
     print(f"Installing the Codex SDK {SDK_PIN} into {env} with uv (about 300 MB).", flush=True)
-    (env / READY).unlink(missing_ok=True)
-    shutil.rmtree(env, ignore_errors=True)
-    env.parent.mkdir(parents=True, exist_ok=True)
-    for step in (["venv", "--python", "3.11", str(env)],
-                 ["pip", "install", "--python", str(_python(env)), f"openai-codex=={SDK_PIN}"]):
-        done = repo.run("uv", *step)
-        if done.returncode:
-            repo.refuse(REFUSALS["install"], step=step[0],
-                        said=(done.stderr or done.stdout or f"exit code {done.returncode}").strip())
-    (env / READY).write_text(SDK_PIN + "\n", encoding="utf-8")
+    sdk.install(env, "openai-codex", SDK_PIN, REFUSALS["install"])
     print(f"Installed the Codex SDK {SDK_PIN} in {env}.")
 
 
@@ -191,7 +176,7 @@ def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
 
 def installed() -> bool:
     """Whether the pinned SDK, which is how Forge runs Codex, is installed."""
-    return _python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
+    return sdk.python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
 
 
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
@@ -611,7 +596,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                                      **({"round": round_number} if round_number is not None else {})))
     with activity as ran, \
             log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
-            [str(_python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
+            [str(sdk.python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace", env=(machine.worker_env() if command == "work" else
                                    {**os.environ, "FORGE_WORKER": "1"}), **GROUP) as driver:
