@@ -468,7 +468,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, story  # story imports this module's helpers
+    from forge import design, owner_touches, story  # story imports this module's helpers
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -580,7 +580,7 @@ def start(args: argparse.Namespace) -> None:
     base = stacked or start_base(main, key, tasks[task])
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
-    state = {"tool": tool} if tool else {}
+    state = owner_touches.begin({"tool": tool} if tool else {})
     if stacked:
         state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
     path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
@@ -813,7 +813,7 @@ def _one_line(text: str) -> bool:
 
 
 def fix_start(args: argparse.Namespace) -> None:
-    from forge import design, owner_choices, story
+    from forge import design, owner_choices, owner_touches, story
 
     if not (_one_line(args.why) and _one_line(args.done)):
         refuse(REFUSALS["fix_lines"])
@@ -848,8 +848,8 @@ def fix_start(args: argparse.Namespace) -> None:
         refuse(REFUSALS["fix_kind"])
     if prototype and fix_kind == "ui":
         design.require_prototype(top, base)
-    state = {"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
-             "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None}
+    state = owner_touches.begin({"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
+                                 "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None})
     if parent:
         state["stacked_on"] = parent[0]
     if tool := getattr(args, "tool", None):
@@ -878,15 +878,18 @@ def allow_large(args: argparse.Namespace) -> None:
     if found is None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
-    from forge import board, close, owner_choices, stops
+    from forge import board, close, owner_choices, owner_touches, stops
     if os.environ.get("FORGE_WORKER") or any(
             run.get("kind") in ("work", "worker") for run in board.active_runs(top, name)):
         refuse(REFUSALS["worker_allow"])
     state["allow_large"] = args.reason.strip()
-    if (state.get("stop") or {}).get("predicted_files"):
+    size_stop = state.get("stop") or {}
+    if size_stop.get("predicted_files"):
         repo.record_event(top, name, "owner wait end", wait_id=state["stop"].get("wait_id"))
         del state["stop"]
     answered = owner_choices.answer_command(top, name, state, "forge fix allow-large")
+    if size_stop.get("predicted_files") and not answered:
+        owner_touches.capture(top, name, state, f"fix-size:{name}:{size_stop.get('wait_id') or 'legacy'}")
     kind, limit = ("story part", "line limit") if "/" in name else ("fix", "fix limit")
     repo.commit_state(f"Allow the {kind} past the {limit}: {state['allow_large']}",
                       repo.write_state(name, state, top), top=top)
@@ -940,7 +943,7 @@ def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
 
 
 def amend(args: argparse.Namespace) -> None:
-    from forge import close, owner_choices, stops
+    from forge import close, owner_choices, owner_touches, stops
     if (args.done is None) == (args.append is None):
         refuse(REFUSALS["amend_choice"], fix=args.item)
     text = args.done if args.done is not None else args.append
@@ -958,13 +961,17 @@ def amend(args: argparse.Namespace) -> None:
     state.setdefault("amendments", []).append(
         {"done_when": old, "because": args.because.strip(), "at": repo.now()})
     state["done_when"] = new
-    if (state.get("stop") or {}).get("predicted_files"):
+    size_stop = state.get("stop") or {}
+    if size_stop.get("predicted_files"):
         repo.record_event(top, args.item, "owner wait end", wait_id=state["stop"].get("wait_id"))
         del state["stop"]  # The first plan checks the narrower result's files again.
     # The review reads Ruling: lines from the branch's commits, so it drops findings on the old text.
     ruling = (f'Ruling: Done-when changed from "{old}" to '
               f'"{new}" because {args.because.strip()}; judge the new text.')
     answered = owner_choices.answer_command(top, args.item, state, "forge fix amend")
+    if size_stop.get("predicted_files") and not answered:
+        owner_touches.capture(top, args.item, state,
+                              f"fix-size:{args.item}:{size_stop.get('wait_id') or 'legacy'}")
     repo.commit_state(f"Change the fix's done-when\n\n{ruling}",
                       repo.write_state(args.item, state, top), top=top)
     stops.lift(top, args.item, keep_stop=True)

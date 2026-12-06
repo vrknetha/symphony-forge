@@ -174,6 +174,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             state["stop"].update(by="owner", worker_round=state.get("round"))
             state["stop"].update(choice=choice, reason=reason.strip())
             state["status"] = "waiting for checks" if choice == "accept" else "fixing"
+            from forge import owner_touches
+            owner_touches.capture(top, item, state,
+                                  f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
             _save(top, item, state, f"Record the human's review loop choice: {choice}")
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
@@ -945,13 +948,15 @@ def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
 
     production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
-                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt"))
+                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy"))
     return next((pr for state in ("OPEN", "MERGED") for pr in prs
                  if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 
 def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None) -> str:
+    from forge import owner_touches
+
     pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
     if not pr:
         return ""
@@ -959,8 +964,13 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
         return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
     ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
     if ended_at:
-        state = {**state, "status": "merged"}
-    body = _bounded_body(time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at))
+        state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
+    body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
+    if not ended_at:
+        body = _bounded_body(body)
+    elif len(body.encode("utf-8")) > 65536:
+        repo.refuse(REFUSALS["publish"], problem="the pull request description is too long",
+                    action="shorten the notes outside How it went")
     if body != (pr.get("body") or ""):
         path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
         path.write_bytes(body.encode("utf-8"))
@@ -1089,7 +1099,8 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
             if excess <= 0:
                 break
             line = lines[index]
-            if line.rstrip() in (BEGIN, END) or line.startswith(("<!-- forge:time-record ", "Forge-story-done:")):
+            if line.rstrip() in (BEGIN, END) or line.startswith(
+                    ("<!-- forge:time-record ", "Forge-story-done:", "Human touches: ")):
                 continue
             keep = max(minimum, 64 if index in essential else 0)
             size = len(line.encode("utf-8"))
@@ -1106,7 +1117,7 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
         before, after = body[:marker.start()], body[marker.end():]
         if record:
             record = {k: record.get(k) for k in (
-                "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews")}
+                "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews", "ended_at")}
             record["truncated"] = True
             while True:
                 body = before + "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->" + after

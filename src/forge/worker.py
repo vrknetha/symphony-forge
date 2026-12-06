@@ -184,6 +184,7 @@ def _round_effort(chosen: dict[str, str], family: str, failed: bool) -> dict[str
 
 def _work(args: argparse.Namespace) -> bool:
     item = args.item
+    auto_answer_id = os.environ.pop("FORGE_AUTO_ANSWER_ID", None)
     note = getattr(args, "note", None)
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
@@ -207,6 +208,11 @@ def _work(args: argparse.Namespace) -> bool:
     if codex.record(top, item).get("question_id") in shared_ends:
         codex._record(codex._item_file(top, item, ".json", "Build"), question=None, question_id=None)
     asked_open = [e for e in waits if e["open"] and e.get("event") == "worker question"]
+    saved_question = codex.record(top, item)
+    answer_id = (asked_open[-1]["id"] if asked_open else
+                 saved_question.get("question_id") if saved_question.get("question") else None)
+    if auto_answer_id and auto_answer_id != answer_id:
+        return False
     if match["task"]:
         doc = f"plans/{match['key']}.md"
         story._parsed(story._text(top / doc), doc)  # pyright: ignore[reportPrivateUsage]
@@ -267,10 +273,13 @@ def _work(args: argparse.Namespace) -> bool:
         claude[claude.index("--effort") + 1] = chosen["effort"]
     if not remote and (not on_codex or is_native):
         print(building, flush=True)
-    answered = note is not None and ((asked_open or [{}])[-1].get("id") or codex.record(top, item).get("question_id"))
+    answered = note is not None and answer_id
     if answered:
-        from forge import stops
+        from forge import owner_touches, stops
 
+        if not auto_answer_id:
+            owner_touches.capture(top, item, state, f"worker-answer:{item}:{answered}")
+            repo.commit_state(f"Record the owner's answer for {item}", repo.write_state(item, state, top), top=top)
         repo.record_event(top, item, "owner wait end", wait_id=answered)
         stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")

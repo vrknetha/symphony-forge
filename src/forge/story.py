@@ -149,7 +149,9 @@ def new(args: Any) -> int:
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
-    state = repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start")
+    from forge import owner_touches
+    state = owner_touches.begin(
+        repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
     changed.append(repo.write_state(key, state, path))
     repo.commit_state(f"Start the story: {title}", *changed, top=path)
     task.publish_start(path, f"story/{key}")
@@ -206,6 +208,13 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
         if config.get("reviews") == "antigravity":
             antigravity.require_unfiltered(top, changed)
+        if is_story and (state := repo.read_state(target, top)) is not None:
+            from forge import owner_touches
+
+            decision_hash = record.get("read_hash") or repo.git("hash-object", "--", str(doc), cwd=top)
+            action = f"cold-read:{target}:{record.get('round') or 1}:{decision_hash}"
+            owner_touches.capture(top, target, state, action)
+            changed.append(repo.write_state(target, state, top))
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
         if is_story:
             from forge import stops
