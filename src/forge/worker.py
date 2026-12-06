@@ -18,6 +18,7 @@ from string import Template
 from typing import Any
 
 from forge import box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import round_notes
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -271,8 +272,6 @@ def _work(args: argparse.Namespace) -> bool:
     chosen, building = build_choice(kind, is_native)
     if claude:
         claude[claude.index("--effort") + 1] = chosen["effort"]
-    if not remote and (not on_codex or is_native):
-        print(building, flush=True)
     answered = note is not None and answer_id
     if answered:
         from forge import owner_touches, stops
@@ -294,8 +293,11 @@ def _work(args: argparse.Namespace) -> bool:
     with contextlib.ExitStack() as holding:
         if is_native:
             owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
+            print(building, flush=True)
         else:
-            holding.enter_context(codex.hold(top, item, kind))
+            holding.enter_context(codex.hold(top, item, kind, notes=True))
+            if not remote and not on_codex:
+                print(building, flush=True)
             admission = holding.enter_context(machine.agent_slot(
                 top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
         box_rounds.require_recovered(top, item)
@@ -397,7 +399,7 @@ def _work(args: argparse.Namespace) -> bool:
                     owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
                     thread, fresh = None, "the Linux machine did not accept the build"
                 else:
-                    holding.enter_context(codex.hold(top, item, kind))
+                    holding.enter_context(codex.hold(top, item, kind, notes=True))
                     admission = holding.enter_context(machine.agent_slot(
                         top, "work", item, chosen["model"], chosen["effort"]))
                     if on_codex:
@@ -419,7 +421,7 @@ def _work(args: argparse.Namespace) -> bool:
         outcome = "failed"
         final = None
         asked = ""
-        nudged = ""
+        replies: list[str] = []
         try:
             if not remote and not on_codex:
                 budget = repo.subagent_budget(config, "build" if design else kind.lower())
@@ -432,6 +434,10 @@ def _work(args: argparse.Namespace) -> bool:
                 if design:
                     claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
                 try:
+                    notes = round_notes.take(top, item)
+                    brief = round_notes.append(brief, notes)
+                    if fresh_brief:
+                        fresh_brief = round_notes.append(fresh_brief, notes)
                     final = _session_round(item, top, brief, fresh_brief, claude,
                             session, thread, None if fresh == "first turn" else fresh,
                             budget, before_turn if design else None,
@@ -475,16 +481,25 @@ def _work(args: argparse.Namespace) -> bool:
                                           changes=_changes(top, saved.get("head") or saved["start"]))
                     on_codex = True
                 else:
-                    _restore_settings(item, top, state)
-                    if git("status", "--porcelain", "-uall", cwd=top):
+                    saved = codex.record(top, item)[family]
+                    follow = nudge if _dirty_after_restore(top, item, state) else ""
+                    if follow:
                         print(NUDGING, flush=True)
-                        saved = codex.record(top, item)[family]
+                    while follow or (notes := round_notes.take(top, item, finish=True)):
+                        prompt = follow or round_notes.text(notes)
                         try:
-                            nudged = (_agy_turn(item, top, nudge, chosen, kind, saved["id"])
-                                      if on_agy else _run(item, top, nudge, claude, budget, resume=saved["id"]))
+                            reply = (_agy_turn(item, top, prompt, chosen, kind, saved["id"])
+                                     if on_agy else _run(item, top, prompt, claude, budget, resume=saved["id"]))
+                            replies.append(reply)
                         finally:
                             codex._record(codex._item_file(top, item, ".json", kind),
                                 **{family: {**saved, "head": git("rev-parse", "HEAD", cwd=top)}})
+                        if follow:
+                            follow = ""
+                        else:
+                            if _dirty_after_restore(top, item, state):
+                                print(NUDGING, flush=True)
+                                follow = nudge
                     outcome = "completed"
                     return False
             name = f"{match['key']} · {subject}" if match["task"] else f"Fix · {subject}"
@@ -498,6 +513,8 @@ def _work(args: argparse.Namespace) -> bool:
                 paths = {top.resolve().as_posix(): "{forge-checkout}",
                          HERE.as_posix(): "{forge-install}",
                          related.as_posix(): "{forge-related-tests}"}
+                # shortcut: the remote request has one brief, until it can resume a conversation.
+                brief = round_notes.append(brief, round_notes.take(top, item, last=True))
                 for path in sorted(paths, key=len, reverse=True):
                     brief = brief.replace(path, paths[path])
                 request = box_rounds.Request(
@@ -511,29 +528,38 @@ def _work(args: argparse.Namespace) -> bool:
                 result = {"status": remote_result.outcome}
                 outcome = remote_result.outcome
                 final = remote_result.output
-                nudged = remote_result.nudged
+                replies.append(remote_result.nudged)
             else:
                 result = codex.run(top, item, kind, name, brief, "full-access",
                                    thread, fresh, approval, note=note, fresh_prompt=fresh_brief,
                                    design=design, effort=chosen["effort"],
+                                   coordinator_notes=lambda: round_notes.take(top, item),
                                    on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
                 outcome = "completed" if result["status"] == "completed" else "failed"
                 final = (result.get("text") or "") if outcome == "completed" else None
-                _restore_settings(item, top, state)
-                if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
+                follow = nudge if outcome == "completed" and _dirty_after_restore(top, item, state) else ""
+                if follow:
                     print(NUDGING, flush=True)
-                    again = codex.run(top, item, kind, name, nudge, "full-access",
+                while outcome == "completed" and (follow or (notes := round_notes.take(top, item, finish=True))):
+                    again = codex.run(top, item, kind, name, follow or round_notes.text(notes), "full-access",
                                       result["conversation"], "", approval, design=design,
-                                      effort=chosen["effort"])
+                                      effort=chosen["effort"], same_thread=not follow)
                     if again["status"] != "completed":
                         result, outcome = again, "failed"
                     else:
-                        nudged = (again.get("text") or "").strip()
+                        replies.append(again.get("text") or "")
+                    if follow:
+                        follow = ""
+                    elif outcome == "completed":
+                        if _dirty_after_restore(top, item, state):
+                            print(NUDGING, flush=True)
+                            follow = nudge
         finally:
+            round_notes.seal(top, item)
             if not remote:
                 _restore_settings(item, top, state)
             if final is not None:
-                asked = questions(final, nudged)
+                asked = questions(final, *replies)
                 identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
                 codex._record(codex._item_file(top, item, ".json", kind),
                               question=asked or None, question_id=identity)
@@ -559,6 +585,11 @@ def questions(*answers: str) -> str:
     """The trailing Question: blocks of a round's last messages, each once."""
     return "\n\n".join(dict.fromkeys(match[1] for answer in answers
         if (match := re.search(r"(?:\A|\n\s*\n)(Question:.*)\Z", answer.strip(), re.S))))
+
+
+def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
+    _restore_settings(item, top, state)
+    return bool(git("status", "--porcelain", "-uall", cwd=top))
 
 
 def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:

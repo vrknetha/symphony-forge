@@ -540,7 +540,9 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         effort: str | None = None, fresh_prompt: str | None = None,
         design: bool = False, attach_request: dict[str, Any] | None = None,
         round_number: int | None = None,
-        on_thread: Callable[[str], None] | None = None) -> dict[str, Any]:
+        on_thread: Callable[[str], None] | None = None,
+        coordinator_notes: Callable[[], list[str]] | None = None,
+        same_thread: bool = False) -> dict[str, Any]:
     """Run the prompt as one turn in the checkout: on the conversation `thread` when Codex can
     resume it, else on a new one, and name the conversation `name`. A new one gets `fresh_prompt`
     when supplied. `fresh` says why it starts, and the conversation is recorded with the story's
@@ -580,6 +582,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         request["config"]["features.multi_agent"] = True
     if attach_request is not None:
         request.update(attach=True, **attach_request)
+    if same_thread:
+        request["same_thread"] = True
     if fresh_prompt is not None:
         request["fresh_prompt"] = fresh_prompt
     if model is not None:
@@ -639,6 +643,13 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                         break
                     _record(record, driver=started_by, app_server=None)
                     # One line, and stdin stays open: the driver ends its group once Forge's closes.
+                    if coordinator_notes:
+                        from forge import round_notes
+
+                        notes = coordinator_notes()
+                        for key in ("prompt", "fresh_prompt"):
+                            if key in request:
+                                request[key] = round_notes.append(request[key], notes)
                     driver.stdin.write(json.dumps(request) + "\n")
                     driver.stdin.flush()
                     text = ""
@@ -682,6 +693,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                                       **said["speed"])
                     text = ""
                 elif "thread" in said:
+                    if same_thread and (not said["continued"] or said["thread"] != thread):
+                        break
                     result["conversation"] = said["thread"]
                     continued = {"continued": said["continued"],
                                  "fresh_start": None if said["continued"] else fresh}
@@ -842,7 +855,7 @@ def _json(path: Path) -> dict[str, Any]:
 
 def _record(path: Path, **fields: Any) -> None:
     """Add fields to the item's record through a temporary file and a rename, so it stays whole."""
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(".lock.tmp" if path.suffix == ".lock" else ".tmp")
     tmp.write_text(json.dumps({**_json(path), **fields}, indent=2) + "\n", encoding="utf-8")
     for wait in (0.05,) * 40 + (0,):  # Windows refuses the rename while a reader has the file open
         try:
@@ -1040,47 +1053,16 @@ def _stop(recorded: dict[str, Any], group: bool) -> bool:
     return False
 
 
-@contextlib.contextmanager
-def hold(checkout: Path, item: str, kind: str) -> Iterator[None]:
-    """One forge work, or cold read, per item: take the item's lock, which holds this process's
-    identity, stop the Codex processes an earlier call left, and on the way out stop this call's
-    if any still run and give the lock back. A lock whose owner is gone is cleared; a live one
-    refuses."""
-    lock, record = (_item_file(checkout, item, suffix, kind) for suffix in (".lock", ".json"))
-    command = "read" if kind == "Grill" else "work"
-    # This release's runs commit their own chat to their branch, so sync can leave them be.
-    held = _take(lock, {**(identity(os.getpid()) or {"pid": os.getpid()}), "saves_chat": True})
-    if held:
-        owner, alive = held
-        repo.refuse(REFUSALS["busy" if alive else "unknown"], pid=owner.get("pid"), lock=lock,
-                    item=item, command=command)
-    try:
-        _, unknown = _stop_leftover(record)
-        if unknown:  # its record stays, so a later call can still stop it
-            repo.refuse(REFUSALS["leftover"], pid=unknown, item=item, command=command)
-        yield
-    finally:
-        _stop_leftover(record)
-        lock.unlink(missing_ok=True)
+def hold(checkout: Path, item: str, kind: str, *, notes: bool = False) -> contextlib.AbstractContextManager[None]:
+    from forge import round_notes
+
+    return round_notes.hold(checkout, item, kind, notes=notes)
 
 
-def _take(lock: Path, me: dict[str, Any]) -> tuple[dict[str, Any], bool | None] | None:
-    """Take the lock for `me` by an exclusive create, clearing a stale one first. None once taken;
-    else the owner keeping it, and True, or None when Forge can't tell, which counts as running."""
-    from forge import native
+def _take(lock: Path, me: dict[str, Any], *, notes: bool = False) -> tuple[dict[str, Any], bool | None] | None:
+    from forge import round_notes
 
-    with _one_at_a_time(lock):
-        if lock.exists():
-            owner = _json(lock)
-            alive = native.lock_alive(lock)
-            if alive is not False:
-                return owner, alive
-            lock.unlink(missing_ok=True)
-        if "command" not in me:  # a lock no one else could check would pass for a stale one
-            return me, None
-        with lock.open("x", encoding="utf-8") as out:  # created only if it isn't there
-            json.dump(me, out)
-        return None
+    return round_notes.acquire(lock, me, notes=notes)
 
 
 @contextlib.contextmanager

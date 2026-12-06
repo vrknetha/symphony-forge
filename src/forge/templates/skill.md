@@ -816,6 +816,11 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
+Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
+starting or running builder from any checkout of the same repo on this machine. A queued
+note stays in that round. If handback prints a note, send it to the same subagent,
+then hand back its reply.
+
 Open [worker steering and session recovery](run-reference.md#steering-a-codex-worker) when a worker asks a question, needs a note,
 or cannot start or resume. For tool choices, model and effort settings, and
 helpers, see [worker models and routing](settings-reference.md#worker-models-and-routing).
