@@ -66,11 +66,13 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Data loss. [time_records.py](/src/forge/time_records.py:771) rejects every JSON number above 315,360,000, and its [record reader](/src/forge/time_records.py:824) then returns no record. The plan adds grouped token totals to that record without a test for this limit. Existing saved runs include more than 23 million cached tokens in one run.
    Case: normal use - 15 similar runs in one model, activity and billing group total 345 million cached tokens. A fresh clone cannot read the saved time or usage record; a refresh can replace it with incomplete history.
    Gain 4, Work 2, Harm 4
+   Disposition: keep - must prove PUBLISH: A fresh clone reads a folded group with 345 million cached tokens and retains its time, exact token total, estimate and coverage after refresh. Token counts have their own range because routine totals can exceed the duration limit.
 
 6. Blocking: Unproven: item 3: a late background hook can leave the final story read out of the saved snapshot.
    Raise: Data loss. The new hook runs in the background and may spend up to five seconds checking billing. [Claude Code](https://code.claude.com/docs/en/hooks#run-hooks-in-the-background) continues without waiting. [native.py](/src/forge/native.py:422) hands the result to [story.py](/src/forge/story.py:494), which commits the read notes. The planned tests do not require the hook to finish after that commit.
    Case: normal use - the coordinator hands back the last passing read before its hook finishes. The count reaches the local log afterward, but the committed snapshot available to a fresh clone can omit it.
    Gain 3, Work 2, Harm 4
+   Disposition: keep - must prove STORY: When the final Claude Code read commits before its hook finishes, the existing approval commit captures the late receipt and a fresh clone shows it once. If the hook never reports, approval completes with usage marked unknown.
 
 7. Advisory: Unproven: item 1: headless Claude helper attempts can be absent from the receipts.
    Raise: Test. [worker.py](/src/forge/worker.py:1025) supplies helper agents to the Claude SDK, but [claude_turn.py](/src/forge/claude_turn.py:23) drops each response’s usage and parent identifier. HEADLESS calls for the structured result, while NATIVE matches session offers and handbacks. The listed tests can pass with one combined result and no receipt for an SDK helper.
