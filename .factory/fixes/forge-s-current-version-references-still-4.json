@@ -14,8 +14,100 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/__init__.py",
+      "file": "src/forge/__init__.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 6,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.58.md",
+      "file": "src/forge/release-notes/v1.2.58.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 18,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)",
+      "work": 1
+    },
+    {
+      "area": "tests/test_release_version.py",
+      "file": "tests/test_release_version.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 1,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when uses check: instead of naming tests/test_release_version.py and tests/test_release_notes.py as pytest proof",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "70beb8bdd977ed2fa2999ad5844e576041a9a42d6a1b9bfbfcd75a0498aed8f2",
+    "changed": "91f0ae8e27c613bbbebb0cb98ad91ddca3b988fdd2ee57200f2b8d469644a04d",
+    "commit": "25707790f0f49ff15ade823c667761a17a1978ef",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done\nCase: normal use - running Forge's test suite or CI after bumping src/forge/__init__.py and forge.toml to v1.2.58 fails four test files that still pin or assert v1.2.57.\n\nThe title is shortened to fit the 140-character limit; the full Done-when requires all current release references to point to v1.2.58. Bumping src/forge/__init__.py:6 to \"1.2.58\" and forge.toml:2 to \"v1.2.58\" leaves four current release references in tests/ at v1.2.57 (all four were updated in v1.2.57's release bump commit 9fd1ceda9):\n- tests/test_fix_clients_pin_forge_v1_0_2_but_main_has_28.py:12-13 still assert `repo.forge(\"--version\")` and `ROOT / \"forge.toml\"` equal `\"v1.2.57\"`, so both assertions fail.\n- tests/test_fix_clients_pin_forge_v1_1_0_but_main_has_th.py:1,12-13 still state and assert `\"v1.2.57\"`, so both assertions fail.\n- tests/test_split_page.py:16 still writes `version = \"v1.2.57\"` in `forge.toml` (line 15 comment: \"Exercise this checkout's sync, rather than routing to a historical release.\"). With `__version__ == \"1.2.58\"`, `src/forge/repo.py:974-1009` routes `repo.forge(\"sync\")` to v1.2.57 via `uv` instead of running this checkout's sync, breaking `test_4_sync_keeps_the_command_page_current` (`docs/commands.md` changed since v1.2.57) and `test_5_new_owners_join_the_page_and_shipped_files` (the routed v1.2.57 release ignores `new_command.py` and `new_ship.py`).\n- tests/test_split_ships.py:66 still writes `version = \"v1.2.57\"` in `forge.toml`, causing `src/forge/repo.py:974-1009` to route `repo.forge(\"sync\")` to v1.2.57 instead of exercising this checkout's `SOURCES` and `new_ship.py` in `test_3_sync_keeps_previous_output_and_gathers_new_owner`.\n\nUpdate all four test files to v1.2.58.",
+        "file": "src/forge/__init__.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 6,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Not done\nCase: normal use - client repos upgrading from v1.2.57 to v1.2.58 receive the rewritten AGENTS.md Forge block via forge sync, but the v1.2.58 release notes omit this merged change.\n\nThe title is shortened to fit the 140-character limit; the full Done-when requires `src/forge/release-notes/v1.2.58.md` to give agents one actionable line per merged change since v1.2.57. Commit 2bdf46b8d (\"AGENTS.md is longer than agents need, omits Antigravity and the\") merged after v1.2.57 and rewrote `src/forge/templates/adapters/AGENTS.md` for new and upgraded client repos, adding Antigravity coordination, the owner's three interview lines verbatim, prototype-before-sign-off agent merging, 3-line status updates, and four opinion/recommendation rules. Line 18 of `src/forge/release-notes/v1.2.58.md` covers only the separate coordinator guide and builder brief story (whose commit c700a6d52 explicitly left `AGENTS.md` untouched). Add one actionable line in `src/forge/release-notes/v1.2.58.md` for the updated `AGENTS.md` block.",
+        "file": "src/forge/release-notes/v1.2.58.md",
+        "gain": 3,
+        "harm": 2,
+        "line": 18,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Test\nCase: normal use - because the Proof list wraps the required pytest suites in `check:` lines, `forge close` marks them `(not checked)` and does not verify that they ran and passed on HEAD.\n\nThe branch changes runtime version and sync behavior (`src/forge/__init__.py:6`, `forge.toml:2`, `scripts/install-mac.sh:4`, `scripts/install-windows.ps1:4`, `.forge/hooks.sh`) and the Done-when line requires that the release version tests and release notes tests pass. In commit `25707790f`, both Proof list lines begin with `check:`, so `src/forge/proof.py:29-30` classifies them as `check:` (`not checked`) instead of matching `tests/test_release_version.py` and `tests/test_release_notes.py` against the pull request's pytest run. In addition, the first line does not record a passing result on HEAD and the second line records only that `tests/test_rules.py` \"passed in the preceding round\" before commit `25707790f`. List `tests/test_release_version.py` and `tests/test_release_notes.py` as direct pytest entries (with `(reuse)`) alongside the `check:` entries for `.github/release-notes-check.py v1.2.58 HEAD` and `tests/test_rules.py` run on the final commit.",
+        "file": "tests/test_release_version.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 1,
+        "priority": "P1",
+        "title": "Test: Done when uses check: instead of naming tests/test_release_version.py and tests/test_release_notes.py as pytest proof",
+        "work": 1
+      }
+    ],
+    "id": "c60027cf-e2e5-4aa8-924d-2ed0b491cdab",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 3,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T14:05:35.998752+00:00",
@@ -35,6 +127,10 @@
       "at": "2026-12-06T14:09:58.822700+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:19:11.314404+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
