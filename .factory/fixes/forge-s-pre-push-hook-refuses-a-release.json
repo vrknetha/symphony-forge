@@ -13,8 +13,50 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "pre_push() in src/forge/githooks.py",
+      "file": "src/forge/githooks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 270,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Existing pre-push test in test_idea_notices.py fails on updated release-tag refusal",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b623ea89a3c66986e8e6b391af7d0cdda31de6c62dfffd00bd7ff840084d8b33",
+    "changed": "2f8468b47d2a62a465be6394be2620fa3dc33d111e912b8e2065e157de922db8",
+    "commit": "14d22b2ab19c273f4c8720f4962991cfb01b8f9b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\n\nRaise: Functional\nCase: normal use - running the repository test suite (CI related tests or the nightly full run on main) executes tests/test_idea_notices.py::test_5_release_push_lists_open_and_shipping_ideas_and_warns_on_unreadable_list and fails.\n\nIn src/forge/githooks.py:264-273, pushing a version tag for an earlier commit in main's first-parent history no longer fails the release_tag check and instead reaches fullrun.green(top, exact=tagged), refusing with \"The release commit has no green full test run.\" and \"Next: use a release commit with its own passing full run\". In addition, REFUSALS[\"release_tag\"] at src/forge/githooks.py:193-194 no longer contains \"latest commit of {default}\".\n\nHowever, tests/test_idea_notices.py:93-102 tags an earlier commit on main's first-parent history as v1.0.0 without setting a full-run status on it, advances main to v1.1.0 with a green status, and then at tests/test_idea_notices.py:133-135 calls push(\"v1.0.0\") and asserts:\nassert \"latest commit of main\" in refused.stderr\n\nBecause refused.stderr now reports the missing full run on the release commit (and neither refusal contains \"latest commit of main\"), test_5_release_push_lists_open_and_shipping_ideas_and_warns_on_unreadable_list fails. Update tests/test_idea_notices.py:133-135 to match the new pre-push refusal contract (either asserting the missing full-run refusal on v1.0.0 or testing a commit outside main's first-parent history).",
+        "file": "src/forge/githooks.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 270,
+        "priority": "P1",
+        "title": "Existing pre-push test in test_idea_notices.py fails on updated release-tag refusal",
+        "work": 1
+      }
+    ],
+    "id": "4909c4ab-d8ba-4eea-b698-955d024a2a7c",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T23:49:03.651851+00:00",
@@ -24,6 +66,10 @@
       "at": "2026-12-06T23:49:52.060799+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T23:59:41.038856+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
