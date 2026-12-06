@@ -13,8 +13,61 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "render_mcp_cases() in src/forge/feature_tests.py",
+      "file": "src/forge/feature_tests.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 324,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The generated TypeScript feature test files pass the app's lint",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "002c5cb89875e699b43c7852115aa2592bddb02dbb9acdac9b721b521b0a351e",
+    "changed": "f74d8efa1bce31ea02e40f3ae7e285f330abac47abde2da74408edd9838a77cf",
+    "commit": "eefbebf751a7d5c02b19a0ffb4c1e325eaad96bc",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 1, Harm 3\nRaise: Not done\nCase: normal use - generating any TypeScript feature without number or money fields (including customers in tests/test_database_kinds.py:19) or with only optional yes-no fields emits new Set<string>([]) and fails the starter's oxlint check.\n\nThe Done-when item requires: \"The generated TypeScript feature test files pass the app's lint, and tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in the starter-smoke job of the Starter smoke workflow\".\n\nConverting FEATURE_NUMBER_FIELDS and FEATURE_OPTIONAL_NULL_FIELDS to Set calls introduces empty-array arguments that violate Oxlint's unicorn/no-useless-collection-argument rule:\n- src/forge/feature_tests.py:324 renders `const FEATURE_NUMBER_FIELDS = new Set<string>(@@NUMBERS@@);` with `\"@@NUMBERS@@\": json.dumps(numbers)` at line 537. For any feature with no number or money fields \u2014 including `customers` (`--field 'name:text'`, tests/test_database_kinds.py:19) \u2014 `numbers` is `[]`, producing `new Set<string>([])`.\n- src/forge/feature_tests.py:128 renders `const FEATURE_OPTIONAL_NULL_FIELDS = new Set<string>(@@OPTIONAL_NULL@@);` with `\"@@OPTIONAL_NULL@@\": json.dumps(nullable_optional_fields)` at line 542. For any feature whose only optional field(s) are `yes-no`, `optional_fields` is non-empty (so line 122 renders the test) while `nullable_optional_fields` is `[]` (line 71 skips `yes-no`), also producing `new Set<string>([])`.\n\nIn src/forge/templates/starter/.oxlintrc.json:7,17, category `style` is `\"error\"`, plugin `unicorn` is enabled, and `unicorn/no-useless-collection-argument` is not turned off (starter pins `oxlint` 1.94.0 in src/forge/templates/starter/package.json:79). Emit `new Set<string>()` when the list is empty, matching `_new_set` in src/forge/feature_api.py:163-164.",
+        "file": "src/forge/feature_tests.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 324,
+        "priority": "P1",
+        "title": "Not done: The generated TypeScript feature test files pass the app's lint",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: Run or read the starter-smoke job of .github/workflows/starter-smoke.yml on main and confirm tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes with FORGE_STARTER_LIVE=1.\nOwner: Repo maintainer\n\nThe Starter smoke workflow (.github/workflows/starter-smoke.yml:3-6) runs only on `schedule` and `workflow_dispatch`, not on pull requests, and tests/test_database_kinds.py:328 skips `_assert_live_run` (which runs `pnpm run lint` via `oxlint`) unless `FORGE_STARTER_LIVE=1`. Verification of the second clause of the Done-when line can only complete after merge.",
+        "file": "src/forge/feature_tests.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 324,
+        "priority": "P2",
+        "title": "After merge: tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in starter-smoke",
+        "work": 1
+      }
+    ],
+    "id": "d81ed724-5c25-40cf-b948-9f2a4306a0e7",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T14:34:17.857556+00:00",
@@ -24,6 +77,10 @@
       "at": "2026-12-06T14:34:38.342970+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:45:30.200945+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
