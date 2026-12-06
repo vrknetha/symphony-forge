@@ -69,6 +69,9 @@ $delegation
   unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
+- Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
+  Forge still blocks destructive commands. If a blocked tool ends the turn, Forge tries
+  one continuation in the same session.
 - Wait in the same round until tests finish. Never stop to ask the coordinator to free a test place.
 - Forge workers, readers and reviewers never act on mod events; those turns belong to the
   interactive coordinator session. Work only on this brief.
