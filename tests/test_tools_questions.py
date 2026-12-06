@@ -10,8 +10,8 @@ STORY = "FORGE-TOOLS-1"
 @pytest.mark.parametrize("repo_age", [False], ids=["new"])
 def test_2_questions_use_the_session_explorer_in_new_and_earlier_adopted_repos(repo, repo_age):
     # forge ask came back by the owner's decision of 22 Nov 2026, so the old removal no longer holds.
-    commands = repo.forge("--help").stdout.split("commands:\n", 1)[1]
-    assert "    handback " in commands and "    ask " in commands
+    everyday = repo.forge("--help").stdout.split("Everyday:\n", 1)[1].split("Advanced:", 1)[0]
+    assert any(line.startswith("  ask ") for line in everyday.splitlines())
 
     synced = _synced(repo, MODELS)
     assert synced.returncode == 0, synced.stdout + synced.stderr
