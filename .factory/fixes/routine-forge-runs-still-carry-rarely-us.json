@@ -1,0 +1,24 @@
+{
+  "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
+  "branch": "fix/routine-forge-runs-still-carry-rarely-us",
+  "done_when": "CI rejects any of the three templates above its own byte limit, set below its current size, and new and upgraded clients can open the moved procedures from the shipped guide.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_deploy_setup_guide.py",
+    "tests/test_deployment_requires_an_explicit_request.py",
+    "tests/test_services_guide.py",
+    "tests/test_short_guide.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-06T15:30:51.687975+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Routine Forge runs still carry rarely used instructions, including deployment setup in a builder brief that already tells workers never to deploy. The existing size check covers only the coordinator guide and counts words."
+}
