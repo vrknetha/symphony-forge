@@ -317,8 +317,8 @@ def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data):
     untracked.write_text("untracked\n", encoding="utf-8")
     before_status = repo.git("status", "--porcelain")
 
-    # Stubs attempt writes whenever read-only isolation is missing: Claude via hooks/MCP/tools
-    # (STUB_CLAUDE_UNSAFE_TOUCH) and Gemini in its checkout (STUB_AGY_DIRTY).
+    # Stubs attempt writes when isolation is missing: Claude via hooks/MCP/tools
+    # (STUB_CLAUDE_UNSAFE_TOUCH) and Gemini in its throwaway clone (STUB_AGY_DIRTY).
     monkeypatch.setenv("STUB_CLAUDE_UNSAFE_TOUCH", str(tracked))
     monkeypatch.setenv("STUB_AGY_DIRTY", "1")
     for model in ("gpt-6.2-sol", "claude-haiku-5-5", "gemini-4-neon"):

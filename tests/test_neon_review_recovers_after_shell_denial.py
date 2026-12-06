@@ -38,11 +38,11 @@ def test_1_close_recovers_neon_review_after_shell_denial(env, monkeypatch, neon_
     output = closed.stdout + closed.stderr
     assert closed.returncode == 0, output
     initial, recovery = [row["params"] for row in calls(log) if row.get("method") == "session/prompt"]
-    assert "Shell commands are unavailable" in initial["prompt"][0]["text"]
+    assert "Shell commands are unavailable" not in initial["prompt"][0]["text"]
     assert "+print('hello')" in initial["prompt"][0]["text"]
     assert initial["sessionId"] == recovery["sessionId"]
-    assert "Shell commands are unavailable" in recovery["prompt"][0]["text"]
-    assert "read-only file tools" in recovery["prompt"][0]["text"]
+    assert recovery["prompt"][0]["text"].startswith("A tool was refused in read-only mode.")
+    assert "read-only commands and file tools in the repo copy" in recovery["prompt"][0]["text"]
 
 
 @pytest.mark.platform
