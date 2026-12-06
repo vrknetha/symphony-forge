@@ -111,9 +111,9 @@
     "status": "clean"
   },
   "reviewer": "codex",
-  "round": 5,
+  "round": 6,
   "stacked_on": "FORGE-FUNCSEL-1/RECORD",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T15:24:36.451285+00:00",
@@ -164,13 +164,18 @@
     {
       "at": "2026-12-06T06:33:02.706288+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T07:07:56.622757+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "b1660fac-2b11-4bca-a3af-07e0028a33f4",
-    "head": "76ef965838fe460d0c22a0c7792aedc686613c1d",
+    "close": "efc1c21d-53dc-43df-babc-644dc9b9db96",
+    "head": "5ade6508c8e6a3b6775a3b5201f14e9888a93524",
     "keys": {},
-    "round": 3
+    "round": 5
   },
   "tool": "claude",
   "touch_ids": [
