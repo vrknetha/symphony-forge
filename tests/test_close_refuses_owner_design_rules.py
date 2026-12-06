@@ -93,7 +93,7 @@ BASELINE = {
     "Always:": [
         "Sentence case everywhere.", "Semantic tokens, never a hex value outside the theme. (checked)",
         "Shadows only on things that float.", "Motion under 300 ms. (checked)", "No bounce.",
-        "Check the screen at 390 px width.", "Check the screen in dark mode.",
+        "Check the screen at 375 px width.", "Check the screen in dark mode.",
         "Check the screen with the keyboard.",
     ],
 }

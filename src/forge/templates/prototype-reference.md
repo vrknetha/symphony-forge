@@ -323,7 +323,7 @@ DESIGN.md, SCREENS.md or CHECKS.md, or a specific `Things it keeps track of` hea
 When the canvas has a SCREENS.md screen list, add `Build: now` or `Build: later` to each screen.
 Put the whole product on the canvas, every screen, state and flow, later ones too, and mark
 `Build: now` only what the first stories build.
-Before sign-off, use impeccable's critique and polish and the emil-design-eng checklist.
+Before sign-off, use impeccable's critique and polish and emil-design-eng's review table.
 The one prototype plan approval covers the design.
 
 For each story that adds a screen or changes a flow, use this design process before its cold read.
