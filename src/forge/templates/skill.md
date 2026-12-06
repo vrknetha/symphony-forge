@@ -677,6 +677,11 @@ words, follow each line's instruction, and read the "Known Forge issues" part at
 this guide.
 `forge next` lists any required pre-install steps before the upgrade command on the
 `Next:` line when PyPI has a newer release than the repo pins.
+
+After an upgrade, `forge handback` uses the release that opened the build round. Before a new
+round, `forge work` refreshes the work branch from the default branch, then selects the release
+and reads the shared review setting. New repos get the same behavior at setup or adoption.
+
 If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.

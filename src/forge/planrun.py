@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import BinaryIO
 
-from forge import antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, worker
+from forge import antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
 
 QUESTION = "### Question for the owner"
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
@@ -34,6 +34,14 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
     template = (story.TEMPLATES / "plan-run.md").read_text(encoding="utf-8")
     write, answer = template.split("\n<!-- answer -->\n")
     prompt = (write if step == "write" else answer).replace("<KEY>", key)
+    if step == "write":
+        fetched = repo.run("git", "fetch", "-q", "--prune", "origin", cwd=folder)
+        owned = task._started(story.landed_ref(folder), folder)
+        paths = [f"- {item}: {', '.join(scope)}" for item, scope in sorted(owned.items())
+                 if scope and item.split("/", 1)[0] != key]
+        if fetched.returncode:
+            paths.insert(0, "The fetch failed. This list uses the refs already in this checkout.")
+        prompt = prompt.replace("<OWNED_PATHS>", "\n".join(paths) or "None.")
     if resumed:
         prompt += "\nA previous turn stopped. Finish the work in the checkout and keep any edits already there.\n"
     chosen = repo.design_models(cfg, family)
