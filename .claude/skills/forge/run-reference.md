@@ -436,12 +436,17 @@ When `forge work` says Claude ended without running a turn, no worker ran: Claud
 waiting on a prompt, such as a review of changed hooks. Run `forge doctor --fix` in the item's
 checkout. Then run `forge work <item>` again. If no turn runs, inspect the saved log.
 
-When a land run stops for a person and the next round needs a note, resume with
-`forge land <item> --note "<text>"`. Use `forge work <item> --note "<text>"` when a person
-asks for a single round. The note appears under "From the coordinator" in that
-round's brief and is recorded with the turn. Give it again if a later round needs it; a note
-does not change the item's Scope. One round with a note clears every answered question. `forge fix allow-large` or `forge fix amend`
-clears every question in a paragraph that names that command, even a second question there that it
+Send `forge land <item> --note "<text>"` or `forge work <item> --note "<text>"` from any
+checkout of the same repo on the runner's machine. A queued receipt confirms the note belongs
+to the active round. A starting builder sees it under "From the coordinator" in its first
+brief. A running builder gets a follow-up in the same conversation. If handback prints a
+note, send it to the same subagent and hand back its reply. When a round no longer accepts
+notes, run `forge next` for the current step. When land is closing or waiting for checks,
+or an older build cannot receive notes, wait for the run to end before you run `forge next`.
+If the item is idle, use work for one round or land to continue through close. Each note
+applies to one round and keeps the approved Scope. One round with a note clears every answered
+question. `forge fix allow-large` or `forge fix amend` clears every question in a paragraph that
+names that command, even a second question there that it
 does not answer. Another machine sees a question cut to 300 characters: the command clears
 it only when its name comes before the cut. When it comes after the cut, you cannot see it, so ask
 the worker to repeat the question shorter. A question that asks for other commands clears only with
@@ -534,8 +539,8 @@ GitHub reads also retry unreadable answers and server errors three times, pausin
 two and four seconds. If GitHub still does not answer, rerun the command. Not-found and
 permission refusals stop immediately; writes are never replayed by these read retries.
 If the branch already has commits after the item's start, land goes straight to close unless
-you give `--note "<text>"` to start a worker round with that guidance. The note applies only to
-the first round this run starts, not later fix rounds. A fix whose commits only add a carried idea
+you give `--note "<text>"` while the item is idle to start a worker round with that guidance.
+The note applies only to that round. A fix whose commits only add a carried idea
 to `plans/ideas.md` (or are empty) is not built: land runs the build round and close refuses it
 until real changes exist. Close
 still stops for a pending question and gives open findings or failing tests a worker fix round.

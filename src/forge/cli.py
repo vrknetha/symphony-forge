@@ -164,6 +164,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
         from forge import review_skip
         return review_skip.show(args)
+    if args.words in ("work", "land") and getattr(args, "note", None) is not None:
+        from forge import round_notes
+
+        item = args.item if args.words == "work" else (
+            args.item[0] if len(args.item) == 1 and not args.all else None)
+        if item is not None and round_notes.route(item, args.note, holding):
+            return 0
     if args.changes and not args.words.startswith("hook ") and args.words != "release":
         named = getattr(args, "item", None) or ""
         repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),

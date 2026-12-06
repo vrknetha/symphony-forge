@@ -633,10 +633,16 @@ New repos get this behavior at init. Existing repos get it on upgrade.
 
 ### Notes, worker questions and quick answers
 
-Use `forge work <item> --note "<text>"` when one sentence of guidance would help the worker in
-this round. Forge puts it under "From the coordinator" in the brief and records it in the turn
-log. An empty note is refused. Repeat the note if a later round needs it; the flag guides only
-the current round and never extends the task or fix's Scope.
+Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide the
+current round from any checkout of the same repo on the runner's machine. Forge confirms when it
+queues the note. A starting builder sees it under "From the coordinator" in its first brief.
+A running builder gets it in the same conversation before the round ends. If
+`forge handback` prints a note, send it to the same subagent and hand back its reply.
+If the round ends while you send the note, run `forge next` for the current step. If land
+is waiting for checks, wait for that run to end before you run `forge next`.
+With no active run, either command can start a round with the note. Use work for one round or
+land to continue through close. Each note applies to one round and keeps the approved Scope.
+Forge refuses empty notes.
 
 When a worker needs a decision it cannot make, its final message ends with a `Question:`
 paragraph. Forge prints the question and waits for `forge work <item> --note "<answer>"`.
