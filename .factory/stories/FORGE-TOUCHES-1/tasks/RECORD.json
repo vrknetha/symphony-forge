@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-TOUCHES-1-RECORD",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T01:50:21.844699+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T01:50:42.363645+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "fc6ac08dae4e5fd7413c74615b0c3cfd57782fa3",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
