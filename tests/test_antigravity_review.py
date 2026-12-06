@@ -184,6 +184,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
                  '[models.review.antigravity]\nmodel = "gemini-4-neon"\n')
     close.commit(repo.path, "obsolete.txt", "Old output.\n")
     repo.git("push", "-q", "origin", "main")
+    base = repo.git("rev-parse", "HEAD", cwd=repo.path)
     marker = tmp_path / "unexpected-git-command"
     script = f'#!/bin/sh\nprintf ran > "{marker.as_posix()}"\n'
     item, fix = close.start("review-greeting", "fix/review-greeting", ".factory/fixes/review-greeting.json",
@@ -239,6 +240,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps(incomplete))
     monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps([
         "git log --format= --diff-filter=D -p -- obsolete.txt",
+        f"git diff {base} HEAD -- app.py",
     ]))
     rejected = repo.forge("land", item)
     assert rejected.returncode == 1 and "missing or invalid review_completion" in rejected.stderr
@@ -286,6 +288,8 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     shell = [row["shell"] for row in calls(log)[before:] if "shell" in row]
     assert any(command["returncode"] == 0 and "Old output." in command["stdout"]
                and "obsolete.txt" in command["stdout"] for command in shell)
+    diff = next(command for command in shell if command["command"].startswith("git diff "))
+    assert diff["returncode"] == 0 and "+print('new greeting')" in diff["stdout"], diff
     monkeypatch.delenv("STUB_AGY_COMMANDS")
     close.commit(fix, "app.py", "print('hello, reader')\n")
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, nullcontext
-from contextvars import ContextVar
 import hashlib
 import json
 import os
@@ -30,7 +29,7 @@ SAFE_GIT_CONFIG_ARGS = (
     "core.fsmonitor=false", "core.pager=cat", "diff.external=", "diff.renames=false",
     "pager.diff=cat", "pager.log=cat", "pager.show=cat", "diff.suppressBlankEmpty=false",
 )
-_GIT_PREPARATION_ENV: ContextVar[dict[str, str | None]] = ContextVar("agy_git_preparation_env", default={})
+_GIT_PREPARATION_ENV = "FORGE_AGY_GIT_PREPARATION_ENV"
 
 
 class NoSession(Exception):
@@ -174,12 +173,14 @@ def clean_git(tmp: Path, *, checkout: Path | None = None):
         overrides.update({f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": value})
     overrides["GIT_CONFIG_COUNT"] = str(count + len(options))
     previous = {key: os.environ.get(key) for key in overrides}
-    original = _GIT_PREPARATION_ENV.set(previous | _GIT_PREPARATION_ENV.get())
+    inherited = os.environ.get(_GIT_PREPARATION_ENV)
+    # A review can launch agy from a separate Forge process.
+    overrides[_GIT_PREPARATION_ENV] = json.dumps(previous | json.loads(inherited or "{}"))
+    previous[_GIT_PREPARATION_ENV] = inherited
     os.environ.update(overrides)
     try:
         yield hooks
     finally:
-        _GIT_PREPARATION_ENV.reset(original)
         for key, value in previous.items():
             if value is None:
                 os.environ.pop(key, None)
@@ -425,7 +426,7 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
         env = machine.worker_env()
         if mode == "read":
             # Git settings used to prepare evidence must not change the agent's shell.
-            for key, value in _GIT_PREPARATION_ENV.get().items():
+            for key, value in json.loads(env.pop(_GIT_PREPARATION_ENV, "{}")).items():
                 if value is None:
                     env.pop(key, None)
                 else:
