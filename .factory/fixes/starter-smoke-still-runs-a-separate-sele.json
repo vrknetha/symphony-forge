@@ -1,6 +1,13 @@
 {
   "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
   "branch": "fix/starter-smoke-still-runs-a-separate-sele",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c32-d01b-7081-baef-b94e4de1226a",
+    "head": null,
+    "start": "c71818f38032a4d3d13f33c9976cd0ee2ce8dc41"
+  },
   "done_when": "Scheduled and manual runs use one matrix with no selector or pull request concurrency rules, and all eight smoke jobs keep their names, steps, test arguments, and time limits and run independently when a job fails.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
