@@ -13,6 +13,72 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event() in tests/test_ci_cancels_superseded_pull_request_runs.py",
+      "file": "tests/test_ci_cancels_superseded_pull_request_runs.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 44,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Remove 38 obsolete test entries from .test_durations",
+      "work": 1
+    },
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 1,
+      "harm": 1,
+      "line": 35,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a30dce1a91d510622ed9ce7cecb9f48976c3aaad15ea91ca47fbc2d1b749e9f6",
+    "changed": "a3767f74f6101b11e020b6708e82a7e33862bb0fb9f9d573433bb57df515bb4c",
+    "commit": "1e02e018758898900dd03beaa71d51ca6ce05264",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the full test suite or `tests/test_ci_timing_inventory.py` fails because `.test_durations` still lists 38 deleted or renamed node IDs.\nDeleting `tests/test_ci_reuses_proof_without_pr_snapshots.py` and `tests/test_ci_reuses_tested_trees.py` and renaming and unparametrizing `test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event` at `tests/test_ci_cancels_superseded_pull_request_runs.py:44` without updating `.test_durations` breaks `tests/test_ci_timing_inventory.py:12-27` (`assert not obsolete`). `.test_durations` still contains 38 entries that pytest no longer collects: lines 257-258 (`test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event[codex-smoke]` and `[forge]`), lines 265-271 (7 entries for `tests/test_ci_reuses_proof_without_pr_snapshots.py`), and lines 272-300 (29 entries for `tests/test_ci_reuses_tested_trees.py`). Remove those 38 obsolete entries from `.test_durations`.",
+        "file": "tests/test_ci_cancels_superseded_pull_request_runs.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 44,
+        "priority": "P1",
+        "title": "Remove 38 obsolete test entries from .test_durations",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nRemoving the `parent-tests` step leaves `actions: read` and `pull-requests: read` (`.github/workflows/forge-next.yml:25-26`) and `fetch-depth: 0` on `plugin`'s checkout (`.github/workflows/forge-next.yml:34-35`) unused. Git history shows those settings were added solely for `parent-tests` / `.github/reuse-test-proof.py` (commits `f6f90788f` and `0e8e5dbdc`), and neither `plugin` nor `installed-forge` uses those permissions or full repository history. Removing them narrows token permissions to `contents: read` and avoids a full-history clone in `plugin`.",
+        "file": ".github/workflows/forge-next.yml",
+        "gain": 1,
+        "harm": 1,
+        "line": 35,
+        "priority": "P3",
+        "title": "Simpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+        "work": 1
+      }
+    ],
+    "id": "69f5579e-6e1f-49b4-a3e2-b8658a0c59a8",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     ".github/reuse-test-proof.py",
@@ -22,7 +88,7 @@
     "tests/test_ci_reuses_proof_without_pr_snapshots.py",
     "tests/test_ci_reuses_tested_trees.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-06T16:23:52.010074+00:00",
@@ -32,6 +98,10 @@
       "at": "2026-12-06T16:31:48.164272+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-06T16:37:33.273902+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
