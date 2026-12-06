@@ -2,6 +2,12 @@
   "base": "a512238b63015714e7f59305c3b839d01074dc77",
   "branch": "fix/the-readme-misses-releases-v1-2-27-to-v1",
   "done_when": "README.md is about 1,000 words and names only commands that exist in the installed release.",
+  "drop": {
+    "at": "2026-12-06T03:49:36.275613+00:00",
+    "because": "The owner dropped it: main's README rewrite of 4 Dec already fixes these problems",
+    "by": "vrknetha <vrknetha@gmail.com> 1796528976 +0530",
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "kind": "fix",
   "known": [
@@ -95,7 +101,7 @@
     "status": "clean"
   },
   "round": 3,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-17T17:22:44.821888+00:00",
@@ -112,6 +118,10 @@
     {
       "at": "2026-11-17T19:12:12.454283+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-06T03:49:36.275783+00:00",
+      "step": "drop"
     }
   ],
   "stop": {
