@@ -29,7 +29,7 @@ def test_2_pull_requests_keep_closes_named_checks():
         check != "forge-pr-check" for check in checks) else "local")
     assert "forge-pr-check" in checks
     workflow = (ROOT / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    # The required test gate answers only to pull requests. Evaluate the emitted
+    # The required test gate answers to pull requests and merge queue entries. Evaluate the emitted
     # event condition and name without fixing its syntax.
     jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                            workflow.split("\njobs:\n", 1)[1], re.M | re.S))
@@ -40,13 +40,14 @@ def test_2_pull_requests_keep_closes_named_checks():
             continue
         job = (jobs.get("tests-passed", jobs["tests"]) if name == "tests" else jobs[name])
         condition = re.search(r"^    if: (.+)$", job, re.M)[1]
-        expected_event = "pull_request" if name == "tests" else "workflow_run"
-        for event in ("pull_request", "workflow_run", "push", "schedule", "workflow_dispatch"):
+        expected_events = {"pull_request", "merge_group"} if name == "tests" else {"workflow_run"}
+        for event in ("pull_request", "merge_group", "workflow_run", "push", "schedule", "workflow_dispatch"):
             assert bool(expression("${{ " + condition + " }}", event_name=event,
-                                   **{"event.workflow_run.event": "pull_request"})) == (event == expected_event)
+                                   **{"event.workflow_run.event": "pull_request"})) == (event in expected_events)
         if name == "tests":
             emitted_name = re.search(r"^    name: (.+)$", job, re.M)[1]
-            assert emitted_name == "tests"
+            for event in ("pull_request", "merge_group", "schedule", "workflow_dispatch"):
+                assert (expression(emitted_name, event_name=event) == "tests") == (event in expected_events)
         else:
             assert "name: Review pull request\n" in job
             assert "-f context=forge-pr-check" in job

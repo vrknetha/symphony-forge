@@ -1,15 +1,18 @@
 """Generated CI runs the related-test command from a detached pull-request checkout.
 
 Test-audit gate:
-1. Protects execution of the generated command with a real merge base and related tests in CI.
-2. A regression can make a detached CI checkout fail before checks or run unrelated tests.
-3. Existing tests cover the old full-command workflow and six-group CI, but not test-place-aware
-   generation and execution from a detached checkout.
+1. Protects generated merge-group checks selecting tests against the event's queue base, and
+   keeping the trusted review status in its separate workflow.
+2. If `forge test --change` falls back to `origin/main`, it selects an inherited failing test
+   instead of the changes relative to the queue base.
+3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already proves detached
+   CI selection but does not distinguish the merge-group base from the default branch.
 4. The test runs the generated Forge command in a client checkout; no production seam is needed.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -81,6 +84,10 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert run == "forge test --change"
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in tests_job
     assert "--splits" not in tests_job
+    assert "merge_group:" in workflow.split("concurrency:", 1)[0]
+    assert "FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}" in tests_job
+    assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in tests_job
+    assert "if: github.event_name == 'pull_request'" in tests_job
 
     doctor = repo.forge("doctor", cwd=client)
     assert MISSING_TEST_STEP not in doctor.stdout
@@ -93,6 +100,19 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     repo.git("-c", hook_setting, "push", "-q", "-u", "origin", "HEAD:main", cwd=client)
     repo.git("remote", "set-head", "origin", "main", cwd=client)
     base = repo.git("rev-parse", "origin/main", cwd=client)
+    (client / "tests/test_queue_base.py").write_text(
+        "def test_prior_queue_change():\n"
+        "    assert True\n",
+        encoding="utf-8")
+    repo.git("add", "tests/test_queue_base.py", cwd=client)
+    repo.git("-c", hook_setting, "commit", "-q", "-m", "Apply a prior queued change", cwd=client)
+    (client / "tests/test_queue_base.py").write_text(
+        "def test_prior_queue_change():\n"
+        "    assert False, 'this test was already checked in the queue base'\n",
+        encoding="utf-8")
+    repo.git("add", "tests/test_queue_base.py", cwd=client)
+    repo.git("-c", hook_setting, "commit", "-q", "-m", "Change a test in the queue base", cwd=client)
+    event_base = repo.git("rev-parse", "HEAD", cwd=client)
     (client / "src/cart.py").write_text("VALUE = 2\n", encoding="utf-8")
     repo.git("add", "src/cart.py", cwd=client)
     repo.git("-c", hook_setting, "commit", "-q", "-m", "Change the cart", cwd=client)
@@ -101,8 +121,13 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert repo.git("rev-parse", "--abbrev-ref", "HEAD", cwd=client) == "HEAD"
     assert repo.git("rev-parse", "origin/main", cwd=client) == base
     assert repo.git("merge-base", "origin/main", "HEAD", cwd=client) == base
+    assert event_base != base
+    assert repo.git("merge-base", event_base, "HEAD", cwd=client) == event_base
 
-    ran = subprocess.run(run, shell=True, cwd=client, capture_output=True, text=True,
+    env = os.environ.copy()
+    env.update(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="merge_group",
+               FORGE_MERGE_GROUP_BASE=event_base)
+    ran = subprocess.run(run, shell=True, cwd=client, env=env, capture_output=True, text=True,
                          encoding="utf-8", timeout=60)
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert (client / "lint-receipt").read_text(encoding="utf-8") == "ran"
@@ -127,4 +152,7 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
     names = _jobs(workflow)
     assert "tests" not in names and "tests-passed" not in names and "docs-check" not in names
     review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
-    assert "forge-pr-check" in _jobs(review)
+    review_jobs = _jobs(review)
+    assert "forge-pr-check" in review_jobs
+    assert "review-merge-group" in review_jobs
+    assert "statuses: write" in review_jobs["review-merge-group"]

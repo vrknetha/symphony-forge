@@ -429,6 +429,7 @@ def init(args: argparse.Namespace) -> None:
           "skeleton, and the adapters for Claude Code and Codex.")
     print(f"Pushed {branch} to origin and installed the git hooks that check each commit and push.")
     protect(top, branch, cfg["checks"])
+    print(sync.MERGE_GUIDE_NOTICE)
     print("Tell the person the seven steps in the Forge guide's journey, then ask for the client notes or the idea.")
     print("Next: forge next")
 
@@ -501,6 +502,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
           f"{default} is unchanged until its pull request merges.")
     print(f"After that pull request merges, forge close {ADOPT_ITEM} turns on branch protection "
           f"for {default}, keeping its existing rules.")
+    print(sync.MERGE_GUIDE_NOTICE)
     from forge import quicktest  # imported here because quicktest imports init
     quicktest.combined_note(path, repo.config(path))
     print(f"Next: your tests in {path}, then forge close {ADOPT_ITEM}")

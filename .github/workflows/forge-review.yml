@@ -129,6 +129,130 @@ jobs:
           stats=$(git diff --numstat "$BASE_SHA...$HEAD_SHA")
           echo "$stats" | awk '{a += $1; d += $2} END {printf "Net lines: %+d (%d added, %d removed)\n", a - d, a, d}' >> "$GITHUB_STEP_SUMMARY"
 
+  review-merge-group:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && startsWith(github.event.workflow_run.path, '.github/workflows/forge.yml')
+    name: Review merge queue entry
+    runs-on: "ubuntu-24.04"
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - run: uv tool install .
+      - id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          env = os.environ
+          event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          run = event["workflow_run"]
+          repository = event["repository"]
+          branch = repository["default_branch"]
+          if (run["path"].split("@", 1)[0] != ".github/workflows/forge.yml"
+                  or (run.get("head_repository") or {}).get("id") != repository["id"]
+                  or not (run.get("head_branch") or "").startswith(f"gh-readonly-queue/{branch}/")):
+              raise SystemExit("GitHub did not identify this run as a queue entry for the default branch.")
+
+          def fetch(url, body=None):
+              request = Request(url, data=json.dumps(body).encode() if body is not None else None,
+                                headers={"Authorization": "Bearer " + env["GH_TOKEN"],
+                                         "Accept": "application/vnd.github+json",
+                                         "Content-Type": "application/json"})
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          owner, name = env["GITHUB_REPOSITORY"].split("/")
+          query = '''
+          query($owner: String!, $name: String!, $branch: String!) {
+            repository(owner: $owner, name: $name) {
+              mergeQueue(branch: $branch) {
+                entries(first: 100) {
+                  nodes {
+                    headCommit { oid parents(first: 3) { nodes { oid } } }
+                    pullRequest { number headRefOid headRefName baseRefName }
+                  }
+                }
+              }
+            }
+          }'''
+          result = fetch(env["GITHUB_GRAPHQL_URL"], {"query": query,
+                         "variables": {"owner": owner, "name": name, "branch": branch}})
+          if result.get("errors"):
+              raise SystemExit("GitHub could not verify this merge queue. Check its settings and requeue the pull request.")
+          queue = result["data"]["repository"]["mergeQueue"]
+          entries = {entry["headCommit"]["oid"]: entry for entry in queue["entries"]["nodes"]
+                     if entry["headCommit"]} if queue else {}
+          sha = run["head_sha"]
+          members = []
+          while sha in entries:
+              entry = entries.pop(sha)
+              pr = entry["pullRequest"]
+              parents = [parent["oid"] for parent in entry["headCommit"]["parents"]["nodes"]]
+              if (not pr or pr["baseRefName"] != branch or len(parents) not in (1, 2)
+                      or (len(parents) == 2 and parents[1] != pr["headRefOid"])):
+                  raise SystemExit("GitHub could not verify an exact pull request head in this queue entry.")
+              members.append(pr)
+              sha = parents[0]
+          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"]).returncode):
+              raise SystemExit("GitHub could not verify every member of this merge queue entry. Requeue the pull request.")
+
+          api = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
+          for pr in reversed(members):
+              head = pr["headRefOid"]
+              statuses = fetch(f"{api}/commits/{head}/status")["statuses"]
+              review = next((status for status in statuses if status["context"] == "forge-pr-check"), None)
+              if not review or review["state"] != "success":
+                  raise SystemExit(f"Pull request {pr['number']} needs a passing Forge review for its current head.")
+              # Verify the committed review with base code as well as requiring its exact-head status.
+              subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{pr['number']}/head"], check=True)
+              if subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip() != head:
+                  raise SystemExit("A pull request changed while GitHub checked the queue. Requeue it.")
+              subprocess.run(["forge", "hook", "pr-check", "--base", sha, "--head", head,
+                              "--branch", pr["headRefName"]], check=True)
+          PY
+      - name: Report queue review status
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REVIEW_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          state=failure
+          if [ "$REVIEW_OUTCOME" = success ]; then state=success; fi
+          python -I - "$state" <<'PY'
+          import json, os, sys
+          from urllib.request import Request, urlopen
+
+          env = os.environ
+          repository = env["GITHUB_REPOSITORY"]
+          target = f"{env['GITHUB_SERVER_URL']}/{repository}/actions/runs/{env['GITHUB_RUN_ID']}"
+          url = f"{env['GITHUB_API_URL']}/repos/{repository}/statuses/{env['HEAD_SHA']}"
+          body = {"context": "forge-pr-check", "state": sys.argv[1], "target_url": target}
+          with urlopen(Request(url, data=json.dumps(body).encode(),
+                               headers={"Authorization": "Bearer " + env["GH_TOKEN"],
+                                        "Content-Type": "application/json"}), timeout=30):
+              pass
+          PY
+          test "$state" = success
+
   launch-full-suite:
     if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && !github.event.deleted
     runs-on: "ubuntu-24.04"

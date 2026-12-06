@@ -47,6 +47,8 @@ name: forge
 
 on:
   pull_request:
+  merge_group:
+    types: [checks_requested]
 <full-triggers>
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -84,7 +86,7 @@ jobs:
 
   tests:
     needs: docs-check
-    if: always() && github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'
+    if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
     name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
@@ -93,18 +95,23 @@ jobs:
     runs-on: <test-runner>
     env:
       UV_FROZEN: '1'
+      FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       FORGE_GROUP: ${{ matrix.group }}
       FORGE_GROUPS: ${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
 <containers><tests-timeout>    steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: git remote set-head origin --auto
+          ref: ${{ github.event.merge_group.head_sha || github.sha }}
+          persist-credentials: ${{ github.event_name == 'pull_request' }}
+      - if: github.event_name == 'pull_request'
+        run: git remote set-head origin --auto
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
       - id: parent-tests
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -119,18 +126,15 @@ jobs:
         if: steps.parent-tests.outputs.reuse != 'true'
 
   tests-passed:
-    # The one required tests check: green only when every group passed. Each event runs one of
-    # tests-passed and forge-pr-check. The skipped one takes another name, because a skipped
-    # job would otherwise pass a required check of the same name; always() keeps a failed
-    # group from skipping this one.
+    # Skipped jobs can satisfy a required check. Use its name only on events that run it.
     needs: [docs-check, tests]
-    if: always() && github.event_name == 'pull_request'
-    name: tests
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}
     runs-on: <runner>
     steps:
 <group-warning>      - env:
           TEST_GROUP_RESULT: ${{ needs.tests.result }}
-          DOCS_CHECK: ${{ needs.docs-check.result }}
+          DOCS_CHECK: ${{ github.event_name == 'merge_group' && 'success' || needs.docs-check.result }}
           DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}
         shell: bash
         run: test "$DOCS_CHECK" = success && { test "$TEST_GROUP_RESULT" = success || { test "$DOCS_ONLY" = true && test "$TEST_GROUP_RESULT" = skipped; }; }
@@ -269,7 +273,136 @@ jobs:
         run: |
           stats=$(git diff --numstat "$BASE_SHA...$HEAD_SHA")
           echo "$stats" | awk '{a += $1; d += $2} END {printf "Net lines: %+d (%d added, %d removed)\\n", a - d, a, d}' >> "$GITHUB_STEP_SUMMARY"
-<repair-launch>"""
+<queue-review><repair-launch>"""
+
+# workflow_run loads this workflow from the default branch and can publish a status
+# without sharing write credentials with the queue's test jobs.
+QUEUE_REVIEW = """\
+
+  review-merge-group:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && startsWith(github.event.workflow_run.path, '.github/workflows/forge.yml')
+    name: Review merge queue entry
+    runs-on: <runner>
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - run: <base-install>
+      - id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          env = os.environ
+          event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          run = event["workflow_run"]
+          repository = event["repository"]
+          branch = repository["default_branch"]
+          if (run["path"].split("@", 1)[0] != ".github/workflows/forge.yml"
+                  or (run.get("head_repository") or {}).get("id") != repository["id"]
+                  or not (run.get("head_branch") or "").startswith(f"gh-readonly-queue/{branch}/")):
+              raise SystemExit("GitHub did not identify this run as a queue entry for the default branch.")
+
+          def fetch(url, body=None):
+              request = Request(url, data=json.dumps(body).encode() if body is not None else None,
+                                headers={"Authorization": "Bearer " + env["GH_TOKEN"],
+                                         "Accept": "application/vnd.github+json",
+                                         "Content-Type": "application/json"})
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          owner, name = env["GITHUB_REPOSITORY"].split("/")
+          query = '''
+          query($owner: String!, $name: String!, $branch: String!) {
+            repository(owner: $owner, name: $name) {
+              mergeQueue(branch: $branch) {
+                entries(first: 100) {
+                  nodes {
+                    headCommit { oid parents(first: 3) { nodes { oid } } }
+                    pullRequest { number headRefOid headRefName baseRefName }
+                  }
+                }
+              }
+            }
+          }'''
+          result = fetch(env["GITHUB_GRAPHQL_URL"], {"query": query,
+                         "variables": {"owner": owner, "name": name, "branch": branch}})
+          if result.get("errors"):
+              raise SystemExit("GitHub could not verify this merge queue. Check its settings and requeue the pull request.")
+          queue = result["data"]["repository"]["mergeQueue"]
+          entries = {entry["headCommit"]["oid"]: entry for entry in queue["entries"]["nodes"]
+                     if entry["headCommit"]} if queue else {}
+          sha = run["head_sha"]
+          members = []
+          while sha in entries:
+              entry = entries.pop(sha)
+              pr = entry["pullRequest"]
+              parents = [parent["oid"] for parent in entry["headCommit"]["parents"]["nodes"]]
+              if (not pr or pr["baseRefName"] != branch or len(parents) not in (1, 2)
+                      or (len(parents) == 2 and parents[1] != pr["headRefOid"])):
+                  raise SystemExit("GitHub could not verify an exact pull request head in this queue entry.")
+              members.append(pr)
+              sha = parents[0]
+          if (not members or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"]).returncode):
+              raise SystemExit("GitHub could not verify every member of this merge queue entry. Requeue the pull request.")
+
+          api = f"{env['GITHUB_API_URL']}/repos/{env['GITHUB_REPOSITORY']}"
+          for pr in reversed(members):
+              head = pr["headRefOid"]
+              statuses = fetch(f"{api}/commits/{head}/status")["statuses"]
+              review = next((status for status in statuses if status["context"] == "forge-pr-check"), None)
+              if not review or review["state"] != "success":
+                  raise SystemExit(f"Pull request {pr['number']} needs a passing Forge review for its current head.")
+              # Verify the committed review with base code as well as requiring its exact-head status.
+              subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{pr['number']}/head"], check=True)
+              if subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip() != head:
+                  raise SystemExit("A pull request changed while GitHub checked the queue. Requeue it.")
+              subprocess.run(["forge", "hook", "pr-check", "--base", sha, "--head", head,
+                              "--branch", pr["headRefName"]], check=True)
+          PY
+      - name: Report queue review status
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REVIEW_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          state=failure
+          if [ "$REVIEW_OUTCOME" = success ]; then state=success; fi
+          python -I - "$state" <<'PY'
+          import json, os, sys
+          from urllib.request import Request, urlopen
+
+          env = os.environ
+          repository = env["GITHUB_REPOSITORY"]
+          target = f"{env['GITHUB_SERVER_URL']}/{repository}/actions/runs/{env['GITHUB_RUN_ID']}"
+          url = f"{env['GITHUB_API_URL']}/repos/{repository}/statuses/{env['HEAD_SHA']}"
+          body = {"context": "forge-pr-check", "state": sys.argv[1], "target_url": target}
+          with urlopen(Request(url, data=json.dumps(body).encode(),
+                               headers={"Authorization": "Bearer " + env["GH_TOKEN"],
+                                        "Content-Type": "application/json"}), timeout=30):
+              pass
+          PY
+          test "$state" = success
+"""
 
 # The privileged job runs the default branch's workflow with no checkout. The
 # merged fix record is data read from GitHub at the merge commit.
@@ -596,7 +729,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     if not ci_tests:
         template = template[:template.index("  docs-check:\n")] + (
             "  review-trigger:\n"
-            "    if: github.event_name == 'pull_request'\n"
+            "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"
             "    runs-on: <runner>\n"
             "    permissions: {}\n"
             "    steps:\n"
@@ -609,8 +742,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         runner = template.index("    runs-on:", tests)
         end = template.index("  tests-passed:\n", runner)
         single = ("  tests:\n"
-                  "    if: github.event_name == 'pull_request'\n"
-                  "    name: tests\n"
+                  "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"
+                  "    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}\n"
                   + template[runner:end])
         single = single.replace("${{ matrix.group }}", "'1'").replace(
             "${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
@@ -684,6 +817,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
+               .replace("<queue-review>", QUEUE_REVIEW.replace(
+                   "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"])))
                .replace("<repair-launch>", REPAIR_LAUNCH if dispatch_workflow else "")
                .replace("<choose>", "" if source else CHOOSE)
                .replace("<version>", cfg["version"])
