@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
     "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T13:18:45.470220+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T13:19:05.593247+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "32526eb47bba57ea6e156d6019b663ac4d58ee9c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The TypeScript starter ships a loading hook that updates React state synchronously inside a layout effect, so freshly generated apps fail lint."
+  "why": "The TypeScript starter ships a loading hook that updates React state synchronously inside a layout effect, so freshly generated apps fail lint.",
+  "worker": "codex"
 }
