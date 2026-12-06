@@ -20,7 +20,7 @@ OWNER_ACCEPTANCE = ("Every `Not done:` finding blocks a fix, including one about
 
 def guides(where):
     for host in (".codex", ".claude"):
-        text = (where / host / "skills/forge/SKILL.md").read_text("utf-8")
+        text = (where / host / "skills/forge/close-reference.md").read_text("utf-8")
         assert CONVERGENCE in " ".join(text.split()), host
         assert OWNER_ACCEPTANCE in " ".join(text.split()), host
 

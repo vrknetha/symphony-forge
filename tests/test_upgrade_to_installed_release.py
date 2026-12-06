@@ -16,13 +16,14 @@ from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
 from conftest import ROOT
-from test_close import env  # noqa: F401
+from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import History
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
 from test_lanes_agents import finish, hold_agents, start
+from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
@@ -46,6 +47,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
+    app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
+                  "apps/ios/App.swift": "struct App {}"}
+    for path, content in app_inputs.items():
+        upgrade.on_main(path, content)
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -59,6 +64,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         _until(lambda: reader.poll() is not None or marker.exists(), "the reader")
         assert reader.poll() is None, output.read_text("utf-8")
 
+        reviews_before = upgrade.env.review_calls()
         if adopted:
             result = upgrade.run(release)
         else:
@@ -76,6 +82,18 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        # A missing snapshot input would send generated skills to model review.
+        assert upgrade.env.review_calls() == reviews_before
+        for path, content in app_inputs.items():
+            assert upgrade.show(path, f"fix/{name}") == content
+        commit = upgrade.repo.git("log", "-1", "--format=%H", "--grep", f"^Upgrade Forge to {release}$",
+                                  f"fix/{name}")
+        for host in (".claude", ".codex"):
+            for skill in ("animate", "animate-expo", "write-swift"):
+                assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
+        workflows = ".github/workflows"
+        assert "pull_request_target:" not in upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
+        assert "  workflow_run:" in upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
         # The release fixture appends its marker to the source template. Both hosts
         # must receive that whole release template, including the marker.
         template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
@@ -97,3 +115,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         finish(upgrade.repo, processes)
     assert all(process.returncode == 0 for process in processes)
     assert_rewritten_published_task_start(history, published_item, started_at)
+
+    # Audit: this is the same release journey, now through the first fix after
+    # landing the upgrade. A fresh setup cannot catch loss of coverage here.
+    landed = upgrade.repo.git("rev-parse", f"fix/{name}")
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", landed)
+    upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
+    item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
+    upgrade.env.open_pr("")
+    upgrade.env.reviews(CLEAN)
+    closed = upgrade.env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])

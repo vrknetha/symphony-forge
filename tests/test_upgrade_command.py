@@ -637,9 +637,10 @@ def test_2_the_release_writes_both_hosts_files_whoever_runs_it(up, host, monkeyp
         skill = up.show(f"{host_dir}/skills/forge/SKILL.md")
         assert f"<!-- {MARK} {RELEASE} -->" in skill
         # Done-when 4: the skill sync writes tells the agent to run the one command.
-        table, section = skill.split("## Upgrade Forge\n", 1)
-        assert "`forge upgrade <release>`" in section.split("\n## ", 1)[0]
-        assert "`forge upgrade <release>`" in table  # the command table's row
+        section = skill.split("## Upgrade Forge\n", 1)[1].split("\n## ", 1)[0]
+        assert "`forge upgrade <release>`" in section
+        recipes = up.show(f"{host_dir}/skills/forge/settings-reference.md")
+        assert '`forge upgrade <release>`' in recipes
         assert 'forge fix start "Upgrade Forge' not in skill
     assert "forge hook deny" in up.show(".claude/settings.json")
     assert "forge hook deny" in up.show(".codex/hooks.json")

@@ -1,0 +1,129 @@
+{
+  "branch": "task/FORGE-TOUCHES-1-RECORD",
+  "chat": {
+    "approval": "73710feb5a47b31d7724dfd32afbba44870720def5f59ba9fc07f5ef281dd63e",
+    "claude": null,
+    "conversation": "01a2490b-dbdb-72b1-8104-5a316731e527",
+    "head": null,
+    "start": "cd9696fee4663afa9b331fce9008fb1e2ebeafa6"
+  },
+  "known": [
+    {
+      "area": "_in_fix() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 538,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Forge-started fixes (upgrade, doctor files fix, merge switch) never start touch tracking, so their PRs always show unknown",
+      "work": 1
+    },
+    {
+      "area": "_refresh_record() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 971,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "932c0e06790271247436774ef4859d081a5f018125862c42b3cfa5be069f14be",
+    "changed": "af91d5cbf4166ef85d0a904fa7b2f1f20562b93ac81a86dbb570a86581595f62",
+    "commit": "b25ab86cb49355cb8548b211a1b290ca1c61a101",
+    "dismissals": [
+      {
+        "because": "known: below the bar (follow-up)",
+        "carried": true,
+        "finding": 1
+      },
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 2
+      }
+    ],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a client runs `forge upgrade`. Forge opens an upgrade fix and the owner merges it on GitHub. Its How it went still shows `Human touches: unknown`.\n- Not fixed at the current head. `owner_touches.begin` is still called only from `src/forge/task.py:583`, `src/forge/task.py:851`, `src/forge/story.py:153` and `src/forge/init.py:491`.\n- The doctor files fix (`src/forge/doctor.py:538`), the upgrade fix and the merge-switch fix still save state without touch tracking.\n- This finding is already settled as known: below the bar (follow-up). It is listed again only because the repair review returns every open finding.",
+        "file": "src/forge/doctor.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 538,
+        "priority": "P1",
+        "title": "Forge-started fixes (upgrade, doctor files fix, merge switch) never start touch tracking, so their PRs always show unknown",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: rare - an item with a long review history had its body trimmed to GitHub's limit before the merge.\n- Not fixed at the current head. `_refresh_record` sends a body through `_bounded_body` only when the pull request is not merged (`src/forge/close.py:969-970`).\n- When a merged body is over 65,536 bytes, it calls `repo.refuse(... 'the pull request description is too long')` (`src/forge/close.py:971-973`), so the cleanup pass keeps the worktree and fails again on every retry.\n- This finding is already settled as known: below the bar (live with). It is listed again only because the repair review returns every open finding.",
+        "file": "src/forge/close.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 2,
+        "line": 971,
+        "priority": "P1",
+        "title": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+        "work": 1
+      }
+    ],
+    "id": "e6c87417-7e5c-44e2-aa7f-d76e1cb13b41",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T01:50:21.844699+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T01:50:42.363645+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T02:45:05.303163+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T03:02:42.188723+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T03:17:28.613807+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T03:34:17.649577+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T03:44:50.528317+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d1235d5a-1a14-4f45-8ef2-36de5079b747",
+    "head": "d452d58645f79ca286614c996f88b8c2aae9e260",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

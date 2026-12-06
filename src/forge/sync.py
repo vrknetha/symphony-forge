@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import forge
-from forge import githooks, prcheck, repo, roles
+from forge import design_skills, githooks, prcheck, repo, roles
 
 COMMANDS = [{
     "words": "sync", "run": "sync", "changes_state": True,
@@ -405,8 +405,9 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """.gitignore with each developer's own forge.local.toml in it."""
-    return text if repo.LOCAL in text.splitlines() else (f"{text.rstrip()}\n" if text.strip() else "") + f"{repo.LOCAL}\n"
+    """Keep local settings and rendered screenshots out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/") if line not in text.splitlines()]
+    return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
@@ -514,12 +515,15 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
                       for name in ("pre-commit", "pre-push"))
-    # A nested pnpm lockfile decides the workflow's pnpm step, so the snapshot needs it too.
+    # Workflow rendering needs nested lockfiles, and design skills need app stack inputs.
+    swift_paths = set()
     for name in subprocess.run(
             ["git", "ls-tree", "-rz", "--name-only", base], cwd=top, capture_output=True, check=True,
     ).stdout.decode("utf-8").split("\0"):
         if name.endswith("/pnpm-lock.yaml"):
             inputs.update((name, name.removesuffix("pnpm-lock.yaml") + "package.json"))
+        if cfg.get("repo") == "client" and design_skills.stack_input(name):
+            (swift_paths if name.endswith(".swift") else inputs).add(name)
     # Read the root tree and the renderer inputs through one Git process. A tree
     # entry is mode/name, NUL, then a binary object ID (20 or 32 bytes).
     with subprocess.Popen(["git", "cat-file", "--batch", "--follow-symlinks"], cwd=top,
@@ -545,6 +549,10 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
             raise subprocess.CalledProcessError(batch.returncode, batch.args, stderr=errors)
     with tempfile.TemporaryDirectory() as folder:
         snapshot = Path(folder)
+        for path in swift_paths:
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
         offset = 0
         for path in selected:
             end = blobs.index(b"\n", offset)

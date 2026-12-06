@@ -99,7 +99,7 @@ def test_1_review_status_is_set_without_gh(env, github, tmp_path, adopted, revie
     job_url = "https://github.com/acme/shop/actions/runs/123/job/456"
     answers["/repos/acme/shop/actions/runs/123/jobs"] = {
         "jobs": [{"name": "Other", "html_url": "x"}, {"name": "Review pull request", "html_url": job_url}]}
-    job = repo.git("show", "main:.github/workflows/forge.yml").split("\n  forge-pr-check:\n", 1)[1]
+    job = repo.git("show", "main:.github/workflows/forge-review.yml").split("\n  forge-pr-check:\n", 1)[1]
     steps = re.split(r"^      - ", job, flags=re.M)
     command = re.search(r"^        run: (.+)$", next(s for s in steps if "run: forge hook pr-check" in s), re.M)[1]
     reporter = next(s for s in steps if "Report review status" in s).split("        run: |\n", 1)[1]

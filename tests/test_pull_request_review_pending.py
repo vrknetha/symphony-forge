@@ -28,7 +28,7 @@ def test_1_generated_gate_reports_review_state(env, tmp_path, adopted, review):
         if review == "stale":
             env.commit(where, "app.py", "print('changed after review')\n")
     repo = env.repo
-    workflow = repo.git("show", "main:.github/workflows/forge.yml")
+    workflow = repo.git("show", "main:.github/workflows/forge-review.yml")
     job = workflow.split("\n  forge-pr-check:\n", 1)[1]
     variables = {**os.environ, "BASE_SHA": repo.git("rev-parse", "main"),
                  "HEAD_SHA": repo.git("rev-parse", "HEAD", cwd=where),

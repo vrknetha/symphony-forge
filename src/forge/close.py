@@ -73,28 +73,17 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    tool = getattr(args, "tool", None)
-    if tool and args.resolve != "switch":
+    from forge import box_rounds, land
+    if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
-    top = _worktree(args.item, tool=tool)
-    return checks.publish_on_exit(top, lambda: _close(args, top))
-
-
-def _review_config(cfg: dict[str, Any], state: dict[str, Any], item: str,
-                   requested: str | None, skip: dict[str, str] | None,
-                   merge_reviewer: str | None = None) -> dict[str, Any]:
-    family = merge_reviewer or requested or state.get("reviewer")
-    if family:
-        cfg = {**cfg, "reviews": family}
-    if merge_reviewer:
-        cfg["_merge_reviewer"] = True
-    if not skip and (family or not (state.get("review") or {}).get("skipped")):
-        review.require_engine(cfg, state, item)
-    return cfg
+    with land.using_worktree(repo.root(), args.item):
+        top = _worktree(args.item, tool=tool)
+        box_rounds.require_recovered(top, args.item)
+        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
-    from forge import backfill, nextstep, records, routing
+    from forge import backfill, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
     item = args.item
@@ -185,6 +174,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             state["stop"].update(by="owner", worker_round=state.get("round"))
             state["stop"].update(choice=choice, reason=reason.strip())
             state["status"] = "waiting for checks" if choice == "accept" else "fixing"
+            from forge import owner_touches
+            owner_touches.capture(top, item, state,
+                                  f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
             _save(top, item, state, f"Record the human's review loop choice: {choice}")
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
@@ -229,7 +221,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         return _merged(top, item)
 
     checks.required(top, default)
-    _review_config(routing.routed_reviews(top, cfg), state, item, reviewer, skip, merge_reviewer)
+    if os.environ.get("FORGE_RUNNER") != "1":
+        review_retry.close_config(top, routing.routed_reviews(top, cfg),
+                                  state, item, reviewer, skip, merge_reviewer)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -278,8 +272,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     task.check_settings_change(item, top, state, default)
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
-    cfg = _review_config(routing.routed_reviews(top, records.sample_data_off(top, item)),
-                         state, item, reviewer, skip, merge_reviewer)
+    cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item), backup=True),
+                                    state, item, reviewer, skip, merge_reviewer)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
@@ -462,7 +456,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         _save(top, item, state, message, *noted)
         for number, title in recorded.items():
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
-    elif noted:  # a reused clean review still records what the worker spotted
+    elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
     checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
     head = repo.git("rev-parse", "HEAD", cwd=top)
@@ -588,10 +582,10 @@ def _areas(top: Path, result: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> str:
     out, here = io.StringIO(), os.getcwd()
-    try:  # fix start works in the current checkout: the follow-up stacks on this item
+    try:
         os.chdir(top)
         with contextlib.redirect_stdout(out):
-            task.fix_start(argparse.Namespace(why=why, done=done, slug=None,
+            task.fix_start(argparse.Namespace(why=why, done=done, slug=None, parent=repo.current_branch(top),
                                               kind=state.get("fix_kind") or "mechanical"))
     finally:
         os.chdir(here)
@@ -954,13 +948,15 @@ def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
 
     production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
-                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt"))
+                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy"))
     return next((pr for state in ("OPEN", "MERGED") for pr in prs
                  if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 
 def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None) -> str:
+    from forge import owner_touches
+
     pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
     if not pr:
         return ""
@@ -968,8 +964,13 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
         return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
     ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
     if ended_at:
-        state = {**state, "status": "merged"}
-    body = _bounded_body(time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at))
+        state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
+    body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
+    if not ended_at:
+        body = _bounded_body(body)
+    elif len(body.encode("utf-8")) > 65536:
+        repo.refuse(REFUSALS["publish"], problem="the pull request description is too long",
+                    action="shorten the notes outside How it went")
     if body != (pr.get("body") or ""):
         path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
         path.write_bytes(body.encode("utf-8"))
@@ -1098,7 +1099,8 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
             if excess <= 0:
                 break
             line = lines[index]
-            if line.rstrip() in (BEGIN, END) or line.startswith(("<!-- forge:time-record ", "Forge-story-done:")):
+            if line.rstrip() in (BEGIN, END) or line.startswith(
+                    ("<!-- forge:time-record ", "Forge-story-done:", "Human touches: ")):
                 continue
             keep = max(minimum, 64 if index in essential else 0)
             size = len(line.encode("utf-8"))
@@ -1115,7 +1117,7 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
         before, after = body[:marker.start()], body[marker.end():]
         if record:
             record = {k: record.get(k) for k in (
-                "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews")}
+                "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews", "ended_at")}
             record["truncated"] = True
             while True:
                 body = before + "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->" + after

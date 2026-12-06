@@ -53,6 +53,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     top, item = repo.root(), args.item
     if item == "enable":
         return _enable(top)
+    from forge import box_rounds
+    box_rounds.require_recovered(top, item)
     if repo.merge_setting(top) != "agent":
         repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
     worktree = close._worktree(item)
@@ -373,10 +375,27 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
+    from forge import land
+
+    with land.worktree_cleanup(top, item, own_merge=True) as allowed:
+        if allowed:
+            _tidy_worktree(top, item, branch, worktree, head, path, receipt)
+        else:
+            receipt["tidied"] = True  # The normal finished-folder cleanup can try again.
+            _save_ready(path, receipt)
+            print(f"Merged {item}. Forge kept its worktree while another command uses it.")
+    if failed_archives:
+        print(f"Forge could not archive these Codex conversations for {item}: "
+              f"{', '.join(failed_archives)}. Codex can archive them later.")
+    return 0
+
+
+def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
+                   path: Path, receipt: dict) -> None:
     if not worktree.exists():
         print(f"Merged {item}. Its worktree was already removed.")
         path.unlink(missing_ok=True)
-        return 0
+        return
     status = repo.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
                       cwd=worktree).split("\0")
     untracked = {worktree / entry[3:] for entry in status if entry.startswith("?? ")}
@@ -408,10 +427,6 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         _save_ready(path, receipt)
     else:
         path.unlink(missing_ok=True)
-    if failed_archives:
-        print(f"Forge could not archive these Codex conversations for {item}: "
-              f"{', '.join(failed_archives)}. Codex can archive them later.")
-    return 0
 
 
 def _enable(top: Path) -> int:

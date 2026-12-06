@@ -139,11 +139,12 @@ def spent(folder: Path) -> dict[str, Any]:
 
 def attempt(argv: list[str], cwd: Path, out: Path,
             selected: dict[str, str], top: Path, item: str, run_id: str,
-            strict: bool = False, *, env: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], str]:
+            strict: bool = False, *, env: dict[str, str] | None = None,
+            retry_capacity: bool = True) -> tuple[list[dict[str, Any]], str]:
     """Retry temporary Codex capacity failures before counting an unfinished review."""
     for retry in range(4):
         findings, reason = _attempt(argv, cwd, out, selected, top, item, run_id, strict, env=env)
-        if not reason or retry == 3 or "codex" not in argv:
+        if not reason or not retry_capacity or retry == 3 or "codex" not in argv:
             break
         # A long failure trailer can truncate the capacity event from its last line.
         detail = (repo.forge_dir(top) / f"review-{run_id}.log").read_text(

@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, antigravity, githooks, repo, story, sync
+from forge import __version__, antigravity, githooks, owner_touches, repo, story, sync
 
 COMMANDS = [{
     # False: init checks the pin itself, after adoption lists a forge.toml Forge didn't write.
@@ -122,23 +122,23 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.review.claude]
-model = "claude-sonnet-5-5"
+model = "claude-opus-5-5"
 effort = "high"
 
 [models.design.claude]
@@ -159,9 +159,9 @@ ADOPT_DONE = ("Forge runs this repo as a live app: forge.toml names its tests, a
               "folders, and AGENTS.md keeps the team's lines and its house rules.")
 
 
-def signed_in(tool: str, top: Path | None = None) -> bool | None:
+def signed_in(tool: str, top: Path | None = None, *, executable: str | None = None) -> bool | None:
     """Read the CLI's status; an unavailable check leaves sign-in unknown."""
-    binary = shutil.which(tool)
+    binary = shutil.which(executable or tool)
     if not binary:
         return False
     command = [binary, "auth", "status"] if tool == "claude" else [binary, "login", "status"]
@@ -488,6 +488,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
            "status": "started", "base": repo.git("rev-parse", ref, cwd=path), "touches": 0,
            "allow_large": f"Adopting Forge adds its settings, skills and hooks in one change; "
                           f"{who} allowed it by running forge init."}
+    owner_touches.begin(fix)
     touched.add(repo.write_state(ADOPT_ITEM, repo.add_step(fix, "start"), path))
     # Exactly these paths, even ones the team's .gitignore matches.
     repo.git("add", "-f", "--", *sorted(touched), cwd=path)

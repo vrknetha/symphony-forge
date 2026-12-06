@@ -36,7 +36,9 @@ def test_5_stop_questions_rank_open_notes_in_one_table(env, tmp_path, case):
 
     # The guide arrives with the table rule, the coordinator's rule and the stop rule, and without the old rules.
     for host in (".claude", ".codex"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        folder = repo.path / host / "skills/forge"
+        run = (folder / "run-reference.md").read_text("utf-8")
+        guide = " ".join(((folder / "SKILL.md").read_text("utf-8") + "\n" + run).split())
         assert "shows the open notes as one table ranked by score" in guide
         # The owner now decides at both the second-round ask and the hard stop.
         assert "The owner decides" in guide

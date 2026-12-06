@@ -536,8 +536,8 @@ def _helper_not_pinned(env):
 
 def _task_row_missing(env):
     return {"item": env.start_task("T9")[0],
-            "problem": "plans/SHOP.md has no usable Tasks row for T9.",
-            "next": "fix that row in plans/SHOP.md, then forge close SHOP/T9"}
+            "problem": "The story doc of SHOP has no task T9.",
+            "next": "forge next"}
 
 
 GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _red_check,

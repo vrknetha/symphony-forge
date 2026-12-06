@@ -4,6 +4,8 @@ Real git and Forge commands protect the inherited release, merge conflict and
 matching-pin contracts. Existing task tests never upgrade with an open story.
 No production seam or merge fake decides these results (test-audit gate).
 """
+from guide_text import guide_with_references
+
 import tomllib
 
 import pytest
@@ -83,7 +85,7 @@ def test_1_task_inherits_the_upgrade_with_an_open_story(repo, gh, tmp_path, chec
     ran = repo.forge("test", cwd=task_folder)
     assert ran.returncode == 0 and "456" in ran.stdout, ran.stdout + ran.stderr
     for host in (".codex", ".claude"):
-        skill = (task_folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = guide_with_references(task_folder / host / "skills/forge/SKILL.md")
         assert "Matching release pins need no upgrade merge." in skill
     if checkout == "old-story":
         assert repo.git("status", "--porcelain", cwd=folder) == ""

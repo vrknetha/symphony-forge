@@ -201,7 +201,7 @@ with socket.create_connection({address!r}) as connection:
     if red and not priority:
         assert "local tests that failed" in checked.stderr
     for host in (".claude", ".codex"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (repo.path / host / "skills/forge/close-reference.md").read_text("utf-8")
         assert "tests and review run at the same time" in guide
 
 

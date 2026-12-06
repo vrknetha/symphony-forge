@@ -103,6 +103,14 @@ function TableCaption({
   )
 }
 
+function TableNumberHead({ className, ...props }: React.ComponentProps<"th">) {
+  return <TableHead className={cn("text-right tabular-nums", className)} {...props} />
+}
+
+function TableNumberCell({ className, ...props }: React.ComponentProps<"td">) {
+  return <TableCell className={cn("text-right tabular-nums", className)} {...props} />
+}
+
 export {
   Table,
   TableHeader,
@@ -112,4 +120,6 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  TableNumberHead,
+  TableNumberCell,
 }

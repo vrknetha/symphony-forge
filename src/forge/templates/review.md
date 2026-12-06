@@ -299,6 +299,11 @@ position or counting unrelated calls. Report it as P2 with Gain 2, Work 1, Harm 
 block close. A real gap where today's code can do the wrong thing and the test still passes
 keeps its normal blocking score. Name that present failure and how the test misses it.
 
+Review new browser specs for what they prove. Reserve browser specs for user journeys and screen
+behaviour. If an API or unit test can prove the entire case, including any data rules, validation,
+permissions or edge cases it checks, report an advisory P2 `Follow-up: browser test layer for <case>` with
+Gain 2, Work 1, Harm 1. Cite the spec and name the lower-level test that can replace it.
+
 Every test the change needs must exist, run in the repository's test suite, and fail if the
 behaviour it names broke. Report a missing test, or a hollow one (it checks only a mock, asserts
 nothing the change does, is skipped, or always passes), as a P1 finding titled
@@ -367,6 +372,13 @@ In an app with shadcn/ui set up (a `components.json`), report a new UI component
 In a client repo with a web app, report as P1, titled `Screen: <route>`, a route this change
 adds that people use, when the change adds no screen for it. Webhooks, agent-only routes,
 MCP, system endpoints and jobs are not findings, nor is a screen marked `Build: later`.
+
+Screenshots from the browser checks of this commit, in your checkout: $screenshots.
+For each screen this change adds or changes that has a screenshot, open it and compare it with the
+app baseline's Owner's design rules and its three machine looks. Report at most one decoration
+that does not serve the screen's main job, and whether the next action is obvious, as one advisory
+`Simpler: <screen> look` finding. Report P1 only when the screenshot shows a broken written rule,
+under that rule's own title. With no screenshots, write nothing about them.
 
 <!-- app-rules -->
 On client app screens, report an emoji that this change adds as an icon or decoration as a

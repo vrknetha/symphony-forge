@@ -913,6 +913,41 @@
       "key": "FORGE-PLUGIN-1",
       "title": "Give Forge\u2019s Claude Code plugin a unique name",
       "order": 136
+    },
+    {
+      "key": "FORGE-TOUCHES-1",
+      "title": "Measure how often work needs the owner",
+      "order": 137
+    },
+    {
+      "key": "FORGE-REVIEWBACKUP-1",
+      "title": "Let owners name a backup reviewer",
+      "order": 137
+    },
+    {
+      "key": "FORGE-DESIGNSKILLS-1",
+      "title": "Give client UI builders the design skills they need",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHATWAKE-1",
+      "title": "Reduce unnecessary coordinator wake-ups",
+      "order": 137
+    },
+    {
+      "key": "FORGE-FIXBASE-1",
+      "title": "Start independent fixes from the default branch",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CALM-1",
+      "title": "Make client screens calm and focused on the task",
+      "order": 137
+    },
+    {
+      "key": "FORGE-GUIDECUT-2",
+      "title": "Agents read short, opinionated guides",
+      "order": 137
     }
   ],
   "epics": [
