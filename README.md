@@ -33,9 +33,13 @@ The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 115 | 32 min (115 of 115) | 50% (53 of 107) | 78% (83 of 107) |
+| Fixes | 116 | 32 min (116 of 116) | 50% (54 of 108) | 78% (84 of 108) |
 | Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
-| Total | 182 | — | 36% (61 of 169) | 67% (113 of 169) |
+| Total | 183 | — | 36% (62 of 170) | 67% (114 of 170) |
+
+Median human touches per story: — (0 of 25 stories).
+A story counts when its last approved part merges in these nine days.
+The median uses stories with complete touch counts.
 
 Times use the recorded Forge start and the GitHub merge time. Round counts use Forge's pull request summaries.
 Each result shows how many records it uses. A dash means there is no value to report.
