@@ -12,12 +12,15 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 from conftest import _install
 from test_close import PIN, ROOT, env  # noqa: F401
 
 STORY = "a-review-finding-that-names-a-file-by-it"
 
 
+@pytest.mark.platform
 def test_1_close_keeps_a_finding_citing_an_absolute_checkout_path(env):
     item, worktree = env.start_fix(changes={"app.py": "print('one')\nprint('two')\nprint('three')\n"})
     tool = Path(os.environ["AUTOREVIEW"])
