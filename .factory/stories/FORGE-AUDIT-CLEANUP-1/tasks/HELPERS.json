@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-AUDIT-CLEANUP-1-HELPERS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T22:33:58.502505+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T22:34:46.851954+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "f4ad85f4ba4b8a2288b65770c997fef1d126894d",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
