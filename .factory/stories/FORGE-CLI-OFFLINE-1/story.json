@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24c4f-1cfe-7cc2-8b75-4c3617428e9f",
+    "conversation": "01a24c73-e624-7523-a359-1f59160bb446",
     "head": null,
-    "start": "4591caee7064a5330744b79a63b4dc132b682b8c"
+    "start": "3b63a8f3ef30f40734e5fdf66e51b179328635b7"
   },
   "doc": "plans/FORGE-CLI-OFFLINE-1.md",
   "human_touches": 0,
