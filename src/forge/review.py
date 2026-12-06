@@ -25,7 +25,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, roles, score, spotted
+from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
     _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
@@ -837,22 +837,19 @@ def round_number(top: Path, item: str, state: dict[str, Any]) -> int | None:
     return max([finished, *recorded]) + 1
 
 
-def require_engine(cfg: dict[str, Any], state: dict[str, Any], item: str) -> str:
-    """Select the review family and check it before close changes state."""
-    return roles.review_family(cfg, state.get("worker"), item)
-
-
 def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
         images: set[str] | None = None, only: set[str] | None = None) -> dict[str, Any]:
     """Review the branch head and recover from an unfinished review when possible."""
-    engine = require_engine(
-        {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg, state, item)
+    engine, remote = review_retry.placement(top,
+        {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
+        state.get("worker"), item, bool(signoff_prompt))
     from forge import antigravity, design, records, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     head = repo.git("rev-parse", "HEAD", cwd=top)
+    base_tip = repo.git("rev-parse", base, cwd=top)
     screenshots = ()
     if not signoff_prompt and cfg["repo"] == "client":
         folder = top / ".forge" / "screens"
@@ -885,6 +882,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         saved.unlink(missing_ok=True)
         # Git's transport avoids copying an object store while another close changes it.
         repo.git("clone", "-q", "--no-local", str(top), str(tree), cwd=top)
+        if remote and repo.git("rev-parse", "HEAD", cwd=tree) != head:
+            raise repo.Refused("The branch changed while Forge prepared the Linux review.", f"forge close {item}")
         if hooks is not None:
             repo.git("config", "--local", "core.hooksPath", str(hooks), cwd=tree)
             repo.git("config", "--local", "core.fsmonitor", "false", cwd=tree)
@@ -975,8 +974,9 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                            standards=(Path(__file__).parent / "standards.md").read_text(
                                encoding="utf-8").strip()))
         findings, reason, engine = review_retry.run(
-            helper(), tmp, tree, out, saved, review_base, top, item, cfg, engine, state.get("worker"),
-            selected, light, prototype, bool(signoff_prompt))
+            tmp, tree, out, saved, review_base, top, item, cfg, engine, state.get("worker"),
+            selected, light, prototype, bool(signoff_prompt), remote=remote,
+            source=head, base=base_tip, paths=(STANDARDS, *(f"forge-screens/{path.name}" for path in screenshots)))
         if not signoff_prompt:
             autoreview.migration_floor(findings, top, f"origin/{repo.default_branch(top)}", head)
         result = {"findings": findings, "blocking_level": "P0" if light else "P1"}
