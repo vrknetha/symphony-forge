@@ -1,6 +1,13 @@
 {
   "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
   "branch": "fix/forge-still-scans-for-retired-windows-ci",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c33-23bb-70e0-aa57-63eb5251ef0c",
+    "head": null,
+    "start": "20c3d099ee32c511721a9d0a5fc9c008404568bd"
+  },
   "done_when": "The obsolete outputs, Windows marker scan, push-base check, and unused helper are gone while Linux test selection and its syntax-error fallback stay the same. Keep the legacy setting, AWS commands, and Python name replacements because removing them would change behavior.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
