@@ -12,7 +12,7 @@ MOVED = {
         "A coordinator cannot dismiss a P0 or required finding.",
         "Read the worker's final handoff and resolve its stated blockers before `forge close`.",
         "In local mode, close's tests and review run at the same time.",
-        "A green full run on the latest default-branch commit is required before pushing a release tag.",
+        "A release tag must point to a commit in the default branch's first-parent history.",
         "The output is `records_only=true` only for a push or pull request with a successful, finished run",
     ),
     "settings-reference.md": (
