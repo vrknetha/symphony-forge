@@ -1089,39 +1089,6 @@ def _one_at_a_time(lock: Path) -> Iterator[None]:
             msvcrt.locking(guard.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-@contextlib.contextmanager
-def in_line(folder: Path, waiting: Callable[[int], str]) -> Iterator[None]:
-    """Wait for this call's turn in `folder`'s line, first come, first served, then hold the turn
-    while the body runs. Each place is a numbered ticket file its holder keeps locked; the system
-    lets go of a dead holder's lock, and the next call that looks drops its ticket. Prints
-    `waiting(places ahead)` when the wait starts and each time that number changes."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with _one_at_a_time(folder / "line"):
-        tickets = sorted(folder.glob("*.ticket"))
-        mine = folder / f"{int(tickets[-1].stem) + 1 if tickets else 1:012d}.ticket"
-        handle = mine.open("ab")
-        _try_lock(handle)  # a new number, so no one else holds it
-    try:
-        said = 0
-        while True:
-            with _one_at_a_time(folder / "line"):
-                ahead = [ticket for ticket in sorted(folder.glob("*.ticket"))
-                         if ticket < mine and not _dropped_if_dead(ticket)]
-            if not ahead:
-                break
-            if len(ahead) != said:
-                said = len(ahead)
-                print(waiting(said), flush=True)
-            # ponytail: polls the line four times a second; fine for a few dozen closes
-            time.sleep(0.25)
-        yield
-    finally:  # under the guard, so no one drops this ticket and reuses its number meanwhile
-        with _one_at_a_time(folder / "line"):
-            _unlock(handle)
-            handle.close()
-            mine.unlink(missing_ok=True)
-
-
 def _dropped_if_dead(ticket: Path) -> bool:
     """Delete a ticket whose holder has ended, which is when its lock is free. True if deleted."""
     with ticket.open("ab") as handle:
