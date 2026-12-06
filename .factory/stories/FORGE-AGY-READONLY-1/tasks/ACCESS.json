@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-AGY-READONLY-1-ACCESS",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T07:38:53.934457+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T07:39:16.480002+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "e4e4447dcac11ccee640930c60a994661a0adc73",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
