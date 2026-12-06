@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-CLI-OFFLINE-1-T1",
+  "chat": {
+    "approval": "63d4cc5e3e84a4d14d0c9b039df8c8ea122281a07f6d515a28e6313d3bd20e91",
+    "claude": null,
+    "conversation": "01a24cce-9b54-7441-bdb4-8ef6ef19f998",
+    "head": null,
+    "start": "cf2aa67395b9ee62950daa744d13279d0968ddba"
+  },
   "round": 1,
   "status": "working",
   "steps": [
