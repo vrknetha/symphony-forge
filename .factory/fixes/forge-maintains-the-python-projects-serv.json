@@ -2,6 +2,13 @@
   "allow_large": "Owner chose all of Neon's 6 Dec cleanups; the Python feature generator cleanup spans its 6 generator modules and the starter service template",
   "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
   "branch": "fix/forge-maintains-the-python-projects-serv",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c34-28f8-7341-b774-0c1d0fbfe8b6",
+    "head": null,
+    "start": "4c96cc6e55cf4d33f48f5efc4b432d86ed16605f"
+  },
   "done_when": "After checking each audit finding against code references and Git history, Forge generates Python services from the marked Projects starter and removes only confirmed duplication while the existing Python and TypeScript feature checks still pass.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
