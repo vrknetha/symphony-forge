@@ -17,6 +17,10 @@
     {
       "at": "2026-12-06T17:33:29.288399+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-06T17:58:59.130352+00:00",
+      "step": "read"
     }
   ],
   "title": "Easier command help and fast offline status",

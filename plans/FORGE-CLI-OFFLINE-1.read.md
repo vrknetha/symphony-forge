@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-06T17:33:29.250285+00:00
-seconds: 494.719
-read_hash: 36348c01c0ce647470f6e426064555f1fe95c6ad
-round: 1
-passed: no
-doc_seen: 36348c01c0ce647470f6e426064555f1fe95c6ad
+read_at: 2026-12-06T17:58:59.103428+00:00
+seconds: 37.376
+read_hash: a01c2c36a7d9fb56972175c71b51471b6c50d4b0
+round: 2
+passed: yes
+doc_seen: a01c2c36a7d9fb56972175c71b51471b6c50d4b0
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 0a54ebb39a38b87d7002464112474cdbf94c3b7e
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -65,3 +65,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Both `tests/test_rules.py:69-73` and `tests/test_standards.py:99-110` currently extract top-level names from `forge --help` (`re.search(r"\{([^}]+)\}", ...)`), which will no longer include `hook` or `handback`, while `tests/test_rules.py:35-41` forbids importing `forge` in tests.
    Pin that both tests read `ROUTES` from `src/forge/cli.py:25-38` via `ast` (with `test_36_client_apps_simple` still calling `repo.forge(name, "--help")` for each top-level name) rather than hardcoding `("hook", "handback")`, so future hidden routes cannot bypass the 27-command ceiling or `docs/commands.md` check.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+No findings.
