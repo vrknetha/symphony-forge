@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-MERGEBASE-1-FRESH",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-06T23:13:44.988944+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-06T23:14:33.245493+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d29165d20eaa42bc5233a1bdec3889c7fe93db50",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
