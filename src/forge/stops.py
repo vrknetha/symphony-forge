@@ -174,6 +174,21 @@ def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, 
     return rows
 
 
+def offline_report(top: Path) -> int:
+    from forge import runner
+
+    live = runner.active()
+    status = "paused" if "paused" in live else "running" if live else "stopped"
+    lines = ["Offline status", f"Runner is {status}."]
+    if rows := open_list(top):
+        for item, reason, step in rows:
+            lines.extend([f"{item} needs you:", reason, step])
+    else:
+        lines.append("No open stops.")
+    print("\n".join(lines))
+    return 0
+
+
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
     """Save a terminal result even if the runner exits before a chat reads it."""
     path = _path(top)

@@ -151,6 +151,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "next" and args.offline:
+        if args.wait:
+            repo.refuse(REFUSALS["usage"], prog="forge next",
+                        problem="Use --offline or --wait. Remove one of these options")
+        from forge import stops
+
+        return stops.offline_report(repo.root())
     if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
         repo.refuse(REFUSALS["usage"], prog="forge close",
                     problem="--reviewer cannot be used with --show, --no-review or --resolve")
