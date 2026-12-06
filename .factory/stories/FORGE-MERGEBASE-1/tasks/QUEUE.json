@@ -26,5 +26,9 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "aeaffa8b359643c3e2fb5901"
+  ],
+  "touches": 1,
   "worker": "codex"
 }
