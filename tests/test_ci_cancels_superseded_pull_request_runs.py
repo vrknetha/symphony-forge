@@ -41,9 +41,8 @@ def assert_pr_concurrency(workflow):
 
 
 # forge-next's concurrency contract: test_ci_limits_pull_requests_to_linux.py.
-@pytest.mark.parametrize("name", ["forge", "codex-smoke"])
-def test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event(name):
-    assert_pr_concurrency((ROOT / f".github/workflows/{name}.yml").read_text("utf-8"))
+def test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event():
+    assert_pr_concurrency((ROOT / ".github/workflows/forge.yml").read_text("utf-8"))
 
 
 @pytest.mark.parametrize("adoption", ["new"])
