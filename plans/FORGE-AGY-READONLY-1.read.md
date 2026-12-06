@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-06T07:12:15.008521+00:00
-seconds: 290.763
-read_hash: 9172782300fe73d6a3fe7db40f8045b4945bec8c
-round: 1
-passed: no
-doc_seen: 9172782300fe73d6a3fe7db40f8045b4945bec8c
+read_at: 2026-12-06T07:29:32.654469+00:00
+seconds: 223.837
+read_hash: d4a75be2ab0af3e8b906657c87e2fd55f8d4baff
+round: 2
+passed: yes
+doc_seen: d4a75be2ab0af3e8b906657c87e2fd55f8d4baff
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 6c57fbcce6e49f1457d5bd7e715ac541ff57d7d1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -81,3 +81,27 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - Windows CI runs `@pytest.mark.platform` tests for Antigravity and `forge ask`, where POSIX-only `grep`/`ls` assumptions or POSIX-only command parsing will fail or leave gaps.
    Gain 4, Work 2, Harm 2
    Disposition: keep - fixed in the plan (Done-when 1 details, Windows): with a full shell there is no command filter to port. The shell is whatever agy runs on Windows, the `deny.py` guard behaves on Windows as it does today, and tests marked platform must keep passing. The plan adds one Windows step: removing the old copy handles the read-only Git object files.
+
+## Round 2
+
+7. Blocking: Keeping `.agents`, `.agent`, `_agents`, `_agent`, and `.gemini` in the throwaway clone lets untrusted branches execute Antigravity workspace hooks and MCP configs on session start
+   Raise: Security
+   `plans/FORGE-AGY-READONLY-1.md:42` deletes the drop of `.agents`, `.agent`, `_agents`, `_agent`, and `.gemini` on the ground that `"those stay in the copy, as they are visible files to Codex"`, and line 53 overlooks that `tests/test_antigravity_review.py:145,263` asserts `.agents` and `_agents` are absent. Unlike `AGENTS.md` (which the owner accepted as "same as Codex"), Codex ignores `.agents/` and refuses any untrusted project hook (`src/forge/codex_turn.py:196-208`). Antigravity loads workspace hooks, MCP servers, and plugins from `.agents/hooks.json`, `_agents/hooks.json`, and `.agents/mcp_config.json` (`plans/FORGE-ANTIGRAVITY-1.md:87`), and Forge itself ships `.agents/hooks.json` executing `.forge/hooks.sh` on `SessionStart` and `PreToolUse` in every repo (`src/forge/githooks.py:18-19,121-159`). Leaving those folders in the clone lets an untrusted branch that adds or edits `.agents/hooks.json`, `_agents/hooks.json`, `.agents/mcp_config.json`, or `.forge/hooks.sh` (`tests/test_antigravity_review.py:192-195`) execute arbitrary code automatically as soon as Antigravity opens the session, contradicting line 28 ("Forge keeps its existing block on the web and tool-server tools") and line 53 ("keep the checks that hooks and textconv do not run"). Keep `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, and `.git` as decided, and drop the Antigravity hook/MCP/plugin config paths (`.agents`, `.agent`, `_agents`, `_agent`, `.gemini`) unless the owner explicitly accepts untrusted workspace hooks running.
+   Case: normal use - cold-reading or reviewing any branch that edits `.agents/hooks.json`, `_agents/hooks.json`, `.agents/mcp_config.json`, or `.forge/hooks.sh` runs untrusted branch code automatically on Antigravity session start.
+   Gain 4, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+8. Advisory: `git clone -q --no-local --no-hardlinks` does not check out a detached `HEAD`, breaking Antigravity reviews that delete a file, touch a generated/binary file, or repair a conflict
+   Raise: Functional
+   `plans/FORGE-AGY-READONLY-1.md:42` replaces `copy_for_reading` with `git clone -q --no-local --no-hardlinks <source> <dest>`. On any code review where a branch deletes a file or changes a generated or binary file (such as a lockfile or image), `autoreview.hide_generated` (`src/forge/autoreview.py:77-98`, called at `src/forge/review.py:909-911`) creates a synthetic commit `snapshot` not referenced by any `refs/heads/*` branch and runs `git checkout -q -f --detach <snapshot>` in `tree`; conflict-repair reviews do the same at `src/forge/review.py:897-901`. When `review_engine` (`src/forge/review_process.py:157-162`) clones `tree`, `git clone` cannot map the detached `HEAD` to any branch ref, fails to check out `snapshot`, and leaves the copy without the reviewed commit checked out (and `forge ask` on a detached `HEAD` hits the same failure). `tests/test_antigravity_review.py:187-202` adds only small text files so `hide_generated` returns early and would pass while this path is broken. `clone_for_reading` needs to fetch and check out `source`'s `HEAD` commit explicitly when `source` is detached, with a test case covering a detached `HEAD` or deleted/generated file in review.
+   Gain 4, Work 2, Harm 3
+
+9. Advisory: Duplicate `test_1` rule label across `tests/test_antigravity_read_access.py` and `tests/test_antigravity_read_guide.py` fails `tests/test_rules.py::test_4_one_test_per_rule`
+   Raise: Gate
+   `plans/FORGE-AGY-READONLY-1.md:37` labels each new test file with the story key (`STORY = "FORGE-AGY-READONLY-1"`), lines 49–52 and 70 define `test_1`, `test_2`, and `test_3` in `tests/test_antigravity_read_access.py` (`ACCESS`, covering Done-when `1, 2`), and lines 64 and 71 define `test_1` in `tests/test_antigravity_read_guide.py` (`GUIDE`, covering Done-when `3`). `tests/test_rules.py:26-53` (`test_4_one_test_per_rule`) requires `(STORY, number)` to be unique across all test files of a story, so two `test_1_*` functions will fail the rule check. Name `GUIDE`'s test `test_3_*` for Done-when 3 and fold `ACCESS`'s third case into `test_1_*` or `test_2_*`.
+   Gain 3, Work 1, Harm 2
+
+10. Advisory: `_permission()` still rejects `execute` when ACP sends an `id-only` permission request without `toolCall.kind`
+    Raise: Functional
+    `src/forge/antigravity.py:408,561` notes that ACP `session/request_permission` can omit `toolCall.kind` and send only `toolCallId` (exercised by `tests/stubs/agy:123-132`), whereas `plans/FORGE-AGY-READONLY-1.md:45` allows `read`, `search`, `execute`, and `think` in `_permission()` (`src/forge/antigravity.py:340-342`) and rejects unknown kinds (`None`) without resolving `toolCallId` against the `kind` recorded from prior `tool_call` updates (`src/forge/antigravity.py:431-438`). If live `agy` sends an `id-only` permission request for `run_command` in read mode, `_permission()` will still answer `reject_once`.
+    Gain 3, Work 1, Harm 2
