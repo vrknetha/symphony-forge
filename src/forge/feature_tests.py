@@ -2,16 +2,9 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
-
-def _column(field: dict[str, Any]) -> str:
-    return field.get("column", field["name"] + ("Id" if field["kind"] == "link" else ""))
-
-
-def _label(value: str) -> str:
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("-", " ").title()
+from forge.feature_api import _column, _label, _sample_values, _snake
 
 
 def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
@@ -19,14 +12,9 @@ def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
     for field in fields:
         definition = kinds["kinds"][field["kind"]]
         options = field.get("options", [])
-        sample = definition["sample"]
-        changed = definition["changed"]
+        sample, changed = _sample_values(field["kind"], options, definition)
         bad = definition["bad"]
         if field["kind"] == "status":
-            sample = sample if sample in options else options[0]
-            changed = changed if changed in options and changed != sample else next(
-                (option for option in options if option != sample), sample
-            )
             while bad in options:
                 bad = f"{bad}_invalid"
         values = {
@@ -41,10 +29,6 @@ def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
             values["target"] = field["target"]
         cases.append(f"  {json.dumps(_column(field))}: {json.dumps(values, ensure_ascii=False)},")
     return "\n".join(cases)
-
-
-def _snake(value: str) -> str:
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value).replace("-", "_").lower()
 
 
 def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any]) -> str:
