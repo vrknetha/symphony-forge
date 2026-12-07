@@ -7,11 +7,15 @@
     "start": "9dc3f8cc9b93b47e419234bfc690245941e0658d"
   },
   "doc": "plans/FORGE-UPGRESUME-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:10:21.946594+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:52:35.059558+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep open work moving after a Forge upgrade",
