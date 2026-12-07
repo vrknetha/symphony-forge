@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-LANDOUTCOME-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T08:11:46.337609+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Send routine stops back to the builder",
+  "touches": 0
+}
