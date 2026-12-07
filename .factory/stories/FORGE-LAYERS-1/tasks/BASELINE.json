@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LAYERS-1-BASELINE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T17:03:17.392877+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:05:12.691976+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "598860e44679a323ded0808fd21857195281956f",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
