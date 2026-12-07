@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-OWNERWAKE-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T13:05:26.453029+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Bring owner decisions to the coordinator chat",
+  "touches": 0
+}

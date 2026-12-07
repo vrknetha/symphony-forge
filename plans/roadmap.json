@@ -897,6 +897,11 @@
       "story": "Added by the owner on 1 Dec 2026, replacing FORGE-SANDBOX-1 to -3 and their spec. One module and one entry in the provider list.",
       "status": "pending",
       "order": 78
+    },
+    {
+      "key": "FORGE-OWNERWAKE-1",
+      "title": "Bring owner decisions to the coordinator chat",
+      "order": 137
     }
   ],
   "epics": [
