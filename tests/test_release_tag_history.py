@@ -1,9 +1,12 @@
 """A version tag uses the tagged mainline commit's own full run."""
+import pytest
+
 from test_testplace_fullrun import _set_status
 
 STORY = "forge-s-pre-push-hook-refuses-a-release"
 
 
+@pytest.mark.platform
 def test_1_version_tag_uses_its_own_mainline_commit(repo, gh):
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n')
