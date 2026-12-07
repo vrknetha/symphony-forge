@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-RETIREMIGRATE-1-COMMAND",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T17:30:58.731861+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T17:31:08.927042+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "dcfbd84891fc5721ad5391a1d4335e74f4e1290a",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
