@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T19:14:59.423985+00:00
-seconds: 590.182
-read_hash: 7cda2a8fe373c4c78a7996c778dad7dfd85a70be
-round: 1
-passed: no
-doc_seen: 7cda2a8fe373c4c78a7996c778dad7dfd85a70be
+read_at: 2026-12-07T21:00:48.035345+00:00
+seconds: 158.079
+read_hash: 5af1614d5412a0fc1d769616309941702ea1ded1
+round: 2
+passed: yes
+doc_seen: 5af1614d5412a0fc1d769616309941702ea1ded1
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: f430166a2cc04e926f2bffd3ce3b10f69370c65a
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -91,3 +91,18 @@ Only a genuine trade-off goes to the human, as a question with options.
 7. Advisory: `time_records._validation_cache` hashes only `time_records.py`, and `_compact` currently folds dropped intervals into only three coarse kinds.
    Raise: Functional: when `ACCOUNT` extracts interval accounting into `src/forge/item_time.py` (`plans/FORGE-ITEMTIME-1.md:43,54`), `src/forge/time_records.py:787-802` computes its cache key solely from `Path(__file__).read_bytes()`, so edits to `item_time.py` will not invalidate `.git/forge/body-validation-cache.json`; and `src/forge/time_records.py:928-935` folds compacted intervals into only `working`, `waiting`, and `unknown`, which would drop per-cause totals needed for single-item reporting (`line 37`) unless `ACCOUNT` extends compaction to retain granular category seconds.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+8. Blocking: `READS` and `DEPS` both list `tests/test_board_dependency_timelines.py` in Scope with no `After` link between them, so `plan_scope.check()` refuses approval of the plan.
+   Raise: Plan gap: splitting `WAITS` into `READS` (`plans/FORGE-ITEMTIME-1.md:47`, `After: LOCAL`) and `DEPS` (`plans/FORGE-ITEMTIME-1.md:48`, `After: CI, FORGE-AGENTEFF-1/BUILD`) left `tests/test_board_dependency_timelines.py` in both Scope cells with no `After` path between them.
+   - `src/forge/approval.py:217` calls `story.check_read(key, path)` (`src/forge/story.py:731-732`), which calls `plan_scope.check(parsed["tasks"])` (`src/forge/plan_scope.py:9-29`). Unlike `plan_scope.say`, `plan_scope.check` checks every Scope entry including test files and refuses any overlapping pair without an `After` link (`Tasks READS and DEPS can change the same file (tests/test_board_dependency_timelines.py, tests/test_board_dependency_timelines.py).`).
+   - Either move `READS`'s approval-wait test to another test file in `READS` Scope (or a dedicated approval-wait test) to keep `READS` and `DEPS` independent, or add `READS` to `DEPS`'s `After` column.
+   Case: normal use - approving `plans/FORGE-ITEMTIME-1.md` is refused immediately by `story.check_read` / `plan_scope.check`.
+   Gain 5, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Advisory: `src/forge/codex.py` in `READS` Scope is already at the 1,200-line module ceiling.
+   Raise: Trap: 1,200-line module limit (`tests/test_rules.py::test_5_forge_stays_small`): item 2.
+   - `READS` (`plans/FORGE-ITEMTIME-1.md:47`) adds `src/forge/codex.py` to pass `plan_hash` into `repo.record_run` (`src/forge/codex.py:536-543,604-607`), but `src/forge/codex.py` is currently 1,200 lines (zero lines of headroom). Adding the `plan_hash` parameter and forwarding it must stay at zero net added lines (or trim a line in `codex.py`) so `test_5_forge_stays_small` passes.
+   Gain 2, Work 1, Harm 2

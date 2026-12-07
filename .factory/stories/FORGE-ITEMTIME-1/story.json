@@ -16,6 +16,10 @@
     {
       "at": "2026-12-07T19:14:59.468669+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-07T21:00:48.096122+00:00",
+      "step": "read"
     }
   ],
   "title": "See where every minute of an item went",
