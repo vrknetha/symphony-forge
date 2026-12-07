@@ -66,7 +66,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/land.py",
     "src/forge/planrun.py",
@@ -76,7 +76,7 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T13:08:37.643957+00:00",
@@ -99,15 +99,18 @@
     {
       "at": "2026-12-07T14:30:02.432765+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T15:22:15.016287+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "b122fb85-1855-437b-831b-945baf720233",
-    "head": "11be8d910986a7b5a7e6a6ec0028dd019aafd959",
-    "keys": {
-      "the open P0 not done: with a dirty, outdated local default checkout and a newly published forge setting, new stories and fixes fail to start in src/forge/story.py": 1
-    },
-    "round": 1
+    "close": "8a89fdca-e759-4740-9ee3-77bc6a0a9b4c",
+    "head": "7c392791551e64b7ae067027086bd58ad957e031",
+    "keys": {},
+    "round": 2
   },
   "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand.",
   "worker": "codex"
