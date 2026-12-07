@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_git_process_ceiling.py\tClose starts two cat-file batches and exceeds its process ceilings on the default branch too.",
+      "kind": "bug",
+      "path": "tests/test_git_process_ceiling.py",
+      "line": 94,
+      "text": "Close starts two cat-file batches and exceeds its process ceilings on the default branch too.",
+      "from": "worker",
+      "item": "records-cancel-ci",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-16"
+    },
+    {
+      "key": "bug\ttests/test_signoff_refuses_the_old_review_model.py\tThe synced guide check still expects wording removed by the reviewer-family change.",
+      "kind": "bug",
+      "path": "tests/test_signoff_refuses_the_old_review_model.py",
+      "line": 30,
+      "text": "The synced guide check still expects wording removed by the reviewer-family change.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-16"
+    },
+    {
+      "key": "bug\ttests/test_signoff_refuses_the_old_review_model.py\tThe test still requires a sentence that the review routing guide removed.",
+      "kind": "bug",
+      "path": "tests/test_signoff_refuses_the_old_review_model.py",
+      "line": 30,
+      "text": "The test still requires a sentence that the review routing guide removed.",
+      "from": "worker",
+      "item": "FORGE-PRSMOKE-1/SMALL",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-16"
+    }
+  ]
+}

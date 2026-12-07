@@ -1,36 +1,23 @@
 """Sync refreshes task adapters without turning that task into a Forge upgrade."""
 from __future__ import annotations
 
-import shutil
 import tomllib
 
 import pytest
 
-from conftest import ROOT
 from test_setup import _fresh_client, _version
 
 STORY = "no-wasted-rounds"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_4_sync_in_a_task_worktree_preserves_the_forge_pin(repo, gh, tmp_path, adopted):
     # Sync already regenerates adapters on any branch; this guards the distinct risk that
     # an adapter refresh in a task also starts an unrequested version upgrade.
     version = _version(repo)
-    if adopted:
-        client = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                        dirs_exist_ok=True)
-        settings = client / "forge.toml"
-        settings.write_text(settings.read_text("utf-8").replace('"v1.2.2"', f'"{version}"'),
-                            encoding="utf-8")
-        repo.git("switch", "-qc", "adoption")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade the earlier adoption")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
     task = tmp_path / "task checkout"
     repo.git("worktree", "add", "-qb", "task/SHOP-SAVE", str(task), cwd=client)

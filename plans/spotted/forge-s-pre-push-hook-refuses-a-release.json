@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/githooks.py\tExisting pre-push test in test_idea_notices.py fails on updated release-tag refusal",
+      "kind": "edge",
+      "path": "src/forge/githooks.py",
+      "line": 270,
+      "text": "Existing pre-push test in test_idea_notices.py fails on updated release-tag refusal",
+      "from": "review",
+      "item": "forge-s-pre-push-hook-refuses-a-release",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
