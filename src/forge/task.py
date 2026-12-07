@@ -192,7 +192,7 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
     kind, _, name = branch.partition("/")
     if kind == "task":  # task/<KEY>-<TASK>: both may hold hyphens, so try every split
         items = [f"{name[:i]}/{name[i + 1:]}" for i, char in enumerate(name) if char == "-"]
-    else:  # forge/<name> is migrate's fix branch
+    else:  # Older fix records can use forge/<name>.
         items = [name] if kind in ("story", "fix", "forge") else []
     for item in items:
         if (repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None
@@ -203,7 +203,7 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
 
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
-    if state.get("kind") in ("migrate", "adopt") or settings_allowed(item, top, state) or not git(
+    if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
             "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
         return
     head = git("show", "HEAD:forge.toml", cwd=top)
