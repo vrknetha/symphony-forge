@@ -897,6 +897,11 @@
       "story": "Added by the owner on 1 Dec 2026, replacing FORGE-SANDBOX-1 to -3 and their spec. One module and one entry in the provider list.",
       "status": "pending",
       "order": 78
+    },
+    {
+      "key": "FORGE-SOURCES-1",
+      "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
     }
   ],
   "epics": [

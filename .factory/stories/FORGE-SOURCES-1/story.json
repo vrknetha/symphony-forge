@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-SOURCES-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T01:01:40.683237+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Maintain the Forge guide and release version in one place each",
+  "touch_tracking": true,
+  "touches": 0
+}
