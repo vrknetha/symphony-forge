@@ -1,0 +1,24 @@
+{
+  "base": "9b20827e8e7ffb1253041869b755667a1001b428",
+  "branch": "fix/forge-creates-the-story-branch-and-workt",
+  "done_when": "A failed plan write rolls back the new branch and worktree, and both forge next and forge start report any leftover story with a missing plan and offer safe removal through forge story drop without a traceback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/intake.py",
+    "src/forge/nextstep.py",
+    "src/forge/story.py",
+    "tests/test_start_sorts_ideas.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T17:00:57.446072+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge creates the story branch and worktree before saving the plan, so a failed write can leave a branch that the next start tries to reuse and story drop refuses to remove."
+}
