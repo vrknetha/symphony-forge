@@ -869,7 +869,7 @@ Get the owner's choice when Forge asks for one.
 ### Keep CI fast
 
 - Use `forge land <item> <item> ...` for a chosen group of ready items.
-  Forge checks each change against the current default branch before a direct merge.
+  Forge checks each direct merge against the current default branch.
 - Use `forge land --all` for the ready queue. Queued checks keep their place.
   Forge lists conflicts and active claims that keep a change out.
 - Do not rerun close while checks are queued or merge main by hand just before a merge.

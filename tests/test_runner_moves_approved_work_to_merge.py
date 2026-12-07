@@ -680,9 +680,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert done.returncode == 0, done.stderr
         _wait_for(lambda: (land.repo.bin / "merged-fix-retry-fix").exists() and _runner_exited(tmp_path))
         log = _runner_log(land)
-        # Prove the first land run failed with GitHub unavailable and a second land run succeeded.
-        assert log.count("Building retry-fix.") >= 2 or log.count("Closing retry-fix.") >= 2, log
-        assert "GitHub did not answer" in log or "error connecting to" in log, log
+        # The first land run stops at the queue lookup before it can build.
+        assert "GitHub did not answer" in log and "Building retry-fix." in log, log
+        assert log.index("GitHub did not answer") < log.index("Building retry-fix."), log
         return
 
     if case == "failed_land_no_restart_loop":

@@ -669,6 +669,7 @@ def test_6_github_queue_lifecycle(client, monkeypatch, command, target):
     assert len(_queue_admissions(env)) == 2
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("merger", ["agent", "human"])
 def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeypatch, merger):
     """A batch skips a retained worktree after its pull request has been dealt with."""

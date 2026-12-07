@@ -63,6 +63,8 @@ def _queue_pr(top: Path, item: str, pr: dict) -> dict | None:
                            "timelineItems(last:1, itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT]) "
                            "{ nodes { ... on RemovedFromMergeQueueEvent { id reason } } } } } }",
                      cwd=top, timeout=60)
+    if shown.returncode and shown.stderr.strip() == repo.REFUSALS["no_github"][0]:
+        repo.refuse(repo.REFUSALS["no_github"])
     try:
         answer = json.loads(shown.stdout)["data"]["repository"] if shown.returncode == 0 else None
         if answer["mergeQueue"] is None:
@@ -101,6 +103,8 @@ def queue_status(top: Path, worktree: Path, item: str) -> bool:
     """Check the queue before land can change a queued or rejected head."""
     branch = repo.current_branch(worktree)
     shown = repo.run("gh", "pr", "view", branch, "--json", "number,state,baseRefName,headRefOid", cwd=top)
+    if shown.returncode and shown.stderr.strip() == repo.REFUSALS["no_github"][0]:
+        repo.refuse(repo.REFUSALS["no_github"])
     try:
         pr = json.loads(shown.stdout) if shown.returncode == 0 else {}
     except ValueError:
