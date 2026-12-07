@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T01:30:27.720423+00:00
-seconds: 541.399
-read_hash: b62471407fe2b0dcf0bc94952e87e1e205d3f7c7
-round: 1
-passed: no
-doc_seen: b62471407fe2b0dcf0bc94952e87e1e205d3f7c7
+read_at: 2026-12-07T01:53:34.976381+00:00
+seconds: 58.589
+read_hash: 0279afb9c3ee91cedf2ea7b65967612acb14fa7c
+round: 2
+passed: yes
+doc_seen: 0279afb9c3ee91cedf2ea7b65967612acb14fa7c
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 495d4ccc3518151aae43408f8f8e5279897faaa1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -73,3 +73,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    Three default-suite paths need explicit handling by `scripts/prepare_test_tools.py` and the offline wiring: `tests/test_mod_native.py:13-31` (run via `tests/test_mod_sync.py:172,195`) replaces `HOME` with `tmp_path` and runs `npm exec --yes --package=@anthropic-ai/claude-code@2.1.322` (hardcoded in the test, not in any lockfile); `tests/test_desktop_pane_finds_installed_forge.py:36-55` (runs whenever `claude` is on `PATH`) strips `HOME`, `USERPROFILE`, `XDG_*`, and `UV_TOOL_*` before `uv tool install`, so a tool directory found only through `HOME`/`XDG_*` would pass on a machine without `claude` and fail offline on one with it; and `tests/test_rules.py:113-116` (`uv tool install -q git+...`) plus `tests/test_uistandards_canvas.py:20-30` (`_browser()`, used by `tests/test_render_check.py:103`, which checks only `CHROME_BIN` and system Chrome paths) are absent from `OFFLINE`'s `Tests` cell.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
