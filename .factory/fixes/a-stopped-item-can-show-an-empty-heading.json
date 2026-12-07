@@ -66,7 +66,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -77,7 +77,7 @@
     "tests/test_land_checks.py",
     "tests/test_runner_stops_one_item_and_tells_the_owner.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T08:07:39.519135+00:00",
@@ -100,13 +100,18 @@
     {
       "at": "2026-12-07T08:53:41.416218+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T09:52:34.520343+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "c3f0af74-943e-4ab2-a4e9-6e1d378889bf",
-    "head": "f5ccee1eba27fe65f90cbfe1c53c80e5c78efd8a",
+    "close": "a6b89466-5978-4ecd-8346-d7d6ba320912",
+    "head": "d9bea56b3fdbde44d36145ebe22f1953f693b9c5",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "why": "A stopped item can show an empty heading or an unrelated cleanup message, leaving the owner and builder to find the real failure themselves.",
   "worker": "codex"
