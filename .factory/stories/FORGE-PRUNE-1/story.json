@@ -2,12 +2,12 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e38-a57f-7263-a292-9f794161f71d",
+    "conversation": "01a250fd-605b-7333-b5d8-b6283f1ce5fc",
     "head": null,
-    "start": "ab56759aeb8bd25a7a103c85a17b0444f515fc4d"
+    "start": "56f2c8997a89ca8ea2d260c001e1cf6af52b520f"
   },
   "doc": "plans/FORGE-PRUNE-1.md",
-  "human_touches": 0,
+  "human_touches": 1,
   "status": "read",
   "steps": [
     {
@@ -20,6 +20,9 @@
     }
   ],
   "title": "Keep Forge fast as finished work grows",
+  "touch_ids": [
+    "68323d308c111c34664af6d8"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
