@@ -517,7 +517,7 @@ def render_feature_api(
     decode, after = _cursor_blocks(sort_fields, one)
     name_field = next(field for field in fields if field["kind"] == "text" and not field.get("optional"))
     filter_where = _field_filter_where(fields)
-    from forge.feature_tests import render_api_tests, render_mcp_cases
+    from .feature_tests import render_api_tests, render_mcp_cases
 
     contract_imports = ", ".join([
         *(_status_name(one, field) for field in statuses),
