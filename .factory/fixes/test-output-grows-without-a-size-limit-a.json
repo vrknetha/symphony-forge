@@ -1,6 +1,13 @@
 {
   "base": "9b20827e8e7ffb1253041869b755667a1001b428",
   "branch": "fix/test-output-grows-without-a-size-limit-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a251f2-0986-78f3-af7f-ff58c93a02f8",
+    "head": null,
+    "start": "1c801b2af7a6d724be6d9f16823768c84bb08e71"
+  },
   "done_when": "A noisy test run keeps a bounded log tail while it runs, and Forge deletes the finished item\u2019s logs and result files when it confirms the merge or detects that the worktree was removed.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
