@@ -1,15 +1,17 @@
 # Keep older approved work moving
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- Forge picks up ready parts of approved stories and started fixes regardless of how long they have been idle.
-- Forge shows how long work has been waiting and respects explicit holds and drops.
+- Forge picks up ready parts of approved stories and started fixes regardless of how long they have been idle. (Source: the owner's story draft, 7 Dec 2026)
+- The existing `forge next` list shows how long pending work has been idle. Forge respects explicit holds and drops. (Source: the owner's story draft, 7 Dec 2026)
+
+Design: none (the existing terminal list shows elapsed time in text without adding a screen or changing the steps people follow)
 
 ## Why
 
-After seven days without a recorded step, the runner skips otherwise eligible work until someone intervenes.
+After seven days without a recorded step, the runner skips otherwise eligible work. Someone has to pick it up by hand for it to move again.
 
 ## Done when
 
@@ -19,49 +21,26 @@ After seven days without a recorded step, the runner skips otherwise eligible wo
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Remove the seven-day cutoff from approved story discovery and local started work in the runner, including its scan after fetching. Keep the approval, dependency, scope, ownership, stop, check and merge rules. Use the same age-independent selection in `forge next --wait` so old pending work keeps the wait open. Extend the runner test with two fresh-repo cases, an approved story with its first part still unstarted and a started fix. Set their recorded activity eight days back, wake the runner with `forge lanes`, and observe the part and the fix reach merge under the existing test merge policy. Replace the old case that expected the runner to leave an eight-day-old fix alone.
+2. In the pending work list from `forge next`, use the existing last-moved timestamp, which falls back to approval or start. Show an elapsed duration for approved stories with pending parts and started fixes, including work too recent for the stale-work list. Keep the existing elapsed-day line for stale entries and show age only once. Omit age when there is no usable timestamp. Extend the list test to show elapsed time for a recent approved story and a recent started fix and to retain the old age and held status checks. Run the existing hold and drop tests to prove a held story's parts stay out of the runner and a dropped fix stays out of the pending list.
+3. New repositories get the new behavior through `forge init` or adoption. Existing repositories get it through the normal upgrade and guide refresh. Update the shipped guide and both checked-in copies. In the existing fresh-init test, check the new guide text for both hosts, prove `forge next --wait` waits for the eight-day-old fix, and keep the saved-stop check. Extend the earlier-adoption case of the existing installed-release upgrade test with a held story and a dropped fix. Compare their recorded hold and drop before and after upgrade while retaining the check that the upgrade delivers both updated guides.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| PICKUP | Keep older work moving | Pick up eligible work at any age, show how long it has been idle, and preserve holds and drops through upgrade. | 1, 2, 3 | `src/forge/runner.py`, `src/forge/stops.py`, `src/forge/ideas.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_runner_keeps_work_moving.py`, `tests/test_runner_moves_approved_work_to_merge.py`, `tests/test_runner_wait_for_stop.py`, `tests/test_idea_list.py`, `tests/test_upgrade_to_installed_release.py` | `test_1_runner_takes_recent_work` with the new idle cases, `test_1_runner_moves_approved_work_to_merge`, `test_3_session_and_next_report_stale_git_work_without_changing_it`, `test_1_dropped_story_does_not_run_its_started_part`, `test_1_drop_hides_a_fix_and_preserves_its_remote_commits`, `test_6_wait_keeps_saved_stops_on_a_new_repo`, `test_1_upgrade_to_installed_release_continues_during_runs`. | | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- The waiting view is the pending work list in `forge next`. `forge next --wait` remains the command that listens for a new stop. Keep the existing stale-work notices as information. The runner can proceed without an answer to them.
+- Age affects the display only. A missing timestamp still allows otherwise eligible work to move. Upgrade uses the existing records and settings, with no data conversion.
+- Run the required builder checks `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
