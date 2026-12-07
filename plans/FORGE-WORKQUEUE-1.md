@@ -1,6 +1,6 @@
 # One work queue with an order the owner can change
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: one shared work queue
 
 ## What changes for you
 
@@ -20,49 +20,33 @@ Forge next lists work by story and then by fix, the board groups work by stage, 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Build the queue once per view from the existing plan, worktree, Git ref, item record and pull request reads. Use the canonical `STORY/PART` or fix name to join those sources. Read the current approved plan and reconcile local and published state with the current pull request head using the existing helpers. Include unstarted approved parts, work waiting on a dependency, hold or owner decision, and published work with no local checkout. Keep a merged item while its local folder still needs cleanup, even if its story is done. Use the existing cleanup checks. For changes being tested together, keep one row per member and use the existing merge-train draft branch and title from the bulk pull request list to explain the wait when that evidence is available. Leave the draft itself out of the queue. Use existing readiness rules for row advice. A missing check result leaves the wait in place. Pin the shared row contract in `workqueue.py` with `id`, `position`, `title`, `state`, and the next action or blocker, plus the shared `ordered_ids(top, ids)` function. Both views render that order. Keep the existing plan and approval advice and the machine-readable next-step contract. In `test_1_views_share_the_work_queue`, compare the actual `forge next` rows with the live board's rendered rows for a mixed repo, including duplicate sources, a held part, a combined check and a merged item with a folder that cleanup must keep. Confirm the cleaned-up item disappears from both views.
+2. Support `forge next --move ITEM --before OTHER` and `forge next --move ITEM --after OTHER`. Resolve both operands against the same live queue. Use the existing clone's shared Git config record to store only the ordered item keys in `forge.queueOrder`. With no saved order, compare canonical item keys. After a move, keep the relative order of the other visible items and put newly discovered items after the saved ones. Skip missing keys in the view and keep their saved place so a temporary loss of published evidence cannot erase their priority. Reject a missing, unknown or identical operand, conflicting directions, or a mix with `--wait`, and leave the saved order intact. Keep the move out of the ordinary `next` cleanup path. In `test_2_move_saves_only_the_order`, run both forms from linked worktrees, check the live board refresh, and verify failed moves leave the order unchanged and successful moves leave work records, refs and checkout contents intact.
+3. Use the shared ordering for one set of runner candidates across unstarted parts and started local work. Keep the existing eligibility, dependency, check, hold, retry, capacity and merge rules at dispatch. Skip blocked candidates and leave their rows visible with the reason. Use the same eligibility facts for the next automatic action shown to the owner, including when a part needs a person or is outside the runner's current work window. Existing running work carries on. Read the saved order again each pass. Make the live board watch the shared Git config through its existing snapshot refresh. In `test_3_restart_picks_eligible_work_in_saved_order`, move a blocked part ahead of an eligible started fix and an eligible unstarted part. Restart the runner and the board, compare `forge next` with the restarted board, and assert the real runner dispatches the fix before the eligible part in the saved order. Check that the blocked part stays waiting until its original gate clears.
+4. New repos and live apps adopted on this release get the views, command and guide at setup. Existing repos get them through the installed-release upgrade and its guide sync. Use the current records directly, with the default order when there is no saved order. In `test_4_setup_ships_the_work_queue`, prove this through fresh init and live-app adoption. In the earlier-adoption case in `tests/test_upgrade_to_installed_release.py`, give the existing published part its approved plan via `History.story()` before pinning the old version. Confirm the part is still visible in the queue after upgrade and both hosts receive the reorder instructions. Regenerate the tracked guides and command reference from the shipped sources.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| VIEW | Show one work queue | One row per item in `forge next` and on the board, with the same order and reason for waiting | 1 | `src/forge/workqueue.py`, `src/forge/nextstep.py`, `src/forge/board.py`, `src/forge/board_app/now.js`, `src/forge/board_app/now.css`, `src/forge/board_app/app.js`, `src/forge/board_app/shell.html`, `tests/test_work_queue.py`, `tests/test_next_batches_ready_merges.py` | `tests/test_work_queue.py::test_1_views_share_the_work_queue` and the existing next-step, batch and board checks in Notes | | yes | |
+| ORDER | Save and follow the owner's order | A relative move, live refresh, runner selection in saved order, and the guide at setup and upgrade | 2, 3, 4 | `src/forge/workqueue.py`, `src/forge/nextstep.py`, `src/forge/cli.py`, `src/forge/board_server.py`, `src/forge/runner.py`, `src/forge/templates/skill.md`, `docs/commands.md`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/SKILL.md`, `tests/test_work_queue.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_work_queue.py::test_2_move_saves_only_the_order`, `tests/test_work_queue.py::test_3_restart_picks_eligible_work_in_saved_order`, `tests/test_work_queue.py::test_4_setup_ships_the_work_queue`, `tests/test_upgrade_to_installed_release.py` and the existing runner checks in Notes | VIEW | yes | |
 
-New moving parts: none
+New moving parts: one shared work queue derived on read (1–3).
 
 ## Notes
+
+- The saved order applies to this clone and its linked worktrees. Plans still own dependencies. Git and GitHub still own work and check state. The queue adds no database, background job or extra GitHub call per item.
+- Keep both parts near 400 changed code lines. In VIEW, reuse existing status and readiness logic and make room in `nextstep.py` and `board.py`, which are already at or near the file size limit. In ORDER, reuse the runner's current dispatch and retry code with one ordered candidate pass. ORDER owns the shipped guide and the generated copies.
+- Set `STORY = "FORGE-WORKQUEUE-1"` in `tests/test_work_queue.py`. Exercise the real commands, runner and board using the existing GitHub and worker test doubles.
+- For VIEW, rerun `tests/test_machine_views.py`, `tests/test_next_batches_ready_merges.py`, `tests/test_board_now_screen.py`, `tests/test_board_github_once.py`, and `tests/test_machine_views_stay_fast.py`. For ORDER, rerun `tests/test_board_server.py`, `tests/test_runner_keeps_work_moving.py`, and `tests/test_runner_restart_repeats_nothing.py`. Both parts run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
+
+### Question for the owner
+
+Can you add the work queue design, showing how it fits with the board's current stage view and what people see in the terminal when they view the queue or move an item?
