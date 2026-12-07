@@ -185,6 +185,8 @@ If a prompt for this session is lost, run the same
 `forge start "<idea>"` again or read `forge next` to see the prompt and handback command.
 Only the session that holds the prompt can hand back. When the answer is a fix, the background
 runner builds, checks and merges it automatically.
+If Forge reports a story branch with no plan, use the `forge story drop` command it prints.
+Forge keeps local changes and commits that are outside the default branch.
 For an idea that extends an existing story, the explorer can return that story's key with
 `Lane: plan`. Forge reuses its branch and worktree and adds to its plan. Read the revised plan
 before approval.
