@@ -228,7 +228,7 @@ Report both results without guessing the cause.
 Name each runtime test for its Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
 In local-test repos, watch each test fail before building and pass after. In
-CI-test repos, wider related tests, lint and type checks stay in pull request CI. Never edit
+CI-test repos, leave automated tests to pull request CI. Never edit
 or delete a test to make it pass. Report wrong tests. A stub or fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
 JavaScript and TypeScript test-only changes use one CI group when fast_test selects the
@@ -237,10 +237,9 @@ its record files for this choice. Selection reads paths and settings without loa
 A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
 groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
 init; existing repos get it on upgrade and sync.
-In CI-test repos, a worker's local `forge test --change` uses the same test selection as bare
-`forge test`. If a pytest change reaches more than a third of the test files, the worker runs
-the item's tests and required tests with the configured checks. GitHub Actions still runs
-its pull request selection. New repos get this at setup, and existing repos get it on upgrade.
+In CI-test repos, a worker's local `forge test --change` runs separate lint and type checks
+without waiting for a test slot. Pull request CI runs the tests and Forge gives the failed
+checks to the next build round. New repos get this at setup. Existing repos get it on upgrade.
 In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
 (`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
 counts only the pull request's own changes. Local-test repos keep all incoming changes in
