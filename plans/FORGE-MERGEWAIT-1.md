@@ -4,41 +4,19 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Forge keeps ready work in its queue until the merge is confirmed and cleanup finishes.
+- New and newly adopted repos get this behavior at setup, and existing repos get it on upgrade.
 
 ## Why
 
-Keep ready work moving through merge and cleanup
-
-
+Forge gives up after five moves of the default branch, treats GitHub queue waits and built parts waiting for a parent as idle, and stops watching for human merges after 24 hours.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **A ready item returns to merge order when the default branch keeps moving and merges after its checks pass.**
+2. **A pull request in GitHub’s merge queue stays tracked through confirmed merge and cleanup.**
+3. **A human merge after more than 24 hours triggers cleanup and wakes built parts waiting for that merge.**
+4. **In repos that allow Forge to merge, ready items merge without anyone running forge merge.**
 
 ## Risks
 
