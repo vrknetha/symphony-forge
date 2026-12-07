@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-02T10:05:32.314264+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_019uVVnjoif1UUa2wVxQMnWX",
+    "hash": "0910c68c15a6c5afe14edae7b10a68e78fc46787e1fae4764bc63041395b7408",
+    "round": 2,
+    "runtime": "claude",
+    "session": "d914ac90-5830-44b2-980f-5b1a3e76ff90"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2361f-b436-71b2-abce-ee399dc0a174",
+    "head": null,
+    "start": "703e078de6c25da5b370bade82559a10bd962051"
+  },
+  "doc": "plans/FORGE-ROUNDNOTE-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-02T09:03:22.903730+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:34:42.564383+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-02T09:51:55.244823+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-02T10:05:32.314501+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Send coordinator notes to the current builder round",
+  "touches": 1
+}

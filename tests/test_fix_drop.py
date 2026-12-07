@@ -44,7 +44,7 @@ if args[:2] == ["pr", "list"]:
     if "--state" in args and args[args.index("--state") + 1] != "all":
         found = [row for row in found if row["state"].lower() == args[args.index("--state") + 1]]
     done(found)
-if args[:2] == ["api", "graphql"]:
+if args[:2] == ["api", "graphql"] and not any("mergeQueue(branch:" in arg for arg in args):
     nodes = []
     for row in rows:
         if row["state"] != "OPEN":
@@ -97,9 +97,12 @@ def _pr(state="OPEN"):
             "url": "https://github.com/acme/shop/pull/7", "baseRefName": "main"}
 
 
-def _start(repo, slug="unwanted", cwd=None):
-    made = repo.forge("fix", "start", "Readers can see a greeting", "--done",
-                      "Readers see the greeting", "--slug", slug, cwd=cwd)
+def _start(repo, slug="unwanted", cwd=None, parent=None):
+    args = ["fix", "start", "Readers can see a greeting", "--done",
+            "Readers see the greeting", "--slug", slug]
+    if parent:
+        args.extend(("--parent", parent))
+    made = repo.forge(*args, cwd=cwd)
     assert made.returncode == 0, made.stdout + made.stderr
     return worktree(repo, "fix/" + slug)
 
@@ -246,7 +249,7 @@ def test_4_drop_refuses_without_changing_work_or_pull_request(env, blocked):
     if blocked == "dirty":
         (where / "uncommitted.txt").write_text("Never lose this\n", "utf-8")
     elif blocked == "stacked":
-        _start(repo, "depends-on-greeting", cwd=where)
+        _start(repo, "depends-on-greeting", cwd=where, parent="fix/unwanted")
     before = (repo.git("rev-parse", "HEAD", cwd=where),
               repo.git("ls-remote", "origin", "refs/heads/fix/unwanted"), data.read_bytes(),
               repo.git("status", "--porcelain", cwd=where))
@@ -281,7 +284,8 @@ def test_6_a_dropped_checkout_cannot_be_the_base_of_a_new_fix(client, retention)
               client.git("worktree", "list", "--porcelain"),
               client.git("ls-remote", "--heads", "origin"))
     refused = client.forge("fix", "start", "Continue the greeting", "--done", "Readers see a greeting",
-                           "--kind", "mechanical", "--slug", "follow-up", cwd=where)
+                           "--kind", "mechanical", "--slug", "follow-up", "--parent",
+                           "fix/unwanted", cwd=where)
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert refused.stderr == "Fix unwanted is dropped.\nNext: forge fix drop unwanted --undo\n"
     assert before == (client.git("rev-parse", "HEAD", cwd=where),
@@ -294,7 +298,8 @@ def test_6_a_dropped_checkout_cannot_be_the_base_of_a_new_fix(client, retention)
     assert restored.returncode == 0, restored.stdout + restored.stderr
     restored_head = client.git("rev-parse", "HEAD", cwd=where)
     continued = client.forge("fix", "start", "Continue the greeting", "--done", "Readers see a greeting",
-                             "--kind", "mechanical", "--slug", "follow-up", cwd=where)
+                             "--kind", "mechanical", "--slug", "follow-up", "--parent",
+                             "fix/unwanted", cwd=where)
     assert continued.returncode == 0, continued.stdout + continued.stderr
     assert client.git("rev-parse", "fix/follow-up~1") == restored_head
 

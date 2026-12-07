@@ -102,7 +102,7 @@ def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
 
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import close, codex, nextstep, task
+    from forge import close, codex, nextstep, owner_touches, task
 
     pr = close.branch_pr(top, state) or {}
     question = worker_question(top, item, pr)
@@ -112,9 +112,13 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     remaining = [block for block in blocks if not re.search(r"\b" + re.escape(command) + r"\b", block)]
     if len(remaining) == len(blocks):
         return False
-    for wait in nextstep.wait_records(top, item, pr.get("body") or ""):
-        if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question:
-            repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    question_id = codex.record(top, item).get("question_id")
+    waits = [wait for wait in nextstep.wait_records(top, item, pr.get("body") or "")
+             if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question]
+    for wait in waits:
+        repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    source = waits[-1]["id"] if waits else question_id or question
+    owner_touches.capture(top, item, state, f"worker-answer:{item}:{source}")
     unanswered = "\n\n".join(remaining) or None
     identity = repo.record_event(top, item, "worker question", question=unanswered) if unanswered else None
     codex._record(codex._item_file(top, item, ".json", "Build"), question=unanswered, question_id=identity)

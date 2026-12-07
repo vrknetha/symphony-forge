@@ -1,0 +1,95 @@
+{
+  "allow_large": "Defer the machine import in cli.py so the commit hook loads four modules; needed for the v1.2.57 release",
+  "amendments": [
+    {
+      "at": "2026-12-04T12:34:42.569941+00:00",
+      "because": "The owner's coordinator allowed cli.py for this repair",
+      "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules"
+    }
+  ],
+  "base": "9fd1ceda98a316b78da17a804dd71e79bd384289",
+  "branch": "fix/main-s-full-run-47331430377-on-9fd1ceda9",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2410a-0593-7470-93be-bdd55d580575",
+    "head": null,
+    "start": "2188603a93180d295d1aeb952206afb4a1e06f8a"
+  },
+  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four forge modules The fix may edit src/forge/cli.py to defer the machine module import.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f70f11fe0e5af203aefb1647b7e3835348f96f296585f48260c4c3ca9344b6a5",
+    "changed": "a28900492b3a61c0d6dc2a67f02735e6c328855fb3b792b2b90885404a4ec8f2",
+    "commit": "90cc8216c34621f37e134c433bb73d1fe37ff45d",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe title is shortened to fit the 140-character limit. The full Done-when reads \"...with the hook loading at most four forge modules The fix may edit src/forge/cli.py to defer the machine module import.\"\n\nThis round adds new evidence. `_trace` (tests/test_commands_load_only_their_owner.py:39-48) now creates a release-trace folder with a `run.json` and sets `_FORGE_MAP_TRACE` in each traced `forge` process. Because PR runs have no `PYTEST_PLUGINS` entry, `src/forge/__init__.py:8-12` now imports and starts `forge.function_map` in focused runs as well. The pull request's test run now goes through the same recorder path as the full run.\n\nThe module counts fit the limits with the recorder on:\n- `--version` probe: forge, forge.function_map, forge.cli, forge.repo (4 of 4). `cli.py:15` no longer imports machine, and the `IDLE_MACHINE` stub is removed.\n- Hook runs: at most 6, adding forge.githooks and forge.task.\n- Help runs in test_4: still 4. `cli.load` (cli.py:103-110) parses owner modules with `ast` and does not import them.\n\n`setdefault` keeps the real trace folder in the full run. The recorder records nothing when no test node is set, so it writes nothing outside the test's temp folder.\n\nThe Done-when itself names the next full run on main, so only that run can close this item.\nCheck: read the next forge.yml full run on main and confirm test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks passed.\nOwner: the coordinator on main (the v1.2.57 release).",
+        "file": "src/forge/cli.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 15,
+        "priority": "P2",
+        "title": "After merge: Both tests pass on the next full run of the forge (forge.yml) workflow on main, with the hook loading at most four modules",
+        "work": 1
+      }
+    ],
+    "id": "b2afa34d-d463-4ac0-95a0-f7690ca0a9fc",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T12:31:10.067274+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T12:31:42.754415+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:40:59.640627+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:43:27.247963+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:47:52.625622+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T12:51:00.085756+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:57:29.737787+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7e821227-6fd9-4b7e-8440-15661b73def1",
+    "head": "999ce15a9af14c0b83f1c71bd6dfd0ba5a4d169e",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Main's full run 47331430377 on 9fd1ceda9 fails tests/test_commands_load_only_their_owner.py (test_1_new_clients_git_commit_and_push_build_only_their_hook and test_2_upgraded_clients_get_small_hooks): the git commit and push hook now loads forge.function_map, five modules where four are allowed",
+  "worker": "codex"
+}

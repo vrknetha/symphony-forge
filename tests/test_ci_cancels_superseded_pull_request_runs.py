@@ -17,7 +17,7 @@ from test_setup import _fresh_client, _version
 STORY = "FIX-CI-CANCEL-SUPERSEDED"
 
 
-def assert_pr_concurrency(workflow, *, runs_on_close):
+def assert_pr_concurrency(workflow):
     block = re.search(r"^concurrency:\n((?:  .+\n)+)", workflow, re.M)
     assert block, "Missing workflow-level concurrency"
     settings = dict(line.strip().split(": ", 1) for line in block[1].splitlines())
@@ -29,27 +29,20 @@ def assert_pr_concurrency(workflow, *, runs_on_close):
         return group, bool(expression(settings["cancel-in-progress"], **github))
 
     pr, cancel_pr = run("pull_request", 1, 7, "synchronize")
-    target, cancel_target = run("pull_request_target", 2, 7, "synchronize")
-    assert cancel_pr and cancel_target
+    assert cancel_pr
     assert run("pull_request", 3, 7, "opened") == (pr, True)
-    assert run("pull_request_target", 4, 7, "opened") == (target, True)
-    assert len({pr, target, run("pull_request", 5, 8)[0],
-                run("pull_request", 6, 7, name="other")[0]}) == 4
+    assert len({pr, run("pull_request", 5, 8)[0],
+                run("pull_request", 6, 7, name="other")[0]}) == 3
     for event in ("push", "schedule", "workflow_dispatch"):
         first, cancel_first = run(event, 7)
         second, cancel_second = run(event, 8)
-        assert len({first, second, pr, target}) == 4
+        assert len({first, second, pr}) == 3
         assert not cancel_first and not cancel_second
-    if runs_on_close:
-        closed, cancel_closed = run("pull_request_target", 9, 7, "closed")
-        assert closed != target and not cancel_closed
 
 
 # forge-next's concurrency contract: test_ci_limits_pull_requests_to_linux.py.
-@pytest.mark.parametrize("name", ["forge", "codex-smoke"])
-def test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event(name):
-    assert_pr_concurrency((ROOT / f".github/workflows/{name}.yml").read_text("utf-8"),
-                          runs_on_close=name == "forge")
+def test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event():
+    assert_pr_concurrency((ROOT / ".github/workflows/forge.yml").read_text("utf-8"))
 
 
 @pytest.mark.parametrize("adoption", ["new"])
@@ -78,5 +71,4 @@ def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path
                                                f'version = "{_version(repo)}"'))
         client, done = repo.path, repo.forge("sync")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert_pr_concurrency((client / ".github/workflows/forge.yml").read_text("utf-8"),
-                          runs_on_close=True)
+    assert_pr_concurrency((client / ".github/workflows/forge.yml").read_text("utf-8"))

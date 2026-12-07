@@ -114,6 +114,13 @@ function card(row, focus = `card:${row.id}`) {
     idle && el('span', { class: 'now-tag', 'data-note': 'idle' }, idle)));
 }
 
+function mergedButton(row, focus) {
+  const detail = row.kind === 'task' ? [row.part_position, row.story_status].filter(Boolean) : [];
+  return el('button', { type: 'button', class: 'merged-button', title: row.title, 'data-focus': focus, onclick: open(row) },
+    row.title, detail.length > 0 && el('span', { class: 'merged-detail' },
+      detail.join(' · '), ' · ', el('span', { class: 'key' }, key(row.id))));
+}
+
 function more(name, title, entries, shown) {
   if (entries.length <= shown) return null;
   return el('button', { type: 'button', class: 'now-more', 'data-focus': `more:${name}`, 'aria-haspopup': 'dialog',
@@ -167,7 +174,7 @@ function stage([name, title], shown) {
   if (name === 'merged') {
     return el('section', { class: 'stage', 'aria-label': title }, head,
       rows.length ? el('ul', { class: 'done' }, rows.slice(0, MERGED).map((row) => el('li', {},
-        el('button', { type: 'button', title: row.title, 'data-focus': `card:${row.id}`, onclick: open(row) }, row.title))))
+        mergedButton(row, `card:${row.id}`))))
         : el('p', { class: 'note' }, 'None.'),
       more(name, title, rows, MERGED));
   }
@@ -217,8 +224,10 @@ function full(shown) {
   const panel = el('section', { class: 'list', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'now-list-title' },
     el('header', {}, el('h2', { id: 'now-list-title', tabindex: '-1', 'data-focus': 'list' }, `${list.title}, all ${entries.length}`),
       el('button', { type: 'button', class: 'now-close', 'data-focus': 'list-close', onclick: close }, 'Close')),
-    el('ul', {}, entries.map((entry) => el('li', {}, list.key === 'asks' ? ask(entry)
-      : list.key === 'stories' ? story(entry).firstChild : card(entry, `list:${entry.id}`)))));
+    el('ul', {}, entries.map((entry) => el('li', {},
+      list.key === 'merged' && entry.kind === 'task' ? mergedButton(entry, `list:${entry.id}`)
+        : list.key === 'asks' ? ask(entry) : list.key === 'stories' ? story(entry).firstChild
+          : card(entry, `list:${entry.id}`)))));
   panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
   return panel;
 }
