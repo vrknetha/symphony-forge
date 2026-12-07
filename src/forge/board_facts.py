@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import board_trends, repo, story, time_records
+from forge import board_trends, repo, story, task, time_records
 
 Item = dict[str, Any]
 
@@ -520,10 +520,6 @@ def work_state(row: Item) -> str:
             else "to do" if row["stage"] == "unstarted" else "in progress")
 
 
-def _branch(row: Item, state: Item) -> str:
-    return state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task" else f"fix/{row['id']}")
-
-
 def _entry(row: Item, reason: str, detail: str | None, since: Any, now: datetime) -> Item:
     at = time_records.when(since)
     return {"id": row["id"], "kind": row["kind"], "title": row["title"], "reason": reason, "detail": detail,
@@ -617,6 +613,31 @@ def blocked(top: Path, rows: list[Item], best: dict[str, Any], maps: list[Item],
     return sorted(found, key=lambda entry: (entry["seconds"] is None, -(entry["seconds"] or 0)))
 
 
+def _parts(text: str) -> dict[str, dict[str, str]]:
+    return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
+
+
+def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, history: Item
+                  ) -> tuple[str, str | None]:
+    parts = _parts(plan)
+    removed = tid not in parts
+    if removed:
+        path = f"plans/{key}.md"
+        state_path = repo.state_path(f"{key}/{tid}")
+        if state_path in history["dates"]:
+            commit = task._merge_commit(history["landed"], f"{key}/{tid}", top)
+            parts = _parts(story.show(top, commit, path) or "") if commit else {}
+        if tid not in parts and where != history["landed"]:
+            saved = where / path if isinstance(where, Path) else None
+            text = (saved.read_text(encoding="utf-8") if saved and saved.is_file()
+                    else history["docs"].get(f"{where}:{path}", ""))
+            parts = _parts(text)
+    if tid not in parts:
+        return "A part with no name yet", None
+    position = f"Part {list(parts).index(tid) + 1} of {len(parts)}"
+    return parts[tid].get("Name") or "A part with no name yet", position + (" · Removed from plan" if removed else "")
+
+
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
          person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
@@ -649,9 +670,24 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
             return "planning"
         return "no plan yet"
 
+    def merged_plan(key: str, children: dict[str, Item]) -> set[str]:
+        # A draft or an active plan read can change the next action while the approved work is merged.
+        for ref in dict.fromkeys((story.plan_ref(top, key, history), history["landed"])):
+            saved = story.state_of(top, key, ref, history)
+            text = history["docs"].get(f"{ref}:plans/{key}.md", "")
+            approval = saved.get("approval") or {}
+            digest = approval.get("hash")
+            approved_here = (digest == story.approval_hash(text) if digest
+                             else bool(approval) or saved.get("status") == "approved")
+            if approved_here:
+                ids = {f"{key}/{tid}" for tid in _parts(text)}
+                return ids if all(repo.state_path(item) in history["states"]
+                                  or children.get(item, {}).get("state") == "done" for item in ids) else set()
+        return set()
+
     counts: Item = {"stories": dict.fromkeys(STORY_STATES, 0), "parts": dict.fromkeys(WORK_STATES, 0),
                     "fixes": dict.fromkeys(WORK_STATES, 0), "finished_last_7_days": {"parts": 0, "fixes": 0}}
-    plans = {entry["id"]: entry["parts"] for entry in maps}
+    plans = {entry["id"]: entry for entry in maps}
     cutoff = (time_records.when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
 
     def recent(row: Item) -> bool:
@@ -660,18 +696,32 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     for key in dict.fromkeys([*plans, *(k for k, r in items.items() if r["kind"] == "story")]):
         row = items.get(key)
         state = story_state(key, row)
-        counts["stories"][state] += 1
         children = {child["id"]: child for child in (row or {}).get("children", [])}
         for child in children.values():
             child["state"] = work_state(child)
+        approved_merged = merged_plan(key, children) if row and state != "done" and key in approvals else set()
+        plan = plans.get(key, {})
+        if row and approved_merged:
+            state = "done"
+            row.update(stage="merged", status="All approved parts merged")
+            plan["stage"] = "merged"
         if row:
             row["state"] = state
+        counts["stories"][state] += 1
+        label = ("Story finished" if state == "done" else "Story in progress" if state == "building"
+                 else f"Story {state}")
+        for child in children.values():
+            if child["stage"] == "merged":
+                child["story_status"] = "All approved parts merged" if approved_merged else label
+        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
         if state not in ("done", "building", "approved, not started"):
             continue  # parts of a story not yet approved are not counted
-        for part in plans.get(key, []):
+        if approved_merged:
+            counts["parts"]["done"] += len(approved_merged)
+            continue
+        for part in plan.get("parts", []):
             child = children.get(part["id"])
             counts["parts"][child["state"] if child else "done" if part["status"] == "Merged" else "to do"] += 1
-        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
     for rel, (state, _) in best.items():
         name = rel.removeprefix(".factory/fixes/").removesuffix(".json")
         if not rel.startswith(".factory/fixes/") or state.get("kind") == "story-done":

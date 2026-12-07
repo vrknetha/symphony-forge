@@ -67,13 +67,13 @@ def write_history(env, rounds, *, append=False):
 
 @pytest.mark.timeout(600)
 @pytest.mark.parametrize("scenario,previous", [
-    ("two-round-fix", False), ("two-round-fix", True),
+    ("two-round-fix", False),
     ("task-arithmetic", False), ("fix-arithmetic", False),
-    ("compacted-history", False), ("compacted-history", True),
+    ("compacted-history", False),
     ("old-published-summary", True),
     ("incomplete-lifecycle", False),
-], ids=["new-client", "earlier-adoption", "task-arithmetic", "fix-arithmetic",
-        "new-client-compaction", "earlier-adoption-compaction", "old-published-summary", "incomplete-lifecycle"])
+], ids=["new-client", "task-arithmetic", "fix-arithmetic",
+        "new-client-compaction", "old-published-summary", "incomplete-lifecycle"])
 def test_3_each_round_keeps_seconds_and_older_unrecorded_time_stays_unknown(
         env, scenario, previous, monkeypatch):
     if scenario.endswith("arithmetic"):

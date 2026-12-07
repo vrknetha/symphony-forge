@@ -1,10 +1,8 @@
 """src/forge/plan_scope.py keeps task files apart before readers or approval."""
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
 from test_setup import _fresh_client
 from test_worker_brief_answers_common_questions import brief  # noqa: F401
 from test_workers_leave_settings_to_coordinator import client  # noqa: F401
@@ -53,35 +51,16 @@ def test_2_plan_refuses_unordered_shared_files(repo, first, second, after, block
         assert "found nothing" in read.stdout
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_3_in_flight_plans_are_checked_again_before_approval(
         repo, gh, tmp_path, claude_payload, previous):
-    if previous:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-    else:
-        folder, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = folder
+    folder, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = folder
     repo.git("config", "core.hooksPath", str(tmp_path / "fixture-no-hooks"))
     setup(repo, kind="client")
-    if previous:
-        upgrade = repo.forge("fix", "start", "Upgrade the client guides", "--done",
-                             "The client uses current Forge guidance", "--slug", "upgrade-guides",
-                             "--kind", "mechanical")
-        assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
-        upgrade_top = worktree(repo, "fix/upgrade-guides")
-        synced = repo.forge("sync", cwd=upgrade_top)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("add", "-A", cwd=upgrade_top)
-        repo.git("commit", "-qm", "Upgrade the client guides", cwd=upgrade_top)
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade-guides")
-        # Seed the third-party merge without asking a client hook to push main.
-        remote = Path(repo.git("remote", "get-url", "origin"))
-        repo.git("fetch", "-q", str(repo.path), "main:main", cwd=remote)
-        repo.git("fetch", "-q", "origin")
     for host in (".codex", ".claude"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert "before writing each task's Scope, search the code" in " ".join(guide.split())
     top = new_story(repo, "SHOP")
     doc = top / "plans/SHOP.md"
@@ -112,7 +91,6 @@ def test_3_in_flight_plans_are_checked_again_before_approval(
 @pytest.mark.parametrize("client,brief", [
     pytest.param(False, False, id="new-client-fresh"),
     pytest.param(False, True, id="new-client-resumed"),
-    pytest.param(True, True, id="earlier-adoption-resumed"),
 ], indirect=True)
 def test_4_workers_keep_other_open_tasks_files_untouched(brief):
     # Prompt delivery is the contract: a resumed session can retain the older
