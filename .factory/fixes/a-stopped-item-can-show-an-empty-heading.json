@@ -1,6 +1,13 @@
 {
   "base": "5734a3d66054a41da0d3d3587c96f5b4273a61f2",
   "branch": "fix/a-stopped-item-can-show-an-empty-heading",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f91-52f2-76d2-8c38-7fb48b5479f8",
+    "head": null,
+    "start": "d1da0370b32ae66d7adec4bab361b65338f2b85e"
+  },
   "done_when": "When land or close stops an item, the runner notice, forge next and the builder brief show the same first failed test or proof line, falling back to the actual refusal text when neither is available.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
