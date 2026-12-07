@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ten_closes_wait_for_no_quota.py\tThe simultaneous close test failed in CI and passed in isolation locally.",
+      "kind": "bug",
+      "path": "tests/test_ten_closes_wait_for_no_quota.py",
+      "line": 17,
+      "text": "The simultaneous close test failed in CI and passed in isolation locally.",
+      "from": "worker",
+      "item": "FORGE-RETIREMIGRATE-1/COMMAND",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

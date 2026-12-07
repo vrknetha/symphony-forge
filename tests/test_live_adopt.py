@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from test_close import run
-from test_migrate import _review_and_checks
+from conftest import ROOT, _install
+from test_close import CLEAN, CODEX_STUB, PIN, run
 
 STORY = "FORGE-LIVE-1"
 BRANCH, ITEM = "fix/adopt-forge", "adopt-forge"
@@ -38,6 +40,28 @@ def _snapshot(repo) -> list[str]:
             repo.git("worktree", "list", "--porcelain"), " ".join(sorted(os.listdir(hooks)))]
 
 
+def _review_and_checks(repo, gh, tmp_path, monkeypatch) -> None:
+    """A clean review and the app checks for the first pull request."""
+    skill = tmp_path / "autoreview"
+    (skill / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "tests" / "stubs" / "autoreview", skill / "scripts" / "autoreview")
+    (skill / ".upstream-sha").write_text(PIN + "\n", "utf-8")
+    (tmp_path / "reviews.json").write_text(json.dumps([CLEAN]), "utf-8")
+    monkeypatch.setenv("AUTOREVIEW", str(skill / "scripts" / "autoreview"))
+    monkeypatch.setenv("AUTOREVIEW_STUB", str(tmp_path / "reviews.json"))
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "0")
+    monkeypatch.delenv("CODEX_BIN", raising=False)
+    _install(repo.bin, "codex", CODEX_STUB.format(python=sys.executable))
+    _install(repo.bin, "npm", f"#!{sys.executable}\n")
+    gh.respond("pr", "list", stdout="[]")
+    gh.respond("pr", "create", stdout="https://github.com/acme/shop/pull/7\n")
+    gh.respond("pr", "edit")
+    gh.respond("pr", "ready")
+    gh.respond("api", "--paginate", "--jq", ".check_runs[]",
+               stdout="".join(json.dumps(run(name)) + "\n" for name in ("build", "lint", "tests")))
+    gh.respond("api", "--paginate", "--jq", ".statuses[]", stdout="")
+
+
 def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     _live_app(repo)
     main = repo.git("rev-parse", "main")
@@ -51,7 +75,8 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     # The default branch is untouched; the work is one commit on the fix branch.
     assert repo.git("rev-parse", "main", "origin/main").split() == [main, main]
     assert repo.git("rev-list", f"main..{BRANCH}").count("\n") == 0
-    cfg = tomllib.loads(repo.git("show", f"{BRANCH}:forge.toml"))
+    config = repo.git("show", f"{BRANCH}:forge.toml")
+    cfg = tomllib.loads(config)
     assert (cfg["repo"], cfg["stage"], cfg["merge"], cfg["test"]) == (
         "client", "live", "human", "npm ci && npm test")
     # Adoption now requires Forge's app-test job beside the client's checks.
@@ -79,15 +104,13 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     assert "Dockerfile" not in repo.git("ls-tree", "-r", "--name-only", BRANCH)
     assert not [call for call in gh.calls() if call[:1] == ["api"]]
 
-    # It closes like a migration: Forge's own check waits until Forge is on the default branch,
-    # and a human merges.
+    # Forge's own check waits until Forge is on the default branch, and a human merges.
     _review_and_checks(repo, gh, tmp_path, monkeypatch)
-    gh.respond("api", "--paginate", "--jq", ".check_runs[]",
-               stdout="".join(json.dumps(run(name)) + "\n" for name in ("build", "lint", "tests")))
     closed = repo.forge("close", ITEM, cwd=where)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert closed.stdout.splitlines()[-1] == (
         f"Ready: {ITEM} has a clean review and green checks. A human merges its pull request.")
+    assert repo.git("show", f"{BRANCH}:forge.toml") == config
     assert not [call for call in gh.calls() if call[:3] == ["api", "--method", "PUT"]]
 
     # Once it merged, close switches protection on, keeping the team's own rules.
