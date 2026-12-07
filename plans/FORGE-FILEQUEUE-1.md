@@ -7,6 +7,8 @@
 - In the first release, Forge runs overlapping items one at a time and tells you which item and file are holding up the next one. (Source: the owner's story brief, 7 Dec 2026)
 - Later in the same story, Forge can combine two small unbuilt items into one pull request or start a part on top of one built parent. (Source: the owner's story brief, 7 Dec 2026)
 
+Design: docs/design/FORGE-FILEQUEUE-1/ (c59c9ac161766a78a73c13bdbe46c921d5eab943)
+
 ## Why
 
 Forge checks some overlaps when parts start and warns about shared files after branches have changes, but it leaves the owner to decide which item should merge first.
@@ -56,3 +58,6 @@ New moving parts: shared file-ordering logic for items 1, 2 and 4, a file-wait e
 ### Question for the owner
 
 Can you add the terminal flow for combining two queued items and undoing the combination, including whether and when Forge should ask you to confirm?
+
+Owner answer (7 Dec 2026): use the flow in docs/design/FORGE-FILEQUEUE-1/. Forge combines two items without asking when both are unbuilt, together change at most five code files and change no interface. It tells the owner, and `forge fix split "<title>"` undoes it. Forge asks first only when forge.toml sets `combine = "ask"`.
+
