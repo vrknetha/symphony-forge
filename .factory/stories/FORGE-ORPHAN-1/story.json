@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-ORPHAN-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T08:13:08.532615+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Forge finds and finishes missing work automatically",
+  "touches": 0
+}
