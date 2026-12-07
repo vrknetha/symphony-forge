@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-PRUNE-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T01:06:45.684683+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:50:32.342062+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep Forge fast as finished work grows",
