@@ -19,7 +19,7 @@
       "gain": 4,
       "harm": 2,
       "line": 90,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -55,53 +55,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "83367c38635e20fd3e5aec1698c40ec5a1080962af71441fe3d843c1b94dcfe6",
-    "changed": "32ed6cdbdcc40e0acb48f0c0f29a991cb4e885390d11a8609b106318c75fc21f",
-    "commit": "0f6298854429c009c2783223cefda15914994683",
+    "branch_diff": "63eba43026ed685705189054cdeb4b88efefc80696ea470c3f5e0453737fe2d0",
+    "changed": "1b13fb120d28df5af51664f312c64bb38515cf196356aebcd90a34cb606672ff",
+    "commit": "5b36f408d593856474f23df3acc3f008197c512b",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Not done\nCase: normal use - close or land fails in a git or gh subprocess (such as gh pr create/ready in src/forge/close.py:927, git fetch in src/forge/land.py:214, or git push in src/forge/merge.py:250), raising subprocess.CalledProcessError.\n\n`stops.track_refusal` (src/forge/stops.py:90) catches only `repo.Refused`. When a subprocess raises `CalledProcessError`, `track_refusal`'s `finally` block clears `refusals[item]` instead of saving the refusal, and `src/forge/cli.py:255-258` converts the error to `repo.Refused` (`\"<cmd> failed: <problem>\\nNext: check the error above and rerun the command\"`) outside `track_refusal`. Because `land._land_one`'s `except repo.Refused` block also does not run, stdout has no `Stopped:` marker; `stops._notice_body` (src/forge/stops.py:471-489) gets an empty `stop_reason` and falls back to the first non-empty output line (such as `\"Removed 1 finished folders.\"` from src/forge/land.py:145 or `\"Closing <item>.\"` from src/forge/land.py:270), while direct `close`/`land` stops omit the refusal from `forge next` and the next builder brief. This leaves the Done-when unmet: \"When land or close stops an item, the runner notice, forge next and the builder brief show the same first failed test or proof line, falling back to the actual refusal text when neither is available.\"",
-        "file": "src/forge/stops.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 90,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: When land or close stops on a git/gh error, notice, forge next and brief miss the refusal text",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a task or fix stops in close or land (recording data[\"refusals\"][item]), then its story is dropped, its part is removed from the plan (whose worktree doctor.tidy_finished intentionally keeps at src/forge/doctor.py:307-310), or its pull request merges while its worktree stays on disk.\n\n`stops.open_list` (src/forge/stops.py:214-216) filters stopped and parked items with `repo.ITEM.fullmatch(item)` and `_still_waiting(top, item, landed)` so merged, dropped, and removed-part items disappear from `forge next`. The new loop in `stops.full_report` (src/forge/stops.py:271-274) iterates `data.get(\"refusals\", {}).keys() - parked_items` without checking `_still_waiting` or `repo.ITEM.fullmatch`. Because `_sig` (src/forge/stops.py:57-73) hashes only the worktree's `HEAD`, state file, and codex question, none of which change when the story is dropped, the part is removed, or the branch merges on `origin/main`, `stop_reason` still matches and resurrects `<item> needs you:` for finished or dropped items (even items `open_list` just filtered out). In addition, neither `stops.lift` (src/forge/stops.py:135-152) nor `stops.summary` (src/forge/stops.py:628-645) removes entries from `data[\"refusals\"]`, so dead entries accumulate in `runner.json` and trigger `_sig` (`git rev-parse`) on every `forge next`.",
-        "file": "src/forge/stops.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 271,
-        "priority": "P1",
-        "title": "full_report shows stale refusals for finished or dropped items and never prunes runner.json",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a settings/generated-only fix fails a non-pytest command (such as lint or typecheck with no named failed tests), or a docs-only PR fails forge-pr-check and worker._failing reads the raw job log via the jobs API.\n\n`stops.track_refusal` (src/forge/stops.py:107) treats every line starting with `\"Done-when proof:\"` as failure evidence. However, Forge also emits non-failure informational lines with that prefix: `src/forge/proof.py:289` (`\"Done-when proof: Forge's own settings or generated files only; no Done-when test needed.\"`, appended to `state[\"tests\"]` in `src/forge/review.py:685-689,709` even when the test command failed), `src/forge/prcheck.py:916` (`\"Done-when proof: CI treats this change as docs only and skips tests; only test names on the branch are checked.\"`, printed before `forge-pr-check` refuses on a missing/stale/blocked review), and the warning in `src/forge/proof.py:459-460` (`\"... The review judges it.\"`). When `named` is empty, `evidence[0]` picks the non-failure informational line instead of the actual refusal text (or the failing proof line after a replay warning).",
-        "file": "src/forge/stops.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 107,
-        "priority": "P1",
-        "title": "track_refusal reports passing Done-when proof info lines as the stop reason",
-        "work": 1
-      }
-    ],
-    "id": "dd2f7b6c-a902-4b3a-a152-2411c6d0f134",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cb1eaeb6-f3c1-4d12-a6df-c01866ac4c6c",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -114,7 +77,7 @@
     "tests/test_land_checks.py",
     "tests/test_runner_stops_one_item_and_tells_the_owner.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T08:07:39.519135+00:00",
@@ -133,6 +96,10 @@
       "at": "2026-12-07T08:44:28.282447+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T08:53:41.416218+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
