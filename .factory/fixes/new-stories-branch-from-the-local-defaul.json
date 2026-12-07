@@ -5,6 +5,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/land.py",
     "src/forge/planrun.py",
@@ -14,12 +15,24 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T13:08:37.643957+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T13:19:27.649616+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand."
+  "stuck": {
+    "close": null,
+    "head": "1ef10f9bb4b5d0e55866193881ce5d4d6fc2afc8",
+    "keys": {},
+    "round": null
+  },
+  "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand.",
+  "worker": "codex"
 }
