@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f96-9e31-7e21-9076-a89ab9a5fd13",
+    "head": null,
+    "start": "1a10d9ea6798408b19a96bdc0affa1bd14043c11"
+  },
   "doc": "plans/FORGE-LANDOUTCOME-1.md",
   "status": "planning",
   "steps": [
