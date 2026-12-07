@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, design, machine, repo, story
+from forge import __version__, design, machine, owner_touches, repo, story
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. Please "
@@ -96,14 +96,25 @@ def hook(args: Any) -> int:
         try:
             _approve(top, payload, tool)
         except repo.Refused as refusal:
-            if answered and refusal.entry is not REFUSALS["dropped"] and not _antigravity_input(payload):
-                _touch(top)
             last_refusal(top).write_text(str(refusal).partition("\nNext: ")[0], encoding="utf-8")
             raise
         last_refusal(top).unlink(missing_ok=True)
     elif not _antigravity_input(payload):
-        _touch(top)
+        _touch(top, payload)
     return 0
+
+
+def author(top: Path, key: str) -> dict[str, str] | None:
+    """The approval commit's own author, independent of the plan's assignee."""
+    def read():
+        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
+                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
+        found = {}
+        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
+            for rel in paths.splitlines():
+                found.setdefault(rel, {"name": name, "email": email})
+        return found
+    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
 
 
 def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
@@ -222,7 +233,8 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
                 "runtime": runtime, "session": session, "event": event,
                 "round": int(notes.get("round") or 1)}
-    state.update(status="approved", approval=approval, touches=state.get("touches", 0) + 1)
+    state.update(status="approved", approval=approval)
+    owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)
     heading = re.search(r"^# (.+)$", doc, re.M)
     title = heading[1] if heading else key
@@ -349,13 +361,16 @@ def _asks_approval(payload: dict[str, Any]) -> bool:
         for question in questions)
 
 
-def _touch(top: Path) -> None:
+def _touch(top: Path, payload: dict[str, Any]) -> None:
     """Add a human touch to the story, task or fix this checkout works on; elsewhere, nothing."""
     item = _item_here(top)
     state = repo.read_state(item, top) if item else None
     if state is None or (story.KEY.fullmatch(item) and state.get("status") == "dropped"):
         return
-    state["touches"] = state.get("touches", 0) + 1
+    session, event = _text(payload.get("session_id")), _text(payload.get("tool_use_id"))
+    if not session or not event:
+        return
+    owner_touches.capture(top, item, state, f"question:{session}:{event}")
     repo.write_state(item, state, top)
 
 

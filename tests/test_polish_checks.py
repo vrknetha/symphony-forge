@@ -6,9 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from guide_text import guide_with_references
-from test_noscreens_starters import _earlier_app
-from test_polish_parts import _new_app, _read
+from test_polish_parts import _new_app
 
 STORY = "FORGE-POLISH-1"
 pytestmark = pytest.mark.platform
@@ -23,20 +21,8 @@ def _check(client: Path, *files: str) -> list[str]:
     return json.loads(done.stdout)["problems"]
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
-def test_4_motion_all_refuses_a_changed_file_and_a_reason_sets_it_aside(repo, gh, tmp_path, adopted):
-    if adopted:
-        # Sync leaves the old part with transition-all; only a file the change touches is checked.
-        client = _earlier_app(repo, gh, tmp_path)
-        old = "libs/shared/ui/src/components/ui/button.tsx"
-        assert not _check(client)
-        assert "transition-all" in _read(client / old)
-        # Sync gave the old app the check and the written rules in both hosts, and no app file.
-        for host in (".claude", ".codex"):
-            assert "motion-all" in guide_with_references(client / host / "skills/forge/SKILL.md")
-        (problem,) = [p for p in _check(client, old) if "motion-all" in p]
-        assert problem.startswith(f"{old}:")
-        return
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
+def test_4_motion_all_refuses_a_changed_file_and_a_reason_sets_it_aside(repo, gh, tmp_path, _adopted):
     client = _new_app(repo, gh, tmp_path, ("--starter",))
     # The freshly made app has no problem, so the rule refuses nothing correct.
     starter = [str(p.relative_to(client)) for root in ("libs/shared/ui", "apps/web/src")

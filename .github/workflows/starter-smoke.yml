@@ -5,182 +5,82 @@ on:
     - cron: '0 3 * * *'
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
 
 jobs:
-  select:
+  smoke:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    outputs:
-      starter_smoke: ${{ steps.areas.outputs.starter_smoke }}
-      starter_smoke_args: ${{ steps.areas.outputs.starter_smoke_args }}
-      organisation_invites_smoke: ${{ steps.areas.outputs.organisation_invites_smoke }}
-      organisation_invites_smoke_args: ${{ steps.areas.outputs.organisation_invites_smoke_args }}
-      member_removal_smoke: ${{ steps.areas.outputs.member_removal_smoke }}
-      member_removal_smoke_args: ${{ steps.areas.outputs.member_removal_smoke_args }}
-      python_starter_smoke: ${{ steps.areas.outputs.python_starter_smoke }}
-      python_starter_smoke_args: ${{ steps.areas.outputs.python_starter_smoke_args }}
-      python_database_kinds_smoke: ${{ steps.areas.outputs.python_database_kinds_smoke }}
-      python_database_kinds_smoke_args: ${{ steps.areas.outputs.python_database_kinds_smoke_args }}
-      python_feature_api_smoke: ${{ steps.areas.outputs.python_feature_api_smoke }}
-      python_feature_api_smoke_args: ${{ steps.areas.outputs.python_feature_api_smoke_args }}
-      python_feature_history_smoke: ${{ steps.areas.outputs.python_feature_history_smoke }}
-      python_feature_history_smoke_args: ${{ steps.areas.outputs.python_feature_history_smoke_args }}
-      python_feature_permissions_smoke: ${{ steps.areas.outputs.python_feature_permissions_smoke }}
-      python_feature_permissions_smoke_args: ${{ steps.areas.outputs.python_feature_permissions_smoke_args }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: starter-smoke
+            timeout: 60
+            step: Run the real starter stack and browser flows
+            args: >-
+              tests/test_starter_tree.py tests/test_libs_layout.py tests/test_starter_lint_settings.py
+              tests/test_one_company.py tests/test_defaults_*.py tests/test_database_*.py
+              tests/test_module_schemas.py tests/test_feature_projects.py tests/test_feature_command.py
+              tests/test_feature_access.py tests/test_mcp.py tests/test_agent_ready.py tests/test_request_log.py
+              tests/test_mcp_resources.py tests/test_proxy_error_pages.py tests/test_noscreens_rules.py
+              tests/test_notifications.py tests/test_assistant_*.py
+              -k "not python and not test_2_admins_invite_by_email_and_members_cannot_change_roles_or_invite" -q -x -n 0 --timeout=1800
+          - name: organisation-invites-smoke
+            timeout: 60
+            step: Run organisation invites against both starter stacks
+            args: >-
+              tests/test_defaults_organisations.py::test_2_admins_invite_by_email_and_members_cannot_change_roles_or_invite -q -x -n 0 --timeout=3300
+          - name: member-removal-smoke
+            timeout: 30
+            step: Run the TypeScript and Python member removal flows
+            args: >-
+              tests/test_member_removal.py -q -x -n 0 --timeout=1800
+          - name: python-starter-smoke
+            timeout: 60
+            step: Run the Python starter stack and browser flows
+            args: >-
+              tests/test_python_starter.py tests/test_libs_layout.py tests/test_starter_lint_settings.py
+              tests/test_database_*.py tests/test_feature_projects.py tests/test_mcp.py tests/test_mcp_resources.py
+              tests/test_noscreens_rules.py tests/test_assistant_*.py
+              -k "python and not test_5_feature_columns_come_from_the_kind_table" -q -n 0 --timeout=1800
+          - name: python-database-kinds-smoke
+            timeout: 45
+            step: Run the Python field-kind stack and browser flows
+            args: >-
+              'tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[python]' -q -n 0 --timeout=1800
+          - name: python-feature-api-smoke
+            timeout: 45
+            step: Run the Python feature API stack
+            args: >-
+              tests/test_feature_command.py -k "python and test_2_the_new_feature_works_like_projects" -q -n 0 --timeout=1800
+          - name: python-feature-history-smoke
+            timeout: 45
+            step: Run the Python feature history and generated tests
+            args: >-
+              tests/test_feature_command.py -k "python and test_4_the_feature_keeps_history_and_its_tests_pass_at_once" -q -n 0 --timeout=1800
+          - name: python-feature-permissions-smoke
+            timeout: 45
+            step: Run the Python feature permission checks
+            args: >-
+              tests/test_feature_access.py -k "feature-python and test_3_each_feature_checks_its_permissions" -q -n 0 --timeout=1800
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - id: areas
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python scripts/smoke_select.py "$BASE_SHA" >> "$GITHUB_OUTPUT"
-          else
-            python scripts/smoke_select.py --all >> "$GITHUB_OUTPUT"
-          fi
-
-  starter-smoke:
-    needs: select
-    if: needs.select.outputs.starter_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the real starter stack and browser flows
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.starter_smoke_args }}
-
-  organisation-invites-smoke:
-    needs: select
-    if: needs.select.outputs.organisation_invites_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run organisation invites against both starter stacks
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.organisation_invites_smoke_args }}
-
-  member-removal-smoke:
-    needs: select
-    if: needs.select.outputs.member_removal_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the TypeScript and Python member removal flows
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.member_removal_smoke_args }}
-
-  python-starter-smoke:
-    needs: select
-    if: needs.select.outputs.python_starter_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the Python starter stack and browser flows
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.python_starter_smoke_args }}
-
-  python-database-kinds-smoke:
-    needs: select
-    if: needs.select.outputs.python_database_kinds_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the Python field-kind stack and browser flows
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.python_database_kinds_smoke_args }}
-
-  python-feature-api-smoke:
-    needs: select
-    if: needs.select.outputs.python_feature_api_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the Python feature API stack
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.python_feature_api_smoke_args }}
-
-  python-feature-history-smoke:
-    needs: select
-    if: needs.select.outputs.python_feature_history_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: astral-sh/setup-uv@v6
-      - name: Run the Python feature history and generated tests
-        env:
-          FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.python_feature_history_smoke_args }}
-
-  python-feature-permissions-smoke:
-    needs: select
-    if: needs.select.outputs.python_feature_permissions_smoke == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
+          fetch-depth: ${{ matrix.name == 'starter-smoke' && '0' || '1' }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: astral-sh/setup-uv@v6
       - name: Preload the Python starter database image from Amazon ECR Public
+        if: matrix.name == 'python-feature-permissions-smoke'
         run: |
           image=$(docker compose -f src/forge/templates/starter-python/compose.test.yml config --format json | jq -er '.services.database.image')
           docker pull "public.ecr.aws/docker/library/$image"
           docker tag "public.ecr.aws/docker/library/$image" "$image"
-      - name: Run the Python feature permission checks
+      - name: ${{ matrix.step }}
         env:
           FORGE_STARTER_LIVE: '1'
-        run: uv run --frozen --python 3.11 pytest ${{ needs.select.outputs.python_feature_permissions_smoke_args }}
+        run: uv run --frozen --python 3.11 pytest ${{ matrix.args }}

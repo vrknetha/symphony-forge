@@ -69,13 +69,8 @@ def test_1_a_check_wait_admits_independent_close_but_keeps_order_and_backpressur
     # Queued, running and green now arrive in separate minute-long snapshots.
     # A 45-second progress deadline expires before the next snapshot can refresh.
     monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
-    base = _fix(env, monkeypatch, "base", 1, {"shared.py": _edit(1, "base")})
-    main = env.repo.path
-    try:
-        env.repo.path = base
-        _fix(env, monkeypatch, "child", 2, {"child.py": "CHILD = True\n"})
-    finally:
-        env.repo.path = main
+    _fix(env, monkeypatch, "base", 1, {"shared.py": _edit(1, "base")})
+    _fix(env, monkeypatch, "child", 2, {"child.py": "CHILD = True\n"}, parent="fix/base")
     _fix(env, monkeypatch, "shared", 3, {"shared.py": _edit(7, "shared")})
     _fix(env, monkeypatch, "independent", 4, {"independent.py": "READY = True\n"})
     # Keep the borrowed place busy until base requests it back. Base must wait for

@@ -126,7 +126,7 @@ main:not([hidden]):has(> .now) {
   font-weight: 600;
 }
 
-.ask-title, .chip-title, .story-title, .done button {
+.ask-title, .chip-title, .story-title, .merged-button {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -134,7 +134,7 @@ main:not([hidden]):has(> .now) {
 }
 
 /* A card, a Needs you card, a story in the rail or a merged line shows its whole title: it wraps, and a word longer than the box breaks. */
-.ask-title, .chip-title, .story-title, .done button {
+.ask-title, .chip-title, .story-title, .merged-button {
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;
@@ -269,13 +269,19 @@ main:not([hidden]):has(> .now) {
 
 .done li + li { border-top: 1px solid var(--line); }
 
-.done button {
+.merged-button {
   width: 100%;
   border: 0;
   padding: 6px 0;
   background: none;
   font-size: var(--size-label);
   line-height: 16px;
+}
+
+.merged-detail {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 400;
 }
 
 .rail, .list {

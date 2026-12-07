@@ -1,0 +1,90 @@
+{
+  "branch": "task/FORGE-DESIGNSKILLS-1-PIN",
+  "chat": {
+    "approval": "13816a7fcd909bbdfca4865089e661ae4f31452e4319301c6607a4b0789bda1c",
+    "claude": null,
+    "conversation": "01a241b1-d6c1-7440-befe-00e11873c6d9",
+    "head": null,
+    "start": "b8dd4ad5a30e6c79b01e1f35a45c2d1da5de3a41"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/skills/emil-design-eng/SKILL.md",
+      "file": "src/forge/templates/skills/emil-design-eng/SKILL.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 645,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: emil-design-eng now links to ../choreograph/SKILL.md, which only BUNDLE ships and only to frontend repos",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2df206d31df76860496a71389487b59aa13d33c1a6416935ebd8c242c7555b2d",
+    "changed": "ad59759c49839d353a52a7b1b4f2d2e77acb3ff3540c0c2c6701626209367b87",
+    "commit": "8c4a0201dc5452275cb59fe0727d583cdc324028",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nCarried from round 1 as required for not-fixed findings; it is recorded as known and lived with, and nothing changed since then. The upstream emil-design-eng SKILL.md still points to `../choreograph/SKILL.md` at lines 645 and 684. This branch ships no choreograph skill, and BUNDLE will ship it only to frontend repos. Case: rare - a builder in a non-frontend client follows the stagger advice and finds no choreograph skill.",
+        "file": "src/forge/templates/skills/emil-design-eng/SKILL.md",
+        "gain": 1,
+        "harm": 1,
+        "line": 645,
+        "priority": "P2",
+        "title": "Later: emil-design-eng now links to ../choreograph/SKILL.md, which only BUNDLE ships and only to frontend repos",
+        "work": 1
+      }
+    ],
+    "id": "a3441508-6fdf-498b-b8a5-867263314771",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T15:34:21.105061+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T15:35:00.633665+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T15:42:10.321996+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T16:05:15.919933+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:09:29.009158+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9304b499-9e03-49e2-92e0-84e995d2efa6",
+    "head": "fc2fa28345ddeff496f9a7e82cea668b6261190a",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}
