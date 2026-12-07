@@ -151,9 +151,12 @@ def work(args: argparse.Namespace) -> None:
 
 def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
+    from forge import stops
+
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
         match, top = checkout(item, tool)
+        repo.command_fact("worker stop reason", top, dict)[item] = stops.stop_reason(top, item, top)
         default = repo.default_branch(top)
         first = ""
         with codex.hold(top, item, "Build"):
@@ -192,6 +195,7 @@ def _work(args: argparse.Namespace) -> bool:
     selected = getattr(args, "tool", None)
     match, top, merge_first, recovered = prepare(item, selected)
     repo.command_fact("prepared work", top, dict).pop(item)
+    stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
     if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
             and not merge_first and note is None and not codex.record(top, item).get("question")):
         return False  # Land can close the completed build without spending another repair round.
@@ -363,9 +367,10 @@ def _work(args: argparse.Namespace) -> bool:
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
                                    round_number)
-        brief = merge_first + brief
+        prefix = merge_first + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else "")
+        brief = prefix + brief
         if fresh_brief:
-            fresh_brief = merge_first + fresh_brief
+            fresh_brief = prefix + fresh_brief
         state["status"] = "fixing" if findings or failing else "working"
         state["worker"] = family
         if selected:
@@ -479,6 +484,7 @@ def _work(args: argparse.Namespace) -> bool:
                         brief, _ = _brief(match, top, state, findings, failing, note, question,
                                           round_number, continued=True,
                                           changes=_changes(top, saved.get("head") or saved["start"]))
+                        brief = prefix + brief
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
@@ -720,7 +726,8 @@ def _failing(branch: str) -> list[tuple[str, str]]:
                           if "Failed tests:" in lines[n]), len(lines))
             end = next((n + 1 for n in range(start, len(lines))
                         if "Full test log:" in lines[n]), start)
-            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end)))
+            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end))
+                            | {n for n, line in enumerate(lines) if "Done-when proof:" in line})
             failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
     return failing
 

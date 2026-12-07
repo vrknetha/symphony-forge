@@ -185,7 +185,8 @@ def land(args: argparse.Namespace) -> int:
                 stops.lift(main_root, item)
             if not tool:
                 top = close._worktree(item)
-            return _land_one(args, item, top, queued)
+            with stops.track_refusal(main_root, item, top):
+                return _land_one(args, item, top, queued)
     finally:
         _release_lock()
 
