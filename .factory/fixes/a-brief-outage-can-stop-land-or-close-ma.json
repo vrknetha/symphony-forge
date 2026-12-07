@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/checks.py",
     "src/forge/github.py",
@@ -17,13 +18,25 @@
     "tests/test_land_recovers_routine_stops.py",
     "tests/test_land_waits_for_check_progress.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T17:01:13.650261+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:05:15.906936+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0de33573589f2023f8beb67cf7f60b1e753e7652",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A brief outage can stop land or close, make a GitHub check wait look stalled, or use up Autoreview\u2019s attempts for genuine review failures."
+  "why": "A brief outage can stop land or close, make a GitHub check wait look stalled, or use up Autoreview\u2019s attempts for genuine review failures.",
+  "worker": "codex"
 }
