@@ -96,7 +96,9 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
             logs = [log for _, log in worker._failing(repo.current_branch(tree))]
         elif error.entry is merge.REFUSALS["retest_failed"]:
             logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
-        if error.entry is not checks.REFUSALS["wait_ended"]:
+        # Worker questions have their own record so answers on another machine can clear them.
+        if error.entry not in (checks.REFUSALS["wait_ended"], close.REFUSALS["question"],
+                               worker.REFUSALS["question"]):
             named = []
             proof = []
             for log in logs:

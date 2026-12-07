@@ -16,6 +16,7 @@ from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _n
 STORY = "FIX-A-STOPPED-ITEM-CAN-SHOW-AN-EMPTY-HEADING"
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("command, evidence", [
     ("close", "test"), ("runner", "test"), ("runner", "proof"), ("close", "refusal"),
     ("close", "github"), ("runner", "github"),
