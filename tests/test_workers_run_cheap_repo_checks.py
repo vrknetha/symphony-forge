@@ -9,7 +9,7 @@ def test_1_workers_run_cheap_checks_before_the_round_ends(client):
     # Prompt delivery is the independent contract. Losing this instruction defers
     # cheap failures to CI; existing CI guidance tests only protect that handoff.
     # The model stub records delivered instructions, not the asserted behavior.
-    # New and earlier-adopted clients use real work and sync, with no new seam.
+    # New clients use real work and sync, with no new seam.
     log = install_claude(client)
     started = client.forge("fix", "start", "Correct spelling", "--done",
                            "Correct the spelling", "--kind", "mechanical")

@@ -49,9 +49,7 @@ GUIDE_ONLY = [
     "change the same files.",
     "When you write the next plan or fix for a Python app and `git ls-files` lists one or both of "
     "those paths, offer the owner the move-over fix in one line, before more API parts.",
-    "On a yes, run `forge start` in the main checkout, on the default branch, not in a story, "
-    "part or fix checkout: a fix started in one of those stacks on that item and cannot merge "
-    "before it.",
+    "On a yes, run `forge start` from any work folder.",
     f"The fix changes six files ({SIX}), one over the five-code-file limit of a fix, so before the "
     'worker starts, run `forge fix allow-large "Move the API contract and its types out of git"` '
     "in the new fix's folder, as for any fix that corrects one kind of problem in every place it "
@@ -112,7 +110,8 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     new = set((repo.path / ".gitignore").read_text("utf-8").splitlines())
     # Every old rule stays (the earlier starter's `.env` rule keeps secrets out of git).
     assert old <= new, old - new
-    assert new - old <= {"forge.local.toml"}, new - old
+    # Forge may also keep its generated screenshots out of git.
+    assert new - old <= {"forge.local.toml", ".forge/screens/"}, new - old
 
 
 @pytest.mark.platform

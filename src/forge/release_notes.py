@@ -14,12 +14,17 @@ PART = ("## Known Forge issues\n\nOpen known issues in this Forge release, from 
         "that fixes an issue removes it from this list.\n\n")
 
 
-def _key(version: str) -> tuple[int, ...]:
+def version_order(version: str) -> tuple[int, ...]:
     """Numbers of vX.Y.Z; a prerelease such as v1.2.3-rc.1 comes before its release."""
-    found = re.match(r"(\d+)\.(\d+)\.(\d+)(.*)", version.removeprefix("v"))
-    if not found:
+    found = re.match(r"v?(\d+)\.(\d+)\.(\d+)(.*)", version)
+    return (*map(int, found.groups()[:3]), 0 if found[4] else 1) if found else ()
+
+
+def _key(version: str) -> tuple[int, ...]:
+    order = version_order(version)
+    if not order:
         raise ValueError(f"unreadable version {version!r}")
-    return (*map(int, found.groups()[:3]), 0 if found[4] else 1)
+    return order
 
 
 def releases() -> list[tuple[str, dict[str, list[str]]]]:

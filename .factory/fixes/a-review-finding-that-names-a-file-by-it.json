@@ -1,0 +1,123 @@
+{
+  "base": "b25d85a682deeb2aeb0eb43e9b99a9cbd5d39fb7",
+  "branch": "fix/a-review-finding-that-names-a-file-by-it",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a249b1-8eb6-7030-92e8-cb4ef6306cd5",
+    "head": null,
+    "start": "b7fc602f5b39964ac96c25d488892c081edcf094"
+  },
+  "done_when": "A review whose findings name files by an absolute path inside the checkout is kept, and those findings show the repo-relative path with no second review run.",
+  "fix_kind": "backend",
+  "kind": "fix",
+  "known": [
+    {
+      "area": "main.validate_paths() in src/forge/review_process.py",
+      "file": "src/forge/review_process.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 121,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Checkout paths cited through a symlink alias are discarded",
+      "work": 2
+    },
+    {
+      "area": "test_1_close_keeps_a_finding_citing_an_absolute_checkout_path() in tests/test_close_keeps_checkout_absolute_paths.py",
+      "file": "tests/test_close_keeps_checkout_absolute_paths.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 30,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted: code works; only the mixed-case test case is skipped on Linux; follow-up",
+      "round": 1,
+      "security": false,
+      "title": "Test: Checkout paths cited through a symlink alias are kept in one review",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0476100e903e926116436101d1618df36c06aa454153e4a6ff0c03cd94d996d4",
+    "changed": "52de9c430510dbaeab9e991da7ed2a519f03ad82f4b7fa2d71eb3f8098eed332",
+    "commit": "97b48dbffe689303bb87f6c2a55e35b9f7993a9e",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f07e6642-145c-4e91-a691-7dfce5a50f51",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-25T08:12:58.875500+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-25T08:14:49.296775+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-25T08:27:33.588401+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-25T08:28:15.263627+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-25T08:39:08.302171+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-25T08:39:08.320422+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-11-25T17:09:00.614319+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-06T04:08:52.833095+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T04:51:39.824073+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T04:56:27.326446+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-11-25T08:39:08.320422+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "tests/test_close_keeps_checkout_absolute_paths.py",
+    "reason": "Owner accepted: code works; only the mixed-case test case is skipped on Linux; follow-up",
+    "wait_id": "4b5bfe51-ba68-4175-acf9-35abd1d26939",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "1a3ed8ff-b3f4-4837-aa0c-ea8c65a33973",
+    "head": "00b0c7bd038cceff3516b192b2b9ea15f2ee2bb1",
+    "keys": {},
+    "round": 2
+  },
+  "why": "A review finding that names a file by its absolute path makes the review helper discard the whole review, so its tokens (about 3M once) are wasted and the review runs again.",
+  "worker": "codex"
+}

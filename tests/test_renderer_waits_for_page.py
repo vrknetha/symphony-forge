@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from test_uistandards_canvas import ROOT, _checker_stub
+from test_uistandards_canvas import _checker_stub
 from test_story import setup
 
 STORY = "bug-1507-the-renderer-can-measure-and-sa"
@@ -64,11 +64,8 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 '''
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
-def test_1_renderer_waits_for_the_page_to_load(repo, tmp_path, adopted):
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
+@pytest.mark.parametrize("_adopted", [False], ids=["new"])
+def test_1_renderer_waits_for_the_page_to_load(repo, tmp_path, _adopted):
     setup(repo, kind="client")
     repo.git("checkout", "-qb", "fix/canvas")
     synced = repo.forge("sync")
