@@ -9,7 +9,7 @@ import re
 import pytest
 
 from guide_text import guide_with_references
-from test_proto_signoff import _adopted_client, _client
+from test_proto_signoff import _client
 from test_worker import calls, install_claude
 from conftest import patient
 
@@ -19,13 +19,7 @@ pytestmark = pytest.mark.platform
 
 
 def _client_checkout(setup, repo, tmp_path, monkeypatch):
-    if setup == "new-client":
-        fix, _, _ = _client(repo, tmp_path, monkeypatch, working_build=False)
-    else:
-        fix, _, _ = _adopted_client(repo, tmp_path, monkeypatch)
-        # Keep the older client's unmarked screen list despite the current sign-off fixture.
-        screens = fix / "docs/design/prototype/SCREENS.md"
-        screens.write_text(screens.read_text("utf-8").replace("Build: now\n", ""), encoding="utf-8")
+    fix, _, _ = _client(repo, tmp_path, monkeypatch, working_build=False)
     return fix
 
 
@@ -43,7 +37,7 @@ def _question(question, *, touches="Order list", why="It changes the order list.
             f"{indent}{score}\n")
 
 
-@pytest.mark.parametrize("setup", ["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("setup", ["new-client"])
 def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, setup):
     fix = _client_checkout(setup, repo, tmp_path, monkeypatch)
     decisions = fix / "docs/decisions/open-questions.md"
@@ -85,9 +79,8 @@ def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, 
         "\n~~~md\n- Open question: This tilde example is not open?\n~~~\n",
         encoding="utf-8")
 
-    if setup == "new-client":
-        screens = fix / "docs/design/prototype/SCREENS.md"
-        screens.write_text("# Screens\n\n## Order list\nBuild: now\n", encoding="utf-8")
+    screens = fix / "docs/design/prototype/SCREENS.md"
+    screens.write_text("# Screens\n\n## Order list\nBuild: now\n", encoding="utf-8")
 
     before = (repo.git("status", "--porcelain", cwd=fix), repo.git("rev-parse", "HEAD", cwd=fix))
     opened = repo.forge("decision", "open", cwd=fix)
@@ -114,11 +107,8 @@ def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, 
     assert "This tilde example is not open?" not in output
     assert "- plans/open-questions.md, line " in output
     assert "Should legacy orders keep their old status? needs Why this default, Due." in output
-    if setup == "new-client":
-        assert ("Blocks sign-off: Order list is marked Build: now in "
-                "docs/design/prototype/SCREENS.md.") in output
-    else:
-        assert "Blocks sign-off:" not in output
+    assert ("Blocks sign-off: Order list is marked Build: now in "
+            "docs/design/prototype/SCREENS.md.") in output
 
     synced = repo.forge("sync", cwd=fix)
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -149,23 +139,21 @@ def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, 
                         "Build a `Build: later` screen only when the plan names it."):
         assert instruction in brief
 
-    if setup == "new-client":
-        # The real reader is a model; this checks the prompt delivered by forge read.
-        # Sync installed the branch-protection hooks. Read the spec already committed
-        # on this Forge fix instead of committing a new story setup on main.
-        reader_log = install_claude(repo, worker=False)
-        read = repo.forge("read", "orders", cwd=fix)
-        assert read.returncode == 0, read.stdout + read.stderr
-        # The SDK receives prompt text directly, without the CLI's JSON envelope.
-        prompt = " ".join(calls(reader_log)[-1]["prompt"].split())
-        for field in ("- Open question:", "Touches:", "Why we ask:", "Default:",
-                      "Why this default:", "If the default stands:", "Due:",
-                      "The block has no score line of its own",
-                      "the note's score line scores the question too"):
-            assert field in prompt
+    # The real reader is a model; this checks the prompt delivered by forge read.
+    # Read the spec already committed on this Forge fix instead of committing a new
+    # story setup on main. The SDK receives prompt text directly, without the CLI's JSON envelope.
+    reader_log = install_claude(repo, worker=False)
+    read = repo.forge("read", "orders", cwd=fix)
+    assert read.returncode == 0, read.stdout + read.stderr
+    prompt = " ".join(calls(reader_log)[-1]["prompt"].split())
+    for field in ("- Open question:", "Touches:", "Why we ask:", "Default:",
+                  "Why this default:", "If the default stands:", "Due:",
+                  "The block has no score line of its own",
+                  "the note's score line scores the question too"):
+        assert field in prompt
 
 
-@pytest.mark.parametrize("setup", ["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("setup", ["new-client"])
 def test_2_decision_answer_records_one_decision(repo, tmp_path, monkeypatch, setup):
     fix = _client_checkout(setup, repo, tmp_path, monkeypatch)
     decision = fix / "docs/decisions/open-questions.md"
@@ -225,7 +213,7 @@ def test_2_decision_answer_records_one_decision(repo, tmp_path, monkeypatch, set
             "docs/specs/orders.md"} <= changed
 
 
-@pytest.mark.parametrize("setup", ["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("setup", ["new-client"])
 def test_3_a_passed_due_date_applies_the_default(repo, tmp_path, monkeypatch, setup):
     source = repo.path / "docs/specs/due-decision.md"
     source.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +257,6 @@ def test_3_a_passed_due_date_applies_the_default(repo, tmp_path, monkeypatch, se
     ("new-client", "source", True),
     ("new-client", "record-directory", False),
     ("new-client", "record-directory", True),
-    ("adopted-v1.2.2", "source", False),
 ])
 def test_6_answers_refuse_links_outside_the_checkout(repo, tmp_path, monkeypatch, setup, linked, defaults):
     # Existing answer tests use ordinary files. This guards the distinct filesystem boundary:

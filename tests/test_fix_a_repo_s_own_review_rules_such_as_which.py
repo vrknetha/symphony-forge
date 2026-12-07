@@ -56,8 +56,8 @@ def test_3_the_skill_and_agents_template_tell_clients_the_section_exists(env):
     synced = env.repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
     agents = flat((env.repo.path / "AGENTS.md").read_text("utf-8"))
-    assert ("Put the rules every review of this repo must follow under `## Review rules`, outside "
-            "the forge:begin and forge:end lines") in agents
+    assert "Put shared review rules under `## Review rules` outside Forge's block" in agents
+    assert "Review reads the default branch" in agents
     for host in (".claude", ".codex"):
         skill = flat(guide_with_references(env.repo.path / host / "skills/forge/SKILL.md"))
         assert ("A rule every review must follow, such as which tests a kind of change needs, goes "

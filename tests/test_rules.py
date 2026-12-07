@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from test_split_commands import callable_root_commands
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs" / "specs" / "lean-forge-v1.md"
 WORKFLOW = ROOT / ".github" / "workflows" / "forge-next.yml"
@@ -66,8 +68,7 @@ def test_5_forge_stays_small(repo):
     too_long = {path: n for path, n in lines.items() if n > 1200}
     assert not too_long, f"modules over 1,200 lines: {too_long}"
 
-    help_text = repo.forge("--help").stdout
-    commands = re.search(r"\{([^}]+)\}", help_text)[1].split(",")
+    commands = callable_root_commands(repo)
     # Decisions 0104/0105 add test/stop; FORGE-MOD-1 adds lanes; FORGE-BOARD-3 adds assign.
     # FORGE-INTAKE-1 adds start; the forge-ask fix adds ask; FORGE-RELEASEBRANCH-1 adds release.
     assert len(commands) <= 27, f"{len(commands)} commands: {commands}"
