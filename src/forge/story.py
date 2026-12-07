@@ -142,7 +142,7 @@ def new(args: Any) -> int:
     if not fix:
         why = title
     repo.roadmap(top)  # Validate local input before starting from the default branch.
-    base = (task.main_ref() if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
+    base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
             else repo.default_branch(top))
     path = add_worktree(top, f"story/{key}", base)
     doc = f"plans/{key}.md"
