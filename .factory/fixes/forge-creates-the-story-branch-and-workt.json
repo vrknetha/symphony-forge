@@ -1,6 +1,13 @@
 {
   "base": "9b20827e8e7ffb1253041869b755667a1001b428",
   "branch": "fix/forge-creates-the-story-branch-and-workt",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a251ef-9261-73c0-aba2-232632637dd8",
+    "head": null,
+    "start": "eac94905d77acf5a122bc03ccf5b55911168e388"
+  },
   "done_when": "A failed plan write rolls back the new branch and worktree, and both forge next and forge start report any leftover story with a missing plan and offer safe removal through forge story drop without a traceback.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
