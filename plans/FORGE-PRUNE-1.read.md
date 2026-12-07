@@ -43,6 +43,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    In client repos as well, newly merged fixes and released stories accumulate unpruned until a newer Forge version is upgraded to, leaving `Done when` 2 and 4 unmet between releases.
    Case: normal use - Forge's own repo (`repo = "forge-source"`) and any client repo between Forge releases cannot run the upgrade-only cleanup path.
    Gain 5, Work 2, Harm 3
+   Disposition: defer tracked cleanup and its rollup until the owner chooses whether to ship the read improvement first or keep cleanup in this story. The benchmark now uses retained history.
 
 2. Blocking: Trap: Windows line endings and shells: item 2 — `upgrade.py` from the previous release passes all deleted paths on argv and exceeds Windows' 32 KiB command-line limit
    Raise: Functional
@@ -51,6 +52,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Deleting 1,056+ `.factory/fixes/*.json` files and archived plans (~50+ KiB of path arguments) exceeds Windows' 32,767-character `CreateProcess` limit (the same trap noted at `src/forge/review.py:172`). Either `sync` must commit the compaction itself via stdin/pathspec files (leaving only small adapter changes for the old `upgrade.py`) or the plan must define how old `upgrade.py` avoids passing all deleted paths on argv.
    Case: normal use - running `forge upgrade` from the previous installed release on Windows in a Forge-sized repository fails when `upgrade.py:320-328` passes >1,000 deleted paths on argv.
    Gain 4, Work 2, Harm 3
+   Disposition: cut bulk deletions from the upgrade and sync scope, so the previous release never receives the extra path arguments.
 
 3. Blocking: Deleting `.factory/fixes/*.json` drops `state["known"]` (`known_issues`) from fresh-clone board exports and triggers per-PR network fetches
    Raise: Data loss
@@ -59,6 +61,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    After `PRUNE` deletes landed fix records, a fresh clone running `forge board --out` (required by `Done-when details` 3) either loses all kept review findings from deleted fixes when offline / against a local remote or runs sequential `git fetch origin refs/pull/<N>/head` calls for every deleted fix (`src/forge/known_issues.py:37,148`).
    Case: normal use - pruning landed fix records drops their saved `known` review findings in fresh clones and offline `forge board --out` exports.
    Gain 4, Work 2, Harm 4
+   Disposition: cut landed record deletion. The board keeps its local source of saved review findings, including empty lists, and the plan checks a fresh clone with GitHub unavailable.
 
 4. Blocking: `FAST-NEXT` omits `board.numbers_line` (`board._gather`) and `migration_warnings.py`, leaving a full history scan and false open-branch diffs on every cold `forge next`
    Raise: Scale
@@ -66,6 +69,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    In addition, `src/forge/nextstep.py:178` (and `src/forge/close.py:105`) calls `migration_warnings.warnings(top)`, where `src/forge/migration_warnings.py:70-86` treats a remote `origin/fix/*` branch as merged solely by checking whether `origin/<default>:.factory/fixes/<slug>.json` exists (`landed_spec not in texts`). Once fix records are deleted, any uncleaned remote fix branch is misclassified as open and diffed on every run; `src/forge/migration_warnings.py` is missing from Scope.
    Case: normal use - every cold `forge next` still runs `board._gather`'s full tree/history scan via `board.numbers_line`, and retained remote fix branches are treated as open in `migration_warnings`.
    Gain 5, Work 2, Harm 3
+   Disposition: keep - must prove FAST-NEXT: Cold next prints the same three numbers without the full board history scan. A retained remote fix branch with a confirmed landed record never enters the migration diff.
 
 5. Blocking: Archiving `plans/<KEY>.md` for stories closed by `Forge-story-done:` causes `ideas.rows` and `doctor._story_done` to treat finished stories as open
    Raise: Functional
@@ -74,6 +78,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `src/forge/doctor.py:203-214` (`_story_done`) likewise reads `story.show(top, landed, f"plans/{name}.md")` directly instead of the archived plan or rollup, preventing `tidy_finished` from removing finished `story/<KEY>` worktrees after archival.
    Case: normal use - archiving the plan of a released story closed by `forge merge` turns it back into an open approved story in `forge next`/ideas and breaks finished story worktree cleanup.
    Gain 4, Work 2, Harm 3
+   Disposition: cut removal of released plans from the default tree. The current copies still support the completion checks used by ideas and worktree cleanup.
 
 6. Blocking: Stale checkouts revive retired `forge-start/*` tags via `close._push_ready`, and `close.py` is missing from `PRUNE` and unpinned in `FIX-HISTORY`
    Raise: Plan gap
@@ -82,6 +87,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `src/forge/close.py` is only in `FIX-HISTORY`'s Scope (before rollup/tag retirement exists), is absent from `PRUNE`'s Scope, and no task pins or tests changing `_push_ready` to stop pushing retired start tags.
    Case: normal use - another clone running `forge close` re-pushes retired local `forge-start/*` tags back to `origin`.
    Gain 4, Work 1, Harm 3
+   Disposition: cut local and remote start-tag retirement. Clones running older Forge versions can still publish those refs through close.
 
 7. Blocking: Squash commit compact summary contradicts `test_merge_history_preserves_notes.py` and lacks `_bounded_body` protection
    Raise: Plan gap
@@ -90,6 +96,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    In addition, `src/forge/close.py:1043,1094` (`_bounded_body`) protects only `<!-- forge:time-record `, `Forge-story-done:`, and `suffix`, so an unprotected compact summary marker in a large PR body will be truncated. The plan does not state whether `FIX-HISTORY` appends a protected compact fix-metadata trailer alongside `refreshed` or trims `<!-- forge:time-record -->` from the squash commit (which conflicts with `test_merge_history_preserves_notes.py:79`).
    Case: normal use - a builder implementing `FIX-HISTORY` cannot resolve whether to keep or replace `time-record` in the squash commit without breaking `test_merge_history_preserves_notes.py:79` or losing required fix fields under `_bounded_body`.
    Gain 4, Work 1, Harm 2
+   Disposition: cut changes to the pull request and squash commit body formats. Retained fix records already hold the evidence the proposed marker would supply.
 
 8. Blocking: Retiring remote/local start tags inside `doctor.tidy_finished` conflicts with cold `forge next` having no prior `.git/forge` cache
    Raise: Plan gap
@@ -98,6 +105,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    With no local `.git/forge` marker in a fresh clone or cache-cold benchmark run, the plan does not specify how `tidy_finished` avoids scanning `.factory/finished.json` / `refs/tags/forge-start/*` and contacting `origin` on every cold `forge next` while still retiring remote tags after a merged compaction.
    Case: normal use - a fresh clone or cache-cold `forge next` has no local marker under `.git/forge`, so finished-work cleanup either scans compacted tags on every cold run or skips remote tag retirement.
    Gain 4, Work 1, Harm 2
+   Disposition: cut tag retirement from finished-work cleanup. Cold next needs no retirement marker, tag scan or remote cleanup pass.
 
 9. Advisory: Four scoped modules are at or within 9 lines of the enforced 1,200-line ceiling (`tests/test_rules.py:66`)
    Raise: Gate
