@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-LAYERS-1.md",
   "human_touches": 1,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T01:10:49.228377+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T14:37:21.519448+00:00",
+      "step": "read"
     }
   ],
   "title": "Give Forge four layers with one-way imports",
