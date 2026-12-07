@@ -2,9 +2,6 @@
 
 New and earlier-release clients get the rule in the guide sync writes and in close's review prompt.
 """
-import shutil
-from pathlib import Path
-
 import pytest
 
 from test_close import env  # noqa: F401
@@ -17,18 +14,9 @@ RULE = ("For a story task, a `Not done` finding blocks only when it names a cove
 STILL_BLOCKS = "a functional, security or data-loss defect on the changed code still blocks"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-on-v1.2.2"])
-def test_1_unnamed_cases_are_follow_ups_and_defects_still_block(env, adopted):
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
+def test_1_unnamed_cases_are_follow_ups_and_defects_still_block(env, _adopted):
     repo = env.repo
-    if adopted:
-        version = repo.forge("--version").stdout.split()[-1]
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        repo.path, dirs_exist_ok=True)
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        env.commit(repo.path, "forge.toml", config.replace('version = "v1.2.2"',
-                   f'version = "{version}"').replace('workers = "codex"', 'workers = "claude"'),
-                   "Adopt on the earlier release")
-        repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix()
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr

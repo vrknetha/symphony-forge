@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_design_skills.py\tThe init test adds a web app after setup, so its doctor check fails on machines without the web design skills.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "The init test adds a web app after setup, so its doctor check fails on machines without the web design skills.",
+      "from": "worker",
+      "item": "FORGE-REVIEWBACKUP-1/BACKUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

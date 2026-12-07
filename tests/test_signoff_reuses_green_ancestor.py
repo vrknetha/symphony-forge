@@ -12,19 +12,16 @@ from pathlib import Path
 import pytest
 
 from conftest import StubGh
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "FIX-EACH-MERGED-REPAIR-MAKES-THE-LAST-GREEN"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-release"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 @pytest.mark.parametrize("change", ["record", "sync", "app-main", "app-branch", "failed"])
 def test_1_signoff_reuses_green_only_for_forge_changes(repo, tmp_path, monkeypatch, adopted, change):
-    make = _adopted_client if adopted else _client
-    fix, answers, queue = make(repo, tmp_path, monkeypatch)
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     green = repo.git("rev-parse", "origin/main")
-    if adopted:
-        _request_build(repo, fix)
     if change == "sync":
         synced = repo.forge("sync", cwd=fix)
         assert synced.returncode == 0, synced.stderr

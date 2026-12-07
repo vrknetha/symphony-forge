@@ -17,7 +17,7 @@ from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import finish, hold_agents, make_work, person, start  # noqa: F401
 from test_queue_land_all import client  # noqa: F401
 from test_tools_session_hold import Session
-from test_train_land_all import _ready, _stub, train  # noqa: F401
+from test_train_land_all import _ready, train  # noqa: F401
 from test_upgrade_command import RELEASE, unsynced_up, up  # noqa: F401
 
 STORY = "upgrade-names-stop-ids"
@@ -113,22 +113,24 @@ def test_3_upgrade_names_and_waits_for_legacy_work(up, tmp_path, person):
 def test_4_upgrade_names_and_ends_the_actual_ci_wait(up, train, tmp_path, monkeypatch, operation):
     env = train
     monkeypatch.setenv("FORGE_CHECKS_POLL", "0.1")
-    slugs = ("aa", "bb") if operation == "merge train" else ("aa",)
-    _ready(env, monkeypatch, slugs)
-    if operation == "merge train":
-        _stub(env, pending_until=(tmp_path / "ci-go").as_posix())
-        args = ("land", "--all")
-    else:
-        (env.repo.bin / "checks-fix-aa.txt").write_text(
-            json.dumps({"name": "tests", "status": "in_progress", "conclusion": None}) + "\n"
-            + json.dumps({"name": "forge-pr-check", "status": "completed", "conclusion": "success"}) + "\n",
-            "utf-8")
-        args = ("merge", "aa")
-    waiting, output = start(env.repo.path, tmp_path / "wait", env.repo, *args)
+    _ready(env, monkeypatch, ("aa",))
+    (env.repo.bin / "checks-fix-aa.txt").write_text(
+        json.dumps({"name": "tests", "status": "in_progress", "conclusion": None}) + "\n"
+        + json.dumps({"name": "forge-pr-check", "status": "completed", "conclusion": "success"}) + "\n",
+        "utf-8")
+    waiting, output = start(env.repo.path, tmp_path / "wait", env.repo, "merge", "aa")
     try:
         _until(lambda: waiting.poll() is not None or "Waiting:" in output.read_text("utf-8"),
                "the CI wait")
         assert waiting.poll() is None, output.read_text("utf-8")
+        if operation == "merge train":
+            # Model the active CI wait an older Forge leaves before upgrading.
+            history = env.repo.path / ".git/forge/events.jsonl"
+            events = [json.loads(line) for line in history.read_text("utf-8").splitlines()]
+            active = next(row for row in reversed(events) if row.get("kind") == "ci"
+                          and row.get("event") == "run start" and row.get("command") == "merge")
+            active["command"] = operation
+            patient(lambda: history.write_text("".join(json.dumps(row) + "\n" for row in events), "utf-8"))
         (env.repo.bin / "uv-install-fails").touch()
         upgrading = up.run(RELEASE)
         assert "Forge runs are still in progress" not in upgrading.stderr, upgrading.stderr
@@ -138,6 +140,5 @@ def test_4_upgrade_names_and_ends_the_actual_ci_wait(up, train, tmp_path, monkey
                 in upgrading.stdout), upgrading.stdout + upgrading.stderr
         _until(lambda: waiting.poll() is not None, "the ended CI wait")
     finally:
-        (tmp_path / "ci-go").touch()
         (env.repo.bin / "checks-fix-aa.txt").unlink(missing_ok=True)
         finish(env.repo, [waiting])

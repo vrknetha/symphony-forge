@@ -18,7 +18,7 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "help": "Drop or hold a story and keep its branches",
              "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
                       (("--undo",), {"action": "store_true"})],
-             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a plan and keeps its remote branch |\n'
+             "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |\n'
                         '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
                         '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
 
@@ -42,53 +42,80 @@ def start(args: Any) -> int:
         here = native.session()["id"].split(":", 1)[0]
     cfg = routing.routed(top, repo.config(top))
     family = repo.worker_family(cfg, design=False)
-    models = repo.worker_models(cfg, "explore", family)
     prototype = repo.is_prototype(top, cfg)
     prompt = _prompt(top, args.idea, prototype)
     target = "intake-" + hashlib.sha256(args.idea.encode("utf-8")).hexdigest()
     if here == "antigravity" and native.pending_offer(top, args.idea):
         repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
     if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
+        models = repo.worker_models(cfg, "explore", family)
         return native.offer(top, target, {"intake": args.idea, "prototype": prototype,
                                          "reader": family, "round": 1}, prompt, prompt,
                             "sort this idea", models)
 
-    from forge import antigravity, story, worker
+    from forge import antigravity, init, story, worker
 
     again = f"forge start {repo.quote(args.idea)}"
-    if family == "antigravity":
-        antigravity.ready(cfg, "explore", False)
-    else:
-        flags = worker.ready(top, cfg, "Explore", family == "codex")
-    with codex.hold(top, target, "Grill"), machine.agent_slot(
-            top, "read", target, models["model"], models["effort"]):
-        for attempt in (1, 2):
-            if family == "codex":
-                turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
-                                 model=models["model"], effort=models["effort"], echo=False)
-                if turn["status"] != "completed":
-                    log = repo.work_log(top, target)
-                    ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
-                              if line.startswith("Codex ended the turn:")] if turn["status"] else [])
-                    detail = ended[-1] if ended else "Codex did not report the end of the turn."
-                    repo.refuse(("{detail} See {log} for details.", "{again}"),
-                                detail=detail, log=log, again=again)
-                said = turn["text"]
-            elif family == "claude":
-                done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
-                                       lambda _: None)
-                if done.returncode:
-                    repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
-                                detail=doctor._last(done), again=again)
-                said = done.stdout
-            else:
-                said = antigravity.read(top, target, models, prompt, prompt,
-                                        kind="explore", again=again).stdout
-            if fields := _reply(said or "", prototype):
-                act(top, fields, args.idea)
-                return 0
-            prompt += "\n\n" + RETRY
+    candidates = (family, "codex", "claude") if family == "antigravity" else (family,)
+    with codex.hold(top, target, "Grill"):
+        for candidate in candidates:
+            alternate = candidate != family
+            if alternate and (cfg["tools"] not in ("both", candidate)
+                              or not init.signed_in(candidate, top)):
+                continue
+            try:
+                flags = []
+                if candidate == "antigravity":
+                    antigravity.ready(cfg, "explore", False)
+                else:
+                    flags = worker.ready(top, cfg, "Explore", candidate == "codex")
+            except repo.Refused:
+                if alternate:
+                    continue
+                raise
+            chosen = repo.worker_models(cfg, "explore", candidate)
+            with machine.agent_slot(top, "read", target, chosen["model"], chosen["effort"]):
+                fields = _explore(top, target, candidate, chosen, flags, prompt, again,
+                                  prototype, 1 if alternate else 2)
+                if fields:
+                    act(top, fields, args.idea)
+                    return 0
+            if alternate:
+                repo.refuse(("Forge cannot read the other explorer's reply. Nothing started.", "{again}"),
+                            again=again)
         repo.refuse(REFUSALS["bad_reply"], idea=repo.quote(args.idea))
+
+
+def _explore(top: Path, target: str, family: str, models: dict[str, str], flags: list[str],
+             prompt: str, again: str, prototype: bool, attempts: int) -> dict[str, list[str]] | None:
+    from forge import antigravity, doctor, story
+
+    for attempt in range(1, attempts + 1):
+        if family == "codex":
+            turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
+                             model=models["model"], effort=models["effort"], echo=False)
+            if turn["status"] != "completed":
+                log = repo.work_log(top, target)
+                ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
+                          if line.startswith("Codex ended the turn:")] if turn["status"] else [])
+                detail = ended[-1] if ended else "Codex did not report the end of the turn."
+                repo.refuse(("{detail} See {log} for details.", "{again}"),
+                            detail=detail, log=log, again=again)
+            said = turn["text"]
+        elif family == "claude":
+            done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
+                                   lambda _: None)
+            if done.returncode:
+                repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
+                            detail=doctor._last(done), again=again)
+            said = done.stdout
+        else:
+            said = antigravity.read(top, target, models, prompt, prompt,
+                                    kind="explore", again=again).stdout
+        if fields := _reply(said or "", prototype):
+            return fields
+        prompt += "\n\n" + RETRY
+    return None
 
 
 def _prompt(top: Path, idea: str, prototype: bool) -> str:
@@ -312,9 +339,6 @@ def story_drop(args: Any) -> None:
                       for path in repo.git("ls-tree", "-r", "--name-only", part, "--",
                                            f".factory/stories/{key}/tasks/", cwd=top).splitlines()})
     merged = [path for path in records if repo.read_blob(top, f"{main}:{path}") is not None]
-    if merged and not (args.later or args.undo):
-        raise repo.Refused(f"{key} has started parts, so it cannot be dropped.",
-                           f"forge close {key}/{Path(merged[0]).stem}")
     if previous not in ("planning", "read", "approved", "dropped"):
         raise repo.Refused(f"{key} is no longer an unstarted plan, so it cannot be dropped.", "forge next")
     root = machine.main_checkout(top)
@@ -345,7 +369,7 @@ def story_drop(args: Any) -> None:
     drop = dict(state.get("drop") or {}) if previous == "dropped" else {"status": previous}
     pull_requests = list(drop.get("pull_requests", []))
     # Close the pull requests first: the published drop frees the parts' files.
-    for head in [branch, *(f"task/{key}-{Path(record).stem}" for record in records)]:
+    for head in [branch, *(f"task/{key}-{Path(record).stem}" for record in records if record not in merged)]:
         for pr in json.loads(close._gh(path, "pr", "list", "--head", head, "--state", "open", "--json", "number")):
             number = pr["number"]
             close._gh(path, "pr", "close", str(number), "--comment", reason)
@@ -357,6 +381,8 @@ def story_drop(args: Any) -> None:
         drop["pull_requests"] = pull_requests
     if args.later:
         drop["later"] = True
+    else:
+        drop.pop("later", None)
     state.update(status="dropped", drop=drop)
     repo.commit_state("Hold the story" if args.later else "Drop the plan",
                       repo.write_state(key, state, path), top=path)

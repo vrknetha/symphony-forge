@@ -1,0 +1,122 @@
+{
+  "base": "5734a3d66054a41da0d3d3587c96f5b4273a61f2",
+  "branch": "fix/a-stopped-item-can-show-an-empty-heading",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f91-52f2-76d2-8c38-7fb48b5479f8",
+    "head": null,
+    "start": "d1da0370b32ae66d7adec4bab361b65338f2b85e"
+  },
+  "done_when": "When land or close stops an item, the runner notice, forge next and the builder brief show the same first failed test or proof line, falling back to the actual refusal text when neither is available.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "track_refusal() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 90,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: When land or close stops on a git/gh error, notice, forge next and brief miss the refusal text",
+      "work": 1
+    },
+    {
+      "area": "full_report() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 271,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "full_report shows stale refusals for finished or dropped items and never prunes runner.json",
+      "work": 1
+    },
+    {
+      "area": "track_refusal() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 107,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "track_refusal reports passing Done-when proof info lines as the stop reason",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "105a3fb3a04a4de0c6887d2cf0d3f4b997e078abb47eff0a2fec7fdaae7475bf",
+    "changed": "e651826eee7b98554aa560f4497668efd4843295902a8784d64d91b726d257d6",
+    "commit": "5713ba8d0e3d7791eb1b9c275e0c73e252c6fa63",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0ba8f21e-f643-4bcd-8330-2c00883bffe8",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "src/forge/nextstep.py",
+    "src/forge/stops.py",
+    "src/forge/worker.py",
+    "tests/test_close_lists_failed_tests_and_log.py",
+    "tests/test_land_checks.py",
+    "tests/test_runner_stops_one_item_and_tells_the_owner.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T08:07:39.519135+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:14:11.607380+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T08:44:03.012502+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T08:44:28.282447+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T08:53:41.416218+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T09:52:34.520343+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T10:00:36.854054+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a6b89466-5978-4ecd-8346-d7d6ba320912",
+    "head": "d9bea56b3fdbde44d36145ebe22f1953f693b9c5",
+    "keys": {},
+    "round": 2
+  },
+  "why": "A stopped item can show an empty heading or an unrelated cleanup message, leaving the owner and builder to find the real failure themselves.",
+  "worker": "codex"
+}

@@ -1,0 +1,136 @@
+{
+  "branch": "task/FORGE-MERGEBASE-1-QUEUE",
+  "chat": {
+    "approval": "e94be2c7d070c67a3fb5d1198a382288b0f7fcdddf3610cfc230298757143dc0",
+    "claude": null,
+    "conversation": "01a24aab-720a-7510-b86a-c04d0e6f3c0e",
+    "head": null,
+    "start": "890b015c671a3b302d1c157b96b9a626dc811fd9"
+  },
+  "known": [
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 302,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queue review runs the old Forge release on upgrade pull requests",
+      "work": 2
+    },
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 363,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queue review rejects valid entries when an earlier queued PR merges first",
+      "work": 1
+    },
+    {
+      "area": "test_1_ci_workflow_installs_the_pin_and_runs_change_tests() in tests/test_testplace_workflow.py",
+      "file": "tests/test_testplace_workflow.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: tests/test_testplace_workflow.py skips queue verification and base refusal",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6f1a2e030388d7b186876bfbe854cf507fca96e0593ff21eea349f4889b602ea",
+    "changed": "bb8f363f450829efc12f5dbe986e210cb18288bc732033a8247c684a3d419f52",
+    "commit": "fec34cf980e77d78b2a9a088a77523f28019a06a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c88f68b1-4625-4de1-89b7-8afefd1ba50f",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 7,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T09:23:57.266241+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T09:24:37.393341+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T13:31:33.569510+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T13:34:45.148336+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T19:36:45.808002+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T19:49:45.136026+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T19:50:11.330779+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T20:38:14.953551+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T21:08:44.732999+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T21:29:56.554073+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T22:04:14.078007+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T22:10:52.362810+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "72f768b9-b49a-44dd-b338-ca20a82ca522",
+    "head": "9495649921c984bb263db41a1012eb4833ef3f55",
+    "keys": {},
+    "round": 6
+  },
+  "touch_ids": [
+    "041468b1ee61f3cb45c51dbe",
+    "aeaffa8b359643c3e2fb5901",
+    "c3e935d4d53dbd2978053451"
+  ],
+  "touches": 3,
+  "worker": "codex"
+}
