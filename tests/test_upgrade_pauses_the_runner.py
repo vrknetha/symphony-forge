@@ -11,7 +11,7 @@ from conftest import _install
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import alive, finish, hold_agents, make_work
-from test_runner_moves_approved_work_to_merge import _runner_exited, runner_cleanup  # noqa: F401
+from test_runner_moves_approved_work_to_merge import _idle_macos_memory, _runner_exited, runner_cleanup  # noqa: F401
 from test_upgrade_command import NAME, RELEASE, unsynced_up, up  # noqa: F401
 
 STORY = "upgrade-pauses-the-runner"
@@ -21,7 +21,10 @@ pytestmark = pytest.mark.platform
 @pytest.mark.parametrize("cancel", [False, True], ids=["install", "cancel"])
 def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch, cancel):
     hold_agents(up.env)
+    _idle_macos_memory(up.repo)
     bin_dir = up.repo.bin
+    # Inline runner children need the same idle CPU reading as the command harness.
+    (bin_dir / "sitecustomize.py").write_text("import os\nos.getloadavg = lambda: (0.0,) * 3\n", "utf-8")
     installer = bin_dir / "uv"
     _install(bin_dir, "uv", installer.read_text("utf-8").replace(
         'if args[:2] == ["tool", "install"]:\n',

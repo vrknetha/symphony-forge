@@ -10,7 +10,8 @@ from conftest import FORGE_SHIM, _install
 from test_close import env  # noqa: F401
 from test_land import land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
-    _install_process_tracker, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
+    _idle_macos_memory, _install_process_tracker, _runner_exited, _runner_log, _wait_for,
+    runner_cleanup,  # noqa: F401
 )
 from test_runner_plans_a_story_to_approval import _plan_stub, _reader_sequence
 from test_tools_session_hold import Session
@@ -100,6 +101,7 @@ def test_2_background_planning_uses_code_that_reads_published_settings(land, tmp
     repo.git("push", "-q", "origin", "main")
     old = _old_reader(tmp_path)
     _install_process_tracker(land, tmp_path, old)
+    _idle_macos_memory(repo)
     # Let each child import the Forge selected by its launch command.
     tracking = repo.bin / "sitecustomize.py"
     tracking.write_text(tracking.read_text("utf-8").replace(
