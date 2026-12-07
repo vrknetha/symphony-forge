@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-FILEQUEUE-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T08:15:25.763190+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Forge orders queued work that changes the same files",
+  "touches": 0
+}
