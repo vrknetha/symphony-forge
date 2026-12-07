@@ -209,6 +209,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
     first_reason = ""
     argv, env = None, None
     model = _model(cfg, engine, light, prototype)
+    connection_retries, connection_delay = 0, 30
     with contextlib.ExitStack() as local_lane:
         attempt, delay = 1, 30
         while True:
@@ -272,14 +273,30 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 ran["outcome"] = "failed" if reason else "completed"
                 add_usage(autoreview.spent(workspace / SPENT))
                 ran.update(selected, **spent)
-            if not reason or switched:
+            if not reason:
                 break
-            if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
+            if (not switched
+                    and not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
                     and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
                 print(f"Review service rate limit. Waiting {delay} seconds before trying again.", file=sys.stderr)
                 time.sleep(delay)
                 delay = min(delay * 2, 120)
                 continue
+            if (any(error.casefold() in reason.casefold() for error in repo.NETWORK)
+                    or re.search(r"connection (?:failed|refused|error)|network (?:is )?unreachable|"
+                                 r"temporary failure in name resolution|fetch failed|request timed out|"
+                                 r"ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH",
+                                 reason, re.I)):
+                if connection_retries == 3:
+                    break
+                print(f"Review connection failed. Waiting {connection_delay} seconds before trying again.",
+                      file=sys.stderr)
+                time.sleep(connection_delay)
+                connection_retries += 1
+                connection_delay = min(connection_delay * 2, 120)
+                continue
+            if switched:
+                break
             print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
             if signoff:
                 break
