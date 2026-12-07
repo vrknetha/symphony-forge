@@ -8,8 +8,49 @@
     "start": "3d2ac55cb035ee8b5ff54bfba4ee3c7e65e2f6a5"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "ships() in src/forge/release_notes.py",
+      "file": "src/forge/release_notes.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 61,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Short forge-source guide entries break two existing guide tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0771c8fb3681e921a4356e46b34676802c83a6dd74ff705ee1b5558663881495",
+    "changed": "5df16d5f2229821fc7cf5cb5bf21cf6b477448fae94511df5f5c7ee7a2d8b991",
+    "commit": "8b0ddf00d5887114cc615f2b36d8f50b90a99b04",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running pytest on the tests that import guide_text.py or the full test suite on main after this branch merges fails three tests across two unchanged test files.\n\nSwitching `forge sync` in `src/forge/release_notes.py:61-69` to emit short entry files when `cfg.get(\"repo\") == \"forge-source\"` omits the body of `src/forge/templates/skill.md` from `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`. Two existing tests run `forge sync` in a `forge-source` temp repo (without `src/forge/templates/skill.md`) and read the synced output through `guide_with_references()` (`tests/guide_text.py:16-26`), which only concatenates `SKILL.md`, `*-reference.md`, and `fde.md`:\n1. `tests/test_proto_topics.py:16-35` (`test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics`) writes `repo = \"forge-source\"` (line 16), runs `forge sync` (line 18), and splits `skill` on `\"\\n| Topic |\"` at line 31. That table exists only in `src/forge/templates/skill.md:617`, so line 31 raises `ValueError`.\n2. `tests/test_fix_forge_s_questions_and_story_docs_are_har.py:12-54` calls `setup(repo)` at line 13, which defaults to `kind=\"forge-source\"` (`tests/test_story.py:137,141`), runs `forge sync` at line 15, and asserts body-only phrases from `src/forge/templates/skill.md:349-357`: `test_1_questions_have_short_context_headers_and_outcome_options_after_sync` (lines 25-30: `\"one line of context\"`, `\"12 characters or less\"`, `\"1-5 word options\"`, etc.) and `test_3_plan_framing_and_status_updates_have_one_shape_after_sync` (line 54: `\"Ready to merge (n): ... \u00b7 Needs you (n): ...\"`, which wraps across a newline at `src/forge/templates/slow-ci-reference.md:43-44`).\n\nUpdate both tests (allowed as existing tests broken by the change) to sync a client repo (`repo = \"client\"` in `tests/test_proto_topics.py:16` and `setup(repo, kind=\"client\")` in `tests/test_fix_forge_s_questions_and_story_docs_are_har.py:13`).",
+        "file": "src/forge/release_notes.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 61,
+        "priority": "P1",
+        "title": "Short forge-source guide entries break two existing guide tests",
+        "work": 1
+      }
+    ],
+    "id": "22cb7d2f-1e62-4200-91a0-fc1958a64864",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T13:18:11.592100+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-07T13:23:43.781753+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T14:02:42.725275+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
