@@ -66,8 +66,6 @@ def test_4_idea_list_and_board_read_merged_and_shipped_and_the_guide_has_the_swi
         "A refusal from GitHub's branch protection API gives no release proof",
         "only on the owner's explicit release instruction",
     )
-    for guide in ("src/forge/templates/skill.md", ".claude/skills/forge/SKILL.md",
-                  ".codex/skills/forge/SKILL.md"):
-        words = " ".join((ROOT / guide).read_text("utf-8").split())
-        for step in steps:
-            assert step in words, (guide, step)
+    words = " ".join((ROOT / "src/forge/templates/skill.md").read_text("utf-8").split())
+    for step in steps:
+        assert step in words, step

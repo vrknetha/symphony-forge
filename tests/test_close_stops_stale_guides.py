@@ -80,7 +80,7 @@ def _source(env):
     expected = template + "\nWorker guide instruction.\n"
     # The synced guide is the template plus the release's open known issues.
     guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    item, where = env.start_fix({rel: expected})
+    item, where = env.start_fix({rel: expected, ".codex/skills/forge/SKILL.md": "An earlier guide.\n"})
     (repo.bin / "forge").write_text(
         FORGE_SHIM.format(python=sys.executable, src=str(where / "src")), encoding="utf-8")
-    return item, where, expected.rstrip("\n") + guide[len(template.rstrip("\n")):]
+    return item, where, guide

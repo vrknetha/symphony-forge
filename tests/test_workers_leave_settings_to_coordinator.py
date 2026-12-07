@@ -1,4 +1,5 @@
 """Worker commits leave settings to an explicitly scoped settings fix."""
+
 import json
 import re
 import subprocess
@@ -7,6 +8,7 @@ import sys
 import pytest
 
 from conftest import ROOT, _install
+from guide_text import client_guide
 from test_codex_worker import MODELS, _toml, sdk_data  # noqa: F401
 from test_setup import _fresh_client
 from test_task import DOC, story
@@ -207,8 +209,6 @@ def test_6_coordinator_generated_merge_commits_incoming_settings(env, client):
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Ready:" in closed.stdout
     assert "Incoming coordinator settings" in (folder / "forge.toml").read_text("utf-8")
-    template = (ROOT / "src/forge/templates/skill.md").read_text("utf-8").rstrip("\n")
-    committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text("utf-8")
-    assert (folder / guide).read_text("utf-8") == template + committed[len(template):]
+    assert (folder / guide).read_text("utf-8") == client_guide()
     client.git("merge-base", "--is-ancestor", "origin/main", "HEAD", cwd=folder)
     assert client.git("status", "--porcelain", cwd=folder) == ""

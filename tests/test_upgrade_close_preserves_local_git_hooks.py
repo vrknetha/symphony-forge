@@ -1,4 +1,5 @@
 """Upgrade verification writes generated files without changing the client's local hooks."""
+
 import json
 import shutil
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FORGE_SHIM, ROOT, _install, patient
+from guide_text import client_guide
 from test_close import GREEN, env  # noqa: F401
 from test_running_commands_follow_changed_forge_pin import _earlier_release
 
@@ -112,9 +114,7 @@ def test_1_upgrade_close_checks_generated_files_without_rewriting_local_git_hook
     assert "Ready:" in closed.stdout
     repo.git("merge-base", "--is-ancestor", "origin/main", "HEAD", cwd=where)
     if merge != "no-conflict":
-        template = (ROOT / "src/forge/templates/skill.md").read_text("utf-8").rstrip("\n")
-        committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text("utf-8")  # plus known issues
-        assert (where / guide).read_text("utf-8") == template + committed[len(template):]
+        assert (where / guide).read_text("utf-8") == client_guide()
     for name in ("pre-commit", "pre-push"):
         assert (hooks / name).read_bytes() == custom
         assert not (hooks / f"{name}.pre-forge").exists()

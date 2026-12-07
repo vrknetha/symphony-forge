@@ -864,6 +864,8 @@ See [setup for TypeScript 7, Oxlint and the testing rules](slow-ci-reference.md#
 Leave routine work to the runner. Use `forge land <item>` when Forge gives it as the next step.
 Open [run and recovery steps](run-reference.md#keeping-work-moving) for check waits and stopped runs.
 For a merge conflict, open the [merge recovery steps](run-reference.md#keep-ci-fast).
+In Forge's own repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
+Run `uv run --frozen forge sync` if the short host entries conflict or need refreshing.
 Get the owner's choice when Forge asks for one.
 
 ### Keep CI fast

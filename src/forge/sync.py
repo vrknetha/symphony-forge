@@ -776,7 +776,10 @@ def sync(args: argparse.Namespace) -> None:
         print("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
               "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
               "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
-    first = "`R-<n>:`" not in read(top / ".claude/skills/forge/SKILL.md")
+    guide = read(top / ".claude/skills/forge/SKILL.md")
+    if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
+        guide = read(top / release_notes.GUIDE)
+    first = "`R-<n>:`" not in guide
     changed = write(top, cfg)
     if cfg.get("repo") == "forge-source":
         page = command_page()

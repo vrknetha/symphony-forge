@@ -35,13 +35,15 @@ def test_1_close_refreshes_guides_after_merging_templates(env, previous):
     repo.git("checkout", "-q", "main")
     repo.git("merge", "-q", "--ff-only", "fix/setup-guides")
     repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix()
     rel = "src/forge/templates/skill.md"
     template = (repo.path / rel).read_text("utf-8")
-    expected = template + "\nMerged guide instruction.\n"
-    # The synced guide is the template plus the release's open known issues.
-    part = (repo.path / ".claude/skills/forge/SKILL.md").read_text("utf-8")[len(template.rstrip("\n")):]
-    env.commit(repo.path, rel, expected, "Change the guide template")
+    worker = template + "\nWorker guide instruction.\n"
+    item, where = env.start_fix({rel: worker})
+    incoming = "<!-- Merged guide instruction. -->\n"
+    # Merging a body edit leaves the short entries identical on disk and in Git.
+    entry = (repo.path / ".claude/skills/forge/SKILL.md").read_text("utf-8")
+    env.commit(repo.path, rel, template.replace("# Forge\n", "# Forge\n" + incoming, 1),
+               "Change the guide template")
     repo.git("push", "-q", "origin", "main")
     env.gh.respond("pr", "list", "--head", stdout=
                    '[{"number":7,"state":"OPEN","body":"","isDraft":false,'
@@ -52,6 +54,7 @@ def test_1_close_refreshes_guides_after_merging_templates(env, previous):
     assert closed.returncode == 0, closed.stdout + closed.stderr
     for host in (".claude", ".codex"):
         guide = f"{host}/skills/forge/SKILL.md"
-        assert (where / guide).read_text("utf-8") == expected.rstrip("\n") + part
-        assert repo.git("show", f"origin/fix/{item}:{guide}") == (expected.rstrip("\n") + part).strip()
+        assert (where / guide).read_text("utf-8") == entry
+        assert repo.git("show", f"origin/fix/{item}:{guide}") == (entry).strip()
+    assert (where / rel).read_text("utf-8") == worker.replace("# Forge\n", "# Forge\n" + incoming, 1)
     assert repo.git("status", "--porcelain", cwd=where) == ""
