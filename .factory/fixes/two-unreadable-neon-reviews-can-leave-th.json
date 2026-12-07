@@ -5,15 +5,28 @@
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "forge.toml"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T08:05:07.226649+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:14:14.487192+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Two unreadable Neon reviews can leave the owner to restart the review by hand."
+  "stuck": {
+    "close": null,
+    "head": "c48d7ef4b9283b632bf188f7f36cfaaceff306de",
+    "keys": {},
+    "round": null
+  },
+  "why": "Two unreadable Neon reviews can leave the owner to restart the review by hand.",
+  "worker": "codex"
 }
