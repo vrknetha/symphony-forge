@@ -17,6 +17,10 @@
     {
       "at": "2026-12-07T15:02:38.799321+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-07T15:46:26.879412+00:00",
+      "step": "read"
     }
   ],
   "title": "Retire the old Forge migration command",

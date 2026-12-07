@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T15:02:38.738576+00:00
-seconds: 653.173
-read_hash: 03e0bdaa18ed5a6a6d468440516f1ecf8672c3b6
-round: 1
-passed: no
-doc_seen: 03e0bdaa18ed5a6a6d468440516f1ecf8672c3b6
+read_at: 2026-12-07T15:46:26.838853+00:00
+seconds: 36.746
+read_hash: 2df70355ce6c64ef901f80fce0795dbf80f48968
+round: 2
+passed: yes
+doc_seen: 2df70355ce6c64ef901f80fce0795dbf80f48968
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: b977cfb4dd48b85d0afc33be84c74c1478c5f424
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -56,3 +56,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Done-when detail #1 specifies checking that `forge migrate` exits with the parser's normal unknown-command error (`invalid choice`, exit 2). In `src/forge/cli.py:102-104`, `_Parser.error()` overrides `argparse.ArgumentParser.error()` to call `repo.refuse(REFUSALS["usage"], ...)`, which defaults to `code = 1` (`src/forge/repo.py:71, 77-84`) and causes `main()` (`src/forge/cli.py:269-271`) to return exit code `1`, not `2`. Update Done-when detail #1 to expect exit code `1` with `invalid choice` so `COMMAND` neither fails its own check nor alters `_Parser.error()` across the CLI.
    Gain 4, Work 1, Harm 2
    Disposition: cut removed the incorrect exit 2 requirement and kept the parser's normal unknown-command error in the check.
+
+## Round 2
+
+No findings.
