@@ -103,7 +103,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -128,13 +128,18 @@
     {
       "at": "2026-12-07T08:44:03.012502+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T08:44:28.282447+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6e60dd2c8e2add145beca801323ad58141290d50",
+    "close": "c3f0af74-943e-4ab2-a4e9-6e1d378889bf",
+    "head": "f5ccee1eba27fe65f90cbfe1c53c80e5c78efd8a",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "why": "A stopped item can show an empty heading or an unrelated cleanup message, leaving the owner and builder to find the real failure themselves.",
   "worker": "codex"
