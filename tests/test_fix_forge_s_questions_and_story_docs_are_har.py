@@ -10,7 +10,8 @@ STORY = "FIX-FORGE-S-QUESTIONS-AND-STORY-DOCS-ARE-HAR"
 
 
 def synced_skills(repo):
-    setup(repo)
+    # Clients receive standalone guides. Forge's own entries link to the shared body.
+    setup(repo, kind="client")
     repo.git("checkout", "-q", "-b", "fix/readable-docs")
     result = repo.forge("sync")
     assert result.returncode == 0, result.stderr
