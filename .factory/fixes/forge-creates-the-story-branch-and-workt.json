@@ -13,6 +13,98 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 188,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Template update pushes src/forge/templates/skill.md past its 63,000-byte limit",
+      "work": 1
+    },
+    {
+      "area": "_remove_plan_checkout() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 451,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "_remove_plan_checkout deletes the branch with -d against root HEAD instead of landed_ref, failing after removing the worktree",
+      "work": 1
+    },
+    {
+      "area": "_remove_plan_checkout() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 450,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Missing-plan story drop skips the uncommitted-changes check, emitting raw Git --force advice and risking untracked-file loss",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e3956b5776d74dc2c5953364852f4891d1cee585ef5176b0312d0bd9c8d03125",
+    "changed": "c7454382d1ba0f9d5c8fb6fd9b58c6eeff6663534c941b4f369005d78b7db95c",
+    "commit": "13a2756eca17e8fb8637128a9666050645ccf189",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - every CI run executes tests/test_prompt_template_byte_limits.py from .forge/always-tests.txt, which fails immediately on this branch.\n\nAdding lines 188-189 increases src/forge/templates/skill.md from 62,991 bytes on base a63e2dbffc5cbe299969cc8c674c2d7aa4faf2a5 to 63,158 bytes, exceeding the 63,000-byte cap enforced by tests/test_prompt_template_byte_limits.py:8-14 (listed in .forge/always-tests.txt:5). Tighten wording in src/forge/templates/skill.md by at least 158 bytes (and re-run forge sync so .claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md stay in sync) while keeping the recovery note.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 188,
+        "priority": "P1",
+        "title": "Template update pushes src/forge/templates/skill.md past its 63,000-byte limit",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - in a Forge clone where origin/main has moved ahead of local main (or the main checkout is on another branch), forge story drop passes the origin/main ancestry check, deletes the worktree, and then fails to delete the local story branch.\n\nIn src/forge/intake.py:310-318, story_drop checks `git merge-base --is-ancestor story/<key> main` against `main = story.landed_ref(top)` (`origin/main`), and src/forge/story.py:145 creates a new story branch from `repo.default_branch(top)`. However, `_remove_plan_checkout` (src/forge/intake.py:450-451) runs `git worktree remove` and then `git branch -d story/<key>` in `cwd=root`. Because an unpushed orphan story branch has no upstream, `git branch -d` checks reachability against `root`'s `HEAD` (local `main` or whichever branch is checked out in `root`), not `origin/main` or `default_branch(top)`. When `origin/main` is ahead of local `main` (normal in Forge, which fetches `origin` without fast-forwarding local `main`) or `root` is checked out on another commit, `git branch -d` fails with `not fully merged` after line 450 already removed the worktree: `forge story drop` leaves the orphan branch blocking `forge start`, and `save_first_plan` rollback fails and replaces the plan-write refusal with a raw `git branch failed` error. Because both callers already establish that the branch has no unmerged commits, delete the branch with `branch -D` (matching src/forge/doctor.py:346).",
+        "file": "src/forge/intake.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 451,
+        "priority": "P1",
+        "title": "_remove_plan_checkout deletes the branch with -d against root HEAD instead of landed_ref, failing after removing the worktree",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge story drop on a missing-plan story worktree with local uncommitted or untracked files falls through to an unexpected Git failure suggesting --force and forge doctor instead of a plain refusal, and deletes untracked files if status.showUntrackedFiles=no is configured.\n\nUnlike the normal story_drop path (src/forge/intake.py:347-348), `_remove_plan_checkout` (src/forge/intake.py:446-450) only checks ignored files and then runs bare `git worktree remove` without checking `git status --porcelain --untracked-files=all` or passing `-c status.showUntrackedFiles=all` (as src/forge/doctor.py:268 does). When a user has local notes or edits in the orphan worktree, `repo.git(\"worktree\", \"remove\", ...)` raises `CalledProcessError`, which src/forge/cli.py:255-258 reports as `git worktree failed: fatal: ... contains modified or untracked files, use --force to delete it\\nNext: forge doctor` (suggesting a destructive flag and an unrelated command). Worse, if Git has `status.showUntrackedFiles=no`, bare `git worktree remove` treats the worktree as clean and deletes untracked local files. tests/test_missing_story_plan.py:59-63 misses this because it asserts only `refused.returncode != 0` without checking `refused.stderr`. Check `git status --porcelain --untracked-files=all` before removing the worktree, raise a plain `repo.Refused` matching line 348, and assert the refusal message in the test.",
+        "file": "src/forge/intake.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 450,
+        "priority": "P1",
+        "title": "Missing-plan story drop skips the uncommitted-changes check, emitting raw Git --force advice and risking untracked-file loss",
+        "work": 1
+      }
+    ],
+    "id": "2334766e-8964-463e-a28c-d111f19f261c",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/intake.py",
@@ -20,7 +112,7 @@
     "src/forge/story.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T17:00:57.446072+00:00",
@@ -30,6 +122,10 @@
       "at": "2026-12-07T19:16:16.616919+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:40:46.724744+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
