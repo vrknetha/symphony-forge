@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e16-7db2-7ca1-8114-802b98fc1e4a",
+    "conversation": "01a24e38-a57f-7263-a292-9f794161f71d",
     "head": null,
-    "start": "3890c94e12d305dd43a44bd4afb7cedcb8b4cddb"
+    "start": "ab56759aeb8bd25a7a103c85a17b0444f515fc4d"
   },
   "doc": "plans/FORGE-PRUNE-1.md",
   "human_touches": 0,
