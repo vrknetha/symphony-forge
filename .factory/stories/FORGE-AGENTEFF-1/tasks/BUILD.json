@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-AGENTEFF-1-BUILD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T15:49:46.673046+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T15:50:48.028883+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "a11e9dc0a0adc4a6b634341bd943530659e46e51",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
