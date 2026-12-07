@@ -4,41 +4,19 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Builders and reviewers keep their current start, resume, and read-only workflows, and setup requires an agent SDK only when the selected operation needs it.
+- Documentation-only and release-notes-only edits that qualify pass a mechanical check without a model call.
 
 ## Why
 
-Simplify agent calls and speed up documentation reviews
-
-
+Forge repeats tool selection and readiness checks across setup, builds, reads, and reviews. A direct count found 127 conditions across 23 Python files that name an agent tool, so Neon's broader count of more than 220 checks still needs reconciliation. Forge's run log confirms that one release-notes-only review used 898,649 input tokens, including 807,438 cached tokens, and 9,309 output tokens.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **First, record a reproducible count of tool-selection checks and the review token baseline before changing either path.**
+2. **Prove the mechanical check on the recorded release-notes-only case first, then cover eligible documentation edits. Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.**
+3. **Agent tools share one small contract for start, resume, read-only turns, and health checks, with explicit capabilities. Existing tool choices, session behavior, and access rules pass the same command-level checks.**
+4. **New repos get the changes at setup and existing repos get them on upgrade. A supported command-line route works without its private SDK installed.**
 
 ## Risks
 
