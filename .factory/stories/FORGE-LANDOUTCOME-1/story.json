@@ -7,11 +7,15 @@
     "start": "1a10d9ea6798408b19a96bdc0affa1bd14043c11"
   },
   "doc": "plans/FORGE-LANDOUTCOME-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:11:46.337609+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:46:25.344637+00:00",
+      "step": "read"
     }
   ],
   "title": "Send routine stops back to the builder",
