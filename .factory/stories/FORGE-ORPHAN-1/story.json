@@ -7,11 +7,15 @@
     "start": "887a3e44dff2df3ed8c70aa33c38a97919ddc806"
   },
   "doc": "plans/FORGE-ORPHAN-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:13:08.532615+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:48:08.108148+00:00",
+      "step": "read"
     }
   ],
   "title": "Forge finds and finishes missing work automatically",
