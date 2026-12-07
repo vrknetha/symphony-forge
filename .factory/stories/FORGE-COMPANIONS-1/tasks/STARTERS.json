@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-COMPANIONS-1-STARTERS",
+  "chat": {
+    "approval": "bddb45e25f35feaed367e334699b75b018f1ff5b0e821dfe35bb3f5fc1916d3d",
+    "claude": null,
+    "conversation": "01a250a9-23b4-7d90-82ce-e25f79ad8de5",
+    "head": null,
+    "start": "23e2703216f3f7f8fb9bbe700b0000c65945b299"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
