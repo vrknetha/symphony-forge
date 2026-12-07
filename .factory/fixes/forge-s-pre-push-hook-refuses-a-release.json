@@ -55,8 +55,8 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T23:49:03.651851+00:00",
@@ -70,13 +70,18 @@
     {
       "at": "2026-12-06T23:59:41.038856+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T00:31:13.843893+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "eacaae47962b3e8674402e6e063b98af2fac83c5",
+    "close": "eea5b188-da72-4944-8cb9-7b641eb5a733",
+    "head": "c9c35a81f8b020a2898292b74a8dab14c3b17e6b",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge's pre-push hook refuses a release tag unless it is the newest commit on main with a green full run (src/forge/githooks.py, fullrun.green(top) and the release_tag refusal). While the background runner keeps merging, main moves ahead of every 35-minute full run, so a fully tested release commit (v1.2.58 on a21b6728d, full run 47698508695 green) cannot be tagged.",
