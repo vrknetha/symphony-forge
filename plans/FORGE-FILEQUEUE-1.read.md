@@ -37,6 +37,7 @@ Only a genuine trade-off goes to the human, as a question with options.
 ## Round 1
 
 1. Blocking: `COMBINE` leaves the `combine = "ask"` confirmation flow and `forge.toml` setting contract unspecified.
+   Disposition: defer The draft leaves the setting and confirmation out because they need a new flow. The owner can choose whether automatic combination ships first. The split task includes the existing help and command owner checks.
    Raise: Plan gap
    Done-when 3 requires "Combine by default and ask first with `combine = "ask"` in `forge.toml`. Recheck eligibility after confirmation" and "Prove automatic and confirmed combination", but neither the plan nor `docs/design/FORGE-FILEQUEUE-1/SCREENS.md:12-29` (which shows only the automatic combine notice and `forge fix split "<title>"`) pins how `combine = "ask"` works.
    Specifically unpinned: the valid values and default for `combine` in `src/forge/repo.py:496-512` (`KEYS`, `DEFAULTS`, `CHOICES`), the command or `owner_choices` step that confirms or declines a proposed pair (no confirmation command is named in the plan or `src/forge/cli.py:26-39`), what `forge next` prints while waiting, and what stops the runner (`src/forge/runner.py:709-856`) from starting the first item solo before confirmation or re-asking after a decline.
@@ -45,6 +46,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 3
 
 2. Blocking: `Split: COMBINE → COMBINE-DELIVERY + COMBINE-SPLIT`.
+   Disposition: cut Narrow the first part to shared delivery and the second to pairing and the approved undo. Automatic pairing starts only when undo is ready.
    Raise: Plan gap
    `COMBINE` already spans 15 production and template files (`file_queue.py`, `file_delivery.py`, `repo.py`, `cli.py`, `task.py`, `nextstep.py`, `runner.py`, `worker.py`, `proof.py`, `review.py`, `close.py`, `prcheck.py`, `merge.py`, `templates/skill.md`, `templates/brief.md`) and still omits `story.py`, `githooks.py`, and `doctor.py` (finding 3), while estimating "About 400 changed lines."
    It packs two separate subsystems into one task: joint delivery across pairing, `combine` config, dual brief/proof/review/close/`pr-check`, merge and revert; and `forge fix split "<title>"` with pre-start restoration, waiting for active rounds, saving unfinished work, isolating commits by item on a live branch, unisolatable-split refusal, and post-merge refusal.
@@ -54,6 +56,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 2
 
 3. Blocking: `COMBINE` omits `src/forge/story.py`, `src/forge/githooks.py`, and `src/forge/doctor.py` from Scope, breaking revert reversal, over-limit holds, and post-GitHub-merge cleanup.
+   Disposition: cut Limit delivery and revert to fix records at the default branch tip. Keep the existing commit gate, with edits preserved and split offered on refusal. The delivery part names the commit hook, safe cleanup and GitHub-merge and revert checks.
    Raise: Functional
    Reverting a merged combined pull request removes both state files from the default branch's tip, so `task._merged` (`src/forge/task.py:696-698`) returns `False`, but `story.merged_at` (`src/forge/story.py:937-941`) runs `git log --first-parent --diff-filter=A -1` without checking whether the file still exists at `ref`, so `story.done` (`src/forge/story.py:524`), `story.completed` (`src/forge/story.py:956`), and `merge.py:280-281` still treat a reverted combined task as delivered.
    On any `fix/` branch, `githooks.pre_commit` (`src/forge/githooks.py:217-226, 323-357`) hard-refuses commits touching >5 code files or `cfg["interfaces"]` with the "become a story" refusal (`githooks.py:189-190`), preventing a combined fix branch from committing its work to reach close/`pr-check`'s hold-for-separate-delivery path while leaving combined `task/` branches unchecked at commit time.
@@ -62,6 +65,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 3
 
 4. Blocking: `ORDER` and `STACK` contradict existing stacking and runner contracts without pinning which rule changes.
+   Disposition: cut Keep existing manual stacking and runner waits for explicit prerequisites. Limit new runner stacking to one cross-story file blocker. Use the saved parent for the foreign-work check and the existing manual retarget step after a GitHub merge.
    Raise: Plan gap
    Done-when 2 (`ORDER`) states "Through the first release, overlapping items wait for a merge even if the earlier item could serve as a parent" while running `tests/test_stack_start.py`, yet `tests/test_stack_start.py:42-44, 205-214` defines `STACK/C` overlapping `STACK/A` on `app.py` with `After: A` and asserts `Started STACK/C on top of STACK/A`. The plan does not say whether release 1 keeps explicit same-story `After` stacking intact or intentionally disables it until `STACK`.
    For `STACK`, `task.stack_base` (`src/forge/task.py:648-651`) currently returns `None` whenever `os.environ.get("FORGE_RUNNER")` is set or the blocker is from another story, and `tests/test_runner_moves_approved_work_to_merge.py:776-795` (`two_part_human_merge`) explicitly asserts that with `merge = "human"` and `stack = "on"`, the runner never stacks `SHOP-1/TWO` on `SHOP-1/ONE`. `STACK` requires `tests/test_file_queue_stack.py` to start a cross-story stacked part via the runner while also promising "Keep existing coverage of explicit dependencies, the stacking setting and agent merge order" without resolving that conflict.
@@ -70,6 +74,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 1, Harm 3
 
 5. Blocking: `ORDER` replaces `nextstep._overlaps` and changes overlap wording without covering `src/forge/board_facts.py` or existing overlap tests.
+   Disposition: cut Limit the new wording to queue waits and keep the existing changed-branch warning and board parsing. ORDER names the affected refusal tests and the warning regressions.
    Raise: Plan gap
    Notes direct builders to "replace `nextstep._overlaps` with the queue result" and Done-when 2 requires `forge next` and direct start attempts to show `"waiting for <item> on <file>"`.
    `src/forge/board_facts.py:29` parses `nextstep._overlaps`'s exact suffix (`warnings = [line for line in lines if line.endswith(". Please merge one first.")]`) for board warnings, and `board_facts.py` is absent from `ORDER`'s Scope.
@@ -78,6 +83,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 2
 
 6. Blocking: `COMBINE` does not pin which item kinds can combine, how `forge fix split "<title>"` resolves titles or story parts, or how a combined story part carries its plan.
+   Disposition: cut Limit pairs to two unbuilt fixes and undo to a unique exact match for the secondary fix's recorded title. Story parts use the ordinary queue.
    Raise: Plan gap
    Done-when 3 requires "Existing dependency and story completion checks see both items as delivered" and "keep both original approvals, scopes and merge requirements," implying story parts can combine, while the undo command is `forge fix split "<title>"` and `SCREENS.md` shows only two fixes matched by their `why` text.
    In the codebase, fixes record `"why"` (no `"title"` field, `src/forge/task.py:851`), while unstarted story parts have `KEY/TASK` and a plan `Name` (`src/forge/story.py:584`) and carry `plans/<KEY>.md`, `plans/<KEY>.read.md`, and `.factory/stories/<KEY>/story.json` onto their branch (`src/forge/task.py:581-586`) so `story.check_pr_docs` (`src/forge/story.py:810-841`) validates approval.
