@@ -7,6 +7,8 @@
 - See one row per approved story part or started fix, with its position, title, state, and next automatic action or named blocker.
 - Move an item before or after another with one command. The move changes its priority while preserving its state, dependencies, and required checks.
 
+Design: docs/design/FORGE-WORKQUEUE-1/ (305d6f22cd039ad07ce5851499872c0813e1f9c1)
+
 ## Why
 
 Forge next lists work by story and then by fix, the board groups work by stage, and the runner separately filters what it can start. Owners have no single list that shows what is waiting, why it is waiting, and which eligible item Forge will pick next.
@@ -50,3 +52,6 @@ New moving parts: one shared work queue derived on read (1–3).
 ### Question for the owner
 
 Can you add the work queue design, showing how it fits with the board's current stage view and what people see in the terminal when they view the queue or move an item?
+
+Owner answer (7 Dec 2026): use the designs in docs/design/FORGE-WORKQUEUE-1/. The queue view is a Stages / Queue switch on the Now page. In the terminal, `forge next --queue` shows the queue and `forge next --move <item> --before <other>` (or `--after`) moves an item; there is no new command. On phone width the board's small buttons are 40 px tall instead of 24 px.
+
