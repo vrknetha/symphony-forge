@@ -11,7 +11,7 @@
   "done_when": "A noisy test run keeps a bounded log tail while it runs, and Forge deletes the finished item\u2019s logs and result files when it confirms the merge or detects that the worktree was removed.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "round": 1,
   "scope": [
@@ -41,7 +41,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "23ebf4535501f0a8d7c09269"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Test output grows without a size limit, and old logs and result files accumulate until Git runs out of space to create worktrees.",
   "worker": "codex"
 }
