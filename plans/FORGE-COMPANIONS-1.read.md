@@ -44,6 +44,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Rebase the story onto `v1.2.58` before approval, or rewrite Done-when details 1-3 and `DELIVERY` to match `v1.2.56`.
    Case: normal use - builders executing STARTERS and DELIVERY from this checkout hit missing functions, skill variants, and CLI commands required by Done-when details 1-3
    Gain 5, Work 2, Harm 4
+   Disposition: keep v1.2.58 contains the measured skill variants and is on the default branch. The plan requires that base before the next read and keeps the existing UI checks in core.
 
 2. Blocking: Separate companion import namespaces contradict task Scopes and existing `forge.*` module paths
    Raise: Plan gap
@@ -53,6 +54,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Pin the three companion top-level package names, how Hatch maps tracked sources into those namespaces without duplicating them, and how editable source runs load the same modules and assets within Scope.
    Case: normal use - STARTERS and DELIVERY builders cannot package separate-namespace companion wheels from tracked sources without either editing outside Scope or violating the namespace rule
    Gain 4, Work 2, Harm 3
+   Disposition: keep Hatch can map the tracked sources into three named namespaces. The plan specifies the mappings, imports, editable paths and setup-policy path.
 
 3. Blocking: Core-only offline workflows still hit `sync.files()` outside `DELIVERY` Scope, and `init.py` reads starter files before input validation
    Raise: Functional
@@ -62,6 +64,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `src/forge/init.py:403` calls `_starter_files(args.starter)` before validating `origin` (`src/forge/init.py:406`), `gh` (`src/forge/init.py:408`), and `repo.check_pin(top)` (`src/forge/init.py:412`), contradicting Done-when detail 3 (`plans/FORGE-COMPANIONS-1.md:52`: "Preload any required companion after inputs are validated and before setup or sync writes files").
    Case: normal use - closing a story or fix in a prototype client repo offline, running forge doctor without the UI wheel, or running forge init --starter before origin/gh validation fails or downloads companions prematurely
    Gain 4, Work 2, Harm 3
+   Disposition: keep ordinary checks can skip companion rendering, read-only doctor can use the cache, and migrate already selects no client skills. The plan assigns the caller changes and early init validation.
 
 4. Blocking: `CHECKS` omits `src/forge/prcheck.py`, `forge.toml`, `src/forge/release_notes.py`, and any PyPI upload workflow required by Done-when 4
    Raise: Plan gap
@@ -70,6 +73,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    In addition, `src/forge/release_notes.py:65-70` inspects only `["src/forge", "pyproject.toml", "scripts/install-mac.sh", "scripts/install-windows.ps1", *wheel.get("force-include", {})]`, so changes under `companions/` bypass the release-notes check unless `src/forge/release_notes.py` is updated.
    Case: normal use - CHECKS cannot separate core and companion CI tests without forge sync reverting forge.yml or forge test --full still running companion tests, and cannot upload tested artifacts from the release run without an owning workflow or script
    Gain 5, Work 2, Harm 4
+   Disposition: keep the generated workflow, full-test selection and release-notes guard have owning files. The existing release procedure can publish the tested artifact, so a separate upload workflow is deferred.
 
 5. Blocking: Shared loader, wheel-feed, and release-status contracts are unpinned, and `STARTERS`/`DELIVERY` omit test harnesses their changes break
    Raise: Plan gap
@@ -79,6 +83,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `CHECKS` shares the companion release-check GitHub commit status context name and the commit-level marker for companion packaging across `.github/workflows/starter-smoke.yml`, `src/forge/fullrun.py`, `src/forge/githooks.py`, and `src/forge/release.py` (`plans/FORGE-COMPANIONS-1.md:56,64`), yet pins neither.
    Case: normal use - STARTERS breaks a test listed in its own Tests column, DELIVERY hits an incompatible uv stub outside Scope, and builders must invent shared loader and status contracts across tasks
    Gain 4, Work 2, Harm 3
+   Disposition: keep the existing command coverage. The plan pins the loader, wheel feed and exact-commit status contracts and assigns both affected test harnesses.
 
 6. Advisory: Trap: 1,200-line module ceiling: item 3 (`src/forge/close.py` is at 1,191 lines)
    Raise: Plan gap
