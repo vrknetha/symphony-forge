@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T01:50:32.315646+00:00
-seconds: 501.713
-read_hash: 38a3deaa615779f2477c10509027248a9cffae4a
-round: 1
-passed: no
-doc_seen: 38a3deaa615779f2477c10509027248a9cffae4a
+read_at: 2026-12-07T15:21:13.407922+00:00
+seconds: 147.206
+read_hash: 74a68c4b3287d9858683f81b2ebea0cce0e04727
+round: 2
+passed: yes
+doc_seen: 74a68c4b3287d9858683f81b2ebea0cce0e04727
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: ac5a1c125d646fd5a353282d34a5900553b06467
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -124,3 +124,11 @@ Only a genuine trade-off goes to the human, as a question with options.
     `Done-when details` 1 saves the baseline manifest, full `forge board --out` output, and timings "outside the checkout" while asking to link them in the baseline PR "so later parts can use them from another worktree or machine", and `PRUNE` runs `scripts/bench_forge_next.py` "using the baseline manifest."
     A local path outside the checkout is unavailable on another machine, and a full `forge board --out` export on 1,659 `.factory` files exceeds GitHub's 64 KiB PR body cap (`src/forge/close.py:1043`). Clarify whether `scripts/bench_forge_next.py` deterministically regenerates baseline outputs from the pinned commit/ref list recorded in the PR (or where the cross-machine manifest lives).
     Gain 3, Work 1, Harm 1
+
+## Round 2
+
+12. Advisory: `QUEUE-HISTORY` carries an unnecessary `After: FORGE-TESTSETUP-1/TOOLS` link for `tests/test_*.py`
+    Raise: Plan gap
+    `plans/FORGE-PRUNE-1.md:45,54` adds `After: FORGE-TESTSETUP-1/TOOLS` to `QUEUE-HISTORY` solely "because that part owns `tests/test_*.py` until merge," while `QUEUE-HISTORY` only adds the new file `tests/test_next_finished_history_cost.py` and runs existing tests as written.
+    `src/forge/task.py:739-741` (`_overlap`) explicitly exempts any path with a `tests` segment from Scope overlaps, so `tests/test_*.py` does not block `QUEUE-HISTORY` and that cross-story `After` link can be removed to avoid waiting on an unrelated story's task.
+    Gain 2, Work 1, Harm 1
