@@ -236,10 +236,6 @@ def test_2_git_merges_and_release_tags_set_idea_states(intake, tmp_path):
     shown = _next(repo, top)
     assert "SHIPPED-1: Keep the shipped idea visible is saved for later." in shown
 
-    partial_drop = repo.forge("story", "drop", "PARTIAL-1", "--because", "Stop the rest", cwd=top)
-    assert partial_drop.returncode == 1
-    assert "PARTIAL-1 has started parts, so it cannot be dropped." in partial_drop.stdout + partial_drop.stderr
-
     peer = tmp_path / "idea-list-old-checkout"
     repo.git("clone", "-q", repo.git("remote", "get-url", "origin", cwd=top), str(peer), cwd=top)
     _write(repo, peer, "plans/roadmap.json", json.dumps({"items": []}))
@@ -404,8 +400,7 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
             'Drop: forge story drop OLD-ONE --because "<reason>".') in shown, shown
     partial_ask = next(line for line in shown.splitlines()
                        if line.startswith("Ask the owner:") and "PARTIAL-ONE" in line)
-    assert "Drop: not possible once a part has merged; hold it." in partial_ask
-    assert 'Drop: forge story drop PARTIAL-ONE --because' not in partial_ask
+    assert 'Drop: forge story drop PARTIAL-ONE --because "<reason>".' in partial_ask
     assert "Merged and waiting for a release: Completed story waiting for a release." in shown, shown
     fix_ask = next(line for line in shown.splitlines()
                    if line.startswith("Ask the owner:") and "old-fix" in line)

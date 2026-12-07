@@ -28,9 +28,10 @@ def test_1_started_task_and_fix_name_land(repo, tmp_path, monkeypatch):
                                               for line in shown.stdout.splitlines()], shown.stdout
 
 
-def test_2_shipped_instructions_name_land_for_started_work():
+def test_2_shipped_instructions_leave_started_work_to_the_runner():
     templates = ROOT / "src/forge/templates"
     guide = (templates / "skill.md").read_text(encoding="utf-8")
     instructions = (templates / "adapters/AGENTS.md").read_text(encoding="utf-8")
-    assert '| "Build it" | Run `forge land <item>` in the background' in guide
-    assert "For a newly started item, run `forge land <item>` in the background" in instructions
+    # Start still prints a recovery command. The coordinator leaves routine runs to Forge.
+    assert '| "Build it" | Let the runner build and check the started item' in guide
+    assert "Leave routine builds and close checks to the runner." in " ".join(instructions.split())

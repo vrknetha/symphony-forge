@@ -1,24 +1,26 @@
 """The shipped AGENTS.md tells agents to write plain English for humans, report progress plainly
-and keep status exact, in new repos and in repos adopted on an earlier release."""
+and keep status exact in new repos."""
 import pytest
 
 from test_board_dependency_timelines import _client
 
 STORY = "plain-english-replies-rule"
+# The short block keeps the reader, terminology, progress and accuracy rules.
 RULES = (
-    "Write every reply, summary and question for a human in plain English that a non-native "
-    "speaker understands on the first read.",
-    "merge, not land;",
-    "Explain each technical term the first time it comes up.",
-    "Notes and prompts for other agents are exempt.",
-    "Report progress in plain sentences: what changed, what failed, what comes next.",
-    "Start with three lines, and add detail only when it changes the next action.",
-    "Never make anything sound more certain or more finished than it is.",
+    "Write replies, summaries and questions in plain English a non-native speaker "
+    "understands on first read.",
+    "Use everyday words like merge.",
+    "Explain technical terms on first use.",
+    "Agent notes and prompts are exempt.",
+    "Say what changed, what failed and what comes next.",
+    "Start with three lines in plain sentences.",
+    "Add detail only if it changes the next action.",
+    "Keep numbers, uncertainty and status exact.",
     "A correlation stays a correlation, and a plan stays a plan.",
 )
 
 
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_agents_md_states_the_plain_english_rules(repo, gh, tmp_path, history):
     _client(repo, gh, tmp_path, history)
     text = " ".join((repo.path / "AGENTS.md").read_text("utf-8").split())

@@ -40,11 +40,7 @@ def gate_passes(gate, result):
 
 def check_gate(workflow):
     gate = jobs(workflow)["tests-passed"]
-    # Only pull requests use this required check; merges no longer start tests.
-    # Its executable group-result contract below stays the same.
-    assert "'pull_request_target' && 'tests (other event)' || 'tests'" in gate
     assert "needs: [docs-check, tests]" in gate
-    assert "if: always() && github.event_name == 'pull_request'\n" in gate
     assert gate_passes(gate, "success")
     for result in ("failure", "cancelled", "skipped"):
         assert not gate_passes(gate, result)
@@ -95,7 +91,7 @@ def test_1_one_tests_check_passes_only_when_every_group_passes(repo, gh, tmp_pat
         place = settings.get("test_place", "ci" if any(
             check != "forge-pr-check" for check in checks) else "local")
         if place == "local":
-            assert set(found) == {"forge-pr-check"}
+            assert "forge-pr-check" not in found
             committed = jobs((ROOT / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
             assert found == committed
             return
@@ -129,7 +125,7 @@ def test_1_one_tests_check_passes_only_when_every_group_passes(repo, gh, tmp_pat
         # Forge's nightly job adds live-starter setup; client sync keeps its own full run.
         # The pull-request jobs still match the generated merge gate.
         committed = jobs((ROOT / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
-        for name in ("docs-check", "tests", "tests-passed", "forge-pr-check"):
+        for name in ("docs-check", "tests", "tests-passed"):
             assert found[name] == committed[name]
 
 

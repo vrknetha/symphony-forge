@@ -105,7 +105,8 @@ def test_3_init_writes_the_starter_and_the_nx_pages(repo, gh, tmp_path, monkeypa
                     "nx.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".env.example"):
                 assert not (client / path).exists(), path
     for host in (".claude", ".codex"):
-        assert "forge init --starter" in (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        recipes = (client / host / "skills/forge/settings-reference.md").read_text(encoding="utf-8")
+        assert "forge init --starter" in recipes
     repo.git("add", "-A", cwd=client)
     repo.git("commit", "--allow-empty", "-qm", "Current guidance", cwd=client)
     log = install_claude(repo)

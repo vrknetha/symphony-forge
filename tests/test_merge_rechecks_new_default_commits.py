@@ -12,10 +12,11 @@ from test_merge_refreshes_behind_base import _client, _github_moves_default
 STORY = "FIX-MERGE-RETRIES-WHEN-MAIN-MOVES"
 
 
-# Test audit: the public merge command must accept unrelated late commits, retest
-# overlapping late commits, and stop at five moves. The old late-test cases only
-# require a refusal after one move. Real git commits cause the race and real
-# client assertions decide test success; only GitHub is faked. No new seam.
+# Test audit: the public merge command must retest every candidate after a
+# default-branch move, including a disjoint move, and stop at five moves. The old
+# unrelated case let the second candidate through without a retest. Real git
+# commits cause the race and client assertions decide success; only GitHub is
+# faked. Extend this command test, with no new seam.
 # Permission audit: accepting a late disjoint forge.toml commit must honor the
 # owner's current merge setting. Prior cases never revoke permission. Extend
 # this same command boundary with real remote settings, without a new seam.
@@ -76,10 +77,11 @@ def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, p
     assert closed.returncode == 0, closed.stdout + closed.stderr
     original = env.repo.git("rev-parse", "HEAD", cwd=where)
     reviews = len(env.review_calls())
+    starting_default = env.repo.git("rev-parse", "main", cwd=remote)
     env.repo.git("clone", "-q", remote, str(other))
     if case == "unrelated":
-        # A later disjoint move must not repeat the first overlapping retest
-        # or its push/check wait. The older late-test cases start disjoint.
+        # The first move changes a touched file; the later move changes a
+        # disjoint file and still needs its own retest.
         env.commit(other, "README.md", "Original greeting\n\nKeep this paragraph.\n\nFirst closing\n")
     else:
         env.commit(other, "initial.txt", "The first move triggers combined tests.\n")
@@ -102,6 +104,12 @@ def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, p
 
     tested = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
     attempts = env.gh_calls("pr", "merge")
+    default_moves = env.repo.git("rev-list", "--reverse", f"{starting_default}..HEAD",
+                                 cwd=other).splitlines()
+    assert len(set(tested)) == len(tested)
+    assert len(default_moves) >= len(tested)
+    for index, head in enumerate(tested):
+        assert env.repo.git("merge-base", head, default_moves[-1]) == default_moves[index]
     assert len(env.review_calls()) == reviews
     if case == "disabled":
         assert result.returncode != 0, result.stdout + result.stderr
@@ -122,7 +130,7 @@ def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, p
     else:
         assert result.returncode == 0, result.stdout + result.stderr
         assert len(attempts) == 1
-        assert len(tested) == (1 if case == "unrelated" else 3)
+        assert len(tested) == (2 if case == "unrelated" else 3)
         published = attempts[0][attempts[0].index("--match-head-commit") + 1]
         assert published != original
         assert env.repo.git("show", "origin/main:app.py") == "print('hello')"

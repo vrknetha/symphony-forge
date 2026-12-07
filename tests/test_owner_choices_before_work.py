@@ -84,8 +84,8 @@ def test_2_next_puts_all_pending_choices_before_routine_steps(client):
         "One more round, split or accept?\n"
         "- One more round: repair these cases in its Done when and run one more round.\n"
         "- Split: move these cases into a new story or fix of their own; this one goes on without them.\n"
-        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason; close then goes on "
-        "to the checks, and merging is still a separate step.")
+        "- Accept: the 0 findings listed become follow-ups in Known issues with your reason. Close saves your "
+        "choice and returns. The next close still requires passing checks before you can merge.")
     assert f"Waited 55 minutes.\nForge stopped The fix z-choice. Ask the human:\n{question}" in result.stdout
     assert ("Waited 14 minutes.\nClose stopped The fix y-review: its review reached the round limit with open findings.\n"
             + review_question) in result.stdout
