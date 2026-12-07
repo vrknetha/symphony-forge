@@ -105,14 +105,14 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/intake.py",
     "src/forge/nextstep.py",
     "src/forge/story.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T17:00:57.446072+00:00",
@@ -126,13 +126,18 @@
     {
       "at": "2026-12-07T19:40:46.724744+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T20:20:23.625648+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "246f9a11e78b8e5901c257ace07be5cc84bf01e0",
+    "close": "fd559075-15bc-4dc0-9f36-11cbd0fd6839",
+    "head": "ae471f58ffa045ef47c533876f6c283369ba190e",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge creates the story branch and worktree before saving the plan, so a failed write can leave a branch that the next start tries to reuse and story drop refuses to remove.",
