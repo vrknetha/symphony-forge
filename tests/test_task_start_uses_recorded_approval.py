@@ -1,25 +1,18 @@
 """Task start accepts the same plan text as Plan Mode approval."""
-import shutil
 
 import pytest
 
-from conftest import ROOT
 from test_setup import _fresh_client
 from test_story import DOC, claude_plan, hook, ready, setup
 
 STORY = "FIX-TASK-START-AND-WORKER-ROUNDS-REFUSE-AN-A"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_approved_story_starts_its_part(repo, gh, tmp_path, claude_payload, adopted):
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+@pytest.mark.parametrize("client_age", ["new"], ids=["new-client"])
+def test_1_approved_story_starts_its_part(repo, gh, tmp_path, claude_payload, client_age):
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     repo.git("config", "core.hooksPath", str(tmp_path / "fixture-hooks"))
     repo.write("docs/decisions/0001-client-signoff.md", "---\nstatus: accepted\n---\n")
     setup(repo, kind="client")

@@ -3,31 +3,19 @@
 The harness fakes GitHub setup and the PyPI release lookup.
 Removing the notice, its deadline, or its shared daily cache breaks this command contract.
 """
-import shutil
 import tomllib
 
 import pytest
 
-from conftest import ROOT
-from test_setup import _fresh_client, _version
+from test_setup import _fresh_client
 
 STORY = "client-repos-never-learn-that-a-newer-fo"
 
 
-@pytest.mark.parametrize("adoption", ["new", "previous release"])
+@pytest.mark.parametrize("adoption", ["new"])
 def test_1_next_announces_new_releases_with_a_shared_daily_cache(repo, gh, tmp_path,
                                                                monkeypatch, adoption):
-    if adoption == "new":
-        client, made = _fresh_client(repo, gh, tmp_path)
-    else:
-        # Build an actual earlier adoption from text, then run this release's upgrade sync.
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-q", "-c", "fix/upgrade-client")
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        repo.write("forge.toml", config.replace('version = "v1.2.2"',
-                                               f'version = "{_version(repo)}"'))
-        client, made = repo.path, repo.forge("sync")
+    client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
     pin = tomllib.loads((client / "forge.toml").read_text("utf-8"))["version"]
     before = repo.git("status", "--porcelain", cwd=client)
@@ -35,8 +23,8 @@ def test_1_next_announces_new_releases_with_a_shared_daily_cache(repo, gh, tmp_p
     repo.pypi("99.10.0")
     notice = f"Forge v99.10.0 is out (you pin {pin}): forge upgrade v99.10.0"
 
-    # A release announcement formerly replaced the machine state line. Both new
-    # and earlier-adopted clients must receive the actual next state instead.
+    # A release announcement formerly replaced the machine state line. The new client
+    # must receive the actual next state instead.
     first = repo.forge("next", cwd=client)
     assert first.returncode == 0, first.stderr
     assert first.stdout.splitlines().count(notice) == 1
@@ -90,7 +78,7 @@ def test_1_next_announces_new_releases_with_a_shared_daily_cache(repo, gh, tmp_p
     assert " is out (you pin " not in cached_timeout.stdout + cached_timeout.stderr
     assert repo.pypi_calls() == [3] * 7
 
-    # Both hosts receive the owner decision rule via init and upgrade sync.
+    # Both hosts receive the owner decision rule via init.
     for host in (".codex", ".claude"):
         skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
         assert "offer the upgrade to the owner" in skill

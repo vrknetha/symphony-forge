@@ -11,17 +11,28 @@ from test_close import GREEN, STORY_DOC, env  # noqa: F401
 STORY = "recording-that-a-story-is-done-opens-a-s"
 
 
-def github_merge(env, branch):
+def github_merge(env, branch, *, body=None, merged_at=None):
     """Fake only GitHub: squash the pushed branch into the real bare remote."""
     code = '''import json, pathlib, subprocess, sys
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
+if args[:4] == ["pr", "list", "--head", BRANCH] and MERGED_AT and (here / "github-merged").exists():
+    checkout = here / "github-merge"
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
+    message = subprocess.check_output(["git", "show", "-s", "--format=%B"], cwd=checkout, text=True)
+    head = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], cwd=checkout, text=True).strip()
+    print(json.dumps([{"number": 7, "state": "MERGED", "baseRefName": "main", "body": BODY,
+                       "headRefName": BRANCH, "headRefOid": head, "title": "Save a basket", "isDraft": False,
+                       "mergedAt": MERGED_AT, "mergeCommit": {"oid": commit, "message": message},
+                       "mergedBy": {"login": "owner"}}]))
+    sys.exit(0)
 if args[:2] == ["pr", "view"]:
     head = subprocess.check_output(["git", "rev-parse", BRANCH], text=True).strip()
     state = "MERGED" if (here / "github-merged").exists() else "OPEN"
     print(state if "--jq" in args else json.dumps({
         "number": 7, "state": state, "baseRefName": "main", "headRefOid": head,
-        "headRefName": BRANCH, "title": "Save a basket", "isDraft": False}))
+        "headRefName": BRANCH, "title": "Save a basket", "isDraft": False,
+        **({"body": BODY} if BODY is not None else {})}))
     sys.exit(0)
 if args[:2] == ["pr", "merge"]:
     with (here / "gh-calls.jsonl").open("a") as log:
@@ -46,12 +57,13 @@ if args[:2] == ["pr", "merge"]:
     subprocess.run(["git", "push", "-q", "origin", "main"], cwd=checkout, check=True)
     (here / "github-merged").touch()
     sys.exit(0)
-'''.replace("BRANCH", repr(branch)).replace("REMOTE", repr(env.repo.git("remote", "get-url", "origin")))
+'''.replace("BRANCH", repr(branch)).replace("REMOTE", repr(env.repo.git("remote", "get-url", "origin"))
+    ).replace("MERGED_AT", repr(merged_at)).replace("BODY", repr(body))
     _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code
              + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
 
 
-@pytest.mark.parametrize("history,outcome,already_done,command", [("new", None, False, "merge"), ("new", 'Shoppers keep "their" baskets.\nThey return later.', False, "merge"), ("current", "Leave the original outcome alone.", True, "merge"), ("current", None, False, "land")])
+@pytest.mark.parametrize("history,outcome,already_done,command", [("new", None, False, "merge"), ("new", 'Shoppers keep "their" baskets.\nThey return later.', False, "merge"), ("current", "Leave the original outcome alone.", True, "merge"), ("current", None, False, "land"), ("queued-first", "Shoppers return for their baskets.", False, "merge")])
 def test_1_last_task_merge_records_story_done_without_another_pull_request(
         env, history, outcome, already_done, command):
     # Audit: real merge/board/next commands protect the missing completion record. Existing
@@ -104,8 +116,20 @@ def test_1_last_task_merge_records_story_done_without_another_pull_request(
     env.commit(repo.path, "forge.toml", (repo.path / "forge.toml").read_text()
                + 'merge = "agent"\n')
     repo.git("push", "-q", "origin", "main")
-    doc = "\n".join(line for line in STORY_DOC.splitlines() if not line.startswith("| T2 |"))
+    queued_first = history == "queued-first"
+    doc = STORY_DOC if queued_first else "\n".join(
+        line for line in STORY_DOC.splitlines() if not line.startswith("| T2 |"))
     item, where = env.start_approved_task(doc)
+    branch = "task/SHOP-T1"
+    if queued_first:
+        # GitHub's squash of an earlier queued part carries a fallback title. This extends
+        # the outcome check below to catch that title hiding the later explicit outcome.
+        repo.git("merge", "-q", "--squash", branch)
+        repo.git("commit", "-qm", 'First queued part\n\nForge-story-done: '
+                 '{"key":"SHOP","outcome":"Shoppers can save a basket","queued_default":true}')
+        repo.git("push", "-q", "origin", "main")
+        item, where = env.start_task("T2", {"show.py": "print('saved')\n"})
+        branch = "task/SHOP-T2"
     roadmap = json.loads((where / "plans/roadmap.json").read_text())
     next(row for row in roadmap["items"] if row["key"] == "SHOP")["spec"] = "docs/specs/basket.md"
     env.commit(where, "plans/roadmap.json", json.dumps(roadmap))
@@ -123,7 +147,7 @@ def test_1_last_task_merge_records_story_done_without_another_pull_request(
     assert closed.returncode == 0, closed.stderr
     head = repo.git("rev-parse", "HEAD", cwd=where)
     before = len(env.gh_calls("pr", "create"))
-    github_merge(env, "task/SHOP-T1")
+    github_merge(env, branch)
     merged = repo.forge(command, item, *(["--outcome", outcome] if outcome else []))
     assert merged.returncode == 0, merged.stderr
     assert len(env.gh_calls("pr", "create")) == before

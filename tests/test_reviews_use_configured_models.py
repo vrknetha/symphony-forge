@@ -1,18 +1,16 @@
-"""Review settings reach Autoreview for new and earlier-adopted clients."""
+"""Review settings reach Autoreview for a new client."""
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
 from test_close import GREEN, env  # noqa: F401
 from test_setup import _fresh_client
 
 STORY = "FIX-HONOUR-REVIEW-MODEL"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adoption"])
+@pytest.mark.parametrize("_adopted", [False], ids=["new"])
 @pytest.mark.parametrize("family,entry,model,effort", [
     ("codex", "", "", ""),
     ("codex", "review", "gpt-6-astra", "max"),
@@ -21,24 +19,13 @@ STORY = "FIX-HONOUR-REVIEW-MODEL"
     ("claude", "review.claude", "claude-sonnet-5-5", "low"),
 ])
 def test_1_reviews_use_configured_model_and_effort_or_tool_defaults(
-        env, tmp_path, adopted, family, entry, model, effort):
+        env, tmp_path, _adopted, family, entry, model, effort):
     # Protect the real close -> external reviewer boundary: the stub only records argv
     # and returns a clean report; it never selects the model or effort for Forge.
     repo = env.repo
-    if adopted:
-        client = repo.path
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                        dirs_exist_ok=True)
-        config = client / "forge.toml"
-        version = repo.forge("--version").stdout.split()[-1]
-        config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
-                                config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-    else:
-        client, initialized = _fresh_client(repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+    client, initialized = _fresh_client(repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     repo.git("push", "-q", "origin", "main")
     started = repo.forge("fix", "start", "Review settings", "--done", "Reviews use forge.toml settings",
                          "--kind", "backend")

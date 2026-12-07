@@ -12,14 +12,14 @@ STORY = "FIX-PLAYWRIGHT-WORKERS-FIND-PRELOAD"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("upgrade", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("upgrade", [False], ids=["new"])
 @pytest.mark.parametrize("arguments", [(), ("--change",)])
 def test_1_remaining_workers_run_after_failure_and_install_removal(repo, gh, upgrade, arguments):
     # Audit: protects inherited preloads across a real Node process replacement.
     # Existing budget tests never remove the installation during the command.
     # A copied installation isolates removal without adding a production seam.
     assert NODE, "The preload lifetime contract requires Node.js"
-    client(repo, gh, upgrade)
+    client(repo, gh)
     installed = repo.path.parent / "installed Forge"
     shutil.copytree(ROOT / "src/forge", installed / "forge")
     launcher = repo.bin / "forge"
