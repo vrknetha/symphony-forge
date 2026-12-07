@@ -843,9 +843,8 @@ def _config_problem(data: dict[str, Any]) -> str:
             return f"{key} must be a string"
         if kind is bool and type(value) is not bool:
             return f"{key} must be true or false"
-        if key in ("cold_read_rounds", "task_review_rounds"):
-            from forge import round_limits
-            if issue := round_limits.problem(key, value): return issue
+        if key in ("cold_read_rounds", "task_review_rounds") and (type(value) is not int or value not in (1, 2)):
+            return f"{key} must be 1 or 2"
         if kind is int and not (type(value) is int and value >= 1):
             return f"{key} must be a whole number of 1 or more"
         if kind is list and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
