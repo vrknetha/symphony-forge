@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-COMPANIONS-1",
-      "title": "Install optional Forge features on demand",
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
       "order": 137
     },
     {
@@ -982,6 +982,11 @@
     {
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
       "order": 137
     },
     {
