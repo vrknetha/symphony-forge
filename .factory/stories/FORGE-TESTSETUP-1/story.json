@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-TESTSETUP-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T01:00:03.812655+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Run Forge tests faster and offline",
+  "touch_tracking": true,
+  "touches": 0
+}
