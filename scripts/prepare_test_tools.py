@@ -158,6 +158,8 @@ def prepare(directory):
         env["UV_PROJECT_ENVIRONMENT"] = str(venv)
         env.update(UV_TOOL_DIR=str(scratch / "tool"), UV_TOOL_BIN_DIR=str(scratch / "bin"))
         run("uv", "tool", "install", "--python", "3.11", ROOT)
+        # The release-pin test installs from Git without a Python or dependency lock.
+        run("uv", "tool", "install", "--reinstall", "--python", "3.14", ROOT)
         # Generated client tests resolve their own fresh project lock. Warm the index too.
         run("uv", "pip", "install", "--python", python, "pytest", "pytest-split", "hatchling", "pillow")
         pytest_versions, browsers, pytest_split = python_test_pins()
