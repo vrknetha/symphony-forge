@@ -241,8 +241,8 @@ def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
                     unreadable = text.startswith("<")
             except ValueError:
                 unreadable = True
-        connection_failed = could_not_connect or (done.returncode and (
-            done.stderr.startswith("gh did not answer within ") or any(text in said for text in repo.NETWORK)))
+        # A subprocess timeout already exhausted the caller's time limit for the read.
+        connection_failed = could_not_connect or (done.returncode and any(text in said for text in repo.NETWORK))
         transient = connection_failed or unreadable or (structured and (done.stdout.lstrip().startswith("<")
                                                    or done.stderr.lstrip().startswith("<"))) or (done.returncode and (
             re.search(r"\bHTTP\s+5\d\d\b", said, re.I)
