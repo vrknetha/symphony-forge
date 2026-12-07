@@ -63,3 +63,5 @@ New moving parts: none
 ### Question for the owner
 
 Should this story ship the faster queue with finished records, plans and tags retained, or should it wait until we agree on a checked cleanup path that works in Forge’s own repository and in client repos between releases?
+
+Owner answer (7 Dec 2026): Ship the faster queue first and keep finished records, plans and tags. Deleting them is a later step, once a checked cleanup works in Forge's own repo and in client repos.
