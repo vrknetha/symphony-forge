@@ -103,3 +103,7 @@ New moving parts: none
   existing clock fixture and GitHub stub. The queue test proves Forge's response to GitHub's
   states at the command boundary with a stubbed GitHub, and checks real Git and worktree effects.
 - In each builder round, run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`. Name the exact tests for the covered items in the part's `Proof list`.
+
+### Choices made while answering notes
+
+- Kept the planned scope because the first round recorded only a review status update.
