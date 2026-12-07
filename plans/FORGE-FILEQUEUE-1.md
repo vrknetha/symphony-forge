@@ -1,11 +1,11 @@
 # Forge orders queued work that changes the same files
 
-<n> parts · Risks: ... · New moving parts: ...
+4 parts · Risks: none · New moving parts: shared file-ordering logic, a wait event and a delivery link
 
 ## What changes for you
 
-- In the first release, Forge runs overlapping items one at a time and tells you which item and file are holding up the next one.
-- Later in the same story, Forge can combine two small unbuilt items into one pull request or start a part on top of one built parent.
+- In the first release, Forge runs overlapping items one at a time and tells you which item and file are holding up the next one. (Source: the owner's story brief, 7 Dec 2026)
+- Later in the same story, Forge can combine two small unbuilt items into one pull request or start a part on top of one built parent. (Source: the owner's story brief, 7 Dec 2026)
 
 ## Why
 
@@ -22,49 +22,37 @@ Forge checks some overlaps when parts start and warns about shared files after b
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Use one eligibility check when `forge hook approval` records approval, when `forge fix start` registers a fix, and immediately before `forge work` dispatches a builder, including through `forge land` and the runner. Record the approval or fix even when work must wait. Use approved task Scope and any scope the fix already has. Replace a declaration with the item's own changed paths when they are available. Read committed changes from the published branch and observable local changes, including staged edits and new files. Exclude Forge records, carried plan files and inherited parent changes. Keep the existing treatment of test directories in declared scopes and detect a shared test file once both items actually change it. A fix started without a scope waits behind earlier eligible work and blocks later starts until it has observable paths. Show the blocking item and that its files are unknown when there is no file to name. Prove that an unused declared path stops blocking and an actual shared path starts blocking. Include a remote-only branch and an overlap appearing after approval but before dispatch.
+2. Give work already building priority and let its current round finish. Give items already carrying changes the next priority. Within each group, order items by approval or fix registration time, using the item key to break ties. Respect explicit `After` dependencies so a waiting successor cannot hold up its prerequisite. Through the first release, file overlap holds the later item even if the older item could otherwise serve as a parent. `forge next` and a direct start attempt show “waiting for <item> on <file>” with the same item and path. Prefer a real file when known and use the most specific shared path for a declaration. The runner uses the same decision for fixes and parts and starts the held item after the earlier item's merge reaches the default branch. Prove the order, the absence of an early builder dispatch, automatic start after merge, and concurrent progress on a disjoint item. Include an explicit prerequisite whose key sorts after its successor.
+3. A pair qualifies only while both originals are still queued and unbuilt, with no running builder, changes or pull request for either. Check their declared paths and approved intent before combining. Use Forge's existing five-code-file and interface rules, count a shared file once, and check the actual combined diff and interface during close and the pull request check. Both original scopes, approval records and acceptance checks still apply. Keep the delivery link in the existing Forge item records. While the pull request is open, the second item stays pending and gets no second builder or pull request. The joint merge puts both delivery records on the default branch only when it also delivers the code, so existing dependency checks can see both items. Follow existing story completion and merge permissions for both items, including when the owner merges. Undo before merge restores both items to the standalone queue and preserves any work. Keep the delivery record in the same pull request as the code so reverting that pull request also reverses the link. If the actual change is too large or changes an interface, stop the joint delivery before publication or merge and preserve the work for separate delivery. Prove one eligible pair through one merged pull request, refusal of an ineligible pair, undo, and an initially eligible pair whose actual diff breaks each limit.
+4. Reuse `stacked_on`, the saved parent commit and the existing pull request flow for stacked parts. With stacking enabled, a queued part can use one older task as its parent, including across stories, once that task has a published, reviewed head with the current Forge version. Keep waiting if there is another blocker, the parent itself is still stacked on open work, or its review no longer matches. Use the recorded parent commit when calculating the child's own scope, review and pull request diff. Keep the child out of the default branch until the parent merges, then use the existing retarget and replay steps. Prove this with two overlapping parts from separate stories and a parent merged with the GitHub button. Show that the child's pull request contains only its work before and after retargeting and that a second blocker or an out-of-date parent keeps it waiting. Keep existing coverage of explicit dependencies, the stacking setting and agent merge order.
+5. Keep file-blocked work eligible across runner restarts and the existing activity cutoff. Record the wait once in the existing Forge event log and use it to keep that approval or fix eligible until it starts, even if the blocker merged while the runner was down. On upgrade, discover active waits from current work if they predate the event. Continue checking for a merge while a file-blocked successor needs it. A wait timeout, explicit stop or overlap never deletes, drops or completes the waiting item. Preserve explicit owner controls and the existing idle behavior where no successor is waiting. Prove an aged waiter survives a restart after its blocker merged and starts, with its original approval, branch and work still available where applicable.
+6. Deliver ordering through the same installed Forge code at fresh `forge init`, live-app adoption and existing-repo upgrade. Ship the coordinator instructions through the generated Forge guide. Derive the queue from existing approvals, branches and item records. Use the existing installed-release upgrade test to prove an earlier-release approval and started fix survive the upgrade and that the upgraded runner advances the waiter after merge without a new approval. Check queue behavior after fresh setup and verify that live-app adoption ships the same instructions and enables ordering by default.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| ORDER | Order overlapping work | Share the decision across approval, fix start, reporting and builder dispatch. Reuse the runner's current start and merge handling. About 380 changed lines. | 1, 2 | `src/forge/file_queue.py`, `src/forge/approval.py`, `src/forge/task.py`, `src/forge/nextstep.py`, `src/forge/worker.py`, `src/forge/land.py`, `src/forge/runner.py`, `src/forge/templates/skill.md`, `tests/test_file_queue_order.py`, `tests/test_scope_overlap_explains_waits.py`, `tests/test_runner_moves_approved_work_to_merge.py`, `tests/test_stack_start.py` | `tests/test_file_queue_order.py` for approval, fix start, scope changes and final dispatch. `tests/test_scope_overlap_explains_waits.py` for path reporting. `tests/test_runner_moves_approved_work_to_merge.py` for ordering and automatic start. `tests/test_stack_start.py` for existing explicit dependencies. |  | no |  |
+| KEEP | Keep queued work through waits and upgrades | Extend the runner's existing activity and merge checks for file-blocked successors. Verify delivery at setup and upgrade. About 150 changed lines. | 5, 6 | `src/forge/file_queue.py`, `src/forge/runner.py`, `tests/test_file_queue_setup.py`, `tests/test_runner_moves_approved_work_to_merge.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_runner_moves_approved_work_to_merge.py` for aging, restarts and late merges. `tests/test_file_queue_setup.py` for fresh setup and live adoption. `tests/test_upgrade_to_installed_release.py` for preserving and resuming work. | ORDER | no |  |
+| STACK | Build a queued part on one built parent | Use the queue decision and the existing stacked pull request path. About 180 changed lines. | 4 | `src/forge/file_queue.py`, `src/forge/task.py`, `src/forge/nextstep.py`, `src/forge/runner.py`, `src/forge/close.py`, `src/forge/templates/skill.md`, `tests/test_file_queue_stack.py`, `tests/test_stack_start.py`, `tests/test_stack_close.py` | `tests/test_file_queue_stack.py` for runner admission, the child diff and parent-first merge. `tests/test_stack_start.py` and `tests/test_stack_close.py` for existing explicit stacking and merge checks. | KEEP | no |  |
+| COMBINE | Deliver two small unbuilt items in one pull request | Add the owner-supplied flow and the reversible delivery link. Run both items' checks against the combined change. Target about 400 changed lines. | 3 | `src/forge/file_queue.py`, `src/forge/cli.py`, `src/forge/task.py`, `src/forge/nextstep.py`, `src/forge/runner.py`, `src/forge/worker.py`, `src/forge/proof.py`, `src/forge/close.py`, `src/forge/prcheck.py`, `src/forge/merge.py`, `src/forge/templates/skill.md`, `src/forge/templates/brief.md`, `tests/test_file_queue_delivery.py` | `tests/test_file_queue_delivery.py` for selection through one merged pull request, a second item still pending before merge, undo, and file and interface limits. Exercise `forge work`, `forge close` and `forge hook pr-check` through the public commands. | STACK | yes |  |
 
-New moving parts: none
+New moving parts: shared file-ordering logic for items 1, 2 and 4, a file-wait event in the existing Forge event log for items 5 and 6, and a reversible delivery link in the existing Forge item record for item 3. The current runner, branches and pull requests carry the work.
 
 ## Notes
+
+- Cut the first release after `ORDER` and `KEEP` merge and before merging `STACK` or `COMBINE`. Ship the latter two in a later release through the normal Forge release process. Use the existing merge controls for that release sequence. Estimates count changed lines outside tests and docs.
+- `ORDER` owns the shared decision in `src/forge/file_queue.py`. It returns the blocking item and path from the same eligibility check used by reporting and dispatch. Its command tests establish that contract for later parts. Later parts extend it and reuse the existing state fields for approvals and stacked work.
+- Start with `task.can_start` for part admission, `nextstep._overlaps` for the current warning, and `runner._current_parts` for the age cutoff. Replace the overlap warning with a queue decision. Reuse `task.stack_base` and the current close path for stacked pull requests, and use `prcheck.promote_problem` for the combined change's size and configured interface-path checks. Review the combined behavior for interface changes that path matching alone cannot detect.
+- For the first release and stacked parts, the existing commands and pull request steps carry the change. The combination flow still needs the owner's design. Finalize its command scope and the checks for choosing and undoing a combination after the owner supplies that flow.
+
+### Question for the owner
+
+Can you add the terminal flow for combining two queued items and undoing the combination, including whether and when Forge should ask you to confirm?
