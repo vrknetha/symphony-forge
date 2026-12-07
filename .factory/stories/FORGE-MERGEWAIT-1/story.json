@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f96-2a17-7a10-b12f-3878d1abdd45",
+    "head": null,
+    "start": "bf29ad07ccdde303ac1c9a8edde179d3d07a4c13"
+  },
   "doc": "plans/FORGE-MERGEWAIT-1.md",
   "status": "planning",
   "steps": [
