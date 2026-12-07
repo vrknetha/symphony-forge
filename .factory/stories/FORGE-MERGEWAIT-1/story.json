@@ -7,11 +7,15 @@
     "start": "bf29ad07ccdde303ac1c9a8edde179d3d07a4c13"
   },
   "doc": "plans/FORGE-MERGEWAIT-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:08:51.350040+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:39:06.681477+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep ready work moving through merge and cleanup",
