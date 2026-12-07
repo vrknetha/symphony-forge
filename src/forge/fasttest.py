@@ -771,6 +771,9 @@ def test_output(process, *, lines=True):
             while "\n" in pending:
                 line, pending = pending.split("\n", 1)
                 yield line + "\n"
+            if len(pending) >= 65536:
+                yield pending
+                pending = ""
         pending += decoder.decode(b"", final=True)
         if pending:
             yield pending
@@ -821,23 +824,38 @@ def test_process(top, item, command, env, entry, ran, log):
             env.pop("FORGE_NOTE_JUNIT_DIR", None)
 
 
+TEST_LOG_LIMIT = 4 * 1024 * 1024
+
+
+def _write_test_tail(sink, text):
+    chunk = text.encode("utf-8")
+    if sink.tell() + len(chunk) > TEST_LOG_LIMIT:
+        # Leave room for more output so a noisy run does not copy the tail on every write.
+        sink.seek(max(0, sink.tell() - TEST_LOG_LIMIT // 2))
+        tail = sink.read()
+        sink.seek(0)
+        sink.write(tail)
+        sink.truncate()
+    sink.write(chunk)
+    sink.flush()
+
+
 def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
     from forge import codex
 
-    with log.open("a", encoding="utf-8") as sink, subprocess.Popen(
+    with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
             command, shell=True, cwd=top, env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
-            output, total, completed, finished = [], None, 0, set()
+            sink.seek(0, os.SEEK_END)
+            total, completed, finished = None, 0, set()
             for line in test_output(process):
                 if os.environ.get("GITHUB_ACTIONS") == "true" or line.startswith(("Test selection:", "Runner cores (nproc):")):
                     print(line, end="", flush=True)
-                sink.write(line)
-                sink.flush()
-                output.append(line)
+                _write_test_tail(sink, line)
                 found = re.search(r"collected (\d+) items?(.*)|\[(\d+) items?\]", line)
                 if found:
                     selected = re.search(r" / (\d+) selected", found[2] or "")
@@ -870,7 +888,9 @@ def _run_test_process(top, item, command, env, entry, ran, log):
                         for run in runs:
                             if run["id"] == entry["id"]:
                                 run["progress"] = {"done": completed, "total": total}
-            done = subprocess.CompletedProcess(command, process.wait(), "".join(output))
+            code = process.wait()
+            sink.seek(0)
+            done = subprocess.CompletedProcess(command, code, sink.read().decode("utf-8", "replace"))
         except BaseException:
             if process.poll() is None:
                 codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
@@ -937,15 +957,14 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
         return subprocess.run(command, shell=True, env=environment).returncode
     from forge import codex
 
-    with Path(entry["output_path"]).open("w", encoding="utf-8") as sink, subprocess.Popen(
+    with Path(entry["output_path"]).open("w+b") as sink, subprocess.Popen(
             command, shell=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
             for chunk in test_output(process, lines=False):
                 print(chunk, end="", flush=True)
-                sink.write(chunk)
-                sink.flush()
+                _write_test_tail(sink, chunk)
             return process.wait()
         except BaseException:
             codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)

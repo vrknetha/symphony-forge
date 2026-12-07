@@ -279,11 +279,12 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board, land, time_records
+    from forge import board, event_log, land, time_records
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
         common = repo._common_path(top)
+        event_log.clean_test_output(top)
         finished = _finished(top, common, requested, all_prs)
         if not finished: return 0
         # Old lane entries recorded the checkout as "repo", including while they waited for a place.
@@ -321,6 +322,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
                         continue
+                    event_log.clean_test_output(top, name)
                     close._refresh_record(top, name, state_record, pr)
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
@@ -342,6 +344,8 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 continue
             count += 1
             del kept[path]
+            if item:
+                event_log.clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):

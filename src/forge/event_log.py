@@ -3,7 +3,7 @@ import json
 import os
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -119,6 +119,61 @@ def append(top: Path, event: dict[str, Any]) -> None:
                     and entry["repo_root"] == root and entry["item"] == event["item"]
                     and (event["event"] == "item finished" or entry.get("round") == event.get("round"))):
                 machine.leave(entry)
+    if event["event"] == "item finished":
+        clean_test_output(top, event["item"])
+
+
+def clean_test_output(top: Path, item: str | None = None) -> None:
+    """Remove test artifacts for a finished item, or for items without a worktree."""
+    from forge import machine, story
+
+    folder = repo.forge_dir(top)
+    files = {path.name for path in folder.glob("test-*")}
+    if not files:
+        return
+    root = machine.main_checkout(top).as_posix()
+    active = {entry["item"] for entry in machine.entries()
+              if entry["kind"] == "test" and entry["repo_root"] == root}
+    if item in active:
+        return
+    if item is None:
+        live = {entry.get("branch", "").removeprefix("refs/heads/")
+                for entry in story.live_worktree_entries(top)}
+        live.update((repo.default_branch(top), "HEAD"))
+        live_items = {branch.partition("/")[2] for branch in live
+                      if branch.startswith(("fix/", "task/", "story/", "forge/"))}
+    with codex._one_at_a_time(folder / "events.lock"):
+        events = _read(folder)
+    expired = set()
+    if item and repo.ITEM.fullmatch(item):
+        expired.add(f"test-results-{item.replace('/', '-')}.txt")
+    for event in events:
+        name = event.get("item")
+        if (event.get("kind") != "test" or not isinstance(name, str)
+                or not repo.ITEM.fullmatch(name) or name in active):
+            continue
+        flattened = name.replace("/", "-")
+        branch = event.get("test_branch")
+        if branch == "":
+            continue
+        if item is not None:
+            if name != item:
+                continue
+        elif branch is not None:
+            if branch in live:
+                continue
+        elif name in live or flattened in live_items:
+            continue
+        if event.get("event") == "run start":
+            identity = event.get("id")
+        elif event.get("event") == "lane joined":
+            identity = event.get("lane_id")
+        else:
+            continue
+        expired.update((f"test-{identity}.log", f"test-results-{flattened}.txt"))
+    for filename in expired & files:
+        with suppress(OSError):
+            (folder / filename).unlink(missing_ok=True)
 
 
 def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
