@@ -1,11 +1,13 @@
 # Simplify agent calls and speed up documentation reviews
 
-<n> parts · Risks: ... · New moving parts: ...
+5 parts · Risks: none · New moving parts: shared agent tool contract
 
 ## What changes for you
 
-- Builders and reviewers keep their current start, resume, and read-only workflows, and setup requires an agent SDK only when the selected operation needs it.
-- Documentation-only and release-notes-only edits that qualify pass a mechanical check without a model call.
+- Builders and reviewers keep their current start, resume, and read-only workflows. Setup requires a private agent SDK, the library Forge uses to drive some agent tools, only for operations that use it.
+- Qualifying documentation and release-note edits pass a check that uses Git and file contents without calling a model. The other required checks still run.
+
+Design: none (the existing commands and approval steps stay in place)
 
 ## Why
 
@@ -20,49 +22,39 @@ Forge repeats tool selection and readiness checks across setup, builds, reads, a
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Record the baseline in `plans/FORGE-AGENTEFF-1-baseline.md` before either implementation starts. Pin the pre-change Git tree and a counting command that another builder can rerun. Count each Python condition that explicitly names Codex, Claude or Antigravity once, report totals by file, and distinguish mentions, actual selection or readiness checks, and indirect checks. Use the draft's 127 across 23 files and Neon's estimate of more than 220 as points to reconcile. Record any difference the evidence leaves unresolved. Reproduce the historical diff and extract its input, cached-input and output counts from the recorded run in Notes. Carry just the event identity and counts forward, so the evidence can be checked without copying private logs. Use a `check:` entry in the baseline commit's proof list. Rerun the same count with SETUP and put the before and after totals and the duplicated decisions removed in its proof.
+2. First replay the exact v1.2.58 release-notes edit in Notes through `forge close` with a reviewer stub that logs any call. Show that the old path launches the reviewer, then prove the edited path passes the existing release-note cut check and reaches the normal pull-request check with zero reviewer launches. Start with a single `src/forge/release-notes/vX.Y.Z.md` regular text file whose changes are ordinary client-facing bullets. Use the existing release-note check on the reviewed commit. Edits to known or fixed issues can change the generated guide, so send those through model review. This check can verify the release-note file and enforce the release rule. The accuracy and completeness of the prose remain the author's responsibility.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   After the release-note proof passes, cover ordinary Markdown under `docs/` and a root `README.md`. Reuse `docskip`'s code-input checks and `repo.generated_files` for generated marks from the committed trees. Use a positive path rule for prose. Exclude specs, decisions, agent instructions, inputs read by tooling, files Forge generates even if they were edited by hand, and changes outside the eligible paths. Allow only regular UTF-8 content edits with a clean Git whitespace check. Treat failed inspection, mode changes, deletes and renames as ineligible. Compare committed base and head and exclude only the item's verified Forge bookkeeping. Use the broader existing test-skipping rule only to decide which tests to run.
+
+   Put the new decision on the normal close path before checking reviewer installation or taking a model slot. Separate reviewer authorization from the executable check in `roles.py` so explicit choices still respect the current family exclusions. Keep the owner-requested skip rules, the checks in Decision 0092 and the history protection in Decision 0108. If current or committed history contains an earlier block, including a dismissed or merged-in block, require a normal model review. A pending finding that needs a fresh model decision also keeps its review. Record the automatic result through the existing mechanical review path and identify its reason in the existing review record. Recheck eligibility before reusing or rebinding that result after the base or head changes, including merge retests, and use the existing pull-request check entry point to enforce freshness and proof. Preserve the existing mechanical exceptions, human skips and required test checks. Exercise eligible docs with no reviewer installed, mixed code, generated Markdown, a prior block, stale proof after the default branch changes and a failed required check. Negative cases must show the reviewer was required or used, or that a failed required check still blocks readiness.
+3. Define one internal contract for `start`, `resume`, `read_only` and `health`, with capabilities that say which operation and route a tool supports and whether it needs its private SDK. A route is how Forge runs a tool, through a coordinating chat, an SDK or a command-line program. Keep selection policy and item state with their current owners. Have the contract call the existing Codex, Claude and Antigravity implementations, so session IDs, model and effort overrides, run logs, access settings and stop and recovery behavior keep their current meanings. No provider, command, setting or session format is added.
+
+   BUILD owns the shared contract. Pin it at its first merge with the `forge work` start-to-resume checks and one `forge ask` case using the same contract's read-only operation. Move the other read-only callers in READ. Use the chosen route for readiness in task pickup, work and the background planner. Keep early refusals before item or worktree changes, the native path without a private SDK when it already works, and the SDK path when required. Check Codex, Claude and Antigravity with the current stubbed command tests, including a handoff to another round and recovery of a saved conversation.
+
+   READ uses that contract for `forge read` and model review. Preserve reviewer selection and exclusions, including the default exception already in `roles.py`, current reader availability and remembered reader fallback, protected read-only settings, and the review-specific access rules. Antigravity keeps its configured review profile and the CLI-backed reviews keep pinned Autoreview. Exercise `forge ask`, `forge read` and `forge close` for selection, a continued cold read, a denied write in a read-only turn, and a refused explicit same-family review. Keep the existing tests for both close outcomes so reviewer plumbing cannot change which reviews are required.
+4. Use the contract's route health requirements in `forge sync` and `forge doctor --fix`. Keep `forge init` lean and let the installed release's `forge upgrade` run its normal sync. New repos get the command behavior and guide on setup. Existing repos get both when upgraded, with their settings, installed-tool update step and saved conversations preserved. On a fresh Claude repo, run sync and doctor with the Codex CLI present and the private Codex SDK absent. Run `forge close <item> --reviewer codex` on a Claude-built code fix and verify pinned Autoreview really calls Codex and the SDK stays absent. Then select a Codex cold read through the existing `reviews` setting. Sync or doctor must prepare the required SDK and `forge read` must work after repair. Verify the upgraded repo gets the guide and settings carry forward in the existing installed-release scenario. Use the shipped guide to describe when setup needs an SDK and when the release takes effect.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BASELINE | Record the starting evidence | Reproduce the branch count and pin the historical review inputs and usage before code changes. | 1 | `plans/FORGE-AGENTEFF-1-baseline.md` | Rerun the recorded count and compare per-file totals. Run `git diff --name-status 8af97a933 a33dbc905` and match the event fields in Notes. | | no | |
+| DOCS | Check eligible documentation without a model | Prove the release notes first, then ordinary docs, with review and test gates intact. | 2 | `src/forge/close.py`, `src/forge/review_skip.py`, `src/forge/docskip.py`, `src/forge/release_notes.py`, `src/forge/merge.py`, `src/forge/prcheck.py`, `src/forge/roles.py`, `docs/decisions/0108-skip-model-review-and-review-rounds.md`, `src/forge/templates/brief.md`, `tests/test_mechanical_docs_review.py` | `tests/test_mechanical_docs_review.py`, `tests/test_reviewchoice_skip.py`, `tests/test_fix_close_skips_tests_for_docs_only_changes.py`, `tests/test_docs_only_test_checks.py`, `tests/test_release_notes.py::test_1_the_release_tag_push_needs_notes_that_cover_the_shipped_files` | BASELINE | yes | |
+| BUILD | Share agent start and resume | Pin the four operations and their capabilities. Route build and planning turns, task readiness and the first read-only caller through them. | 3 | `src/forge/agent_tools.py`, `src/forge/worker.py`, `src/forge/task.py`, `src/forge/planrun.py`, `src/forge/ask.py` | `tests/test_codex_resume.py`, `tests/test_tools_native_work.py`, `tests/test_tools_agent_sdk.py`, `tests/test_antigravity_build.py`, `tests/test_sdk_check_reuse.py`, `tests/test_ask_command.py::test_6_read_only_and_failures_across_families` | BASELINE | no | |
+| READ | Share cold-read and review calls | Use the same contract for cold reads and model reviews with the current provider and access rules. | 3 | `src/forge/story.py`, `src/forge/roles.py`, `src/forge/review.py`, `src/forge/review_process.py` | `tests/test_thinreview_family.py`, `tests/test_tools_reviews.py`, `tests/test_antigravity_review.py`, `tests/test_neon_cold_read_recovers_after_shell_denial.py`, `tests/test_neon_review_recovers_after_shell_denial.py`, `tests/test_ask_command.py::test_4_model_flag_and_config_precedence_and_worktree_routing`, `tests/test_mechanical_docs_review.py` | BUILD, DOCS | no | |
+| SETUP | Prepare only the selected routes | Sync and doctor use the shared health requirements. Prove setup and upgrade and publish the guide. | 4 | `src/forge/sync.py`, `src/forge/doctor.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_personal_reader_sdk.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_personal_reader_sdk.py`, `tests/test_antigravity_setup.py`, `tests/test_upgrade_to_installed_release.py`, `tests/test_upgrade_updates_agent_tools.py`, `tests/test_guides_agree.py` | READ | yes | |
 
-New moving parts: none
+New moving parts: one internal agent tool contract for start, resume, read-only turns and health (Done when 3).
 
 ## Notes
+
+- The owner’s draft is the source for the behavior and all four completion checks. Use the source tree at `b509b0c7e2ef2977cb1a285533b74cc514414e2e`, the commit before the story started, for the tool-selection count.
+- The shared Git directory's `forge/events.jsonl` contains the round-one Antigravity review for `the-v1-2-58-release-notes-miss-the-main`. The completed `run end` records run `0f10cd32-6ca8-49a2-a857-a21a4bc49d26` at `2026-12-06T18:10:59Z` using `gemini-4-neon` at high effort. It records 898,649 input tokens, 807,438 of them cached, and 9,309 output tokens. The following clean `review result` identifies head `a33dbc905c83085f8248883a38e2088789ceb177`. Git confirms that against base `8af97a9331167ca02a337fca88ae6e636ef5bc43` the only product file changed was `src/forge/release-notes/v1.2.58.md` and it added three bullets. The other changed file was the fix's own `.factory` record. Keep the production replay tied to this actual patch, with a small local fixture derived from it for the regression test.
+- Keep the plan's baseline, documentation policy, agent behavior and setup proofs at the command boundary. Each builder round also runs `tests/test_rules.py::test_4_one_test_per_rule` and `tests/test_rules.py::test_5_forge_stays_small`. Keep each part to about 400 changed lines by Forge's count and keep the 1,200-line module limit, especially in `close.py`, `story.py` and `review.py`, by moving duplicated logic to the named owners. Use the current client and tool stubs for regressions and leave live-model tests to their existing CI job. DOCS updates the shipped worker brief in its own change. SETUP owns the coordinator guide for both changes and refreshes the two committed guide copies through the existing sync path.
