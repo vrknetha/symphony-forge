@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-SOURCES-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T01:01:40.683237+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:47:37.545552+00:00",
+      "step": "read"
     }
   ],
   "title": "Maintain the Forge guide and release version in one place each",
