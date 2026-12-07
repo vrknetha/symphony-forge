@@ -28,6 +28,7 @@ Owner: page-dev
     "`src/share.py`", "`src/" + "share/" * 30 + "basket.py`", 1)  # a table wider than the page scrolls
 
 SCRIPT = r"""
+import os
 import json, re, sys
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import expect, sync_playwright
@@ -58,7 +59,8 @@ def tab_to(page, name):
     raise AssertionError(f'Tab never reached {name}')
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for scheme in ('light', 'dark'):
             page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)

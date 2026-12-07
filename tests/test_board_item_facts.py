@@ -15,6 +15,7 @@ from test_board_server import client, clone, fix, live, pushed, snapshot  # noqa
 STORY = "FIX-ITEM-FACTS"
 
 SCRIPT = r"""
+import os
 import re, sys
 from playwright.sync_api import expect, sync_playwright
 from axe_playwright_python.sync_playwright import Axe
@@ -30,7 +31,8 @@ def scan(page, context='.item-page'):
     violations = Axe().run(page, context=context).response['violations']
     assert not violations, violations
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for scheme in ('light', 'dark'):
             page = browser.new_page(color_scheme=scheme, viewport={'width': 1440, 'height': 900})
