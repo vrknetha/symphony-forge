@@ -1,0 +1,89 @@
+{
+  "base": "15b1661371839de651ea6afb80c943f6ec6d6c70",
+  "branch": "fix/when-several-items-land-together-one-mer",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23fe1-28ad-7e72-9fb9-0961c0bbfcae",
+    "head": null,
+    "start": "f7f011c2054d00163e9afc4a79c38b1311a20d82"
+  },
+  "done_when": "Cleanup keeps each finished worktree until all land and close commands using it have finished, and the merge-train regression test passes with the overlapping operations reproduced.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_a_merge_train_keeps_the_worktree_until_close_finishes() in tests/test_worktree_cleanup_during_close.py",
+      "file": "tests/test_worktree_cleanup_during_close.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 24,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Cleanup keeps each finished worktree until all land and close commands using it have finished",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6a79d72f3fb8f7b6c9495b44d7cff0bcb7e1f6019646c262815aa5073ee3e942",
+    "changed": "3c32cdcc1403c8e8cf83ab9303cc34d8e592889d84205af3e7c6f5146b14cdf7",
+    "commit": "1a9d3df8c2814eee759e17b5510ed7bae82976a1",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Test. The regression test only covers one overlap: `forge close aa` is paused (the fake `gh` waits on `pr list --head fix/aa`) while the train merges aa. The Why names a different case: one item's merge removes a worktree while another item's close is reading it.\n\nIn the code, that case goes through `close.py:568`. `land.ready_items(top, item)` walks every item worktree and calls `task.branch_item`, `nextstep.at_ref`, `close.merger(tree, \u2026)` and `_item_readiness` on each one. Before this change, those reads could hit a folder that a train child's merge had just removed, which is the reported FileNotFoundError. The branch protects this path with the new `_item_worktrees` lease (`land.py:620-627`, used at `land.py:638` and `land.py:667`). No test exercises it, though: nothing pauses bb's close inside `ready_items` while aa merges. If you deleted the `using_worktree` / `is_dir()` guard in `_item_worktrees`, the test would still pass.\n\nCase: normal use - several agent-merge items are ready, `forge close bb` lists ready items while the train's child for aa merges and removes aa's folder.\n\nSuggested fix: add a second pause, or extend this test, so that close of a different item is held inside its ready-items scan while the train merges aa. Then assert that close finishes cleanly and the folder is removed afterwards.",
+        "file": "tests/test_worktree_cleanup_during_close.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 24,
+        "priority": "P1",
+        "title": "Test: Cleanup keeps each finished worktree until all land and close commands using it have finished",
+        "work": 2
+      }
+    ],
+    "id": "d32aacf4-f513-4c95-9514-8f2b4ffc104b",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/doctor.py",
+    "src/forge/land.py",
+    "src/forge/merge.py",
+    "src/forge/repo.py",
+    "tests/test_train_land_all.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T07:07:06.213985+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T07:07:27.016041+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:25:30.055473+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "9ea9fd2d02cf9b74281ad6d1cdfa2e32e2f0a50f",
+    "keys": {},
+    "round": null
+  },
+  "why": "When several items land together, one merge can remove a worktree another item\u2019s close is reading, causing close to crash with FileNotFoundError.",
+  "worker": "codex"
+}

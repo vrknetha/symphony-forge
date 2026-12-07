@@ -57,7 +57,10 @@ def test_1_this_repo_works_on_codex_low_and_reviews_on_terra(repo, monkeypatch, 
             "codex": ({"model": "gpt-6.1-terra", "effort": "max"} if kind == "grill" else
                       {"model": "gpt-6.2-sol", "effort": "high"}),
             "claude": {**SONNET, "effort": "high"}}
-    assert config["models"]["review"] == {"model": "gpt-6.1-terra", "effort": "max"}
+    assert config["models"]["review"] == {
+        "codex": {"model": "gpt-6.1-terra", "effort": "max"},
+        "claude": {"model": "claude-sonnet-5-5", "effort": "high"},
+    }
     assert "stage" not in config and "signoff" not in config
 
     claude_log = install_claude(repo)

@@ -1,0 +1,116 @@
+{
+  "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
+  "branch": "fix/handback-can-select-the-release-that-ope",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237ba-0816-7da0-9ee2-96a8a9b0a0a7",
+    "head": null,
+    "start": "6fe23d8fb3061e8eb076bf6a12536d939b9ff741"
+  },
+  "done_when": "After an upgrade, a pending worker round completes handback with the release that opened it, and the next round starts only after refreshing the work branch and accepting the shared reviews setting.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_pending_handback_runs_the_release_that_opened_the_round() in tests/test_work_round_release_after_upgrade.py",
+      "file": "tests/test_work_round_release_after_upgrade.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 41,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: test_1_pending_handback_runs_the_release_that_opened_the_round passes even if handback never runs the opening release",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 1,
+      "line": 566,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Change does not say what new and existing client repos each get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "85132a945f64239239966df4d88ac6f46208347c7a32888f1bfef2d87f5b72ea",
+    "changed": "0449b5cdd50c56b302fbd8426444cfeb483015eb3755c577c90185eccc733050",
+    "commit": "dc23c536ae5175aca336a99fc0b7f4b7612da9dd",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d2e60184-ea8f-413f-b207-0ccbdf04b177",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/native.py",
+    "src/forge/repo.py",
+    "src/forge/worker.py",
+    "tests/test_tools_native_work.py",
+    "tests/test_work_rounds_merge_default.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T17:03:57.222208+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:07:45.965401+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:29:36.916102+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:16:09.231967+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:20:06.189699+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:31:45.420404+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:37:13.819683+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T23:55:51.937057+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:58:28.479401+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4e6613f0-4390-4125-8abb-45e9f6be9b1d",
+    "head": "206e9e272b4a32bb6cfcbde037efc3d6281e5a06",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Handback can select the release that opened the round and still run the current checkout\u2019s code, while fresh work can reach an older release before refreshing the work branch and fail on the shared reviews setting.",
+  "worker": "codex"
+}
