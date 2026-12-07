@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-COMPANIONS-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T01:12:13.797619+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:51:17.663780+00:00",
+      "step": "read"
     }
   ],
   "title": "Install optional Forge features on demand",
