@@ -43,6 +43,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - `RANGE` → `REPORT`: `src/forge/board_server.py:323-353` dispatches `/board.json?page=...`, but neither Done-when details 4 (`plans/FORGE-ITEMTIME-1.md:36`) nor `RANGE` (`line 46`) pins the date-range endpoint path, query parameter names (`preset`, `from`, `to`), HTTP status/error shape for rejected Custom dates, or response JSON fields (totals, counts by item kind, newest-first expandable item rows, and incomplete source-coverage signal).
    Case: normal use - builders executing `ACCOUNT`, `LOCAL`, `CI`, `WAITS`, `RANGE`, and `REPORT` from the plan cannot agree on event payloads, board JSON keys, or the range endpoint contract without editing files outside Scope or stopping to ask.
    Gain 5, Work 1, Harm 4
+   Disposition: keep the planned reporting. The plan now fixes the shared record fields, overlap order, and web request and response.
 
 2. Blocking: Backend task Scopes omit production and test files required by Done-when 1–3.
    Raise: Plan gap: four tasks cannot satisfy their Done-when items or existing tests within their listed Scope (`plans/FORGE-ITEMTIME-1.md:43-47`).
@@ -52,6 +53,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - `LOCAL`: `src/forge/board.py:185` (`active_runs`) checks `worker_alive` only for `work`/`worker` and `codex` reads—not `kind == "test"` (or Claude/Antigravity reads)—so an abruptly dead test run without `run end` stays reported as active on later board reads unless `ACCOUNT` handles test-run liveness in `board.py` or `LOCAL` includes `board.py`.
    Case: normal use - `ACCOUNT` breaks `tests/test_machine_views.py`, `WAITS` cannot record Codex/Antigravity cold-read plan versions or stacked merge blocks/releases, `CI` misses post-CI retries/holds in `land.py`, and `LOCAL` leaves abruptly killed test runs active in `board.active_runs`.
    Gain 5, Work 2, Harm 4
+   Disposition: keep the planned timing coverage. The task scopes now name the files and checks for read identity, merge waits, time after CI, and stopped runs.
 
 3. Blocking: `REPORT` Scope omits `src/forge/board_app/assign.css` for the 40 px phone button rule and `src/forge/templates/run-reference.md` (with synced copies) for the client board guide.
    Raise: Plan gap: `REPORT` (`plans/FORGE-ITEMTIME-1.md:48`) cannot deliver either the phone button height across the board or an accurate client guide within its listed Scope.
@@ -59,6 +61,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - `REPORT` (`line 48`) promises to explain date selection and gaps in recorded history in the guide shipped to clients, listing only `src/forge/templates/skill.md`, `.codex/skills/forge/SKILL.md`, and `.claude/skills/forge/SKILL.md`. However, `src/forge/templates/skill.md:659-664` has only a 6-line summary stating "The run reference explains the board fields and page behaviour," while `src/forge/templates/run-reference.md:189-256` documents all `time_breakdown` categories, unmeasured time, and story-time rules (lines 189–191 and 235–238 will actively contradict the new categories and story precedence). Updating `src/forge/templates/run-reference.md` also requires `.claude/skills/forge/run-reference.md` and `.codex/skills/forge/run-reference.md` in Scope because `src/forge/sync.py:641-662` refuses close if tracked skill copies drift.
    Case: normal use - on phone width the Assign buttons stay ~24 px tall, and clients reading `run-reference.md` get outdated breakdown categories and no documentation of date-range selection or incomplete source coverage.
    Gain 4, Work 1, Harm 4
+   Disposition: keep the approved phone button size and client guidance. The UI tasks now own the Assign styles, the shipped reference and both synced copies.
 
 4. Blocking: `WAITS` and `CI` edit modules already at or near the 1,200-line ceiling with no extraction target in Scope.
    Raise: Trap: 1,200-line module limit (`tests/test_rules.py::test_5_forge_stays_small`, required every round by `plans/FORGE-ITEMTIME-1.md:57`): items 2 and 3.
@@ -66,6 +69,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - While `ACCOUNT` adds `src/forge/item_time.py` and `RANGE` adds `src/forge/board_item_time.py` as extraction targets, `WAITS` has zero lines of headroom in both `task.py` and `nextstep.py` and no new module in Scope, and `CI` has only 9 lines left in `close.py` with no extraction target in Scope.
    Case: normal use - adding wait recording to `task.py`/`nextstep.py` in `WAITS` or post-CI transitions to `close.py` in `CI` immediately fails `test_5_forge_stays_small` unless Scope includes a helper module or explicitly delegates shared helpers to an existing smaller module such as `checks.py` or `item_time.py`.
    Gain 4, Work 1, Harm 4
+   Disposition: keep the module limit. The plan puts CI recording in the existing checks module and gives dependency recording a scoped module, with size checks in both tasks.
 
 5. Blocking: `WAITS` and `REPORT` exceed the ~400-changed-line task budget and bundle separable work.
    Raise: Split: `WAITS` → `READS` (cold reads, approval waits, default-branch holds) + `DEPS` (dependency and stacked-merge waits); `REPORT` → `ITEM-UI` (drawer/item-page breakdown + phone 40 px buttons) + `RANGE-UI` (Insights range panel + client guides).
@@ -74,6 +78,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - `REPORT` (`line 48`) spans 12 Scope files (16 once `assign.css` and `run-reference.md` copies are added) covering the item drawer/full page, the entire Insights range panel (4 presets, Custom UTC validation, bar/table, kind counts, expandable rows, 4 data states, keyboard, light/dark), board-wide 40 px phone buttons, client guides, and two Playwright suites.
    Case: normal use - each task will blow past the ~400-line review budget and `WAITS` stalls unrelated cold-read/approval/mainred work behind `FORGE-AGENTEFF-1/BUILD`.
    Gain 4, Work 1, Harm 3
+   Disposition: keep the planned behavior in smaller tasks. Only dependency waits need the other build's task changes, and the item view supplies the range view's renderer.
 
 6. Blocking: "This release" is undefined when the latest version tag on the default branch has no date, and incomplete source-coverage triggers against `merged_before_weeks` are unpinned.
    Raise: Unproven: item 4: lightweight or offline version tags and truncated/failed older PR fetches.
@@ -81,6 +86,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    - Done-when 4 (`line 36`) also requires flagging incomplete source coverage separately from unmeasured time, but `src/forge/board_facts.py:361-386` (`merged_before_weeks`) caps listings at 1,000 merged PRs and silently turns failed `gh` calls into `[]` (lines 370, 382). Pin what conditions mark a range's source coverage incomplete (unreachable `gh`, 1,000-PR ceiling reached, or a Git-merged item missing its PR body) and test them in `tests/test_board_server.py`.
    Case: normal use - a client repo using lightweight version tags (`git tag v1.0.0`) or running the board offline hits an undefined "This release" start date, and an unreachable or 1,000-PR-truncated `merged_before_weeks` lookup silently drops older items instead of flagging incomplete coverage.
    Gain 4, Work 1, Harm 3
+   Disposition: keep the release preset and the existing lookup limit. The plan gives offline lightweight tags a date and requires an incomplete coverage signal and web checks for partial records.
 
 7. Advisory: `time_records._validation_cache` hashes only `time_records.py`, and `_compact` currently folds dropped intervals into only three coarse kinds.
    Raise: Functional: when `ACCOUNT` extracts interval accounting into `src/forge/item_time.py` (`plans/FORGE-ITEMTIME-1.md:43,54`), `src/forge/time_records.py:787-802` computes its cache key solely from `Path(__file__).read_bytes()`, so edits to `item_time.py` will not invalidate `.git/forge/body-validation-cache.json`; and `src/forge/time_records.py:928-935` folds compacted intervals into only `working`, `waiting`, and `unknown`, which would drop per-cause totals needed for single-item reporting (`line 37`) unless `ACCOUNT` extends compaction to retain granular category seconds.
