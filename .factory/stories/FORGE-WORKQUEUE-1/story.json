@@ -7,11 +7,15 @@
     "start": "bea0c3d4feec820cd8e3e9f5064e9c4756b339c2"
   },
   "doc": "plans/FORGE-WORKQUEUE-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:14:16.167550+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T20:31:39.292309+00:00",
+      "step": "read"
     }
   ],
   "title": "One work queue with an order the owner can change",
