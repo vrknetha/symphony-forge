@@ -7,11 +7,15 @@
     "start": "b91571184379461945715cf07ac3ac93f3a996dd"
   },
   "doc": "plans/FORGE-ITEMTIME-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-03T08:33:19.449450+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:14:59.468669+00:00",
+      "step": "read"
     }
   ],
   "title": "See where every minute of an item went",
