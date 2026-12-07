@@ -12,6 +12,97 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
+  "known": [
+    {
+      "area": "new() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 147,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: With a dirty, outdated local default checkout and a newly published Forge setting, new stories and fixes fail to start",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 869,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Older runner still parses published settings directly and spawns task start and answer children without item code",
+      "work": 2
+    },
+    {
+      "area": "test_2_background_planning_uses_code_that_reads_published_settings() in tests/test_new_work_uses_published_default.py",
+      "file": "tests/test_new_work_uses_published_default.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when tests pass even when starting with old Forge, running fixes, or client release pins break",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bb5558edff66e3b7c4eb1da081162e40ff1e6b7246a4d15c52f4302d6a29cc72",
+    "changed": "7cc9e57dcb6d90081908f286edb0e251797ed87b760ee4bafc5a431b5e59189e",
+    "commit": "8f914e6a1828ff6fac417b269c9c9851d7b07359",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a developer runs forge story new, forge fix start, or forge start from a dirty, outdated local default checkout after origin/main publishes a new forge.toml setting unknown to the local or installed Forge.\n\nThe change does not meet the Done-when line (\"With a dirty, outdated local default checkout and a newly published Forge setting, new stories and independent fixes start from the freshly fetched default commit and run with Forge code that understands its settings, while the local edits stay intact.\"):\n- In src/forge/story.py:145-150, cli.py:151-166 and repo.py:883-900 select Forge from the outdated local checkout top before fetching origin/main. After story.new fetches origin/main and creates worktree path at line 147, line 150 calls design.handoff(path) -> repo.config(path) (src/forge/design.py:19), which parses path/forge.toml with the older Forge code and refuses the newly published key (src/forge/repo.py:837-839). Because add_worktree already ran, this also leaves a half-created story/<KEY> branch and worktree without a story doc or state file.\n- Sibling caller task.fix_start has the same fault: after main = main_ref() (src/forge/task.py:827), src/forge/task.py:844-845 calls repo.default_config(top, base) (and src/forge/task.py:856 -> task.py:259 repeats it with --tool), parsing origin/<default>:forge.toml with the older Forge code and refusing the newly published key before creating the fix. forge start routes through task.fix_start (src/forge/intake.py:226) and story.new (src/forge/intake.py:240) and hits the same refusals.",
+        "file": "src/forge/story.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 147,
+        "priority": "P1",
+        "title": "Not done: With a dirty, outdated local default checkout and a newly published Forge setting, new stories and fixes fail to start",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an older background runner scans a repo whose origin/main and new worktrees contain a newly published forge.toml setting.\n\nAlthough _spawn now passes tree for land (src/forge/runner.py:869) and plan (src/forge/runner.py:880), four sibling paths in the background runner still parse published/worktree forge.toml with the older runner's code or omit tree:\n1. src/forge/runner.py:733 and 843 call _ready_for_human(top, item, tree, state) (runner.py:410-411) -> close.merger(top, state) (src/forge/close.py:683) -> repo.merge_setting(top) (src/forge/repo.py:638) -> repo.default_config(top) (src/forge/repo.py:616-625). Once a fix or task reaches ready in a default merge = \"human\" repo and is parked, any later runner startup (with empty polling) parses origin/<default>:forge.toml in the older runner process and crashes the runner loop with an uncaught repo.Refused.\n2. src/forge/runner.py:778 calls nextstep.startable(top) -> nextstep._story (src/forge/nextstep.py:745) -> nextstep._next_round(..., path) (src/forge/nextstep.py:827), which calls repo.config(path) on the story worktree without catching repo.Refused. Once a newly started story has a cold-read round and is approved (putting its first part in ready), startable fails with bad_config and runner.py:779-784 continues past the entire repo, preventing part starts and starving other items in that repo until retries stop.\n3. src/forge/runner.py:789 spawns _child_cmd([\"task\", \"start\", part]) without tree=, and src/forge/runner.py:642 -> stops.try_answer (src/forge/stops.py:529) calls runner._spawn(top, item, mode=\"answer\") without tree=_worktree(top, item) (causing stops.py:554, 586, 601 and ask.py:39 to parse tree/forge.toml and run work/next with the older runner's code).",
+        "file": "src/forge/runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 869,
+        "priority": "P1",
+        "title": "Older runner still parses published settings directly and spawns task start and answer children without item code",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the Proof list tests pass while key runtime clauses of the Done-when line are broken or untested.\n\nIn tests/test_new_work_uses_published_default.py:\n1. Neither test runs story new or fix start with older Forge code that does not recognize the published setting: test_1 (lines 17-43) runs current Forge that already accepts cold_read_rounds, and test_2 (lines 81-90) invokes repo.forge(\"story\", \"new\", ...) before replacing repo.bin/forge with old (and never runs fix start with old). Both tests therefore pass while story.new and task.fix_start fail on newly published settings.\n2. Neither test runs an independent fix through the background runner with older Forge code: test_2 only exercises story planning (mode=\"plan\" at src/forge/runner.py:880). Removing tree=tree from the land spawn at src/forge/runner.py:869 would leave both tests passing even though Done-when requires independent fixes to run with Forge code that understands the published settings.\n3. Both tests set repo = \"forge-source\", so neither exercises the client-repo pinned-release branch at src/forge/runner.py:118-122 (which also passes bare \"uv\" to subprocess.Popen at runner.py:121, 337 instead of shutil.which(\"uv\") or \"uv\" as in src/forge/land.py:111 and src/forge/repo.py:969, failing on Windows .cmd shims). Deleting or breaking lines 118-122 would still leave both tests passing.",
+        "file": "tests/test_new_work_uses_published_default.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 81,
+        "priority": "P1",
+        "title": "Test: Done when tests pass even when starting with old Forge, running fixes, or client release pins break",
+        "work": 2
+      }
+    ],
+    "id": "235ddc3b-9074-4c0b-b7c3-03f5818f6c98",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/land.py",
@@ -22,7 +113,7 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T13:08:37.643957+00:00",
@@ -32,6 +123,10 @@
       "at": "2026-12-07T13:19:27.649616+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T13:44:22.868488+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
