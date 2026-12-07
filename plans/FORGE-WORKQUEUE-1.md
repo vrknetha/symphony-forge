@@ -4,41 +4,19 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- See one row per approved story part or started fix, with its position, title, state, and next automatic action or named blocker.
+- Move an item before or after another with one command. The move changes its priority while preserving its state, dependencies, and required checks.
 
 ## Why
 
-One work queue with an order the owner can change
-
-
+Forge next lists work by story and then by fix, the board groups work by stage, and the runner separately filters what it can start. Owners have no single list that shows what is waiting, why it is waiting, and which eligible item Forge will pick next.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **First, verify the same queue in Forge next and the board using a mix of approved parts, local and published work, and pull requests. Each item appears once, including held, combined, and merged items that still need cleanup.**
+2. **Moving an item before or after another persists only the owner's order in the existing record. Forge derives the rows from plans, local and published records, worktrees, and pull requests without a new database.**
+3. **After a restart, Forge next and the board show the saved order, and the runner picks eligible work in that order while blocked items remain visible.**
+4. **New and adopted repos get the queue at setup, and existing repos get it on upgrade with their current work intact. The shipped Forge guide explains how to reorder items.**
 
 ## Risks
 
