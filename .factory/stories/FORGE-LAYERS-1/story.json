@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e15-ef5d-70f0-8312-a473247bcc39",
+    "head": null,
+    "start": "3b4aeb4cbcf6141640c81150238a80e1a0756c08"
+  },
   "doc": "plans/FORGE-LAYERS-1.md",
   "human_touches": 0,
   "status": "planning",
