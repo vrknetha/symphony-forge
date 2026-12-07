@@ -703,7 +703,8 @@ def _queue(top: Path, only: set[str]) -> int:
                     pass
                 except (OSError, ValueError, UnicodeDecodeError):
                     ready = {}
-            if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"):
+            if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"
+                               and not ready.get("tidied") and close.merger(tree, state) == "agent"):
                 say(f"Left out {item}: its pull request already merged.")
             else:
                 files = {path for path in repo.git("diff", "--name-only", "-z", "--no-renames",

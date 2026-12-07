@@ -356,11 +356,11 @@ def _confirm_queue_removal(env, number: str, head: str) -> None:
         "id": f"REMOVED_{number}_{head[:8]}", "reason": "failed_checks"}]), "utf-8")
 
 
-def _confirm_queued_merge(env, number: str, head: str) -> None:
-    """Let the GitHub edge stub confirm a queue merge before Forge handles its result."""
+def _confirm_github_merge(env, number: str, head: str) -> None:
+    """Let GitHub merge before Forge handles its result."""
     body = json.loads((env.repo.bin / f"pr-{number}.json").read_text("utf-8"))["body"]
     command = [str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
-               "Confirmed by GitHub's merge queue", "--body-file", "-", "--match-head-commit", head]
+               "Merged on GitHub", "--body-file", "-", "--match-head-commit", head]
     done = subprocess.run(command, cwd=env.repo.path, input=body, text=True, capture_output=True,
                           env={**os.environ, "PATH": str(env.repo.bin) + os.pathsep + os.environ["PATH"]})
     assert done.returncode == 0, done.stdout + done.stderr
@@ -658,7 +658,7 @@ def test_6_github_queue_lifecycle(client, monkeypatch, command, target):
     assert where.exists(), requeued.stdout + requeued.stderr
     assert not env.gh_calls("pr", "merge")
 
-    _confirm_queued_merge(env, number, second_head)
+    _confirm_github_merge(env, number, second_head)
     merged = env.repo.forge(command, target)
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert not where.exists(), merged.stdout + merged.stderr
@@ -667,3 +667,32 @@ def test_6_github_queue_lifecycle(client, monkeypatch, command, target):
                                                  cwd=env.repo.path)
     assert len(env.gh_calls("pr", "merge")) == 1
     assert len(_queue_admissions(env)) == 2
+
+
+@pytest.mark.parametrize("merger", ["agent", "human"])
+def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeypatch, merger):
+    """A batch skips a retained worktree after its pull request has been dealt with."""
+    env = client
+    if merger == "human":
+        _settings(env, merge="human")
+    where = _fix(env, monkeypatch, "kept", 1, {"kept.py": "value = 1\n"})
+    _fix(env, monkeypatch, "draft", 2, {"draft.py": "value = 2\n"}, status="started")
+    closed = env.close("kept")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    note = where / "local.txt"
+    note.write_text("Keep my work\n", encoding="utf-8")
+    if merger == "agent":
+        merged = env.repo.forge("merge", "kept")
+        assert merged.returncode == 0, merged.stdout + merged.stderr
+        assert "uncommitted local files" in merged.stdout
+    else:
+        head = env.repo.git("rev-parse", "HEAD", cwd=where)
+        _confirm_github_merge(env, _number("fix/kept"), head)
+
+    for selection in (("--all",), ("kept", "draft")):
+        done = env.repo.forge("land", *selection)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "Left out kept: its pull request already merged." in done.stdout.splitlines(), done.stdout
+        assert "Starting kept." not in done.stdout.splitlines(), done.stdout
+        assert "Merged (0): none" in done.stdout, done.stdout
+    assert note.read_text(encoding="utf-8") == "Keep my work\n"
