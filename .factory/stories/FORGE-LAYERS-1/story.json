@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-LAYERS-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T01:10:49.228377+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Give Forge four layers with one-way imports",
+  "touch_tracking": true,
+  "touches": 0
+}
