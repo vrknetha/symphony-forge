@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T01:51:17.625854+00:00
-seconds: 551.326
-read_hash: 460c7a69e31d9d0851e5acbcf325ff117cb6b288
-round: 1
-passed: no
-doc_seen: 460c7a69e31d9d0851e5acbcf325ff117cb6b288
+read_at: 2026-12-07T02:17:41.046549+00:00
+seconds: 211.271
+read_hash: b611ba5535ee3956d5bac4edb5b8eec53457b39f
+round: 2
+passed: yes
+doc_seen: b611ba5535ee3956d5bac4edb5b8eec53457b39f
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 8d015106ccb1ad2ba0c2802c927c0ec6caea71f5
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -96,3 +96,37 @@ Only a genuine trade-off goes to the human, as a question with options.
    `DELIVERY` (`plans/FORGE-COMPANIONS-1.md:63`) bundles two independent companions across 15 files (plus omitted `src/forge/design.py`, `src/forge/doctor.py`, and `tests/test_upgrade_command.py`): UI skill delivery/sync/close/upgrade across both starter stacks, and AWS runner packaging/loading/policy-path/three-command tests.
    Aside from adding exclusions to `pyproject.toml`, the UI and AWS work share no runtime code and together risk exceeding the plan's ~400 changed product-line target (`plans/FORGE-COMPANIONS-1.md:71`). Splitting `DELIVERY` into `UI` and `AWS` keeps each task smaller and reviewable independently.
    Gain 3, Work 2, Harm 1
+
+## Round 2
+
+8. Disputed keep 1: Story branch is still at v1.2.56 for Round 2, and the revision pins four additional nonexistent files and symbols
+   Raise: Plan gap
+   Disposition 1 and `plans/FORGE-COMPANIONS-1.md:32,86` require bringing the story branch up to `v1.2.58` before the next cold read, yet this checkout is still at `v1.2.56` (`src/forge/__init__.py:4`, `src/forge/design_skills.py:1-16`).
+   Because the branch was not refreshed, four new code dependencies introduced by the Round 2 diff do not exist in this checkout and cannot be verified against code: `src/forge/sdk_env.py` (`sdk_env.data_root()` at `plans/FORGE-COMPANIONS-1.md:54`), `src/forge/aws_install.py` (`plans/FORGE-COMPANIONS-1.md:52,73`), `src/forge/templates/settings-reference.md` (`plans/FORGE-COMPANIONS-1.md:52,73`), and `github_app.mjs` (`plans/FORGE-COMPANIONS-1.md:52`).
+   Refresh the story branch onto the default branch containing `v1.2.58` before running the next cold read so the pinned interfaces and Scope files can be verified against the real target code.
+   Case: normal use - approving the plan while the story checkout remains on v1.2.56 leaves newly pinned v1.2.58 files and symbols unchecked against the actual codebase
+   Gain 5, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Disputed keep 3: `forge migrate` selects client UI skills during `_apply()` and mutates files before `sync.write()`
+   Raise: Functional
+   Disposition 3 and `plans/FORGE-COMPANIONS-1.md:60` state that "`forge migrate`, including dry-run, stays core-only because its existing config selects no client UI skills."
+   Only the planning step at `src/forge/migrate.py:192` passes `{"version": f"v{__version__}", "test": ""}` without `repo = "client"`. During a real migration, `_apply()` generates `forge.toml` from `init._scaffold(path, "yes")["forge.toml"]` (`src/forge/migrate.py:634,641`), which writes `repo = "client"` (`src/forge/init.py:202,249`), and then calls `cfg = repo.config(path); touched += sync.write(path, cfg)` (`src/forge/migrate.py:652-653`) — after deleting and moving vendored files (`src/forge/migrate.py:614-633`) and writing `forge.toml`, `AGENTS.md`, and `CLAUDE.md` (`src/forge/migrate.py:641-651`).
+   Because `src/forge/migrate.py` is omitted from `DELIVERY` Scope (`plans/FORGE-COMPANIONS-1.md:73`) and has no UI companion preload before `_apply()`, an unavailable UI companion fails halfway through migration after mutating the worktree, contradicting Done-when detail 2 (`plans/FORGE-COMPANIONS-1.md:54`) and Risk 1 (`plans/FORGE-COMPANIONS-1.md:25`). Correct line 60 and add `src/forge/migrate.py` to `DELIVERY` Scope so real `forge migrate` preloads the UI companion before `_apply()` writes files while `--dry-run` stays core-only.
+   Case: normal use - running forge migrate in a clean core install when the UI companion cannot be installed fails mid-apply after deleting and writing files in the migration worktree
+   Gain 4, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+10. Blocking: Excluding `forge_companion` in `forge.toml`'s `test` command breaks the local test picker and PR Proof-list runs for companion tests
+    Raise: Functional
+    Done-when detail 4 (`plans/FORGE-COMPANIONS-1.md:62`) tells `CHECKS` to "Use the Forge repo's `forge.toml` full-test command to exclude tests marked `forge_companion`" while requiring "Keep the local test picker able to select every test."
+    In `src/forge/fasttest.py:382`, `forge test --pytest {base}` (`fast_test` in `forge.toml:7`) reads `forge.toml`'s `test` command (`tomllib.loads(Path("forge.toml").read_text("utf-8"))["test"]`) and passes it through `narrow_command()` (`src/forge/fasttest.py:118-151,1014`), which preserves all pytest flags from `forge.toml["test"]` and never strips `-m`.
+    Adding `-m 'not forge_companion'` to `forge.toml["test"]` causes `forge test`, `forge test --change`, and `forge close` to deselect every `forge_companion` test even when the test file changed or is named in a commit's `Proof list:` (blocking `forge close` on any PR whose proof names a companion test). `src/forge/fasttest.py` is also absent from `CHECKS` Scope (`plans/FORGE-COMPANIONS-1.md:74`). Apply the marker exclusion only to full-suite runs or strip it in `src/forge/fasttest.py` for targeted `--pytest` selection and add `src/forge/fasttest.py` to `CHECKS` Scope.
+    Case: normal use - any developer or PR editing a companion test runs forge test or forge close and has pytest deselect the changed and Proof-list tests
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+11. Advisory: `CHECKS` dropped `scripts/smoke_select.py` from Scope even though `.github/workflows/starter-smoke.yml` calls it for job selection and pytest arguments
+    Raise: Plan gap
+    The Round 2 diff removed `scripts/smoke_select.py` from `CHECKS` Scope (`plans/FORGE-COMPANIONS-1.md:74`), yet `.github/workflows/starter-smoke.yml:47-51` invokes `scripts/smoke_select.py` and `scripts/smoke_select.py:8-17,59-63` hardcodes the starter-smoke test lists and only watches `src/forge/templates/` and `src/forge/feature*.py` (not `companions/` or `src/forge/companion.py`). Keep `scripts/smoke_select.py` in `CHECKS` Scope if moved starter tests or companion paths route through it.
+    Gain 3, Work 1, Harm 2
