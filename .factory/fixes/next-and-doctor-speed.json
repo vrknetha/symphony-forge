@@ -10,6 +10,12 @@
     "start": "6cdb571bae5284193dcbc323118b281ca8b355f1"
   },
   "done_when": "On Forge's own repo, forge next finishes in under 5 seconds and forge doctor in under 30 seconds on a warm run, with the same output as before; next reads merge history with one git log call and reuses the board's snapshot, and doctor reads its pull requests in one or a few batched requests; before and after times are in the pull request; new and existing repos get it on upgrade",
+  "drop": {
+    "at": "2026-12-07T07:53:13.157562+00:00",
+    "because": "The owner closed it: stale, and it conflicts with newer work",
+    "by": "vrknetha <vrknetha@gmail.com> 1796629993 +0530",
+    "status": "fixing"
+  },
   "fix_kind": "mechanical",
   "kind": "fix",
   "known": [
@@ -63,7 +69,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-18T15:14:57.669266+00:00",
@@ -76,6 +82,10 @@
     {
       "at": "2026-11-19T02:33:45.598433+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T07:53:13.157769+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
