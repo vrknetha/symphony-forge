@@ -9,6 +9,12 @@
     "start": "e03e9f6c859450254fc4f024a2662c3f904a76ea"
   },
   "done_when": "close runs the release-checkout sync test (or forge sync --check) when a change touches the workflow generator or the templates and fails with one line naming the file to regenerate; and when the pinned release is newer than the newest published tag in Forge's own repo, close runs Forge from the source checkout instead of failing; new and existing repos get it on upgrade",
+  "drop": {
+    "at": "2026-12-07T07:52:52.193447+00:00",
+    "because": "The owner closed it: stale, and it conflicts with newer work",
+    "by": "vrknetha <vrknetha@gmail.com> 1796629972 +0530",
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "kind": "fix",
   "known": [
@@ -89,7 +95,7 @@
     "status": "clean"
   },
   "round": 4,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-18T15:25:03.931125+00:00",
@@ -110,6 +116,10 @@
     {
       "at": "2026-11-19T07:52:50.019390+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T07:52:52.193670+00:00",
+      "step": "drop"
     }
   ],
   "stop": {
