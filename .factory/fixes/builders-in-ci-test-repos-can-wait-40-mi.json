@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/fasttest.py",
     "src/forge/worker.py",
     "tests/test_ci_worker_change_stays_narrow.py",
     "tests/test_workers_run_related_tests_once.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T19:06:34.640726+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:36:55.637479+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ab6439df5c4c22bf4bdde575a2f6635601a69c8e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Builders in CI-test repos can wait 40 minutes to 4 hours for a shared laptop test slot even though the pull request runs the tests."
+  "why": "Builders in CI-test repos can wait 40 minutes to 4 hours for a shared laptop test slot even though the pull request runs the tests.",
+  "worker": "codex"
 }
