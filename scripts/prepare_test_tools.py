@@ -152,6 +152,10 @@ def prepare(directory):
         env["UV_PROJECT_ENVIRONMENT"] = str(venv)
         run("uv", "python", "install", "--no-bin", "3.11", "3.14")
         run("uv", "sync", "--frozen", "--python", "3.11")
+        # Plain sync in the fresh-clone test can pick the newest managed Python.
+        env["UV_PROJECT_ENVIRONMENT"] = str(scratch / "clone-venv")
+        run("uv", "sync", "--frozen", "--python", "3.14")
+        env["UV_PROJECT_ENVIRONMENT"] = str(venv)
         env.update(UV_TOOL_DIR=str(scratch / "tool"), UV_TOOL_BIN_DIR=str(scratch / "bin"))
         run("uv", "tool", "install", "--python", "3.11", ROOT)
         # Generated client tests resolve their own fresh project lock. Warm the index too.
