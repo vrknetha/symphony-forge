@@ -8,6 +8,7 @@ import pytest
 from test_close import env
 from test_doctor_fix import _prs
 
+pytestmark = pytest.mark.platform
 
 STORY = "FIX-TEST-OUTPUT-GROWS-WITHOUT-A-SIZE-LIMIT-A"
 
