@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e0e-31c8-7a73-9d83-8a8e82a3ddc5",
+    "conversation": "01a24e37-582b-7662-a3b1-679cf4330033",
     "head": null,
-    "start": "d6bfac0aa4eb6a226dcf66b39ef3e10c1d7d0b9c"
+    "start": "02b80f11d3589e34af3462ac13a430f77c305fe8"
   },
   "doc": "plans/FORGE-TESTCPU-1.md",
   "human_touches": 0,
