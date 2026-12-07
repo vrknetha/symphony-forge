@@ -106,7 +106,7 @@ def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
     built = repo.forge("work", FIX)
     assert built.returncode == 0, built.stdout + built.stderr
     brief = " ".join(calls(log)[0]["brief"].split()).lower()
-    assert "wider related tests, lint and type checks stay in pull request ci." in brief
+    assert "leave all automated tests to pull request ci." in brief
     assert "previously failing tests" not in brief
     assert "Never edit or delete a test to make it pass".lower() in brief
     assert "run the change's related tests through `forge test` in the foreground" not in brief
