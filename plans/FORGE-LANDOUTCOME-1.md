@@ -1,11 +1,13 @@
 # Send routine stops back to the builder
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: resuming work that still needs you · New moving parts: none
 
 ## What changes for you
 
-- Forge sends routine repairs back to the builder and alerts you as soon as a builder question needs your answer.
-- After an upgrade, Forge checks items already marked as needing you and resumes any that can proceed automatically.
+- Forge sends routine repairs back to the builder and alerts you as soon as a builder question needs your answer. (Source: your story request, 7 Dec 2026)
+- After an upgrade, Forge checks items already marked as needing you and resumes any that can proceed automatically. (Source: your story request, 7 Dec 2026)
+
+Design: none (Forge uses the existing desktop notice and the same steps for answering a question or merging a pull request.)
 
 ## Why
 
@@ -20,49 +22,38 @@ The background runner reads forge land’s printed messages to decide what to do
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Resuming the wrong item could start work you paused or make a change you have yet to approve. Forge resumes an item only when it can verify that the repair is already allowed. It keeps your pauses, any unanswered choices and the repo’s merge policy. The change needs no destructive migration or new vendor.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Give the background runner an explicit result from each single-item `forge land` child. Use a private result file beside the existing per-run log and keep it tied to that invocation and item. Publish the result at the decision and consume it when the child finishes. Carry only the reason and data the runner needs, such as the repair it must wait for, the pull request link, or the open builder question’s identity. `build` and `repair` continue through the existing worker and close steps. `wait` covers work in progress, locks, dependencies, a default-branch repair or full test run, and human merge. `owner choice` identifies the actual decision. `merged` requires merge evidence and `cleanup` uses the existing finished-work cleanup, which keeps folders with local changes. Preserve the ready-to-merge notice and polling for a human merge.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Remove routing by `Stopped`, `Next:`, ready, and wait messages from the background runner’s task and fix path. Use the existing refusal identities at the command boundary and report verified outcomes from the code that makes each decision. Preserve the current pin handoff, direct command output and exit status, and `forge land --all` queue behavior. A child that crashes or runs an older release may leave no usable result. Use the existing bounded retry and merge verification paths for that case, without inferring a decision from its output. Prove all six outcomes through the runner with the land child’s printed wording replaced. Check that a missing result cannot reuse an earlier result or cause a merge or cleanup by itself.
+
+2. Route a failed branch check with actionable evidence, a conflict with the current default branch, a branch with no approved work committed, or approved work left uncommitted to the existing builder. Use what the check, close, merge and worker steps already know. Keep the current repair limit and check reruns. A failing default branch still uses its own repair and wait path. Reuse the worker’s default-branch conflict instructions and carry the relevant checks, files and approved scope into the brief. Keep staged, unstaged and untracked work available to its builder. Never clean, discard or include unrelated edits in the repair. Return through normal commit, review and test gates before merging. Record an owner wait for a conflict only if it really needs the owner.
+
+   For a missing Tasks row, use the current approved plan from Forge’s normal story source to verify that the same started part and its scope still exist. Repair a stale or damaged item copy through the existing plan and checkout rules. Keep the stop if the current plan removed the row, approval or scope cannot be verified, or the repair would overwrite unrelated edits or need permission the builder lacks. Never invent a row or widen approval. Reuse these eligibility checks in the upgrade task. Prove each repair from the failing command through a builder round and a normal close. Include cases that preserve out-of-scope edits, respect an exhausted repair limit and keep a removed row stopped.
+
+3. Use the open question recorded by the builder and the same wait rules that select its answer step. Keep Forge’s existing attempt to answer from approved sources when eligible. If that step cannot settle the question, record the owner hold and send the existing desktop notice at that point, while other work is still running. Use the recorded question identity to send one notice for the same open question across repeated wakes and restarts. A later question gets its own notice. Recheck the live question after an answer attempt so a closed question cannot send a notice and a new question uses its own text. Update the shipped guide and its two tracked copies for the new behavior. Prove the notice reaches the platform notifier before an unrelated held test process is released, with no duplicate on wake or restart. Keep tests for a source-backed answer, other kinds of owner stops and platforms without a desktop notifier.
+
+4. New repos get the behavior from the runner that setup already starts. For existing repos, reuse the wake after installation and the runner’s merge polling to see the upgrade reach the default branch, even when all remaining work is parked. Read the pin from the fetched default branch and inspect the old entries that parked items as needing the owner. Include started items outside the usual recent-work window. Use current approved plans, item state, Git and check results with the same repair eligibility rules as item 2. An entry’s old log text is only for display. When the evidence shows routine work can proceed, clear only that item’s matching owner notice entry and put it back into normal scheduling. Keep explicit pauses, actual owner choices, uncertain cases and notices already sent for open questions. Use the existing stop-record lock and recheck the item before resuming under the normal item locks. Let worktrees still pinned to the previous release reach the installed release through the normal default-branch and release handoff. Respect `merge = "human"` and `merge = "agent"` as read from the default branch.
+
+   Extend the existing installed-release upgrade test with earlier-release stop state. Prove there is no reclassification while the upgrade pull request is open, that the next runner pass resumes an eligible parked item after merge even with an old checkout, and that explicit pauses and genuine unanswered choices stay parked. Cover the human merge boundary with the resumed item going ready without a merge call. Prove agent merge on a newly set up repo in the ordinary runner tests. A repeat wake must neither repeat a completed repair nor send another notice for the same question.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| RESULT | Use explicit outcomes in the runner | Define the result and make land and the runner use it for existing actions. | 1 | `src/forge/land.py`, `src/forge/runner.py`, `src/forge/stops.py`, `tests/test_runner_uses_land_outcomes.py` | Add `tests/test_runner_uses_land_outcomes.py` for the six outcomes with changed wording and for a missing result. Run `tests/test_land_merged_means_merged.py`, `tests/test_land_takes_exactly_the_named_items.py` and `tests/test_running_commands_follow_changed_forge_pin.py`. | — | no | |
+| REPAIR | Send routine stops to the builder | Add the allowed repair cases and reuse the same eligibility rules for resumed work. | 2 | `src/forge/land.py`, `src/forge/close.py`, `src/forge/task.py`, `src/forge/worker.py`, `src/forge/review.py`, `tests/test_runner_returns_routine_repairs.py` | Add `tests/test_runner_returns_routine_repairs.py` for the five stops and their limits. Run `tests/test_land_recovers_routine_stops.py`, `tests/test_close_prefers_clean_default_merge.py` and `tests/test_fix_requires_product_changes.py`. | RESULT | yes | |
+| RESUME | Send notices and revisit old stops | Notify as soon as Forge records a question for the owner and resume eligible work after upgrade. | 3, 4 | `src/forge/runner.py`, `src/forge/stops.py`, `src/forge/owner_choices.py`, `src/forge/nextstep.py`, `src/forge/repo.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_runner_stops_one_item_and_tells_the_owner.py`, `tests/test_runner_answers_builder_questions.py`, `tests/test_upgrade_to_installed_release.py` | Extend the listed notice, answer and installed-release upgrade tests. Check the notice before unrelated work ends, duplicates after restart, and eligible and protected legacy stops on both sides of the upgrade merge. Run `tests/test_running_commands_follow_changed_forge_pin.py` and check both generated guide copies against `forge sync`. | REPAIR | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- `land.py` already uses refusal identities for some repairs. `runner.py` reads the printed output to choose other actions. The first part fixes that boundary and proves both sides before the repair and upgrade parts use it. The result file travels with the existing child log. It adds no setting or durable store.
+- `stops.py` records explicit pauses and notice signatures separately in the existing runner record. Reclassification updates the notice entry alone. There is no change to story approvals, pull request history or how people merge.
+- Builders run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small` before handback. `close.py`, `task.py`, `nextstep.py` and `repo.py` are already near or at the size limit. Reuse or replace the existing checks in those files and keep new routing in the modules that consume it.
