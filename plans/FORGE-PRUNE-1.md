@@ -1,14 +1,16 @@
 # Keep Forge fast as finished work grows
 
-<n> parts · Risks: ... · New moving parts: ...
+5 parts · Risks: deleting finished records and start tags · New moving parts: one Git-tracked rollup
 
 ## What changes for you
 
-- A cold run of forge next stays fast as completed work accumulates, and the board keeps showing the same history and metrics.
+- A cold run of `forge next` stays fast as completed work accumulates. The board keeps showing the same history and metrics, and finished plans remain available by release.
+
+Design: none (the queue, board and Plan tab keep their existing screens and flows)
 
 ## Why
 
-The current default-branch snapshot has 1,659 files in .factory, including 1,056 landed fix records, and the clone has 1,323 start tags. Across 1,036 first-parent commits with timing records, the median timing and history JSON totals 13.4 KiB. Forge loads finished state before filtering it out of the active queue.
+The measured default-branch snapshot has 1,659 files in `.factory`, including 1,056 landed fix records. The clone had 1,323 start tags. Across 1,036 first-parent commits with timing records, the median timing and history JSON totals 13.4 KiB. Forge loads finished state before filtering it out of the active queue.
 
 ## Done when
 
@@ -19,49 +21,34 @@ The current default-branch snapshot has 1,659 files in .factory, including 1,056
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+- Deleting a fix record or start tag can lose the only copy of a start date, author, timing, review note or commit needed for sign-off. Check the merged history and compare the published facts first. Retain each record or tag whose evidence has no verified replacement. Remove a remote tag only after the cleanup change merges and only if the ref still points to the verified object.
+- Removing a finished plan from the current tree can break Plan links or release history. Check the full plan at an immutable Git ref before removal. Put the rollup and tracked deletions in the same checked pull request. Its revert restores the tracked paths, and the verified history still covers tags already removed.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Pin the source and default-branch tree used for the baseline. Record the actual `forge-start/*` refs, file and timing-record counts, tool versions and fixture inputs. Use disposable full clones and a local remote. Freeze the clock and GitHub responses, disable the background runner, and use a new process with no prior Forge cache for each timed run. Start each run with equivalent local worktrees and disk-cache conditions. Capture the active queue, full board export (`forge board --out`) and displayed metrics, with a written list of any volatile output fields excluded from comparison. Run 15 samples and retain all elapsed times, the minimum, median, 95th percentile and maximum. Save the manifest, output and timings outside the checkout. Link the evidence and record the times and reproduction command in the baseline pull request so later parts can use them from another worktree or machine.
+2. Confirm the fix against the authoritative default branch. Reuse the merge trailer and published timing and review facts for a compact summary in Forge's squash commit body. Publish the same facts through the existing pull request body for human merges. For old commits and human merges that omit the body, recover the same facts from the original first-parent merge tree and published evidence. Treat missing evidence as unknown, and leave the relevant paths or refs alone if they still carry unique evidence. Before deletion is enabled, exercise `forge next`, the merged-item refusals in work, close and land, and fix-name reservation when only merged history holds the identity. Preserve dropped-fix undo and finished-worktree handling. Use the existing upgrade pull request for the tracked deletion after confirmation. The existing finished-work cleanup can then retire the exact local and remote start refs without reviving them from a stale checkout. Retrying cleanup must be safe. Keep raw events and timings in the existing common Git directory under `.git/forge` and prove their files survive the cleanup.
+3. A finished story becomes eligible for archival after its first containing release. Reuse release membership from `releases.collect` and save the immutable ref for the complete, approved plan before removing its working copy from the default tree. The existing Plan tab must still open it. Retrieve it with `git show` at the first containing release tag, or at the recorded closing commit if the release tree lacks that plan. Keep open, held, dropped and unreleased plans on their existing paths. Keep task receipts for dependent work, and use the archived plan for completion checks and later outcome updates. Read compact finished facts for the board and combine them with active and newer work by item identity. Preserve history rows, release counts, the outcome, timing, review and people metrics, and the difference between zero and unknown. Check a fresh clone with no `.git/forge` history and the existing installed-release upgrade scenario. Use a released multi-part story, an unreleased story and a fix with published review and timing facts. Compare the full export, the trimmed board response and the existing Plan endpoint against the pre-cleanup behavior.
+4. Give `forge next` only active work, recent finished work it can act on or display, and the aggregate fields it prints. Reuse the rollup and reconcile newer default-branch commits. Skip the full board build, per-item historical record or tag scans, and replay of the compacted part of Git history on this path. Preserve queue order and readiness, review and approval waits, the check and release messages, and the numbers line. FAST-NEXT proves the commands with a compact snapshot before deletion is enabled. PRUNE repeats the harness on the same snapshot and on a fixture with at least twice its finished-fix count and additional released plans, keeping the active work and recent changes fixed. Use real merge commits, release tags and the checked cleanup path to prepare the added history. Check that the active queue matches the baseline and that only expected history and metric values change with the added work. In both runs the median and 95th percentile must be at or below the original maximum. Record all samples and use a command-level regression to check that the compacted history is not reread, without using a stopwatch threshold in CI.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BASELINE | Measure the current queue and board | Record the verified starting point and a repeatable command to collect the same outputs and timings. Pin the harness inputs for the final comparison. | 1 | `scripts/bench_forge_next.py` | Run `python3 scripts/bench_forge_next.py` against the pinned tree. Check the snapshot counts and complete queue and board output before taking the timing sample. | | No | |
+| FIX-HISTORY | Read merged fixes without their live records | Publish and read compact fix evidence and keep existing command decisions when the record or start tag is absent. Pin the summary fields and the legacy lookup used by the next part. | 2 | `src/forge/finished_fixes.py`, `src/forge/merge.py`, `src/forge/close.py`, `src/forge/task.py`, `src/forge/land.py`, `tests/test_work_refuses_merged_items.py`, `tests/test_merge_history_preserves_notes.py`, `tests/test_first_start_survives_history_changes.py` | Extend `tests/test_merge_history_preserves_notes.py` through merge and readback, `tests/test_work_refuses_merged_items.py` for the merged command decisions, and `tests/test_first_start_survives_history_changes.py` for retained start facts and fix identity. Use real refs and the existing GitHub test double. | BASELINE | No | |
+| BOARD-HISTORY | Keep archived history available by release | Build and read the compact rollup and keep Plan links and history correct with no live copy. Pin the rollup location, format, checkpoint, small queue section and archive lookup for the cleanup and queue parts. | 2, 3 | `src/forge/finished_history.py`, `src/forge/board.py`, `src/forge/board_server.py`, `src/forge/story.py`, `src/forge/releases.py`, `tests/test_fresh_clone_preserves_time_history.py`, `tests/test_release_tracking.py`, `tests/test_board_server.py` | Extend `tests/test_fresh_clone_preserves_time_history.py`, `tests/test_release_tracking.py` and the live HTTP test in `tests/test_board_server.py`. Compare records and plans from the old and compact representations of the same Git history. | FIX-HISTORY | Yes | |
+| FAST-NEXT | Keep cold queue reads bounded | Use the small queue summary and newer Git changes for the coordinator's output. Verify the fast path with retained and compact records before enabling deletion. | 4 | `src/forge/nextstep.py`, `src/forge/ideas.py`, `src/forge/board_facts.py`, `tests/test_fix_forge_next_lists_already_merged_fixes_an.py`, `tests/test_idea_list.py`, `tests/test_next_finished_history_cost.py` | Extend `tests/test_fix_forge_next_lists_already_merged_fixes_an.py` and `tests/test_idea_list.py` for queue and release notices. Add `tests/test_next_finished_history_cost.py` for the command's history reads. Run the baseline harness on a fixture with the rollup present. | BOARD-HISTORY | Yes | |
+| PRUNE | Clean up verified finished records and tags | Write the rollup and tracked deletions through the existing upgrade pull request, retire eligible tags after merge and run the final benchmark. Update the shipped guide. | 2, 3, 4 | `src/forge/finished_prune.py`, `src/forge/sync.py`, `src/forge/doctor.py`, `src/forge/templates/skill.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/test_upgrade_to_installed_release.py`, `tests/test_finished_history_prune.py` | Extend `tests/test_upgrade_to_installed_release.py` for conversion and board parity. Use `tests/test_finished_history_prune.py` for checked cleanup, ref retirement and raw-log survival. Run `python3 scripts/bench_forge_next.py` on the compacted and grown histories, using the baseline manifest. | FAST-NEXT | No | |
 
-New moving parts: none
+New moving parts: one versioned rollup in Git with a small queue summary that can be read on its own, for items 3 and 4.
 
 ## Notes
+
+- The story request on 7 Dec 2026 supplied the counts and timing-size evidence in Why. The planning check confirmed the 1,659 tracked `.factory` paths and 1,056 fix paths at `786b3d4839d77959915454d27f5b12a0522f0999`. The shared clone had 1,327 start tags at that check. The baseline records its exact ref inventory because tag counts vary by clone. The planning check did not collect cold-run timings.
+- Tracked cleanup follows a confirmed merge in a separate, normally checked upgrade pull request. Produce it in the installed release's existing sync step only in the verified upgrade worktree, so upgrades started by the previous installed version also pick it up. Keep the normal close and review checks for a pull request with these deletions. Ordinary sync still refreshes guides and hooks. Process eligible tag deletions when finished-work cleanup observes the merged compaction, without making cold `forge next` scan or recheck all previously compacted tags. The release that first carries the change proves the upgrade in the existing test and proves the Forge-sized history with the disposable snapshot. Store the benchmark artifacts and do the bulk deletions outside this story's worktree.
+- New and newly adopted repos get summary writers and readers from the installed release and start with no historical data to convert. Existing repos keep reading older records before the upgrade merges and gain the rollup when it does. Store full rows and archived plan refs in `.factory/finished.json` and give `forge next` the separately readable `.factory/finished-next.json` from the same checked change. Only read a checkpoint for the default-branch history it describes. With missing or unusable rollup data, fall back to the existing Git evidence and skip cleanup. The coordinator reads the small file and changes after the checkpoint. The board can read all archived rows.
+- The merge path Forge owns writes its compact summary into the merge commit without changing the checked head. For a human merge that omits the supplied summary or an older merge, use the immutable facts already published by that merge. There is no rewrite of past commits or change to who merges. Keep the source data when those facts are incomplete.
+- Keep parts to about 400 changed lines each, including tests. Reuse command fixtures and the fields already published in merge commits and board results. Each part runs the two cheap repo checks in `tests/test_rules.py` required by the repo rules.
