@@ -2,12 +2,12 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e0e-31c8-70d2-8414-4867ee904121",
+    "conversation": "01a250e4-113a-7933-975e-3b8f514f52d1",
     "head": null,
-    "start": "397cee157313f5e397098147fd66dcf0eee7f5b1"
+    "start": "b74ec40a4913c6fedd977f709fb39322a67b6dd7"
   },
   "doc": "plans/FORGE-CI-BUILD-1.md",
-  "human_touches": 0,
+  "human_touches": 1,
   "status": "planning",
   "steps": [
     {
@@ -16,6 +16,9 @@
     }
   ],
   "title": "Build Forge once per CI run",
+  "touch_ids": [
+    "9d228c45f93114696dbe2753"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
