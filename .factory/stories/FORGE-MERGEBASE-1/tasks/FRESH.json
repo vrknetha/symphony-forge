@@ -7,8 +7,73 @@
     "head": null,
     "start": "78e006f3944d65c76810318e866982a27f3540fe"
   },
+  "known": [
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 706,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Already-merged tidied or human-merged items re-run and report as merged in forge land --all",
+      "work": 1
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 765,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stacked item whose base is queued on GitHub stops with a false builder-round error in forge land",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a2c5ecc90b8f7bc44a33ac9cf675ae4eb8950466bc64c135514e64f60e7ad709",
+    "changed": "4701c3659a38ab540f1c2125cf3674091b365cbd4356a496cf72a788291c8f82",
+    "commit": "b661f42b85126f36f6174405252e1918db25bad6",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a merged item whose worktree Forge kept for uncommitted files (tidied=true), or a human-merged item whose worktree doctor kept, is picked up again by every subsequent forge land --all, runs close again, and is reported as newly merged.\n\nIn src/forge/land.py:706, _queue only skips an already-merged PR when it has no clean local ready receipt (`if merged and not (isinstance(ready, dict) and ready.get(\"review\") == \"clean\"):`), omitting the `not ready.get(\"tidied\")` and `close.merger(tree, state) == \"agent\"` guards used by both src/forge/land.py:326 and src/forge/doctor.py:326. In src/forge/merge.py:434,475-477, Forge keeps a merged worktree that has local files, commits, or another active user and writes `\"tidied\": true` into the clean ready receipt; in src/forge/close.py:543, human-merge closes also write a clean ready receipt. When that worktree remains on disk (and similarly in named batches at src/forge/land.py:155-160), every subsequent `forge land --all` includes the already-merged item in `changes`, spawns `forge land <item>`, runs `close.close` (recording a duplicate `item finished` event at src/forge/close.py:217), exits 0 at src/forge/land.py:326-327, and then src/forge/land.py:820-822 prints `<item> merged.` and counts it under `Merged (n): ...` (even in a `merge = \"human\"` run). Check `not ready.get(\"tidied\") and close.merger(tree, state) == \"agent\"` at src/forge/land.py:706 (and keep named-batch filtering consistent).",
+        "file": "src/forge/land.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 706,
+        "priority": "P1",
+        "title": "Already-merged tidied or human-merged items re-run and report as merged in forge land --all",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running forge land --all or a named batch with a stacked task or fix and its base on a repo with GitHub's merge queue starts the stacked item once its base is queued, then fails the run with \"its builder has the round\".\n\nIn src/forge/land.py:805 and 813-816, a parent item admitted to GitHub's merge queue is added to `finished` and `queued_prs`, not `merged` or `needs`. On the next pass at src/forge/land.py:762-768, a stacked child sees `parent in finished` and `parent not in needs`, so `_queue` starts the child even though its base is still unmerged in GitHub's queue. Inside `_land_one`, after `close.close` returns 0 (for stacked tasks via src/forge/close.py:524-528), src/forge/land.py:315-318 returns 0 because `stacked_on` is not yet merged on `origin/<default>`. Back in `_queue`, src/forge/land.py:820 sees `_merged(...)` is False and falls into src/forge/land.py:823-829, recording `needs[item] = (age, \"its builder has the round, so its pull request is not merged yet.\", ...)` and exiting 1 under `Needs you` with a misleading reason instead of waiting/reporting that its base is queued on GitHub.",
+        "file": "src/forge/land.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 765,
+        "priority": "P1",
+        "title": "Stacked item whose base is queued on GitHub stops with a false builder-round error in forge land",
+        "work": 1
+      }
+    ],
+    "id": "cf1b04e8-c389-400c-bf1a-9843d7c0be23",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-06T23:13:44.988944+00:00",
@@ -18,6 +83,10 @@
       "at": "2026-12-06T23:14:33.245493+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T00:24:22.495519+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
