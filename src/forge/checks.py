@@ -140,10 +140,9 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
 
 
 def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
-         progress: bool = False, slot: Callable[[bool], None] | None = None, train: bool = False,
+         progress: bool = False, slot: Callable[[bool], None] | None = None,
          command: str = "close", home: Path | None = None) -> None:
-    """Wait for green checks on sha; land renews its deadline on observed check progress. A merge
-    train's draft pull request stays red on Forge's own review on purpose, so that check never counts."""
+    """Wait for green checks on sha; land renews its deadline on observed check progress."""
     home = home or top  # where the item's own state file lives; top runs the gh and git calls
     worker_round = (repo.read_state(item, home) or {}).get("round", 0)
     shared = required(top, repo.default_branch(top), sha)
@@ -161,7 +160,7 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
         try:
             from forge import github
             with github.check_wait(top, slot) as (admit, waiting):
-                _wait(top, item, sha, names, branch, progress, result, waiting, admit, train,
+                _wait(top, item, sha, names, branch, progress, result, waiting, admit,
                       retry_review=command == "close")
             report_time = True
         except repo.Refused as error:
@@ -291,7 +290,7 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
 
 def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progress: bool,
           result: dict[str, Any], waiting: Callable[[bool], None], admit: Callable[[], None],
-          train: bool = False, *, retry_review: bool = False) -> None:
+          *, retry_review: bool = False) -> None:
     # ponytail: an env override is the whole wait seam (tests set 0 to look once).
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "1800" if progress else "600"))
     deadline = time.monotonic() + timeout
@@ -307,14 +306,6 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         running = False
         try:
             seen, snapshot, check_runs, statuses, pr = _status(top, item, sha, branch, cache, requested)
-            if train:  # keep every entry's place, so the timeout reader still lines up with the runs
-                # Forge's own review is exactly the "Review pull request" run of forge.yml's
-                # pull_request_target workflow and the forge-pr-check status; _seen lists runs first.
-                own = _own_review(top, item, sha)
-                for index, (name, _) in enumerate(seen):
-                    if (name == "Review pull request" and check_runs[index].get("check_suite", {}).get("id") in own
-                            if index < len(check_runs) else name == "forge-pr-check"):
-                        seen[index] = (name, PASS)
             if progress and snapshot != previous:
                 previous = snapshot
                 deadline = time.monotonic() + timeout
@@ -334,14 +325,11 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                     review_retry = None
                 else:
                     review_state = QUEUED if run.get("status") == "queued" else PENDING
-            elif retry_review and not train and pr.get("headRefOid") == sha:
+            elif retry_review and pr.get("headRefOid") == sha:
                 review_retry = _retry_failed_review(top, item, names, seen, statuses)
                 if review_retry:
                     review_state = PENDING
-            if train:
-                # The train reads failed-job logs and owns its one retry in land._red.
-                _tests_timeout(top, item, sha, names, check_runs, seen)
-            elif review_state:
+            if review_state:
                 if cache is not None:
                     cache.unlink(missing_ok=True)
             elif _recover(top, item, sha, names, check_runs, seen) and cache is not None:
@@ -424,11 +412,6 @@ def _no_start(top: Path, item: str, sha: str, branch: str) -> None:
            and str(run.get("path", "")).partition("@")[0] == ".github/workflows/forge.yml"
            for run in runs):
         repo.refuse(REFUSALS["no_start"])
-
-
-def _own_review(top: Path, item: str, sha: str) -> set[Any]:
-    """The check suites of Forge's own review run on sha."""
-    return {run.get("check_suite_id") for run in own_runs(top, item, sha)} - {None}
 
 
 def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,

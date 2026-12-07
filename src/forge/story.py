@@ -959,6 +959,7 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
     if not dates or not all(dates.values()):
         return state
     # The file's first appearance identifies its merge, even after later edits to task state.
+    fallback = state
     for tid in dates:
         message = (history["messages"][repo.state_path(f"{key}/{tid}")] if history is not None else
                    repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
@@ -967,9 +968,12 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
             if line.startswith("Forge-story-done: "):
                 record = json_of(line.removeprefix("Forge-story-done: "))
                 if record.get("key") == key and isinstance(record.get("outcome"), str):
-                    return {**state, "status": "done", "outcome": record["outcome"],
-                            "merged": dates, "finished": max(dates.values())}
-    return state
+                    outcome = {**state, "status": "done", "outcome": record["outcome"],
+                               "merged": dates, "finished": max(dates.values())}
+                    if not record.get("queued_default"):
+                        return outcome
+                    fallback = outcome
+    return fallback
 
 
 def json_of(text: str | None) -> dict[str, Any]:

@@ -93,6 +93,9 @@ if "--body-file" in args:  # the body as sent: the next call may rewrite the sam
 responses = here / "gh-responses.json"
 rules = json.loads(responses.read_text("utf-8")) if responses.exists() else []
 for rule in reversed(rules):
+    if (args[:2] == ["api", "graphql"] and any("mergeQueue" in arg for arg in args)
+            and rule["args"] == ["api"]):
+        continue
     if args[:len(rule["args"])] == rule["args"]:
         if rule.get("then"):  # answers for the next calls, in order; the last one repeats
             rule["stdout"] = rule["then"].pop(0) if len(rule["then"]) > 1 else rule["then"][0]
@@ -100,6 +103,11 @@ for rule in reversed(rules):
         sys.stdout.write(rule["stdout"])
         sys.stderr.write(rule["stderr"])
         sys.exit(rule["exit"])
+if args[:2] == ["api", "graphql"] and any("mergeQueue" in arg for arg in args):
+    # Ordinary merge command fixtures have no configured queue. Queue-specific tests replace this
+    # at the GitHub edge with the queue and pull request data they exercise.
+    sys.stdout.write(json.dumps({{"data": {{"repository": {{"mergeQueue": None}}}}}}))
+    sys.exit(0)
 if args[:2] == ["pr", "view"] and args[-2] == "--json" and args[-1] in (
         "mergeable,headRefOid", "mergeable,headRefOid,number,headRefName"):
     # Ordinary close fixtures have a mergeable pull request on the real pushed head.

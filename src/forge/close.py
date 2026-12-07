@@ -1080,8 +1080,8 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
     def outcome(match: re.Match[str]) -> str:
         try:
             data = json.loads(match[1])
-            return "Forge-story-done: " + json.dumps({"key": clip(data["key"], 512),
-                                                       "outcome": clip(data["outcome"], 2048)})
+            record = {"key": clip(data["key"], 512), "outcome": clip(data["outcome"], 2048)}
+            return "Forge-story-done: " + json.dumps(record | ({"queued_default": True} if data.get("queued_default") else {}))
         except (ValueError, KeyError, TypeError):
             return ""
 

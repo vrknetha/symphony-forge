@@ -869,12 +869,12 @@ Get the owner's choice when Forge asks for one.
 ### Keep CI fast
 
 - Use `forge land <item> <item> ...` for a chosen group of ready items.
-  Where enabled, a merge train tests the changes together.
+  Forge checks each change against the current default branch before a direct merge.
 - Use `forge land --all` for the ready queue. Queued checks keep their place.
   Forge lists conflicts and active claims that keep a change out.
 - Do not rerun close while checks are queued or merge main by hand just before a merge.
 
-See [full queue and merge-train rules](slow-ci-reference.md#keep-ci-fast).
+See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
 Use `forge assign <KEY/TASK> <login>` to assign a part.
