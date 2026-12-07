@@ -66,7 +66,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/land.py",
     "src/forge/planrun.py",
@@ -76,7 +76,7 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T13:08:37.643957+00:00",
@@ -108,13 +108,18 @@
     {
       "at": "2026-12-07T15:52:19.068917+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T16:58:34.182090+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "8a89fdca-e759-4740-9ee3-77bc6a0a9b4c",
-    "head": "7c392791551e64b7ae067027086bd58ad957e031",
+    "close": "433f5353-cfd8-4e6d-b7e9-1dbd6ccab956",
+    "head": "e1008b1f9bae22c12249e714dd90a58c8113f36d",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand.",
   "worker": "codex"
