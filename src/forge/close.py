@@ -67,19 +67,19 @@ REFUSALS = {
                      "the repo owner removes the extra change, then forge close {item}"),
 }
 REFUSALS.update(review_skip.REFUSALS)
-BEGIN, END = pr_block.BEGIN, pr_block.END
 # forge merge enable's fix is known by these; only the repo owner merges it.
 WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default branch\'s forge.toml sets merge = "agent".'
 
 
 def close(args: argparse.Namespace) -> int:
-    from forge import box_rounds, land
+    from forge import box_rounds, land, stops
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
-        box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
-        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
+        with stops.track_refusal(top, args.item, top):
+            box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
+            return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
@@ -1033,7 +1033,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     if draft and not pr.get("isDraft"):
         _draft(top, "pr", "ready", str(pr["number"]), "--undo")
     body = pr.get("body") or ""
-    marked = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
+    marked = re.compile(re.escape(pr_block.BEGIN) + ".*?" + re.escape(pr_block.END), re.S)
     new = (marked.sub(lambda _: block, body, count=1) if marked.search(body)
            else f"{body.rstrip()}\n\n{block}\n")
     _, _, summary = _title(top, item, state)
@@ -1099,7 +1099,7 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
             if excess <= 0:
                 break
             line = lines[index]
-            if line.rstrip() in (BEGIN, END) or line.startswith(
+            if line.rstrip() in (pr_block.BEGIN, pr_block.END) or line.startswith(
                     ("<!-- forge:time-record ", "Forge-story-done:", "Human touches: ")):
                 continue
             keep = max(minimum, 64 if index in essential else 0)
