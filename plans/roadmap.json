@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-AGENTEFF-1",
-      "title": "Simplify agent calls and speed up documentation reviews",
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
       "order": 137
     },
     {
@@ -982,6 +982,11 @@
     {
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGENTEFF-1",
+      "title": "Simplify agent calls and speed up documentation reviews",
       "order": 137
     }
   ],
