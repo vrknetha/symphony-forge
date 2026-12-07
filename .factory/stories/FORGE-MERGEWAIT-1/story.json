@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-MERGEWAIT-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T08:08:51.350040+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Keep ready work moving through merge and cleanup",
+  "touches": 0
+}
