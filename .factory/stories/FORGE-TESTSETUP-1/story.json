@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-TESTSETUP-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T01:00:03.812655+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:30:27.765927+00:00",
+      "step": "read"
     }
   ],
   "title": "Run Forge tests faster and offline",
