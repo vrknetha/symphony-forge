@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e13-0b83-7c43-a200-8319c2f1d41d",
+    "head": null,
+    "start": "5420ee105728a2f2b36ab0db179e092bb2fbb8f7"
+  },
   "doc": "plans/FORGE-AGENTEFF-1.md",
   "human_touches": 0,
   "status": "planning",
