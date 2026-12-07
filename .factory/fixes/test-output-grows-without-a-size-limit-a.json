@@ -1,0 +1,27 @@
+{
+  "base": "9b20827e8e7ffb1253041869b755667a1001b428",
+  "branch": "fix/test-output-grows-without-a-size-limit-a",
+  "done_when": "A noisy test run keeps a bounded log tail while it runs, and Forge deletes the finished item\u2019s logs and result files when it confirms the merge or detects that the worktree was removed.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/doctor.py",
+    "src/forge/fasttest.py",
+    "src/forge/merge.py",
+    "src/forge/review.py",
+    "tests/test_doctor_fix_files.py",
+    "tests/test_lanes_tests.py",
+    "tests/test_merge_command.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T17:06:03.455949+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Test output grows without a size limit, and old logs and result files accumulate until Git runs out of space to create worktrees."
+}
