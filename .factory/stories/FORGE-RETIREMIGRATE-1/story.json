@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-RETIREMIGRATE-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T13:20:44.153099+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T15:02:38.799321+00:00",
+      "step": "read"
     }
   ],
   "title": "Retire the old Forge migration command",
