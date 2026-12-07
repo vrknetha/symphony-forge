@@ -128,12 +128,15 @@ def clean_test_output(top: Path, item: str | None = None) -> None:
     from forge import machine, story
 
     folder = repo.forge_dir(top)
-    files = {path.name for path in folder.glob("test-*")}
-    if not files:
+    logs = {path.name for path in folder.glob("test-*.log")}
+    results = {path.name: path.stem.removeprefix(prefix)
+               for prefix in ("test-results-", "replay-results-")
+               for path in folder.glob(f"{prefix}*.txt")}
+    if not logs and not results:
         return
     root = machine.main_checkout(top).as_posix()
     active = {entry["item"] for entry in machine.entries()
-              if entry["kind"] == "test" and entry["repo_root"] == root}
+              if entry["kind"] == "test" and entry["repo_root"] == root and entry["item"]}
     if item in active:
         return
     if item is None:
@@ -142,11 +145,15 @@ def clean_test_output(top: Path, item: str | None = None) -> None:
         live.update((repo.default_branch(top), "HEAD"))
         live_items = {branch.partition("/")[2] for branch in live
                       if branch.startswith(("fix/", "task/", "story/", "forge/"))}
-    with codex._one_at_a_time(folder / "events.lock"):
-        events = _read(folder)
-    expired = set()
-    if item and repo.ITEM.fullmatch(item):
-        expired.add(f"test-results-{item.replace('/', '-')}.txt")
+        # A cached pass can write results without any test event for the item.
+        kept = live_items | {name.replace("/", "-") for name in live | active} | {""}
+        expired = {name for name, owner in results.items() if owner not in kept}
+    else:
+        expired = {name for name, owner in results.items() if owner == item.replace("/", "-")}
+    events = []
+    if logs:
+        with codex._one_at_a_time(folder / "events.lock"):
+            events = _read(folder)
     for event in events:
         name = event.get("item")
         if (event.get("kind") != "test" or not isinstance(name, str)
@@ -170,8 +177,10 @@ def clean_test_output(top: Path, item: str | None = None) -> None:
             identity = event.get("lane_id")
         else:
             continue
-        expired.update((f"test-{identity}.log", f"test-results-{flattened}.txt"))
-    for filename in expired & files:
+        filename = f"test-{identity}.log"
+        if filename in logs:
+            expired.add(filename)
+    for filename in expired:
         with suppress(OSError):
             (folder / filename).unlink(missing_ok=True)
 
