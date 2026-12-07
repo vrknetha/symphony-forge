@@ -1,7 +1,8 @@
-"""Recorded history bounds abandoned waits without shortening admitted or cancelled waits.
+"""Only verified queue time counts toward an item's wait.
 
-Test-audit: board totals and round times must stop counting an abandoned lane
-at the item's next event. Existing history tests cover only matched lane ends.
+Test-audit: keep the measured time for admitted and cancelled lanes and leave
+the time after an unmatched legacy join unmeasured. An unrelated later event
+cannot prove that the wait continued up to that event.
 Plain-text history is the accounting input; only GitHub is faked, and no
 production seam supplies the expected durations.
 """
@@ -19,13 +20,13 @@ STORY = "FIX-DEAD-RUN-WAIT-ENDS"
 
 @pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("status", ["working", "done"])
-def test_1_abandoned_line_wait_ends_at_the_next_item_event(env, tmp_path, monkeypatch, history, status):
+def test_1_legacy_line_wait_without_a_verified_end_is_unmeasured(env, tmp_path, monkeypatch, history, status):
     _client(env.repo, env.gh, tmp_path, history)
     began = datetime(2026, 1, 1, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
     item, _ = env.start_fix(status=status, round=1, steps=[{"step": "start", "at": at(0)}])
-    # Old accounting extended unmatched joins through the item end. The next
-    # event for this item now bounds them; another item's event cannot do so.
+    # Old accounting counted an unmatched join through the next item event.
+    # Only the two matched joins have verifiable durations.
     events = [
         {"event": "lane joined", "lane_id": "abandoned", "at": at(0)},
         {"event": "work phase", "item": "other-item", "phase": "building", "at": at(5)},
@@ -46,10 +47,8 @@ def test_1_abandoned_line_wait_ends_at_the_next_item_event(env, tmp_path, monkey
     monkeypatch.setenv("FORGE_NOW", at(100))
     current = row(env.repo, item)
     assert current["total_seconds"] == 100
-    assert current["time_breakdown"]["waiting_in_line"] == 50
+    assert current["time_breakdown"]["waiting_in_line"] == 30
     assert current["time_breakdown"]["nothing_running"] is None
-    assert current["unknown_seconds"] == 50
-    # Round seconds now expose the four board groups; the item breakdown keeps
-    # its detailed category names. Both still account for the same 50-second wait.
+    assert current["unknown_seconds"] == 70
     assert current["rounds"][0]["seconds"] is None
-    assert "in line 50 seconds" in current["rounds"][0]["line"]
+    assert "in line 30 seconds" in current["rounds"][0]["line"]

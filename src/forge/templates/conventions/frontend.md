@@ -138,25 +138,28 @@ const Agentation = lazy(() => import('agentation').then((m) => ({ default: m.Age
 // in App: {isDemo && <Suspense fallback={null}><Agentation /></Suspense>}
 ```
 
+## Calm screens
+
+- Show the fields the task needs. Use 4 to 7 columns that serve the list's job and put the
+  other fields in the record's side panel. Use `RecordList` from
+  `@app/shared-ui/components/record-list` where the app has it.
+  Reason: people decide faster when they have fewer fields to read.
+
+- Fill in likely values and keep them editable. Use today's date, the signed-in person, the
+  value used last time or the only option. Ask for what the next step needs and put optional
+  fields under More details. Use `FormSection`, `MoreDetails` and `likelyDefaults` from
+  `@app/shared-ui/components/form-section` where the app has them.
+  Reason: people type only what is new.
+
+- Keep each screen minimal. Give it one primary action and keep only what serves the screen's
+  main job. Reason: the next action is obvious.
+
 ## Design and accessibility
 
 - Use no emojis on client app screens, including icons and decoration. Every icon comes from
   the starter's icon library, `lucide-react`; shadcn/ui is set to `lucide`. Keyboard key labels
   such as the Command key symbol (⌘) are not emojis.
-- impeccable and emil-design-eng are required for every UI, prototypes included. impeccable owns
-  visual design: layout, type, colour, states and copy. Shape the screen before building, then use
-  one batched inspection to audit and polish before a demo, with at most one more round. Run
-  emil-design-eng's review checklist inside that inspection. Invoke emil-design-eng with a
-  specific task, never bare. It owns interaction feel: press feedback, easing, durations,
-  popovers, tooltips, drag and when not to animate.
-- Stagger only when a list appears as a list. Routine app-screen motion stays under 300 ms; a
-  longer duration is only for one authored moment on a landing page. Content is visible by
-  default; enter with `@starting-style` or transitions, never hide content until a script runs.
-  Use one shared ease-out token, `cubic-bezier(0.23, 1, 0.32, 1)`. Use CSS and the Web Animations
-  API first; use Motion only when a Done-when item needs springs or drag. Prototypes are app UI in
-  impeccable's Operate mode, so Emil's restraint wins over bold effects. Scale popovers from their
-  trigger with shadcn/Radix's transform-origin variable. Do not animate keyboard-driven or very
-  frequent actions.
+- Follow the motion and design-skill rules in the standards page's Frontend section.
 - The theme file's `/* Motion (FORGE-POLISH-1) */` section holds the one curve (`ease-out`) and two
   speeds: `150ms` for hover and press (the default of every `transition`), and
   `duration-(--enter-duration)` (`200ms`) for dialogs, side panels and the sidebar. Take them;
