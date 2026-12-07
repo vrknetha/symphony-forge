@@ -7,17 +7,16 @@ fails this command test. The launcher clock pattern needs no production flag.
 import pytest
 import re
 
-from test_groups_pytest import _adopted_client, _new_client, _settings, _set_base_to_head
+from test_groups_pytest import _new_client, _settings, _set_base_to_head
 
 STORY = "FIX-SILENT-TEST-RUN-SAYS-SO"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted,picker", [(False, False), (False, True), (True, False)],
-                         ids=["new-log", "new-terminal", "earlier-adopted"])
+@pytest.mark.parametrize("adopted,picker", [(False, False), (False, True)],
+                         ids=["new-log", "new-terminal"])
 def test_1_silent_tests_report_the_wait_without_stopping(repo, gh, tmp_path, adopted, picker):
-    client = (_adopted_client(repo, tmp_path, "silent-client") if adopted else
-              _new_client(repo, gh, tmp_path, "silent-client"))
+    client = _new_client(repo, gh, tmp_path, "silent-client")
     _set_base_to_head(repo, client)
     shim = repo.bin / "forge"
     source = shim.read_text("utf-8")

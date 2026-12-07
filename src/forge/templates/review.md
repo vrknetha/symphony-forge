@@ -99,7 +99,8 @@ scope and constitution, and accept explicit exceptions that explain why an item 
 - An offline state, including a clear message for an online-only app.
 - Tablet widths for the shell, a table and a form.
 - The keyboard path: tab order, Cmd+K, Cmd+B and Esc to close dialogs, where those controls exist.
-- Each row-level object has an extended detail screen, with tabs for related data, activity and files.
+- A record opens in a side panel from its list. Add a separate detail screen with tabs only when
+  the job needs related data, activity or files.
 
 Report a missing applicable item as P1. These checks belong to the production story, not canvas sign-off.
 
@@ -299,6 +300,11 @@ position or counting unrelated calls. Report it as P2 with Gain 2, Work 1, Harm 
 block close. A real gap where today's code can do the wrong thing and the test still passes
 keeps its normal blocking score. Name that present failure and how the test misses it.
 
+Review new browser specs for what they prove. Reserve browser specs for user journeys and screen
+behaviour. If an API or unit test can prove the entire case, including any data rules, validation,
+permissions or edge cases it checks, report an advisory P2 `Follow-up: browser test layer for <case>` with
+Gain 2, Work 1, Harm 1. Cite the spec and name the lower-level test that can replace it.
+
 Every test the change needs must exist, run in the repository's test suite, and fail if the
 behaviour it names broke. Report a missing test, or a hollow one (it checks only a mock, asserts
 nothing the change does, is skipped, or always passes), as a P1 finding titled
@@ -344,17 +350,14 @@ or return value works. Can a new reader answer "where does X come from?" and "wh
 in about 30 seconds? Score the finding with the normal Gain/Work/Harm bar; reader load alone does
 not make it P1. Keep structure that the standards require for a real concern.
 
-impeccable and emil-design-eng are required for every UI, prototypes included. impeccable owns
-visual design (layout, type, colour, states and copy) and its checking pass: shape before building,
-then audit and polish before a demo. Run emil-design-eng's review checklist inside impeccable's
-one batched inspection, with at most one more round. Invoke emil-design-eng with a specific task,
-never bare. It owns interaction feel (press feedback, easing, durations, popovers, tooltips, drag
-and when not to animate). Report a missing impeccable pass on a UI change or a failed
-emil-design-eng checklist item on the changed screens as P1 `Gate: UI check`.
+Follow the design-skill rules in the Frontend section of `forge-standards.md`.
+Report a missing impeccable pass on a UI change or an animation ruled out by the
+"Should this animate at all?" table as P1 `Gate: UI check`. Leave the other Emil items out of findings.
 Use the app-baseline skill's fixed baseline list, five-fact look method, DESIGN.md and
 fixed guard rules on changed screens. Report a changed screen that breaks the baseline
 where code checks cannot see it as P1 `Gate: UI standards`: a select for a long list,
-a title repeated on the rendered page, or several primary buttons.
+a title repeated on the rendered page, or several primary buttons. If the app has records to
+find and its shell has no top-bar search control, report only an advisory `Shell: search` finding.
 
 In an app with Playwright browser tests, report a screen this change adds or changes that is not on the
 render list (`checkScreen` in the browser tests) as P1 `Gate: rendered check`. Report a `waive` with no
@@ -367,6 +370,13 @@ In an app with shadcn/ui set up (a `components.json`), report a new UI component
 In a client repo with a web app, report as P1, titled `Screen: <route>`, a route this change
 adds that people use, when the change adds no screen for it. Webhooks, agent-only routes,
 MCP, system endpoints and jobs are not findings, nor is a screen marked `Build: later`.
+
+Screenshots from the browser checks of this commit, in your checkout: $screenshots.
+For each screen this change adds or changes that has a screenshot, open it and compare it with the
+app baseline's Owner's design rules and its three machine looks. Report at most one decoration
+that does not serve the screen's main job, and whether the next action is obvious, as one advisory
+`Simpler: <screen> look` finding. Report P1 only when the screenshot shows a broken written rule,
+under that rule's own title. With no screenshots, write nothing about them.
 
 <!-- app-rules -->
 On client app screens, report an emoji that this change adds as an icon or decoration as a
@@ -411,19 +421,13 @@ on request input that this change adds is a finding. Input the default branch al
 not a finding, and neither is a path parameter that a Nest parse pipe checks.
 An app made before this layout keeps its own folders and schema; follow the folders it has.
 
-Apply the frontend convention's motion rules: stagger only when a list appears as a list; keep
-routine app-screen motion under 300 ms; reserve longer timing for one authored landing page moment;
-keep content visible by default and enter with `@starting-style` or transitions, never wait for a
-script to reveal it; share `cubic-bezier(0.23, 1, 0.32, 1)` as the one ease-out token; use CSS or
-the Web Animations API first and Motion only when a Done-when item needs springs or drag.
+Follow the motion rules in the Frontend section of `forge-standards.md`.
 Report as findings: a button-like part or element, in a screen or a shared part, with no pressed
 state anywhere (the `link` variant is exempt; read the style sheets too, because an `:active` style may
 sit there); a new animation, a transition that moves something, or a script animation that ignores
 reduced motion; a hand-built loading, empty or error block on a screen in an app that has the shared
 state parts; and motion that does not use the shared curve and speeds. Close already refuses
 `transition-all`, so do not report it.
-App screens and prototypes use impeccable's Operate mode and Emil's restraint. Popovers scale from their trigger with
-shadcn/Radix's transform-origin variable. Do not animate keyboard-driven or very frequent actions.
 Motion that follows these rules is not a `Simpler:` finding.
 
 In a React app with React Compiler turned on (`babel-plugin-react-compiler` in a `package.json`),
@@ -480,15 +484,6 @@ whether a scored finding blocks the merge, and a P0 always blocks.
 Harm floor: a finding raised under Security or Data loss scores Harm 4 or more. A finding that
 names a migration has the same floor when the full change adds or edits a migration.
 Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
-
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.
@@ -637,15 +632,6 @@ as the first line of each finding's body, before its evidence.
 
 Harm floor: a note raised under Security or Data loss, or one that names a migration, scores
 Harm 4 or more. Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
-
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.

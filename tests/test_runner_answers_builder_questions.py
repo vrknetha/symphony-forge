@@ -142,6 +142,8 @@ def test_3_runner_answers_a_source_backed_builder_question_and_merges(
                and event.get("event") == "auto answer"]
     assert len(answers) == 1, answers
     assert answers[0]["source"] == "plans/SHOP-1.md"
+    published = json.loads((land.repo.bin / "pr-task-SHOP-1-ONE.json").read_text("utf-8"))
+    assert "Human touches: 0\n" in published["body"]
     calls = [json.loads(line) for line in (land.repo.bin / "claude-sdk-calls.jsonl").read_text(
         encoding="utf-8").splitlines()]
     assert any("The coordinator answered:" in call["prompt"] for call in calls), calls

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/records.py\tFollow-up: shipped prototype guide still says the refusal names the sign-off checkout",
+      "kind": "edge",
+      "path": "src/forge/records.py",
+      "line": 597,
+      "text": "Follow-up: shipped prototype guide still says the refusal names the sign-off checkout",
+      "from": "review",
+      "item": "FORGE-FIXBASE-1/BASE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

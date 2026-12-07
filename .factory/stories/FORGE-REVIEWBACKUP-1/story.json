@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-02T18:04:21.015107+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01JLNUh3WgfmVXHqm8h54yUz",
+    "hash": "d177ed958fe99d86cd1061e7560e884f1bc80ced94c198463566ad04d9ec3667",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237db-ce97-7790-968f-3b23f7559667",
+    "head": null,
+    "start": "27c2b7c09085854e26c66582131fdb7461be3eee"
+  },
+  "doc": "plans/FORGE-REVIEWBACKUP-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-02T17:02:20.210206+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:40:09.651119+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-02T17:51:32.338017+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-02T18:04:21.015363+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Let owners name a backup reviewer",
+  "touches": 1
+}
