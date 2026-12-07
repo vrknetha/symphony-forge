@@ -67,3 +67,5 @@ New moving parts: four Python packages for item 2 and one repository import chec
 ### Question for the owner
 
 May we count lines moved unchanged separately, so the roughly 400-line limit applies to edits and forwarding code?
+
+Owner answer (7 Dec 2026): Yes. Count lines moved unchanged separately; the roughly 400-line limit per part applies to edited lines and forwarding code.
