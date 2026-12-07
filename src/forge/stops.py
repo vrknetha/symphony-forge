@@ -110,6 +110,14 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
                 _, separator, step = message.partition("\nNext: ")
                 message = evidence[0] + separator + step
         raise
+    except subprocess.CalledProcessError as error:
+        from forge import cli
+
+        problem, step = cli.REFUSALS["failed"]
+        command = " ".join(map(str, error.cmd[:2]))
+        detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+        message = str(repo.Refused(problem.format(command=command, problem=detail), step))
+        raise
     finally:
         with contextlib.suppress(OSError), codex._one_at_a_time(path):
             data = _read(path)

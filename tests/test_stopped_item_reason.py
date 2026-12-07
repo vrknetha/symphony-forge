@@ -18,9 +18,17 @@ STORY = "FIX-A-STOPPED-ITEM-CAN-SHOW-AN-EMPTY-HEADING"
 
 @pytest.mark.parametrize("command, evidence", [
     ("close", "test"), ("runner", "test"), ("runner", "proof"), ("close", "refusal"),
+    ("close", "github"), ("runner", "github"),
 ])
 def test_1_stopped_item_reports_first_failure(command, evidence, land, tmp_path, monkeypatch):
     _install_multi_gh(land, tmp_path)
+    github_error = "GitHub does not allow this account to open pull requests."
+    if evidence == "github":
+        gh = land.repo.bin / "gh"
+        shebang, _, stub = gh.read_text("utf-8").partition("\n")
+        gh.write_text(f"{shebang}\nimport sys\n"
+                      f"if sys.argv[1:3] == ['pr', 'create']:\n    sys.exit({github_error!r})\n"
+                      + stub, "utf-8")
     python = Path(sys.executable).as_posix()
     test = f'"{python}" -m pytest -q -p no:cacheprovider'
     _agent(land, f'test_place = "local"\ntest = {json.dumps(test)}\nfast_test = {json.dumps(test)}\n')
@@ -40,6 +48,7 @@ def test_1_stopped_item_reports_first_failure(command, evidence, land, tmp_path,
         "test": "- tests/test_example.py::test_first",
         "proof": "Done-when proof: The fix's Done-when line names no test in the Proof list.",
         "refusal": "forge.toml runs change tests in CI but names no checks.",
+        "github": f"gh pr failed: {github_error}",
     }[evidence]
     if command == "runner":
         notice_log = _install_notifier(land)
@@ -58,7 +67,7 @@ def test_1_stopped_item_reports_first_failure(command, evidence, land, tmp_path,
     if command == "runner" and os.name != "nt":
         assert any(any(body.startswith(reason + "\n") for body in args)
                    for args in _notices(notice_log)), _notices(notice_log)
-    if command == "close":
+    if command == "close" or evidence == "github":
         worked = land.repo.forge("work", ITEM)
         assert worked.returncode == 0, worked.stdout + worked.stderr
     assert _workers(land)[-1]["brief"].startswith(f"## Why Forge stopped\n\n{reason}\n")
