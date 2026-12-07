@@ -730,6 +730,10 @@ If close stops because the branch pins an older release than the default branch,
 
 New starter apps use Playwright 1.64.0, which supports Ubuntu 24.04 and 26.04.
 Existing apps keep their own `package.json` and lockfile on upgrade and sync.
+
+On first use, `forge init --starter` and `forge task feature` use uv to install the starter package
+for the current Forge version. Later runs use the saved package offline. If the install fails,
+restore access to a package index that has this version, then run the command again.
 When the owner asks for the same upgrade in a pnpm app, set `@playwright/test` and
 any `pnpm.overrides.playwright-core` pin to `1.64.0`, then run
 `corepack pnpm install --lockfile-only` and `corepack pnpm install --frozen-lockfile`.
