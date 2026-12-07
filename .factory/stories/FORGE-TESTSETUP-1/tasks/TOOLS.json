@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 2,
       "line": 164,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 2,
       "line": 67,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,43 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "98e7d6cb3220731001f1da00e324a68d5ac901375f9dd4bcc08e00dfa4bd890d",
-    "changed": "57aca451550938dc583240a852c8b3f1e0ee8cdad90cc9f3a41eddfb6282c58f",
-    "commit": "ef486f9f472f96cfe64d6d9ab5eca0ca4497d6dc",
+    "branch_diff": "1f584629010efbd72a3adcc0a962db28bc54590a8640c9b0af7c402c30e4157f",
+    "changed": "895ab3ff037a6efc38969816e4b2b5075050506aea4862917143008091458c87",
+    "commit": "e131c4f254d2481c699c54b0ffc3ef89457142f2",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the default local test suite offline from a freshly prepared tool directory\n`scripts/prepare_test_tools.py` omits two default-suite `uv` offline inputs, so a freshly prepared cache fails default tests when networking is disabled:\n1. `tests/test_parallel_worker_crash_keeps_failed_names.py:126-144` (`test_3_worker_reruns_report_only_the_final_result`, 3 default-suite cases with no opt-in gate) runs `uv run --no-project --python <sys.executable> --with pytest==<version> --with pytest-xdist==3.8.0 --with pytest-rerunfailures==16.7 ...`. Neither `python_test_pins()` (`scripts/prepare_test_tools.py:40-49`) nor `prepare()` (`scripts/prepare_test_tools.py:163-174`) extracts, fingerprints, or caches `pytest-rerunfailures==16.7` or PyPI simple-index metadata for `pytest-xdist==3.8.0` and `execnet` (`uv sync --frozen` reads `uv.lock` directly without warming simple-index resolution).\n2. `tests/test_custom_commands_choose_groups.py:42` (`test_1_custom_command_uses_related_test_share`, 5 default-suite cases with no opt-in gate) runs universal `uv lock` on a fresh client `pyproject.toml` (`tests/test_groups_pytest.py:55-58`: `requires-python = \">=3.11\"`, `dev = [\"pytest\", \"pytest-split\"]`). `scripts/prepare_test_tools.py:164` warms this via host-only `uv pip install --python <3.11> pytest pytest-split hatchling pillow`, which on macOS and Linux skips Windows-only marker dependencies such as `colorama` (`sys_platform == 'win32'` in `uv.lock:148`). When `uv lock` performs universal resolution offline (`UV_OFFLINE=1`), it fails because `colorama` is missing from the offline simple-index cache.\nWarm the `pytest-xdist`/`pytest-rerunfailures` pins via `uv run --no-project --python 3.11 --with ...` (and include them in `fingerprint()`), and run `uv lock` on a scratch project with `requires-python = \">=3.11\"` and `dev = [\"pytest\", \"pytest-split\"]` so universal resolution metadata is cached.",
-        "file": "scripts/prepare_test_tools.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 164,
-        "priority": "P1",
-        "title": "Offline tool preparation misses pytest-rerunfailures and universal uv lock metadata",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running prepared-mode tests on Windows (documented in README.md:158)\n`pytest_configure` (`tests/conftest.py:50-51`) writes `npm_config_cache` and `npm_config_offline` into `os.environ`. On Windows, `os.environ` uppercases keys to `NPM_CONFIG_CACHE` and `NPM_CONFIG_OFFLINE`. Three callers then merge `prepared_npm_environment(...)` (`tests/conftest.py:67`, which returns lowercase `npm_config_cache`) directly onto a dict copied from `os.environ` without stripping `npm_config_*` first: `tests/test_mod_native.py:16-20`, `tests/test_render_check.py:74-75`, and `tests/test_shipped_scripts_lint.py:50-52` (unlike `tests/test_close_keeps_full_tests_in_ci.py:127-131` and `tests/test_thinreview_record.py:574-578`). On Windows, that dict contains both `NPM_CONFIG_CACHE` (pointing to the shared prepared directory) and `npm_config_cache` (pointing to `tmp_path/npm-cache`). Because Windows `CreateProcess` sorts the environment block in ASCII order, uppercase `NPM_CONFIG_CACHE` precedes lowercase `npm_config_cache` and takes precedence\u2014defeating the Windows `shutil.copytree` private cache at `tests/conftest.py:63-64` and letting parallel workers mutate the shared prepared directory under `_npx`. Similarly, `scripts/prepare_test_tools.py:133-135` merges lowercase `npm_config_cache`/`npm_config_offline` over `os.environ` without removing existing case-insensitive `npm_config_*` keys. Normalize `npm_config_*` key casing on Windows (`str.upper` when `os.name == \"nt\"`) in `prepared_npm_environment` and clear case-insensitive `npm_config_*` overrides before updating `env` in `prepare()`.",
-        "file": "tests/conftest.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 67,
-        "priority": "P1",
-        "title": "Windows prepared npm environment is overridden by uppercase NPM_CONFIG_CACHE",
-        "work": 1
-      }
-    ],
-    "id": "33018e09-e2bb-47a9-b249-031adfed02c8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "54522c2f-9a8f-4e6f-902a-a12771da11d7",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T13:18:25.791979+00:00",
@@ -93,6 +69,10 @@
       "at": "2026-12-07T21:44:51.664971+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T22:51:52.659408+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

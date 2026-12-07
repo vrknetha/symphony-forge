@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/fasttest.py\tA worker test run in small selection mode picked 487 test files after a merge from main.",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 426,
+      "text": "A worker test run in small selection mode picked 487 test files after a merge from main.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/conftest.py\tProcess leak diagnostics can print inherited credentials.",
       "kind": "bug",
       "path": "tests/conftest.py",
