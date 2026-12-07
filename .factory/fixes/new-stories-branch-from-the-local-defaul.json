@@ -1,0 +1,25 @@
+{
+  "base": "a4ad7c0a12671c4418386c355c77af9d863e23e4",
+  "branch": "fix/new-stories-branch-from-the-local-defaul",
+  "done_when": "With a dirty, outdated local default checkout and a newly published Forge setting, new stories and independent fixes start from the freshly fetched default commit and run with Forge code that understands its settings, while the local edits stay intact.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/planrun.py",
+    "src/forge/repo.py",
+    "src/forge/runner.py",
+    "src/forge/story.py",
+    "tests/test_runner_plans_a_story_to_approval.py",
+    "tests/test_start_sorts_ideas.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T13:08:37.643957+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand."
+}
