@@ -175,21 +175,18 @@ with `--done` naming `forge.toml` so its worker can edit the named settings with
 Each row gives `forge fix drop <fix> --because "<reason>"`. Only drop a fix after
 the owner agrees. `forge doctor --fix` does not drop these fixes.
 
-Send every new idea through `forge start "<their words>"`. Never ask the human whether it is a
-story or a fix. Forge uses the same tool as a non-design build. If that tool matches this
-session, run the explorer and hand back its reply as instructed. Otherwise, Forge runs the
-explorer and acts on its reply directly. After two unreadable Antigravity replies, Forge
-tries one other available agent family once. Without a valid reply, nothing starts.
+Send each idea through `forge start "<their words>"`. Never ask the human whether it is a story
+or a fix. Forge uses the tool for non-design builds. If it matches this session, run the
+explorer and hand back its reply. Otherwise, Forge runs the explorer and uses its reply.
+After two unreadable Antigravity replies, Forge tries one other agent family once.
+Nothing starts without a valid reply.
 
-If a prompt for this session is lost, run the same
-`forge start "<idea>"` again or read `forge next` to see the prompt and handback command.
-Only the session that holds the prompt can hand back. When the answer is a fix, the background
-runner builds, checks and merges it automatically.
-If Forge reports a story branch with no plan, use the `forge story drop` command it prints.
-Forge keeps local changes and commits that are outside the default branch.
-For an idea that extends an existing story, the explorer can return that story's key with
-`Lane: plan`. Forge reuses its branch and worktree and adds to its plan. Read the revised plan
-before approval.
+To find a lost prompt and handback command, repeat `forge start "<idea>"` or read `forge next`.
+Only the session with the prompt can hand back. The runner builds, checks and merges fixes.
+If a story plan is missing, use the `forge story drop` command Forge prints.
+Forge keeps unmerged commits and local changes.
+To extend a story, the explorer can return its key with `Lane: plan`. Forge adds to the plan
+in the same branch and worktree. Read the revised plan before approval.
 
 The human approves stories and chooses between options. In a client repo with `stage = "prototype"` and no accepted sign-off on the fetched default
 branch, the agent runs `forge merge <item>` once `forge close` says Ready. A live client repo

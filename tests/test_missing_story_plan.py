@@ -7,6 +7,8 @@ from test_intakes_join_existing_story import (  # noqa: F401
 )
 from test_start_sorts_ideas import _land_setup
 
+pytestmark = pytest.mark.platform
+
 STORY = "forge-creates-the-story-branch-and-workt"
 
 

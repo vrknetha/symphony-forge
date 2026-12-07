@@ -418,24 +418,31 @@ def _draft(text: str, fields: dict[str, list[str]], joining: bool) -> str:
     return text
 
 
-def _missing_plan(top: Path, key: str, path: Path | None) -> bool:
+def _missing_plan(top: Path, key: str, path: Path | None, history: dict[str, Any] | None = None) -> bool:
     rel = f"plans/{key}.md"
-    return not (path / rel).is_file() if path else repo.read_blob(top, f"refs/heads/story/{key}:{rel}") is None
+    if path is not None:
+        return not (path / rel).is_file()
+    blob = f"refs/heads/story/{key}:{rel}"
+    return blob not in history["docs"] if history is not None else repo.read_blob(top, blob) is None
 
 
 def _missing_plan_message(key: str) -> tuple[str, str]:
     return f"Story {key} has no plan.", f'forge story drop {key} --because "The plan is missing"'
 
 
-def missing_plan_lines(top: Path) -> list[str]:
+def missing_plan_lines(top: Path, history: dict[str, Any] | None = None) -> list[str]:
     from forge import story
 
-    trees = story.worktrees(top)
-    refs = repo.git("for-each-ref", "--format=%(refname)", "refs/heads/story/", cwd=top)
+    prefix = "refs/heads/story/"
+    trees = history["worktrees"] if history is not None else story.worktrees(top)
+    refs = (history["tips"] if history is not None else
+            repo.git("for-each-ref", "--format=%(refname)", prefix, cwd=top).splitlines())
     lines = []
-    for ref in refs.splitlines():
-        key = ref.removeprefix("refs/heads/story/")
-        if story.KEY.fullmatch(key) and _missing_plan(top, key, trees.get(f"story/{key}")):
+    for ref in refs:
+        if not ref.startswith(prefix):
+            continue
+        key = ref.removeprefix(prefix)
+        if story.KEY.fullmatch(key) and _missing_plan(top, key, trees.get(f"story/{key}"), history):
             problem, command = _missing_plan_message(key)
             lines.extend((problem, f"Next: {command}"))
     return lines
