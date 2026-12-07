@@ -1,0 +1,29 @@
+{
+  "base": "9b20827e8e7ffb1253041869b755667a1001b428",
+  "branch": "fix/a-brief-outage-can-stop-land-or-close-ma",
+  "done_when": "Land, close and review recover on their own when the connection returns within a bounded retry window with increasing delays, and review connection errors do not consume attempts reserved for genuine review failures.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/github.py",
+    "src/forge/land.py",
+    "src/forge/repo.py",
+    "src/forge/review_retry.py",
+    "tests/test_fix_a_short_network_outage_stops_queued_merg.py",
+    "tests/test_github_reads_survive_bad_answers.py",
+    "tests/test_land_recovers_routine_stops.py",
+    "tests/test_land_waits_for_check_progress.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T17:01:13.650261+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A brief outage can stop land or close, make a GitHub check wait look stalled, or use up Autoreview\u2019s attempts for genuine review failures."
+}
