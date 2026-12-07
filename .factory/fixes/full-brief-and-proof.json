@@ -9,6 +9,12 @@
     "start": "86a723498c53a0f55cc12b4db7fef18171cbd3cd"
   },
   "done_when": "Each worker round's brief carries the item's full Done-when, the callers of each changed function and the tests that cover them, and tells the worker to finish all of them before review; close names a missing proof list before the review and the skill tells the coordinator to add it when it commits a fix itself; a review finding that is only a missing proof list or approach record gets one automatic repair round without an owner question; new and existing repos get it on upgrade",
+  "drop": {
+    "at": "2026-12-07T07:53:02.777912+00:00",
+    "because": "The owner closed it: stale, and it conflicts with newer work",
+    "by": "vrknetha <vrknetha@gmail.com> 1796629982 +0530",
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "kind": "fix",
   "known": [
@@ -102,7 +108,7 @@
     "status": "clean"
   },
   "round": 5,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-18T16:44:04.017358+00:00",
@@ -123,6 +129,10 @@
     {
       "at": "2026-11-19T07:50:55.638084+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T07:53:02.778102+00:00",
+      "step": "drop"
     }
   ],
   "stop": {
