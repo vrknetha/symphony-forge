@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24f96-2a17-7a10-b12f-3878d1abdd45",
+    "conversation": "01a24fad-63f9-7dd2-b82b-b9e6545221b9",
     "head": null,
-    "start": "bf29ad07ccdde303ac1c9a8edde179d3d07a4c13"
+    "start": "f3d1ddd3a0e2082fff50d0b3e2103597bda7e4e2"
   },
   "doc": "plans/FORGE-MERGEWAIT-1.md",
   "status": "read",
