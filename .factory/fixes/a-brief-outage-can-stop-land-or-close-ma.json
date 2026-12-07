@@ -105,7 +105,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/checks.py",
     "src/forge/github.py",
@@ -117,7 +117,7 @@
     "tests/test_land_recovers_routine_stops.py",
     "tests/test_land_waits_for_check_progress.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T17:01:13.650261+00:00",
@@ -131,13 +131,18 @@
     {
       "at": "2026-12-07T19:56:40.398289+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T20:58:13.104459+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0de33573589f2023f8beb67cf7f60b1e753e7652",
+    "close": "5618eafd-516b-4c1e-acf3-7a8541bceabf",
+    "head": "1cfdd7a9a0b7c9b161dd16b7c6faa6818a85c125",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A brief outage can stop land or close, make a GitHub check wait look stalled, or use up Autoreview\u2019s attempts for genuine review failures.",
