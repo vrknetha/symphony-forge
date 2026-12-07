@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a251e1-3873-7521-9077-16ab4ff3b47f",
+    "conversation": "01a2524c-bc3e-79a2-8bee-2a1959aa7d11",
     "head": null,
-    "start": "bea0c3d4feec820cd8e3e9f5064e9c4756b339c2"
+    "start": "3b9fc760120a7fddf338aaeca75bce0d6c0cd1bf"
   },
   "doc": "plans/FORGE-WORKQUEUE-1.md",
   "status": "read",
