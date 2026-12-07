@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-COMPANIONS-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T01:12:13.797619+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Install optional Forge features on demand",
+  "touch_tracking": true,
+  "touches": 0
+}
