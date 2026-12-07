@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-PRUNE-1-BASELINE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T17:03:41.143408+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
