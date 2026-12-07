@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e13-c1cd-7573-8583-2bf7851cc8d1",
+    "head": null,
+    "start": "f6ab176495b27c35af2d31f682450c4f6c9b48bd"
+  },
   "doc": "plans/FORGE-COMPANIONS-1.md",
   "human_touches": 0,
   "status": "planning",
