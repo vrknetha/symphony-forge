@@ -106,7 +106,7 @@ def test_10_previous_adoption_uses_the_place_selected_by_its_checks(
         worked = env.repo.forge("work", "check-upgraded-worker-guidance")
         assert worked.returncode == 0, worked.stdout + worked.stderr
         brief = " ".join(calls(log)[-1]["brief"].split()).lower()
-        assert "wider related tests, lint and type checks stay in pull request ci." in brief
+        assert "leave all automated tests to pull request ci." in brief
 
 
 @pytest.mark.platform

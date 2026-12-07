@@ -57,7 +57,9 @@ TEST_STEPS = {
               "run of five or fewer related test files skips the lane's wait unless the test "
               "command or pytest config has a doctest option. It always runs, including uncommitted "
               "changes. Then commit any fixes. The nightly full run covers the rest."),
-    "ci": "wider related tests, lint and type checks stay in pull request CI.",
+    "ci": ("leave all automated tests to pull request CI. "
+           "`forge test --change` runs separate lint and type checks on this machine. "
+           "Checks that share a script with tests run in CI."),
 }
 START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
               "everything a worker needs. Start from the files and tests this brief names, and "
