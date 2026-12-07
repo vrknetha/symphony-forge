@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "at": "2026-12-07T13:10:01.177556+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01CrTTtihVKmHDeRbUYoN2u6",
+    "hash": "bddb45e25f35feaed367e334699b75b018f1ff5b0e821dfe35bb3f5fc1916d3d",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e39-c9ab-7932-9091-2d1b87df0748",
+    "head": null,
+    "start": "2a628df685e1033d0145b4d4d58e143931ac6cb4"
+  },
+  "doc": "plans/FORGE-COMPANIONS-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T01:12:13.797619+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:51:17.663780+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T02:17:41.074903+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T13:10:01.177737+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Install optional Forge features on demand",
+  "touch_tracking": true,
+  "touches": 1
+}

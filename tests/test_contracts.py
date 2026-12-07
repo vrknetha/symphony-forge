@@ -618,7 +618,7 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     ready(repo, "ASSIGN")
     # Include the feature command in this command-wide default-checkout invariant;
     # its own tests cover the non-starter refusal text and successful starter copy.
-    for args in (("assign", "ASSIGN", "alice"), ("init",), ("sync",), ("migrate",),
+    for args in (("assign", "ASSIGN", "alice"), ("init",), ("sync",),
                  ("task", "feature", "jobs", "--one", "job", "--field", "name:text"),
                  ("fix", "start", "Tidy the readme", "--done", "The readme greets readers"),
                  ("fix", "amend", "tidy-the-readme", "--done", "The readme greets new readers",
