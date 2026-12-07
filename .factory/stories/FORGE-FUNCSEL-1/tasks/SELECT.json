@@ -1,0 +1,190 @@
+{
+  "base": "3223100097d8169454217930fa62394a03ca6454",
+  "branch": "task/FORGE-FUNCSEL-1-SELECT",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "head": "7525c9364ef2484880d83fd14f7db8c28ab64275",
+      "id": "f83b9ef0-f089-41d5-a81a-a2e8e71f1104",
+      "rounds": 1,
+      "start": "d3f343b81641df78cf6074d81d01ea92ac442f4e"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/review-tests.py",
+      "file": "src/forge/templates/review-tests.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 280,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "review-tests.py resets one_group to true under Forge's test_select = \"small\", bypassing function selection and widening",
+      "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 70,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Template test files under src/forge/templates/ are skipped as Forge tests instead of widening",
+      "work": 1
+    },
+    {
+      "area": "_changed() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 71,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: When coverage cannot safely narrow the selection, the pull request runs a broader set of tests.",
+      "work": 2
+    },
+    {
+      "area": "_functions.visit() in src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 51,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A pull request that changes one mapped function runs the tests recorded for that function",
+      "work": 3
+    },
+    {
+      "area": "test_4_client_keeps_file_selection() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: New and existing client repositories keep their current test selection behavior.",
+      "work": 2
+    },
+    {
+      "area": "_run() in tests/test_function_selection.py",
+      "file": "tests/test_function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_3_pull_request_widens_when_the_map_is_unsafe",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4251673e7ed2fdbbad2e47cbef401b50cdad870159b2fa812ff8ece33385f6c6",
+    "changed": "5ae25f9ebbecbbe31b23754abaed445f7a917fdd4fda8eef8b9e2fb0c7329f5a",
+    "commit": "7219b05882f112048a544ed21a31064f662dd347",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "26dd0fc9-00a3-4687-91b0-25030ed38664",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 6,
+  "stacked_on": "FORGE-FUNCSEL-1/RECORD",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T15:24:36.451285+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T15:24:55.612839+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:48:56.325635+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:33:48.262860+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T15:33:48.410793+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:44:48.815063+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T16:43:55.483240+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:58:29.501263+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T04:54:48.821212+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T06:10:13.891680+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T06:33:02.706288+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T07:07:56.622757+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T07:47:26.547094+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "efc1c21d-53dc-43df-babc-644dc9b9db96",
+    "head": "5ade6508c8e6a3b6775a3b5201f14e9888a93524",
+    "keys": {},
+    "round": 5
+  },
+  "tool": "claude",
+  "touch_ids": [
+    "3b5415f835004e1338c4fd90"
+  ],
+  "touches": 1,
+  "worker": "claude"
+}

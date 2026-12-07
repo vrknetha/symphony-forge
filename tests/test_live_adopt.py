@@ -45,6 +45,8 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     assert adopted.returncode == 0, adopted.stdout + adopted.stderr
     where = repo.path.parent / f"{repo.path.name}-fix-adopt-forge"
     assert f"Next: your tests in {where}, then forge close {ITEM}" in adopted.stdout
+    assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+            'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in adopted.stdout
 
     # The default branch is untouched; the work is one commit on the fix branch.
     assert repo.git("rev-parse", "main", "origin/main").split() == [main, main]
@@ -66,7 +68,11 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     # The repo's own allow entry stays; Forge adds the tools its full access means.
     assert settings["permissions"] == {"allow": ["Bash(npm test)", "Bash", "Edit", "Write",
                                                  "WebFetch", "WebSearch"]} and "hooks" in settings
-    assert repo.git("show", f"{BRANCH}:.claude/skills/forge/SKILL.md")
+    guide = repo.git("show", f"{BRANCH}:.claude/skills/forge/SKILL.md")
+    assert "## GitHub merge protection" in guide and "Require merge queue" in guide
+    assert repo.git("show", f"{BRANCH}:.codex/skills/forge/SKILL.md") == guide
+    assert "  merge_group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge.yml")
+    assert "  review-merge-group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge-review.yml")
     assert "forge hook pre-commit" in (Path(repo.git(
         "rev-parse", "--path-format=absolute", "--git-path", "hooks")) / "pre-commit").read_text()
     # A live app gets no prototype skeleton, and nothing touched GitHub's protection yet.

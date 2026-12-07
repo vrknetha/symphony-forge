@@ -12,6 +12,8 @@ from test_close import GREEN, env, run  # noqa: F401
 from test_ci_waits_for_busy_runners import _client
 from test_land import ITEM, _fix, land  # noqa: F401
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-NODE-CI-TIMEOUT"
 
 
@@ -29,7 +31,7 @@ def _node_client(repo, gh, tmp_path):
 
 def _tests_job(repo):
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    return workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0]
+    return _jobs(workflow)["tests"]
 
 
 @pytest.mark.parametrize("history", ["new"])

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tGuide trim deletes board text that two existing guide tests still check for, so the full forge run stays red",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 662,
+      "text": "Guide trim deletes board text that two existing guide tests still check for, so the full forge run stays red",
+      "from": "review",
+      "item": "main-s-full-run-47303690444-fails-the-al",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

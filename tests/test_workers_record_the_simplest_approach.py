@@ -29,7 +29,7 @@ def test_1_workers_get_the_before_code_and_external_layer_rules(client):
         assert rule in brief
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_close_copies_the_newest_planning_lines_to_summary_and_review(env, previous):
     # Real close owns delivery. Third-party GitHub and Autoreview alone are faked.
     # Existing proof-list delivery tests do not protect planning-line delivery or

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/checks.py\tforge close times out waiting for forge-pr-check after long test runs",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 385,
+      "text": "forge close times out waiting for forge-pr-check after long test runs",
+      "from": "review",
+      "item": "github-blocks-the-event-forge-uses-to-st",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/prcheck.py\treview-trigger hardcodes ubuntu-latest instead of the configured runner",
+      "kind": "edge",
+      "path": "src/forge/prcheck.py",
+      "line": 600,
+      "text": "review-trigger hardcodes ubuntu-latest instead of the configured runner",
+      "from": "review",
+      "item": "github-blocks-the-event-forge-uses-to-st",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

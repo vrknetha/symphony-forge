@@ -1,0 +1,127 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/accept-continues-into-close-after-saving",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23601-8191-7621-8e35-fa84bf0a8ae4",
+    "head": null,
+    "start": "bf8b63005e910a4ca9400c2f999c25a0f57b5d8d"
+  },
+  "done_when": "Every valid forge close resolution saves the choice and returns while checks are still pending, and the runner resumes the item from that saved choice.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 169,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Accepting findings on a stacked task fingerprints origin/<default> instead of the stacked review base",
+      "work": 2
+    },
+    {
+      "area": "test_1_resolution_saves_the_choice_while_checks_are_pending() in tests/test_close_resolution_returns_with_pending_checks.py",
+      "file": "tests/test_close_resolution_returns_with_pending_checks.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 13,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Every valid forge close resolution saves and returns while checks are pending, and the runner resumes from that saved choice.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9713c514e987d3b30aa2b9dd277db68e8a0992cbd9bf31ba4366589daa0471ba",
+    "changed": "2ad439d3cead7808c7b197e12c3a50cad968ae3839745a08deba46b7fdb196a9",
+    "commit": "2c5696787c25b16e6afac0d3ef3a8f0856926a72",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "84537a11-43a7-452f-9041-88763d849026",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_accept_dismisses_the_latest_review_findings.py",
+    "tests/test_acceptance_publishes_final_review_once.py",
+    "tests/test_accepted_records_reuse_green_ci.py",
+    "tests/test_accepted_review_passes_first_pr_check.py",
+    "tests/test_board_how_it_went.py",
+    "tests/test_board_runway.py",
+    "tests/test_close.py",
+    "tests/test_close_runs_tests_and_review_together.py",
+    "tests/test_close_waits_for_review_loop_choice.py",
+    "tests/test_item_builder_choice.py",
+    "tests/test_item_time_history.py",
+    "tests/test_land_records_review_loop_choice.py",
+    "tests/test_machine_views.py",
+    "tests/test_mainonce_clash.py",
+    "tests/test_record_push_rechecks_remote.py",
+    "tests/test_review_pending_after_merge.py",
+    "tests/test_reviewchoice_skip.py",
+    "tests/test_runner_without_gh.py",
+    "tests/test_running_commands_follow_changed_forge_pin.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T09:05:40.544452+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:06:35.523214+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:37:29.309063+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:50:49.095219+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:03:29.728690+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:06:44.278089+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T10:10:45.020567+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:17:35.348148+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "ef22f0c6-b33b-494e-955b-a92a11d8cffa",
+    "head": "769503af05fc5cc6c131a94561b433f6a518fb67",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Accept continues into close after saving the choice, and switch shares a record publishing step that can wait for CI before returning.",
+  "worker": "codex"
+}

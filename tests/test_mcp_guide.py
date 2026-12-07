@@ -47,15 +47,19 @@ def test_5_the_guides_name_the_mcp_server(repo, gh, tmp_path, setup):
         assert changed <= LISTED
 
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        folder = client / host / "skills/forge"
+        plan = " ".join((folder / "plan-reference.md").read_text("utf-8").split())
+        guide = f"{' '.join((folder / 'SKILL.md').read_text('utf-8').split())} {plan}"
+        deployment = (folder / "prototype-reference.md").read_text("utf-8")
+        assert 'mcp = "/mcp"' in deployment, host
         built_in = ("- Built in: the API serves an MCP server at /mcp. An admin adds agent "
                     "accounts with a role and a key that shows once through the Members API; "
                     "the agent builds the Members screen in the client's design; "
                     "agents use each feature's tools with that role's permissions, and delete "
                     "and restore tools stay off until an admin turns them on for the feature.")
-        assert guide.count(built_in) == 2, host  # TypeScript and Python fixed rules
+        assert plan.count(built_in) == 2, host  # TypeScript and Python fixed rules
         for instruction in (
-            'mcp = "/mcp"', "each feature's agent tools are in its one tools file",
+            "each feature's agent tools are in its one tools file",
             "libs/<plural>/server/src/<plural>.tools.ts", "apps/api/app/<plural>/tools.py",
             "idempotency_key", "retryable", "response_format", "structuredContent",
             "retry_after_seconds", "readOnlyHint", "destructiveHint", "idempotentHint",
