@@ -47,3 +47,5 @@ New moving parts: If item 2 proves a saving, one wheel artifact per eligible wor
 ### Question for the owner
 
 Should this story verify the existing Forge merge queue, or should it also add support for GitHub's separate merge queue?
+
+Owner answer (7 Dec 2026): Verify Forge's own merge queue only. Do not add support for GitHub's separate merge queue in this story.
