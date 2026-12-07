@@ -2,12 +2,12 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e15-ef5d-70f0-8312-a473247bcc39",
+    "conversation": "01a250c8-c53c-7b91-8816-27c19caba850",
     "head": null,
-    "start": "3b4aeb4cbcf6141640c81150238a80e1a0756c08"
+    "start": "611512a249fb7cf97cf5bbdbc6e82344b0c862ab"
   },
   "doc": "plans/FORGE-LAYERS-1.md",
-  "human_touches": 0,
+  "human_touches": 1,
   "status": "planning",
   "steps": [
     {
@@ -16,6 +16,9 @@
     }
   ],
   "title": "Give Forge four layers with one-way imports",
+  "touch_ids": [
+    "e1f720ca7c211b2138d10742"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
