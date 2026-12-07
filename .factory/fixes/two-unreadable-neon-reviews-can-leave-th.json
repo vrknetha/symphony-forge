@@ -1,6 +1,13 @@
 {
   "base": "5734a3d66054a41da0d3d3587c96f5b4273a61f2",
   "branch": "fix/two-unreadable-neon-reviews-can-leave-th",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f91-5e09-7580-8009-fbb52e92aa7e",
+    "head": null,
+    "start": "aa779957c48ad71c4ef3d34b63d564cf01067259"
+  },
   "done_when": "Set review_backup to Claude in this repo\u2019s forge.toml so close tries Claude once after two unreadable Neon replies when Claude is signed in, allowed by the repo, and did not build the item.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
