@@ -1,0 +1,24 @@
+{
+  "base": "a63e2dbffc5cbe299969cc8c674c2d7aa4faf2a5",
+  "branch": "fix/builders-in-ci-test-repos-can-wait-40-mi",
+  "done_when": "The builder brief directs tests to pull request CI, and the builder\u2019s change check skips tests without waiting for a laptop test slot, while lint and type checks still run as configured and CI failures reach the next build round.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/fasttest.py",
+    "src/forge/worker.py",
+    "tests/test_ci_worker_change_stays_narrow.py",
+    "tests/test_workers_run_related_tests_once.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T19:06:34.640726+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Builders in CI-test repos can wait 40 minutes to 4 hours for a shared laptop test slot even though the pull request runs the tests."
+}
