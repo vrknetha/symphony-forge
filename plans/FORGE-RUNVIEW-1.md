@@ -8,6 +8,8 @@
 - Windows owners get a desktop notification when the runner needs their attention. (Source: the owner's story brief, 6 Dec 2026)
 - Codex and Antigravity coordinators follow the same wait and resume steps as Claude Code. (Source: the owner's story brief, 6 Dec 2026)
 
+Design: docs/design/FORGE-RUNVIEW-1/ (9fa3782b310d59e23056a86fb1183ff330b43427)
+
 ## Why
 
 The live pane and background wait guidance are specific to Claude Code, and the desktop notification code skips Windows.
@@ -50,3 +52,6 @@ New moving parts: one short-lived Windows desktop notification helper (item 3).
 ### Question for the owner
 
 Can you add the design for the standalone terminal view, showing how it opens and closes and what people see when work is running, nothing is running, or an item needs their attention?
+
+Owner answer (7 Dec 2026): use the design in docs/design/FORGE-RUNVIEW-1/. The view opens with `forge next --watch`; there is no new command.
+
