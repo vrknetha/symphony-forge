@@ -8,6 +8,8 @@
 - Choose Antigravity directly with `tools = "antigravity"` in Forge’s settings or with `forge init --tools antigravity` during setup. (Source: the owner's story request, 6 Dec.)
 - Run `forge init` in an existing repo to review defaults drawn from its files and supply only the answers Forge cannot infer. (Source: the owner's story request, 6 Dec.)
 
+Design: docs/design/FORGE-SETUPAPPROVAL-1/ (0ee06a620740d2a00548e32f913c4ef7990f7bde)
+
 ## Why
 
 Forge sends Antigravity users to Claude Code or Codex for approval, accepts Antigravity only through the shared tools setting, and requires up to six answers before it can adopt an existing repo.
@@ -50,3 +52,6 @@ New moving parts: none
 ### Question for the owner
 
 Can you add the two terminal flows to the plan, showing what you should see and do when moving from the displayed plan to approval in your terminal, and when reviewing setup defaults, answering the remaining questions, or cancelling before setup changes the repo?
+
+Owner answer (7 Dec 2026): use the two terminal flows in docs/design/FORGE-SETUPAPPROVAL-1/.
+
