@@ -6,6 +6,8 @@
 
 - On the board, people can see where each item spent its time and compare the totals for a date range in this repo or a client repo.
 
+Design: docs/design/FORGE-ITEMTIME-1/ (f211b1508a075360ba418c94893a4181b4631ff6)
+
 ## Why
 
 Only 49% of elapsed item time had a recorded cause across 168 items finished in the last seven days. Missing wait starts and run ends leave gaps or make stopped runs look active for hours.
@@ -54,3 +56,6 @@ New moving parts: none
 ### Question for the owner
 
 Could you add the board design for the item time breakdown and for choosing a date range and viewing its totals?
+
+Owner answer (7 Dec 2026): use the designs in docs/design/FORGE-ITEMTIME-1/. The range panel goes at the top of the Insights page, with no new page. On phone width the board's small buttons are 40 px tall instead of 24 px.
+
