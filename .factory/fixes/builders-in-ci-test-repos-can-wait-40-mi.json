@@ -1,6 +1,13 @@
 {
   "base": "a63e2dbffc5cbe299969cc8c674c2d7aa4faf2a5",
   "branch": "fix/builders-in-ci-test-repos-can-wait-40-mi",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25202-cceb-70d2-b632-ad2e5255df2d",
+    "head": null,
+    "start": "4190eb924dd9e4fdd0561ad2ec78622bc0c453da"
+  },
   "done_when": "The builder brief directs tests to pull request CI, and the builder\u2019s change check skips tests without waiting for a laptop test slot, while lint and type checks still run as configured and CI failures reach the next build round.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
