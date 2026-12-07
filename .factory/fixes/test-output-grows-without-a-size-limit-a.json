@@ -54,7 +54,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/doctor.py",
     "src/forge/fasttest.py",
@@ -64,7 +64,7 @@
     "tests/test_lanes_tests.py",
     "tests/test_merge_command.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T17:06:03.455949+00:00",
@@ -92,13 +92,18 @@
     {
       "at": "2026-12-07T21:00:37.019235+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T21:32:54.607062+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "f0b1efd7-2afa-480a-9992-d641b2add198",
-    "head": "b0af56eaea716ca5cd62307b01bc4c1f696fcc73",
+    "close": "147f8758-50f6-4e44-8394-e2b42bf837dd",
+    "head": "064026f7f6cffc6a09ecf5657a66b4f5455d7bf0",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "23ebf4535501f0a8d7c09269"
