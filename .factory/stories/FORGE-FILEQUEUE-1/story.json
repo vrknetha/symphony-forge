@@ -7,11 +7,15 @@
     "start": "e72255405e8ba617ec3c7700c0d4c36da7f771ff"
   },
   "doc": "plans/FORGE-FILEQUEUE-1.md",
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-07T08:15:25.763190+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:24:22.731834+00:00",
+      "step": "read"
     }
   ],
   "title": "Forge orders queued work that changes the same files",
