@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24e0e-31c9-7513-b88d-e2376343f686",
+    "conversation": "01a24e35-0884-7ac0-be92-868a18e42ef0",
     "head": null,
-    "start": "a6fa4c9d121cce35b7c3c1098cfac1beb2e63c67"
+    "start": "3af0c2d9b604a418bd9ce13dc2224d1adadfdc8a"
   },
   "doc": "plans/FORGE-SOURCES-1.md",
   "human_touches": 0,
