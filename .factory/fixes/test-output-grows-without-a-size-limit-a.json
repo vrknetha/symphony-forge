@@ -80,7 +80,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/doctor.py",
     "src/forge/fasttest.py",
@@ -109,13 +109,18 @@
     {
       "at": "2026-12-07T20:33:36.483824+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T20:44:01.412326+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "4caff7b733c21a176072ff4602c9b4f76293c08f",
+    "close": "f0b1efd7-2afa-480a-9992-d641b2add198",
+    "head": "b0af56eaea716ca5cd62307b01bc4c1f696fcc73",
     "keys": {},
-    "round": null
+    "round": 2
   },
   "touch_ids": [
     "23ebf4535501f0a8d7c09269"
