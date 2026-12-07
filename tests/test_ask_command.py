@@ -305,7 +305,7 @@ def test_5_default_family_asks_other_session_family(repo, monkeypatch, sdk_data)
 
 
 @pytest.mark.platform
-def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data):
+def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data, tmp_path):
     _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
     install_claude(repo, worker=True)
     claude_log = repo.bin / "claude-calls.jsonl"
@@ -322,7 +322,11 @@ def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data):
     monkeypatch.setenv("STUB_CLAUDE_UNSAFE_TOUCH", str(tracked))
     monkeypatch.setenv("STUB_AGY_DIRTY", "1")
     for model in ("gpt-6.2-sol", "claude-haiku-5-5", "gemini-4-neon"):
-        asked = repo.forge("ask", "Inspect only", "--model", model)
+        with monkeypatch.context() as route:
+            if model == "gemini-4-neon":
+                # The CLI can answer with neither private SDK installed.
+                route.setenv("XDG_DATA_HOME", str(tmp_path / "without-private-sdks"))
+            asked = repo.forge("ask", "Inspect only", "--model", model)
         assert asked.returncode == 0, asked.stdout + asked.stderr
         assert tracked.read_bytes() == b"edited tracked\n"
         assert untracked.read_bytes() == b"untracked\n"
