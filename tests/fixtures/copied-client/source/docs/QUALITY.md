@@ -1,3 +1,0 @@
-# Quality
-
-The old gates.
