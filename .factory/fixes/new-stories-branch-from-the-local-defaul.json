@@ -1,6 +1,13 @@
 {
   "base": "a4ad7c0a12671c4418386c355c77af9d863e23e4",
   "branch": "fix/new-stories-branch-from-the-local-defaul",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a250a8-e096-7c62-8a0f-18ee19bf7798",
+    "head": null,
+    "start": "ccf177ba369030b1ca33c80455a9497c2e82a5ca"
+  },
   "done_when": "With a dirty, outdated local default checkout and a newly published Forge setting, new stories and independent fixes start from the freshly fetched default commit and run with Forge code that understands its settings, while the local edits stay intact.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
