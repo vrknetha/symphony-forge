@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-PRUNE-1",
-      "title": "Keep Forge fast as finished work grows",
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
       "order": 137
     },
     {
@@ -992,6 +992,11 @@
     {
       "key": "FORGE-AGENTEFF-1",
       "title": "Simplify agent calls and speed up documentation reviews",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
       "order": 137
     },
     {
