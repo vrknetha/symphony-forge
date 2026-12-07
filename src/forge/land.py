@@ -245,7 +245,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         handed = codex.record(top, item).get("native") or {}
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
-        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
+        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
                 step.note is not None or (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
