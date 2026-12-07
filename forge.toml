@@ -2,6 +2,7 @@
 version = "v1.2.58"
 repo = "forge-source"
 workers = "codex"
+review_backup = "claude"
 merge = "agent"
 test = "uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread"
 fast_test = "uv run --frozen --python 3.11 forge test --pytest {base}"
