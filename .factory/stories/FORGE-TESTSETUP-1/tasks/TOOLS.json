@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-TESTSETUP-1-TOOLS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T13:18:25.791979+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
