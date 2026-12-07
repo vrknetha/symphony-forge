@@ -292,7 +292,7 @@ ONE = [_unbuilt_fix_built_once_then_merged, _working_fix_closes_without_a_worker
        _failed_worker_stops_then_builds_again, _merged_while_close_looks,
        _merged_after_close_returned, _no_checks_named,
        _unsynced_upgrade, _already_merged, _story_key_and_malformed_item_refused,
-       _merge_switch_refused, _merge_conflict, "story-done", "migrate"]
+       _merge_switch_refused, _merge_conflict, "story-done", "adopt"]
 
 
 @pytest.mark.parametrize("case", ONE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))
@@ -451,9 +451,9 @@ def _prototype_before_signoff_merges(env):
     assert len(env.gh_calls("pr", "merge")) == 1
 
 
-def _migrate_and_adopt_hand_off(env, kind):
+def _adoption_hands_off(env):
     _agent(env)
-    _fix(env, "working", worked=True, kind=kind)
+    _fix(env, "working", worked=True, kind="adopt")
     done = _land(env)
     assert done.returncode == 0, done.stderr
     assert _steps(done)[-1] == f"{ITEM} is ready; a human merges its pull request: {URL}"
@@ -503,13 +503,10 @@ def _worktree_not_removed_still_finishes(env):
     assert env.repo.git("rev-parse", "--verify", BRANCH)
 
 
-THREE = [_agent_merges_once, _human_merges, _prototype_before_signoff_merges, "migrate", "adopt",
+THREE = [_agent_merges_once, _human_merges, _prototype_before_signoff_merges, _adoption_hands_off,
          _head_moved_after_ready, _remote_branch_kept_then_tidied, _worktree_not_removed_still_finishes]
 
 
-@pytest.mark.parametrize("case", THREE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))
+@pytest.mark.parametrize("case", THREE, ids=lambda case: case.__name__.strip("_"))
 def test_3_merges_only_where_the_agent_may(land, case):
-    if isinstance(case, str):
-        _migrate_and_adopt_hand_off(land, case)
-    else:
-        case(land)
+    case(land)
