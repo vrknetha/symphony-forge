@@ -1,11 +1,13 @@
 # Maintain the Forge guide and release version in one place each
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: one release preparation script
 
 ## What changes for you
 
 - Maintainers edit one guide and get the same guidance in Claude Code and Codex.
 - Maintainers set the release version once and get matching installers, manifests, and test expectations.
+
+Design: none (the existing guide commands and installer steps stay the same)
 
 ## Why
 
@@ -13,54 +15,40 @@ The guide template and its two generated host copies are the three most-changed 
 
 ## Done when
 
-1. **Claude Code and Codex can open the Forge guide on a fresh clone before sync, and new and upgraded client repos receive the same guidance and release-specific known issues as before.**
-2. **A version change in src/forge/__init__.py produces matching installer and manifest pins, and tests read that source without importing Forge. Historical release pins retain their values.**
+1. **Claude Code and Codex can open the Forge guide in a fresh Forge checkout before sync, and new and upgraded client repos receive the same guidance and known issues for their release as before.**
+2. **Changing the release version in one place produces matching installer and manifest pins, and tests read the source version without importing Forge while historical pins keep their values.**
 
 ## Risks
-
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
 
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Keep the guide body in `src/forge/templates/skill.md`. In Forge's own checkout (`repo = "forge-source"`), have the existing guide renderer write a short regular Markdown file to each current host skill path. Keep the skill name and description discoverable. Direct each host to read the canonical guide via `../../../src/forge/templates/skill.md` relative to its skill folder and to open the companion files from that host's folder. Append the existing release-specific Known Forge issues section to each entry. Ordinary edits to the guide body then reach both hosts without changing the two entry files. Keep the files in the existing sync inventory so stale entries and release notes still get checked and refreshed. Update the source first-sync check and the guide and brief's conflict instructions to fit the short entries.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Put the current guide files in a scratch Git origin and clone it with symlink support disabled. The automated test checks that both project entries lead to the same guide body and their companion files before sync. Invoke the project Forge skill in that fresh clone through Claude Code and Codex. Verify that each reads a line from the canonical body, resolves a companion reference and sees the release appendix. Make a small body-only edit in that clone and confirm both hosts see it before sync. Record the two actual host checks separately from the automated test. Use the existing close and merge cases to show that body-only edits no longer require a refresh, stale entries still get repaired, and genuine source conflicts still stop close.
+
+   New client repos, including adoptions, get the same full standalone guide through init. Existing client repos get that same format through the normal upgrade and sync path. For both hosts, preserve the guide body, companion paths, and known issues for the running release, including removal of fixed issues. In the delivery and package tests, build expected client content from the canonical body and the release appendix. Run the affected guide, package, close and merge test files in Scope, including `tests/test_release_notes.py::test_4_the_guide_lists_open_issues_and_drops_fixed_ones` and `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs`.
+
+2. Read the literal `__version__` in `src/forge/__init__.py` as text. Document `python3 scripts/refresh-release-pins.py` followed by `uv run --frozen forge sync` in the existing release instructions. The script updates only the current pin in each standalone installer, the Forge marketplace entry and tag reference, the plugin manifest, Forge's own config and lock entry, the README's latest notes link, and the public install example. Check that each field has one match before writing the files. Use the existing sync command to refresh the tracked hook and CI workflow from the repo pin. Preserve the standalone installer files so they can still be downloaded and run on their own. Packaging already reads the source version. The release still needs its own notes file and goes through the existing cut and tag checks.
+
+   Reuse the source version reader from `tests/test_mod_sync.py` in a shared test helper for current-version expectations. Use stable sample versions for fixtures that only need an arbitrary version. Preserve historical release notes, old test fixtures, minimum versions and client repo pins. Extend the release test to set the source version in a scratch checkout, add that version's notes, run the documented preparation commands and check the resulting installer pins, manifests, tag reference, lock entry, docs, hook and workflow. Check `forge --version`, check that rerunning preparation leaves the outputs identical, and verify historical pins and unrelated lock entries are intact. Run the affected test files in Scope. Run `tests/test_sales_install.py::test_2_one_install_script_per_laptop_checks_and_installs` on macOS and Windows to verify the version passed to the install command on both platforms.
+
+   New and existing client repos receive the same release pins through init and upgrade as today. The release preparation script runs only in Forge's source checkout.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| GUIDE | Maintain one Forge guide | Both hosts open one guide body in Forge's checkout, and client delivery keeps the full guide and release appendix. | 1 | `src/forge/release_notes.py`, `src/forge/sync.py`, `src/forge/templates/skill.md`, `src/forge/templates/brief.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/guide_text.py`, `tests/test_source_guide_entry.py`, `tests/test_tools_guide.py`, `tests/test_generated_skill_round_rule.py`, `tests/test_split_ships.py`, `tests/test_trim_skills.py`, `tests/test_release_tracking.py`, `tests/test_host_setup.py`, `tests/test_release_notes.py`, `tests/test_upgrade_to_installed_release.py`, `tests/test_running_commands_follow_changed_forge_pin.py`, `tests/test_upgrade_close_preserves_local_git_hooks.py`, `tests/test_workers_leave_settings_to_coordinator.py`, `tests/test_close_refreshes_merged_guides.py`, `tests/test_close_sync_conflicts.py`, `tests/test_close_stops_stale_guides.py`, `tests/test_source_stale_guides_next_step.py` | `tests/test_source_guide_entry.py::test_1_fresh_clone_opens_one_forge_guide_before_sync` | | Yes | |
+| VERSION | Generate the current release pins | One source version drives checked-in release pins and current test expectations. | 2 | `scripts/refresh-release-pins.py`, `scripts/install-mac.sh`, `scripts/install-windows.ps1`, `.claude-plugin/marketplace.json`, `src/forge/mod/.claude-plugin/plugin.json`, `src/forge/mod/hooks/pane.test.ts`, `forge.toml`, `uv.lock`, `.forge/hooks.sh`, `.github/workflows/forge.yml`, `README.md`, `docs/guide.md`, `tests/conftest.py`, `tests/test_release_version.py`, `tests/test_mod_sync.py`, `tests/test_sales_install.py`, `tests/test_split_page.py`, `tests/test_switch.py`, `tests/test_fix_clients_pin_forge_v1_0_2_but_main_has_28.py`, `tests/test_fix_clients_pin_forge_v1_1_0_but_main_has_th.py` | `tests/test_release_version.py::test_1_release_preparation_generates_matching_pins` | | No | |
 
-New moving parts: none
+New moving parts: `scripts/refresh-release-pins.py` prepares the checked-in current release pins for Done when 2.
 
 ## Notes
+
+- Forge keeps the two short guide entries in Git so project skill discovery works before anyone runs sync. The existing renderer still supplies the release appendix and the client guide.
+- The checked-in installer and plugin pins serve downloads and tag checkouts. Generate them during release preparation. Exercise the version bump in a scratch checkout and keep the story branch on its current release.
+- GUIDE also removes the current-release literal in the split-shipping fixture while updating that test's guide expectations. Both parts run `tests/test_rules.py::test_4_one_test_per_rule` and `tests/test_rules.py::test_5_forge_stays_small` before the builder round ends.
