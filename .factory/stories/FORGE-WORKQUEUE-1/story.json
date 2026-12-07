@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24f9e-75df-7891-bc0f-1e6a41639400",
+    "conversation": "01a251e1-3873-7521-9077-16ab4ff3b47f",
     "head": null,
-    "start": "92d3e4041305abcca32aa2e5c09c2f853b9645e3"
+    "start": "bea0c3d4feec820cd8e3e9f5064e9c4756b339c2"
   },
   "doc": "plans/FORGE-WORKQUEUE-1.md",
   "status": "planning",
@@ -15,5 +15,8 @@
     }
   ],
   "title": "One work queue with an order the owner can change",
-  "touches": 0
+  "touch_ids": [
+    "b3ffbdcec90e717387efe456"
+  ],
+  "touches": 1
 }
