@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-RETIREMIGRATE-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T13:20:44.153099+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Retire the old Forge migration command",
+  "touch_tracking": true,
+  "touches": 0
+}
