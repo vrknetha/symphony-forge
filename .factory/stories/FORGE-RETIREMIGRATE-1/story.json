@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a250c8-c545-7961-9ad8-bd294680b571",
+    "head": null,
+    "start": "106644f09d5ccf3adbb2e8069f2f14d71c519caa"
+  },
   "doc": "plans/FORGE-RETIREMIGRATE-1.md",
   "human_touches": 0,
   "status": "planning",
