@@ -89,6 +89,8 @@ def test_2_pending_after_merge_carries_across_rounds_and_stays_out_of_stop_accep
     # Choosing accept dismisses only the blocker and leaves the pending check listed and undismissed.
     accepted = env.close(item, "--resolve", "accept", "--reason", "Ship with pending check")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     published = body(env.gh_calls("pr", "edit")[-1])
     before_fold, _, rest = published.partition("<details>")
     folded = rest.partition("</details>")[0]

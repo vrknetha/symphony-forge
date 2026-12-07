@@ -78,7 +78,7 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             text = (done.stdout or "").strip()
         else:
             done = antigravity.read(top, item, {"model": model, "effort": level}, question, question,
-                                    kind="explore", again=again, exact_effort=effort is not None)
+                                    kind="ask", again=again, exact_effort=effort is not None)
             text = (done.stdout or "").strip()
     if family != "codex":
         log = repo.work_log(top, item)

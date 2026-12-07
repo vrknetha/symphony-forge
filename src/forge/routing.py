@@ -32,8 +32,8 @@ def _fork_config(top: Path, ref: str) -> dict[str, Any] | None:
         return None
 
 
-def _review_selector(top: Path) -> dict[str, Any]:
-    """Read the landed review setting without rejecting keys this installed Forge does not know."""
+def _review_selector(top: Path, keys: tuple[str, ...]) -> dict[str, Any]:
+    """Read landed review settings without rejecting unrelated keys."""
     from forge import story
 
     text = story.show(top, story.landed_ref(top), "forge.toml")
@@ -43,7 +43,7 @@ def _review_selector(top: Path) -> dict[str, Any]:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         repo.refuse(repo.REFUSALS["bad_config"], problem=exc)
-    selected = {key: data[key] for key in ("version", "reviews") if key in data}
+    selected = {key: data[key] for key in ("version", *keys) if key in data}
     if problem := repo._config_problem(selected):
         repo.refuse(repo.REFUSALS["bad_config"], problem=problem)
     return selected
@@ -69,22 +69,27 @@ def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD") -> dict[str, Any]:
     return repo._with_local(base, top)
 
 
-def routed_reviews(top: Path, cfg: dict[str, Any]) -> dict[str, Any]:
-    """Use the last-fetched default review family unless this branch changed it since its fork."""
+def routed_reviews(top: Path, cfg: dict[str, Any], *, backup: bool = False) -> dict[str, Any]:
+    """Use last-fetched reviewer settings unless this branch changed them since its fork."""
     local, shared = cfg.get("local", {}), cfg.get("shared", cfg)
-    if "reviews" in local:
+    keys = ("reviews", "review_backup") if backup else ("reviews",)
+    keys = tuple(key for key in keys if key not in local)
+    if not keys:
         return cfg
-    main = repo.command_fact("review routing main", top, lambda: _review_selector(top))
-    if shared.get("reviews") == main.get("reviews"):
+    main = repo.command_fact(("review routing main", keys), top, lambda: _review_selector(top, keys))
+    changed = [key for key in keys if shared.get(key) != main.get(key)]
+    if not changed:
         return cfg
     fork = repo.command_fact(("review routing fork", str(top)), top, lambda: _fork_config(top, "HEAD"))
-    if fork is None or shared.get("reviews") != fork.get("reviews"):
+    if fork is None:
         return cfg
     updated = dict(cfg)
-    if "reviews" in main:
-        updated["reviews"] = main["reviews"]
-    else:
-        updated.pop("reviews", None)
+    for key in changed:
+        if shared.get(key) == fork.get(key):
+            if key in main:
+                updated[key] = main[key]
+            else:
+                updated.pop(key, None)
     return updated
 
 

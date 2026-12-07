@@ -1,0 +1,123 @@
+{
+  "branch": "task/FORGE-GUIDECUT-2-CLOSE",
+  "chat": {
+    "approval": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "claude": null,
+    "conversation": "01a24509-ba69-7153-b65b-f7e38b6a11bd",
+    "head": null,
+    "start": "19ad8200bb123eb5622ea647ec8e540dfd8cb51b"
+  },
+  "known": [
+    {
+      "area": "tests/test_short_guide.py",
+      "file": "tests/test_short_guide.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 10,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: The coordinator guide is at most 18,000 words, down from 32,493 (left to FORGE-GUIDECUT-2/RUN and PLAN)",
+      "work": 1
+    },
+    {
+      "area": "test_4_clients_get_the_owner_decides_at_the_round_limit_guide() in tests/test_owner_decides_at_the_round_limit.py",
+      "file": "tests/test_owner_decides_at_the_round_limit.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 197,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the stale-wording checks in test_owner_decides no longer read the moved Closing text",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 1613,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: prototype-reference still says the sign-off full run is \"described under Closing\" in SKILL.md",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "01fdbafb2be85124479b466ab43ca7f068437d6e05ddb2d9fefff22b350f54cf",
+    "changed": "976e94afdd6973b191a9cda4df7e6f0cce13e182d098687fb5199482405a9744",
+    "commit": "9074a64a35cafb1fcc9df129a0933723631d9ddd",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThis part's budget check sets `GUIDE_WORDS = 25_000` in tests/test_short_guide.py:10, which is this part's agreed step. The story's Done-when 1 target of 18,000 words falls to the later guide parts. The plan gives RUN 21,600 and PLAN 18,000 and runs them after this part, because the four guide parts share `skill.md`. This branch cannot meet 18,000 on its own without taking the Steering, Keeping work moving and Planning sections that those parts own. When PLAN lands, it must lower `GUIDE_WORDS` to 18,000 so the Done-when is proven.",
+        "file": "tests/test_short_guide.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 10,
+        "priority": "P2",
+        "title": "Later: The coordinator guide is at most 18,000 words, down from 32,493 (left to FORGE-GUIDECUT-2/RUN and PLAN)",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nIn tests/test_owner_decides_at_the_round_limit.py:197-198, `assert \"Left open after round\" not in guide` and `\"Other open notes become follow-ups\" not in guide` run after the inner loop. At that point `guide` holds only the last file read, which is `SKILL.md` because of the dict order. Before this change, those negative checks covered the Closing text, because it was still in `SKILL.md`. Now the round-limit sentences live in `close-reference.md`, and nothing checks that file for the retired wording. The plan says: \"no test checks less than before\". Today `close-reference.md` does not contain either phrase, so no defect is hidden. The fix is to move both negative checks inside the `for name` loop.",
+        "file": "tests/test_owner_decides_at_the_round_limit.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 197,
+        "priority": "P2",
+        "title": "Follow-up: the stale-wording checks in test_owner_decides no longer read the moved Closing text",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nsrc/forge/templates/prototype-reference.md:415-416 (unchanged) says: \"start it after the last product merge as described under [Closing](SKILL.md#closing)\". After this move, SKILL.md's Closing section (src/forge/templates/skill.md:1611-1617) holds only a pointer. The rule itself is now in close-reference.md under \"Full runs for releases and sign-off\". The link still opens and the anchor exists, so the test passes. But an agent at sign-off now takes two hops, and the text no longer says what it claims. Pointing the link at `close-reference.md#full-runs-for-releases-and-sign-off` fixes this.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 1,
+        "harm": 1,
+        "line": 1613,
+        "priority": "P3",
+        "title": "Follow-up: prototype-reference still says the sign-off full run is \"described under Closing\" in SKILL.md",
+        "work": 1
+      }
+    ],
+    "id": "01824725-6bc9-413c-b3f7-0d96fd5ec35e",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T07:09:16.043843+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T07:09:53.082722+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T07:25:24.806597+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "de4350505acb2f1ff5a2d20c997effe3dd2c52b8",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}
