@@ -46,7 +46,10 @@ def python_test_pins():
         source = file.read_text("utf-8")
         browsers.update(re.findall(r"\b(?:axe-playwright-python|playwright)==[\d.]+", source))
     split = (tests / "test_groups_pytest.py").read_text("utf-8")
-    return json.loads(versions), sorted(browsers), re.search(r"pytest-split==[\d.]+", split)[0]
+    reruns = (tests / "test_parallel_worker_crash_keeps_failed_names.py").read_text("utf-8")
+    xdist = re.search(r"pytest-xdist==[\d.]+", reruns)[0]
+    rerunfailures = re.search(r"pytest-rerunfailures==[\d.]+", reruns)[0]
+    return json.loads(versions), sorted(browsers), re.search(r"pytest-split==[\d.]+", split)[0], xdist, rerunfailures
 
 
 def npm_packages():
@@ -130,12 +133,14 @@ def prepare(directory):
     else:
         print(f"Test tools are already prepared in {directory}.")
         return
-    env = {**os.environ, **cache_environment(directory), "UV_OFFLINE": "0",
-           "npm_config_offline": "false", "COREPACK_ENABLE_NETWORK": "1",
-           "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"}
+    caches = cache_environment(directory)
+    npm_overrides = {"npm_config_cache", "npm_config_offline", "npm_config_store_dir"}
+    env = {name: value for name, value in os.environ.items() if name.lower() not in npm_overrides}
+    env.update(caches, UV_OFFLINE="0", npm_config_offline="false", COREPACK_ENABLE_NETWORK="1",
+               COREPACK_ENABLE_DOWNLOAD_PROMPT="0")
     env.pop("VIRTUAL_ENV", None)
     env.pop("UV_FROZEN", None)
-    for path in cache_environment(directory).values():
+    for path in caches.values():
         Path(path).mkdir(parents=True, exist_ok=True)
     marker = directory / READY
     marker.unlink(missing_ok=True)
@@ -152,6 +157,8 @@ def prepare(directory):
         env["UV_PROJECT_ENVIRONMENT"] = str(venv)
         run("uv", "python", "install", "--no-bin", "3.11", "3.14")
         run("uv", "sync", "--frozen", "--python", "3.11")
+        pytest_version = run("uv", "run", "--no-sync", "python", "-c", "import pytest; print(pytest.__version__)",
+                             capture=True)
         # Plain sync in the fresh-clone test can pick the newest managed Python.
         env["UV_PROJECT_ENVIRONMENT"] = str(scratch / "clone-venv")
         run("uv", "sync", "--frozen", "--python", "3.14")
@@ -160,10 +167,22 @@ def prepare(directory):
         run("uv", "tool", "install", "--python", "3.11", ROOT)
         # The release-pin test installs from Git without a Python or dependency lock.
         run("uv", "tool", "install", "--reinstall", "--python", "3.14", ROOT)
-        # Generated client tests resolve their own fresh project lock. Warm the index too.
-        run("uv", "pip", "install", "--python", python, "pytest", "pytest-split", "hatchling", "pillow")
-        pytest_versions, browsers, pytest_split = python_test_pins()
+        # The client lock resolver needs metadata for every platform, including Windows.
+        client = scratch / "pytest-groups"
+        client.mkdir()
+        (client / "pyproject.toml").write_text(
+            '[project]\nname = "groups-client"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n\n'
+            '[dependency-groups]\ndev = ["pytest", "pytest-split"]\n', encoding="utf-8")
+        run("uv", "lock", cwd=client)
+        env["UV_PROJECT_ENVIRONMENT"] = str(client / ".venv")
+        for version in ("3.11", "3.14"):
+            run("uv", "sync", "--frozen", "--python", version, cwd=client)
+        env["UV_PROJECT_ENVIRONMENT"] = str(venv)
+        run("uv", "pip", "install", "--python", python, "hatchling", "pillow")
+        pytest_versions, browsers, pytest_split, xdist, rerunfailures = python_test_pins()
         run("uv", "pip", "install", "--python", python, pytest_split)
+        run("uv", "run", "--no-project", "--python", "3.11", "--with", f"pytest=={pytest_version}",
+            "--with", xdist, "--with", rerunfailures, "python", "-c", "pass", cwd=scratch)
         for version in pytest_versions:
             run("uv", "run", "--no-project", "--python", "3.11", "--with", f"pytest=={version}",
                 "python", "-c", "pass", cwd=scratch)

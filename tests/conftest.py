@@ -64,6 +64,8 @@ def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
             shutil.copytree(source, downloads)
         else:
             downloads.symlink_to(source, target_is_directory=True)
+    if os.name == "nt":  # Match the keys in os.environ before merging into a child environment.
+        return {"NPM_CONFIG_CACHE": str(cache), "NPM_CONFIG_OFFLINE": "true"}
     return {"npm_config_cache": str(cache), "npm_config_offline": "true"}
 
 
