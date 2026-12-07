@@ -9,6 +9,12 @@
     "start": "b82547ee52e3781f4ddce4015aef3af86efbf8fc"
   },
   "done_when": "A failed forge-pr-check prints its refusal reasons and next step in the GitHub job log.",
+  "drop": {
+    "at": "2026-12-07T07:52:19.835528+00:00",
+    "because": "The owner closed it: stale, and it conflicts with newer work",
+    "by": "vrknetha <vrknetha@gmail.com> 1796629939 +0530",
+    "status": "waiting for checks"
+  },
   "fix_kind": "backend",
   "kind": "fix",
   "known": [
@@ -50,7 +56,7 @@
     "status": "clean"
   },
   "round": 3,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-25T08:40:59.289871+00:00",
@@ -82,6 +88,10 @@
     {
       "at": "2026-11-25T09:31:02.831386+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T07:52:19.835744+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
