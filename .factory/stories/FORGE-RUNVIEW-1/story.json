@@ -2,12 +2,12 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24c56-93ad-7cd2-b7a4-de8414307584",
+    "conversation": "01a25171-de0b-7a83-a6cf-bac08b2b97d7",
     "head": null,
-    "start": "e248a20cb66b135d5fddf6f038a10c0366a26697"
+    "start": "08a0c7cb774dc24d10a83486665150f9e7f9e48c"
   },
   "doc": "plans/FORGE-RUNVIEW-1.md",
-  "human_touches": 0,
+  "human_touches": 1,
   "status": "planning",
   "steps": [
     {
@@ -16,6 +16,9 @@
     }
   ],
   "title": "Runner progress and alerts across hosts",
+  "touch_ids": [
+    "2fa491247a99c19d0e8ef162"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
