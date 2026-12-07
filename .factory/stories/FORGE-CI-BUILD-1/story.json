@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-CI-BUILD-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T01:05:04.812058+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Build Forge once per CI run",
+  "touch_tracking": true,
+  "touches": 0
+}
