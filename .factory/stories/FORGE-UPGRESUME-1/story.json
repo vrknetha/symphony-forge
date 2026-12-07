@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f9d-8ccb-7443-b3b8-7c64ae0d4c8d",
+    "head": null,
+    "start": "9dc3f8cc9b93b47e419234bfc690245941e0658d"
+  },
   "doc": "plans/FORGE-UPGRESUME-1.md",
   "status": "planning",
   "steps": [
