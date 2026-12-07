@@ -230,9 +230,9 @@ def _moves(repo, gh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             FIXTURE / "client" / path).read_text("utf-8").strip()
     assert repo.git("show", f"forge/migrate-v1:docs/context/{DESIGN}") == (
         FIXTURE / "client" / ".gstack/projects/x" / DESIGN).read_text("utf-8").strip()
-    # Only the old Forge's gstack lines go; the client's own stay, and sync ignores forge.local.toml.
+    # Migration preserves the client's rules and adds ignores for local settings and screenshots.
     assert repo.git("show", "forge/migrate-v1:.gitignore") == (
-        "node_modules/\n.env\n.gstack/slug-cache/\nforge.local.toml")
+        "node_modules/\n.env\n.gstack/slug-cache/\nforge.local.toml\n.forge/screens/")
     # Sync adds its merge rules and preserves the pinned Windows launcher's bytes.
     assert repo.git("show", "forge/migrate-v1:.gitattributes") == (
         "*.png binary\nplans/roadmap.json merge=forge-roadmap\n"

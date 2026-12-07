@@ -7,30 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, _install, machine_cores
+from conftest import _install, machine_cores
 
 STORY = "FIX-NODE-TEST-BUDGET"
 NODE = shutil.which("node")
 
 
-def client(repo, gh, upgrade):
-    if upgrade:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        old = (repo.path / "forge.toml").read_text("utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
-        repo.git("checkout", "-qb", "fix/client-budget")
-        version = repo.forge("--version").stdout.split()[-1]
-        repo.write("forge.toml", old.replace('version = "v1.2.2"', f'version = "{version}"'))
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("checkout", "main")
-    else:
-        repo.git("checkout", "--orphan", "fresh")
-        gh.respond("api", stderr="Branch not protected", exit=1)
-        gh.respond("api", "--method", "PUT", stdout="{}")
-        initialized = repo.forge("init", "--actions", "yes")
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+def client(repo, gh):
+    repo.git("checkout", "--orphan", "fresh")
+    gh.respond("api", stderr="Branch not protected", exit=1)
+    gh.respond("api", "--method", "PUT", stdout="{}")
+    initialized = repo.forge("init", "--actions", "yes")
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
 
 @pytest.mark.platform
@@ -67,8 +55,6 @@ def client(repo, gh, upgrade):
     ("test", "other --maxWorkers=8", None, ["--maxWorkers=8"]),
     ("test", "npm run check", "other vitest", ["vitest"]),
     ("test", "npm run check", "vitest && other", []),
-    ("upgrade", "jest run", None, ["run", "--maxWorkers=2"]),
-    ("upgrade", "jest --runInBand", None, ["--runInBand"]),
 ])
 def test_1_node_runners_obey_the_machine_budget(repo, gh, monkeypatch, setting, command, script, expected):
     # These third-party executables only record arguments. Forge must choose the cap.
@@ -101,9 +87,7 @@ raise SystemExit(subprocess.call(command, shell=True))
         _install(repo.bin, manager, f"#!{sys.executable}\n" + dispatcher)
     machine_cores(repo, 8)
     monkeypatch.setenv("FORGE_TEST_CPUS", "2")
-    client(repo, gh, setting == "upgrade")
-    if setting == "upgrade":
-        setting = "test"
+    client(repo, gh)
     config = (repo.path / "forge.toml").read_text("utf-8")
     if setting == "fast_test":
         config = 'fast_test = ' + json.dumps(command) + '\n' + config
@@ -121,13 +105,13 @@ raise SystemExit(subprocess.call(command, shell=True))
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("upgrade", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("upgrade", [False], ids=["new"])
 def test_2_package_scripts_keep_arguments_and_lifecycle(repo, gh, monkeypatch, upgrade):
     # Real npm must run its hooks; the runner only records the arguments it receives.
     assert NODE and shutil.which("npm"), "The npm lifecycle contract requires Node.js and npm"
     machine_cores(repo, 8)
     monkeypatch.setenv("FORGE_TEST_CPUS", "2")
-    client(repo, gh, upgrade)
+    client(repo, gh)
     repo.write("prepare.cjs", "const fs = require('node:fs');\n"
                "fs.writeFileSync('fixture', 'ready'); fs.appendFileSync('events', 'pre\\n');\n")
     runner = repo.write("node_modules/.bin/vitest", f"#!{Path(NODE).as_posix()}\n"

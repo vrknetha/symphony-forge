@@ -16,7 +16,7 @@ Documentation = "https://github.com/vrknetha/symphony-forge/blob/main/docs/guide
 Issues = "https://github.com/vrknetha/symphony-forge/issues"
 
 [dependency-groups]
-dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout", "pytest-rerunfailures==16.7"]
+dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout"]
 
 [project.scripts]
 forge = "forge.cli:main"

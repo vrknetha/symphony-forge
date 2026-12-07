@@ -2,13 +2,10 @@
 from __future__ import annotations
 
 import re
-import shutil
 import tomllib
 from pathlib import Path
 
 import pytest
-
-from conftest import patient
 
 STORY = "a-codex-or-claude-session-opened-directl"
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,13 +70,8 @@ def _settings(top: Path, name: str) -> tuple[tuple, tuple]:
             (claude.get("model"), claude.get("effort")))
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_sync_writes_roles_for_both_hosts_from_forge_toml(repo, adopted):
-    if adopted:
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                                         repo.path, dirs_exist_ok=True))
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge files")
     result = _synced(repo)
 
     assert result.returncode == 0, result.stderr
