@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f91-1d87-7b63-9d87-97705a2de09f",
+    "head": null,
+    "start": "4d58b1de4a99c9666e36b63fc5434d196498cd65"
+  },
   "doc": "plans/FORGE-RUNAGE-1.md",
   "status": "planning",
   "steps": [
