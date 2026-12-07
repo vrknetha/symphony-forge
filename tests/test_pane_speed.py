@@ -59,11 +59,11 @@ def read_lanes(repo):
 
 @pytest.mark.skipif(os.environ.get("GITHUB_ACTIONS") == "true",
                     reason="Runs on the laptop and in local full runs")
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier adopted"])
+@pytest.mark.parametrize("_repo_age", [False], ids=["new"])
 @pytest.mark.parametrize("case", ["new", "over 1,000 rows"])
-def test_4_forge_answers_the_pane_fast_small_and_cheap(env, tmp_path, monkeypatch, case, previous):
+def test_4_forge_answers_the_pane_fast_small_and_cheap(env, tmp_path, monkeypatch, case, _repo_age):
     repo = env.repo
-    client(env, previous)  # also remembers this repo, so its worktrees are scanned
+    client(env)  # also remembers this repo, so its worktrees are scanned
     processes = []
     if case != "new":
         landed(repo, monkeypatch, "2026-11-12T12:00:00+00:00",

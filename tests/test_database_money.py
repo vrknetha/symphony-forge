@@ -37,7 +37,7 @@ def test_4_money_is_an_exact_decimal_with_its_currency(
         assert 'DEFAULT_CURRENCY = "INR"' in (core / "config.py").read_text("utf-8")
         assert "DEFAULT_CURRENCY" in (core / "__init__.py").read_text("utf-8")
     for host in (".codex", ".claude"):
-        assert CURRENCY_GUIDANCE in (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        assert CURRENCY_GUIDANCE in (client / host / "skills/forge/plan-reference.md").read_text("utf-8")
     readme = (STARTER / "README.md").read_text("utf-8")
     assert "numeric(19,4)" in readme
     assert "currency code column" in readme

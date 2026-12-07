@@ -1,0 +1,58 @@
+{
+  "base": "8c637e4baba1305c40f434dd8d68b8809d3d0400",
+  "branch": "fix/reviews-miss-new-browser-specs-that-only",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23f5f-73b2-7fa0-a580-f9402941a4ce",
+    "head": null,
+    "start": "83be38bc9c18b5ae5583cedd1582469166c07fe1"
+  },
+  "done_when": "New client repos at setup and existing client repos on upgrade receive matching review instructions and worker guidance that flag new browser specs as advisory P2 findings when an API or unit test can prove the entire case, and reserve browser specs for user journeys and screen behaviour.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "44e6bfaace7db4c8b9e13e749ac4c7ac2e0f587d6f39698d9bbfc1e3184f3f2d",
+    "changed": "2d16706c147787e7e66f3bd8343fcb93fd3ef19996bb6fd9e9fe3eb44e7e5d1b",
+    "commit": "483bc702b2831af6f7d45f0b840b2cab18007560",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ed562aff-e766-40dd-8dd5-29965eb6ea84",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "tests/test_client_rules_apply_to_every_repo.py",
+    "tests/test_fix_autoreview_brief_rounds.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T04:45:25.486289+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T04:45:47.730419+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T04:48:09.167733+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4781f2d9f69b05d953084fe2b3480f7dc21bef88",
+    "keys": {},
+    "round": null
+  },
+  "why": "Reviews miss new browser specs that only prove data rules, validation, permissions, or edge cases, so those cases add browser runtime to client test suites.",
+  "worker": "codex"
+}

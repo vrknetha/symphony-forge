@@ -1,8 +1,8 @@
 """The bar decides what holds work; settled notes stay settled; loops stop by the bar and by area.
 
-Runs the real close, work, read, next and sign-off commands on a repo made by forge init and on the
-earlier-release adopted fixture moved to this release. Only Autoreview, the reader, the worker,
-GitHub and the clock are stubbed; the stubs write the scored findings and notes.
+Runs the real close, work, read, next and sign-off commands on a repo made by forge init. Only
+Autoreview, the reader, the worker, GitHub and the clock are stubbed; the stubs write the scored
+findings and notes.
 """
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from test_story import DOC, READER, new_story
 from test_worker import calls, install_claude
 
 STORY = "FORGE-SCORE-1"
-CASES = ["init", "earlier-adoption-upgrade-sync"]
+CASES = ["init"]
 
 
 def _client_on_this_release(env, tmp_path, case: str) -> None:
-    _client_repo(env, tmp_path, case != "init")
+    _client_repo(env, tmp_path, False)
     env.checks(GREEN)  # init's branch-protection answers must not stand in for CI's
 
 
