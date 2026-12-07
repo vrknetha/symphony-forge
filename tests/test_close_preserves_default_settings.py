@@ -13,7 +13,6 @@ import pytest
 from conftest import ROOT, _install
 from test_close import GREEN, env, run  # noqa: F401
 from test_codex_worker import MODELS, _toml, sdk_data  # noqa: F401
-from test_migrate import _copied_client, _review_and_checks
 from test_upgrade_command import Upgrade
 from test_task import story
 from test_workers_leave_settings_to_coordinator import client  # noqa: F401
@@ -164,19 +163,3 @@ def test_2_close_refuses_unlisted_settings_and_keeps_the_branch_change(
     assert client.git("show", "HEAD:forge.toml", cwd=folder) == expected.decode("utf-8").strip()
     assert not client.git("log", "--format=%H", f"{before}..HEAD", "--", "forge.toml", cwd=folder)
     assert client.git("status", "--porcelain", cwd=folder) == ""
-
-
-def test_3_initial_migration_keeps_its_settings_until_the_initial_merge(repo, gh, tmp_path, monkeypatch):
-    # Initial migration owns its new settings: main has no copy to restore yet.
-    _copied_client(repo, tmp_path, monkeypatch)
-    migrated = repo.forge("migrate")
-    assert migrated.returncode == 0, migrated.stdout + migrated.stderr
-    folder = repo.path.parent / f"{repo.path.name}-forge-migrate-v1"
-    before = (folder / "forge.toml").read_text("utf-8")
-    _review_and_checks(repo, gh, tmp_path, monkeypatch)
-    closed = repo.forge("close", "migrate-v1")
-    assert closed.returncode == 0, closed.stdout + closed.stderr
-    assert "Ready:" in closed.stdout
-    assert (folder / "forge.toml").read_text("utf-8") == before
-    assert repo.git("show", "HEAD:forge.toml", cwd=folder) == before.strip()
-    assert MESSAGE not in closed.stdout

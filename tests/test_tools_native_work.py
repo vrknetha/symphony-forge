@@ -141,8 +141,8 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             return host.forge("handback", item, "--round", str(number), "--subagent", "w1",
                               input=text, cwd=cwd)
 
-        # The first round starts no program and hands out the whole brief for the task's checkout.
-        given, checkout, number = handout("BOARD/HELP", "worker")
+        # An explicit tool goes through pickup readiness and still needs no driver SDK for native work.
+        given, checkout, number = handout("BOARD/HELP", "worker", "--tool", tool)
         # The worker role file names the model forge work prints, built-in ones included.
         printed = re.search(r"Building BOARD/HELP with \w+ \(([^,]+),", given.stdout)[1]
         role = folder / (".codex/agents/worker.toml" if tool == "codex" else ".claude/agents/worker.md")
