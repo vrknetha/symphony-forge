@@ -10,6 +10,12 @@
     "start": "0245cbd60e76952c9e9830d3527a31721aee4269"
   },
   "done_when": "When Forge merges a branch, it merges its own record files itself (the higher round, the union of steps and reviews) instead of leaving a text conflict, and forge next names an unusable record and goes on for the other items; new and existing repos get it on upgrade",
+  "drop": {
+    "at": "2026-12-07T07:53:24.114334+00:00",
+    "because": "The owner closed it: stale, and it conflicts with newer work",
+    "by": "vrknetha <vrknetha@gmail.com> 1796630004 +0530",
+    "status": "fixing"
+  },
   "fix_kind": "mechanical",
   "kind": "fix",
   "known": [
@@ -194,7 +200,7 @@
     "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-19T01:59:14.309390+00:00",
@@ -207,6 +213,10 @@
     {
       "at": "2026-11-19T06:58:03.893978+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-07T07:53:24.114524+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
