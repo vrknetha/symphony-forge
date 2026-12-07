@@ -24,7 +24,13 @@ SNAPSHOT = "786b3d4839d77959915454d27f5b12a0522f0999"
 CLOCK = "2026-12-07T17:00:00+00:00"
 WORKTREE = "story/FORGE-PRUNE-1"
 SAMPLES = 15
-NORMALIZATION = ["disposable checkout and output roots", "board machine load", "JSON object key order"]
+NORMALIZATION = [
+    "disposable checkout and output roots",
+    "board machine load and memory",
+    "board agent and test lane sizes",
+    "queue capacity counts in Free places and Builds running",
+    "JSON object key order",
+]
 CLI = """from io import BytesIO
 from forge import upgrade
 from forge.cli import main
@@ -87,13 +93,24 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def normalize_queue(data):
+    data = re.sub(rb"^Free places: \d+ for builders, \d+ for tests\.$",
+                  b"Free places: <capacity> for builders, <capacity> for tests.", data, flags=re.MULTILINE)
+    return re.sub(rb"^(Builds running: \d+ of )\d+$", rb"\g<1><capacity>", data, flags=re.MULTILINE)
+
+
 def normalize(path, scratch, output):
     data = path.read_bytes().replace(str(scratch).encode(), b"<benchmark>")
     data = data.replace(str(output).encode(), b"<output>")
     if path.suffix == ".json":
         board = json.loads(data)
         board["machine"].pop("load")
+        board["machine"].pop("memory")
+        for lane in ("agents", "tests"):
+            board["lanes"][lane].pop("size")
         data = (json.dumps(board, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    elif path.name.endswith("-next.txt") or path.name == "next-01.txt":
+        data = normalize_queue(data)
     return data
 
 
@@ -234,9 +251,10 @@ def measure(args, source, output, scratch):
         # Prepare the disk cache with the same untimed command each time.
         cold("next")
         elapsed, stdout, stderr = cold("next", save=f"next-{index + 1:02d}.txt")
+        sample = normalize_queue(stdout), stderr
         if index == 0:
-            queue = stdout, stderr
-        elif (stdout, stderr) != queue:
+            queue = sample
+        elif sample != queue:
             raise SystemExit(f"Linked queue output changed at sample {index + 1}.")
         times.append(elapsed)
     queues = {name: (output / f"{name}-next.txt").read_bytes() for name in ("fresh", "upgraded")}
