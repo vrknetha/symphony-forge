@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e0e-31c8-70d2-8414-4867ee904121",
+    "head": null,
+    "start": "397cee157313f5e397098147fd66dcf0eee7f5b1"
+  },
   "doc": "plans/FORGE-CI-BUILD-1.md",
   "human_touches": 0,
   "status": "planning",
