@@ -43,14 +43,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4da4bcc323e5523712c966ad74e2c5f8a0640f6f403382140eaeae7ccbfb8690",
-    "changed": "c445b73d9fb8a082bebb56143e0c0578960dc000ee59f6070b4ac6d8ef63e890",
-    "commit": "4f1effaa9b1423288cd6349c19712946c219160e",
+    "branch_diff": "71dee1a2ab7161f369e48db334ab75ee3ca129dfbe108c5cc6bb0f3355c6731e",
+    "changed": "4399695695008de70638b7b59966db1576617b51203d5a20d95f9f33d88ba917",
+    "commit": "6bbe56d4b640bbfd8744bab3e11898ae97fa121b",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "670c327d-1ac6-4ee8-ab49-f6ade951dd75",
+    "id": "5b318c82-f622-452c-bdb4-635ddaf9a3b4",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -64,7 +64,7 @@
     "tests/test_lanes_tests.py",
     "tests/test_merge_command.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T17:06:03.455949+00:00",
@@ -97,6 +97,10 @@
       "at": "2026-12-07T21:32:54.607062+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-07T21:37:21.280275+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
