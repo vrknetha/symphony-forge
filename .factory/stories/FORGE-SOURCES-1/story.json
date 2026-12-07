@@ -17,6 +17,10 @@
     {
       "at": "2026-12-07T01:47:37.545552+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-07T02:04:09.702879+00:00",
+      "step": "read"
     }
   ],
   "title": "Maintain the Forge guide and release version in one place each",
