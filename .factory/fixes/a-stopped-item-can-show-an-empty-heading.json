@@ -1,0 +1,26 @@
+{
+  "base": "5734a3d66054a41da0d3d3587c96f5b4273a61f2",
+  "branch": "fix/a-stopped-item-can-show-an-empty-heading",
+  "done_when": "When land or close stops an item, the runner notice, forge next and the builder brief show the same first failed test or proof line, falling back to the actual refusal text when neither is available.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "src/forge/nextstep.py",
+    "src/forge/stops.py",
+    "src/forge/worker.py",
+    "tests/test_close_lists_failed_tests_and_log.py",
+    "tests/test_land_checks.py",
+    "tests/test_runner_stops_one_item_and_tells_the_owner.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T08:07:39.519135+00:00",
+      "step": "start"
+    }
+  ],
+  "why": "A stopped item can show an empty heading or an unrelated cleanup message, leaving the owner and builder to find the real failure themselves."
+}
