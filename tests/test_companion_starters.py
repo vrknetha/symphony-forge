@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 
+from conftest import IDLE_MACHINE
 from test_close import env  # noqa: F401 - reuse the configured client and service stubs
 from test_proto_signoff import SOL_HIGH, _client, _decision
 
@@ -114,6 +115,12 @@ def test_3_core_closes_work_offline(flow, repo, request, wheel_command, monkeypa
     env.repo.git("pull", "-q", "--ff-only", str(where), "HEAD", cwd=landing)
     env.repo.git("push", "-q", "origin", "main", cwd=landing)
     env.repo.git("pull", "-q", "--ff-only")
+    # Give the installed command the same idle machine as the source command.
+    (tmp_path / "sitecustomize.py").write_text(
+        "import os\nif hasattr(os, 'getloadavg'):\n    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        + IDLE_MACHINE, encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
     monkeypatch.setattr(env.repo, "forge", lambda *args, cwd=None, input="":
                         run(*args, cwd=cwd or env.repo.path, input=input))
     for start in (env.start_task, env.start_fix):

@@ -728,17 +728,13 @@ If close stops because the branch pins an older release than the default branch,
 
 ## Refresh dependencies
 
-New starter apps use Playwright 1.64.0, which supports Ubuntu 24.04 and 26.04.
-Existing apps keep their own `package.json` and lockfile on upgrade and sync.
+`forge init --starter` and `forge task feature` fetch matching starters once, then work offline.
 
-On first use, `forge init --starter` and `forge task feature` use uv to install the starter package
-for the current Forge version. Later runs use the saved package offline. If the install fails,
-restore access to a package index that has this version, then run the command again.
-When the owner asks for the same upgrade in a pnpm app, set `@playwright/test` and
-any `pnpm.overrides.playwright-core` pin to `1.64.0`, then run
-`corepack pnpm install --lockfile-only` and `corepack pnpm install --frozen-lockfile`.
-Keep `@axe-core/playwright` unless it needs an update for compatibility. Check any
-Playwright Docker image tag matches the package version, then run the app's browser tests.
+New starters use Playwright 1.64.0 for Ubuntu 24.04 and 26.04. Sync and upgrade keep existing
+`package.json` and locks. To update a pnpm app on request, set `@playwright/test` and any
+`pnpm.overrides.playwright-core` pin to `1.64.0`. Run `corepack pnpm install --lockfile-only`
+and `corepack pnpm install --frozen-lockfile`. Update `@axe-core/playwright` only for compatibility.
+Match any Playwright Docker tag to the package version and run the browser tests.
 
 New Python starter apps keep the API contract file (`libs/shared/api-types/openapi.json`) and its types (`libs/shared/api-types/src/api-types.ts`) out of git. Existing apps keep theirs on upgrade and sync; until an app has moved over, a part that changes the API lists both files in its scope as today, so Forge still sees that those parts change the same files.
 
