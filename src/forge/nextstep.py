@@ -314,7 +314,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         lines += found
     lines += unassigned_starts
     for branch, path in sorted(trees.items()):
-        kind, _, name = branch.partition("/")  # forge/<name> is migrate's fix
+        kind, _, name = branch.partition("/")  # Older fix records can use forge/<name>.
         state = (repo.read_state(name, path) if kind in ("fix", "forge")
                  and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) else None)
         if state is not None:
@@ -1118,15 +1118,12 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
     switch = (state.get("why"), state.get("done_when")) == (close.WHY, close.DONE)
     if status == "started" and path and state.get("kind") == "fix" and not unbuilt_fix(item, state, path):
         sentence, step = "{label} has a work commit.", "forge close {item}"
-    if (status == "ready" and state.get("kind") != "migrate" and not switch
-            and repo.merge_setting(top) == "agent"):
+    if status == "ready" and close.merger(top, state) == "agent":
         sentence, step = "{label} is ready to merge.", "forge merge {item}"
     if status == "started" and state.get("kind") == "story-done":  # Forge made the change already
         sentence, step = "{label} records a finished story's outcome.", "forge close {item}"
     if status == "started" and switch:
         sentence, step = "{label} is started.", "the repo owner runs forge merge enable in their own terminal"
-    if status == "started" and state.get("kind") == "migrate":  # forge migrate made it already
-        sentence, step = "{label} moves this repo to the new Forge.", "forge close {item}"
     values = {"item": item, "label": label, "status": status,
               "reason": str(state.get("reason") or "it has serious findings or red checks").rstrip(".")}
     if status == "fixing":

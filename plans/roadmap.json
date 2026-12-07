@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-COMPANIONS-1",
-      "title": "Install optional Forge features on demand",
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
       "order": 137
     },
     {
@@ -985,9 +985,19 @@
       "order": 137
     },
     {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
+      "order": 137
+    },
+    {
       "key": "FORGE-AGENTEFF-1",
       "title": "Simplify agent calls and speed up documentation reviews",
       "order": 137
+    },
+    {
+      "key": "FORGE-RETIREMIGRATE-1",
+      "title": "Retire the old Forge migration command",
+      "order": 138
     }
   ],
   "epics": [
