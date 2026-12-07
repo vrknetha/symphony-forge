@@ -254,7 +254,7 @@ def _folder(name: str) -> Path:
 def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
                allow_native: bool = True) -> None:
     """Check the selected builder before changing the item. Starts need the runner's SDK."""
-    from forge import antigravity, claude_sdk, codex, routing
+    from forge import agent_tools, antigravity, routing
 
     config = repo.config(top) if ref == "HEAD" else repo._with_local(repo.default_config(top, ref), top)
     config = routing.routed(top, config, ref)
@@ -263,16 +263,14 @@ def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
         source = repo.LOCAL if "tools" in config.get("local", {}) else "forge.toml"
         raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
                            f"run it again with --tool {tools}, or without --tool")
-    if family == "antigravity":
-        if config["boxes"] != "ssh" and (problem := antigravity.problem()):
-            raise repo.Refused(problem, antigravity.INSTALL)
+    if config["boxes"] == "ssh":
         return
-    native = (allow_native and repo.coordinator() == family and os.environ.get("FORGE_RUNNER") != "1"
+    native = (allow_native and family != "antigravity" and repo.coordinator() == family
+              and os.environ.get("FORGE_RUNNER") != "1"
               and (family != "codex" or config["codex_fast"] != "off"))
-    if config["boxes"] != "ssh" and not native:
-        problem = claude_sdk.sdk_problem() if family == "claude" else codex.sdk_problem(reuse=True)
-        if problem:
-            raise repo.Refused(problem, "forge doctor --fix")
+    driver = agent_tools.tool(family, native=native)
+    if problem := driver.health():
+        raise repo.Refused(problem, antigravity.INSTALL if driver.route == "cli" else "forge doctor --fix")
 
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
