@@ -1,0 +1,12 @@
+{
+  "doc": "plans/FORGE-WORKQUEUE-1.md",
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-07T08:14:16.167550+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "One work queue with an order the owner can change",
+  "touches": 0
+}
