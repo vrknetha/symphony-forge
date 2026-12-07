@@ -190,8 +190,9 @@ Local mode has no scheduled job; after the last product merge for a release or s
 start `forge test --full` at once in the main checkout when full-run proof is required.
 Prepare notes while it runs and wait for that same command to finish. For the daily run outside
 a release or sign-off, run it when `forge next` says it is due and the machine is quiet.
-A green full run on the latest default-branch
-commit is required before pushing a release tag. Client sign-off can reuse a green full run
+A release tag must point to a commit in the default branch's first-parent history.
+That exact commit needs a passing full run. Later merges can continue while the run finishes.
+Client sign-off can reuse a green full run
 within the latest ten default-branch commits when only exact `forge sync` output or records
 under `.factory/`, `plans/` or `docs/decisions/` changed on the default branch.
 App, test or lock-file changes on the default branch need a fresh full run.
@@ -199,7 +200,7 @@ An app repair on the sign-off branch can use the default branch's green run.
 A failed latest full run still blocks.
 Earlier clients need no migration, and accepted sign-off records stay valid. Everyday merges do
 not wait for a full run.
-In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and merge freeze.
+In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and release notes check.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
 A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
 Done when. Merging the repair requests one new full run on the default branch.

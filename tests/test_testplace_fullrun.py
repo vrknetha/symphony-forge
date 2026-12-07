@@ -502,13 +502,15 @@ def test_5_release_and_signoff_wait_for_a_green_full_run(repo, gh, tmp_path, mon
     _set_status(gh, main, "failure")
     failed = push_tag(tagged_repo, "v1.0.0")
     assert failed.returncode != 0
-    assert "full test run on the latest commit on main failed" in failed.stderr
+    assert "full test run on the release commit failed" in failed.stderr
 
     _set_status(gh, main, "success")
+    # An older mainline commit is allowed, but cannot use the tip's proof.
+    _set_status(gh, older, None)
     tagged_repo.git("tag", "-f", "-a", "v1.0.0", "-m", "Older release", older)
     stale = push_tag(tagged_repo, "v1.0.0")
     assert stale.returncode != 0
-    assert stale.stderr.splitlines()[0] == "Release tag v1.0.0 must point to the latest commit on main."
+    assert "The release commit has no green full test run." in stale.stderr
     tagged_repo.git("tag", "-f", "-a", "v1.0.0", "-m", "Release", main)
     accepted = push_tag(tagged_repo, "v1.0.0")
     assert accepted.returncode == 0, accepted.stderr
