@@ -13,7 +13,7 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
   "status": "working",
   "steps": [
@@ -24,6 +24,11 @@
     {
       "at": "2026-12-08T09:38:05.744825+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:46:40.157603+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
