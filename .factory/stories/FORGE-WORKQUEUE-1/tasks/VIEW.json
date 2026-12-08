@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 43,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 4,
       "harm": 3,
       "line": 77,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -53,7 +53,7 @@
       "gain": 4,
       "harm": 3,
       "line": 185,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -66,7 +66,7 @@
       "gain": 4,
       "harm": 3,
       "line": 209,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -79,7 +79,7 @@
       "gain": 4,
       "harm": 3,
       "line": 88,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -92,7 +92,7 @@
       "gain": 4,
       "harm": 3,
       "line": 193,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -105,7 +105,7 @@
       "gain": 4,
       "harm": 3,
       "line": 300,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -118,7 +118,7 @@
       "gain": 3,
       "harm": 3,
       "line": 162,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -128,121 +128,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7740073bddcb1b5fc68f1c818431298605c407adf7812855f2abd45937c21661",
-    "changed": "b1cf1974a70ea7ad57d45f55c9a4cd61ff3b5baacc6535cb61b16cc477ba4215",
-    "commit": "41f09622281d0e3e0e5d6f45deb18c24b225a377",
+    "branch_diff": "426f622bce9f15b131efef45815802b24a15d1453182b245553aeadeea6876cb",
+    "changed": "f1fa4492cb714b0f1138beb1909685399afe12444cafb3494dcdd13aad3e8976",
+    "commit": "ca00b204af1065f36143c4f1ab813312f102717d",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an older Forge release is running a combined check on a draft merge train.\nLegacy train drafts deliberately have a failing `forge-pr-check` while their combined tests run; `plans/FORGE-TRAIN-1.md:80` and `:86` describe that behavior. `board._checks` gives any failure precedence over a running check (`src/forge/board.py:130-147`), so this condition rejects the train and neither member receives the promised shared mark. Conversely, lines 280-297 accept a member whose own current-head check is stale solely because its action is an ordinary checks wait; after a member is pushed again, the older train can therefore be presented as testing its new commit.",
-        "file": "src/forge/workqueue.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 287,
-        "priority": "P1",
-        "title": "Not done: Items share a testing mark when the existing check data identifies the group",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - the board runs in the main checkout while a developer runs `forge next --queue` in an older linked task worktree.\n`repo.root()` returns the current checkout (`src/forge/repo.py:409-414`), and `repo.roadmap(top)` reads that checkout's `plans/roadmap.json` (`src/forge/repo.py:1027-1033`). If a new story was added to the main roadmap after the task worktree was created, the main checkout places it at its roadmap position while the older checkout appends it after its own entries. The board and terminal therefore show different positions for the same shared work.",
-        "file": "src/forge/workqueue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 43,
-        "priority": "P1",
-        "title": "Functional: Derive the queue order from a common roadmap",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a ready pull request awaits a human merge.\nThe runner records this as an owner stop (`src/forge/runner.py:580-592`), and `stops.open_list` returns the reason and next step (`src/forge/stops.py:223-231`). This comprehension discards both and substitutes \u201cChoose when work should continue.\u201d The later owner-stop branch returns that generic text before the existing merge-wait handling, so both queue views fail to tell the owner that the pull request needs merging. Other recorded runner refusals lose their actual blockers in the same way.",
-        "file": "src/forge/workqueue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 77,
-        "priority": "P1",
-        "title": "Functional: Preserve the recorded reason for parked work",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an approved part depends on a reviewed but unmerged part of the same story, with the default stacking setting enabled.\n`task.can_start` permits a person to start that part on the reviewed branch, so this code labels it \u201cCan start now\u201d and says Forge will start building it. The runner instead excludes every unstarted part with an unmerged blocker (`src/forge/runner.py:259-270`), and `task.stack_base` explicitly disables stacking for the runner (`src/forge/task.py:643-647`). The queue and its runner advice consequently advertise an automatic start that will not occur until the prerequisite merges.",
-        "file": "src/forge/workqueue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 185,
-        "priority": "P1",
-        "title": "Functional: Show the runner's dependency wait for unstarted stacked work",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an owner opens Queue and follows its instructions to change priority.\nThe page instructs the owner to run `forge next --move`, but this branch registers only `--wait`, `--offline`, and `--queue` (`src/forge/nextstep.py:27-31`); the command is refused as unrecognized. The same help text, and `src/forge/workqueue.py:305`, also say Forge starts eligible work from the top, while slot admission still prioritizes nearly finished and unblocking runs independently of queue position (`src/forge/machine.py:937-940`). ORDER owns those behaviors, so these present-tense instructions mislead users of VIEW on its own.",
-        "file": "src/forge/board_app/now.js",
-        "gain": 4,
-        "harm": 3,
-        "line": 209,
-        "priority": "P1",
-        "title": "Functional: Remove queue-move and priority claims until they work",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer selects Me and switches from Stages to Queue.\nStages applies the viewer filter at `src/forge/board_app/now.js:59-72`, but this assignment passes the entire team queue through, and the queue renderer filters only by kind. The page remains labelled Me while showing other people's work, so the developer cannot use this view to see their own queue.\nAdds work: apply the existing Me selection to queue rows; F 3 x H 2 = 6; 2 x C = 4",
-        "file": "src/forge/board_app/now.js",
-        "gain": 4,
-        "harm": 3,
-        "line": 88,
-        "priority": "P1",
-        "title": "Functional: Respect the Me selection in the queue",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an owner wants details of an item listed in Queue.\nQueue items are rendered as static list elements with no link, button, or drawer handler. Unlike the existing stage cards, they cannot be opened by mouse or keyboard, despite the production requirement that a record open in a side panel from its list. The existing drawer entry point is `Board.openDrawer` (`src/forge/board_app/item.js:249-274`).\nAdds work: connect queue items to the existing detail panel; F 2 x H 2 = 4; 2 x C = 4",
-        "file": "src/forge/board_app/now.js",
-        "gain": 4,
-        "harm": 3,
-        "line": 193,
-        "priority": "P1",
-        "title": "Functional: Open queue records in the existing side panel",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a person opens the new Queue view at laptop or phone width.\nThe existing render list opens Now at its default Stages view (`tests/test_board_plan_stays_open.py:501-523`); it never switches to Queue. The new browser journey checks Queue with Axe, but does not run the required `checkScreen` rendered check on it. Thus the new view is not checked for the rendered problems covered by that gate.\nAdds work: include the Queue view in the rendered check; F 2 x H 2 = 4; 2 x C = 4",
-        "file": "src/forge/board_app/now.js",
-        "gain": 4,
-        "harm": 3,
-        "line": 300,
-        "priority": "P1",
-        "title": "Gate: rendered check",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a legacy combined check has its intentionally failing Forge review status alongside the running test.\nThe named proof constructs its active draft with only the running `tests` check. Real legacy drafts also carry the deliberately red Forge review status described in `plans/FORGE-TRAIN-1.md:80-86`. The test passes with today's code even though that status makes both views omit the group mark, so it does not prove the promised behavior for the train it models.",
-        "file": "tests/test_work_queue.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 162,
-        "priority": "P1",
-        "title": "Test: Items share a testing mark when the existing check data identifies the group",
-        "work": 1
-      }
-    ],
-    "id": "4e15b700-3c12-4238-bfc6-cbe61b9fd723",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bad0169d-d046-4c16-8257-57e6d192fdd4",
     "last_finding_number": 9,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T04:43:23.972691+00:00",
@@ -261,6 +159,10 @@
       "at": "2026-12-08T07:12:23.820570+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:57:35.115144+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
