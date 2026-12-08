@@ -1,6 +1,13 @@
 {
   "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
   "branch": "fix/the-client-could-not-tell-that-forge-sto",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25550-a0c2-7153-b36e-8cab0d9e4816",
+    "head": null,
+    "start": "11b20400618f50fa3590b6e1565d393af2406670"
+  },
   "done_when": "Command help, the forge next hold line, and the shipped skill show how to hold with forge story drop --later and resume with --undo, and the runner leaves an otherwise ready next part unstarted after an earlier part merges until the hold is lifted.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
