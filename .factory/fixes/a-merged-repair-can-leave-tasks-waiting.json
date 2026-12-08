@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1a7ec956e3b03a4bc4dbb6b7f17926f49772be54d9d56326e6791522f60a9613",
-    "changed": "6f0195f2d5ab6bda727fca6e2301bf3c23dcc8a7196f55ff64cf00ee89209edf",
-    "commit": "2df5e52802604c22d7ac41f4b47b68b294890cd8",
+    "branch_diff": "22fdbb657f41dfdd5aa2b30175a081fc0ccdd4d72ba637a45f8b3e4ba10e32f4",
+    "changed": "39d97dc5cecbcff1f2ebe81b3874c74f6fd1a1705908018f4cf995ba759431e1",
+    "commit": "9c8a94507dd031d4059ce0ab5ea4fefa82ffce01",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a repair merges on GitHub (owner merge under default merge = \"human\", merge queue, or teammate) and someone runs forge next within the 10-minute run cache window without manually running git fetch first.\n_failed_schedules checks board_facts.full_run_repaired against origin/<default> while forge next is still fetching origin in parallel, so forge next can read a stale default branch and suggest a duplicate repair for the failure that just merged.\nEvidence: src/forge/nextstep.py:176 submits _failed_schedules(top) to the thread pool before waiting on warning_read = pool.submit(migration_warnings.warnings, top) at lines 179-180, which is what runs git fetch -q --prune origin +refs/heads/*:refs/remotes/origin/* (src/forge/migration_warnings.py:36-37). Because board_facts.failed_schedules caches GitHub's failed run list for 600 seconds (src/forge/board_facts.py:599), a cached read returns immediately and full_run_repaired (src/forge/nextstep.py:445, src/forge/board_facts.py:485-488) runs git log on the pre-fetch origin/<default> before git fetch completes; board._machine_history then runs at line 181 on the freshly fetched ref, sees the repair as merged rather than open, and prints Next: forge fix start for the same failure. tests/test_full_suite_after_repair.py:42 hides this by calling client.git(\"fetch\", \"origin\") before forge next. Fetch board_facts.failed_schedules in the pool, run full_run_repaired after warning_read.result(), and remove the manual git fetch in test_1_next_waits_for_full_result_after_repair.",
-        "file": "src/forge/nextstep.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 445,
-        "priority": "P1",
-        "title": "forge next checks merged repairs before fetching origin/main, suggesting a duplicate repair",
-        "work": 1
-      }
-    ],
-    "id": "ada0fa3f-8d16-4a71-bf04-0a5e8cd070a6",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ff89b377-20f5-49f9-99ce-fc5847997dbf",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -67,7 +53,7 @@
     "tests/test_main_has_only_nightly_tests.py",
     "tests/test_nightly_result_controls_merges.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T03:35:44.979846+00:00",
@@ -86,6 +72,10 @@
       "at": "2026-12-08T05:22:41.277635+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T05:39:12.018593+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
