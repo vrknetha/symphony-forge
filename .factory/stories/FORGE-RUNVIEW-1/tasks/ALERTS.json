@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -98,13 +98,20 @@
     {
       "at": "2026-12-08T07:21:16.210200+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T08:06:44.405107+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "97db7a2dfe4e112be80f651531e311a4ce566a5b",
-    "keys": {},
-    "round": null
+    "close": "62dff633-ea50-4157-b936-91558d07f40a",
+    "head": "ca8237f4c4791490acf0450b4b16a3b31950f8f5",
+    "keys": {
+      "the open P0 not done: 1. first prove codex and antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. in plans/forge-runview-1.md": 1
+    },
+    "round": 3
   },
   "touch_ids": [
     "664dc655a81478f7faf46378",
