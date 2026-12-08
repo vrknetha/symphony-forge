@@ -1,6 +1,13 @@
 {
   "base": "70ff282ba2fe7b0acbeefb95ae91835e1d5e4b2e",
   "branch": "fix/batch-land-checks-the-item-s-status-but",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25476-8320-71b2-af4f-939ae032d32e",
+    "head": null,
+    "start": "63026b64e44293bf870f89f62e50d0acd25bdb8a"
+  },
   "done_when": "A batch with two handed-back Claude fixes and one unfinished fix runs the normal close checks for both handed-back fixes and reports one item left out in the final summary.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
