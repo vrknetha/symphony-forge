@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-PRUNE-1-FAST-NEXT",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T02:19:45.961372+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T02:19:56.185774+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "f13383f37909be6614995adae2b9d412605fd2f3",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
