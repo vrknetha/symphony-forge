@@ -164,17 +164,9 @@ def next_step(args: Any) -> int:
     story.worktrees(top)
     # Other network reads run while the migration warning check refreshes Git refs.
     with ThreadPoolExecutor(max_workers=6) as pool:
-        open_fields = "headRefName,headRefOid,body,url,isDraft"
-        open_read = pool.submit(board_facts._listing, top, "open", fields=open_fields)
-        github_read = pool.submit(board_facts.prs, top, fresh=True,
-                                  merged_fields="headRefName",
-                                  open_fields=open_fields, open_read=open_read)
-        def checks():
-            if open_read.result() == []:
-                return []  # A complete empty inventory has no open PR checks to read.
-            return board._machine_prs(top)
+        github_read, checks_read = board_facts.queue_prs(top, pool, numbers=repo.now()[:10] >= board.CHECK_DATE)
         pending = {"alerts": pool.submit(_failed_schedules, top),
-                   "checks": pool.submit(checks), "github": github_read}
+                   "checks": checks_read, "github": github_read}
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
         warnings = warning_read.result()
@@ -369,7 +361,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
                   "address in docs/product/BRIEF.md under ## Demo as - Address: <url>."]
     # Appended statistics never enter machine_next's first line or command.
     if (history is None or numbers) and repo.now()[:10] >= board.CHECK_DATE:
-        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"], history))
+        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"], history, facts))
     lines += [f"{path}: {reason}" for path, reason in refusals.items()]
     build = []
     if ((top / "forge.toml").is_file() and cfg["repo"] == "client"
@@ -442,6 +434,9 @@ def _failed_schedules(top: Path) -> dict[str, list[str]]:
         workflow, branch = clean(run["workflow"]), clean(run["branch"])
         kind = "manual" if run.get("event") == "workflow_dispatch" else "scheduled"
         why = f"The {kind} {workflow} run fails on {branch}"
+        if run["full_run"] and board_facts.full_run_repaired(top, run, why):
+            alerts[key] = [f"The repair merged. Wait for the next full test result on {run['branch']}."]
+            continue
         jobs = "; ".join(clean(job) for job in run["jobs"]) or "its failed jobs"
         done = f"{jobs} of the {kind} {workflow} workflow pass again on the next {kind} run on {branch}"
         mark = "Needs you: " if run["full_run"] else ""
