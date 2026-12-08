@@ -97,7 +97,7 @@ def test_1_worker_runs_lint_and_types_without_a_test_slot_and_ci_runs_tests(env,
         assert sorted(ran) == ["lint in lane", "test-0", "test-1", "test-2", "types"]
 
         returned = host.forge("handback", item, "--round", round_number[1], "--subagent", "worker",
-                              "--text", "Checked the change.", cwd=where)
+                              "--text", "Report: Checked the change.", cwd=where)
         assert returned.returncode == 0, returned.stdout + returned.stderr
     finally:
         host.close()

@@ -35,7 +35,7 @@ def test_1_retry_shows_the_open_round_brief_and_handback(client, monkeypatch, tm
         assert f"{handback[1]} --subagent" in retry.stderr
 
         ended = host.forge("handback", item, "--round", handback[2], "--subagent", "builder",
-                           input="Done.")
+                           input="Report: Corrected the spelling.")
         assert ended.returncode == 0, ended.stdout + ended.stderr
     finally:
         host.close()
