@@ -1,0 +1,22 @@
+{
+  "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
+  "branch": "fix/close-wastes-a-review-attempt-by-retryin",
+  "done_when": "After one unreadable or unfinished review with no verdict, close sends the same item to the eligible configured fallback reviewer on the next attempt.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/review_retry.py",
+    "tests/test_close_backup_reviewer.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T16:29:24.770994+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Close wastes a review attempt by retrying the primary reviewer after an unreadable or unfinished reply. Start after the unreadable Antigravity review fix merges and ship after v1.2.59."
+}
