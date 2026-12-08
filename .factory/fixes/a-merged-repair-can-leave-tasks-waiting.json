@@ -1,6 +1,13 @@
 {
   "base": "5779d0ed152338f92b325419b9dd0bc0f62483ba",
   "branch": "fix/a-merged-repair-can-leave-tasks-waiting",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a253c4-3b2e-73b3-a6e7-8d6b8c736793",
+    "head": null,
+    "start": "a90b0186ae95d8815be91d80362374d0135fce58"
+  },
   "done_when": "When a repair merges, Forge immediately starts the configured full suite on the default branch and records the GitHub run, or prints the exact command to start it if the launch fails, while forge next suppresses duplicate repairs until a new full run succeeds or fails.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
