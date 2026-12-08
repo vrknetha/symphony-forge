@@ -85,6 +85,7 @@ def test_1_sync_and_worker_briefs_carry_only_general_rules(repo, gh, tmp_path, m
 def test_2_doctor_checks_and_repairs_forge_source_hooks_without_an_exemption(repo, gh):
     repo.write("forge.toml", f'version = "{_version(repo)}"\nrepo = "forge-source"\n'
                              'workers = "claude"\ntest = "true"\nchecks = ["tests"]\n')
+    repo.enable_claude_sdk()
     assert not _commit_refused(repo)
     checked = repo.forge("doctor")
     assert checked.returncode == 1, checked.stdout + checked.stderr

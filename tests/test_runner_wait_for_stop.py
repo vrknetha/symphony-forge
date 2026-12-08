@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from conftest import Repo, _install
+from conftest import _install
 from test_close import env  # noqa: F401
 from test_land import URL, land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
@@ -148,7 +148,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "--bare", "-b", "main", str(remote))
     repo.git("init", "-q", "-b", "main", str(client))
-    repo = Repo(client, repo.bin)
+    repo = repo.at(client)
     repo.git("remote", "add", "origin", str(remote))
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,

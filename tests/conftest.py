@@ -394,6 +394,9 @@ class Repo:
         self.path, self.bin = path, bin_dir
         self._request = request
 
+    def at(self, path: Path) -> Repo:
+        return Repo(path, self.bin, self._request)
+
     def enable_codex_sdk(self, source: Path | None = None) -> None:
         data = self.bin.parent / "data"
         target = data / CODEX_SDK
@@ -429,9 +432,9 @@ class Repo:
         heaviest commands (init, migrate, close) start hundreds of git processes, and on a hosted
         Windows runner under a parallel run's load one took past two minutes."""
         data = self.bin.parent / "data"
-        if args[:1] == ("sync",) and self._request is not None and os.environ.get("XDG_DATA_HOME") == str(data):
-            # A probe that removed a private environment must reach sync's real installer.
-            if not (data / CODEX_SDK.parent).exists():
+        if args[:1] in (("read",), ("sync",)) and os.environ.get("XDG_DATA_HOME") == str(data):
+            # A probe that removed a private environment must reach Forge with it absent.
+            if args[0] == "sync" and self._request is not None and not (data / CODEX_SDK.parent).exists():
                 self.enable_codex_sdk()
             if not (data / CLAUDE_SDK.parent).exists():
                 self.enable_claude_sdk()

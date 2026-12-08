@@ -54,6 +54,7 @@ sys.exit(3)
 
 
 def _client(repo, version: str = "", workers: str = "claude") -> None:
+    repo.enable_claude_sdk()
     repo.write("forge.toml", f'version = "{version or _version(repo)}"\nworkers = "{workers}"\n'
                              f'tools = "{"both" if workers == "split" else workers}"\n'
                              'test = "true"\nchecks = ["tests"]\n')

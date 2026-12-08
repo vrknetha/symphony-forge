@@ -8,7 +8,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from conftest import Repo
 from test_close import CLEAN, env  # noqa: F401
 from test_land import land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
@@ -155,7 +154,7 @@ def owner_client(repo, gh, tmp_path):
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "--bare", "-b", "main", remote.as_posix())
     repo.git("init", "-q", "-b", "main", client.as_posix())
-    client = Repo(client, repo.bin)
+    client = repo.at(client)
     client.git("remote", "add", "origin", remote.as_posix())
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,

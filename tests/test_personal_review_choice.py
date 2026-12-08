@@ -32,6 +32,7 @@ def test_1_local_reviews_selects_the_cold_reader(env, repo, monkeypatch, tmp_pat
     repo.git("push", "-q", "origin", "main", cwd=teammate)
 
     repo.write("forge.local.toml", 'reviews = "antigravity"\n')
+    repo.enable_claude_sdk()
     read = repo.forge("read", "BASKET", cwd=shop)
     assert read.returncode == 0, read.stdout + read.stderr
     [prompt] = [row["params"]["prompt"][0]["text"] for row in calls(log)
@@ -46,6 +47,7 @@ def test_2_local_reviews_selects_the_reviewer_and_refuses_the_builder(
         f'[projects.{json.dumps(str(repo.path.resolve()))}]\ntrust_level = "trusted"\n', encoding="utf-8")
     codex = repo.bin / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")
     monkeypatch.setenv("CODEX_BIN", str(codex))
+    repo.enable_codex_sdk()
     install_claude(repo)
     log = install_agy(repo, monkeypatch)
     settings = (repo.path / "forge.toml").read_text("utf-8")

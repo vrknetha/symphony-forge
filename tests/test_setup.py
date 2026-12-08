@@ -23,7 +23,8 @@ from test_codex_worker import PIN as SDK_PIN, sdk_data  # noqa: F401
 @pytest.fixture
 def doctor_sdks(repo, monkeypatch, sdk_data):
     """Healthy driver SDKs for doctor cases that exercise other machine settings."""
-    monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
+    repo.enable_sdks()
+    monkeypatch.setenv("XDG_DATA_HOME", str(repo.bin.parent / "data"))
     _install(repo.bin, "doctor-codex", f'#!{sys.executable}\nimport sys\n'
              f'print("codex-cli {SDK_PIN}" if sys.argv[1:] == ["--version"] else "Logged in using ChatGPT")\n')
     program = repo.bin / ("doctor-codex.cmd" if os.name == "nt" else "doctor-codex")

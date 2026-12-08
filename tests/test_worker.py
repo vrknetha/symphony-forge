@@ -20,9 +20,8 @@ WALKS_ALL = ("in every round, fix rounds included, it walks every Done-when item
 
 
 def install_claude(repo, *, worker=True) -> Path:
-    """Install the reader CLI stub and select the worker SDK log by default."""
-    if worker:
-        repo.enable_claude_sdk()
+    """Install the reader CLI stub and the SDK used by workers or cold reads."""
+    repo.enable_claude_sdk()
     stub = repo.bin / "claude"
     shutil.copy(ROOT / "tests" / "stubs" / "claude", stub)
     stub.chmod(0o755)

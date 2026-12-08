@@ -22,7 +22,7 @@ def test_1_close_merges_sync_output_and_stops_on_code_conflicts(env, kind, tmp_p
     if kind.startswith("new"):
         client, initialized = _fresh_client(repo, env.gh, tmp_path)
         assert initialized.returncode == 0, initialized.stderr
-        repo = env.repo = conftest.Repo(client, repo.bin)
+        repo = env.repo = repo.at(client)
         repo.write("forge.toml", config)
         env.checks(GREEN)
     remote = Path(repo.git("remote", "get-url", "origin"))
