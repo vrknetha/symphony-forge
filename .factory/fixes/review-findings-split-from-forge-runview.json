@@ -6,14 +6,27 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T09:33:37.675604+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T09:38:05.744825+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "63fbe05f4a815d50c174295ffaa5318f4d24e669",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Review findings split from FORGE-RUNVIEW-1/ALERTS: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)"
+  "why": "Review findings split from FORGE-RUNVIEW-1/ALERTS: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
+  "worker": "codex"
 }
