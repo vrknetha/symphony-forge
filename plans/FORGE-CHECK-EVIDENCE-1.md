@@ -51,6 +51,4 @@ New moving parts: none
 - The three-run rule applies to live cases with a wording judge. Ordinary deterministic tests keep their current cadence. Prove the live decisions with controlled model responses in CI, then record one run using the selected real check in the pull request's Functional check.
 - The plan starts with RETRY because its scope is independent of the live check. The agent testing guide describes live checks and judges, but this repo has no running wording check with a baseline to connect to LIVE. The proposed LIVE scope assumes an existing check with access to the candidate and comparison revisions. Name its exact path and confirm how it reuses completed runs before handing LIVE to a builder.
 
-### Question for the owner
-
-Which existing live check should Forge use first for the three runs and the wording comparison? I recommend one that already runs on a client pull request.
+Owner answer (8 Dec 2026): Forge has no live checks of its own; they live in client apps. Build only the retry part (RETRY) in Forge's code. Deliver the two-of-three rule, the always-kept-rule breach block and the baseline wording comparison as rules in the agent testing guide Forge ships (the agents skill), so clients apply them in their own live checks. No new Forge live-check code (drop src/forge/live_evidence.py and its tests from LIVE; LIVE becomes a guide change).
