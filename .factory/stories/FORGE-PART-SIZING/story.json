@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a2569b-1664-7b92-8ffa-2c83e507003e",
+    "conversation": "01a256d7-1810-7191-ace5-fead01cb8cfa",
     "head": null,
-    "start": "b0e08c583aafcc8b360e76763a858780ff17cfdb"
+    "start": "811d0a6687de6edc20c6ef61fbfac37cfdd188d1"
   },
   "doc": "plans/FORGE-PART-SIZING.md",
   "human_touches": 0,
