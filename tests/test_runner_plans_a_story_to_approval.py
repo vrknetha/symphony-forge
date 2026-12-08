@@ -369,13 +369,10 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert not task_folder.exists()
 
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1, notices
-        title = " ".join(notices[0])
-        assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
-        assert "ready" in title.lower(), title
+    assert len(notices) == 1, notices
+    title = " ".join(notices[0])
+    assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
+    assert "ready" in title.lower(), title
 
     # A fresh wake and a repeated idle pass do not rerun finished turns or notify again.
     turns_before = len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines())
@@ -470,7 +467,4 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
+    assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
