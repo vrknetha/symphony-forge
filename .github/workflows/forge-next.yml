@@ -62,6 +62,15 @@ jobs:
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
+      - name: Check Windows runner stop notices
+        if: runner.os == 'Windows'
+        run: >-
+          uv run --frozen --python 3.11 pytest -q
+          tests/test_runner_stops_one_item_and_tells_the_owner.py
+          tests/test_runner_answers_builder_questions.py
+          tests/test_runner_plans_a_story_to_approval.py
+          tests/test_runner_stops_a_plan_at_its_limit.py
+          -m platform
       - name: Install real Claude Code
         shell: pwsh
         run: |
