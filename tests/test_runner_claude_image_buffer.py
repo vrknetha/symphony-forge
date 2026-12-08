@@ -1,15 +1,15 @@
 """Exercise the pinned SDK's message limit through the background runner."""
 import os
 from pathlib import Path
-import shutil
 import struct
+import subprocess
 import sys
 import zlib
 
 import pytest
 
-from conftest import _install
-from test_claude_agent_sdk_smoke import FAKE_CLAUDE, PIN, SOURCE_ENV
+from conftest import CLAUDE_PIN, CLAUDE_SDK, REAL_UV, _install, patient
+from test_claude_agent_sdk_smoke import FAKE_CLAUDE
 from test_close import env  # noqa: F401
 from test_land import _agent, land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
@@ -17,7 +17,6 @@ from test_runner_moves_approved_work_to_merge import (
 )
 
 STORY = "a-large-design-image-can-exceed-claude-s"
-SDK = Path(os.environ.get("CLAUDE_BUFFER_TEST_SDK", SOURCE_ENV))
 
 IMAGE_RESULT = r'''
         import base64, pathlib, subprocess
@@ -47,20 +46,19 @@ def _png(path, rows):
 
 
 @pytest.mark.platform
-@pytest.mark.skipif(os.name == "nt" or not (SDK / "bin/python").is_file(),
-                    reason="requires the pinned Claude SDK environment from the smoke workflow")
+@pytest.mark.skipif(os.name == "nt", reason="the pinned SDK requires a native claude.exe on Windows")
 @pytest.mark.parametrize("overflow", [False, True], ids=["large-image", "over-limit"])
 def test_1_runner_claude_image_buffer(land, tmp_path, monkeypatch, overflow):
     _install_multi_gh(land, tmp_path)
     _agent(land)
-    data = Path(os.environ["XDG_DATA_HOME"])
-    sdk = data / "forge" / "claude-sdk" / f"claude-agent-sdk-{PIN}"
-    sdk.rename(sdk.with_name("stub-environment"))
-    shutil.copytree(SDK, sdk, symlinks=True, copy_function=os.link,
-                    ignore=shutil.ignore_patterns("_bundled"))
-    (sdk / "forge-sdk-ready").write_text(PIN + "\n", encoding="utf-8")
-    (land.repo.bin / "claude_agent_sdk").rename(land.repo.bin / "stub_claude_agent_sdk")
-    (land.repo.bin / f"claude_agent_sdk-{PIN}.dist-info").rename(land.repo.bin / "stub-metadata")
+    sdk = Path(os.environ["XDG_DATA_HOME"]) / CLAUDE_SDK
+    subprocess.run([REAL_UV, "pip", "install", "--python", str(sdk / "bin" / "python"),
+                    f"claude-agent-sdk=={CLAUDE_PIN}"], check=True, stdin=subprocess.DEVNULL, timeout=90)
+    for bundled in sdk.glob("lib/python*/site-packages/claude_agent_sdk/_bundled"):
+        patient(lambda: bundled.rename(bundled.with_name("_bundled-disabled")))
+    patient(lambda: (land.repo.bin / "claude_agent_sdk").rename(land.repo.bin / "stub_claude_agent_sdk"))
+    patient(lambda: (land.repo.bin / f"claude_agent_sdk-{CLAUDE_PIN}.dist-info").rename(
+        land.repo.bin / "stub-metadata"))
 
     fake = FAKE_CLAUDE.replace('    elif message.get("type") == "user":',
                                '    elif message.get("type") == "user":\n' + IMAGE_RESULT)
@@ -68,6 +66,7 @@ def test_1_runner_claude_image_buffer(land, tmp_path, monkeypatch, overflow):
     image = tmp_path / "design.png"
     log = tmp_path / "claude.jsonl"
     _png(image, 13_000 if overflow else 1_024)
+    monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("CLAUDE_TEST_IMAGE", str(image))
     monkeypatch.setenv("CLAUDE_SDK_SMOKE_LOG", str(log))
     monkeypatch.setenv("CLAUDE_TEST_COMMIT", "0" if overflow else "1")
