@@ -1,0 +1,28 @@
+{
+  "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
+  "branch": "fix/an-unreadable-antigravity-review-can-sto",
+  "done_when": "When closing a mechanical fix that only moves test helpers and updates imports, Forge names the saved raw reply for each parse failure, tries an allowed, signed-in reviewer that built no round after two unreadable replies even when the primary is named and no backup is configured, and emits no worker kind warning.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "src/forge/task.py",
+    "tests/test_antigravity_review.py",
+    "tests/test_close_backup_reviewer.py",
+    "tests/test_fix_routing.py",
+    "tests/test_land_recovers_routine_stops.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T12:38:13.598120+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "An unreadable Antigravity review can stop a client fix without leaving the rejected reply for diagnosis, and moving test helpers can trigger a misleading worker kind warning."
+}
