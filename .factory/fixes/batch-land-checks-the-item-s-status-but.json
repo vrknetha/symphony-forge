@@ -13,12 +13,54 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 696,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Background runner still steals handed-back items from batch land",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4bf4239ee29d69ef8efbae37062583c99fb9faa40f108e295ab6754befbd7818",
+    "changed": "c01945a106af1a0ad7dcafc48306538cd6bd4d6f4a8ea52ced6a0d946fe5c17f",
+    "commit": "6992e155afd6b5d8fa9dd9374c867bd7ac4e2c54",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nCase: normal use - after `forge handback` completes two native Claude fixes while the background runner is active, running batch `forge land` lets the runner grab a queued item's per-item land lock before the batch spawns its child, causing batch land to fail that item under Needs you.\n\n`src/forge/land.py:696` widens batch land's admission rule from `status in IN_CLOSE` to also include completed handbacks (`_completed_handback(tree, item, HEAD)`), whose committed state remains `status == \"working\"` (`src/forge/native.py:536-541`). However, the sibling ownership guard in `src/forge/runner.py:849-852` still checks only `not _lock_free(top, \"all\") and nextstep.at_ref(top, item, state).get(\"status\") in land.IN_CLOSE` to decide which items belong to an active batch `forge land`.\n\nBecause `forge handback` wakes the runner (`src/forge/cli.py:213-214,239-241`) and batch land waits for earlier items to reach `Closing <other>.` (or for a free agent place or an older file-sharing change) before spawning later children (`src/forge/land.py:788-793`), the runner sees `_lock_free(top, item)` as true and `status == \"working\"` as outside `land.IN_CLOSE`, then spawns its own `forge land <item>` (`src/forge/runner.py:854`). When batch land then spawns its child for that item, `src/forge/land.py:175-177` refuses it with `Another land run is working on <item>.` and batch land stops the item under `Needs you`.\n\nShare one helper in `src/forge/land.py` for whether batch land owns an item (either `status in IN_CLOSE` or `_completed_handback(tree, item, HEAD)`) and call it from both `src/forge/land.py:696` and `src/forge/runner.py:849-850`.",
+        "file": "src/forge/land.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 696,
+        "priority": "P1",
+        "title": "Background runner still steals handed-back items from batch land",
+        "work": 2
+      }
+    ],
+    "id": "f81a82f5-6832-4710-8b25-eef61b729b6e",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/land.py",
     "tests/test_queue_land_all.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T06:45:03.200318+00:00",
@@ -28,6 +70,10 @@
       "at": "2026-12-08T07:02:59.206994+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T07:18:38.341637+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
