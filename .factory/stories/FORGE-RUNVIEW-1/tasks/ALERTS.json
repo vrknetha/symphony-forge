@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-RUNVIEW-1-ALERTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T04:37:09.964311+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T04:41:09.859014+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "97db7a2dfe4e112be80f651531e311a4ce566a5b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
