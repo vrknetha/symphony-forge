@@ -502,7 +502,9 @@ def test_7_runner_uses_independent_reviewer_or_reports_blocker(
     with monkeypatch.context() as start:
         start.delenv("FORGE_NO_RUNNER")
         assert land.repo.forge("lanes").returncode == 0
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+    # The lock file can exist before the runner acquires the lock.
+    _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path),
+              timeout=45, detail=lambda: _runner_log(land))
     engines = [args[args.index("--engine") + 1]
                for args in (call["args"] for call in land.review_calls())]
     merged = land.repo.bin / "merged-fix-tidy-readme"
