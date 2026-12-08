@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tplans/FORGE-RUNVIEW-1.md\tNot done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "kind": "edge",
+      "path": "plans/FORGE-RUNVIEW-1.md",
+      "line": 20,
+      "text": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-runview"
+    },
+    {
       "key": "edge\tsrc/forge/stops.py\tSandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
       "kind": "edge",
       "path": "src/forge/stops.py",
@@ -61,6 +72,17 @@
       "path": "src/forge/templates/skill.md",
       "line": 25,
       "text": "Test: skill.md wait rewrite breaks test_6_wait_keeps_saved_stops_on_a_new_repo and leaves shipped guide untested",
+      "from": "review",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_wait_for_stop.py\tTrimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
+      "kind": "edge",
+      "path": "tests/test_runner_wait_for_stop.py",
+      "line": 162,
+      "text": "Trimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
       "from": "review",
       "item": "review-findings-split-from-forge-runview",
       "status": "open",

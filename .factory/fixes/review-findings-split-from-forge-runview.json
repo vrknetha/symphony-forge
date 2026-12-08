@@ -65,38 +65,51 @@
       "security": false,
       "title": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
       "work": 1
+    },
+    {
+      "area": "test_6_wait_keeps_saved_stops_on_a_new_repo() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 162,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Trimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0e8d0557bc9623ef0f77d8b43734ffa623a823286327730f42677afc463a3c27",
-    "changed": "c7b2e58fb31a88bb1d37dd20292c8730bd6e7dc67843a8668db4d4a7b549978a",
-    "commit": "e1d28663a7d15c4e959b4efe48b54d1a365cdac9",
+    "branch_diff": "8f69a8d9f7c9e376342d13b6bf0fb451e080e22fee7903942c1d6a6e358ba6d1",
+    "changed": "a01d99a4c76254491dcc9af7d39d6abf883edd23d5747cec59c180d0a665abc4",
+    "commit": "aa0d7cff84b85fa08815f6ecccb1f9824838d50a",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 4
+      "1": 5
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge init or forge sync delivers the shortened skill.md text, breaking tests/test_short_guide.py::test_5_delivered_working_style_and_mechanical_brief.\n\nThe round-4 trim of `src/forge/templates/skill.md:20-32` (and synced `.claude/skills/forge/SKILL.md:20-32` and `.codex/skills/forge/SKILL.md:20-32`) to stay under the 63,000-byte limit in `tests/test_prompt_template_byte_limits.py:8` (now 62,996 bytes) removed three substrings that `tests/test_short_guide.py:118-128` asserts inside `## Start with \\`forge next\\`` -> `### Working style`:\n- `\"Read \\`forge next\\`\"` (`tests/test_short_guide.py:122`) was changed to `1. Use \\`forge next\\` to see open stops and next steps.` (`src/forge/templates/skill.md:22`).\n- `\"repo, the approved plan, or a recorded decision\"` (`tests/test_short_guide.py:123`) was changed to `2. Answer questions the repo, approved plan, or recorded decision settles.` (`src/forge/templates/skill.md:23`).\n- `\"when every open item needs the owner or no work is left\"` (`tests/test_short_guide.py:126`) was changed to `Report once when all work needs the owner or is done.` (`src/forge/templates/skill.md:31`).\n\nAll three substrings were present at the previously reviewed commit `3088176eb79001931ca2e8e4985913aa3de4c71d`, so this edit introduces a new CI failure in `test_5_delivered_working_style_and_mechanical_brief`. Either restore those three phrases in `src/forge/templates/skill.md` (trimming the extra ~50 bytes elsewhere in the template and re-running `forge sync`) or update `tests/test_short_guide.py:122-126` to match the shortened wording.",
-        "file": "src/forge/templates/skill.md",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge init or forge sync delivers the trimmed step-4 wording from src/forge/templates/skill.md:25-28, causing tests/test_runner_wait_for_stop.py::test_6_wait_keeps_saved_stops_on_a_new_repo (a Proof list Done-when test) to fail on lines 162-164.\n\nTo stay under the 63,000-byte limit while restoring the working-style phrases for test_short_guide.py, commit aa0d7cff84b85fa08815f6ecccb1f9824838d50a shortened step 4 in src/forge/templates/skill.md:26-28 (and synced .claude/skills/forge/SKILL.md:26-28 and .codex/skills/forge/SKILL.md:26-28) without updating tests/test_runner_wait_for_stop.py:162-164. All three assertions in test_6_wait_keeps_saved_stops_on_a_new_repo passed at the previously reviewed commit e1d28663a7d15c4e959b4efe48b54d1a365cdac9 and now fail:\n- tests/test_runner_wait_for_stop.py:162 asserts `\"In Codex, use a short yield and wait on the returned terminal session.\"` while src/forge/templates/skill.md:26-27 now has `\"In Codex, use a short yield and wait on the terminal session.\"`.\n- tests/test_runner_wait_for_stop.py:163 asserts `\"In Antigravity, use a short async yield in the sandbox and check the command until it exits.\"` while src/forge/templates/skill.md:27-28 now has `\"In Antigravity, use a short async yield in the sandbox and check until the command exits.\"`.\n- tests/test_runner_wait_for_stop.py:164 asserts `\"Restart the wait in the same coordinator chat after handling the results.\"` while src/forge/templates/skill.md:28 now has `\"Handle the result and restart in the same chat.\"`.\n\nUpdate tests/test_runner_wait_for_stop.py:162-164 to match the trimmed step-4 wording in src/forge/templates/skill.md:26-28 (or restore those phrases in skill.md while trimming elsewhere to keep skill.md <= 63,000 bytes and re-running forge sync).",
+        "file": "tests/test_runner_wait_for_stop.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 22,
+        "line": 162,
         "priority": "P1",
-        "title": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
+        "title": "Trimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
         "work": 1
       }
     ],
-    "id": "61ad64c4-ecfa-4b95-8ffc-07c9b782f003",
-    "last_finding_number": 4,
+    "id": "2b043fd6-e3f1-42a1-9df7-43c01a1b12c8",
+    "last_finding_number": 5,
     "status": "clean"
   },
   "round": 6,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T09:33:37.675604+00:00",
@@ -143,6 +156,10 @@
       "at": "2026-12-08T14:00:52.949434+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:13:00.895424+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
