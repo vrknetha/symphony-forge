@@ -86,6 +86,9 @@ REFUSALS = {
     "merge": ("Resolve the merge conflicts, if any, in {top}, then commit the merge.",
               "forge work {item}"),
     "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
+    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
+                      "If the message contains an image, reduce the image size before you retry.",
+                      "forge work {item}"),
     "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
                 "prompt such as a hooks review. Its log is {log}.",
                 "forge doctor --fix, then forge work {item}"),
@@ -1100,6 +1103,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
                           for name, (kind, description, instructions) in
                           {**roles.ROLES, "general-purpose": roles.ROLES["worker"]}.items()}}
     final_result = None
+    buffer_limit = None
     with repo.record_run(top, item, "worker", family="claude",
                          model=models[models.index("--model") + 1],
                          effort=models[models.index("--effort") + 1]) as ran, \
@@ -1117,6 +1121,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
             except ValueError:
                 event = None
             if isinstance(event, dict):
+                if event.get("type") == "buffer_limit":
+                    buffer_limit = event["mib"]
                 line = repo.claude_output(top, item, ran, event)
                 # A result after no model turn (the prompt used up before the model ran) is no round.
                 if (event.get("type") == "result" and event.get("num_turns") != 0
@@ -1128,6 +1134,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
         worker.wait()
         ran["outcome"] = "completed" if worker.returncode == 0 and final_result is not None else "failed"
     if worker.returncode:
+        if buffer_limit is not None:
+            refuse(REFUSALS["claude_buffer"], limit=buffer_limit, item=item)
         refuse(REFUSALS["failed"], status=worker.returncode, log=log, item=item)
     if final_result is None:  # every Claude turn ends with a result event
         refuse(REFUSALS["no_turn"], log=log, top=top, item=item)
