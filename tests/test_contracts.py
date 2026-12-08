@@ -178,6 +178,7 @@ def _no_spec(repo, gh, tmp_path, monkeypatch, request):
 
 
 def _reader_fails(repo, gh, tmp_path, monkeypatch, request):
+    repo.enable_claude_sdk()
     setup(repo)
     assert repo.forge("story", "new", "SHOP", "Shoppers can save a basket").returncode == 0
     # The SDK driver reads the whole request before the provider can fail its query.

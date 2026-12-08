@@ -48,6 +48,7 @@ def start_tracked_fix(env, item="tidy-readme"):
 
 
 def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(env, monkeypatch):
+    env.repo.enable_claude_sdk()
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
     monkeypatch.setenv("FORGE_NOW", at(0))
@@ -115,6 +116,7 @@ def test_2_real_worker_repairs_a_blocked_review_between_two_closes(env, monkeypa
     leave the board at zero repair minutes while a hand-built history still passes. The
     external SDK and review service are stubbed at their edges; no production seam is used.
     """
+    env.repo.enable_claude_sdk()
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
     clock = shared_clock(env)

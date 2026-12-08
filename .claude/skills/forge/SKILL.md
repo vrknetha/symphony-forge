@@ -32,12 +32,12 @@ with `forge board` or plain `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
-Start with `forge next`. It says where things stand and gives the exact next command.
+Start with `forge next` for the next command and five queue rows.
 Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
-If the current story plan removes a started part, `forge next` names its retained branch once.
-The part no longer holds files for other work. The owner decides when to delete the branch.
-If it names another coordinator session, use one chat to coordinate the repo.
+Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
+If a plan removes a started part, `forge next` names its branch once. The part releases its files.
+The owner decides when to delete the branch. If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 You can start ideas and continue work in Claude Code, Codex or Antigravity.
 
@@ -880,9 +880,10 @@ Use `forge assign <KEY/TASK> <login>` to assign a part.
 
 ## Hotspots
 
-If `forge next` gives a fix command for a file that keeps breaking or a failed full test run,
-start that fix without asking. See [hotspots and owner decisions](run-reference.md#hotspots)
-for spotted items, review and read stops, and merge retries.
+Start the hotspot and full test fixes that `forge next` suggests without asking.
+After a full test repair merges, wait for a new result. The review workflow log shows
+the run link or the command to start the tests.
+See [hotspots and owner decisions](run-reference.md#hotspots).
 
 ## Check-back
 

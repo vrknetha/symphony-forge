@@ -81,7 +81,7 @@ def _adopted_repo(repo, path: Path) -> Repo:
     remote = path.with_name(path.name + ".git")
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    adopted = Repo(path, repo.bin)
+    adopted = repo.at(path)
     adopted.write("README.md", "# Adopted client test repo\n")
     adopted.git("add", "README.md")
     adopted.git("commit", "-q", "-m", "Create client repo")
@@ -263,6 +263,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     adopted_config = (ci_tree / "forge.toml").read_text("utf-8")
     (ci_tree / "forge.toml").write_text(adopted_config.replace(
         "checks = []", 'checks = ["tests", "forge-pr-check"]'))
+    repo.enable_sdks()
     synced = adopted_repo.forge("sync", cwd=ci_tree)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     adopted_workflow = (ci_tree / ".github/workflows/forge.yml").read_text("utf-8")
@@ -372,7 +373,7 @@ def test_4_failed_full_run_opens_a_fix(repo, gh, tmp_path, monkeypatch):
     upgrade_tree = Path(worktrees[next(index for index, line in enumerate(worktrees)
                                        if line == "branch refs/heads/fix/upgrade-the-test-place") - 2]
                         .removeprefix("worktree "))
-    adopted_branch = Repo(upgrade_tree, repo.bin)
+    adopted_branch = repo.at(upgrade_tree)
     adopted_ids = _failure_suite(adopted_branch)
     adopted_config = (upgrade_tree / "forge.toml").read_text("utf-8")
     adopted_command = f'{json.dumps(Path(sys.executable).as_posix())} -m pytest tests -q'

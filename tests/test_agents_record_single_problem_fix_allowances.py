@@ -26,7 +26,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
     if adoption == "new":
         client, made = _fresh_client(repo, env.gh, tmp_path)
         assert made.returncode == 0, made.stderr
-        repo = env.repo = conftest.Repo(client, repo.bin)
+        repo = env.repo = repo.at(client)
     else:
         shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)

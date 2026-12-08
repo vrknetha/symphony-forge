@@ -73,6 +73,7 @@ def test_2_retired_runner_names_give_replacements(repo, tmp_path, monkeypatch):
 def test_3_provider_refusals_name_the_unsupported_use(repo):
     from ssh_host import machine
     install_fake_aws(repo.bin)
+    repo.enable_codex_sdk()
     host = machine(repo)
     version = repo.forge("--version").stdout.split()[-1]
     for setting, args, use, supported in (
