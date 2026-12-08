@@ -1,0 +1,10 @@
+{
+  "branch": "task/FORGE-PRUNE-1-FAST-NEXT",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T02:19:45.961372+00:00",
+      "step": "start"
+    }
+  ]
+}
