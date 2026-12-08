@@ -21,6 +21,7 @@ const WEEK = 7 * 86400 * 1000;
 
 let Board;
 let kind = 'all';
+let view = 'stages';
 let list = null; // {key, title, entries}: a full list open beside the cards
 
 export function install(board) {
@@ -84,7 +85,7 @@ function facts(snapshot) {
     || row.time_breakdown.nothing_running != null);
   const ids = new Set([...stories.filter(mine), ...cards].map((row) => row.id));
   return {
-    viewer, stages, signoff: snapshot.signoff || { line: '', open: [] },
+    viewer, stages, queue: snapshot.queue || [], signoff: snapshot.signoff || { line: '', open: [] },
     asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run' || ids.has(ask.id)), // a failed run has no owner
     merged: viewer === null ? (kind === 'all' ? counted.parts + counted.fixes : counted[kind === 'task' ? 'parts' : 'fixes'])
       : recent.length,
@@ -168,6 +169,52 @@ function switcher() {
       onclick: () => { kind = name; Board.screens.now(...last); } }, words)));
 }
 
+function viewSwitcher() {
+  return el('div', { role: 'group', 'aria-label': 'View', class: 'views' },
+    [['stages', 'Stages'], ['queue', 'Queue']].map(([name, label]) =>
+      el('button', { type: 'button', 'aria-pressed': String(view === name), 'data-focus': `view:${name}`,
+        onclick: () => { view = name; list = null; Board.screens.now(...last); } }, label)));
+}
+
+function queueRow(row) {
+  const storyKey = row.kind === 'Story part' ? row.key.split('/')[0] : '';
+  const stateTone = {
+    Building: 'moving',
+    'Can start now': 'ready',
+    'In review': 'moving',
+    Waiting: 'waiting',
+    'Needs you': 'needs-you',
+    'Testing together': 'moving',
+    Held: 'stuck',
+    Merged: 'ready',
+  }[row.state] || 'waiting';
+  const actionLabel = row.state === 'Needs you' ? 'Needs you:' : row.state === 'Held' ? 'Held:'
+    : row.state === 'Waiting' ? 'Blocked:' : 'Next:';
+  return el('li', { class: 'queue-row', 'data-group': row.group || null },
+    el('span', { class: 'queue-place', 'aria-label': `Position ${row.place}` }, String(row.place)),
+    el('div', { class: 'queue-item' },
+      el('h3', { class: 'queue-title' }, row.title),
+      el('p', { class: 'queue-meta' }, row.kind === 'Story part' ? 'Part' : row.kind,
+        storyKey ? [' · ', el('span', { class: 'key' }, storyKey)] : null),
+      row.group && el('p', { class: 'queue-group' }, `Test group ${row.group}`)),
+    el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+    el('p', { class: 'queue-action' }, el('strong', {}, actionLabel), ' ', row.action));
+}
+
+function queue(shown) {
+  const rows = shown.queue.filter((row) => kind === 'all'
+    || (kind === 'task' && row.kind === 'Story part') || (kind === 'fix' && row.kind === 'Fix'));
+  return el('section', { class: 'queue', 'aria-label': 'Queue', tabindex: '0', 'data-focus': 'queue:rows' },
+    el('h2', {}, 'Queue ', el('span', { class: 'count' }, `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`)),
+    el('p', { class: 'queue-help' }, 'Forge starts eligible work from the top. To change the order, run ',
+      el('code', {}, 'forge next --move <item> --before <other>'), ' in the terminal. This page only shows the order.'),
+    rows.length ? el('div', { class: 'queue-list' },
+      el('div', { class: 'queue-columns', 'aria-hidden': 'true' },
+        el('span', {}, '#'), el('span', {}, 'Item'), el('span', {}, 'State'), el('span', {}, 'What happens next')),
+      el('ol', { class: 'queue-rows', role: 'list' }, rows.map(queueRow)))
+      : el('p', { class: 'queue-empty' }, kind === 'all' ? 'No items are in the queue.' : 'No items match this filter.'));
+}
+
 function stage([name, title], shown) {
   const rows = shown.stages[name];
   const head = el('h2', {}, title, el('span', { class: 'count' }, String(name === 'merged' ? shown.merged : rows.length)));
@@ -239,6 +286,7 @@ function refocus(name, options) {
 let last = [];
 
 function render(main, snapshot) {
+  const scroll = snapshot !== last[1] ? main.querySelector('.queue')?.scrollTop : null;
   last = [main, snapshot];
   const focused = document.activeElement?.dataset?.focus;
   const opening = list && !document.querySelector('.now .list');
@@ -247,11 +295,13 @@ function render(main, snapshot) {
     strip(shown),
     signoff(shown),
     el('div', { class: 'work' },
-      el('section', { class: 'pipeline', 'aria-label': 'In flight' }, switcher(),
-        el('div', { class: 'stages' }, STAGES.map((entry) => stage(entry, shown)))),
+      el('section', { class: 'pipeline', 'aria-label': 'In flight' },
+        el('div', { class: 'queue-controls' }, viewSwitcher(), switcher()),
+        view === 'queue' ? queue(shown) : el('div', { class: 'stages' }, STAGES.map((entry) => stage(entry, shown)))),
       full(shown) || rail(shown)),
     figures(shown));
   Board.show(screen);
+  if (scroll) screen.querySelector('.queue').scrollTop = scroll;
   if (opening) refocus('list');
   else if (focused && document.activeElement?.dataset?.focus !== focused) refocus(focused, { preventScroll: true }); // a redraw replaced it
 }

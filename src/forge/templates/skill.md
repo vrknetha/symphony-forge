@@ -35,6 +35,9 @@ In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, o
 Start with `forge next`. It says where things stand and gives the exact next command.
 Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
+It shows the first five work queue rows. Run `forge next --queue` to see every approved story
+part and started fix in order, with its state and what happens next or what it waits for.
+The board's Now page shows the same list when you choose Queue.
 If the current story plan removes a started part, `forge next` names its retained branch once.
 The part no longer holds files for other work. The owner decides when to delete the branch.
 If it names another coordinator session, use one chat to coordinate the repo.
