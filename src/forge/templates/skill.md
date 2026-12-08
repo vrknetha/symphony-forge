@@ -10,12 +10,11 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 ### Working style
 
-Reply in one or two lines unless the owner asks for more. Say what changed and what needs
-their attention. Give the exact next step when the owner has to act.
+Reply in one or two lines unless the owner asks for more. State changes, what needs attention,
+and any exact next step for the owner.
 
-Start a helper agent only for independent work that can run in parallel, or for
-a read across many files whose conclusion you need. Use the explorer for that read.
-Do a small lookup or a handful of tool calls yourself.
+Use a helper agent only for independent work that can run in parallel or for a read across
+many files. Use the explorer for that read. Do small lookups and tool calls yourself.
 
 When no one watches:
 
@@ -23,9 +22,10 @@ When no one watches:
 2. Answer questions the repo, the approved plan, or a recorded decision settles.
 3. Start ready work the runner cannot. Leave builds and close checks to the runner.
 4. Run `forge next --wait` for new stops, merges, and failures.
-   In Claude Code, keep one background wait. In Codex, use a short yield and
-   wait on the terminal session. In Antigravity, use a short async yield in the
-   sandbox and check until the command exits. Handle the result and restart in the same chat.
+   In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
+   returned terminal session. In Antigravity, use a short async yield in the sandbox and
+   check the command until it exits.
+   Restart the wait in the same coordinator chat after handling the results.
 
 Report once when every open item needs the owner or no work is left.
 If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
