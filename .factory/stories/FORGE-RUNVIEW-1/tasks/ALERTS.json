@@ -7,7 +7,7 @@
     "head": null,
     "start": "0e9b13daaf71c24d78b7df9e4c367ce3061c087e"
   },
-  "human_touches": 3,
+  "human_touches": 4,
   "known": [
     {
       "area": "plans/FORGE-RUNVIEW-1.md",
@@ -15,8 +15,8 @@
       "gain": 5,
       "harm": 3,
       "line": 20,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-runview",
       "round": 1,
       "security": false,
       "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
@@ -38,8 +38,8 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "796c4f8cfb99a272de2ae4085a7990ba45e15b6e1621c94a2781f77827a58919",
-    "changed": "b3e1dd2edc31bf5f57acb9a455d3068e6c7ded0370d85fcad2064e8875f7b571",
+    "branch_diff": "e401ae0c1c0d5dd88297e7bdf692233aed59cc7f649cb19922a109d123dd33d7",
+    "changed": "61baa18ad44e406960cd358d99b8a7392c376e17beef1e2c594de7180754974b",
     "commit": "b0823842a79a177c0dd915de804be9f106a3f240",
     "dismissals": [],
     "family": "antigravity",
@@ -50,6 +50,7 @@
       {
         "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Codex and Antigravity coordinators in new and upgraded repos still receive Claude-Code-only background wait instructions because the Antigravity live proof has not passed and the shared guide and new-repo test were not updated.\n\nRound 1 already raised this clause (`plans/FORGE-RUNVIEW-1.md:20`), and it remains not fixed:\n- While the owner's coordinator note waived the live Codex check after the authorized retry failed to refresh its ChatGPT access token, the live Antigravity CLI 1.5.26 wait-and-resume proof still did not pass. As recorded in the branch's Functional check and Proof list, the disposable Antigravity run hit `PermissionError` on `.git/forge/runner.guard` and `.git/forge/events.guard`, returned an already-recorded stop on one retry, returned 1,530 historical merge notices with no fresh stops on the next, and never delivered two distinct fresh stops to the same chat.\n- Because the guide change remained gated on that proof, `src/forge/templates/skill.md` (and synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) is unchanged: `src/forge/templates/skill.md:25-27` still restricts background `forge next --wait` to Claude Code, and `src/forge/templates/skill.md:158` still says \"No host can wake an idle chat.\".\n- `tests/test_runner_wait_for_stop.py:147-163` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) was not extended to check shipped Codex and Antigravity guide instructions.\n\nProposal to narrow the clause: either ask the owner to waive the live Antigravity check (as with Codex) and ship the shared guide update and new-repo test now, or narrow `ALERTS` to Windows desktop notices (Done-when 3) and defer Done-when 1 to a follow-up once Antigravity's `.git/forge/*.guard` permission error is resolved.",
         "file": "plans/FORGE-RUNVIEW-1.md",
+        "follow_up": "Split into follow-up fix review-findings-split-from-forge-runview",
         "gain": 5,
         "harm": 3,
         "line": 20,
@@ -60,10 +61,10 @@
     ],
     "id": "473ae5c2-9153-477d-bdf2-ee1185d38322",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T04:37:09.964311+00:00",
@@ -106,12 +107,26 @@
       "at": "2026-12-08T09:23:04.710871+00:00",
       "round": 5,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-08T09:34:01.708694+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 5,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-08T09:23:04.710871+00:00",
+    "by": "owner",
+    "choice": "split",
     "file": "plans/FORGE-RUNVIEW-1.md",
-    "wait_id": "2c427762-a8b3-4c52-95b5-10270625dd9d"
+    "fixes": [
+      "review-findings-split-from-forge-runview"
+    ],
+    "reason": "Owner chose split (8 Dec 2026): merge the Windows notice now; Codex and Antigravity wait-and-resume moves to its own fix, starting with Antigravity's .git/forge guard permission error.",
+    "wait_id": "2c427762-a8b3-4c52-95b5-10270625dd9d",
+    "worker_round": 5
   },
   "stuck": {
     "close": "62dff633-ea50-4157-b936-91558d07f40a",
@@ -124,9 +139,10 @@
   "touch_ids": [
     "664dc655a81478f7faf46378",
     "82e12f43d15f483cd087bcbf",
-    "91340d8725d08655b7ad175d"
+    "91340d8725d08655b7ad175d",
+    "ded2aaf7063137499aaa5d86"
   ],
   "touch_tracking": true,
-  "touches": 3,
+  "touches": 4,
   "worker": "codex"
 }
