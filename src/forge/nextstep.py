@@ -178,7 +178,7 @@ def next_step(args: Any) -> int:
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
         warnings = warning_read.result()
-        history = board._machine_history(top)
+        history = board._machine_history(top, queue=True)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts))
@@ -316,12 +316,11 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     for branch, path in sorted(trees.items()):
         kind, _, name = branch.partition("/")  # Older fix records can use forge/<name>.
         state = (repo.read_state(name, path) if kind in ("fix", "forge")
-                 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) else None)
+                 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
+                 and (history is None or repo.state_path(name) not in history["expired"]) else None)
         if state is not None:
             state = at_ref(top, name, state, prs.get(branch))
             if state.get("status") == "dropped" or name in promoted:
-                continue
-            if history is not None and repo.state_path(name) in history["expired"]:
                 continue
             if branch in merged_prs:
                 state = {**state, "status": "merged"}
@@ -339,7 +338,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         if (branch in trees or branch in merged_prs or kind not in ("fix", "forge")
                 or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
                 or history is not None and repo.state_path(name) in history["expired"]
-                or (repo.state_path(name) in history["states"] if history is not None  # merged
+                or (repo.state_path(name) in history.get("landed_fixes", history["states"]) if history is not None
                     else story.show(top, landed, repo.state_path(name)) is not None)):
             continue
         if state := remote_state(top, name, branch, prs.get(branch), history):
@@ -370,7 +369,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
                   "address in docs/product/BRIEF.md under ## Demo as - Address: <url>."]
     # Appended statistics never enter machine_next's first line or command.
     if (history is None or numbers) and repo.now()[:10] >= board.CHECK_DATE:
-        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"]))
+        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"], history))
     lines += [f"{path}: {reason}" for path, reason in refusals.items()]
     build = []
     if ((top / "forge.toml").is_file() and cfg["repo"] == "client"
