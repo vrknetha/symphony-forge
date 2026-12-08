@@ -41,7 +41,7 @@ def test_4_handback_restores_committed_settings_with_their_original_bytes(client
         client.git("commit", "-qam", "Commit the worker edit", cwd=folder)
 
         returned = host.forge("handback", "correct-spelling", "--round", number,
-                              "--subagent", "worker", "--text", "Committed.")
+                              "--subagent", "worker", "--text", "Report: Committed.")
         assert returned.returncode == 0, returned.stdout + returned.stderr
         assert (folder / "forge.toml").read_bytes() == original
         assert client.git("status", "--porcelain", cwd=folder) == ""
