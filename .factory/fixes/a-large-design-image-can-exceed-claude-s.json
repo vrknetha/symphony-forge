@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/claude_turn.py",
     "src/forge/worker.py",
@@ -63,7 +63,7 @@
     "tests/test_claude_agent_sdk_smoke.py",
     "tests/test_land.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T10:48:12.346887+00:00",
@@ -77,13 +77,18 @@
     {
       "at": "2026-12-08T11:12:25.015656+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T11:41:49.159740+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "8edd8958b31acf1148d5b02ee8c08e80b3d06756",
+    "close": "34761b08-3676-4e7d-a115-c4186ebf7d1b",
+    "head": "5b38e5a3f01c78d50db18e20ba415048102a0a61",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A large design image can exceed Claude\u2019s 1 MiB message limit and end a runner-started round with a generic exit message, leaving the owner unsure whether the item can be retried.",
