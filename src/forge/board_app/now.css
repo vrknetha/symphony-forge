@@ -212,10 +212,8 @@ main:not([hidden]):has(> .now) {
   background: var(--surface);
 }
 
-.queue h2, .queue-help, .queue-empty { margin: 0; padding: var(--space-3) var(--space-4); }
+.queue h2, .queue-empty { margin: 0; padding: var(--space-3) var(--space-4); }
 .queue h2 { flex: none; justify-content: flex-start; gap: var(--space-2); font-size: var(--size-region); }
-.queue-help { flex: none; border-bottom: 1px solid var(--line); color: var(--ink-2); }
-.queue-help code { color: var(--ink); font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .queue-empty { color: var(--ink-2); }
 
 .queue-list { min-height: 0; }
@@ -243,7 +241,20 @@ main:not([hidden]):has(> .now) {
 .queue-row[data-group] { border-left: 3px solid var(--moving); background: color-mix(in srgb, var(--moving) 6%, var(--surface)); }
 .queue-place { text-align: right; color: var(--ink-2); }
 .queue-item { min-width: 0; }
-.queue-title { margin: 0; display: block; font-size: var(--size-body); font-weight: 600; overflow-wrap: anywhere; }
+.queue-title {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.queue-title:hover { text-decoration: underline; }
 .queue-meta, .queue-group { margin: 0; color: var(--ink-2); font-size: var(--size-label); overflow-wrap: anywhere; }
 .queue-state { justify-self: start; border-radius: var(--radius-tag); padding: 0 var(--space-2); background: color-mix(in srgb, var(--waiting) 20%, var(--surface)); color: var(--ink); font-size: var(--size-label); line-height: 20px; }
 .queue-state[data-tone="moving"], .queue-state[data-tone="ready"], .queue-state[data-tone="needs-you"], .queue-state[data-tone="stuck"] { color: var(--surface); }

@@ -249,7 +249,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     refusals: dict[Path, str] = {}
     # Only forge next asks GitHub for scheduled runs; hooks stay offline. An open fix for a
     # failed run shows its own lines under it.
-    alerts = _failed_schedules(facts["failed"] if facts is not None else board_facts.failed_schedules(top)) if schedules else {}
+    alerts = (_failed_schedules(top, facts["failed"] if facts is not None else board_facts.failed_schedules(top))
+              if schedules else {})
     pinned: list[str] = []
 
     def claim(state: dict[str, Any]) -> list[str] | None:  # by the workflow file the fix's why names
@@ -434,7 +435,7 @@ def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
     return lines
 
 
-def _failed_schedules(runs: list[dict[str, Any]]) -> dict[str, list[str]]:
+def _failed_schedules(top: Path, runs: list[dict[str, Any]]) -> dict[str, list[str]]:
     """By workflow file: each failed scheduled or manual full run, with one fix to start or continue."""
     clean, alerts = board_facts.clean, {}
     for run in runs:

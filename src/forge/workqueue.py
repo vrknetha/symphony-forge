@@ -14,6 +14,7 @@ Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
 TRAIN = re.compile(r"Forge merge train: (.+) \(do not merge\)")
 NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
+PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
 
 
 def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full_run_failed: bool) -> list[Item]:
@@ -40,7 +41,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             state = story.state_of(top, key, story.plan_ref(top, key, history), history)
             if state.get("status") != "dropped":
                 plans[key] = None, state, ""
-    roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(top)}
+    main_checkout = Path(board.repo_root(top))
+    roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
     planned = {}
     names = {}
     for key in dict.fromkeys([*roadmap, *sorted(plans)]):
@@ -74,10 +76,17 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         state = history["best"].get(repo.state_path(item), {})
         return (state.get("title") or state.get("why") or "A fix with no name yet") if "/" not in item else "an earlier part"
 
-    owner_stops = {item: ("Held", "You paused this work.") if stops.stopped(top, item)
-                   else ("Needs you", "Choose when work should continue.")
-                   for item, _, _ in stops.open_list(top)}
-    root = machine.main_checkout(top).as_posix()
+    def owner_stop(item: str, reason: str, step: str) -> tuple[str, str]:
+        if stops.stopped(top, item):
+            return "Held", "You paused this work."
+        if step.startswith("Next: merge "):
+            return "Needs you", "Merge the pull request."
+        if reason.startswith(f"{item} "):
+            reason = "This work" + reason[len(item):]
+        return "Needs you", PART_KEY.sub(lambda match: f'“{title(match[0])}”', reason)
+
+    owner_stops = {item: owner_stop(item, reason, step) for item, reason, step in stops.open_list(top)}
+    root = main_checkout.as_posix()
     slot_waits = {run.get("item") for run in machine.entries()
                   if run.get("repo_root") == root and not machine._admitted(run)}
     result = []
@@ -173,17 +182,16 @@ def _unstarted(top: Path, item: str, spec: Item, history: Item, busy: dict[str, 
                title: Callable[[str], str]) -> tuple[str, str]:
     main = history["landed"]
     after, scope = task.cell_list(spec.get("After", "")), task.cell_list(spec.get("Scope", ""))
-    base, error = repo.command_fact(("can start", item, tuple(after), tuple(scope), main), top,
-                                    lambda: task.can_start(item, after, scope, busy, main, top))
+    _, error = repo.command_fact(("can start", item, tuple(after), tuple(scope), main), top,
+                                 lambda: task.can_start(item, after, scope, busy, main, top))
     pending = [dep for dep in task.waits_for(item, after, scope, busy) if not task._merged(main, dep, top)]
-    if error:
+    if pending or error:
         files = next((line.removeprefix("Scope overlap: ").rstrip(".") for line in str(error).splitlines()
                       if line.startswith("Scope overlap: ")), "")
         blockers = ", ".join(f'“{title(dep)}”' for dep in pending)
         detail = f" before changing {files}" if files else ""
         return "Waiting", f"Wait for {blockers} to merge{detail}." if blockers else "Wait for earlier work to merge."
-    detail = f' on top of “{title(pending[0])}”' if base and pending else ""
-    return "Can start now", f"Start building{detail}."
+    return "Can start now", "Start building."
 
 
 def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | None, full_run_failed: bool,
@@ -284,7 +292,8 @@ def _mark_groups(rows: list[Item], checks: dict[str, Item], prs: dict[str, Item]
         current = prs.get(branch, {})
         if (not branch.startswith("forge-merge-train/") or draft.get("isDraft") is not True
                 or current.get("isDraft") is not True or draft.get("headRefOid") != current.get("headRefOid")
-                or not (match := TRAIN.fullmatch(draft.get("title") or "")) or board._checks(draft, [])[0] != "running"):
+                or not (match := TRAIN.fullmatch(draft.get("title") or ""))
+                or board._checks(draft, [], legacy_train=True)[0] != "running"):
             continue
         members = list(dict.fromkeys(match[1].split(", ")))
         if len(members) < 2 or not all(repo.ITEM.fullmatch(item) for item in members):
@@ -302,7 +311,7 @@ def lines(queue: list[Item], *, preview: bool = False) -> list[str]:
     if not queue:
         return [] if preview else ["No work is in the queue."]
     count = len(queue)
-    result = [f"{count} {'item' if count == 1 else 'items'} · Forge starts the highest item that can start"]
+    result = [f"{count} {'item' if count == 1 else 'items'}"]
     for row in queue[:5] if preview else queue:
         group = f" · Group {row['group']}" if row["group"] else ""
         result.append(f"{row['place']:>2} {row['title']} [{row['key']}] · {row['state']} · {row['action']}{group}")

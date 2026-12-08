@@ -92,7 +92,7 @@ def _machine_prs(top: Path) -> list[Item]:
     return board_facts.machine_prs(top)
 
 
-def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list[Item]]:
+def _checks(pr: Item | None, required: list[str], *, legacy_train: bool = False) -> tuple[str, list[Item], list[Item]]:
     if not pr:
         return "unknown", [], []
     try:
@@ -113,6 +113,11 @@ def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list
         name = check.get("name") or check.get("context") or "Check"
         suite = check.get("checkSuite") or {}
         workflow = (suite.get("workflowRun") or {}).get("workflow") or {}
+        # Train drafts deliberately fail the Forge review guard while their tests run.
+        if legacy_train and (
+                check.get("context") == "forge-pr-check"
+                or (name == "Review pull request" and (workflow.get("name") or "").casefold() == "forge")):
+            continue
         workflow_id = workflow.get("id")
         if (workflow_id and suite.get("status") == "COMPLETED" and suite.get("conclusion")
                 and workflow_id not in workflows):
