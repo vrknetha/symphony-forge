@@ -1026,8 +1026,10 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
 
 
 def _numbers_prs(top: Path, github: Item | None, facts: Item | None) -> list[Item] | None:
-    # A failed slice leaves GitHub numbers unknown. A capped slice still contributes its rows.
-    if github is None or not github.get("available", True):
+    # A failed slice can reuse the board's recent inventory. A capped slice still contributes its rows.
+    if github is not None and not github.get("available", True):
+        github = board_facts.cached_prs(top)
+    if github is None:
         return None
     prs = list({(pr.get("number"), pr.get("headRefName")): pr
                 for pr in [*github["open"], *board_facts.merged_prs(github)]}.values())

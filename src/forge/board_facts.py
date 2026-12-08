@@ -294,6 +294,11 @@ def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Fu
     return github, pool.submit(checks)
 
 
+def cached_prs(top: Path) -> Item | None:
+    """Read the board's inventory within its usual cache lifetime, without a GitHub request."""
+    return _cached(top, "prs-cache", lambda _: None)
+
+
 def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: str = FIELDS,
         open_read: Future[list[Item] | None] | None = None) -> Item | None:
     """Open pull requests, and the merged ones searched one week at a time for six full weeks and
