@@ -1,6 +1,13 @@
 {
   "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
   "branch": "fix/a-large-design-image-can-exceed-claude-s",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25545-acdd-7943-9d8c-b414465e70d8",
+    "head": null,
+    "start": "96811a72dc37ba536f2d05994fb18e83403c1399"
+  },
   "done_when": "A runner-started Claude round completes after reading a design image whose message exceeds the old limit, and a message above the new limit produces a stop that names the buffer limit and leaves the item immediately retryable.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
