@@ -93,6 +93,8 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Show me progress" | `forge board` |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
+| "Hold this story" | `forge story drop <KEY> --later`. The runner pauses the remaining parts, even after a part merges. |
+| "Resume this story" | `forge story drop <KEY> --undo`. The runner can start the next part when it is ready. |
 | "Give this story or part to a developer" | `forge assign <KEY/TASK> <login>` for a part, or pass the story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |

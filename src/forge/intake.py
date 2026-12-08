@@ -17,8 +17,9 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "listing": '| `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |'},
             {"words": "story drop", "run": "story_drop", "changes_state": True, "position": 75,
              "help": "Drop or hold a story and keep its branches",
-             "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
-                      (("--undo",), {"action": "store_true"})],
+             "args": [(("key",), {}), (("--because",), {}),
+                      (("--later",), {"action": "store_true", "help": "Hold the story and pause its remaining parts."}),
+                      (("--undo",), {"action": "store_true", "help": "Resume a held story or restore a dropped story."})],
              "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |\n'
                         '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
                         '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
