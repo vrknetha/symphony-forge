@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "at": "2026-12-07T13:05:51.990277+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01HMSentKXKcsPEL6qGUAJU4",
+    "hash": "440c0bc8b8088edc7be878489fafd46ed40458a42a44616249646e20d9c85ace",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e2a-07b0-76c0-9593-18adbe26fc5a",
+    "head": null,
+    "start": "2059e170f3e9176f8da00ecbff353e355193c91c"
+  },
+  "doc": "plans/FORGE-TESTSETUP-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T01:00:03.812655+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:30:27.765927+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T01:53:35.017051+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T13:05:51.990476+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Run Forge tests faster and offline",
+  "touch_tracking": true,
+  "touches": 1
+}

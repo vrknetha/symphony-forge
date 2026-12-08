@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
+from conftest import ROOT, prepared_npm_environment
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
 from test_uistandards_canvas import _browser
@@ -72,6 +72,7 @@ def installed(tmp_path_factory):
     npm = shutil.which("npm")
     assert npm, "npm is required to run the rendered check in a real browser."
     done = subprocess.run([npm, "install", "--no-audit", "--no-fund", *wanted], cwd=root / "apps/web",
+                          env={**os.environ, **prepared_npm_environment(root)},
                           capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, "npm could not install the pinned browser tools:\n" + done.stdout + done.stderr
     return root

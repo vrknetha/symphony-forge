@@ -20,6 +20,7 @@ KEPT = [{"outcome": "follow-up", "file": file, "line": line, "title": f"Problem 
         for n, file in enumerate([*FILES, GONE], 1) for line in range(1, (n if file != GONE else 50) + 1)]
 
 FITS = r"""
+import os
 import json, sys
 from playwright.sync_api import expect, sync_playwright
 from axe_playwright_python.sync_playwright import Axe
@@ -35,7 +36,8 @@ def clean(page, why):
     assert not found, (why, [(v['id'], v['nodes'][0]['target']) for v in found])
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for scheme in ('light', 'dark'):
             page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)

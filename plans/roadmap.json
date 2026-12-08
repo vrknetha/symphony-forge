@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-LAYERS-1",
-      "title": "Give Forge four layers with one-way imports",
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
       "order": 137
     },
     {
@@ -982,6 +982,11 @@
     {
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
       "order": 137
     },
     {

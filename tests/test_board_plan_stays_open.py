@@ -34,12 +34,14 @@ STORY = "FIX-BOARD-FOLD-STAYS-OPEN"
 pytestmark = pytest.mark.platform
 
 SCRIPT = r"""
+import os
 import re, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 url, teammate, client = sys.argv[1:]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#item/SHOP')
@@ -200,8 +202,10 @@ LONG = PLAN.replace("Hostile:", "\n\n".join(f"Builder note {n}. " + "It says wha
                     + "\n\nHostile:", 1)
 
 PLAN_PAGE = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#item/SHOP')
@@ -247,8 +251,10 @@ def test_2_a_plan_keeps_its_scroll_selection_and_open_section_through_refreshes(
 
 
 OPENS = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         asked = []
@@ -285,8 +291,10 @@ def moving_machine(repo):
 
 
 RELEASES = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#releases')
@@ -344,8 +352,10 @@ MANY = MANY[:MANY.index("| SAVE |")] + "\n".join(
     for n in range(1, 31)) + "\n" + MANY[MANY.index("\nNew moving parts"):]
 
 FIRST_SCREEN = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url)
@@ -386,8 +396,10 @@ def test_5_the_first_screen_keeps_the_scroll_of_its_long_list_through_refreshes(
 OLDER_PLAN = DOC.replace("| SHOW |", "| OLD | Remember old baskets | Old baskets stay | 1 | `src/old.py` | `tests/test_old.py` | none | no |\n| SHOW |", 1)
 
 OLDER = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         old = page.get_by_role('button', name='Remember old baskets')
@@ -430,9 +442,11 @@ def test_6_a_storys_full_page_keeps_the_parts_merged_over_a_week_ago(client, gh,
 AGAIN = "https://github.com/acme/shop/actions/runs/42"
 
 FAILED_AGAIN = r"""
+import os
 again = sys.argv[4]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         context = browser.new_context(viewport={'width': 1440, 'height': 900})
         context.route('https://github.com/**', lambda route: route.fulfill(

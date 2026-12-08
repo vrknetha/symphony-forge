@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import stat
@@ -28,6 +29,51 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+_prepared_tools: dict[str, str] = {}
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
+    if directory is None:
+        return
+    setup = runpy.run_path(str(ROOT / "scripts/prepare_test_tools.py"))
+    path = Path(directory).expanduser().resolve()
+    try:
+        prepared = setup["prepared_environment"](path)
+    except ValueError as error:
+        raise pytest.UsageError(f"FORGE_TEST_TOOLS_DIR={path}: {error}. "
+                                f'Run {setup["SETUP"]} "{path}" with network access.') from error
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    for name, value in prepared.items():
+        environment.setenv(name, value)
+        environment.setitem(_prepared_tools, name, value)
+
+
+def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    cache = tmp_path / "npm-cache"
+    cache.mkdir(exist_ok=True)
+    downloads = cache / "_cacache"
+    if not downloads.exists():
+        source = Path(_prepared_tools["npm_config_cache"]) / "_cacache"
+        if os.name == "nt":
+            shutil.copytree(source, downloads)
+        else:
+            downloads.symlink_to(source, target_is_directory=True)
+    if os.name == "nt":  # Match the keys in os.environ before merging into a child environment.
+        return {"NPM_CONFIG_CACHE": str(cache), "NPM_CONFIG_OFFLINE": "true"}
+    return {"npm_config_cache": str(cache), "npm_config_offline": "true"}
+
+
+def prepared_pnpm_environment(store_key: str) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    return {"COREPACK_HOME": _prepared_tools["COREPACK_HOME"],
+            store_key: _prepared_tools["npm_config_store_dir"]}
 
 IDLE_MACHINE = """from forge import machine
 machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)

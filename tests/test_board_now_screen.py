@@ -25,6 +25,7 @@ STAGE = {"unstarted": "Planned", "started": "Planned", "Not started": "Planned",
          "merged": "Merged", "done": "Merged"}
 
 BROWSER = r"""
+import os
 import json, re, sys
 from datetime import datetime
 from axe_playwright_python.sync_playwright import Axe
@@ -95,7 +96,8 @@ def accessible(page):
     assert not found, [(v['id'], [n['target'] for n in v['nodes']][:3]) for v in found]
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = opened(browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme='light'), url, 'light')
         if mode == 'client':
