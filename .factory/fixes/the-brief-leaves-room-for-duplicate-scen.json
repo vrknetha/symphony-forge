@@ -1,0 +1,21 @@
+{
+  "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
+  "branch": "fix/the-brief-leaves-room-for-duplicate-scen",
+  "done_when": "In the first release after v1.2.59, generated briefs for new, adopting, and upgrading clients call for one primary test per behaviour at the strongest boundary, limit duplicate scenarios without a test-to-code line ratio, and rule out assertions that pass when the behaviour never occurs or pin exact counts of incidental text.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_builder_brief_limits_duplicate_scenarios.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T16:28:39.644350+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The brief leaves room for duplicate scenarios, ordering checks that pass without sending the message, and checks that pin the exact count of incidental prompt text."
+}
