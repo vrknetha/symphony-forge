@@ -39,6 +39,7 @@ else:
 ])
 def test_3_local_reviews_installs_the_reader_sdk(repo, gh, tmp_path, monkeypatch,
                                                   tools, reader, command):
+    repo.enable_sdks()
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     (client / "forge.local.toml").write_text(

@@ -92,6 +92,7 @@ COMMITS = '''if options.permission_mode != "plan" and not int(os.environ.get("ST
 
 @pytest.fixture
 def land(env, tmp_path):
+    env.repo.enable_claude_sdk()
     root = Path(__file__).resolve().parent
     stub = (root / "stubs" / "claude_agent_sdk.py").read_text("utf-8")
     module = env.repo.bin / "claude_agent_sdk" / "__init__.py"

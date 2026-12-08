@@ -74,6 +74,7 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
                'checks = ["tests", "forge-pr-check"]\n')
     repo.write("apps/web/package.json", "{}")
     assert {f"{host}/skills/{name}/SKILL.md" for host in (".claude", ".codex") for name in WEB} <= expected.keys()
+    repo.enable_sdks()
     packages = (next(dist.glob("*.whl")), next(dist.glob("*.tar.gz")), ROOT)
     for kind, package in zip(("wheel", "sdist", "editable"), packages):
         env = tmp_path / kind

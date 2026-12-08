@@ -62,9 +62,9 @@ def wheel_command(installed, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("flow", ["close", "canvas-signoff"])
-def test_3_core_closes_work_offline(flow, repo, request, wheel_command, monkeypatch, tmp_path):
+def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     if flow == "canvas-signoff":
-        run, dist = wheel_command
+        run, dist = request.getfixturevalue("wheel_command")
         fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
         created = run("decision", "new", "client-signoff", cwd=fix)
         assert created.returncode == 0, created.stdout + created.stderr
@@ -92,11 +92,6 @@ def test_3_core_closes_work_offline(flow, repo, request, wheel_command, monkeypa
         return
 
     env = request.getfixturevalue("env")
-    run, _ = wheel_command
-    help_result = run("--help")
-    assert help_result.returncode == 0 and "init" in help_result.stdout
-    assert "--starter" in run("init", "--help").stdout
-    assert run("--version").stdout.startswith("forge v")
     config = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml",
                'repo = "client"\nstage = "prototype"\n' + config.read_text("utf-8"))
@@ -115,6 +110,11 @@ def test_3_core_closes_work_offline(flow, repo, request, wheel_command, monkeypa
     env.repo.git("pull", "-q", "--ff-only", str(where), "HEAD", cwd=landing)
     env.repo.git("push", "-q", "origin", "main", cwd=landing)
     env.repo.git("pull", "-q", "--ff-only")
+    run, _ = request.getfixturevalue("wheel_command")
+    help_result = run("--help")
+    assert help_result.returncode == 0 and "init" in help_result.stdout
+    assert "--starter" in run("init", "--help").stdout
+    assert run("--version").stdout.startswith("forge v")
     # Give the installed command the same idle machine as the source command.
     (tmp_path / "sitecustomize.py").write_text(
         "import os\nif hasattr(os, 'getloadavg'):\n    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
