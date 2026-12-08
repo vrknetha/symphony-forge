@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-PART-SIZING.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-08T16:36:33.625663+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Size story parts by outcome and hand-edited files",
+  "touch_tracking": true,
+  "touches": 0
+}
