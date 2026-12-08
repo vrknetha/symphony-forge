@@ -25,7 +25,7 @@ from test_story import worktree
 # GitHub would, and every other call answered by the stub's queued responses.
 GH = '''#!PYTHON
 import json, pathlib, subprocess, sys, tempfile, time, zlib
-from json_log import append_json
+from json_log import append_json, write_snapshot
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = REMOTE
@@ -69,7 +69,7 @@ def pr(key):
 
 def save(found, **change):
     found = {**found, **change}
-    (here / ("pr-%d.json" % found["number"])).write_text(json.dumps(found))
+    write_snapshot(here / ("pr-%d.json" % found["number"]), json.dumps(found))
 
 
 def checks_file(key):

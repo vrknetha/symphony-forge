@@ -164,25 +164,17 @@ def next_step(args: Any) -> int:
     story.worktrees(top)
     # Other network reads run while the migration warning check refreshes Git refs.
     with ThreadPoolExecutor(max_workers=6) as pool:
-        open_fields = "headRefName,headRefOid,body,url,isDraft"
-        open_read = pool.submit(board_facts._listing, top, "open", fields=open_fields)
-        github_read = pool.submit(board_facts.prs, top, fresh=True,
-                                  merged_fields="headRefName",
-                                  open_fields=open_fields, open_read=open_read)
-        def checks():
-            if open_read.result() == []:
-                return []  # A complete empty inventory has no open PR checks to read.
-            return board._machine_prs(top)
+        github_read, checks_read = board_facts.queue_prs(top, pool, numbers=repo.now()[:10] >= board.CHECK_DATE)
         pending = {"alerts": pool.submit(_failed_schedules, top),
-                   "checks": pool.submit(checks), "github": github_read}
+                   "checks": checks_read, "github": github_read}
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
         warnings = warning_read.result()
-        history = board._machine_history(top)
+        history = board._machine_history(top, queue=True)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts))
-    lines += machine.removed_part_lines(top, history)
+    lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
     print("\n".join(owner_choices.first(top, step + notice + lines, (facts["github"] or {}).get("open", []))))
@@ -314,14 +306,13 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         lines += found
     lines += unassigned_starts
     for branch, path in sorted(trees.items()):
-        kind, _, name = branch.partition("/")  # forge/<name> is migrate's fix
+        kind, _, name = branch.partition("/")  # Older fix records can use forge/<name>.
         state = (repo.read_state(name, path) if kind in ("fix", "forge")
-                 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) else None)
+                 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
+                 and (history is None or repo.state_path(name) not in history["expired"]) else None)
         if state is not None:
             state = at_ref(top, name, state, prs.get(branch))
             if state.get("status") == "dropped" or name in promoted:
-                continue
-            if history is not None and repo.state_path(name) in history["expired"]:
                 continue
             if branch in merged_prs:
                 state = {**state, "status": "merged"}
@@ -339,7 +330,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         if (branch in trees or branch in merged_prs or kind not in ("fix", "forge")
                 or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
                 or history is not None and repo.state_path(name) in history["expired"]
-                or (repo.state_path(name) in history["states"] if history is not None  # merged
+                or (repo.state_path(name) in history.get("landed_fixes", history["states"]) if history is not None
                     else story.show(top, landed, repo.state_path(name)) is not None)):
             continue
         if state := remote_state(top, name, branch, prs.get(branch), history):
@@ -370,7 +361,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
                   "address in docs/product/BRIEF.md under ## Demo as - Address: <url>."]
     # Appended statistics never enter machine_next's first line or command.
     if (history is None or numbers) and repo.now()[:10] >= board.CHECK_DATE:
-        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"]))
+        lines.append(board.numbers_line(top, _report_config(top, refusals)["checks"], history, facts))
     lines += [f"{path}: {reason}" for path, reason in refusals.items()]
     build = []
     if ((top / "forge.toml").is_file() and cfg["repo"] == "client"
@@ -1118,15 +1109,12 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
     switch = (state.get("why"), state.get("done_when")) == (close.WHY, close.DONE)
     if status == "started" and path and state.get("kind") == "fix" and not unbuilt_fix(item, state, path):
         sentence, step = "{label} has a work commit.", "forge close {item}"
-    if (status == "ready" and state.get("kind") != "migrate" and not switch
-            and repo.merge_setting(top) == "agent"):
+    if status == "ready" and close.merger(top, state) == "agent":
         sentence, step = "{label} is ready to merge.", "forge merge {item}"
     if status == "started" and state.get("kind") == "story-done":  # Forge made the change already
         sentence, step = "{label} records a finished story's outcome.", "forge close {item}"
     if status == "started" and switch:
         sentence, step = "{label} is started.", "the repo owner runs forge merge enable in their own terminal"
-    if status == "started" and state.get("kind") == "migrate":  # forge migrate made it already
-        sentence, step = "{label} moves this repo to the new Forge.", "forge close {item}"
     values = {"item": item, "label": label, "status": status,
               "reason": str(state.get("reason") or "it has serious findings or red checks").rstrip(".")}
     if status == "fixing":

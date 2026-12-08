@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import github, repo
 
 REFUSALS = {
     "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
@@ -28,6 +28,7 @@ REFUSALS = {
     "timeout": ("On the pull request, the tests ran out of time{duration}.",
                 "rerun the tests job, or split the suite, then forge close {item}"),
     "not_green": ("The checks are not green yet: {reason}.", "forge close {item}"),
+    "connection": ("GitHub did not answer while Forge was checking status.", "forge close {item}"),
     "wait_ended": ("The check wait ended: {reason}. No decision is needed. "
                    "Run forge land again to resume without restarting checks.", "forge land {item}"),
     "no_start": ("The review check failed to start on GitHub.",
@@ -158,7 +159,6 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
                          round=worker_round) as result:
         result.update(outcome="unknown", state="unknown")
         try:
-            from forge import github
             with github.check_wait(top, slot) as (admit, waiting):
                 _wait(top, item, sha, names, branch, progress, result, waiting, admit,
                       retry_review=command == "close")
@@ -191,7 +191,6 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
     (a running wait lends the land queue place back) and needs no change to the workflow.
     A workflow can be queued before its job checks exist. Inspect the branch's recent
     workflows too, including retries on earlier heads with the same code."""
-    from forge import github
     with github.check_wait(top, slot) as (admit, waiting):
         _let_finish(top, item, sha, names, branch, waiting, admit)
 
@@ -298,6 +297,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
     queued_since = None
     requested: set[int] = set()
     review_retry = None
+    connection_delays = iter((1, 2, 4))
     cache = (repo.forge_dir(top) / f"check-wait-{repo.blob_hash(branch + sha)}.json"
              if progress else None)
     while True:
@@ -348,6 +348,15 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             running = review_state == PENDING or any(state == PENDING for _, state in seen)
             result["state"] = "running" if running else "queued" if queued else "unknown"
         except repo.Refused as error:
+            if error.entry is REFUSALS["connection"]:
+                delay = next(connection_delays, None)
+                if delay is None or time.monotonic() + delay >= deadline:
+                    raise
+                if delay == 1:
+                    print("Waiting for GitHub to answer. Forge will retry the check status.", flush=True)
+                waiting(False)
+                time.sleep(delay)
+                continue
             if cache is not None and error.entry is not REFUSALS["not_green"]:
                 cache.unlink(missing_ok=True)
             if not progress or error.entry is not REFUSALS["not_green"]:
@@ -355,6 +364,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             result["state"] = "unknown"
             reason = str(error).split("\n", 1)[0].removeprefix("The checks are not green yet: ").rstrip(".")
         else:
+            connection_delays = iter((1, 2, 4))
             if not reason:
                 if cache is not None:
                     cache.unlink(missing_ok=True)  # The next gate must check green answers again.
@@ -420,6 +430,8 @@ def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
         seen, snapshot, runs, statuses = _seen(top, item, sha)
         shown = repo.run("gh", "pr", "view", branch, "--json",
                          "mergeable,headRefOid,number,headRefName", cwd=top, timeout=60)
+        if shown.returncode == github.CONNECTION_FAILED:
+            repo.refuse(REFUSALS["connection"], item=item)
         try:
             pr = json.loads(shown.stdout) if shown.returncode == 0 else None
         except ValueError:
@@ -450,7 +462,8 @@ def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
             value = None
             try:
                 saved = json.loads(cache.read_text(encoding="utf-8"))
-                if (0 <= time.monotonic() - saved["at"] < min(POLL, 60)
+                age = 1 if saved["status"] == REFUSALS["connection"][0] else min(POLL, 60)
+                if (0 <= time.monotonic() - saved["at"] < age
                         and (isinstance(saved["status"], str) or len(saved["status"]) == 5)):
                     value = saved["status"]
             except (OSError, ValueError, KeyError, TypeError):
@@ -459,12 +472,15 @@ def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
                 try:
                     value = read()
                 except repo.Refused as error:
-                    value = str(error)  # An outage must not make every waiter poll again.
+                    # Share failures briefly so every waiter does not poll at once.
+                    value = REFUSALS["connection"][0] if error.entry is REFUSALS["connection"] else str(error)
                 temp = cache.with_suffix(".tmp")
                 temp.write_text(json.dumps({"at": time.monotonic(), "status": value}), encoding="utf-8")
                 os.replace(temp, cache)
         finally:
             codex._unlock(guard)
+    if value == REFUSALS["connection"][0]:
+        repo.refuse(REFUSALS["connection"], item=item)
     if isinstance(value, str):
         raise repo.Refused(value, "", entry=REFUSALS["not_green"])
     return value
@@ -876,6 +892,8 @@ def _ask(top: Path, item: str, field: str, endpoint: str, *options: str,
     # --paginate with "<field>[]" prints one JSON object per line across all pages.
     done = repo.run("gh", "api", *(["--paginate"] if paginate else []),
                     "--jq", f"{field}[]", *options, endpoint, cwd=top, timeout=60)
+    if done.returncode == github.CONNECTION_FAILED:
+        repo.refuse(REFUSALS["connection"], item=item)
     try:
         text = done.stdout.strip()
         found = (json.loads(text) if text.startswith("[")

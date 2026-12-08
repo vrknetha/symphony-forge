@@ -904,6 +904,11 @@
       "order": 137
     },
     {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
       "key": "FORGE-MERGEBASE-1",
       "title": "Test pull requests together before they merge",
       "order": 137
@@ -983,6 +988,31 @@
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
       "order": 137
+    },
+    {
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
+      "order": 137
+    },
+    {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGENTEFF-1",
+      "title": "Simplify agent calls and speed up documentation reviews",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
+      "order": 137
+    },
+    {
+      "key": "FORGE-RETIREMIGRATE-1",
+      "title": "Retire the old Forge migration command",
+      "order": 138
     }
   ],
   "epics": [

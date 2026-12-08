@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from forge import machine, releases, repo, stops, story, task, time_records
+from forge import board_facts, machine, releases, repo, stops, story, task, time_records
 
 STALE_DAYS = 3
 MERGED = "merged and waiting for a release"
@@ -54,17 +54,6 @@ def answered_titles(lines: list[str]) -> set[str]:
             if (match := _DATED.fullmatch(line)) and match[2].startswith("Answered: ")}
 
 
-def _merges(top: Path, landed: str) -> dict[str, tuple[str, str]]:
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%H %cI%x00", "--name-only", landed, "--",
-                   ".factory/stories", ".factory/fixes", cwd=top).split("\0")[1:]
-    merges = {}
-    for header, paths in zip(log[::2], log[1::2]):
-        commit, date = header.split()
-        merges.update({path: (commit, date) for path in paths.splitlines() if path.endswith(".json")})
-    return merges
-
-
 def _start_at(state: dict[str, Any]) -> str:
     return next((step.get("at", "") for step in state.get("steps", []) if step.get("step") == "start"), "")
 
@@ -79,7 +68,7 @@ def _moved(top: Path, landed: str, tips: list[str], dates: list[str], fallback: 
 
 
 def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None = None,
-         previous_tag: str | None = None) -> list[dict[str, Any]]:
+         previous_tag: str | None = None, queue: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     default_ref = story.landed_ref(top)
     landed = tagged or default_ref
     tips = _refs(top, landed)
@@ -95,6 +84,8 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
     for ref in tips:
         if ref.startswith("fix/") and (match := repo.ITEM.fullmatch(ref[4:])) and match["fix"]:
             fix_paths.add(repo.state_path(match["fix"]))
+    if queue is not None:
+        fix_paths.difference_update(queue["omitted_fixes"])
     idea_refs = [landed, *tips]
     specs = [f"{ref}:{_IDEAS}" for ref in idea_refs] + [f"{landed}:plans/roadmap.json"]
     story_refs = {key: [ref for ref in (f"story/{key}", f"origin/story/{key}") if ref in tips]
@@ -104,6 +95,8 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
         for ref in [landed, *refs]:
             specs.extend((f"{ref}:{repo.state_path(key)}", f"{ref}:plans/{key}.md"))
     for path in sorted(fix_paths):
+        if queue is not None and path in queue["states"]:
+            continue
         ref = landed if path in paths else f"fix/{Path(path).stem}"
         specs.append(f"{ref}:{path}")
     blobs = repo.blob_texts(top, specs)
@@ -111,7 +104,7 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
         for spec, content in blobs.items():
             if spec.endswith(".json") and not isinstance(json.loads(content), dict):
                 raise ValueError(f"{spec} does not contain an object")
-    merges = _merges(top, landed)
+    merges = queue["merges"] if queue is not None else board_facts.merge_dates(top, landed)[1]
 
     def full_ref(ref: str) -> str:
         return ("refs/remotes/" if ref.startswith("origin/") else "refs/heads/") + ref
@@ -126,20 +119,13 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
 
     result: list[dict[str, Any]] = []
     story_keys = set()
-    unreleased: set[str] | None = None
+    unreleased = queue["unreleased"] if queue is not None else None
 
     def delivery(key: str, title: str, item_paths: list[str]) -> None:
         nonlocal unreleased
         changes = [merges[path] for path in item_paths if path in merges]
         if changes and unreleased is None:
-            tags = [previous_tag] if previous_tag else []
-            if tagged is None:
-                tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
-                        if releases.VERSION.fullmatch(tag)]
-            # Merge records share a first-parent chain. A tag on a later commit covers earlier work.
-            unreleased = (set(repo.git("rev-list", "--first-parent", landed,
-                                       *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
-                          if tags else {commit for commit, _ in merges.values()})
+            unreleased = board_facts.unreleased_commits(top, landed, merges, tagged, previous_tag)
         if unreleased is None or not changes or any(commit in unreleased for commit, _ in changes):
             moved = max((date for _, date in changes), key=time_records.when, default="")
             result.append(dict(key=key, title=title, state=MERGED, moved=moved))
@@ -191,7 +177,9 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
         name = Path(path).stem
         branch = f"fix/{name}"
         ref = landed if path in paths else branch
-        record = story.json_of(blobs.get(f"{ref}:{path}"))
+        record = queue["states"].get(path) if queue is not None else None
+        if record is None:
+            record = story.json_of(blobs.get(f"{ref}:{path}"))
         if not record or record.get("status") == "dropped":
             continue
         title = record.get("why") or name
@@ -292,7 +280,11 @@ def session_lines(top: Path) -> list[str]:
 
 
 def next_lines(top: Path, history: dict | None = None) -> list[str]:
-    items = rows(top, landed_paths=set(history["states"]) if history is not None else None)
+    queue = history if history is not None and "landed_fixes" in history else None
+    paths = set(history["states"]) if history is not None else None
+    if queue is not None:
+        paths = set(queue["states"]) | queue["landed_fixes"]
+    items = rows(top, landed_paths=paths, queue=queue)
     lines = []
     merged = []
     for row in items:

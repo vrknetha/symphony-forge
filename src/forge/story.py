@@ -109,7 +109,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 # --- commands ------------------------------------------------------------------------------
 
 
-def new(args: Any) -> int:
+def new(args: Any, render: Callable[[str], str] = str) -> int:
     top, key, fix = repo.root(), args.key, args.from_fix
     if not KEY.fullmatch(key):
         repo.refuse(REFUSALS["bad_key"], key=key)
@@ -145,7 +145,10 @@ def new(args: Any) -> int:
     path = add_worktree(top, f"story/{key}", repo.default_branch(top))
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    _write(path / doc, text.safe_substitute(title=title, why=why, done=done, tasks=row, **design.handoff(path)))
+    from forge.intake import save_first_plan
+
+    save_first_plan(top, key, path, render(text.safe_substitute(
+        title=title, why=why, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
