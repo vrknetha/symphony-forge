@@ -13,6 +13,20 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b2cbab88592987e63cb23a7d84111d69385aad15eb609940e8ced3cc71adfca0",
+    "changed": "8b39153d1aec304bc77b56e8e0bc2ecaab96ef8d664346baa27cea06e3a9087f",
+    "commit": "fdf6da71b42786de58ed50a048061ea873169662",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "455884e2-335e-4815-a24e-e6eaec85cfc1",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/planrun.py",
@@ -22,7 +36,7 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_tools_native_work.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T11:52:43.155990+00:00",
@@ -32,6 +46,10 @@
       "at": "2026-12-08T11:54:08.681750+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T12:19:24.351952+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
