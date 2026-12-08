@@ -32,6 +32,17 @@
       "item": "FORGE-RUNVIEW-1/VIEW",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/runner_windows_console.py\tWindows console test wrapper triggers ValueError in os.get_terminal_size",
+      "kind": "edge",
+      "path": "tests/runner_windows_console.py",
+      "line": 244,
+      "text": "Windows console test wrapper triggers ValueError in os.get_terminal_size",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/VIEW",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
