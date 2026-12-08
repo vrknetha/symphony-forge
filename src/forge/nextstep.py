@@ -443,6 +443,9 @@ def _failed_schedules(runs: list[dict[str, Any]]) -> dict[str, list[str]]:
         workflow, branch = clean(run["workflow"]), clean(run["branch"])
         kind = "manual" if run.get("event") == "workflow_dispatch" else "scheduled"
         why = f"The {kind} {workflow} run fails on {branch}"
+        if run["full_run"] and board_facts.full_run_repaired(top, run, why):
+            alerts[key] = [f"The repair merged. Wait for the next full test result on {run['branch']}."]
+            continue
         jobs = "; ".join(clean(job) for job in run["jobs"]) or "its failed jobs"
         done = f"{jobs} of the {kind} {workflow} workflow pass again on the next {kind} run on {branch}"
         mark = "Needs you: " if run["full_run"] else ""

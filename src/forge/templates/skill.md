@@ -883,9 +883,10 @@ Use `forge assign <KEY/TASK> <login>` to assign a part.
 
 ## Hotspots
 
-If `forge next` gives a fix command for a file that keeps breaking or a failed full test run,
-start that fix without asking. See [hotspots and owner decisions](run-reference.md#hotspots)
-for spotted items, review and read stops, and merge retries.
+Start the hotspot and full test fixes that `forge next` suggests without asking.
+After a full test repair merges, wait for a new result. The review workflow log shows
+the run link or the command to start the tests.
+See [hotspots and owner decisions](run-reference.md#hotspots).
 
 ## Check-back
 
