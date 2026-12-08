@@ -1,0 +1,19 @@
+{
+  "base": "2d93885de324f93768a268e02499cbedc9b6d5a4",
+  "branch": "fix/review-findings-split-from-forge-runview",
+  "done_when": "A review no longer finds: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T09:33:37.675604+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Review findings split from FORGE-RUNVIEW-1/ALERTS: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)"
+}
