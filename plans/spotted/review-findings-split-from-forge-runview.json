@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tplans/FORGE-RUNVIEW-1.md\tNot done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.\tFORGE-RUNVIEW-1/ALERTS",
+      "kind": "bug",
+      "path": "plans/FORGE-RUNVIEW-1.md",
+      "line": 20,
+      "text": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "from": "blocking",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-runview"
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tSandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 325,
+      "text": "Sandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
+      "from": "review",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/sync.py\tAdding .forge/wait/ in sync.ignore_local breaks starter and upgrade .gitignore tests",
+      "kind": "edge",
+      "path": "src/forge/sync.py",
+      "line": 411,
+      "text": "Adding .forge/wait/ in sync.ignore_local breaks starter and upgrade .gitignore tests",
+      "from": "review",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTest: skill.md wait rewrite breaks test_6_wait_keeps_saved_stops_on_a_new_repo and leaves shipped guide untested",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 25,
+      "text": "Test: skill.md wait rewrite breaks test_6_wait_keeps_saved_stops_on_a_new_repo and leaves shipped guide untested",
+      "from": "review",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
