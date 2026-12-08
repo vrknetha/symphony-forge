@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -240,15 +241,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         return 0
     later = bool(record.get("read_hash"))
     if is_story:
-        parsed = _parsed(_text(doc), rel)
-        approval = (repo.read_state(target, top) or {}).get("approval") or {}
-        if approval.get("hash") != approval_hash(_text(doc)):
-            plan_scope.check(parsed["tasks"])
-    if (later and is_story and doc_hash != record["read_hash"] and passed(record, findings)
-            and not changed_since_read(record["read_hash"], doc_hash, _text(doc), top)):
-        repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
-    if is_story:
         text = _text(doc)
+        parsed = _parsed(text, rel)
+        approval = (repo.read_state(target, top) or {}).get("approval") or {}
+        if approval.get("hash") != approval_hash(text):
+            plan_scope.check(parsed["tasks"])
+        if (later and doc_hash != record["read_hash"] and passed(record, findings)
+                and not changed_since_read(record["read_hash"], doc_hash, text, top)):
+            repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
         if len(parsed["done"]) > 6 and approval.get("hash") != approval_hash(text):
             repo.refuse(REFUSALS["too_many_results"])
         design.check(top, text)
@@ -260,8 +260,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     saved = codex.record(top, target, "Grill")
     recorded = ("codex" if record.get("conversation") else "claude" if record.get("session") else
                 record.get("reader", "").split(" ")[0])
-    if not recorded:
-        recorded = "codex" if saved.get("conversation") else "claude" if saved.get("claude") else ""
+    recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
@@ -346,6 +345,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
               "model": chosen.get("model", "its own default model"),
               "reason": f"{selector} is {reader}" if config.get("reviews") or config["tools"] != "both" else
                         "the reader is this session's tool"}
+    if is_story and later and changed_since_read(record["read_hash"], read_hash, fill["doc"], top):
+        print(f"{rel} changed. It needs another cold read.", file=sys.stderr if is_native else None, flush=True)
     if is_native:
         return native.offer(top, target, result, prompt, fresh_prompt, why,
                             repo.models(config, "grill", reader))
