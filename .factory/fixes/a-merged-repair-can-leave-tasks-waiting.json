@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/board_facts.py",
     "src/forge/land.py",
@@ -17,13 +18,25 @@
     "tests/test_main_has_only_nightly_tests.py",
     "tests/test_nightly_result_controls_merges.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T03:35:44.979846+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T03:48:16.149570+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "77d791c5ca9b072691f1e49b5049ca9a70176b63",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A merged repair can leave tasks waiting for a full test run on the default branch while Forge suggests a second repair for the same failure."
+  "why": "A merged repair can leave tasks waiting for a full test run on the default branch while Forge suggests a second repair for the same failure.",
+  "worker": "codex"
 }
