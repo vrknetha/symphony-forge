@@ -1,0 +1,64 @@
+{
+  "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
+  "branch": "fix/a-retry-reports-the-claude-process-but-h",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25581-1dbf-7670-80ea-df5459ec5303",
+    "head": null,
+    "start": "a0828acf3336b3f5d5cce964652d590483291cce"
+  },
+  "done_when": "Retrying work on an open native round prints its saved brief path and handback step, and Forge explains that a plan edit requires another cold read before or as that read starts.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b2cbab88592987e63cb23a7d84111d69385aad15eb609940e8ced3cc71adfca0",
+    "changed": "8b39153d1aec304bc77b56e8e0bc2ecaab96ef8d664346baa27cea06e3a9087f",
+    "commit": "fdf6da71b42786de58ed50a048061ea873169662",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "455884e2-335e-4815-a24e-e6eaec85cfc1",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/planrun.py",
+    "src/forge/round_notes.py",
+    "src/forge/story.py",
+    "tests/test_readloop_gates.py",
+    "tests/test_runner_plans_a_story_to_approval.py",
+    "tests/test_tools_native_work.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T11:52:43.155990+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T11:54:08.681750+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T12:19:24.351952+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "fc003df60af68eb495e1a649f6aa87353b6bc218",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "A retry reports the Claude process but hides the open round\u2019s brief and handback step, and a plan edit can trigger another cold read without an explanation at launch.",
+  "worker": "codex"
+}

@@ -149,8 +149,8 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(result.stdout + result.stderr, end="")
+            stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        print(result.stderr, end="")
         if (folder / notes).is_file():
             repo.commit_state(f"Save the cold read of {key}", notes, state, top=folder)
         # The next pass reads the persisted stop and sends the question.
