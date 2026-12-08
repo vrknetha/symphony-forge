@@ -190,16 +190,25 @@ def watch(args: Any, checkout: str) -> int:
                 except Exception:
                     status = ("Forge did not answer." if last_good is None else
                               f"Last update {_age(time.monotonic() - last_good)} ago. Forge did not answer.")
-                width = max(1, os.get_terminal_size(sys.stdout.fileno()).columns - 1)
+                size = os.get_terminal_size(sys.stdout.fileno())
+                width = max(1, size.columns - 1)
+                body_limit = max(0, size.lines - 1)
                 clock, lines, meters, stop_rows = frame
                 gap = width - len(header) - len(clock)
                 screen = [_fit(header if gap < 2 else header + " " * gap + clock, width)]
                 if status:
                     screen.extend(wrap(status, width=width))
                 for index, line in enumerate(lines):
+                    remaining_rows = body_limit - len(screen)
+                    if remaining_rows <= 0:
+                        break
+                    if index >= stop_rows:
+                        # Leave room for the first run under a heading and both lines of each run.
+                        if (not line and remaining_rows < 4) or (line.startswith(("● ", "○ ")) and remaining_rows < 2):
+                            break
                     if index < stop_rows and line.startswith("  "):
                         wrapped = wrap(line.strip(), width=max(1, width - 2))
-                        screen.extend(_fit(f"  {part}", width) for part in wrapped)
+                        screen.extend(_fit(f"  {part}", width) for part in wrapped[:remaining_rows])
                     else:
                         fitted = _fit(line, width)
                         if 0 < index < stop_rows and fitted != line:
@@ -207,8 +216,10 @@ def watch(args: Any, checkout: str) -> int:
                             if (title_width := width - len(checkout_name) - 3) >= 5:
                                 fitted = _fit(f"{_fit(title, title_width)} · {checkout_name}", width)
                         screen.append(f"\x1b[1m{fitted}\x1b[0m" if stop_rows and index == 0 else fitted)
-                if meters and width >= len(meters):
-                    screen.extend(["", meters])
+                else:
+                    if meters and width >= len(meters) and len(screen) + 2 <= body_limit:
+                        screen.extend(["", meters])
+                del screen[body_limit:]
                 screen.append(_fit("q close · Ctrl+C close", width))
                 print("\x1b[H\x1b[2J" + "\n".join(screen), end="", flush=True)
                 while (remaining := began + 5 - time.monotonic()) > 0:

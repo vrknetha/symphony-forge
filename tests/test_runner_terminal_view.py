@@ -1,18 +1,19 @@
 """The terminal runner view follows laptop work and leaves local state alone.
 
 Test audit:
-1. Protects the observable terminal view through Forge's CLI and a pseudo-terminal.
-2. A credible regression is a frozen or lost screen, or a view that misses one of the
-   real lane and owner-stop changes while it stays open.
-3. Closest test: tests/test_pane_data.py::test_3_lanes_say_who_needs_the_person_and_what_runs_now.
-   This new test is needed because that test checks one-shot JSON, not the terminal lifecycle.
+1. Protects the live terminal view through Forge's CLI and a pseudo-terminal, including
+   the priority rows and footer when the viewport is short.
+2. Credible regressions include losing a real lane or owner-stop transition, moving the
+   test run into the held build's checkout, or scrolling the stop and error message away.
+3. Extend the existing terminal lifecycle test. It covered refresh recovery in an idle
+   view and did not check whether an active view fits the terminal height.
 4. No production seam is needed; the CLI runs in a pseudo-terminal.
 
 The read-only test has a different transport risk from the lane-data test: it checks the
 terminal process, saved machine queue, repo registry, worktree and event files together.
 
 Proof list:
-- 2: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity (new; closest tests/test_pane_data.py::test_3_lanes_say_who_needs_the_person_and_what_runs_now; proves the live terminal view follows runner transitions and recovers from a failed Git read)
+- 2: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity (extend tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity)
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import finish, hold_agents, make_work, start
 from test_lanes_tests import accepted, configure, release, release_server  # noqa: F401
+from test_runner_moves_approved_work_to_merge import runner_cleanup  # noqa: F401
 from test_story import worktree
 
 STORY = "FORGE-RUNVIEW-1"
@@ -131,6 +133,22 @@ def _release(repo, name: str) -> None:
     (repo.bin / f"go-{name}").touch()
 
 
+def _assert_short_view(frame: str, height: int, *, stop: str, error: bool = False) -> None:
+    lines = frame.splitlines()
+    assert len(lines) <= height, lines
+    assert lines[0].startswith("Forge · ")
+    assert ("Forge did not answer." in frame) is error
+    assert ("Last update " in frame) is error
+    assert "1 item needs you" in frame
+    assert "Ask about the basket parser · " in frame
+    assert "May I reuse the basket parser?" in frame
+    assert f'Next: forge work {stop} --note "<answer>"' in frame
+    assert lines[-1] == _FOOTER
+    assert "Builds and reviews" not in frame
+    assert not any(line in {"BUILDING", "TESTS", "REVIEW", "WAITING"} for line in lines)
+    assert not any(line.startswith(("● ", "○ ")) for line in lines)
+
+
 @pytest.mark.parametrize("mode", ["activity", "read-only"])
 def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, release_server, mode):
     """A single open view follows builds, tests, reviews, stops, idle and local Git changes."""
@@ -178,18 +196,20 @@ def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, rel
         assert "Builds and reviews" not in narrow
         watcher.resize(96)
 
-        test_run, output = start(folder, tmp_path / "test", repo, "test")
+        item_review, review_folder = env.start_fix({"README.md": "Review this change.\n"},
+                                                    why="Review this terminal change")
+        test_run, output = start(review_folder, tmp_path / "test", repo, "test")
         processes.append(test_run)
-        connection, _ = accepted(server, connections, folder, test_run, output)
+        connection, _ = accepted(server, connections, review_folder, test_run, output)
         frame_count = len(watcher.frames())
         _, frame = watcher.wait_frame(lambda screen: "BUILDING" in screen and "TESTS" in screen,
                                       after=frame_count, what="the test lane")
         assert "1 of 2 tests" in frame
+        assert "Builds and reviews" in frame
         connection.sendall(b"x")
         assert test_run.wait(timeout=60) == 0, output.read_text("utf-8")
+        (review_folder / "test-started.json").unlink(missing_ok=True)
 
-        item_review, review_folder = env.start_fix({"README.md": "Review this change.\n"},
-                                                    why="Review this terminal change")
         env.reviews(CLEAN)
         env.checks(GREEN)
         (repo.bin / "started-review").unlink(missing_ok=True)
@@ -205,24 +225,70 @@ def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, rel
         assert reviewer.wait(timeout=90) == 0, review_output.read_text("utf-8")
 
         monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\nQuestion: May I reuse the basket parser?")
-        stopped, stop_name = make_work(repo, "Ask about the basket parser")
-        stop_folder = worktree(repo, "fix/" + stopped)
-        question, question_output = start(stop_folder, tmp_path / "question", repo, "work", stopped)
+        stop_repo_path = tmp_path / "owner-stop-repo"
+        cloned = subprocess.run(["git", "clone", "-q", repo.git("remote", "get-url", "origin"),
+                                 str(stop_repo_path)], capture_output=True, text=True,
+                                encoding="utf-8", timeout=60)
+        assert cloned.returncode == 0, cloned.stdout + cloned.stderr
+        stop_repo = repo.at(stop_repo_path)
+        stopped, stop_name = make_work(stop_repo, "Ask about the basket parser")
+        stop_folder = worktree(stop_repo, "fix/" + stopped)
+        registry = Path(os.environ["XDG_CONFIG_HOME"]) / "forge" / "repos"
+        registry.parent.mkdir(parents=True, exist_ok=True)
+        registry.write_text(stop_repo_path.resolve().as_posix() + "\n", "utf-8")
+        with monkeypatch.context() as runner_enabled:
+            runner_enabled.delenv("FORGE_NO_RUNNER")
+            question, question_output = start(stop_folder, tmp_path / "question", stop_repo, "work", stopped)
         processes.append(question)
         _until(lambda: (repo.bin / f"started-{stop_name}").exists(), "the owner-stop question")
         _release(repo, stop_name)
         assert question.wait(timeout=60) == 0, question_output.read_text("utf-8")
+        stop_record = stop_repo.path / ".git" / "forge" / "runner.json"
+        _until(lambda: stop_record.is_file() and
+               json.loads(stop_record.read_text("utf-8")).get("told", {}).get(stopped),
+               "the runner to record the owner stop")
         frame_count = len(watcher.frames())
         _, frame = watcher.wait_frame(lambda screen: "1 item needs you" in screen and
-                                      "Ask about the basket parser · " + repo.path.name in screen,
+                                      "Ask about the basket parser · " + stop_repo.path.name in screen,
                                       after=frame_count, what="the owner stop")
         assert "May I reuse the basket parser?" in frame
         assert f'Next: forge work {stopped} --note "<answer>"' in frame
+        # The isolated runner has no work left after it records this stop. Wait for it to
+        # exit before answering so it cannot pick up the held activity checkout.
+        _until(lambda: not (Path(os.environ["XDG_CONFIG_HOME"]) / "forge" / "runner.json").exists(),
+               "the isolated runner to finish after recording the stop")
+
+        real_git = shutil.which("git")
+        assert real_git
+        fail_log = tmp_path / "fail-next-history-read"
+        _install(repo.bin, "git", f'''#!{sys.executable}
+import pathlib, subprocess, sys
+flag = pathlib.Path({str(fail_log)!r})
+if sys.argv[1:2] == ["log"] and "--grep=^Forge-merged: " in sys.argv and flag.exists():
+    flag.unlink()
+    raise SystemExit(1)
+raise SystemExit(subprocess.call([{real_git!r}, *sys.argv[1:]]))
+''')
+        watcher.resize(76, 8)
+        short_index, short = watcher.wait_frame(
+            lambda screen: "1 item needs you" in screen and
+            "Ask about the basket parser · " + stop_repo.path.name in screen,
+            after=len(watcher.frames()), what="the short screen")
+        _assert_short_view(short, 8, stop=stopped)
+        fail_log.touch()
+        error_index, short_error = watcher.wait_frame(
+            lambda screen: "Last update " in screen and "Forge did not answer." in screen,
+            after=short_index + 1, what="the short failed refresh")
+        _assert_short_view(short_error, 8, stop=stopped, error=True)
+        _, short_recovered = watcher.wait_frame(
+            lambda screen: "1 item needs you" in screen and "Last update " not in screen,
+            after=error_index + 1, what="the recovered short screen")
+        _assert_short_view(short_recovered, 8, stop=stopped)
 
         monkeypatch.delenv("STUB_CLAUDE_RESULT")
         (repo.bin / f"started-{stop_name}").unlink(missing_ok=True)
         (repo.bin / f"go-{stop_name}").unlink(missing_ok=True)
-        answer, answer_output = start(stop_folder, tmp_path / "answer", repo, "work", stopped,
+        answer, answer_output = start(stop_folder, tmp_path / "answer", stop_repo, "work", stopped,
                                      "--note", "Yes, reuse the basket parser")
         processes.append(answer)
         _until(lambda: (repo.bin / f"started-{stop_name}").exists(), "the answer round")
@@ -253,17 +319,6 @@ def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, rel
                                        after=frame_count, what="the local Forge merge")
         assert "Nothing is running." in merged
 
-        real_git = shutil.which("git")
-        assert real_git
-        fail_log = tmp_path / "fail-next-history-read"
-        _install(repo.bin, "git", f'''#!{sys.executable}
-import pathlib, subprocess, sys
-flag = pathlib.Path({str(fail_log)!r})
-if sys.argv[1:2] == ["log"] and "--grep=^Forge-merged: " in sys.argv and flag.exists():
-    flag.unlink()
-    raise SystemExit(1)
-raise SystemExit(subprocess.call([{real_git!r}, *sys.argv[1:]]))
-''')
         good_frame_count = len(watcher.frames())
         fail_log.touch()
         error_index, error = watcher.wait_frame(lambda screen: "Last update " in screen and
