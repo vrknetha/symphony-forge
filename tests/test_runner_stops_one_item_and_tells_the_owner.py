@@ -48,9 +48,9 @@ def _install_notifier(land) -> Path:
 import json, subprocess, sys
 from pathlib import Path
 
-_notice_popen = subprocess.Popen
+_notice_popen_init = subprocess.Popen.__init__
 
-def _capture_notice(args, *positional, **options):
+def _capture_notice(process, args, *positional, **options):
     if isinstance(args, (list, tuple)) and len(args) > 1 and Path(args[1]).name == "windows_notice.py":
         assert Path(args[0]) == Path(sys.executable) and Path(args[1]).is_absolute()
         assert len(args) == 4 and not options.get("shell")
@@ -58,9 +58,10 @@ def _capture_notice(args, *positional, **options):
         with Path({json.dumps(log.as_posix())}).open("a", encoding="utf-8") as log:
             log.write(json.dumps(args[2:]) + "\\n")
         return None
-    return _notice_popen(args, *positional, **options)
+    return _notice_popen_init(process, args, *positional, **options)
 
-subprocess.Popen = _capture_notice
+# Forge uses Popen as a generic type at import time.
+subprocess.Popen.__init__ = _capture_notice
 ''')
     else:
         name = "osascript" if sys.platform == "darwin" else "notify-send"
