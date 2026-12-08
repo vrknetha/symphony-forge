@@ -81,13 +81,13 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/native.py",
     "tests/test_handback_message_retry.py",
     "tests/test_tools_native_work.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T10:54:01.296945+00:00",
@@ -119,13 +119,18 @@
     {
       "at": "2026-12-08T14:04:15.903153+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T14:56:46.688462+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "44c26df2-9051-47b3-840e-d69101251d82",
-    "head": "dbf0b58a211fbf473d18f040e69e493eeaafc28a",
+    "close": "193b77a1-e20c-427f-a95f-27f160e1eb7e",
+    "head": "49c88408679ea6ae6e0734a29fa21622f6a078b3",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Forge treats any nonempty builder message as a report and can record a finished round without telling the coordinator what to do next.",
