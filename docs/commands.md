@@ -10,7 +10,7 @@
 | `forge test` | Run fast_test (else test) in the machine test lane; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
 | `forge handback <target>` | Records a session subagent result and frees its held place |
 | `forge upgrade [release]` | Upgrades Forge to the release, or the newest: installs it, has it refresh Forge's files in a fix, and closes that fix |
-| `forge next [--wait \| --offline]` | Shows current GitHub status, waits for new stops, merges, and failures, or shows local runner status and saved owner stops |
+| `forge next [--queue \| --wait \| --offline]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, or local runner status and saved owner stops |
 | `forge board` | Opens the live board page on this computer; stops after 30 minutes with no page open or Ctrl-C (`--out <path>` writes every item's facts as JSON instead) |
 | `forge lanes --json` | Runs from every repo, with the host name for SSH runs, and items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for supported rounds (see SSH setup), `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |
