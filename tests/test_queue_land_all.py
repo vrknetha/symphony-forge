@@ -435,7 +435,8 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
     assert env.repo.git("rev-parse", "HEAD", cwd=started) == untouched, out + err + refused
     assert len(env.gh_calls("pr", "merge")) == 3, out + err + refused
     assert not cherry.exists(), out + err + refused
-    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none", lines[-1]), out + err + refused
+    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none"
+                        r" · Left out \(3\): busy, draft, gone", lines[-1]), out + err + refused
     # The close waiting for CI was killed: the next run takes its change again.
     (env.repo.bin / "checks-fix-busy.txt").unlink()
     again = _all(env)
