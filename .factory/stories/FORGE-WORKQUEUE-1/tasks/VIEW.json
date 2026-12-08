@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-WORKQUEUE-1-VIEW",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T04:43:23.972691+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T04:43:34.179586+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0447a20f31a4022d281aba2d93f5b783c0a0d456",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
