@@ -31,6 +31,7 @@ SHAPES = {"no-result": '    return',
     for shape in SHAPES
 ])
 def test_1_claude_ending_without_a_turn_fails_forge_work(repo, gh, tmp_path, previous, shape):
+    repo.enable_claude_sdk()
     _client(repo, gh, tmp_path, previous)
     stub = repo.bin / "claude_agent_sdk" / "__init__.py"
     source = stub.read_text("utf-8")

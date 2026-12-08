@@ -49,6 +49,7 @@ def builds():
 @pytest.mark.parametrize("copy", [1, 2])
 def test_private_copy(repo, copy, builds):
     calls, venv_counts = builds
+    repo.enable_sdks()
     venv_counts.append(sum("venv" in call for call in calls))
     assert repo.git("status", "--porcelain") == ""
     assert (repo.path / "README.md").read_text("utf-8") == "# A test repo\\n"

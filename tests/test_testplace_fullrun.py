@@ -263,6 +263,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     adopted_config = (ci_tree / "forge.toml").read_text("utf-8")
     (ci_tree / "forge.toml").write_text(adopted_config.replace(
         "checks = []", 'checks = ["tests", "forge-pr-check"]'))
+    repo.enable_sdks()
     synced = adopted_repo.forge("sync", cwd=ci_tree)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     adopted_workflow = (ci_tree / ".github/workflows/forge.yml").read_text("utf-8")
