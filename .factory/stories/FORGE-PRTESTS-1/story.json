@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-PRTESTS-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-08T16:33:51.675635+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Run only related tests on pull requests",
+  "touch_tracking": true,
+  "touches": 0
+}
