@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PRUNE-1-QUEUE-HISTORY",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T01:14:00.373867+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T01:15:15.308494+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "6d52d22a1a026b3253417b543d57cd95a34bf4ab",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
