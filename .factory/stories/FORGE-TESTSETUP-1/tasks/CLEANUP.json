@@ -49,7 +49,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -64,13 +64,20 @@
     {
       "at": "2026-12-08T10:53:02.431551+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T10:54:14.234233+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "09c42c44f5258ba0aa531805004b647d31f56a93",
-    "keys": {},
-    "round": null
+    "close": "68a906c6-7611-4d37-b194-0ed4a479edb9",
+    "head": "1b7e5644cecd126c2cdf6af0c6fe54ddc504a87d",
+    "keys": {
+      "the open P0 not done: compare full-suite cpu time before and after on the same machine and report measured savings against the 50-70 cpu-minute target in tests/conftest.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
