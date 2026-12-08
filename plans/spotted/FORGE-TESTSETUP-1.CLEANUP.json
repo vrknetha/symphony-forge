@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/conftest.py\tNot done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target\tFORGE-TESTSETUP-1/CLEANUP",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 597,
+      "text": "Not done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/CLEANUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

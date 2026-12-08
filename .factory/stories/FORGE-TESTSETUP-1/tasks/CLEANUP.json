@@ -8,8 +8,49 @@
     "start": "8c711ae58d9a9de43d34e824ef13ebaa4cf9b4a1"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "tests/conftest.py",
+      "file": "tests/conftest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 597,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bd5415b60da6e5df85186cd33d1bac696500932b2a56d34e55cf720390f4ec19",
+    "changed": "98954af7e1a142bd8fcbc1e181a1c79466bdf6fabe00b40bf404e5f2cdf3d55e",
+    "commit": "47b29153f164de78fb2b0647ad6c75f0b367a154",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - merging CLEANUP without running and reporting the paired before/after full-suite CPU comparison leaves Done-when item 4 unmet\n\nDone-when item 4 requires: \"Compare full-suite CPU time before and after on the same machine and report the measured savings against the 50 to 70 CPU-minute target.\" The branch implements the POSIX per-test process-scan skip around `pytest_runtest_teardown` (`tests/conftest.py:597-604`), but the proof list explicitly records `4: missing (not checked)` and notes: \"The eight-worker macOS baseline at 14e3ecafe was interrupted after two five-second timing checks failed. The paired CPU comparison and network-blocked cold-cache repeat are pending.\" Complete the paired uninstrumented baseline and post-change full-suite CPU runs on the same machine (plus the post-change scan count and offline cold-cache check) and record both CPU-minute totals, the delta/percentage, and how the measured saving compares against the 50 to 70 CPU-minute target in the proof list.",
+        "file": "tests/conftest.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 597,
+        "priority": "P1",
+        "title": "Not done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target",
+        "work": 2
+      }
+    ],
+    "id": "be0c34cd-8c9b-4678-985b-acae25306539",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T10:20:45.372703+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-08T10:22:11.108410+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:53:02.431551+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
