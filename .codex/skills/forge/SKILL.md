@@ -32,15 +32,12 @@ with `forge board` or plain `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
-Start with `forge next` for the next command and five queue rows.
-Use `forge next --offline` for local runner status and saved owner stops.
-Run `forge next --watch` in a terminal from a Forge repo to see live work and items
-that need you. It updates every five seconds without contacting GitHub. Press `q`
-or `Ctrl+C` to close the view while the work keeps running.
-Use plain `forge next` for current GitHub status.
-Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
-If a plan removes a started part, `forge next` names its branch once. The part releases its files.
-The owner decides when to delete the branch. If `forge next` names another coordinator, use one chat to coordinate the repo.
+Use plain `forge next` for GitHub status, the next command and five queue rows.
+Use `forge next --offline` for local status and saved stops.
+Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
+Use `forge next --queue` or Now > Queue for all approved parts, started fixes and their next steps.
+If a plan drops a started part, `forge next` names its branch once and releases its files.
+The owner decides when to delete it. Use one chat if Forge names another coordinator.
 
 You can start ideas and continue work in Claude Code, Codex or Antigravity.
 

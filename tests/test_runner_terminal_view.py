@@ -9,8 +9,8 @@ Test audit:
    view and did not check whether an active view fits the terminal height.
 4. No production seam is needed; the CLI runs in a pseudo-terminal.
 
-The read-only test has a different transport risk from the lane-data test: it checks the
-terminal process, saved machine queue, repo registry, worktree and event files together.
+The read-only case checks saved machine state around an open terminal. The Windows cases
+check the native console, its live output and mode restoration, which Linux cannot reach.
 
 Proof list:
 - 2: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity (extend tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity)
@@ -40,7 +40,10 @@ from test_runner_moves_approved_work_to_merge import runner_cleanup  # noqa: F40
 from test_story import worktree
 
 STORY = "FORGE-RUNVIEW-1"
-pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="The CLI lifecycle check uses Linux pseudo-terminals.")
+pytestmark = [
+    pytest.mark.platform,
+    pytest.mark.skipif(sys.platform not in {"linux", "win32"}, reason="Requires a Linux or Windows pseudo-terminal."),
+]
 if sys.platform == "linux":
     import fcntl
     import pty
@@ -149,9 +152,16 @@ def _assert_short_view(frame: str, height: int, *, stop: str, error: bool = Fals
     assert not any(line.startswith(("● ", "○ ")) for line in lines)
 
 
-@pytest.mark.parametrize("mode", ["activity", "read-only"])
+@pytest.mark.parametrize("mode", ["windows-q", "windows-ctrl-c"] if os.name == "nt" else ["activity", "read-only"])
 def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, release_server, mode):
     """A single open view follows builds, tests, reviews, stops, idle and local Git changes."""
+    if os.name == "nt":
+        from runner_windows_console import check_windows_console_view
+
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
+        check_windows_console_view(env.repo, tmp_path, b"q" if mode == "windows-q" else b"\x03")
+        return
     if mode == "read-only":
         _read_only_and_refusals(env, tmp_path, monkeypatch)
         return
@@ -172,7 +182,7 @@ def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, rel
                                       what="the idle screen")
         assert "Last merge:" not in frame
 
-        title = "Long terminal progress title that must stay readable"
+        title = "Long progress title for this terminal"
         item, name = make_work(repo, title)
         folder = worktree(repo, "fix/" + item)
         builder, _ = start(folder, tmp_path / "build", repo, "work", item)
