@@ -1,6 +1,13 @@
 {
   "base": "2d93885de324f93768a268e02499cbedc9b6d5a4",
   "branch": "fix/review-findings-split-from-forge-runview",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25504-a50a-7a90-817b-4c98b1c0c7c8",
+    "head": null,
+    "start": "b888f96f4cab1d599113ab3aaa65504d6b99741e"
+  },
   "done_when": "A review no longer finds: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
