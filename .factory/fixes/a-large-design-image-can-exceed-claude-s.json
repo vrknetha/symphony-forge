@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/claude_turn.py",
     "src/forge/worker.py",
@@ -13,13 +14,25 @@
     "tests/test_claude_agent_sdk_smoke.py",
     "tests/test_land.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T10:48:12.346887+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T10:49:17.536713+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8edd8958b31acf1148d5b02ee8c08e80b3d06756",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A large design image can exceed Claude\u2019s 1 MiB message limit and end a runner-started round with a generic exit message, leaving the owner unsure whether the item can be retried."
+  "why": "A large design image can exceed Claude\u2019s 1 MiB message limit and end a runner-started round with a generic exit message, leaving the owner unsure whether the item can be retried.",
+  "worker": "codex"
 }
