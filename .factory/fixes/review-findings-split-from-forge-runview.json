@@ -52,24 +52,51 @@
       "security": false,
       "title": "Sandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
       "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 22,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7c903c1694338a2bc4dfaf9baac26a69d16773993857956cf55d5c0a4091739b",
-    "changed": "6a69c3dac63adf542edf6b22667826fd43d2563c8df65bd42e7cd544fdc17615",
-    "commit": "3088176eb79001931ca2e8e4985913aa3de4c71d",
+    "branch_diff": "0e8d0557bc9623ef0f77d8b43734ffa623a823286327730f42677afc463a3c27",
+    "changed": "c7b2e58fb31a88bb1d37dd20292c8730bd6e7dc67843a8668db4d4a7b549978a",
+    "commit": "e1d28663a7d15c4e959b4efe48b54d1a365cdac9",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "e5d57a51-4614-4315-83b7-24793a8f84d1",
-    "last_finding_number": 3,
+    "finding_numbers": {
+      "1": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge init or forge sync delivers the shortened skill.md text, breaking tests/test_short_guide.py::test_5_delivered_working_style_and_mechanical_brief.\n\nThe round-4 trim of `src/forge/templates/skill.md:20-32` (and synced `.claude/skills/forge/SKILL.md:20-32` and `.codex/skills/forge/SKILL.md:20-32`) to stay under the 63,000-byte limit in `tests/test_prompt_template_byte_limits.py:8` (now 62,996 bytes) removed three substrings that `tests/test_short_guide.py:118-128` asserts inside `## Start with \\`forge next\\`` -> `### Working style`:\n- `\"Read \\`forge next\\`\"` (`tests/test_short_guide.py:122`) was changed to `1. Use \\`forge next\\` to see open stops and next steps.` (`src/forge/templates/skill.md:22`).\n- `\"repo, the approved plan, or a recorded decision\"` (`tests/test_short_guide.py:123`) was changed to `2. Answer questions the repo, approved plan, or recorded decision settles.` (`src/forge/templates/skill.md:23`).\n- `\"when every open item needs the owner or no work is left\"` (`tests/test_short_guide.py:126`) was changed to `Report once when all work needs the owner or is done.` (`src/forge/templates/skill.md:31`).\n\nAll three substrings were present at the previously reviewed commit `3088176eb79001931ca2e8e4985913aa3de4c71d`, so this edit introduces a new CI failure in `test_5_delivered_working_style_and_mechanical_brief`. Either restore those three phrases in `src/forge/templates/skill.md` (trimming the extra ~50 bytes elsewhere in the template and re-running `forge sync`) or update `tests/test_short_guide.py:122-126` to match the shortened wording.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 22,
+        "priority": "P1",
+        "title": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
+        "work": 1
+      }
+    ],
+    "id": "61ad64c4-ecfa-4b95-8ffc-07c9b782f003",
+    "last_finding_number": 4,
     "status": "clean"
   },
   "round": 4,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T09:33:37.675604+00:00",
@@ -102,6 +129,10 @@
       "at": "2026-12-08T12:51:18.685827+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T13:06:31.807559+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

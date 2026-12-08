@@ -12,6 +12,17 @@
       "closed_by": "review-findings-split-from-forge-runview"
     },
     {
+      "key": "bug\ttests/test_runner_answers_builder_questions.py\tTwo builder-question cases timed out waiting for the runner to exit in the Windows smoke job.",
+      "kind": "bug",
+      "path": "tests/test_runner_answers_builder_questions.py",
+      "line": 123,
+      "text": "Two builder-question cases timed out waiting for the runner to exit in the Windows smoke job.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/stops.py\tSandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
       "kind": "edge",
       "path": "src/forge/stops.py",
@@ -28,6 +39,17 @@
       "path": "src/forge/sync.py",
       "line": 411,
       "text": "Adding .forge/wait/ in sync.ignore_local breaks starter and upgrade .gitignore tests",
+      "from": "review",
+      "item": "review-findings-split-from-forge-runview",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tShortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 22,
+      "text": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
       "from": "review",
       "item": "review-findings-split-from-forge-runview",
       "status": "open",
