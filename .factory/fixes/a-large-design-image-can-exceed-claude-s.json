@@ -13,6 +13,48 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_runner_claude_image_buffer.py",
+      "file": "tests/test_runner_claude_image_buffer.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 50,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_runner_claude_image_buffer.py::test_1_runner_claude_image_buffer skips in pull request CI",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1a7c2fd5a102e9555e9e284d94a8a6ec7756a35bb75248cf940c6d7de9df88c7",
+    "changed": "74992da8b60c5611e058f76121c5d84ef3cacf8ec84cd9a7c2be4bd2ce1e442c",
+    "commit": "9e069fa1c2fc1682dad2ec8a80334249989bddeb",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - pull request CI runs forge test --change on a clean ubuntu-24.04 runner without a pre-installed Claude Agent SDK\n\nBoth Done-when proof tests (`large-image` and `over-limit`) skip in pull request CI and never run in any CI workflow.\n\nEvidence:\n- `tests/test_runner_claude_image_buffer.py:20,50-53` skips `test_1_runner_claude_image_buffer` whenever `os.name == \"nt\"` or `(SDK / \"bin/python\").is_file()` is false, with `SDK` defaulting to `SOURCE_ENV` (`tests/test_claude_agent_sdk_smoke.py:29`).\n- `.github/workflows/forge.yml:54-123` (PR `tests` job running `forge test --change`) and `.github/workflows/forge.yml:141-200` (`full-suite`) never install `claude-agent-sdk` into `SOURCE_ENV` or set `CLAUDE_BUFFER_TEST_SDK`, so both proof cases skip unconditionally in CI.\n- `.github/workflows/codex-smoke.yml:22` is manual-only and runs only `tests/test_claude_agent_sdk_smoke.py` and `tests/test_fix_codex_test_home.py::test_1_forge_command_leaves_real_codex_threads_unchanged`, not `tests/test_runner_claude_image_buffer.py`.\n- `src/forge/proof.py:331-332` refuses any named pytest Done-when proof test that is skipped in the test run, and no non-skipped test in the branch covers `max_buffer_size` or `REFUSALS[\"claude_buffer\"]`.\n\nFix by provisioning a cached pinned `claude-agent-sdk` environment in pytest's cache via `uv` (following `sdk_data` in `tests/conftest.py:262-292`, without relying on a pre-installed host `SOURCE_ENV` or cross-device `os.link` from `$HOME` to `tmp_path` at line 59) so both proof cases execute in pull request CI.",
+        "file": "tests/test_runner_claude_image_buffer.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 50,
+        "priority": "P1",
+        "title": "Gate: tests/test_runner_claude_image_buffer.py::test_1_runner_claude_image_buffer skips in pull request CI",
+        "work": 2
+      }
+    ],
+    "id": "e2129836-28b4-4815-a8c6-f36948ba7404",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/claude_turn.py",
@@ -21,7 +63,7 @@
     "tests/test_claude_agent_sdk_smoke.py",
     "tests/test_land.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T10:48:12.346887+00:00",
@@ -31,6 +73,10 @@
       "at": "2026-12-08T10:49:17.536713+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:12:25.015656+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
