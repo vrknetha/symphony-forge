@@ -13,7 +13,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/review_retry.py",
     "tests/test_close_backup_reviewer.py"
@@ -27,6 +27,11 @@
     {
       "at": "2026-12-08T16:33:27.360604+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T17:01:28.422632+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
