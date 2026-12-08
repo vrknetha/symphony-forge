@@ -200,6 +200,7 @@ def test_23_prototype_next_fix_commands_run_as_printed(repo, gh, tmp_path, monke
                    if line.startswith(prefix) and match in line)
     words = shlex.split(command.removeprefix("Next: forge "))
     if words[0] == "start":
+        repo.enable_claude_sdk()
         monkeypatch.setenv("STUB_CLAUDE_RESULT",
                            "Lane: fix\nReason: The repair is small.\n"
                            "Why: Prepare the next change\nDone: The change is ready.\n"

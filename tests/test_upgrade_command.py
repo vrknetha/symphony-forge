@@ -127,6 +127,7 @@ class Upgrade:
         self.folder = tmp / f"{self.repo.path.name}-fix-{NAME}"
 
     def run(self, *args: str):
+        self.repo.enable_sdks()
         return self.repo.forge("upgrade", *args)
 
     def on_main(self, rel: str, text: str | None, message: str = "Change on main") -> None:
