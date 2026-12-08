@@ -1,11 +1,13 @@
 # Keep temporary failures from opening needless fix rounds
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- Start by making close and land retry the missing step on the same revision when a reviewer, model, CI runner, or network fails.
-- Run each live case three times on the same revision and compare judge-only wording misses with the baseline before assigning a builder round.
+- Start by making close and land retry the missing step on the same revision when a reviewer, model, CI runner, or network fails. (From the owner's request on 8 Dec 2026.)
+- Run each live case three times on the same revision and compare judge-only wording misses with the baseline before assigning a builder round. (From the owner's request on 8 Dec 2026.)
+
+Design: none (both changes run in the existing close and land flow)
 
 ## Why
 
@@ -21,49 +23,34 @@ A workerd crash cost a client one fix round, and a DNS outage stopped five land 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Keep verified reviews and checks for the same revision. Retry through the existing reviewer fallback, the failed CI job, or the failed GitHub request as applicable. Check whether a remote action took effect before repeating it. If the outage outlasts the immediate retries, leave the missing step pending for close or land to resume. A completed failing assertion or blocking review finding still follows the usual fix path. A permission or configuration error still names the action the owner can take. Prove this through close and land with a temporary reviewer or model outage, a workerd pool crash, and DNS loss during pull request publication. Check the revision, calls that repeat, completed checks that are reused, and whether a builder round opens. Update the existing retry checks where they expect a builder round for an ongoing outage.
+2. Use three completed results for the same case, inputs and candidate revision. Keep completed results when a retry replaces an interrupted run, and discard results from earlier revisions when the candidate changes. Prove through the selected live check that two passes and one ordinary miss pass, one pass and two misses fail, and two passes with a missing third result remain pending.
+3. Keep evidence of breaches of rules that must hold on every run. A confirmed breach blocks the change even with two passing runs. Prove the pull request remains blocked in that case and that wording comparison cannot clear the breach.
+4. For a wording miss reported only by the judge, pin the pull request's comparison revision and compare the same case and wording rule using the same inputs and judge rubric. Keep the raw results and the baseline evidence. When the same miss is present in the baseline, disregard that wording miss when applying the pass rule. A new wording miss still counts, and an unavailable baseline leaves that decision pending. Prove through the live check and land that a matching miss opens no builder round, a different baseline miss leaves the new miss in the result, and an unavailable comparison can resume.
+5. Include both parts in a release after v1.2.59. Run the command checks from an installed build in a new repo. Verify setup and adoption supply the updated guide and the supported upgrade installs the same code and guide. Record the version and the results in the release evidence. The ordinary release cut owns the version bump and its release note.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| RETRY | Retry missing evidence | Close and land resume the unfinished review, check or GitHub request for the same revision. Owns the coordinator guide edits and the release verification after both parts merge. | 1, 5 | `src/forge/close.py`, `src/forge/close_remote.py`, `src/forge/checks.py`, `src/forge/land.py`, `src/forge/review_retry.py`, `src/forge/autoreview.py`, `src/forge/runner.py`, `src/forge/templates/close-reference.md`, `src/forge/templates/skill.md`, `.claude/skills/forge/close-reference.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/close-reference.md`, `.codex/skills/forge/SKILL.md`, `tests/test_check_evidence_retry.py`, `tests/test_land_checks.py`, `tests/test_land_recovers_routine_stops.py`, `tests/test_close_reruns_cancelled_ci.py` | `tests/test_check_evidence_retry.py::test_1_only_missing_evidence_retries` (parameterized for command paths without existing coverage). Update the affected retry cases in the other three named files. | | yes | |
+| LIVE | Decide a live case from three runs | The existing pull request check applies the three-run rule, blocks breaches of rules that must hold on every run, and compares judge-only wording misses before land opens a builder round. | 2, 3, 4 | `src/forge/live_evidence.py`, `tests/test_live_case_evidence.py` | `tests/test_live_case_evidence.py::test_2_three_completed_runs_decide`, `tests/test_live_case_evidence.py::test_3_a_required_rule_breach_blocks`, `tests/test_live_case_evidence.py::test_4_a_baseline_wording_miss_opens_no_round` | RETRY | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- ◪ The owner's request of 8 Dec 2026, from supermemory, records a workerd pool crash with WebSocket code 1009 and five land runs stopped by DNS. Match the pool crash evidence in context so a socket close code alone cannot hide a product failure.
+- The existing reviewer fallback and required pull request check carry recovery. RETRY owns close and land. LIVE uses the same check status and the evidence already available to that check. Update only the retry guidance in the shared coordinator guides. The other started parts own their check selection, runner view, state, source guide and test setup edits.
+- The three-run rule applies to live cases with a wording judge. Ordinary deterministic tests keep their current cadence. Prove the live decisions with controlled model responses in CI, then record one run using the selected real check in the pull request's Functional check.
+- The plan starts with RETRY because its scope is independent of the live check. The agent testing guide describes live checks and judges, but this repo has no running wording check with a baseline to connect to LIVE. The proposed LIVE scope assumes an existing check with access to the candidate and comparison revisions. Name its exact path and confirm how it reuses completed runs before handing LIVE to a builder.
+
+### Question for the owner
+
+Which existing live check should Forge use first for the three runs and the wording comparison? I recommend one that already runs on a client pull request.
