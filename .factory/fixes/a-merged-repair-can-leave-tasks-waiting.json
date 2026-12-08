@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/board_facts.py",
     "src/forge/land.py",
@@ -67,7 +67,7 @@
     "tests/test_main_has_only_nightly_tests.py",
     "tests/test_nightly_result_controls_merges.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T03:35:44.979846+00:00",
@@ -81,13 +81,18 @@
     {
       "at": "2026-12-08T04:32:11.620272+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T05:22:41.277635+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "77d791c5ca9b072691f1e49b5049ca9a70176b63",
+    "close": "cab0ccbd-b57a-4b34-a739-f95753dc121a",
+    "head": "e6b2dd6bc89fc97ad48d4f2e66d8933db92712e8",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A merged repair can leave tasks waiting for a full test run on the default branch while Forge suggests a second repair for the same failure.",
