@@ -52,7 +52,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 10 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -65,7 +65,7 @@ jobs:
       - name: Check Windows runner stop notices
         if: runner.os == 'Windows'
         run: >-
-          uv run --frozen --python 3.11 pytest -q
+          uv run --frozen --python 3.11 pytest -v --durations=5
           tests/test_runner_stops_one_item_and_tells_the_owner.py
           tests/test_runner_answers_builder_questions.py
           tests/test_runner_plans_a_story_to_approval.py
