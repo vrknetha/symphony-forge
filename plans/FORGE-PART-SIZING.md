@@ -1,10 +1,12 @@
 # Size story parts by outcome and hand-edited files
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
 - Planners give each part one demonstrable outcome, and cold readers flag parts that bundle separate outcomes.
+
+Design: none (the change is to guidance in the existing planning and review steps)
 
 ## Why
 
@@ -19,49 +21,54 @@ Forge’s guidance uses Done-when item counts and about 400 changed lines as siz
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Update the runner's writing prompt and the story checks in the cold-read prompt. Apply
+   the same guidance when a part is revised. A part has one outcome that someone can show
+   working, with 1–3 short Done-when lines that describe that outcome. Estimate the distinct
+   production files people will edit by hand. Around 4–8 files is a planning signal, and
+   smaller parts are fine. Exclude generated migrations, snapshots and Forge records from
+   that estimate. In the existing runner planning test, check the prompts sent to the planner
+   and reader, where a template change can be lost or sent to the wrong turn.
+2. When the planner estimates more than about 250 new hand-written test lines, the prompt
+   asks which cases can share setup and which already prove the same behaviour. Prefer existing
+   coverage or shared setup where each distinct behaviour still has proof. The planner resolves
+   this during planning. Check that the writing prompt sent by the runner contains this instruction.
+3. Have the reader name the separate outcomes and suggest a split even when they fit in one
+   Done-when line. For example, card timing and approval replay can be demonstrated independently.
+   When a part has one outcome and exceeds a size estimate, the reader weighs the work and gives
+   advice. Keep the existing finding and scoring rules for an actual bundle, including on later
+   reads. Check the instructions in the captured read prompt for both cases. Reuse the existing
+   close test that proves a large part still proceeds to review and publication. The existing
+   roughly 400 changed-line signal and close warning still apply.
+4. Align the planning reference with the prompts. Update its source template and regenerate its
+   two tracked copies with Forge's existing sync. Extend the existing fresh-init guide test
+   to check for the sizing guidance in both delivered guides. Adoption uses the same sync.
+   The wheel already bundles the prompt templates, and upgrade runs the target release's sync.
+   Reuse the shipped-file and installed-release checks in CI. At the release after v1.2.59
+   that includes both parts, verify in a disposable client pinned to an earlier release that
+   the upgrade refreshes both guides and the installed package supplies the two updated prompts.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| SIZING | Size parts by outcome | The planner and cold reader apply the same sizing guidance to stories | 1, 2, 3 | `src/forge/templates/plan-run.md`, `src/forge/templates/cold-read.md`, `tests/test_runner_plans_a_story_to_approval.py` | Extend `tests/test_runner_plans_a_story_to_approval.py::test_1_runner_plans_a_started_story_to_approval` to check the instructions sent to both roles. Reuse `tests/test_story_part_size.py::test_1_close_warns_about_a_large_part_and_goes_on`. | | yes | |
+| SHIP | Ship the guidance to clients | Setup, adoption and upgrade deliver the matching guidance through the existing release path | 4 | `src/forge/templates/plan-reference.md`, `.claude/skills/forge/plan-reference.md`, `.codex/skills/forge/plan-reference.md`, `tests/test_story_part_size.py` | Extend `tests/test_story_part_size.py::test_3_the_guide_says_close_only_warns`. Reuse `tests/test_split_ships.py::test_3_sync_keeps_previous_output_and_gathers_new_owner` and `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs`. Check delivery from the release as described in item 4. | SIZING | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- The prompts are the simplest place to add this rule. A file or line count asks the planner
+  to look closer. A split finding names a problem with the part's outcome. The change uses
+  the existing commands, settings and release path.
+- The sizing part sets the wording first. The shipping part gives the planning reference
+  and its tracked copies one owner. Both edit scopes are clear of started parts in other
+  stories. The shipping checks owned by the guide story run as existing CI checks.
+- Both parts belong in the same release after v1.2.59. Its normal release note tells teams
+  what changes on setup, adoption and upgrade.
