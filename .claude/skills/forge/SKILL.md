@@ -393,12 +393,10 @@ Forge checks for changed files, numbers and records findings.
 The session holds the lock and machine place until handback or exit. `forge stop` frees Forge's
 hold. Stop the subagent in your session too. Stale rounds record nothing.
 
-**Native build rounds.** `forge work` and `forge land` print the role (`worker`, `fixer` or
-`frontend`), model, checkout and brief.
-For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
-or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
-handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
-Antigravity builds return from `agy acp`.
+**Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
+Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.
+Wait for the builder to finish. Its last message must start with `Report:` or the round stays open.
+Handback restores `forge.toml` and records any `Question:`. Follow the printed next step.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
 

@@ -89,12 +89,12 @@ def _native_round(repo, gh, monkeypatch, tmp_path: Path, claude_session) -> None
         assert queued.returncode == 0, queued.stdout + queued.stderr
         assert queued.stdout == f"Note queued for {item}.\n"
         handback = host.forge("handback", item, "--round", number, "--subagent", "w1",
-                              input="The work is ready.")
+                              input="Report: The work is ready.")
         assert handback.returncode == 0, handback.stdout + handback.stderr
         assert handback.stdout == (f"Send this to subagent w1, then hand back again:\n"
                                    f"## From the coordinator\n\n{NOTE}\n")
         completed = host.forge("handback", item, "--round", number, "--subagent", "w1",
-                               input="The coordinator note is complete.")
+                               input="Report: The coordinator note is complete.")
         assert completed.returncode == 0, completed.stdout + completed.stderr
         assert "Send this to subagent" not in completed.stdout
         lanes = repo.forge("lanes", "--json")
@@ -108,7 +108,7 @@ def _native_round(repo, gh, monkeypatch, tmp_path: Path, claude_session) -> None
         assert NOTE not in fresh.read_text("utf-8")
         number = re.search(r"--round (\d+)", next_round.stdout)[1]
         finished = host.forge("handback", item, "--round", number, "--subagent", "w1",
-                              input="The next round is complete.")
+                              input="Report: The next round is complete.")
         assert finished.returncode == 0, finished.stdout + finished.stderr
         lanes = repo.forge("lanes", "--json")
         assert lanes.returncode == 0, lanes.stdout + lanes.stderr
