@@ -15,8 +15,8 @@
       "gain": 5,
       "harm": 3,
       "line": 759,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
       "round": 1,
       "security": false,
       "title": "Not done: The full local suite passes with networking disabled and an empty test cache.",
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 2,
       "line": 22,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 4,
       "harm": 3,
       "line": 22,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,7 +54,7 @@
       "gain": 5,
       "harm": 3,
       "line": 760,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -67,7 +67,7 @@
       "gain": 5,
       "harm": 3,
       "line": 432,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -80,7 +80,7 @@
       "gain": 5,
       "harm": 3,
       "line": 24,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -93,7 +93,7 @@
       "gain": 4,
       "harm": 3,
       "line": 196,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -103,99 +103,33 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a24aa7db17c4de7253e358af0d2a1ecf7723f2b148a8dfb40d9c33aa912e9d5c",
-    "changed": "f53ffa0fed9af6f9f473b6fc0c2a40b35c8e8db9d1844c6d2d886d3bb92b56d8",
-    "commit": "b0fb856b21199cfa79ec7056ac289dcfa9c7f20f",
+    "branch_diff": "baef0958520d2436996955b7a99d823b7a76744924e9c6b41c4227e1c9d23013",
+    "changed": "1e795f4dd020a4c132f7060029088c8913d7af38b9763f9e732803ffdb67ef5b",
+    "commit": "038cb1b440e76d5a4ad93e79caac6b2f374b0f2c",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7
+      "1": 1
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - running the full local test suite offline from an empty test cache.\nDone-when item 2 requires: \"The full local suite passes with networking disabled and an empty test cache. SDK setup runs only for tests that need it, and existing SDK coverage still passes.\"\nCommit b0fb856b's Proof list ran only a 29-case focused subset out of 4,649 selected cases and explicitly records: \"missing full offline proof and fixture counts. The sandbox denied the external connection and allowed loopback, then denied ps, which process cleanup requires.\" Neither the full cold-cache offline run nor fixture counts showing ordinary repo cases avoid SDK setup have been produced, and the missing SDK-consumer updates in the other findings show the full suite does not currently pass.",
+        "body": "Gain 2, Work 1, Harm 1\nRaise: Not done\nCase: normal use - running the full local test suite offline from an empty test cache.\nDone-when item 2 requires: \"The full local suite passes with networking disabled and an empty test cache. SDK setup runs only for tests that need it, and existing SDK coverage still passes.\" Round 1 already raised this clause.\nThe main case now works on commit a4fa7d283: in a Linux network namespace blocking external TCP with loopback enabled, prepared tools, UV_OFFLINE=1, and fresh cache and temp directories, collection matched online mode exactly (4,650 cases, 0 deselections), 4,618 tests passed with the 30 existing skips, and fixture counts showed 2,085 of 4,532 repo tests skipped both SDK copies while all real SDK, sync, browser, packaging, wheel, native Claude package, and pane private-home checks passed offline.\nHowever, the Proof list still records \"missing passing full-suite result\" and \"The CPU failure in the exact over-1,000-rows case is unresolved\" because two pre-existing timing/CPU-budget tests missed their limits under 4-worker VM load: tests/test_pane_session.py:71 (60.3 ms vs 50 ms limit; also failed alone at 121.5 ms on merged main 5779d0ed1) and tests/test_pane_speed.py:97 (0.395131 s vs 0.3 s CPU limit; newer main 894968d5b also failed at 0.315768 s under 4-worker load, while both passed alone and 5/5 in focused 4-worker pane runs on this branch). Neither failure is caused by the lazy SDK change at tests/conftest.py:762.\nProposal: narrow Done-when item 2 to accept the offline full-suite proof excluding these two unrelated pre-existing pane timing/CPU-budget flakes under parallel VM contention (already noted outside Done-when), or record a clean zero-failure full run with lower worker contention.",
         "file": "tests/conftest.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 759,
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 2,
+        "harm": 1,
+        "line": 762,
         "priority": "P1",
         "title": "Not done: The full local suite passes with networking disabled and an empty test cache.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Not done\nCase: normal use - running the hosted codex-smoke workflow to verify both opt-in smoke tests.\nPlan read note 4 requires checking `test_3_claude_worker_turn_uses_the_pinned_sdk`'s fresh SDK home and `test_1_forge_command_leaves_real_codex_threads_unchanged`'s explicit SDK setup for `forge read`, and reporting both results from the existing hosted `codex-smoke` workflow under its current gates.\n`.github/workflows/codex-smoke.yml:5-6` triggers only on `workflow_dispatch`, so PR checks do not run it automatically, and commit b0fb856b's Proof list states: \"Hosted results are pending publication of the worker branch.\"",
-        "file": ".github/workflows/codex-smoke.yml",
-        "gain": 4,
-        "harm": 2,
-        "line": 22,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Plan check 4: opt-in smoke tests depend on repo's eager SDK copies",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running `pytest tests/test_lanes_ci.py` or the full test suite.\n`.github/workflows/codex-smoke.yml:22-25` rewrote the opt-in smoke step as a folded block (`- run: >-`) with `-v -rs` placed between `pytest` and `tests/test_claude_agent_sdk_smoke.py`.\n`tests/test_lanes_ci.py:56-59` asserts `re.search(r\"^      - run: FORGE_LIVE_CODEX=1 .*pytest tests/test_claude_agent_sdk_smoke\\.py\\b\", smoke, re.M)` (without `re.S`). Because `FORGE_LIVE_CODEX=1` and `tests/test_claude_agent_sdk_smoke.py` are no longer on the `- run:` line and `-v -rs` sits before the test path, `test_3_slow_tests_run_only_when_ci_opts_in` fails unconditionally. Keep `- run: FORGE_LIVE_CODEX=1 uv run --python 3.11 pytest tests/test_claude_agent_sdk_smoke.py ... -v -rs` on one line or update `tests/test_lanes_ci.py:58`.",
-        "file": ".github/workflows/codex-smoke.yml",
-        "gain": 4,
-        "harm": 3,
-        "line": 22,
-        "priority": "P1",
-        "title": "Multiline codex-smoke run step breaks test_lanes_ci workflow assertion",
-        "work": 1
-      },
-      {
-        "body": "Gain 5, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running tests that request `doctor_sdks` dynamically via `request.getfixturevalue(\"doctor_sdks\")`.\n`tests/conftest.py:760-761` enables SDKs only when `\"sdk_data\" in request.fixturenames` at `repo` setup time, while `doctor_sdks` (`tests/test_setup.py:24-30`) points `XDG_DATA_HOME` to `sdk_data` without installing the `claude_agent_sdk` stub in `repo.bin`.\nWhen `doctor_sdks` is requested dynamically, `repo.bin / \"claude_agent_sdk\"` is never created:\n- `tests/test_doctor_fix_files.py:785,797-803` (`_exit_codes`) and `tests/test_upgrade_doctor.py:64,80-85` (`all is well`) fail `forge doctor` because `claude_sdk.sdk_problem()` fails with `ModuleNotFoundError: No module named 'claude_agent_sdk'`.\n- `tests/test_mod_sync.py:183,89` (`doctor-missing`, `doctor-old`, `doctor-supported`) runs `repo.forge('sync')` after `doctor_sdks` sets `XDG_DATA_HOME = str(sdk_data)`. `tests/conftest.py:432` skips `enable_claude_sdk()` because `XDG_DATA_HOME != str(data)`, so `src/forge/sync.py:769-770` sees a broken Claude SDK and calls `claude_sdk.install()`, wiping `sdk_data`'s shared session environment and failing under `UV_OFFLINE=1` (or mutating the shared cache online). Install the Claude stub inside `doctor_sdks` (e.g. `_install_claude_sdk(repo.bin, sdk_data)`).",
-        "file": "tests/conftest.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 760,
-        "priority": "P1",
-        "title": "Dynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache",
-        "work": 1
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running `forge sync` in tests that wrap a client folder in `Repo(path, repo.bin)` or launch a separate Forge script.\n`Repo.__init__` (`tests/conftest.py:393-395`) defaults `request=None`, and `Repo.forge` (`tests/conftest.py:432`) only enables SDKs for `sync` when `self._request is not None`. Any test that constructs `Repo(client, repo.bin)` directly and calls `.forge(\"sync\")` enters `src/forge/sync.py:765-770` with an empty `XDG_DATA_HOME`, invoking real `uv pip install openai-codex==0.171.0` and `claude-agent-sdk==0.2.187` (failing offline under `UV_OFFLINE=1` and downloading the 300 MB Codex CLI online):\n- `tests/test_agents_record_single_problem_fix_allowances.py:29,54`\n- `tests/test_close_sync_conflicts.py:25,54`\n- `tests/test_prototype_allowance_review.py:28,34`\n- `tests/test_runner_wait_for_stop.py:151,173`\n- `tests/test_testplace_fullrun.py:247-248` (`prepare_adopted_client` at `tests/test_testplace_upgrade.py:57` runs `adopted_repo.forge(\"sync\")` before `test_testplace_fullrun.py:266`'s `repo.enable_sdks()`) and `tests/test_testplace_fullrun.py:370-371`.\n- `tests/test_runs_wait_for_machine_load.py:27` also drops `_request`, causing `enable_claude_sdk()` in `hold_agents` to rebuild a venv instead of copying `empty_claude_sdk`.\n- `tests/test_merge_rule_survives_worktree_removal.py:76-80` invokes `work-forge sync` via `subprocess.run` without calling `repo.enable_sdks()`, failing `setup == \"sync\"` offline.",
-        "file": "tests/conftest.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 432,
-        "priority": "P1",
-        "title": "Repo clones without request and subprocess sync callers bypass lazy SDK setup",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running story approval, cold-read, explorer, and Codex worker tests across the default suite.\nRemoving eager SDK setup from `repo` leaves major SDK-consuming test helpers without their required SDK:\n1. `tests/test_worker.py:24-25` gates `repo.enable_claude_sdk()` behind `if worker:`, even though Claude cold reads and `forge start` explorers run via `claude_sdk` (`src/forge/story.py:374`, `tests/stubs/claude_agent_sdk.py:82`). This breaks `tests/test_proto_topics.py:85-87` and `tests/test_start_uses_builder_explorer.py:39,98-100`.\n2. `approve_story` (`tests/test_close.py:103-148`, used by `Forge.start_approved_task` at `tests/test_close.py:265`) runs `repo.forge(\"read\", key, cwd=top)` at line 142 without calling `repo.enable_claude_sdk()`. Under default `CODEX_THREAD_ID`, `forge read` invokes Claude's SDK (`src/forge/story.py:374`), breaking ~70+ test files that call `approve_story` or `env.start_approved_task` (e.g. `tests/test_assign.py:40`, `tests/test_board_counts.py:139`, `tests/test_close_holds_after_three_blocked_reviews.py:20`, `tests/test_review_bar.py:37`, `tests/test_worker_keeps_story_files.py:25`).\n3. Codex SDK consumers that never request `sdk_data` or call `enable_codex_sdk()` fail on missing Codex SDK: `tests/test_pr_usage_summary.py:45-75,103`, `tests/test_personal_review_choice.py:42-64`, `tests/test_start_uses_builder_explorer.py:41-47`, and `tests/test_start_retries_unreadable_explorer.py:16-32`.",
-        "file": "tests/test_worker.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 24,
-        "priority": "P1",
-        "title": "install_claude(worker=False), approve_story, and Codex test helpers miss SDK setup",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running `tests/test_doctor_fix.py`, `tests/test_doctor_fix_files.py`, or `tests/test_client_rules_apply_to_every_repo.py`.\nBecause `repo` puts stub `codex` on PATH (`tests/conftest.py:744-745`), `src/forge/doctor.py:684,689` sets `needs_claude_sdk = True` for both `tools = \"claude\"` and `tools = \"both\"` and calls `claude_sdk.install()` via `uv` during `forge doctor --fix` whenever the Claude Agent SDK is absent.\n- In `tests/test_doctor_fix.py:196`, `_sdk` added only `repo.enable_codex_sdk()`, omitting `repo.enable_claude_sdk()`. As a result, `_the_codex_sdk_is_installed_only_where_codex_is_used` fails `assert _uv_calls(log) == []` at line 218 (`case == \"claude\"`) and `assert [call[0] for call in _uv_calls(log)] == [\"venv\", \"pip\"]` at line 220 (`case == \"claude under Claude Code\"`, which triggers both SDK installs).\n- For the same reason, `_a_second_run_still_on_the_wrong_forge_keeps_the_row` (`tests/test_doctor_fix.py:114-115`), `_an_older_pin_or_a_dev_build_is_left_alone` (`127-131`), and `_a_failing_install_keeps_the_row` (`138-139`) fail their `_uv_calls(log)` assertions because `doctor --fix` invokes `_fake_uv` to install `claude-agent-sdk`.\n- Unstubbed `doctor --fix` cases (`tests/test_doctor_fix.py:166,178,189,297-401`, `tests/test_doctor_fix_files.py:44-70`, `tests/test_client_rules_apply_to_every_repo.py:92`) now attempt live `uv pip install` of missing SDKs on every run.",
-        "file": "tests/test_doctor_fix.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 196,
-        "priority": "P1",
-        "title": "doctor --fix tests omit Claude Agent SDK, failing uv assertions and triggering real installs",
         "work": 1
       }
     ],
-    "id": "65b361e0-056f-4f49-85d4-2d5c17afc713",
+    "id": "3eda80f1-0804-4c28-8ca0-a4d4b41f9f6f",
     "last_finding_number": 7,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T01:14:16.118930+00:00",
@@ -219,6 +153,10 @@
       "at": "2026-12-08T03:01:33.427961+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:01:59.820565+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

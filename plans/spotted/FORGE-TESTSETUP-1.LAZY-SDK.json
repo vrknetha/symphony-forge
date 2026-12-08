@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_busy_repo_views_finish_quickly.py\tThe cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "kind": "bug",
+      "path": "tests/test_busy_repo_views_finish_quickly.py",
+      "line": 183,
+      "text": "The cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_codex_setup.py\tThe prepared-mode doctor check recorded zero hook events where six were expected, including on the pre-change revision.",
       "kind": "bug",
       "path": "tests/test_codex_setup.py",
@@ -78,12 +89,34 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_pane_session.py\tThe pane session startup check missed its 50 ms limit on the default branch as well as in the full offline run.",
+      "kind": "bug",
+      "path": "tests/test_pane_session.py",
+      "line": 71,
+      "text": "The pane session startup check missed its 50 ms limit on the default branch as well as in the full offline run.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_worker.py\tinstall_claude(worker=False), approve_story, and Codex test helpers miss SDK setup\tFORGE-TESTSETUP-1/LAZY-SDK",
       "kind": "bug",
       "path": "tests/test_worker.py",
       "line": 24,
       "text": "install_claude(worker=False), approve_story, and Codex test helpers miss SDK setup",
       "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tNot done: The full local suite passes with networking disabled and an empty test cache.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 762,
+      "text": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "from": "review",
       "item": "FORGE-TESTSETUP-1/LAZY-SDK",
       "status": "open",
       "closed_by": null
