@@ -276,7 +276,7 @@ jobs:
           FULL_WORKFLOW: "forge.yml"
         run: |
           python -I - <<'PY'
-          import base64, json, os, re
+          import base64, json, os, re, shlex
           from pathlib import Path
           from urllib.error import HTTPError
           from urllib.parse import unquote
@@ -319,16 +319,14 @@ jobs:
               return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
 
           branch_text = clean(branch)
-          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text),
-                             record.get("why", ""))
+          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text)
+                             + r"(?:: .+)?", record.get("why", ""))
           workflow = env["FULL_WORKFLOW"]
           file = f"({clean(unquote(workflow))})"
           if record.get("kind") != "fix":
               raise SystemExit(0)
           done = record.get("done_when", "")
-          suggested = (why and (why[2] == file or why[2].endswith(" " + file))
-                       and done.endswith(
-                           f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}"))
+          suggested = why and (why[2] == file or why[2].endswith(" " + file))
           if not suggested:
               # An author can cite the run directly. Check GitHub before starting another one.
               server = env.get("GITHUB_SERVER_URL", "https://github.com")
@@ -349,11 +347,17 @@ jobs:
               if (run.get("event") not in ("schedule", "workflow_dispatch")
                       or run.get("conclusion") != "failure" or run.get("head_branch") != branch
                       or target not in (str(run.get("workflow_id")),
-                                        str(run.get("path", "")).rsplit("/", 1)[-1])):
+                                        str(run.get("path", "")).rsplit("/", 1)[-1].removesuffix("@" + branch))):
                   raise SystemExit(0)
 
-          # One POST only. A rejected or uncertain response fails this job.
-          with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
-                               data=json.dumps({"ref": branch}).encode(), headers=headers), timeout=30):
-              print("GitHub accepted the request to start the full test suite.")
+          try:
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
+                                   data=json.dumps({"ref": branch, "return_run_details": True}).encode(),
+                                   headers={**headers, "X-GitHub-Api-Version": "2022-11-28"}),
+                           timeout=30) as response:
+                  link = json.load(response)["html_url"]
+          except (OSError, ValueError, KeyError, TypeError) as error:
+              command = shlex.join(["gh", "workflow", "run", unquote(workflow), "--ref", branch])
+              raise SystemExit(f"Forge could not confirm the full test run. {error}\nNext: {command}")
+          print(f"GitHub started the full test suite. {link}")
           PY
