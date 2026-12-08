@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PRUNE-1-QUEUE-HISTORY",
+  "chat": {
+    "approval": "372936d78240c8ee00438bed3efd15d7af5b9e9c8c88da1eb7b62ddc7608407c",
+    "claude": null,
+    "conversation": "01a25338-2283-7be3-820f-58e5043b7dc9",
+    "head": null,
+    "start": "04286f6596afd477861f84f584793b520cfa047a"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
