@@ -883,6 +883,8 @@ Use `forge assign <KEY/TASK> <login>` to assign a part.
 If `forge next` gives a fix command for a file that keeps breaking or a failed full test run,
 start that fix without asking. See [hotspots and owner decisions](run-reference.md#hotspots)
 for spotted items, review and read stops, and merge retries.
+After a full test repair merges, wait for a new full test result. The review workflow log
+shows the GitHub run link or the command to start the tests.
 
 ## Check-back
 

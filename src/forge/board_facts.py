@@ -477,6 +477,28 @@ def full_workflow(cfg: Item) -> str | None:
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
 
 
+def full_run_repaired(top: Path, run: Item, why: str) -> bool:
+    """Check for a repair that landed after this failure's run started."""
+    started = time_records.when(run["created_at"])
+    if not started:
+        return False
+    landed = story.landed_ref(top)
+    paths = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                     f"--since={started.isoformat()}", "--format=", "--name-only",
+                     landed, "--", FIX_PATH, cwd=top).splitlines()
+    url = run.get("url") or ""
+    number = re.search(r"/actions/runs/([0-9]+)$", url)
+    reference = rf"(?:\bGitHub run\s+|{re.escape(url.removesuffix(number[1]))}){number[1]}\b" if number else None
+    for path in set(filter(None, paths)):
+        fix = story.json_of(story.show(top, landed, path))
+        reason = fix.get("why") or ""
+        if fix.get("kind") == "fix" and (
+                reason == why or reason.startswith(why + ": ")
+                or reference and re.search(reference, f"{reason}\n{fix.get('done_when', '')}", re.IGNORECASE)):
+            return True
+    return False
+
+
 def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | None:
     """The latest successful or failed attempt of a workflow run, including a full test run.
     With strict, an attempt GitHub cannot return raises ValueError with what GitHub said."""
@@ -506,7 +528,7 @@ def failed_schedules(top: Path) -> list[Item]:
     ways = ("schedule", "workflow_dispatch")
 
     def file_of(run: Item) -> str:
-        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1]
+        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1].removesuffix("@" + branch)
 
     def fetch(now: datetime) -> list[Item] | None:
         # ponytail: the newest 100 scheduled runs of all workflows; a frequent schedule can crowd out a daily one.
