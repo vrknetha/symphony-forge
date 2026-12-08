@@ -1,0 +1,23 @@
+{
+  "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
+  "branch": "fix/forge-treats-any-nonempty-builder-messag",
+  "done_when": "The native build brief tells builders to wait for their background commands and end with the report, and a coordinator who submits a waiting update gets a clear refusal that leaves the round open for a report whose acceptance prints one line naming the item, round, and next step.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/native.py",
+    "tests/test_handback_message_retry.py",
+    "tests/test_tools_native_work.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T10:54:01.296945+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge treats any nonempty builder message as a report and can record a finished round without telling the coordinator what to do next."
+}
