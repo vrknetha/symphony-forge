@@ -1,0 +1,25 @@
+{
+  "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
+  "branch": "fix/a-large-design-image-can-exceed-claude-s",
+  "done_when": "A runner-started Claude round completes after reading a design image whose message exceeds the old limit, and a message above the new limit produces a stop that names the buffer limit and leaves the item immediately retryable.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/claude_turn.py",
+    "src/forge/worker.py",
+    "tests/stubs/claude_agent_sdk.py",
+    "tests/test_claude_agent_sdk_smoke.py",
+    "tests/test_land.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T10:48:12.346887+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A large design image can exceed Claude\u2019s 1 MiB message limit and end a runner-started round with a generic exit message, leaving the owner unsure whether the item can be retried."
+}
