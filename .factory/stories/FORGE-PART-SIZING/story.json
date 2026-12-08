@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-PART-SIZING.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-08T16:36:33.625663+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T17:50:16.222507+00:00",
+      "step": "read"
     }
   ],
   "title": "Size story parts by outcome and hand-edited files",
