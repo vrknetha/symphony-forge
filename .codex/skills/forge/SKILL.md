@@ -128,12 +128,12 @@ The runner starts ready parts of approved stories and runs `forge land` on start
 Leave routine builds and close checks to the runner.
 If the chosen reviewer helped build any round, the runner uses the first available independent
 reviewer for this attempt. It keeps the saved choice. If it cannot find one, it stops with a next step.
-It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
-After setup or upgrade, add `review_backup = "claude"` to the top level of `forge.toml` to name a backup for close.
-Choose `codex`, `claude` or `antigravity`. Close tries it once after two unreadable replies,
-even when the repo, clone or item names the primary. The backup must be signed in, must differ
-from the primary and must have built no round of the item. The repo's `tools` setting must allow it.
-For Antigravity, set `tools = "both"`. Remove `review_backup` to restore the default retry behavior.
+It retries a check that GitHub cancels twice. Close can switch reviewers after two unreadable replies.
+Set `review_backup = "claude"` at the top of `forge.toml`. Choose `codex`, `claude` or `antigravity`.
+Close tries the backup once, even with a named primary. The backup must be signed in, differ
+from the primary, have built no round and be allowed by `tools`. Antigravity needs `tools = "both"`.
+Close prints the path to each saved unreadable Antigravity reply. After two, it tries one eligible
+reviewer even without a named backup.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
