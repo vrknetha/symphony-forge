@@ -11,7 +11,7 @@
   "done_when": "A review no longer finds: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "round": 2,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
@@ -39,10 +39,11 @@
     "round": null
   },
   "touch_ids": [
-    "ce7586c983657be8cdee1ba4"
+    "ce7586c983657be8cdee1ba4",
+    "e413211f5d47f78fc1b139f1"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Review findings split from FORGE-RUNVIEW-1/ALERTS: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
   "worker": "codex"
 }
