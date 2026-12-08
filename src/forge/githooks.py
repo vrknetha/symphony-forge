@@ -190,8 +190,8 @@ REFUSALS = {
                 "with forge fix allow-large.", "forge story new <KEY> --from-fix {fix}"),
     "push_default": ("{branch} changes only through a merged pull request, so this push is refused.",
                      "forge close <item>"),
-    "release_tag": ("Release tag {tag} must point to the latest commit on {default}.",
-                    "create {tag} on the latest commit of {default}, then push it"),
+    "release_tag": ("Release tag {tag} must point to a commit in the first-parent history of {default}.",
+                    "use the merge commit on {default} with a passing full run and release notes"),
     "release_notes": ("{reason}", "fix the notes in a fix, merge it, then tag its merge commit"),
     "worker_settings": ("Workers leave forge.toml to the coordinator; settings change in their own "
                         "fix whose Done-when names forge.toml.",
@@ -253,6 +253,7 @@ def pre_push(args: argparse.Namespace) -> None:
         if pinned:
             raise repo.Refused("The release branch setting changed before the push.", release.TRY_AGAIN)
     release_main: str | None = None
+    release_history: set[str] = set()
     shown_ideas = False
     for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
@@ -261,14 +262,15 @@ def pre_push(args: argparse.Namespace) -> None:
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:
-                    reason = fullrun.green(top)
-                    if reason:
-                        refuse((reason, fullrun.next_run(top)))
-                    release_main = git(
-                        "rev-parse", "--verify", f"origin/{default}^{{commit}}", cwd=top)
+                    release_main = fullrun.latest(top)
+                    release_history = set(git("rev-list", "--first-parent", release_main, cwd=top).splitlines())
                 tagged = git("rev-parse", "--verify", f"{sha}^{{commit}}", cwd=top)
-                if tagged != release_main:
+                if tagged not in release_history:
                     refuse(REFUSALS["release_tag"], tag=tag, default=default)
+                if reason := fullrun.green(top, exact=tagged):
+                    next_step = (fullrun.next_run(top) if tagged == release_main else
+                                 "use a release commit with its own passing full run")
+                    refuse((reason, next_step))
                 if repo.config(top)["repo"] == "forge-source":  # never a client's files
                     from forge import release_notes
 

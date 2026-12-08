@@ -201,7 +201,7 @@ with socket.create_connection({address!r}) as connection:
     if red and not priority:
         assert "local tests that failed" in checked.stderr
     for host in (".claude", ".codex"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (repo.path / host / "skills/forge/close-reference.md").read_text("utf-8")
         assert "tests and review run at the same time" in guide
 
 
@@ -218,6 +218,8 @@ def test_2_accepting_findings_still_refuses_failed_tests(env):
     item, where = _stop_with_remaining_findings(env)
     before = len(env.review_calls())
     result = env.close(item, "--resolve", "accept", "--reason", "Owner accepts the findings")
+    assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "client test failed" in result.stdout
     assert "Ready:" not in result.stdout

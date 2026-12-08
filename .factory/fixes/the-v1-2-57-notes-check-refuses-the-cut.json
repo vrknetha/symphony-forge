@@ -1,0 +1,54 @@
+{
+  "base": "a9e2908aa60356191d9124e9a04d92a362689898",
+  "branch": "fix/the-v1-2-57-notes-check-refuses-the-cut",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2416d-7a2c-7170-a895-907c14f063b6",
+    "head": null,
+    "start": "3d5474584c3472b7a6cb819c9b26d2f87a2514ec"
+  },
+  "done_when": "src/forge/release-notes/v1.2.57.md has one more client line under What changes for client repos: 'Expect the git commit and push hooks to start quickly again. They load only the Forge modules they need.' and python3 .github/release-notes-check.py v1.2.57 <the fix's merge commit> passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "344dc3d8cd7a3e50cab35dedbf62efc60767f00a819b953a543826c71370223a",
+    "changed": "248d2ec1e2cc80dee111753deca9cfae2fcd61429b4905ae2f42a89f1a0c03dc",
+    "commit": "841aba97a0be8373ee467f5481f2989b3d0ca49e",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "78051c97-ff48-4bd0-82be-8f3bfa9595c1",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T14:19:48.673349+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T14:20:21.532879+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T14:21:48.790266+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "477bed7972bfedd5f4e215ba2939fa7d36d2b5b4",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.57 notes check refuses the cut at a9e2908aa: shipped file src/forge/cli.py changed after the notes in 199681afb (the git commit and push hook loaded five Forge modules; the repair defers the machine module import), and the notes have no line for it",
+  "worker": "codex"
+}

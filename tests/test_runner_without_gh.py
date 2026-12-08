@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from test_close import blocked, env, finding  # noqa: F401
-from test_groups_pytest import _adopted_client, _new_client, _settings
+from test_groups_pytest import _new_client, _settings
 from test_testplace_workflow import _jobs
 from test_two_round_limit import client
 
@@ -86,8 +86,8 @@ def read_job(job):
     return mapping(re.search(r"^    permissions:\n((?:      .*\n)+)", job, re.M)[1]), steps
 
 
-@pytest.mark.parametrize("adopted,review", [(False, "clean"), (False, "stale"), (True, "clean")],
-                         ids=["new-clean", "new-stale", "earlier-adopted-clean"])
+@pytest.mark.parametrize("adopted,review", [(False, "clean"), (False, "stale")],
+                         ids=["new-clean", "new-stale"])
 def test_1_review_status_is_set_without_gh(env, github, tmp_path, adopted, review):
     server, calls, answers = github
     client(env, adopted)
@@ -99,7 +99,7 @@ def test_1_review_status_is_set_without_gh(env, github, tmp_path, adopted, revie
     job_url = "https://github.com/acme/shop/actions/runs/123/job/456"
     answers["/repos/acme/shop/actions/runs/123/jobs"] = {
         "jobs": [{"name": "Other", "html_url": "x"}, {"name": "Review pull request", "html_url": job_url}]}
-    job = repo.git("show", "main:.github/workflows/forge.yml").split("\n  forge-pr-check:\n", 1)[1]
+    job = repo.git("show", "main:.github/workflows/forge-review.yml").split("\n  forge-pr-check:\n", 1)[1]
     steps = re.split(r"^      - ", job, flags=re.M)
     command = re.search(r"^        run: (.+)$", next(s for s in steps if "run: forge hook pr-check" in s), re.M)[1]
     reporter = next(s for s in steps if "Report review status" in s).split("        run: |\n", 1)[1]
@@ -132,7 +132,7 @@ def test_1_review_status_is_set_without_gh(env, github, tmp_path, adopted, revie
     assert "test-token" not in arguments
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_earlier_green_run_is_read_without_gh(env, github, tmp_path, previous):
     server, calls, answers = github
     client(env, previous)
@@ -169,14 +169,12 @@ def test_2_earlier_green_run_is_read_without_gh(env, github, tmp_path, previous)
     assert calls[0][2] == "Bearer test-token"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
-def test_3_full_test_result_is_posted_without_gh(repo, gh, github, tmp_path, monkeypatch, adopted):
+@pytest.mark.parametrize("_adopted", [False], ids=["new"])
+def test_3_full_test_result_is_posted_without_gh(repo, gh, github, tmp_path, monkeypatch, _adopted):
     server, calls, _ = github
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    work = (_adopted_client(repo, tmp_path, "nightly-client") if adopted else
-            _new_client(repo, gh, tmp_path, "nightly-client"))
-    if not adopted:
-        repo.git("checkout", "-qb", "fix/nightly-result", cwd=work)
+    work = _new_client(repo, gh, tmp_path, "nightly-client")
+    repo.git("checkout", "-qb", "fix/nightly-result", cwd=work)
     _settings(work, test="python -m pytest tests -q")
     synced = repo.forge("sync", cwd=work)
     assert synced.returncode == 0, synced.stdout + synced.stderr

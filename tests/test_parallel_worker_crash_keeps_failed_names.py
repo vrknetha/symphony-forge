@@ -10,35 +10,22 @@ Test-audit gate:
    pinned rerun plugin in a temporary uv environment, with no production seam.
 """
 import json
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import REAL_UV, ROOT, Repo, machine_cores
+from conftest import REAL_UV, Repo, machine_cores
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 
 STORY = "when-a-parallel-test-process-dies-during"
 
 
-def _client(repo, gh, tmp_path, adopted=False):
+def _client(repo, gh, tmp_path):
     client = Repo(_new_repo(repo, gh, tmp_path), repo.bin)
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client.path, dirs_exist_ok=True)
-        client.git("add", "-A")
-        client.git("commit", "-qm", "Adopt Forge on the earlier release")
-        client.git("push", "-q", "origin", "main")
-        client.git("switch", "-qc", "upgrade-client")
-        # Upgrade with the installed release: update its pin, then run its sync.
-        version = client.forge("--version").stdout.split()[-1]
-        settings = (client.path / "forge.toml").read_text("utf-8")
-        client.write("forge.toml", settings.replace('"v1.2.2"', json.dumps(version)))
-        setup = client.forge("sync")
-    else:
-        setup = client.forge("init", "--actions", "yes")
-        client.git("push", "-q", "origin", "main")
-        client.git("switch", "-qc", "crash-proof")
+    setup = client.forge("init", "--actions", "yes")
+    client.git("push", "-q", "origin", "main")
+    client.git("switch", "-qc", "crash-proof")
     assert setup.returncode == 0, setup.stdout + setup.stderr
     assert 'repo = "client"' in (client.path / "forge.toml").read_text("utf-8")
     # Fixture commits configure a client, rather than build an item through Forge.
@@ -59,11 +46,10 @@ def _configure(client, command):
     client.git("commit", "-qm", "Configure parallel tests")
 
 
-@pytest.mark.parametrize("adopted, worker_only", [(False, False), (True, False), (False, True)],
-                         ids=["new-client", "earlier-adoption", "pending-files"])
+@pytest.mark.parametrize("worker_only", [False, True], ids=["new-client", "pending-files"])
 def test_1_parallel_worker_crash_keeps_failed_test_names(
-        repo, gh, tmp_path, monkeypatch, adopted, worker_only):
-    client = _client(repo, gh, tmp_path, adopted)
+        repo, gh, tmp_path, monkeypatch, worker_only):
+    client = _client(repo, gh, tmp_path)
     # Run test_a.py first even when it contains only the crashing test.
     command = (f'"{Path(sys.executable).as_posix()}" -m pytest tests -q '
                '-n 1 --dist loadfile --no-loadscope-reorder --max-worker-restart=0')

@@ -1,0 +1,102 @@
+{
+  "allow_large": "A release bump must change the version in forge.toml, uv.lock, __init__.py, both installers and both Claude plugin manifests; the owner asked for the v1.2.57 release",
+  "base": "15ce459e8f187d8d06a67e30eae0d710747e8263",
+  "branch": "fix/forge-s-current-version-references-still-3",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a240dc-649a-7c40-9322-386f0d99c948",
+    "head": null,
+    "start": "27ec9ffcf8f48bba3a7dc744598c009468ed8b4f"
+  },
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.57, older minimum-version references are preserved, and src/forge/release-notes/v1.2.57.md gives agents one actionable line per merged change since v1.2.56, with known issues in the required form (including that AWS runner setup permissions still need live verification if that is still true). The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.57.md",
+      "file": "src/forge/release-notes/v1.2.57.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 38,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.56 AWS known issue still lists the two limits v1.2.57 says it fixed",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7a2b8ca6ec95d3afed1ed8a0c94e99b61ad522e447252fb1a9f5ab326fd92ba9",
+    "changed": "86d66baef36028bbc847b0baae789c080b8b074db0ea884628d27b63bcfa4ec6",
+    "commit": "e5ddba4892ea747ad332b1e2dc63c98dd31cf2f7",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nStill not fixed, and the owner accepted it as lived with (Known and accepted). src/forge/release-notes/v1.2.57.md:38 still says this release \"checks the pinned Ubuntu image and delays local setup writes until checks complete\". The file still has no `## Fixed known issues` section that names the v1.2.56 AWS bullet, so the generated guides and upgrade notices still show both bullets, and they contradict each other on those two points. The workaround is the same in both bullets (keep AWS runner setup off), so agents still act correctly. The Done-when line about live verification is met. The commits since the last review change only Forge's own records (.factory/fixes and plans/spotted), so nothing in this round touches this finding.",
+        "file": "src/forge/release-notes/v1.2.57.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 38,
+        "priority": "P2",
+        "title": "Follow-up: v1.2.56 AWS known issue still lists the two limits v1.2.57 says it fixed",
+        "work": 1
+      }
+    ],
+    "id": "bb225be6-4606-42e8-924a-ab791aecd839",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T11:41:22.072055+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T11:41:53.247716+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T11:49:27.025221+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T11:56:11.869546+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T12:00:32.525308+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T12:03:01.908079+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "27124e21-60c3-4e7c-80b3-b3691c1bce0b",
+    "head": "1fe1d235b636a36a4ef0649b57bbfa1479ad1b4f",
+    "keys": {},
+    "round": 2
+  },
+  "why": "Forge's current version references still point to v1.2.56, and agents need release notes explaining what merged since v1.2.56: forge next --wait and the Forge needs you hook report only new stops, merges and failures (WAKE); Claude reviews default to claude-opus-5-5 high for new repos and repos with no Claude review entry; new repos use gpt-6.2-sol high for Codex reviews; reviews flag browser specs that only prove data rules, validation or permissions; Linux build machine support (Codex, Claude Code and Antigravity builds, plan writing and cold reads, see and stop runs, bring work back after a dropped connection); AWS test runner GitHub App install, signed job events and safe setup update; the Claude Code plugin renamed; Codex build rounds stop sending the host's memory and skill list; a review saved locally but not pushed no longer leaves forge-pr-check pending; a crashed run no longer counts time to the end of the item; cleanup no longer removes a folder another land still uses; accept continues into close; close lists recorded dismissals; ready-despite-conflict and merged-list fixes; Insights and Releases speedup; full suite after a default-branch repair continues held work",
+  "worker": "codex"
+}

@@ -1,0 +1,95 @@
+{
+  "base": "467b4cc33b352bd5a7e7c1e9a3e9ff8145c1ff39",
+  "branch": "task/REMOTE-2-LANES",
+  "chat": {
+    "approval": "c4f0e17d445ece7f858adcad260bcd544618e9b1220e770d780f2c015e2de34b",
+    "claude": null,
+    "conversation": "01a237e2-80bd-7021-adc4-59e49696c164",
+    "head": null,
+    "start": "4fad5992f31373d2fd13b921ada9e8c0d310b5bd"
+  },
+  "known": [
+    {
+      "area": "src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 44,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Changing process.json's started field breaks existing test_ssh_build_round.py",
+      "work": 1
+    },
+    {
+      "area": "src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 82,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Re-running forge stop on a stopped or finished pending SSH round falsely refuses",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "756f1e70d4fc840d9aab67fea51abb405bf75e03c363e288f7e4ce809e950bf5",
+    "changed": "a348d8791372ac85e474fa783f256fc5158d49c8899e1b305477b3d74c7aa1d3",
+    "commit": "54b38f02f4bb0292f65f66945fe92f24cf208ebc",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1bfb38d2-5449-4a57-91f3-fae772b1ac07",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "stacked_on": "REMOTE-2/RETURN",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T17:51:27.966888+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:51:58.264527+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T18:03:41.581097+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T18:16:53.932809+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T18:17:33.592818+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T18:23:17.820025+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T07:13:58.373939+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4376b6b1-b8a4-4168-8b42-18cc0170edea",
+    "head": "27d9a59551caf7afd204fa8da90b7f8b60deb4ed",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

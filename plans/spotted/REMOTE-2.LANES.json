@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/box_ssh_rounds.py\tChanging process.json's started field breaks existing test_ssh_build_round.py\tREMOTE-2/LANES",
+      "kind": "bug",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 44,
+      "text": "Changing process.json's started field breaks existing test_ssh_build_round.py",
+      "from": "blocking",
+      "item": "REMOTE-2/LANES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

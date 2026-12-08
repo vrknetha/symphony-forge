@@ -42,7 +42,7 @@ STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|task
 FORGE_FILES = ("forge.toml", ".claude/", ".codex/", ".github/workflows/forge.yml", "src/forge/")
 STATUS = {"started": "Waiting to start", "working": "In progress", "reviewing": "Under review",
           "fixing": "Needs fixes", "waiting for checks": "Checks running",
-          "ready": "Ready to merge", "hotspot": "Needs your decision"}
+          "ready": "Ready to merge", "hotspot": "Needs your decision", "conflict": "Merge conflict"}
 
 Item = dict[str, Any]
 
@@ -191,7 +191,7 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
 
 @repo.command_cache(snapshot=True)
 def machine_board(top: Path, history: Item | None = None, trim: bool = True, cache: Item | None = None,
-                  reads: tuple[Any, Any] | None = None) -> Item:
+                  reads: tuple[Any, Any] | None = None, *, summary: bool = False) -> Item:
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
@@ -389,9 +389,22 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         if kind != "story" and branch in merged_prs:
             state = {**state, "status": "merged"}
         tree = trees.get(branch)
-        cfg = configuration(tree or top)
         pr = by_branch.get(branch)
         state = nextstep.at_ref(top, item, state, pr) if kind != "story" else state
+        finished = state.get("status") in ("done", "merged")
+        finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
+                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
+        read_key = item.split("/")[0] if kind != "fix" else None
+        plan_read, assignments = story_read(read_key) if read_key else ("none", {})
+        owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
+        if summary and finished:
+            blocked = nextstep.review.blocking(state.get("review") or {})
+            return {"id": item, "kind": kind, "title": title, "stage": state["status"], "children": [],
+                    "owner": owner, "developer_login": board_facts.person(owner, names=names)["login"],
+                    "merged_at": finished_at, "waits_on": None, "activity": {"status": "idle"},
+                    "gates": {"plan_read": {"status": plan_read}, "ci": {"status": "none"},
+                              "review": {"status": "blocked" if blocked else "none"}}}
+        cfg = configuration(tree or top)
         checks, events, failures = _checks(pr, cfg["checks"])
         plan_text = ""
         if state.get("status") == "done" or (state.get("status") == "merged" and not tree):
@@ -418,7 +431,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
         worker = None
-        finished = state.get("status") in ("done", "merged")
         if not finished and native.lock_alive(codex._item_file(
                 top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False:
             family = state.get("worker")
@@ -562,8 +574,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                            "title": "Ready to merge"})
         doc = (tree / "plans" / f"{item}.md" if kind == "story" and stage != "done" and tree
                and approval.waiting_digest(item, tree) else None)
-        read_key = item.split("/")[0] if kind != "fix" else None
-        plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         ci = {"status": {"pass": "green", "fail": "red", "running": "running"}.get(checks, "none")}
         if checks == "running":
             starts = [c.get("startedAt") for c in _rollup(pr or {}) if _when(c.get("startedAt")) and board_facts.busy(c)]
@@ -575,8 +585,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         status = ({"done": "Finished", "merged": "Finished", "planning": "Planning",
                    "waiting for approval": "Waiting for approval", "approved": "Approved",
                    "checks failed": "Checks failed"}.get(stage) or STATUS.get(stage, "Not started yet"))
-        finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
-                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
         if finished and _when(finished_at):
             status += " on " + _day(_when(finished_at))
         if worker:
@@ -588,9 +596,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             if tests.get("elapsed") is not None:
                 status += " for " + time_records.plain(tests["elapsed"])
         idle_seconds = elapsed(idle_since)
-        developer = board_facts.person(
-            (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None)
-            or owners.get(read_key), names=names)
+        developer = board_facts.person(owner, names=names)
         people_pr = people_branches.get(branch) or pr or {}
         recorded_people = time_records.view_body(people_pr.get("body") or "")
         author = people_pr.get("author") or {}
@@ -605,13 +611,12 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 starter = board_facts.person(name=_starters(top).get(repo.state_path(item)))
         approver = board_facts.person(recorded_people, field="approved_by", names=names)
         if not approver["name"] and read_key:
-            approver = board_facts.person(_approver(top, read_key), names=names)
+            approver = board_facts.person(approval.author(top, read_key), names=names)
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
                 "developer": developer["name"], "developer_login": developer["login"],
-                "owner": (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None)
-                         or owners.get(read_key),
+                "owner": owner,
                 "outcome": " ".join(str(state.get("outcome") or "").split()) or None if kind == "story" else None,
                 "took": [("Checks" if s["name"] == "CI" else s["name"]) + ": "
                          + time_records.plain(_stage_seconds(s)) for s in stages
@@ -658,10 +663,11 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             text = (_read(top, plan_where, f"plans/{key}.md", history)
                     if key in completed or story.plan_ref(top, key, history) == landed
                     else story._plan(top, key, history=history))
-            specs = task.rows(task.sections(text))
-            specs = {cell.strip("` "): spec for cell, spec in specs.items()}
-            title = (specs.get(tid) or {}).get("Name") or "A part with no name yet"
-            children.setdefault(key, []).append(row(f"{key}/{tid}", "task", title, state, where))
+            title, position = board_facts.part_identity(top, key, tid, text, where, history)
+            part = row(f"{key}/{tid}", "task", title, state, where)
+            if part["stage"] == "merged" and position:
+                part["part_position"] = position
+            children.setdefault(key, []).append(part)
         else:
             key = match["key"]
             completion = history["stories"].get(key, {})
@@ -710,7 +716,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             ended_at=by_branch.get(branch, {}).get("mergedAt")))
     notes_by_story = {key: _read(top, landed if key in completed else story.plan_ref(top, key, history),
                                  f"plans/{key}.read.md", history)
-                      for key, current in items.items() if current["kind"] == "story"}
+                      for key, current in items.items() if not summary and current["kind"] == "story"}
     past_notes = history["past notes"]  # read with every plan read, in the same one git process
     for key, notes in notes_by_story.items():
         current = items[key]
@@ -753,7 +759,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             item = f"{key}/{tid}"
             waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
             current = active_parts.get(item, {})
-            task_state = nextstep._task(top, key, tid, trees, merged_prs, history)
+            task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))
             status = ("Merged" if key in completed or task_state.get("status") == "merged" else
                       "Running" if current.get("activity", {}).get("status") == "running"
@@ -812,7 +818,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
               for e in recorded if e.get("event") in (*event_lines, "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
-            "daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer),
+            **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
             **releases.collect(top, history, maps, items, tag_refs),
             "known_issues": known_issues.collect(top, {
                 "/".join(filter(None, (match["key"] or match["fix"], match["task"]))): (state, where)
@@ -826,21 +832,24 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "lanes": machine.view(), "machine": machine.load()}
 
 
-def numbers_line(top: Path, checks: list[str]) -> str:
+def numbers_line(top: Path, checks: list[str], history: Item | None = None) -> str:
     """The three success numbers in one line, for `forge next`."""
-    stories, prs = _gather(top, checks)
+    stories, prs = _gather(top, checks, history)
     return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
 
 
 # --- reading the state and GitHub ------------------------------------------------------------
 
 
-def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], list[Item] | None]:
+def _gather(top: Path, checks: list[str] | None = None, history: Item | None = None
+            ) -> tuple[list[Item], list[Item] | None]:
     """Each story with its parts' start, green and touches, for the success numbers, and gh's pull
     requests (None without a working gh)."""
     landed = story.landed_ref(top)
     best: dict[str, Item] = {}
-    for rel, state, _ in _copies(top, landed):
+    for rel, state, _ in history["copies"] if history is not None else _copies(top, landed):
+        if rel.startswith(board_facts.FIX_PATH):
+            continue
         if rel not in best or len(_steps(state)) > len(_steps(best[rel])):
             best[rel] = state
     prs = _prs(top)
@@ -864,7 +873,7 @@ def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], lis
     stories = []
     for key in [*roadmap, *sorted((set(found) | set(parts)) - set(roadmap))]:
         state = found.get(key, {})
-        completed = story.completed(top, key, landed)
+        completed = story.completed(top, key, landed, history)
         if state.get("status") != "done" and completed.get("status") == "done":
             state = completed
         if roadmap.get(key, {}).get("status") == "done":
@@ -892,26 +901,22 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
     return texts
 
 
-def _machine_history(top: Path) -> Item:
+def _machine_history(top: Path, *, queue: bool = False) -> Item:
     """A fresh bulk read: omit old completions before any per-item command work."""
     landed = story.landed_ref(top)
-    history: Item = {"landed": landed}
+    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
+    newest, first = board_facts.merge_dates(top, landed)
+    history: Item = {"landed": landed, **(board_facts.queue_history(top, landed, newest, first, cutoff) if queue else {})}
     copies = _copies(top, landed, history)
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%cI%x00%B%x00", "--name-only", landed, "--",
-                   ".factory/stories", ".factory/fixes", cwd=top).split("\0")[1:]
-    dates, messages = {}, {}
-    for at, message, paths in zip(log[::3], log[1::3], log[2::3]):
-        for rel in paths.splitlines():
-            if STATE.fullmatch(rel) and rel not in dates:
-                dates[rel], messages[rel] = _when(at).isoformat(), message
+    dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
+             if STATE.fullmatch(rel) and (at := _when(date)) is not None}
+    messages = board_facts.task_outcomes(top, landed, newest)
     landed_states = {rel: state for rel, state, where in copies if where == landed}
     states = {STATE.fullmatch(rel)["key"]: state for rel, state in landed_states.items()
               if STATE.fullmatch(rel)["key"] and not STATE.fullmatch(rel)["task"]}
     history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
     for key in states:
         states[key] = story.completed(top, key, landed, history)
-    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
     expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
                and _when(at) is not None and _when(at) < cutoff}
     best: dict[str, Item] = {}
@@ -939,6 +944,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     """Every copy of every state file as (path, state, where): local worktrees first (the freshest,
     so they win a tie), then Forge's branches on the remote, then the default branch."""
     found: list[tuple[str, Item, Path | str]] = []
+    omitted = history.get("omitted_fixes", set()) if history is not None else set()
     trees = story.worktrees(top)
     parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
     landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
@@ -967,7 +973,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
         for line in field.splitlines():
             if line.startswith(":"):
                 rel = next(fields)
-                if (STATE.fullmatch(rel) or rel == "forge.toml"
+                if rel not in omitted and (STATE.fullmatch(rel) or rel == "forge.toml"
                         or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
                     blob = line.split()[3]
                     if blob == "0" * len(blob):
@@ -999,7 +1005,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                  for prefix in (os.path.relpath(folder, path).replace(os.sep, "/"),)
                  for name in names if name.endswith(".json"))
         for rel in sorted(paths):
-            if STATE.fullmatch(rel):
+            if rel not in omitted and STATE.fullmatch(rel):
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
@@ -1117,19 +1123,6 @@ def _starters(top: Path) -> dict[str, str]:
                     found.setdefault(rel, names.get(email.casefold(), name))
         return found
     return repo.command_fact("board starter authors", top, read)
-
-
-def _approver(top: Path, key: str) -> Item | None:
-    """The approval commit's own author, independent of the plan's assignee."""
-    def read():
-        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
-                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
-        found = {}
-        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
-            for rel in paths.splitlines():
-                found.setdefault(rel, {"name": name, "email": email})
-        return found
-    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
 
 
 def _read_rounds(notes: str) -> list[Item]:

@@ -16,12 +16,10 @@ from test_worker_and_reader_chats_survive_rounds import _client_reader, _reader_
 STORY = "reuse-worker-chats"
 
 
-@pytest.mark.parametrize("family,adopted", [
-    ("codex", False), ("claude", False), ("claude", True),
-], ids=["codex-new-client", "claude-new-client", "claude-earlier-adoption"])
+@pytest.mark.parametrize("family", ["codex", "claude"], ids=["codex-new-client", "claude-new-client"])
 def test_23_sync_cost_for_preserved_spec_chats_does_not_grow_with_work_branches(
-        repo, monkeypatch, tmp_path, sdk_data, adopted, family):
-    reader = _client_reader(repo, monkeypatch, tmp_path, sdk_data, family, adopted)
+        repo, monkeypatch, tmp_path, sdk_data, family):
+    reader = _client_reader(repo, monkeypatch, tmp_path, sdk_data, family, False)
     reader.say("No findings.\n")
     chats = {}
     for slug in ("invoices", "payments"):

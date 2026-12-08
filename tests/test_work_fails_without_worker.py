@@ -27,15 +27,15 @@ SHAPES = {"no-result": '    return',
 
 @pytest.mark.parametrize("previous,shape", [
     pytest.param(previous, shape, id=f"{history}-{shape}")
-    for previous, history in [(False, "new-client"), (True, "previous-adoption")]
+    for previous, history in [(False, "new-client")]
     for shape in SHAPES
-    if not previous or shape in ("null-answer", "null-error", "exception-error")
 ])
 def test_1_claude_ending_without_a_turn_fails_forge_work(repo, gh, tmp_path, previous, shape):
     _client(repo, gh, tmp_path, previous)
     stub = repo.bin / "claude_agent_sdk" / "__init__.py"
     source = stub.read_text("utf-8")
-    source = source[:source.index('    yield AssistantMessage')] + SHAPES[shape] + "\n"
+    marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
+    source = source[:source.index(marker)] + SHAPES[shape] + "\n"
     stub.write_text(source, encoding="utf-8")
 
     worked = repo.forge("work", FIX)

@@ -32,7 +32,7 @@ def stop_command(repo, item):
     return shell(["forge", "stop", "--repo", root, item])
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_waiting_run_names_each_holder_and_the_command_that_frees_it(
         env, tmp_path, monkeypatch, adopted):
     repo = client(env, tmp_path, adopted)

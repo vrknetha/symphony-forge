@@ -38,7 +38,9 @@ def test_3_land_records_the_humans_review_loop_choice(land, choice):
     assert len(land.review_calls()) == 2
     assert len(_workers(land)) == workers
     if choice == "accept":
-        assert f"Ready: {ITEM}" in recorded.stdout
+        continued = _land(land, ITEM)
+        assert continued.returncode == 0, continued.stdout + continued.stderr
+        assert f"{ITEM} is ready; a human merges" in continued.stdout
     else:
         assert f"Next: forge work {ITEM}" in recorded.stdout
         land.commit(where, "app.py", "print('greeting')\n", "Make the agreed change")

@@ -5,6 +5,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -15,7 +18,7 @@ AWS_LABEL = "forge-aws"
 TEMPLATES = Path(__file__).parent / "templates" / "aws"
 CANONICAL = "099720109477"
 UBUNTU = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
-HOURLY = 0.198  # m7i.xlarge with its public address and 30 GiB disk; INSTALL looks up the real price
+HOURLY = 0.198  # m7i.xlarge with its public address and 30 GiB disk, when the price lookup fails
 ACCOUNT_REGION = re.compile(r"^(\d{12})/([a-z]{2}(?:-[a-z]+)+-\d)$")
 ORIGIN_REPO = re.compile(
     r"^(?:(?:https?|ssh)://(?:[^/@]+@)?(?P<url_host>[^/:@]+)(?::[0-9]+)?/"
@@ -124,10 +127,32 @@ REFUSALS = {
         "ask IT ops who changed it and to put back the text from Forge's stack template, then run "
         "forge lanes --runners setup again",
     ),
+    "upload": (
+        "Forge could not check or upload its code for {function}: {detail}.",
+        "run forge lanes --runners setup again",
+    ),
+    "email_fixed": (
+        "AWS cannot change the email of the budget {budget} through its stack, so setup keeps {email}.",
+        "run forge lanes --runners setup without --email; to send the budget email elsewhere, change the "
+        "budget's alert in the AWS Budgets console",
+    ),
+    "stop_stuck": (
+        "AWS shows the spend stop's action as {status}, not STANDBY, so new machines may still not start.",
+        "wait a few minutes, then run forge lanes --runners setup again; if it stays, ask IT ops to look at "
+        "the budget action of {budget}",
+    ),
+    "spend": (
+        "Forge could not read the actual spend of the budget {budget}, so it keeps the spend stop's block: {detail}.",
+        "run forge lanes --runners setup again; if it stays, ask IT ops for budgets:ViewBudget on {budget}",
+    ),
     "wrong_account": (
         "This AWS sign-in is account {account} in {region}; forge.toml names "
         "{expected_account}/{expected_region}, which pays for this repo's runners.",
         "sign in to {expected_account}, or ask the owner to change aws_account",
+    ),
+    "app": (
+        "Forge could not verify the GitHub App: {detail}",
+        "check the App and install it on this repo only, then run forge lanes --runners setup again",
     ),
 }
 
@@ -211,6 +236,8 @@ def setup(top: Path, args: Any, cfg: dict[str, Any]) -> int:
                     detail=f"GitHub answered for {full_name or 'another repo'}, not {origin_slug}")
     if not info["private"]:
         repo.refuse(REFUSALS["public_repo"], owner_repo=full_name)
+    if origin_host.lower() != "github.com":
+        repo.refuse(REFUSALS["app"], detail="AWS runner App setup uses github.com.")
 
     if shutil.which("aws") is None:
         repo.refuse(REFUSALS["no_aws"])
@@ -241,7 +268,10 @@ def setup(top: Path, args: Any, cfg: dict[str, Any]) -> int:
         repo.refuse(REFUSALS["wrong_account"], account=account, region=region or "no region",
                     expected_account=expected_account, expected_region=expected_region)
     print(f"AWS account {account}, region {region}.")
-    return _make_stack(top, args, cfg, account, region, str(info["id"]))
+    if type(info.get("id")) is not int or info["id"] <= 0:
+        repo.refuse(REFUSALS["gh_failed"], owner_repo=origin_slug, detail="GitHub did not send a repo number")
+    return _make_stack(top, args, cfg, account, region, str(info["id"]), full_name,
+                       (info.get("owner") or {}).get("type", ""))
 
 
 def _record(top: Path) -> dict[str, str] | None:
@@ -276,14 +306,17 @@ def _boundary_text(params: dict[str, str]) -> Any:
     return sub(template["Resources"]["Boundary"]["Properties"]["PolicyDocument"])
 
 
-def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region: str, repo_id: str) -> int:
-    """Make the repo's one stack after read-only checks; a stack already there is not made again."""
+def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region: str, repo_id: str,
+                slug: str, owner_type: str) -> int:
+    """Make the repo's one stack after read-only checks, or update it when its settings, template or
+    code differ from what this repo asks for; an unchanged stack gets no write."""
+    from forge import aws_install
     stack = f"forge-runners-{repo_id}"
     found, error = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
     if found is None and "does not exist" not in error:
         repo.refuse(REFUSALS["create"], stack=stack, detail=error)
-    params = ({p["ParameterKey"]: p["ParameterValue"] for p in found["Stacks"][0].get("Parameters", [])}
-              if found else {})
+    current = ({p["ParameterKey"]: p["ParameterValue"] for p in found["Stacks"][0].get("Parameters", [])}
+               if found else {})
     if found:
         status = found["Stacks"][0].get("StackStatus", "")
         if status == "CREATE_IN_PROGRESS":
@@ -292,39 +325,40 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
             repo.refuse(REFUSALS["rolled_back" if status == "ROLLBACK_COMPLETE" else "stack_state"], stack=stack,
                         stack_id=found["Stacks"][0]["StackId"], status=status, region=region,
                         failed=_failed(top, region, stack))
-        _save_record(top, account, region, stack)
-        # ponytail: an existing stack is left as it is; the INSTALL part compares and updates it.
         print(f"The AWS stack {stack} is already in {account} ({region}), so setup made no second one.")
-    else:
-        if not (args.budget and args.budget >= 1 and args.email and "@" in args.email):
-            repo.refuse(REFUSALS["no_budget"])
-        limit = args.max_machines or 2
-        template = f"file://{TEMPLATES / 'stack.yml'}"
-        checked, error = _aws(top, region, "cloudformation", "validate-template", "--template-body", template)
-        if checked is None:
-            repo.refuse(REFUSALS["template"], detail=error, repo_id=repo_id)
-        quota, error = _aws(top, region, "service-quotas", "get-service-quota", "--service-code", "ec2",
-                            "--quota-code", "L-1216C47A")
-        have = quota.get("Quota", {}).get("Value") if isinstance(quota, dict) else None
-        if not isinstance(have, (int, float)) or have < 4 * limit:
-            repo.refuse(REFUSALS["quota"], have=f"{have:g}" if isinstance(have, (int, float)) else f"no readable ({error})",
-                        region=region, limit=limit, need=4 * limit)
-        _simulate(top, region, account, repo_id)
-        image = _image(top, region)
-        params = {"RepoId": repo_id, "ImageId": image, "MachineLimit": str(limit), "BudgetAmount": str(args.budget),
-                  "BudgetEmail": args.email, "SpendStop": str(cfg.get("aws_spend_stop", 0)),
-                  "RunnersEnabled": "true", "BoxesEnabled": "false"}
-        stop = cfg.get("aws_spend_stop")
-        print(f"Estimate: up to {limit} machines at about ${HOURLY} an hour each: a 3-hour batch costs about "
-              f"${limit * HOURLY * 3:.2f}, and a month with every place busy about ${limit * HOURLY * 730:.0f}. "
-              "AWS can add other charges, and its cost data comes some hours late.")
-        print(f"Budget email at ${args.budget} a month to {args.email}. "
-              f"Spend stop: {f'${stop} a month' if stop else 'none'}.")
-        made, error = _aws(top, region, "cloudformation", "create-stack", "--stack-name", stack,
-                           "--template-body", template, "--capabilities", "CAPABILITY_NAMED_IAM",
-                           "--parameters", json.dumps([{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()]),
-                           "--tags", json.dumps([{"Key": "forge-stack", "Value": stack},
-                                                 {"Key": "forge-repo-id", "Value": repo_id}]))
+    elif not (args.budget and args.budget >= 1 and args.email and "@" in args.email):
+        repo.refuse(REFUSALS["no_budget"])
+    stop = cfg.get("aws_spend_stop") or 0
+    # The image stays as pinned at the first setup; BoxesEnabled stays as the box use set it.
+    params = {"RepoId": repo_id, "MachineLimit": "2", "BoxesEnabled": "false", **current,
+              "RunnersEnabled": "true", "SpendStop": str(stop),
+              **({"MachineLimit": str(args.max_machines)} if args.max_machines else {}),
+              **({"BudgetAmount": str(args.budget)} if args.budget else {}),
+              **({"BudgetEmail": args.email} if args.email else {})}
+    if found and args.email and args.email != current.get("BudgetEmail"):
+        # CloudFormation replaces a budget to change its email, and the budget's fixed name stops that.
+        repo.refuse(REFUSALS["email_fixed"], budget=stack, email=current.get("BudgetEmail"))
+    limit = int(params["MachineLimit"])
+    template = f"file://{TEMPLATES / 'stack.yml'}"
+    changed = not found or params != current or aws_install.template_changed(top, region, stack, repo_id)
+    if changed:
+        _prechecks(top, region, account, repo_id, limit)
+    params["ImageId"] = _image(top, region, current.get("ImageId", "") if found else None)
+    if found:
+        _save_record(top, account, region, stack)
+    price = aws_install.hourly(top, region)
+    print(f"Estimate: up to {limit} machines at about ${price:.3f} an hour each: a 3-hour batch costs about "
+          f"${limit * price * 3:.2f}, and a month with every place busy about ${limit * price * 730:.0f}. "
+          "AWS can add other charges, and its cost data comes some hours late.")
+    print(f"Budget email at ${params['BudgetAmount']} a month to {params['BudgetEmail']}. "
+          f"Spend stop: {f'${stop} a month' if stop else 'none'}.")
+    write = ("--stack-name", stack, "--template-body", template, "--capabilities", "CAPABILITY_NAMED_IAM",
+             "--parameters", json.dumps([{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()]))
+    lifting = False
+    if not found:
+        # Only a new stack gets tags: an update without --tags keeps the stack's tags, the sponsor's too.
+        made, error = _aws(top, region, "cloudformation", "create-stack", *write, "--tags", json.dumps(
+            [{"Key": "forge-stack", "Value": stack}, {"Key": "forge-repo-id", "Value": repo_id}]))
         if made is None:
             repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
         _save_record(top, account, region, stack)
@@ -332,10 +366,104 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
         print(f"Open AWS's confirmation email to {args.email} and choose its link while signed in to this account; "
               "AWS sends no budget email until you do (the link expires in 12 hours).")
         print(f"Made the AWS stack {stack} in {account} ({region}).")
+    elif changed:
+        old_stop = int(float(current.get("SpendStop", "0")))
+        lifting = bool(old_stop) and (not stop or stop > old_stop)
+        lifted = aws_install.lift_stop(top, region, account, stack, stop) if lifting else ""
+        made, error = _aws(top, region, "cloudformation", "update-stack", *write)
+        if made is None:
+            repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
+        _wait(top, region, stack, "stack-update-complete")
+        print(f"Updated the AWS stack {stack} in {account} ({region}).")
+        if lifted and not stop:
+            aws_install.stop_removed(top, region, account, stack, lifted)
+    if found and stop:
+        aws_install.stop_settled(top, region, account, stack, stop, lifting)
+    aws_install.sync_code(top, region, repo_id)
     _check_boundary(top, region, account, stack, params)
     _check_roles(top, region, account, stack, params)
+    _verify_app(top, region, stack, slug, owner_type)
     print("AWS runners are not ready yet: this Forge release starts no machines, so keep test_runner unset.")
     return 0
+
+
+def _verify_app(top: Path, region: str, stack: str, slug: str, owner_type: str) -> None:
+    secret_id = f"{stack}-app"
+    found, _ = _aws(top, region, "secretsmanager", "get-secret-value", "--secret-id", secret_id)
+    try:
+        app = json.loads(found["SecretString"])
+    except (TypeError, KeyError, ValueError):
+        repo.refuse(REFUSALS["app"], detail="AWS did not return the App secret. Check access to Secrets Manager.")
+    if app == {}:
+        if os.name == "nt":
+            repo.refuse(REFUSALS["app"], detail="Create the App from macOS or Linux so Forge can pipe its key to AWS.")
+        stacks, _ = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
+        try:
+            webhook = next(row["OutputValue"] for row in stacks["Stacks"][0]["Outputs"]
+                           if row["OutputKey"] == "WebhookUrl")
+        except (TypeError, KeyError, IndexError, StopIteration):
+            repo.refuse(REFUSALS["app"], detail="AWS did not return the webhook address.")
+        print("GitHub allows up to 100 Apps per user or organization.", flush=True)
+        created = subprocess.run(["node", str(TEMPLATES.parent / "github_app.mjs"), slug, owner_type, webhook],
+                                 cwd=top, stdout=subprocess.PIPE, text=True, check=False)
+        try:
+            app = json.loads(created.stdout) if created.returncode == 0 else None
+        except ValueError:
+            app = None
+        if app is None:
+            repo.refuse(REFUSALS["app"], detail="GitHub App registration did not finish.")
+        saved = repo.run("aws", "secretsmanager", "put-secret-value", "--secret-id", secret_id,
+                         "--secret-string", "file:///dev/stdin", "--region", region, "--output", "json",
+                         cwd=top, input=created.stdout)
+        if saved.returncode != 0:
+            repo.refuse(REFUSALS["app"], detail="AWS did not save the App key. Check access to Secrets Manager.")
+    app_slug = app.get("slug", "") if isinstance(app, dict) else ""
+    if not isinstance(app_slug, str) or not re.fullmatch(r"[A-Za-z0-9-]+", app_slug):
+        repo.refuse(REFUSALS["app"], detail="The AWS App secret has no GitHub App name.")
+
+    deadline = None
+    with tempfile.TemporaryDirectory() as folder:
+        result = Path(folder) / "installation.json"
+        while True:
+            reply, _ = _aws(top, region, "lambda", "invoke", "--function-name", f"{stack}-webhook",
+                            "--cli-binary-format", "raw-in-base64-out", "--payload",
+                            '{"action":"verify-installation"}', str(result))
+            try:
+                checked = json.loads(result.read_text(encoding="utf-8")) if reply and not reply.get("FunctionError") else {}
+            except (OSError, ValueError):
+                checked = {}
+            if not isinstance(checked, dict):
+                checked = {}
+            verified_repo = checked.get("repository")
+            if (checked.get("verified") is True and isinstance(verified_repo, str)
+                    and verified_repo.casefold() == slug.casefold()):
+                print(f"Verified the GitHub App can reach only {slug}.")
+                return
+            if checked.get("pending") is not True:
+                repo.refuse(REFUSALS["app"], detail=checked.get("error") or "AWS did not confirm access to this repo.")
+            if deadline is None:
+                deadline = time.monotonic() + 600
+                print(f"Open https://github.com/apps/{app_slug}/installations/new. "
+                      f"Choose Only select repositories and select {slug}.", flush=True)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                repo.refuse(REFUSALS["app"], detail="The App installation is still pending.")
+            time.sleep(min(10, remaining))
+
+
+def _prechecks(top: Path, region: str, account: str, repo_id: str, limit: int) -> None:
+    """The read-only checks before a create or update: the template, the vCPU quota and the setup policy."""
+    template = f"file://{TEMPLATES / 'stack.yml'}"
+    checked, error = _aws(top, region, "cloudformation", "validate-template", "--template-body", template)
+    if checked is None:
+        repo.refuse(REFUSALS["template"], detail=error, repo_id=repo_id)
+    quota, error = _aws(top, region, "service-quotas", "get-service-quota", "--service-code", "ec2",
+                        "--quota-code", "L-1216C47A")
+    have = quota.get("Quota", {}).get("Value") if isinstance(quota, dict) else None
+    if not isinstance(have, (int, float)) or have < 4 * limit:
+        repo.refuse(REFUSALS["quota"], have=f"{have:g}" if isinstance(have, (int, float)) else f"no readable ({error})",
+                    region=region, limit=limit, need=4 * limit)
+    _simulate(top, region, account, repo_id)
 
 
 def _simulate(top: Path, region: str, account: str, repo_id: str) -> None:
@@ -390,9 +518,9 @@ def _save_record(top: Path, account: str, region: str, stack: str) -> None:
         json.dumps({"account": account, "region": region, "stack": stack}), encoding="utf-8")
 
 
-def _wait(top: Path, region: str, stack: str) -> None:
-    """Wait for the stack's creation; a creation that fails names the resource that failed."""
-    waited, _ = _aws(top, region, "cloudformation", "wait", "stack-create-complete", "--stack-name", stack)
+def _wait(top: Path, region: str, stack: str, until: str = "stack-create-complete") -> None:
+    """Wait for the stack's creation or update; a change that fails names the resource that failed."""
+    waited, _ = _aws(top, region, "cloudformation", "wait", until, "--stack-name", stack)
     if waited is None:
         found, _ = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
         stacks = found.get("Stacks") if isinstance(found, dict) else None
@@ -416,10 +544,12 @@ def _failed(top: Path, region: str, stack: str) -> str:
     return f"{first.get('LogicalResourceId')} failed: {first.get('ResourceStatusReason') or 'no reason given'}"
 
 
-def _image(top: Path, region: str) -> str:
-    """Canonical's current Ubuntu 24.04 image in the sponsor region, checked by its owner."""
-    found, error = _aws(top, region, "ssm", "get-parameter", "--name", UBUNTU)
-    image = found.get("Parameter", {}).get("Value") if isinstance(found, dict) else None
+def _image(top: Path, region: str, pinned: str | None) -> str:
+    """Verify ownership of the pinned image, or resolve Canonical's current image on first setup."""
+    image, error = pinned, ""
+    if pinned is None:
+        found, error = _aws(top, region, "ssm", "get-parameter", "--name", UBUNTU)
+        image = found.get("Parameter", {}).get("Value") if isinstance(found, dict) else None
     if not isinstance(image, str) or not image.startswith("ami-"):
         repo.refuse(REFUSALS["image"], region=region, detail=error or "no image id")
     found, error = _aws(top, region, "ec2", "describe-images", "--image-ids", image)

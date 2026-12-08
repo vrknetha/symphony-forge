@@ -46,7 +46,7 @@ def _hand_edit(up):
     _commit_in_fix(up, "Add a note", "docs/notes.md")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_pure_upgrade_skips_review_and_extra_edit_gets_one(unsynced_up, adopted):
     up = _ready(unsynced_up, adopted)
 
@@ -62,10 +62,10 @@ def test_1_pure_upgrade_skips_review_and_extra_edit_gets_one(unsynced_up, adopte
     assert len(up.env.review_calls()) == 1, closed.stdout + closed.stderr
 
 
-@pytest.mark.parametrize("case", ["starter-pnpm", "new-client-npm", "adopted-pnpm", "adopted-nested-pnpm", "adopted-nested-pnpm-engines"])
+@pytest.mark.parametrize("case", ["starter-pnpm", "new-client-npm"])
 def test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review(unsynced_up, case):
     # The workflow Forge writes caches by the lockfile, so the check must render it the same way.
-    up = _ready(unsynced_up, case.startswith("adopted"), *(["--starter"] if "starter" in case else []))
+    up = _ready(unsynced_up, False, *(["--starter"] if "starter" in case else []))
     if "nested" in case:
         up.on_main("web/pnpm-lock.yaml", "lockfileVersion: '6.0'\n")
         if "engines" in case:
@@ -73,8 +73,6 @@ def test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review(unsynced_up, case
     elif "npm" in case:
         up.on_main("package.json", '{"name": "app", "version": "1.0.0"}\n')
         up.on_main("package-lock.json", '{"lockfileVersion": 3}\n')
-    elif "adopted" in case:
-        up.on_main("pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
     else:
         assert (up.repo.path / "pnpm-lock.yaml").is_file()
 

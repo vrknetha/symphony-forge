@@ -198,6 +198,8 @@ def test_5_builder_choice_help_and_guides(land):
     page = (ROOT / "docs/commands.md").read_text("utf-8")
     assert "--resolve switch --tool <family>" in page
     for host in (".codex", ".claude"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        assert "`forge work <item>`" in guide and "Add `--tool claude`" in guide
-        assert "--resolve switch --tool <family>" in guide
+        folder = client / host / "skills/forge"
+        settings = (folder / "settings-reference.md").read_text("utf-8")
+        run = (folder / "run-reference.md").read_text("utf-8")
+        assert "`forge work <item>`" in settings and "Add `--tool claude`" in settings
+        assert "--resolve switch --tool <family>" in run

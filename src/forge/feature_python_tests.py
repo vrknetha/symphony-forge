@@ -2,58 +2,18 @@
 from __future__ import annotations
 
 import ast
-import json
 import re
 import textwrap
 from pathlib import Path
+from pprint import pformat
 from typing import Any
 
-
-def _snake(value: str) -> str:
-    value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
-    return re.sub(r"-+", "_", value).lower()
+from .feature_api import MARKER, _replace, _sample_values, _snake
 
 
 def _camel(value: str) -> str:
     words = _snake(value).split("_")
     return words[0] + "".join(word[:1].upper() + word[1:] for word in words[1:])
-
-
-def _literal(value: Any, level: int = 0) -> str:
-    if value is None:
-        return "None"
-    if value is True:
-        return "True"
-    if value is False:
-        return "False"
-    if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
-    if isinstance(value, (int, float)):
-        return repr(value)
-    pad = " " * level
-    child_pad = " " * (level + 4)
-    if isinstance(value, (list, tuple)):
-        opening, closing = ("[", "]") if isinstance(value, list) else ("(", ")")
-        if not value:
-            return opening + closing
-        lines = [opening]
-        lines.extend(child_pad + _literal(item, level + 4) + "," for item in value)
-        lines.append(pad + closing)
-        return "\n".join(lines)
-    if isinstance(value, dict):
-        if not value:
-            return "{}"
-        lines = ["{"]
-        for key, item in value.items():
-            rendered = _literal(item, level + 4)
-            value_lines = rendered.splitlines()
-            first = child_pad + _literal(str(key)) + ": " + value_lines[0]
-            lines.append(first)
-            lines.extend(value_lines[1:])
-            lines[-1] += ","
-        lines.append(pad + "}")
-        return "\n".join(lines)
-    raise TypeError(f"Cannot write a test value of type {type(value).__name__}.")
 
 
 def _field_specs(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> tuple[dict[str, Any], ...]:
@@ -82,33 +42,16 @@ def _field_specs(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> tuple[d
     return tuple(specs)
 
 
-def _sample_values(
-    kind_name: str, options: list[str], kind: dict[str, Any]
-) -> tuple[Any, Any]:
-    if kind_name != "status":
-        return kind["sample"], kind["changed"]
-    sample = kind["sample"] if kind["sample"] in options else options[0]
-    changed = kind["changed"]
-    if changed not in options or changed == sample:
-        changed = next((option for option in options if option != sample), sample)
-    return sample, changed
-
-
 def _mcp_case_source(
     fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any],
     linked_fields: dict[str, tuple[dict[str, Any], ...]],
 ) -> str:
-    from forge.feature_python import _python_rename
+    from .feature_python import _python_rename
 
     template = (Path(__file__).parent / "templates/starter-python/apps/api/tests/test_projects.py").read_text(
         encoding="utf-8"
     )
-    marker = re.compile(
-        r"(?P<indent>^[ \t]*)# forge:feature:mcp:start\n"
-        r".*?^[ \t]*# forge:feature:mcp:end\n?",
-        re.M | re.S,
-    )
-    matches = list(marker.finditer(template))
+    matches = [match for match in MARKER.finditer(template) if match["name"] == "mcp"]
     if len(matches) != 1:
         raise ValueError("The Python projects tests need one mcp feature marker.")
     lines = matches[0].group(0).splitlines(keepends=True)
@@ -124,32 +67,17 @@ def _mcp_case_source(
     name_field = next(
         field for field in specs if field["kind"] == "text" and not field["optional"]
     )
-    input_marker = re.compile(
-        r"(?P<indent>^[ \t]*)# forge:feature:mcp-input:start\n"
-        r".*?^[ \t]*# forge:feature:mcp-input:end\n?",
-        re.M | re.S,
+    field_names = {field["column"]: _snake(field["column"]) for field in specs}
+    source = _replace(
+        source, "mcp-input",
+        "values = _payload(client, csrf, changed=changed)\n"
+        f"field_names = {field_names!r}\n"
+        "return {field_names.get(name, name): value for name, value in values.items()}",
+        source="Python projects MCP payload",
     )
-    input_matches = list(input_marker.finditer(source))
-    if len(input_matches) != 1:
-        raise ValueError("The Python projects MCP payload needs one mcp-input feature marker.")
-    input_match = input_matches[0]
-    input_indent = input_match["indent"]
-    field_names = {
-        field["column"]: _snake(field["column"])
-        for field in specs
-    }
-    input_body = "\n".join(
-        input_indent + line if line else ""
-        for line in (
-            "values = _payload(client, csrf, changed=changed)",
-            f"field_names = {field_names!r}",
-            "return {field_names.get(name, name): value for name, value in values.items()}",
-        )
-    )
-    source = source[: input_match.start()] + input_body + "\n" + source[input_match.end() :]
     status_field = next((field for field in specs if field["kind"] == "status"), None)
     label_check = (
-        f"get({_literal(_snake(status_field['column']) + '_label')})"
+        f"get({pformat(_snake(status_field['column']) + '_label')})"
         if status_field is not None
         else "get(MCP_NAME_FIELD)"
     )
@@ -173,7 +101,7 @@ def _mcp_case_source(
     }
     for name, value in values.items():
         pattern = re.compile(rf"(?m)^([ \t]*{name}(?:[ \t]*:[^=\n]+)?[ \t]*=[ \t]*)[^\n]*$")
-        source, count = pattern.subn(lambda match: match[1] + _literal(value), source)
+        source, count = pattern.subn(lambda match: match[1] + pformat(value, sort_dicts=False), source)
         if count != 1:
             raise ValueError(f"The Python projects MCP cases need one {name} assignment.")
     return source.rstrip() + "\n"
@@ -1062,16 +990,16 @@ def render_python_tests(
         '''
     ).format()
     replacements = {
-        "__FEATURE_PATH__": _literal(f"/api/v1/{plural}"),
-        "__FEATURE__": _literal(plural),
-        "__SINGULAR__": _literal(one.replace("-", " ")),
-        "__NAME_FIELD__": _literal(name_field["column"]),
-        "__SEARCH_FIELD__": _literal(search_field["column"]),
-        "__SEARCH_KIND__": _literal(search_field["kind"]),
+        "__FEATURE_PATH__": pformat(f"/api/v1/{plural}"),
+        "__FEATURE__": pformat(plural),
+        "__SINGULAR__": pformat(one.replace("-", " ")),
+        "__NAME_FIELD__": pformat(name_field["column"]),
+        "__SEARCH_FIELD__": pformat(search_field["column"]),
+        "__SEARCH_KIND__": pformat(search_field["kind"]),
         "__NAME_FIELD_SNAKE__": _snake(name_field["column"]),
-        "__SORT_FIELDS__": _literal(tuple(sort_fields)),
-        "__FEATURE_FIELDS__": _literal(feature_fields),
-        "__LINKED_FIELDS__": _literal(linked_fields, 0),
+        "__SORT_FIELDS__": pformat(tuple(sort_fields)),
+        "__FEATURE_FIELDS__": pformat(feature_fields, sort_dicts=False),
+        "__LINKED_FIELDS__": pformat(linked_fields, sort_dicts=False),
         "__MARKED_HELPER__": _marked_helper(),
         "__ONE__": _snake(one),
         "__PLURAL__": _snake(plural),

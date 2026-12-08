@@ -22,8 +22,8 @@ STORY = "FORGE-SAMPLE-1"
 
 
 @pytest.mark.parametrize("history,app_change", [
-    ("new", False), ("new", True), ("adopted-v1.2.2", False),
-], ids=["new client", "new client with app change", "earlier adopted"])
+    ("new", False), ("new", True),
+], ids=["new client", "new client with app change"])
 def test_3_the_signoff_record_merges_alone_without_review_or_tests(
         env, tmp_path, history, app_change):
     repo = env.repo

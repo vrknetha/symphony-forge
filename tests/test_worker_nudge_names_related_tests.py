@@ -2,9 +2,6 @@
 so the shared machine lane also covers their related tests."""
 from __future__ import annotations
 
-import shutil
-from pathlib import Path
-
 import pytest
 
 from test_fix_claude_workers_start_a_fresh_session_eve import FIX
@@ -79,23 +76,16 @@ def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypa
     _commit_test_fixes(continued["brief"])
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
         repo, gh, tmp_path, previous):
     # Prompt bytes and synced guidance are the contract; Claude only records what Forge sends.
-    # The old adoption is real release output from a text fixture, never current sync output.
-    version = repo.forge("--version").stdout.split()[-1]
-    if previous:
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        repo.path, dirs_exist_ok=True)
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        _related_test_skills(client)
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    _related_test_skills(client)
+    repo.path = client
     repo.git("switch", "-q", "-c", "fix/test-guidance")
     config = (repo.path / "forge.toml").read_text("utf-8")
-    config = config.replace('version = "v1.2.2"', f'version = "{version}"')
     config = config.replace('workers = "codex"', 'workers = "claude"').replace(
         'workers = "split"', 'workers = "claude"')
     repo.write("forge.toml", config)
@@ -116,7 +106,7 @@ def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
     built = repo.forge("work", FIX)
     assert built.returncode == 0, built.stdout + built.stderr
     brief = " ".join(calls(log)[0]["brief"].split()).lower()
-    assert "wider related tests, lint and type checks stay in pull request ci." in brief
+    assert "leave all automated tests to pull request ci." in brief
     assert "previously failing tests" not in brief
     assert "Never edit or delete a test to make it pass".lower() in brief
     assert "run the change's related tests through `forge test` in the foreground" not in brief

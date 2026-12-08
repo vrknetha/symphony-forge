@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tRelease note omits required GitHub run reference format for custom repairs",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 9,
+      "text": "Release note omits required GitHub run reference format for custom repairs",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-repai",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/release-notes/v1.2.56.md\tSimpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+      "kind": "simplify",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 13,
+      "text": "Simpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-worke",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-repai"
+    },
+    {
+      "key": "simplify\tsrc/forge/release-notes/v1.2.56.md\tSimpler: missing approach-before-code commit \u2192 record Before coding lines",
+      "kind": "simplify",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 9,
+      "text": "Simpler: missing approach-before-code commit \u2192 record Before coding lines",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-repai",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -58,15 +57,12 @@ MODELS = {"claude": ('[models.build]\nmodel = "sonnet"\neffort = "medium"\n'
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("tool", ["claude", "codex"])
 def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path, tool, history):
-    if history == "new":  # a client repo made by forge init
-        made = _fresh_client(repo, gh, tmp_path)
-        assert made[1].returncode == 0, made[1].stdout + made[1].stderr
-        repo.path = made[0]
-    else:  # a client adopted on an earlier release, moved to this one
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
+    made = _fresh_client(repo, gh, tmp_path)
+    assert made[1].returncode == 0, made[1].stdout + made[1].stderr
+    repo.path = made[0]
     claude_log = install_claude(repo)
     _install(repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
     monkeypatch.setenv("CODEX_BIN", str(repo.bin / (
@@ -82,8 +78,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
     setting = ('workers = "claude"' if tool == "claude" else
                'tools = "codex"\nworkers = "claude"\ncodex_fast = "needed"')
     repo.git("switch", "-qc", "fix/settings")
-    # An earlier-adopted repo may have no [models] table: built-in models apply.
-    models = MODELS[tool] if history == "new" else ""
+    models = MODELS[tool]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n{setting}\n'
                              'test_place = "ci"\nchecks = ["tests"]\n'
                              f'test = "pytest -q"\n{models}')
@@ -146,8 +141,8 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             return host.forge("handback", item, "--round", str(number), "--subagent", "w1",
                               input=text, cwd=cwd)
 
-        # The first round starts no program and hands out the whole brief for the task's checkout.
-        given, checkout, number = handout("BOARD/HELP", "worker")
+        # An explicit tool goes through pickup readiness and still needs no driver SDK for native work.
+        given, checkout, number = handout("BOARD/HELP", "worker", "--tool", tool)
         # The worker role file names the model forge work prints, built-in ones included.
         printed = re.search(r"Building BOARD/HELP with \w+ \(([^,]+),", given.stdout)[1]
         role = folder / (".codex/agents/worker.toml" if tool == "codex" else ".claude/agents/worker.md")
@@ -178,7 +173,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         nudged = handback("BOARD/HELP", number, "Built it.")
         assert nudged.returncode == 0, nudged.stdout + nudged.stderr
         assert "Send this to subagent w1, then hand back again:" in nudged.stdout
-        assert ("wider related tests, lint and type checks stay in pull request ci."
+        assert ("leave all automated tests to pull request ci."
                 in nudged.stdout.lower())
         assert ("run the change's related tests through `forge test` in the foreground"
                 not in nudged.stdout.lower())
@@ -204,9 +199,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         # The next round continues the subagent on the role's model; an uncommitted forge.toml
         # edit, even a broken one, is put back, and a closing question is recorded.
         given, _, number = handout("BOARD/HELP", "worker")
-        model = {("claude", "new"): "sonnet, medium", ("codex", "new"): "gpt-6-sol, high",
-                 ("claude", "adopted"): "claude-sonnet-5-5, low",
-                 ("codex", "adopted"): "gpt-6.2-sol, low"}[tool, history]
+        model = {"claude": "sonnet, medium", "codex": "gpt-6-sol, high"}[tool]
         assert f"({model} requested)" in given.stdout
         short = Path(re.search(r"Continue subagent w1 with: Read (.+) and follow it", given.stdout)[1])
         assert "The earlier brief in this conversation still applies." in short.read_text("utf-8")

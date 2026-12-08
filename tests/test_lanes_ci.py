@@ -1,7 +1,6 @@
-"""Slow container and model tests are opt-in locally and enabled in their CI jobs."""
+"""Container tests opt in, and the manual model smoke job uses local stand-ins."""
 import os
 import re
-import shlex
 import subprocess
 import sys
 import tomllib
@@ -55,8 +54,6 @@ def test_3_slow_tests_run_only_when_ci_opts_in():
     else:
         assert "tests" not in jobs and "full-suite" not in jobs
     smoke = (ROOT / ".github/workflows/codex-smoke.yml").read_text(encoding="utf-8")
-    assert re.search(r'^      FORGE_LIVE_CODEX: "1"$', smoke, re.M)
-    command = re.search(r"^        run: (.*pytest .*test_.*)$", smoke, re.M)
-    assert command, "The smoke job must run the real-model tests"
-    assert {"tests/test_codex_smoke.py", "tests/test_fix_codex_test_home.py"} <= set(
-        shlex.split(command[1]))
+    assert re.search(r"^      - run: .*pytest tests/test_codex_threads_are_quiet\.py\b", smoke, re.M)
+    assert re.search(r"^      - run: FORGE_LIVE_CODEX=1 .*pytest tests/test_claude_agent_sdk_smoke\.py\b",
+                     smoke, re.M)

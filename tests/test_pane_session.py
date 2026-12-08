@@ -61,15 +61,15 @@ def test_1_a_real_session_answers_slash_forge_with_or_without_the_guide_skill(re
     log = tmp_path / "forge.log"
     done = _claude(repo, home, folder, "/forge", log, MOD)
     text = log.read_text("utf-8", errors="replace")
-    if "Loaded inline plugin from path: forge" not in text:
+    if "Loaded inline plugin from path: symphony-forge" not in text:
         pytest.skip("This Claude Code did not load the plugin folder under `claude -p`; the by-hand steps are the proof.")
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.strip().splitlines()[-1] == "Nothing is running."
-    assert "forge (user) answered command.run without next()" in text
-    assert re.search(r"hooks module forge@inline loaded .*events: session\.start,session\.end,command\.run,ui\.render\s*$", text, re.M)
+    assert "symphony-forge (user) answered command.run without next()" in text
+    assert re.search(r"hooks module symphony-forge@inline loaded .*events: session\.start,session\.end,command\.run,ui\.render\s*$", text, re.M)
     # The start step adds almost nothing to the start of the session.
-    assert float(re.search(r"hooks module forge@inline session\.start settled in ([\d.]+)ms", text)[1]) < 50
-    assert "forge: session.start hook skipped" not in text
+    assert float(re.search(r"hooks module symphony-forge@inline session\.start settled in ([\d.]+)ms", text)[1]) < 50
+    assert "symphony-forge: session.start hook skipped" not in text
     if guide == "guide present":
         assert "\"/forge\" refused: it is the user's /forge" in text
         # The agent still loads the guide by itself, and the pane does not answer that.
@@ -77,16 +77,16 @@ def test_1_a_real_session_answers_slash_forge_with_or_without_the_guide_skill(re
         assert '"commandName":"forge"' in probed.stdout, probed.stdout + probed.stderr
         skill = (tmp_path / "probe.log").read_text("utf-8", errors="replace")
         assert "tool_dispatch_start tool=Skill" in skill and "for skill forge" in skill
-        assert "forge (user) answered command.run" not in skill
+        assert "symphony-forge (user) answered command.run" not in skill
     else:
-        assert "$.command.register (forge): /forge listed" in text
+        assert "$.command.register (symphony-forge): /forge listed" in text
 
 
 @pytest.mark.platform
 def test_2_real_lane_rows_reach_the_real_pane_and_a_new_session_with_no_forge_shows_none_of_them(env, tmp_path, monkeypatch):
     if not REAL_CLAUDE:
         pytest.skip("Real Claude Code is not installed; the plugin CI job installs its pinned version.")
-    client(env, False)
+    client(env)
     repo = env.repo
     # Something waits for the person: a worker's question.
     asked, _ = make_work(repo, "Asks about parsers")
@@ -112,7 +112,7 @@ def test_2_real_lane_rows_reach_the_real_pane_and_a_new_session_with_no_forge_sh
         count += 1
         log = tmp_path / f"pane-{count}.log"
         done = _claude(repo, home, repo.path, "/forge", log, MOD, first=first)
-        if "Loaded inline plugin from path: forge" not in log.read_text("utf-8", errors="replace"):
+        if "Loaded inline plugin from path: symphony-forge" not in log.read_text("utf-8", errors="replace"):
             finish(repo, [builder])  # the held build must not outlive the skipped test
             pytest.skip("This Claude Code did not load the plugin folder under `claude -p`; the by-hand steps are the proof.")
         assert done.returncode == 0, done.stdout + done.stderr

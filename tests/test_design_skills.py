@@ -18,7 +18,12 @@ STORY = "FORGE-NOSCREENS-1"
 # Installer transport has its independent owner in test_sales_install.
 @pytest.mark.platform
 @pytest.mark.parametrize("case", ["new init", "forge repo"])
-def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(repo, gh, tmp_path, case):
+def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(repo, gh, tmp_path, monkeypatch, case):
+    home = tmp_path / "home"
+    home.mkdir()
+    for variable in ("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(variable, str(home))
+
     if case == "forge repo":
         repo.git("checkout", "-q", "-b", "fix/design-skills")
         repo.write("forge.toml", f'version = "{_version(repo)}"\nrepo = "forge-source"\ntest = "true"\n')
@@ -60,6 +65,18 @@ def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(
                 continue
             for filename in ("SKILL.md", "LICENSE"):
                 assert (folder / filename).is_file(), (case, host, name, filename)
+            # The installed metadata carries the approved upstream pins and licenses.
+            notice = (folder / "FORGE-NOTICE.md").read_text(encoding="utf-8")
+            license_text = (folder / "LICENSE").read_text(encoding="utf-8")
+            if name == "impeccable":
+                assert "skill-v4.13.1" in notice
+                assert "1fa36c1d1b478d7bb3bc8ec51c9a5e94ce2e7b61" in notice
+                assert "Apache License" in license_text
+                assert (folder / "NOTICE.md").is_file()
+                assert (folder / "scripts/VERSION").read_text(encoding="utf-8").strip() == "0.1.35"
+            else:
+                assert "f2a50de0df80919bea4a498af1c7d2b38bce5ebf" in notice
+                assert "MIT License" in license_text
             source = ROOT / "src/forge/templates/skills" / name
             expected = {p.relative_to(source): p.read_bytes() for p in source.rglob("*") if p.is_file()}
             assert expected == {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
@@ -75,7 +92,11 @@ def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(
         web = client / "apps/web/package.json"
         web.parent.mkdir(parents=True, exist_ok=True)
         if not web.exists():
+            repo.git("checkout", "-q", "-b", "fix/add-web", cwd=client)
             web.write_text('{}\n', encoding="utf-8")
+            # Init selected skills before the web app existed. Sync installs its companions.
+            synced = repo.forge("sync", cwd=client)
+            assert synced.returncode == 0, synced.stdout + synced.stderr
         checked = repo.forge("doctor", cwd=client)
         assert checked.returncode in (0, 1) and checked.stdout, checked.stdout + checked.stderr
         assert "Traceback" not in checked.stderr, checked.stderr

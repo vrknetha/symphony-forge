@@ -8,6 +8,8 @@ Round 2 audit: Evaluate the generated workflow with a dynamic group count, then
 run its selected group. Incoming added or changed tests reach mine through an
 unchanged adapter and fail only on the combined code. The old receipt-only
 case cannot catch their omission. Extend this owner test without a new seam.
+The CI run also checks that a stale environment variable cannot hide incoming
+tests. The existing cases use the same real merge and need no extra fixture.
 """
 import json
 import os
@@ -100,6 +102,7 @@ def test_1_merged_main_keeps_ci_selection_on_own_changes(repo, gh, tmp_path, mon
         groups = expression(matrix, one_group=one_group)
         # Own changes select most of this fixture, so keep both configured groups.
         assert groups == [1, 2], (values, group_output, matrix)
+        monkeypatch.setenv("FORGE_PUSH_BASE", base)
         monkeypatch.setenv("FORGE_GROUPS", str(len(groups)))
         results = []
         for group in groups:

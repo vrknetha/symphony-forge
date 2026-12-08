@@ -1,0 +1,108 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/close-does-not-say-which-dismissals-it-r",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23604-f74e-75c1-b4ea-8367b723d7d4",
+    "head": null,
+    "start": "9fefa498ec31c0f88eceb49a3107fb80ae868115"
+  },
+  "done_when": "Close names the number and title of each recorded dismissal, and findings that remain open keep their numbers when a later review reorders or drops other findings.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "number_findings() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 262,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: number_findings drops earlier numbers after an intervening round",
+      "work": 1
+    },
+    {
+      "area": "number_findings() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 271,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Existing tests in test_close and main-merge suite fail under stable numbering",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 2097,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Change does not state what new and existing client repos each get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3b884cda4e2da00f4c2692c07d761ddc511f628ef6b075b28daa8a7d05e46111",
+    "changed": "98c264e29057df3dd7a12aa9ee2db92cffde856e597f844a312123a9b344b9de",
+    "commit": "f23fe2f5eb61da077865934b2dc9ecbee57b353e",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "7c39374e-716c-421b-ad85-b8cedcc75ab5",
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/pr_block.py",
+    "src/forge/review.py",
+    "src/forge/review_skip.py",
+    "tests/test_close_dismiss_open_findings.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T09:09:51.101840+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:10:22.288031+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:30:35.843254+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:34:49.478295+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:41:29.788795+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "fe9a063c-bc3d-447e-9775-fc9021e88ff5",
+    "head": "d21697d81c8005ef270a5de97c2e7309363df5ba",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Close does not say which dismissals it recorded, and a new review can reorder the list so an old number points to a different finding.",
+  "worker": "codex"
+}

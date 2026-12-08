@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, antigravity, checks, claude_sdk, close, codex, init, machine, quicktest, repo, review, story, sync, task
+from forge import __version__, antigravity, checks, claude_sdk, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -72,7 +72,7 @@ def _files_fix_finished(top: Path, branch: str) -> bool:
     return isinstance(prs, list) and any(isinstance(pr, dict) and pr.get("state") in ("MERGED", "CLOSED") for pr in prs)
 def _open_files_fix(top: Path) -> str: return next((branch for branch in repo.git("for-each-ref", "--format=%(refname:short)",
                  "refs/heads/fix/forge-files-*", cwd=top).splitlines() if not _files_fix_finished(top, branch)), "")
-def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str, str, str]]:
+def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str, dict[str, Any]]]:
     pending: dict[str, str | None] = dict.fromkeys(branches)
     prs = []
     while pending:
@@ -80,7 +80,8 @@ def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str,
                  for branch, cursor in islice(pending.items(), 150)}
         fields = [
             f"{alias}: pullRequests(first: 25, headRefName: {json.dumps(branch, ensure_ascii=False)}, "
-            f"after: {json.dumps(cursor)}) {{ nodes {{ headRefOid state }} "
+            f"after: {json.dumps(cursor)}) {{ nodes {{ headRefOid state number body mergedAt "
+            "mergeCommit { oid message } mergedBy { __typename login } } "
             "pageInfo { hasNextPage endCursor } }"
             for alias, (branch, cursor) in batch.items()
         ]
@@ -108,7 +109,7 @@ def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str,
                 del pending[branch]
             else:
                 return []
-            prs.extend((branch, pr["headRefOid"], pr["state"]) for pr in nodes)
+            prs.extend((branch, pr) for pr in nodes)
     return prs
 
 
@@ -125,7 +126,7 @@ def _in_main(top: Path, heads: Iterable[str]) -> set[str]:
 
 
 def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
-              ) -> list[tuple[Path, str, str, str, bool]]:
+              ) -> list[tuple[Path, str, str, str, bool, dict[str, Any] | None]]:
     prefixes = ("story/", "task/", "fix/", "forge/")
     # Even without linked worktrees, the primary checkout can be on a finished branch.
     with suppress(OSError, UnicodeError):
@@ -156,15 +157,18 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
     in_main = set() if all_prs else _in_main(top, candidates.values())
     if not all_prs and not in_main: return []
     branches = trees if all_prs else [branch for branch, head in candidates.items() if head in in_main]
-    by_head: set[tuple[str, str, str]] = set()
+    by_head: list[tuple[str, dict[str, Any]]] = []
     if branches and (gh := shutil.which("gh")):
         with suppress(AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError):
-            by_head = set(_cleanup_prs(gh, top, branches))
-    open_branches = {branch for branch, _, state in by_head if state == "OPEN"}
-    merged = {branch for branch, (_, head) in trees.items() if (branch, head, "MERGED") in by_head}
-    closed = {branch for branch, _, state in by_head if state == "CLOSED"}
-    matching_closed = [f"refs/heads/{branch}" for branch in closed - merged - open_branches
-                       if (branch, trees[branch][1], "CLOSED") in by_head]
+            by_head = _cleanup_prs(gh, top, branches)
+    open_branches = {branch for branch, pr in by_head if pr["state"] == "OPEN"}
+    merged_rows = {(branch, pr["headRefOid"]): pr for branch, pr in by_head if pr["state"] == "MERGED"}
+    merged = {branch: merged_rows[branch, head] for branch, (_, head) in trees.items()
+              if (branch, head) in merged_rows}
+    closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
+    matching_closed = [f"refs/heads/{branch}" for branch in closed - merged.keys() - open_branches
+                       if any(pr_branch == branch and pr["headRefOid"] == trees[branch][1]
+                              and pr["state"] == "CLOSED" for pr_branch, pr in by_head)]
     remote_heads = {}
     if matching_closed:
         heads = repo.run("git", "ls-remote", "--heads", "origin", *matching_closed, cwd=top, timeout=10)
@@ -172,7 +176,8 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             remote_heads = dict(line.split("\t", 1)[::-1] for line in heads.stdout.splitlines() if "\t" in line)
 
     if all_prs:
-        in_main = _in_main(top, (head for branch, head in candidates.items() if branch not in merged | closed))
+        in_main = _in_main(top, (head for branch, head in candidates.items()
+                                 if branch not in merged.keys() | closed))
     held_paths = {common.parent, top.resolve()}
     found = []
     for branch, (folder, head) in trees.items():
@@ -189,7 +194,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         held = path in held_paths or branch in open_branches
         if state == "closed":
             held |= remote_heads.get(f"refs/heads/{branch}") != head
-        found.append((path, branch, head, state, held))
+        found.append((path, branch, head, state, held, merged.get(branch)))
     return found
 
 
@@ -274,11 +279,12 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board
+    from forge import board, event_log, land, time_records
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
         common = repo._common_path(top)
+        event_log.clean_test_output(top)
         finished = _finished(top, common, requested, all_prs)
         if not finished: return 0
         # Old lane entries recorded the checkout as "repo", including while they waited for a place.
@@ -292,29 +298,43 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     count = 0
     clean = []
     kept = dict.fromkeys(path for path, *_ in finished)
-    for path, branch, head, state, held in finished:
+    for path, branch, head, state, held, pr in finished:
         ref = f"refs/heads/{branch}"
         try:
             if held or path in live: continue
             item = task.branch_item(branch, path)
             if item:
                 name, state_record = item
+                if (branch.startswith("task/") and task.part_removed(top, name)
+                        and not task._merged(story.landed_ref(top), name, top)):
+                    del kept[path]
+                    continue
                 if (branch.startswith("story/") and state_record.get("status") not in ("done", "dropped")
                         and not _story_done(top, name)):
                     del kept[path]
                     continue
-                receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
-                if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
-                    continue
                 if events is None:
                     events = board._event_history(top)[1]
                 if board.active_runs(path, name, events.get(name, [])): continue
+                if state == "merged" and branch.startswith(("task/", "fix/")):
+                    if (not pr or pr.get("headRefOid") != head
+                            or type(pr.get("number")) is not int
+                            or not isinstance(pr.get("body"), str)
+                            or not time_records.when(pr.get("mergedAt"))):
+                        continue
+                    event_log.clean_test_output(top, name)
+                    close._refresh_record(top, name, state_record, pr)
+                receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
+                if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
+                    continue
             if not _removable(path, ref, head): continue
             if inspect_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
                 clean.append(str(path))
                 del kept[path]
                 continue
-            removed = _remove_finished(main, path, ref, head, report, restore_lock=restore_lock)
+            with land.worktree_cleanup(main, branch.partition("/")[2]) as allowed:
+                if not allowed: continue
+                removed = _remove_finished(main, path, ref, head, report, restore_lock=restore_lock)
             if removed is None: continue
             if removed.returncode:
                 if report is not None:
@@ -324,6 +344,8 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 continue
             count += 1
             del kept[path]
+            if item:
+                event_log.clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
@@ -769,18 +791,24 @@ def doctor(args: argparse.Namespace) -> int:
               "codex": [codex_config.parent, Path.home() / ".agents", top / ".codex", top / ".agents"],
               "antigravity": [Path.home() / ".gemini/config", Path.home() / ".gemini/antigravity-cli",
                               Path.home() / ".gemini", top / ".agents", top / ".codex"]}
-    package = top / "package.json"
-    packages = json.loads(sync.read(package)) if package.is_file() else {}
-    dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
-    has_frontend = (any((top / path / "package.json").is_file() for path in ("frontend", "web", "apps/web"))
-                    or any(name in dependencies for name in ("react", "react-dom", "vue", "svelte", "@angular/core", "next", "vite")))
-    if has_frontend:
-        for host in (host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
-                     and (workers in (host, "split") or shutil.which(host))
-                     or host == "antigravity" and workers == "antigravity"):
-            for skill in ("impeccable", "emil-design-eng"):
-                if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
-                    add(f"{skill} is required for UI work but isn't installed where the " f"{host} worker reads skills.", INSTALL[skill])
+    hosts = [host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
+             and (workers in (host, "split") or shutil.which(host))
+             or host == "antigravity" and workers == "antigravity"]
+    client_hosts = set(hosts) & {"claude", "codex"} if cfg["repo"] == "client" else set()
+    required = design_skills.required(top) if client_hosts else ()
+    legacy = ()
+    if set(hosts) - client_hosts:
+        package = top / "package.json"
+        packages = json.loads(sync.read(package)) if package.is_file() else {}
+        dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
+        if (any((top / path).is_file() for path in design_skills.WEB_FOLDERS)
+                or design_skills.WEB_DEPS.intersection(dependencies)):
+            legacy = ("impeccable", "emil-design-eng")
+    for host in hosts:
+        for skill in required if host in client_hosts else legacy:
+            if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
+                add(f"{skill} is required for UI work but isn't installed where the "
+                    f"{host} worker reads skills.", REPAIR if host in client_hosts else INSTALL[skill])
     for line in codex.tidy(top): print(f"- {line}")
     for problem, fix in rows: print(f"- {problem}\n  Fix: {fix}")
     if local := cfg.get("local"):

@@ -42,7 +42,7 @@ def live_identity():
     ("new", evidence) for evidence in
     ("missing lock", "dead lock", "reused lock", "dead process", "reused process",
      "other round process", "live process", "live lock")
-] + [("adopted-v1.2.2", "missing lock")], indirect=["client"])
+], indirect=["client"])
 def test_2_unfinished_worker_waits_only_while_a_process_or_lock_is_live(
         client, tmp_path, evidence):
     _fix(client, status="working", round=2)

@@ -21,3 +21,4 @@ dist/
 *.log
 .worktrees/
 forge.local.toml
+.forge/screens/

@@ -256,7 +256,11 @@ def _pr_page(*prs: tuple[str, str, str], more: str | None = None) -> str:
     for branch, head, state in prs:
         page = pages.setdefault("head_" + branch.encode().hex(), {"nodes": [], "pageInfo": {
             "hasNextPage": more is not None, "endCursor": more}})
-        page["nodes"].append({"headRefOid": head, "state": state, "a_new_field": 1})
+        page["nodes"].append({
+            "headRefOid": head, "state": state, "number": 7, "body": "",
+            "mergedAt": "2026-10-04T09:00:30Z" if state == "MERGED" else None,
+            "a_new_field": 1,
+        })
     return json.dumps({"data": {"repository": pages}})
 
 

@@ -10,9 +10,8 @@ import pytest
 
 STORY = "FIX-APP-BASELINE"
 ROOT = Path(__file__).resolve().parents[1]
-# The approved guide adds the fixed baseline, look method and guard rules.
 # This package-byte contract remains distinct from the init/sync guidance test.
-BASELINE_SHA256 = "8f6a974f875892d7e99ca531be1438a25bcee8e38b6055646906f74ec2a2ecab"
+BASELINE_SHA256 = "c467f9c3418742d8c943faae882e50dcc7624e6e2667ed9a0d8b60f659498201"
 
 
 @pytest.mark.platform

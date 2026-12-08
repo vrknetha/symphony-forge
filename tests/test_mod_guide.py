@@ -39,7 +39,7 @@ def section(guide, heading):
     return guide.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0].strip()
 
 
-def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide):
+def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide_files, guide):
     template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
     for heading in ("The Forge pane", "Save decisions and ideas", "Planning a story"):
         expected = section(template, heading)
@@ -61,7 +61,12 @@ def test_1_new_and_previously_adopted_repos_receive_the_mod_guide_sections(guide
         assert contract in decisions, contract
     # Started stories now move through writing, reading and note answers in the
     # background. Keep the owner choices and approval boundary in both guides.
-    planning = " ".join(section(template, "Planning a story").split())
+    plan_template = ROOT / "src/forge/templates/plan-reference.md"
+    expected_plan = section(plan_template.read_text("utf-8"), "Planning a story")
+    for path in guide_files:
+        shipped_plan = path.with_name("plan-reference.md").read_text("utf-8")
+        assert section(shipped_plan, "Planning a story") == expected_plan
+    planning = " ".join(expected_plan.split())
     for contract in ("After a story starts, its runner writes the plan, cold-reads it",
                      "answers blocking notes and records choices in Notes",
                      "After the read passes, the runner sends one notice for the human to approve "

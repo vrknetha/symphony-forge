@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_close.py\tThe dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 503,
+      "text": "The dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "from": "worker",
+      "item": "accept-continues-into-close-after-saving",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/close.py\tAccepting findings on a stacked task fingerprints origin/<default> instead of the stacked review base",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 169,
+      "text": "Accepting findings on a stacked task fingerprints origin/<default> instead of the stacked review base",
+      "from": "review",
+      "item": "accept-continues-into-close-after-saving",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close_resolution_returns_with_pending_checks.py\tTest: Every valid forge close resolution saves and returns while checks are pending, and the runner resumes from that saved choice.",
+      "kind": "edge",
+      "path": "tests/test_close_resolution_returns_with_pending_checks.py",
+      "line": 13,
+      "text": "Test: Every valid forge close resolution saves and returns while checks are pending, and the runner resumes from that saved choice.",
+      "from": "review",
+      "item": "accept-continues-into-close-after-saving",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -6,7 +6,6 @@ Only external review and worker services are faked; no production seam is added.
 """
 import json
 import re
-import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -14,11 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _install
 from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401
 from test_close_test_runs_wait_in_line import Close, ONE, _release, _running, _with_test_command
 from test_item_time_history import row
-from test_merge_command import _merge_at_github
+from test_last_task_records_story_outcome import github_merge
 from test_worker import install_claude
 
 STORY = "FIX-EXACT-WAIT-TIMES"
@@ -35,6 +33,18 @@ def shared_clock(env) -> Path:
         f"repo.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
         "from forge.cli import main"), "utf-8")
     return clock
+
+
+def start_tracked_fix(env, item="tidy-readme"):
+    """Start a fix through Forge so the fixture exercises the release's start rules."""
+    env.approve_working_build()
+    started = env.repo.forge("fix", "start", "Keep the basket label clear", "--done",
+                             "The basket has a clear label", "--slug", item, "--kind", "mechanical")
+    assert started.returncode == 0, started.stdout + started.stderr
+    where = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    env.commit(where, f"{item}.py", "x = 1\n",
+               "Work\n\nProof list:\n- Done when: check: The basket has a clear label")
+    return item, where
 
 
 def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(env, monkeypatch):
@@ -150,7 +160,8 @@ def test_2_real_worker_repairs_a_blocked_review_between_two_closes(env, monkeypa
         "0", "0 seconds", "0 minutes", "0 sec", "0 min"}
 
 
-def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeypatch):
+@pytest.mark.parametrize("tracked", [False, True], ids=["historical", "tracked"])
+def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeypatch, tracked):
     """How it went publishes a worker question, its answer and the later human merge.
 
     Existing question coverage checks board intervals, and existing merge coverage checks
@@ -161,7 +172,7 @@ def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeyp
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
     monkeypatch.setenv("FORGE_NOW", at(0))
-    item, _ = env.start_fix(steps=[{"step": "start", "at": at(0)}])
+    item, _ = start_tracked_fix(env) if tracked else env.start_fix(steps=[{"step": "start", "at": at(0)}])
     install_claude(env.repo)
     env.reviews(CLEAN)
 
@@ -181,6 +192,7 @@ def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeyp
     ready = env.close(item)
     assert ready.returncode == 0, ready.stdout + ready.stderr
     before_merge = body(env.gh_calls("pr", "edit")[-1])
+    assert f"Human touches: {1 if tracked else 'unknown'}\n" in before_merge
     merged_at = at(120 + 5 * 24 * 60 * 60)
     env.gh.respond("pr", "list", "--head", stdout=json.dumps([{
         "number": 7, "state": "MERGED", "mergedAt": merged_at,
@@ -197,6 +209,7 @@ def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeyp
     assert f"Wait ended: {at(90)} (answer)" in history
     assert f"Merged: {merged_at}" in history
     assert "Start to merge: 5 days" in history
+    assert "Human touches: unknown\n" in history  # GitHub did not supply the merge commit.
 
     head = env.repo.git("ls-remote", "origin", f"refs/heads/fix/{item}").split()[0]
     env.gh.respond("pr", "list", stdout=json.dumps([{
@@ -231,11 +244,7 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
     _, holder_where = env.start("held", "fix/held", ".factory/fixes/held.json",
                                 {"kind": "fix", "why": "Hold the test lane",
                                  "done_when": "The held run ends"}, {"held.py": "x = 1\n"})
-    item, where = env.start("waiting", "fix/waiting", ".factory/fixes/waiting.json",
-                            {"kind": "fix", "why": "Wait for the test lane",
-                             "done_when": "The waiting run ends",
-                             "steps": [{"step": "start", "at": at(0)}]},
-                            {"waiting.py": "x = 1\n"})
+    item, where = start_tracked_fix(env, "waiting")
     env.reviews(CLEAN)
     held = subprocess.Popen([sys.executable, str(env.repo.bin / "forge"), "test"],
                             cwd=holder_where, stdin=subprocess.DEVNULL,
@@ -246,13 +255,17 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
         _running(env, log, "start fix-held")
         waiting = Close(env, item)
         waiting.until(ONE)
+        lanes = json.loads(env.repo.forge("lanes", "--json").stdout)
+        entry = next(run for run in lanes["tests"]["entries"] if run["item"] == item)
         clock.write_text(at(10), "utf-8")
-        stopped = env.repo.forge("stop", item)
+        stopped = env.repo.forge("stop", "--id", entry["id"])
         assert stopped.returncode == 0, stopped.stdout + stopped.stderr
         waiting.process.communicate(timeout=60)
+        repeated = env.repo.forge("stop", item)
+        assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     finally:
         _release(env, "held")
-        _release(env, "waiting")
+        (env.tmp / f"release-{where.name}").touch()
         for process in (held, waiting.process if waiting else None):
             if process:
                 try:
@@ -270,6 +283,7 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
     history = published.split("## How it went", 1)[-1]
     assert f"Wait started: {at(0)}" in history
     assert f"Wait ended: {at(10)} (cancelled)" in history
+    assert "Human touches: 1\n" in history
 
 
 def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
@@ -286,7 +300,7 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     config = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", config.read_text("utf-8") + 'merge = "agent"\n')
     env.repo.git("push", "-q", "origin", "main")
-    item, _ = env.start_fix(steps=[{"step": "start", "at": at(0)}])
+    item, _ = start_tracked_fix(env)
     env.reviews(CLEAN)
     env.open_pr("")
     env.checks(GREEN)
@@ -295,33 +309,8 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     assert ready.returncode == 0, ready.stdout + ready.stderr
     before_merge = body(env.gh_calls("pr", "edit")[-1])
     head = env.repo.git("rev-parse", f"fix/{item}")
-    env.gh.respond("pr", "view", stdout=json.dumps({
-        "number": 7, "state": "OPEN", "baseRefName": "main", "headRefOid": head,
-        "headRefName": f"fix/{item}", "title": "Keep the basket", "isDraft": False,
-        "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "body": before_merge,
-    }))
-    _merge_at_github(env, item=item)
-
     merged_at = at(120 + 5 * 24 * 60 * 60)
-    snapshot = env.tmp / "merged-pull-request.json"
-    snapshot.write_text(json.dumps([{
-        "number": 7, "state": "MERGED", "mergedAt": merged_at,
-        "headRefName": f"fix/{item}", "headRefOid": head, "baseRefName": "main",
-        "title": "Keep the basket", "body": before_merge, "isDraft": False,
-    }]), "utf-8")
-    gh = env.repo.bin / "gh"
-    base = env.repo.bin / "gh-base"
-    shutil.copyfile(gh, base)
-    wrapper = (
-        "import os, pathlib, sys\n"
-        f"here = pathlib.Path({json.dumps(env.repo.bin.as_posix())})\n"
-        f"snapshot = pathlib.Path({json.dumps(snapshot.as_posix())})\n"
-        "if sys.argv[1:3] == ['pr', 'list'] and (here / 'github-merged').exists():\n"
-        "    sys.stdout.write(snapshot.read_text('utf-8'))\n"
-        "    raise SystemExit(0)\n"
-        f"os.execv(sys.executable, [sys.executable, {json.dumps(base.as_posix())}, *sys.argv[1:]])\n"
-    )
-    _install(env.repo.bin, "gh", f"#!{sys.executable}\n{wrapper}")
+    github_merge(env, f"fix/{item}", body=before_merge, merged_at=merged_at)
 
     clock.write_text(merged_at, "utf-8")
     merged = env.repo.forge("merge", item)
@@ -330,11 +319,12 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     history = published.split("## How it went", 1)[-1]
     assert f"Merged: {merged_at}" in history
     assert "Start to merge: 5 days" in history
+    assert "Human touches: 0\n" in history
 
-    snapshot.write_text(json.dumps([{
+    env.gh.respond("pr", "list", stdout=json.dumps([{
         "number": 7, "state": "MERGED", "mergedAt": merged_at,
         "headRefName": f"fix/{item}", "headRefOid": head, "baseRefName": "main",
         "title": "Keep the basket", "body": published, "isDraft": False,
-    }]), "utf-8")
+    }]))
     current = row(env.repo, item)
     assert current["total_seconds"] == 120 + 5 * 24 * 60 * 60

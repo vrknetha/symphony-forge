@@ -880,7 +880,7 @@ def _assert_feature_guidance(repo, client: Path, log: Path) -> str:
     # do not cover prompts, so extend their new/adopted owner test;
     # (4) this uses real commands, with no new production seam or model result.
     for host in (".claude", ".codex"):
-        skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (client / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert CLIENT_LINE in skill
         assert JOBS_LINE in skill.replace("\n", " ")
         assert "When a plan adds a new feature" in skill

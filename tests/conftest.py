@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import stat
@@ -28,6 +29,51 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+_prepared_tools: dict[str, str] = {}
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
+    if directory is None:
+        return
+    setup = runpy.run_path(str(ROOT / "scripts/prepare_test_tools.py"))
+    path = Path(directory).expanduser().resolve()
+    try:
+        prepared = setup["prepared_environment"](path)
+    except ValueError as error:
+        raise pytest.UsageError(f"FORGE_TEST_TOOLS_DIR={path}: {error}. "
+                                f'Run {setup["SETUP"]} "{path}" with network access.') from error
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    for name, value in prepared.items():
+        environment.setenv(name, value)
+        environment.setitem(_prepared_tools, name, value)
+
+
+def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    cache = tmp_path / "npm-cache"
+    cache.mkdir(exist_ok=True)
+    downloads = cache / "_cacache"
+    if not downloads.exists():
+        source = Path(_prepared_tools["npm_config_cache"]) / "_cacache"
+        if os.name == "nt":
+            shutil.copytree(source, downloads)
+        else:
+            downloads.symlink_to(source, target_is_directory=True)
+    if os.name == "nt":  # Match the keys in os.environ before merging into a child environment.
+        return {"NPM_CONFIG_CACHE": str(cache), "NPM_CONFIG_OFFLINE": "true"}
+    return {"npm_config_cache": str(cache), "npm_config_offline": "true"}
+
+
+def prepared_pnpm_environment(store_key: str) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    return {"COREPACK_HOME": _prepared_tools["COREPACK_HOME"],
+            store_key: _prepared_tools["npm_config_store_dir"]}
 
 IDLE_MACHINE = """from forge import machine
 machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)
@@ -92,7 +138,10 @@ if "--body-file" in args:  # the body as sent: the next call may rewrite the sam
     append_json(here / "gh-bodies.jsonl", body)
 responses = here / "gh-responses.json"
 rules = json.loads(responses.read_text("utf-8")) if responses.exists() else []
+queue_query = args[:2] == ["api", "graphql"] and any("mergeQueue(branch:" in arg for arg in args)
 for rule in reversed(rules):
+    if queue_query and rule["args"] in (["api"], ["api", "graphql"]):
+        continue
     if args[:len(rule["args"])] == rule["args"]:
         if rule.get("then"):  # answers for the next calls, in order; the last one repeats
             rule["stdout"] = rule["then"].pop(0) if len(rule["then"]) > 1 else rule["then"][0]
@@ -100,6 +149,11 @@ for rule in reversed(rules):
         sys.stdout.write(rule["stdout"])
         sys.stderr.write(rule["stderr"])
         sys.exit(rule["exit"])
+if queue_query:
+    # Ordinary merge command fixtures have no configured queue. Queue-specific tests replace this
+    # at the GitHub edge with the queue and pull request data they exercise.
+    sys.stdout.write(json.dumps({{"data": {{"repository": {{"mergeQueue": None}}}}}}))
+    sys.exit(0)
 if args[:2] == ["pr", "view"] and args[-2] == "--json" and args[-1] in (
         "mergeable,headRefOid", "mergeable,headRefOid,number,headRefName"):
     # Ordinary close fixtures have a mergeable pull request on the real pushed head.
@@ -502,6 +556,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     # The checkout launcher exposes src through PYTHONPATH; clients and released tools must not.
     monkeypatch.delenv("PYTHONPATH", raising=False)
+    # Private _FORGE_MAP_* settings carry release coverage across the child launcher.
     for name in list(os.environ):
         if name.startswith(("GIT_", "FORGE_")) and name not in ("FORGE_LIVE_CODEX", "FORGE_TEST_ROOT") or name in (
                 "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID"):
@@ -645,9 +700,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("2.1.291 (Claude Code)")
 elif args == ["plugin", "marketplace", "list", "--json"]:
-    print('[{{"name":"forge"}}]')
+    print('[{{"name":"symphony-forge","source":"github","repo":"vrknetha/symphony-forge"}}]')
 elif args == ["plugin", "list", "--json"]:
-    print('[{{"id":"forge@forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
+    print('[{{"id":"symphony-forge@symphony-forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
 ''')
     # forge upgrade updates the Codex CLI. Its stub sits in its own folder, outside any
     # installer's folder, so a test that drops "folders with a codex" from PATH keeps bin_dir.

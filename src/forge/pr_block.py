@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from forge import review_skip, score
+from forge import review, review_skip, score
 
 BEGIN, END = "<!-- forge:begin -->", "<!-- forge:end -->"
 
@@ -47,7 +47,7 @@ def render(result: dict[str, Any], check: str) -> str:
                 else "advisory: " + " ".join(score.strip(finding.get("body", "")).split()))
         note += f"; {line}" if line and note != line else ""
         (blocking if is_blocking else below[outcome] if n not in because and outcome in below
-         else rest).append(f"- Finding {n} ({score.severity(finding)}): {finding['title']} "
+         else rest).append(f"- Finding {review.display_number(result, n)} ({score.severity(finding)}): {finding['title']} "
                            f"({finding['file']}:{finding['line']}): {note}")
     if result.get("skipped"):
         lines = [BEGIN, f"Review: {review_skip.label(result, reason=True)}."]

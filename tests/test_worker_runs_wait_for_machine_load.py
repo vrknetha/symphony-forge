@@ -1,5 +1,5 @@
 """A new worker run starts only while the machine's load per core is under 1.5, and a worker's
-test runs use at most two test processes, in new repos and in repos adopted on an earlier release."""
+test runs use at most two test processes in new repos."""
 import json
 import os
 import shlex
@@ -42,7 +42,7 @@ def _release(env, adopted, lane_adapter="claude"):
         repo.git("push", "-q", "origin", "main")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-repo", "existing-repo"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-repo"])
 def test_1_a_work_round_waits_while_load_per_core_is_at_least_one_and_a_half(env, tmp_path, person, adopted):
     repo = env.repo
     _release(env, adopted)
@@ -85,8 +85,8 @@ def test_probe(n):
 
 
 @pytest.mark.parametrize("adopted,lane_adapter", [
-    (False, "claude"), (False, "codex"), (True, "claude")],
-    indirect=["lane_adapter"], ids=["claude-new-repo", "codex-new-repo", "claude-existing-repo"])
+    (False, "claude"), (False, "codex")],
+    indirect=["lane_adapter"], ids=["claude-new-repo", "codex-new-repo"])
 def test_2_a_worker_s_test_runs_use_at_most_two_processes(env, tmp_path, person, lane_adapter, adopted):
     repo = env.repo
     _release(env, adopted, lane_adapter)

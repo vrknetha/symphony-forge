@@ -99,7 +99,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         **{f"{host}/skills/forge/{name}-reference.md":
            (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")
-           for name in ("run", "slow-ci", "prototype", "adopt")},
+           for name in ("run", "slow-ci", "prototype", "adopt", "settings", "close", "plan")},
         **{f"{host}/skills/forge/fde.md":
            sync._synced_text(".codex/skills/forge/fde.md", "fde.md")
            for host in (".claude", ".codex")},
@@ -109,7 +109,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 # --- commands ------------------------------------------------------------------------------
 
 
-def new(args: Any) -> int:
+def new(args: Any, render: Callable[[str], str] = str) -> int:
     top, key, fix = repo.root(), args.key, args.from_fix
     if not KEY.fullmatch(key):
         repo.refuse(REFUSALS["bad_key"], key=key)
@@ -145,11 +145,16 @@ def new(args: Any) -> int:
     path = add_worktree(top, f"story/{key}", repo.default_branch(top))
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    _write(path / doc, text.safe_substitute(title=title, why=why, done=done, tasks=row, **design.handoff(path)))
+    from forge.intake import save_first_plan
+
+    save_first_plan(top, key, path, render(text.safe_substitute(
+        title=title, why=why, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
-    state = repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start")
+    from forge import owner_touches
+    state = owner_touches.begin(
+        repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
     changed.append(repo.write_state(key, state, path))
     repo.commit_state(f"Start the story: {title}", *changed, top=path)
     task.publish_start(path, f"story/{key}")
@@ -176,7 +181,7 @@ def read(args: Any) -> int:
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any]) -> int:
-    from forge import antigravity, records, roles  # records imports story
+    from forge import antigravity, box_rounds, records, roles  # records imports story
     target, here = args.target, repo.coordinator()
     if here is None:
         repo.route(config, config["tools"], command="read", item=target)
@@ -206,7 +211,18 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
         if config.get("reviews") == "antigravity":
             antigravity.require_unfiltered(top, changed)
+        if is_story and (state := repo.read_state(target, top)) is not None:
+            from forge import owner_touches
+
+            decision_hash = record.get("read_hash") or repo.git("hash-object", "--", str(doc), cwd=top)
+            action = f"cold-read:{target}:{record.get('round') or 1}:{decision_hash}"
+            owner_touches.capture(top, target, state, action)
+            changed.append(repo.write_state(target, state, top))
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
+        if is_story:
+            from forge import stops
+
+            stops.lift(top, target, keep_stop=True)
         print(f"Recorded the human's choice: {choice}. " + (
             "Next: forge next" if choice == "accept" else
             f"Next: forge read {target}" if choice == "more" else
@@ -246,16 +262,21 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                 record.get("reader", "").split(" ")[0])
     if not recorded:
         recorded = "codex" if saved.get("conversation") else "claude" if saved.get("claude") else ""
-    reader, gone = roles.read_family(config, here, recorded)
+    paths = rel, _rel(top, notes)
+    retry = f"Run forge read {target} again."
+    remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
+    reader, gone = (remote["tool"], False) if remote else roles.read_family(config, here, recorded)
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
     selector = f"{source}'s {'reviews' if config.get('reviews') else 'tools'}"
     why = (f"{selector} is now {reader}"
            if recorded in NAMES and reader != recorded and (config.get("reviews") or config["tools"] != "both") else
            f"its reader, {NAMES[recorded]}, is no longer installed" if gone else "")
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
-    is_native = repo.route(config, reader, command="read", item=target) == "native"
-    models = (antigravity.ready(config, "grill", False) if reader == "antigravity" else
-              worker.ready(top, config, "Grill", reader == "codex", native=is_native))
+    is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
+    chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
+    models = None if remote else (
+        antigravity.ready(config, "grill", False) if reader == "antigravity" else
+        worker.ready(top, config, "Grill", reader == "codex", native=is_native))
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
@@ -321,13 +342,24 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
               "answers_seen": _store(top, answers.encode("utf-8")),
               "notes_seen": _store(top, old.encode("utf-8")), "head": head,
               "reader": reader, "left": left,
-              "native": is_native,
-              "model": repo.models(config, "grill", reader).get("model", "its own default model"),
+              "native": is_native, "remote": bool(remote),
+              "model": chosen.get("model", "its own default model"),
               "reason": f"{selector} is {reader}" if config.get("reviews") or config["tools"] != "both" else
                         "the reader is this session's tool"}
     if is_native:
         return native.offer(top, target, result, prompt, fresh_prompt, why,
                             repo.models(config, "grill", reader))
+    if remote:
+        with codex.hold(top, target, "Grill"):
+            clock = time.monotonic()
+            said = box_rounds.prepared_round(top, target, remote, chosen, fresh_prompt, paths, retry,
+                                             read_inputs=(round_number, text, old))
+            if (is_story and _find_spec(top, target) != spec
+                    or records.constitution(top) != (constitution or "")
+                    or repo.git("rev-parse", landed_ref(top), cwd=top) != remote["base"]):
+                repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
+            result["seconds"] = round(time.monotonic() - clock, 3)
+            return read_result(top, target, result, said.strip())
     ran = {}
     if reader in ("claude", "antigravity"):
         if later and not why and not session:
@@ -446,9 +478,10 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
               "doc_seen": read_hash, "spec_seen": _store(top, spec_text.encode("utf-8")),
               "answers_seen": result.get("answers_seen", ""),
               "notes_seen": _store(top, old.encode("utf-8")),
-              "conversation": ran["conversation"] if reader == "codex" and not result["native"] else "",
+              "conversation": ran["conversation"]
+                              if reader == "codex" and not (result["native"] or result.get("remote")) else "",
               "session": codex.record(top, target, "Grill")["claude"]["id"]
-                         if reader == "claude" and not result["native"] else ""}
+                         if reader == "claude" and not (result["native"] or result.get("remote")) else ""}
     kept = findings.rstrip("\n") if later else head.strip()
     combined = f"{kept}\n\n## Round {round_number}\n\n{said}\n"
     limited = read_notes.at_limit(record, combined, repo.config(top)["cold_read_rounds"])
@@ -929,6 +962,7 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
     if not dates or not all(dates.values()):
         return state
     # The file's first appearance identifies its merge, even after later edits to task state.
+    fallback = state
     for tid in dates:
         message = (history["messages"][repo.state_path(f"{key}/{tid}")] if history is not None else
                    repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
@@ -937,9 +971,12 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
             if line.startswith("Forge-story-done: "):
                 record = json_of(line.removeprefix("Forge-story-done: "))
                 if record.get("key") == key and isinstance(record.get("outcome"), str):
-                    return {**state, "status": "done", "outcome": record["outcome"],
-                            "merged": dates, "finished": max(dates.values())}
-    return state
+                    outcome = {**state, "status": "done", "outcome": record["outcome"],
+                               "merged": dates, "finished": max(dates.values())}
+                    if not record.get("queued_default"):
+                        return outcome
+                    fallback = outcome
+    return fallback
 
 
 def json_of(text: str | None) -> dict[str, Any]:

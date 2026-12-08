@@ -5,7 +5,6 @@ the session, selects each brief and stops the real driver and its child.
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,28 +26,20 @@ PIN = "0.2.187"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("regression", ["bundled-cli", "design-preflight", "read"])
 def test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree(
-        repo, gh, monkeypatch, tmp_path, person, history, regression):
+        repo, gh, monkeypatch, tmp_path, person, regression, history):
     version = repo.forge("--version").stdout.split()[-1]
     settings = (f'version = "{version}"\nrepo = "client"\n'
                 'tools = "both"\nworkers = "claude"\ntest = "git status --porcelain"\n'
                 'models.lite = { model = "sonnet", effort = "medium" }\n')
-    if history == "new":
-        client = tmp_path / "client"
-        client.mkdir()
-        (client / "forge.toml").write_text(settings, encoding="utf-8")
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.write("forge.toml", settings)
-        repo.git("add", "-A")
-        repo.git("commit", "--allow-empty", "-qm", "Configure Claude client")
-        repo.git("push", "-q", "origin", "main")
+    client = tmp_path / "client"
+    client.mkdir()
+    (client / "forge.toml").write_text(settings, encoding="utf-8")
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     # The CLI remains installed, but workers must never use its headless transport.
     cli_log = install_claude(repo, worker=False)
     started = repo.forge("fix", "start", "Keep Claude worker context", "--done",

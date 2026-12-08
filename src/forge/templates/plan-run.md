@@ -5,6 +5,12 @@ and the code and tests needed to set task scope. If Notes contain a question
 and the owner's reply, use that answer to finish the plan. Keep existing
 edits and evidence.
 
+These paths are in the Scope of started, unmerged parts of other stories:
+<OWNED_PATHS>
+Before you write the task list, compare its paths with these scopes. Narrow
+the scope, give a shared edit one owner, or put independent work first.
+Tests and coordinator guides still follow the shared Scope rules.
+
 Keep the meaning of the owner's What changes for you, Why and Done when.
 You may make their wording plain and complete, and fill the parts count
 line. When a user-facing part adds no screen and changes no flow, finish

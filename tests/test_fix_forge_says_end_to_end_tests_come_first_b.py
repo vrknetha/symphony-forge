@@ -1,6 +1,8 @@
 """Client test jobs have enough time for browser flows."""
 from pathlib import Path
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-FORGE-SAYS-END-TO-END-TESTS-COME-FIRST-B"
 GUIDANCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 
@@ -19,7 +21,7 @@ def test_1_sync_gives_package_client_tests_sixty_minutes(repo):
     result = repo.forge("sync")
     assert result.returncode == 0, result.stderr
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    tests_job = workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0]
+    tests_job = _jobs(workflow)["tests"]
     assert "    timeout-minutes: 60\n" in tests_job
     # The related-test entry point retains the package client's browser budget.
     assert '- run: "forge test --change"' in tests_job

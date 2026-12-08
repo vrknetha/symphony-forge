@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/settings-reference.md\tFollow-up: Restore the Git-filter note for Antigravity cold reads",
+      "kind": "edge",
+      "path": "src/forge/templates/settings-reference.md",
+      "line": 195,
+      "text": "Follow-up: Restore the Git-filter note for Antigravity cold reads",
+      "from": "review",
+      "item": "FORGE-AGY-READONLY-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

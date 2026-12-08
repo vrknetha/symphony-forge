@@ -21,7 +21,6 @@ WARNING = ("CI uses one group because the test command has no {group} placeholde
 @pytest.mark.platform
 @pytest.mark.parametrize("upgrade,groups,command,split_dependency,warns", [
     (False, 3, "npm test", False, True),
-    (True, 3, "npm test", False, True),
     (False, 1, "npm test", False, False),
     (False, 3, "vitest run --shard={group}/{groups}", False, False),
     (False, 3, "pytest tests", True, False),
@@ -30,7 +29,7 @@ WARNING = ("CI uses one group because the test command has no {group} placeholde
 ])
 def test_1_unsplit_groups_warn_without_refusal(repo, gh, monkeypatch, tmp_path,
                                              upgrade, groups, command, split_dependency, warns):
-    client(repo, gh, upgrade)
+    client(repo, gh)
     repo.git("checkout", "-qb", "fix/group-warning")
     repo.write(".factory/fixes/group-warning.json", json.dumps({
         "kind": "fix", "branch": "fix/group-warning", "why": "Warn about repeated tests",

@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_release_version.py\tGate: pre-fix replay rejects the reused release-version proofs\trelease-v1-2-50-publish-what-merged-sinc",
+      "kind": "bug",
+      "path": "tests/test_release_version.py",
+      "line": 20,
+      "text": "Gate: pre-fix replay rejects the reused release-version proofs",
+      "from": "blocking",
+      "item": "release-v1-2-50-publish-what-merged-sinc",
+      "status": "done",
+      "closed_by": "the-v1-2-56-full-test-run-github-run-468"
+    },
+    {
+      "key": "bug\ttests/test_release_version.py\tGate: proof list\trelease-v1-2-47",
+      "kind": "bug",
+      "path": "tests/test_release_version.py",
+      "line": 20,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "release-v1-2-47",
+      "status": "done",
+      "closed_by": "the-v1-2-56-full-test-run-github-run-468"
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tDuplicate, contradictory, and inaccurate Workaround in v1.2.56 known issue",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Duplicate, contradictory, and inaccurate Workaround in v1.2.56 known issue",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tGate: proof list",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tGenerated Forge skill guides are out of sync with v1.2.56 release notes",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Generated Forge skill guides are out of sync with v1.2.56 release notes",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/release-notes/v1.2.56.md\tSimpler: missing Approach before code lines \u2192 record the three-line approach commit before edits",
+      "kind": "simplify",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Simpler: missing Approach before code lines \u2192 record the three-line approach commit before edits",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

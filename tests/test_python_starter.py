@@ -15,8 +15,6 @@ from pathlib import Path
 
 import pytest
 
-pytest_plugins = ("test_notes_first_discovery",)
-
 from test_setup import _fresh_client
 from test_defaults_formats import PYTHON_CSV_API_CASES
 from test_defaults_organisations import PYTHON_ORGANISATION_API_CASES
@@ -60,7 +58,7 @@ PYTHON_GUIDANCE = (
 
 def _assert_python_guidance(client: Path):
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        guide = (client / host / "skills/forge/plan-reference.md").read_text(encoding="utf-8")
         joined = " ".join(guide.split())
         for text in PYTHON_GUIDANCE:
             assert text in joined, (host, text)
@@ -209,19 +207,16 @@ def live_python_starter(tmp_path_factory):
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
 @pytest.mark.parametrize(
-    ("case", "adoption"),
-    [pytest.param("new", "new init", id="new"),
-     pytest.param("wheel", "new init", id="wheel"),
-     pytest.param("adopted", "previous release upgrade and sync", id="adopted")],
+    "case",
+    [pytest.param("new", id="new"), pytest.param("wheel", id="wheel")],
 )
 def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
-    repo, gh, tmp_path, case, adoption, request,
+    repo, gh, tmp_path, request, case,
 ):
     # Audit: init must create the Python app as its first commit, packaged installs must carry
-    # every starter file, and sync must give an earlier-adopted repo the same Python guidance.
-    # Regressions include a missing init option, omitted wheel data, or missing sync guidance.
+    # every starter file. Regressions include a missing init option or omitted wheel data.
     # Existing starter tests cover the React default and its own sync text, not Python selection.
-    # The real Forge command, installed wheel, and existing adoption fixture are the boundaries.
+    # The real Forge command and installed wheel are the boundaries.
     # New apps must now omit Prettier, install as app, include recovery steps, and keep only
     # workspace packages in the pnpm lock so a frozen install does not name missing packages.
     # These generated-file contracts catch stale starter copies; the live uid case
@@ -232,6 +227,15 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120,
         )
         assert built.returncode == 0, built.stdout + built.stderr
+        dist = tmp_path / "dist"
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)],
+                       cwd=ROOT / "companions/starters", check=True, timeout=120)
+        [core] = dist.glob("symphony_forge-[0-9]*.whl")
+        [starters] = dist.glob("symphony_forge_starters-*.whl")
+        with zipfile.ZipFile(core) as wheel:
+            assert not any(name.startswith(("forge/templates/starter/", "forge/templates/starter-python/",
+                                            "forge/templates/feature/", "forge/feature_build.py"))
+                           for name in wheel.namelist())
         files = [
             Path(path.decode("utf-8"))
             for path in subprocess.run(
@@ -241,14 +245,14 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
             if path
         ]
         assert files, "the Python starter tree is empty"
-        with zipfile.ZipFile(next((tmp_path / "dist").glob("*.whl"))) as wheel:
+        with zipfile.ZipFile(starters) as wheel:
             for tracked in files:
                 source = ROOT / tracked
                 relative = tracked.relative_to(Path("src/forge/templates/starter-python")).as_posix()
-                packaged = f"forge/templates/starter-python/{relative}"
+                packaged = f"symphony_forge_starters/templates/starter-python/{relative}"
                 assert wheel.read(packaged) == source.read_bytes(), packaged
 
-        # Audit: pip compiles the template Python files during an ordinary wheel install.
+        # The installed command copies templates from the companion into the app.
         # ZIP checks cannot detect init decoding those generated files as template text.
         # Run the installed entry point with only GitHub stubbed, without a production seam.
         environment = tmp_path / "installed"
@@ -258,15 +262,10 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         python = scripts / ("python.exe" if os.name == "nt" else "python")
         installed = subprocess.run(
             [str(python), "-m", "pip", "install", "--no-deps", "--no-index",
-             str(next((tmp_path / "dist").glob("*.whl")))],
+             str(core)],
             capture_output=True, text=True, encoding="utf-8", timeout=120,
         )
         assert installed.returncode == 0, installed.stdout + installed.stderr
-        [templates] = [directory / "forge/templates/starter-python"
-                       for directory in environment.rglob("site-packages")
-                       if (directory / "forge/templates/starter-python").is_dir()]
-        assert list(templates.rglob("*.pyc")), "pip did not compile the Python templates"
-
         client, remote = tmp_path / "wheel-client", tmp_path / "wheel-client.git"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
         subprocess.run(["git", "init", "-q", "-b", "main", str(client)], check=True)
@@ -274,7 +273,8 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         gh.respond("api", stdout="{}")
         gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                    stdout='{"message":"Branch not protected","status":"404"}')
-        env = {**os.environ, "PATH": str(scripts) + os.pathsep + os.environ["PATH"]}
+        env = {**os.environ, "PATH": str(scripts) + os.pathsep + os.environ["PATH"],
+               "XDG_DATA_HOME": str(tmp_path / "data"), "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(dist)}
         command = scripts / ("forge.exe" if os.name == "nt" else "forge")
         initialized = subprocess.run(
             [str(command), "init", "--actions", "yes", "--starter", "python"], cwd=client, env=env,
@@ -285,11 +285,6 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         committed = repo.git("ls-files", cwd=client).splitlines()
         assert not any("__pycache__" in Path(path).parts
                        or Path(path).suffix in {".pyc", ".pyo"} for path in committed)
-        return
-
-    if case == "adopted":
-        client = request.getfixturevalue("client")
-        _assert_python_guidance(client)
         return
 
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python")

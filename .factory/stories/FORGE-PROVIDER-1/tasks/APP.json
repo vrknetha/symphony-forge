@@ -1,0 +1,110 @@
+{
+  "branch": "task/FORGE-PROVIDER-1-APP",
+  "chat": {
+    "approval": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "claude": null,
+    "conversation": "01a236ee-19fb-7781-8185-344db2226ca9",
+    "head": null,
+    "start": "ecf0d43defbe25b6fddfb6a8e9d4d5daeecfd375"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/github_app.mjs",
+      "file": "src/forge/templates/github_app.mjs",
+      "gain": 4,
+      "harm": 2,
+      "line": 109,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "App manifest name exceeds GitHub's 34-character limit for most repos",
+      "work": 1
+    },
+    {
+      "area": "tests/aws_endpoints.py",
+      "file": "tests/aws_endpoints.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 31,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: pending GitHub App installation path is never exercised",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/github_app.mjs",
+      "file": "src/forge/templates/github_app.mjs",
+      "gain": 2,
+      "harm": 1,
+      "line": 144,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: symlinked install path skips CLI entry in github_app.mjs",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/aws/webhook.mjs",
+      "file": "src/forge/templates/aws/webhook.mjs",
+      "gain": 1,
+      "harm": 1,
+      "line": 4,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: INTAKE and LAUNCH own signed job event intake, deduplication, and JIT runners for item 3",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "906450ca5f355479ed6749b8be3eada7173e57598a3159b0749bd0188f5bfeca",
+    "changed": "b81a25db8756088b09885b390a662120e08cd464e0243d0c0a4a4b968b6b366b",
+    "commit": "0e36a98c11a547d48513d9e56c474e61d3fa1d33",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f2777eb0-5649-4a52-acd4-74d23b1c2c8f",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T13:24:34.551293+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T13:25:01.643035+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:46:24.063586+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T13:46:50.053084+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:53:02.135352+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4d7ff721-7e0d-4e2d-b7e0-c7a4953fc3f3",
+    "head": "b277ff7951a2c1a45e34304ea4ea3f003cc43ae6",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

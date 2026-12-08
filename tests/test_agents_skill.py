@@ -89,7 +89,7 @@ def test_2_the_brief_and_the_coordinator_name_the_skill(repo, client, adoption):
     # Audit: the worker's actual prompt and both delivered guides must name the skill.
     # A missing prompt paragraph is invisible to the delivery test. Only the host is faked.
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert guide.count(COORDINATOR) == 2, host
         planning = guide.split("## Planning a story", 1)[1].split(" ## ", 1)[0]
         assert planning.count(COORDINATOR) == 1, host

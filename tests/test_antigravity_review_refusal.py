@@ -36,6 +36,7 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
         ("request", "", title),
         ("update", "", title),
         ("request", json.dumps({"findings": []}), title),
+        # Without prior tool-kind metadata, an ID-only request remains untrusted and is refused.
         ("id-only", json.dumps({
             "review_completion": "complete", "overall_correctness": "patch is correct",
             "overall_explanation": "The greeting still works.", "findings": [],
@@ -48,13 +49,15 @@ def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, mon
         assert closed.returncode == 1, output
         assert "Review service rate limit. Waiting" not in output, output
         assert f'after this tool was refused "{step}"' in output, output
+        if refusal == "id-only":
+            assert f'"{step}". review JSON missing required key: overall_confidence' in output, output
         assert "empty output" not in output and "non-JSON output" not in output, output
         runs = failed_reviews()
         assert len(runs) == index * 2
         sessions = list(dict.fromkeys(row["params"]["sessionId"] for row in calls(log)
                                       if row.get("method") == "session/prompt"))
         assert [row["chat"] for row in runs] == sessions
-        # Failed recovery still records both turns' usage against the same session.
+        # The report with a completion field reaches validation in one turn.
         expected = (1200, 1000, 300) if refusal == "id-only" else (2400, 2000, 600)
         usage_by_chat.update(dict.fromkeys(sessions[-2:], expected))
         assert {row["chat"]: (row["input_tokens"], row["cached_input_tokens"], row["output_tokens"])

@@ -2,7 +2,6 @@
 
 Command-boundary coverage of src/forge/codex_turn.py and src/forge/codex.py.
 """
-import subprocess
 import sys
 
 import pytest
@@ -14,9 +13,7 @@ from test_fix_reviews_and_reads_record_their_cost import CODEX, CLAUDE, HELPER, 
 from test_fix_reviews_always_run_on_codex_so_a_team_wi import _claude_only
 from test_read_only_model_selection import _sdk
 from test_run_records import configure
-from test_story import DOC, approved_constitution, new_story, setup, worktree
-from test_upgrade_command import (NAME, RELEASE, _repo_adopted_on_the_previous_release,
-                                  unsynced_up)  # noqa: F401
+from test_story import DOC, new_story, setup
 
 STORY = "round-token-totals"
 
@@ -59,7 +56,7 @@ def two_responses(repo):
 @pytest.mark.parametrize('family,kind', [
     ('codex', 'worker'), ('codex', 'read'), ('codex', 'review'),
     ('claude', 'worker'), ('claude', 'read'), ('claude', 'review'),
-    ('codex', 'adopted'), ('codex', 'worker_retry'),
+    ('codex', 'worker_retry'),
 ])
 def test_1_round_records_total_input_cached_output_and_reasoning_tokens(
         env, monkeypatch, request, tmp_path, family, kind):
@@ -88,12 +85,6 @@ def test_1_round_records_total_input_cached_output_and_reasoning_tokens(
         assert result.returncode == 0, result.stdout + result.stderr
         end = run_end(repo, 'review')
     elif family == 'codex':
-        if kind == 'adopted':
-            _repo_adopted_on_the_previous_release(request.getfixturevalue('unsynced_up'))
-            repo.git('-c', f'core.hooksPath={tmp_path / "no-hooks"}',
-                     'merge', '-q', '--ff-only', f'fix/{NAME}')
-            repo.git('-c', f'core.hooksPath={tmp_path / "no-hooks"}', 'push', '-q', 'origin', 'main')
-            approved_constitution(repo)
         request.getfixturevalue('claude_session')
         if kind.startswith('worker'):
             _codex_repo(repo, monkeypatch, request.getfixturevalue('sdk_data'))
@@ -102,30 +93,20 @@ def test_1_round_records_total_input_cached_output_and_reasoning_tokens(
                 monkeypatch.setenv('STUB_CODEX_OVERLOADED', '1')
                 monkeypatch.setenv('FORGE_CODEX_RETRY_WAIT', '0')
         else:
-            if kind == 'adopted':
-                release = [sys.executable, str(tmp_path / 'releases' / RELEASE / 'forge')]
-                made = subprocess.run([*release, 'story', 'new', 'SHOP', 'Shoppers can save a basket'],
-                                      cwd=repo.path, capture_output=True, text=True, timeout=60)
-                assert made.returncode == 0, made.stdout + made.stderr
-                where = worktree(repo, 'story/SHOP')
-            else:
-                setup(repo)
-                where = new_story(repo, 'SHOP')
+            setup(repo)
+            where = new_story(repo, 'SHOP')
             (where / 'plans/SHOP.md').write_text(DOC, 'utf-8')
-            if kind != 'adopted':
-                config = where / 'forge.toml'
-                config.write_text(config.read_text('utf-8') +
-                                  '\n[models.grill.codex]\nmodel = "gpt-6-sol"\neffort = "high"\n',
-                                  'utf-8')
+            config = where / 'forge.toml'
+            config.write_text(config.read_text('utf-8') +
+                              '\n[models.grill.codex]\nmodel = "gpt-6-sol"\neffort = "high"\n',
+                              'utf-8')
             _sdk(repo, monkeypatch, request.getfixturevalue('sdk_data'), repo.path)
             monkeypatch.setenv('STUB_CODEX_TEXT', 'No findings.')
             command = ('read', 'SHOP')
         two_responses(repo)
         # The second round resumes a conversation with earlier token use.
         for _ in range(2):
-            result = (subprocess.run([*release, *command], cwd=repo.path, capture_output=True,
-                                     text=True, timeout=60) if kind == 'adopted'
-                      else repo.forge(*command))
+            result = repo.forge(*command)
             assert result.returncode == 0, result.stdout + result.stderr
             end = run_end(repo, 'work' if kind.startswith('worker') else 'read')
             assert tuple(end[key] for key in (

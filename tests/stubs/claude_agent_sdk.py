@@ -134,6 +134,22 @@ async def query(*, prompt, options):
             os.environ.get("STUB_CLAUDE_COMMIT_FROM") or 0) > 0:
         subprocess.run(["git", "add", "-A"], check=True)
         subprocess.run(["git", "commit", "-q", "-m", "Worker round"], check=True)
+    if gate := os.environ.get("STUB_CLAUDE_BUILD_GATE"):
+        subprocess.run(["forge", "test"], check=True, capture_output=True)
+        subprocess.run(["git", "add", "remote-proof.json"], check=True)
+        subprocess.run(["git", "commit", "-qm", "Build with Claude"], check=True)
+        yield AssistantMessage([TextBlock("Claude ran Forge test")], options.model)
+        if marker := os.environ.get("STUB_CLAUDE_BUILD_WAITING"):
+            Path(marker).touch()
+        async with asyncio.timeout(75):
+            while not Path(gate).exists():
+                await asyncio.sleep(0.05)
+    if gate := os.environ.get("STUB_CLAUDE_ROUNDNOTE_GATE"):
+        if marker := os.environ.get("STUB_CLAUDE_ROUNDNOTE_WAITING"):
+            Path(marker).touch()
+        async with asyncio.timeout(75):
+            while not Path(gate).exists():
+                await asyncio.sleep(0.05)
     yield AssistantMessage([TextBlock("SDK worker output")], options.model)
     if options.permission_mode == "plan" and "STUB_CLAUDE_RESULT" not in os.environ:
         said = here / "claude-says.md"

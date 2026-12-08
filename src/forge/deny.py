@@ -62,7 +62,7 @@ def hook(args: argparse.Namespace | None) -> None:
     cwd = payload.get("cwd", ".")
     owner_line = None
     if isinstance(cwd, str) and not payload.get("agent_id"):
-        owner_line = hook_line(Path(cwd), payload.get("session_id"))
+        owner_line = hook_line(Path(cwd), payload.get("session_id"), outcomes=bool(os.environ.get("CODEX_THREAD_ID")))
     lines = [warning(payload), owner_line]
     if line := "\n".join(text for text in lines if text):
         print(json.dumps({"hookSpecificOutput": {

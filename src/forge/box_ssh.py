@@ -3,6 +3,7 @@ import hashlib
 import posixpath
 import re
 import shlex
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any, NoReturn
@@ -10,8 +11,7 @@ from typing import Any, NoReturn
 from forge import box, codex, githooks, machine, repo, sync, task
 
 FOLDER = "forge-host"
-# A round's own remote command writes runs/<item>/<entry>.done after its driver exits; a round
-# entry (runs/<item>/<entry>.py beside its <entry>/ worktree) with no such file counts as running.
+# The SSH launcher writes runs/<round>/.done after the driver exits.
 DONE = ".done"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4"]
@@ -19,6 +19,72 @@ NAME = re.compile(r"[A-Za-z0-9_.@:%\[\]-]+")
 PATH = 'PATH="$HOME/.local/bin:$PATH"; '
 KIT = f'"${{XDG_DATA_HOME:-$HOME/.local/share}}/forge/codex-sdk/openai-codex-{codex.SDK_PIN}"'
 CONFIG = '"${CODEX_HOME:-$HOME/.codex}/config.toml"'
+PROBE_TOOLS = """
+from pathlib import Path
+import subprocess
+import sys
+from forge import antigravity, claude_sdk, repo
+
+family, clone, setup, mode = sys.argv[1:]
+if family == 'claude':
+    if setup == 'yes' and claude_sdk.sdk_problem():
+        try:
+            claude_sdk.install()
+        except repo.Refused as error:
+            sys.exit(str(error).splitlines()[0])
+    problem = claude_sdk.sdk_problem()
+    if not problem and setup == 'yes' and subprocess.run(
+        ['claude', 'auth', 'status'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode:
+        print('Claude Code is not signed in.', file=sys.stderr)
+        sys.exit(2)
+else:
+    problem = antigravity.problem()
+    if not problem:
+        signed_in, reason = antigravity.signed_in(Path(clone), mode=mode)
+        if signed_in is not True:
+            problem = "Forge's Antigravity profile is not signed in." if signed_in is False else reason
+if problem:
+    sys.exit(problem)
+"""
+
+
+def agy_profile(clone: str) -> str:
+    return posixpath.join(posixpath.dirname(clone), "antigravity")
+
+
+def tool_problem(host: str, clone: str, family: str, *, setup: bool = False,
+                 cold_read: bool = False) -> tuple[str, str]:
+    from forge.box_ssh_rounds import PYTHON
+
+    if family == "claude":
+        check = 'command -v claude >/dev/null || { echo "Claude Code is missing." >&2; exit 2; };'
+        if not setup:
+            check += ' claude auth status >/dev/null 2>&1 || { echo "Claude Code is not signed in." >&2; exit 2; }'
+        next_step = f"on {host}: install Claude Code if missing, then run claude auth login"
+    else:
+        check = 'command -v agy >/dev/null || { echo "Antigravity is missing." >&2; exit 2; }'
+        next_step = (f"on {host}: install Antigravity if missing, then run agy acp --gemini-dir "
+                     f"{shlex.quote(agy_profile(clone))} --login")
+    pinned = ""
+    if cold_read and family == "antigravity":
+        probe = shlex.quote("from forge import review; review.helper()")
+        pinned = f'"$python" -I -c {probe} >/dev/null 2>&1 || exit 3'
+    done = ssh(host, f'{check}\n{PYTHON}\nexport FORGE_BOX_AGY_PROFILE={shlex.quote(agy_profile(clone))}\n'
+                     f'{pinned}\n'
+                     f'exec "$python" -I -c {shlex.quote(PROBE_TOOLS)} '
+                     f'{shlex.join([family, clone, "yes" if setup else "no", "read" if cold_read else "full"])}')
+    if setup and done.stdout:
+        print(done.stdout, end="", flush=True)
+    if family == "claude" and done.returncode == 1:
+        next_step = f"check the Claude Agent SDK and uv on {host}"
+    if pinned and done.returncode == 3:
+        from forge import review
+
+        return "Antigravity cold reads need the pinned Autoreview helper", (
+            f"on {host}, run {review.REFUSALS['helper'][1]}")
+    return ((_last(done.stderr) or "The installed Forge round runner could not check this tool."), next_step
+            ) if done.returncode else ("", "")
 
 
 def ssh(host: str, script: str, *, input: str | None = None):
@@ -84,16 +150,21 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
     if version.removeprefix("v") != pin.removeprefix("v"):
         _refuse(f"{host} has {'Forge ' + version if version else 'no Forge'}, and this repo pins Forge {pin}.",
                 f"on {host}: {sync.install_line(pin)}, then {again}")
+    codex_problem = codex_step = ""
     if got.get("CODEX") != "0":
-        _refuse(f"Codex is not signed in on {host}.", f"on {host}: codex login --device-auth (install Codex first "
-                f"with npm install -g @openai/codex when it is missing), then {again}")
-    if not codex.GOOD.fullmatch(got.get("PROBE", "")):
+        codex_problem = f"Codex is not signed in on {host}."
+        codex_step = f"on {host}: codex login --device-auth (install Codex first with npm install -g @openai/codex when it is missing)"
+    elif not codex.GOOD.fullmatch(got.get("PROBE", "")):
         print(f"Installing the Codex kit {codex.SDK_PIN} on {host} with uv (about 300 MB).", flush=True)
-        done = remote(f'''env={KIT}; rm -f "$env/{codex.READY}"; rm -rf "$env"; mkdir -p "$(dirname "$env")"
+        try:
+            done = ssh(host, f'''env={KIT}; rm -f "$env/{codex.READY}"; rm -rf "$env"; mkdir -p "$(dirname "$env")"
 (uv venv --python 3.11 "$env" && uv pip install --python "$env/bin/python" openai-codex=={codex.SDK_PIN} \\
-&& echo {codex.SDK_PIN} > "$env/{codex.READY}") 2>&1''', "The Codex kit install")
-        if done.returncode:
-            _refuse(f"The Codex kit install on {host} failed: {_last(done.stdout + done.stderr)}.", again)
+&& echo {codex.SDK_PIN} > "$env/{codex.READY}") 2>&1''')
+        except box.ProviderError as error:
+            codex_problem = f"The Codex kit install on {host} failed: {error.message}."
+        else:
+            if done.returncode:
+                codex_problem = f"The Codex kit install on {host} failed: {_last(done.stdout + done.stderr)}."
     identity = [repo.run("git", "config", key, cwd=top).stdout.strip() for key in ("user.name", "user.email")]
     if not all(identity):
         _refuse("This checkout has no git user name or email, so a worker could not commit.",
@@ -117,12 +188,26 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
         trusted = tomllib.loads(config).get("projects", {}).get(clone, {}).get("trust_level") == "trusted"
     except tomllib.TOMLDecodeError:
         trusted = False
-    if not trusted:
-        _refuse(f"Codex on {host} does not trust {clone}, so it would skip Forge's checks there.",
-                f'on {host}, add [projects."{clone}"] with trust_level = "trusted" to {config_path}, then {again}')
+    if not trusted and not codex_problem:
+        codex_problem = f"Codex on {host} does not trust {clone}, so it would skip Forge's checks there."
+        codex_step = f'on {host}, add [projects."{clone}"] with trust_level = "trusted" to {config_path}'
+    checks = [("Codex", codex_problem, codex_step)]
+    for family, name in (("claude", "Claude Code"), ("antigravity", "Antigravity")):
+        try:
+            problem, step = tool_problem(host, clone, family, setup=True)
+        except box.ProviderError as error:
+            problem, step = error.message, f"check SSH access to {host}"
+        checks.append((name, problem, step))
+    ready = [name for name, problem, _ in checks if not problem]
+    for _, problem, step in checks:
+        if problem:
+            print(f"{problem} Next: {step + ', then ' if step else ''}{again}.",
+                  file=sys.stdout if ready else sys.stderr)
+    if not ready:
+        _refuse(f"No build tool is ready on {host}.", again)
     box.save(top, {"provider": "ssh", "host": host, "clone": clone})
-    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). Codex build rounds start there "
-          "while it has room, and on this laptop when it has none.")
+    print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). "
+          f"{', '.join(ready)} build rounds can run there.")
     return 0
 
 
@@ -134,13 +219,9 @@ def _holds(top: Path, saved: dict[str, Any]) -> dict[str, Any]:
 cd "$F" || {{ echo "ERR cannot open $F"; exit 0; }}
 known=""; while read s; do git -C "$C" cat-file -e "$s^{{commit}}" 2>/dev/null && known="$known $s"; done
 git --version >/dev/null 2>&1 || echo "ERR git does not run"
-# Forge's own rounds only: runs/<item>/<entry>.py beside its <entry>/ worktree (a .git file), never an
-# app's script inside a worktree. A round has ended only when its <entry>.done file exists.
-pys=$(find runs -mindepth 2 -maxdepth 3 -name '*.py' 2>&1) || echo "ERR find: $pys"
-for p in $(echo "$pys" | sort); do
-  [ -f "${{p%.py}}/.git" ] || continue
-  if [ -f "${{p%.py}}{DONE}" ]; then r=0; else r=1; fi
-  echo "RUN ${{p%.py}} $r"; done
+for d in runs/*; do
+  [ -f "$d/process.json" ] || [ -f "$d/request.json" ] || continue
+  [ -f "$d/{DONE}" ] || echo "RUN $d"; done
 gits=$(find runs -name .git -type f 2>&1) || echo "ERR find: $gits"
 for g in $gits; do d=$(dirname "$g")
   st=$(git -C "$d" status --porcelain -uall --ignored 2>&1) || {{ echo "ERR status of $d: $st"; continue; }}
@@ -158,8 +239,8 @@ exit 0''', input=tips + "\n")
     found: dict[str, Any] = {"running": None, "files": {}, "stash": [], "branches": []}
     for line in out.stdout.splitlines():
         kind, _, rest = line.partition(" ")
-        if kind == "RUN" and rest.endswith(" 1") and not found["running"]:
-            found["running"] = rest[:-2]
+        if kind == "RUN" and not found["running"]:
+            found["running"] = rest
         elif kind == "FILE":
             where, _, entry = rest.partition(" ")
             path = entry[3:].strip('"')
@@ -181,7 +262,7 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     if found["running"]:
         entry = f"{folder}/{found['running']}"
         _refuse(f"A round on {host} has no {DONE} file, so it may still run: {entry}.",
-                f"check on {host} that nothing of it runs, then run touch {shlex.quote(entry + DONE)} there and "
+                f"check on {host} that nothing of it runs, then run touch {shlex.quote(posixpath.join(entry, DONE))} there and "
                 "forge lanes --box off")
     print(f"Turning off deletes Forge's folder {folder} on {host}, with everything in it:")
     for where, files in found["files"].items():
@@ -189,7 +270,8 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     for line in found["stash"]:
         print(f"  stash: {line}")
     for name, count in found["branches"]:
-        found_item = task.branch_item(name, top)
+        branch = name.split("/", 2)[-1] if name.startswith("forge-round/") else name
+        found_item = task.branch_item(branch, top)
         hint = f"; forge work {found_item[0]} brings them back first" if found_item else ""
         print(f"  {found_item[0] if found_item else name}: {count} commits that have not come back{hint}")
     if not (found["files"] or found["stash"] or found["branches"]):
@@ -204,6 +286,6 @@ def off(top: Path, saved: dict[str, Any], yes: bool) -> int:
     if done.returncode:
         _refuse(f"Could not delete {folder} on {host}: {_last(done.stderr)}.", "forge lanes --box off")
     box.save(top, None)
-    print(f"Deleted Forge's folder {folder} on {host}. Codex build rounds now run on this laptop. "
+    print(f"Deleted Forge's folder {folder} on {host}. Build rounds now run on this laptop. "
           f"Codex's sign-in and its trust entry on {host} stay.")
     return 0

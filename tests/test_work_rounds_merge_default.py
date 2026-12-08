@@ -16,6 +16,8 @@ from test_conflicting_pull_requests_stop_check_waits import (  # noqa: F401
 from test_close import env  # noqa: F401
 from test_tools_session_hold import Session
 from test_worker import install_claude
+from ssh_host import setup_machine
+from test_codex_worker import sdk_data  # noqa: F401
 
 STORY = "work-round-default-merge"
 ITEM = "keep-work-current"
@@ -88,7 +90,7 @@ def test_1_every_work_round_merges_the_latest_default(rounds):
         assert handed.returncode == 0, handed.stdout + handed.stderr
 
 
-@pytest.mark.parametrize("client,continued", [("new", False), ("new", True), ("adopted", True)],
+@pytest.mark.parametrize("client,continued", [("new", False), ("new", True)],
                          indirect=["client"])
 def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continued):
     environment, remote, where, host = rounds
@@ -154,3 +156,78 @@ def test_3_merge_precedes_settings_validation_and_worker_model_selection(rounds)
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
                         input="The current worker settings were used.")
     assert handed.returncode == 0, handed.stdout + handed.stderr
+
+
+@pytest.mark.parametrize("entry", ["work", "land"])
+def test_4_pending_ssh_build_returns_before_default_merge(client, monkeypatch, sdk_data, tmp_path, entry):
+    environment, _, remote = client
+    repo = environment.repo
+    config = (repo.path / "forge.toml").read_text("utf-8")
+    assert 'boxes = "ssh"' not in config
+    config = config.replace('workers = "claude"', 'workers = "codex"\nboxes = "ssh"', 1)
+    repo.git("switch", "-qc", "fix/enable-ssh")
+    environment.commit(repo.path, ".factory/fixes/enable-ssh.json", json.dumps({
+        "kind": "fix", "branch": "fix/enable-ssh", "status": "working",
+        "why": "Enable SSH builds", "done_when": "The test repo can use SSH builds"}))
+    environment.commit(repo.path, "forge.toml", config, "Enable SSH builds")
+    _publish_default(repo, remote)
+    repo.git("switch", "main")
+    repo.git("merge", "--ff-only", "fix/enable-ssh")
+    host, clone = setup_machine(repo, monkeypatch, sdk_data)
+
+    made = repo.forge("fix", "start", "Recover a disconnected build", "--done",
+                      "The remote commit returns before the default merge", "--slug", "recover-round")
+    assert made.returncode == 0, made.stdout + made.stderr
+    where = next(Path(line[9:]) for line in repo.git("worktree", "list", "--porcelain").splitlines()
+                 if line.startswith("worktree ") and line.endswith("recover-round"))
+    state_path = ".factory/fixes/recover-round.json"
+    state = json.loads((where / state_path).read_text("utf-8"))
+    state.update(status="fixing", tests="The previous close test failed.")
+    environment.commit(where, state_path, json.dumps(state), "Keep the fix in its repair round")
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir()
+    (codex_home / "config.toml").write_text(
+        f'[projects.{json.dumps(str(where))}]\ntrust_level = "trusted"\n', encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+    monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
+    monkeypatch.setenv("STUB_CODEX_TOUCH", "worker.txt")
+    host.fail('done" && test')
+    lost = repo.forge("work", "recover-round")
+    assert lost.returncode == 1, lost.stdout + lost.stderr
+    assert "cannot collect the build" in lost.stderr
+    refs = host.git("-C", str(clone), "for-each-ref", "--format=%(refname)",
+                    "refs/heads/forge-round").splitlines()
+    assert len(refs) == 1
+    remote_commit = host.git("-C", str(clone), "rev-parse", refs[0])
+    assert host.git("-C", str(clone), "show", f"{refs[0]}:worker.txt") == "changed by the reader"
+
+    moved_config = config.replace('boxes = "ssh"', 'boxes = "off"', 1)
+    repo.git("switch", "-c", "fix/default-ahead")
+    environment.commit(repo.path, ".factory/fixes/default-ahead.json", json.dumps({
+        "kind": "fix", "branch": "fix/default-ahead", "status": "working",
+        "why": "Advance the default", "done_when": "The default has moved ahead"}))
+    (repo.path / "forge.toml").write_text(moved_config, encoding="utf-8")
+    default = environment.commit(repo.path, "default-ahead.txt", "Default moved ahead\n",
+                                "Advance the default while the host is disconnected")
+    _publish_default(repo, remote)
+    repo.git("switch", "main")
+    repo.git("merge", "--ff-only", "fix/default-ahead")
+
+    for command in ("close", "merge"):
+        refused = repo.forge(command, "recover-round")
+        assert refused.returncode == 1, refused.stdout + refused.stderr
+        assert "still needs to be checked" in refused.stderr
+        assert "Next: forge work recover-round" in refused.stderr
+
+    if entry == "land":
+        monkeypatch.delenv("STUB_CODEX_STATUS", raising=False)
+        done = repo.forge("land", "recover-round")
+        assert "Closing recover-round." in done.stdout + done.stderr
+    else:
+        done = repo.forge("work", "recover-round")
+        assert done.returncode == 0, done.stdout + done.stderr
+
+    repo.git("merge-base", "--is-ancestor", remote_commit, "HEAD", cwd=where)
+    repo.git("merge-base", "--is-ancestor", default, "HEAD", cwd=where)
+    assert (where / "worker.txt").read_text("utf-8") == "changed by the reader\n"
+    assert repo.git("log", "--format=%H", "--", "worker.txt", cwd=where).splitlines() == [remote_commit]

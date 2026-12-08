@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_ci_cancels_superseded_pull_request_runs.py\tRemove 38 obsolete test entries from .test_durations",
+      "kind": "edge",
+      "path": "tests/test_ci_cancels_superseded_pull_request_runs.py",
+      "line": 44,
+      "text": "Remove 38 obsolete test entries from .test_durations",
+      "from": "review",
+      "item": "release-tags-still-look-for-test-results",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\t.github/workflows/forge-next.yml\tSimpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "kind": "simplify",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 35,
+      "text": "Simpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "from": "review",
+      "item": "release-tags-still-look-for-test-results",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
