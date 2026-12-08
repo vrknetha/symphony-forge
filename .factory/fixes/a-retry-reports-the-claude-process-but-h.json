@@ -1,0 +1,26 @@
+{
+  "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
+  "branch": "fix/a-retry-reports-the-claude-process-but-h",
+  "done_when": "Retrying work on an open native round prints its saved brief path and handback step, and Forge explains that a plan edit requires another cold read before or as that read starts.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/planrun.py",
+    "src/forge/round_notes.py",
+    "src/forge/story.py",
+    "tests/test_readloop_gates.py",
+    "tests/test_runner_plans_a_story_to_approval.py",
+    "tests/test_tools_native_work.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T11:52:43.155990+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A retry reports the Claude process but hides the open round\u2019s brief and handback step, and a plan edit can trigger another cold read without an explanation at launch."
+}
