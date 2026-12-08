@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-TESTSETUP-1-CLEANUP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T10:20:45.372703+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T10:22:11.108410+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "09c42c44f5258ba0aa531805004b647d31f56a93",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
