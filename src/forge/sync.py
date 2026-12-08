@@ -407,8 +407,8 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """Keep local settings and rendered screenshots out of git."""
-    missing = [line for line in (repo.LOCAL, ".forge/screens/") if line not in text.splitlines()]
+    """Keep local settings, rendered screenshots and wait receipts out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
     return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 

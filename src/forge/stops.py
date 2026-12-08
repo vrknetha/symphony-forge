@@ -314,11 +314,17 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
     return merged
 
 
-def _claim(top: Path, path: Path, *, outcomes: bool) -> tuple[int, list[tuple[str, str, str]], list[str]]:
+def _claim(top: Path, path: Path, *, outcomes: bool,
+           receipt: Path | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
-    with codex._one_at_a_time(path):
+    with codex._one_at_a_time(receipt or path):
         data = _read(path)
+        if receipt is not None:
+            saved = _read(receipt)
+            data["reported"] = {**data.get("reported", {}), **saved.get("reported", {})}
+            if saved.get("landed_commit"):
+                data["landed_commit"] = saved["landed_commit"]
         rows = open_list(top, data)
         old = data.get("reported", {})
         # A changed parking signature retries work. It does not itself clear a reason.
@@ -339,10 +345,23 @@ def _claim(top: Path, path: Path, *, outcomes: bool) -> tuple[int, list[tuple[st
         notices = []
         if outcomes:
             previous = data.get("landed_commit")
-            notices = _merges(top, data) + data.pop("failures", [])
+            failures = data.pop("failures", [])
+            notices = _merges(top, data)
+            if receipt is not None:
+                seen = saved.get("failures", [])
+                notices += [
+                    failure for failure in failures if failure not in seen
+                ]
+                changed = changed or failures != seen
+            else:
+                notices += failures
             changed = changed or bool(notices) or previous != data.get("landed_commit")
         if changed:
-            _write(path, data)
+            if receipt is None:
+                _write(path, data)
+            else:
+                _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
+                                 "failures": failures})
         return len(rows), fresh, notices
 
 
@@ -393,12 +412,23 @@ def wait_for_stop(top: Path) -> int:
     """Wait for a change in the local runner records without refreshing GitHub."""
     from forge import planrun, runner
 
-    path = _path(top)
+    path = repo._common_path(top) / "forge" / "runner.json"
+    receipt = None
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
     while True:
         # Other processes can change the worktrees and Git refs between polls.
         with repo.command_cache():
-            count, rows, notices = _claim(top, path, outcomes=True)
+            try:
+                if receipt is None:
+                    path.parent.mkdir(exist_ok=True)
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+            except PermissionError:
+                if receipt is not None:
+                    raise
+                directory = top / ".forge" / "wait"
+                directory.mkdir(parents=True, exist_ok=True)
+                receipt = directory / "runner.json"
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
             if rows or notices:
                 for item, reason, step in rows:
                     print(f"{item} needs you:\n{reason}\n{step}")
