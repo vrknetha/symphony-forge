@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/ideas.py",
     "src/forge/intake.py",
@@ -63,7 +63,7 @@
     "tests/test_next_shows_held_stories.py",
     "tests/test_story_hold.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T10:55:54.186310+00:00",
@@ -77,13 +77,18 @@
     {
       "at": "2026-12-08T11:26:05.388095+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T12:17:03.396062+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "e1056fd83dc5e305a81125f52e08f7faeb7b2bd2",
+    "close": "e4b455af-6770-4eaa-a735-a88225f6b1b5",
+    "head": "e12dab7dbeb7e75413ecaa4dadcd367ba7837c54",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The client could not tell that forge story drop can temporarily hold a story, so the runner started a later part during the release freeze.",
