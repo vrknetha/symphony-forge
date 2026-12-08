@@ -4,41 +4,20 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Start by making close and land retry the missing step on the same revision when a reviewer, model, CI runner, or network fails.
+- Run each live case three times on the same revision and compare judge-only wording misses with the baseline before assigning a builder round.
 
 ## Why
 
-Keep temporary failures from opening needless fix rounds
-
-
+A workerd crash cost a client one fix round, and a DNS outage stopped five land runs with the message “fix the GitHub problem.” Run-to-run variation and wording misses can also send work back to builders without evidence of a regression.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **A reviewer or model outage, CI runner crash, or network failure retries only the missing step and resumes after recovery without opening a builder round.**
+2. **A live case passes with at least two passes from three completed runs on the same revision, provided none breached a rule that must hold on every run.**
+3. **Any real breach of a rule that must hold on every run blocks the change, even if the other two runs pass.**
+4. **Forge compares a judge-only wording miss with the baseline before assigning a builder round, and a miss already present in the baseline opens no round.**
+5. **The change ships after v1.2.59, with the behavior available to new clients at setup or adoption and to existing clients on upgrade.**
 
 ## Risks
 
