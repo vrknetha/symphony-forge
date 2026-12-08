@@ -38,33 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e401ae0c1c0d5dd88297e7bdf692233aed59cc7f649cb19922a109d123dd33d7",
-    "changed": "61baa18ad44e406960cd358d99b8a7392c376e17beef1e2c594de7180754974b",
-    "commit": "b0823842a79a177c0dd915de804be9f106a3f240",
+    "branch_diff": "13f2116c64fc1c2bc8ec60fdc247712c753c0dcfe2b882275ba80458cf18354a",
+    "changed": "9164a78735a0013d9cb9d20db958e38d4792c8aece02198ab3584d7a37c89acc",
+    "commit": "c25bf5d01d034984040a600d0df33391fe78bfb1",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Codex and Antigravity coordinators in new and upgraded repos still receive Claude-Code-only background wait instructions because the Antigravity live proof has not passed and the shared guide and new-repo test were not updated.\n\nRound 1 already raised this clause (`plans/FORGE-RUNVIEW-1.md:20`), and it remains not fixed:\n- While the owner's coordinator note waived the live Codex check after the authorized retry failed to refresh its ChatGPT access token, the live Antigravity CLI 1.5.26 wait-and-resume proof still did not pass. As recorded in the branch's Functional check and Proof list, the disposable Antigravity run hit `PermissionError` on `.git/forge/runner.guard` and `.git/forge/events.guard`, returned an already-recorded stop on one retry, returned 1,530 historical merge notices with no fresh stops on the next, and never delivered two distinct fresh stops to the same chat.\n- Because the guide change remained gated on that proof, `src/forge/templates/skill.md` (and synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) is unchanged: `src/forge/templates/skill.md:25-27` still restricts background `forge next --wait` to Claude Code, and `src/forge/templates/skill.md:158` still says \"No host can wake an idle chat.\".\n- `tests/test_runner_wait_for_stop.py:147-163` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) was not extended to check shipped Codex and Antigravity guide instructions.\n\nProposal to narrow the clause: either ask the owner to waive the live Antigravity check (as with Codex) and ship the shared guide update and new-repo test now, or narrow `ALERTS` to Windows desktop notices (Done-when 3) and defer Done-when 1 to a follow-up once Antigravity's `.git/forge/*.guard` permission error is resolved.",
-        "file": "plans/FORGE-RUNVIEW-1.md",
-        "follow_up": "Split into follow-up fix review-findings-split-from-forge-runview",
-        "gain": 5,
-        "harm": 3,
-        "line": 20,
-        "priority": "P1",
-        "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
-        "work": 3
-      }
-    ],
-    "id": "473ae5c2-9153-477d-bdf2-ee1185d38322",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9597f35b-d447-487b-b0a1-2f6902e809ae",
     "last_finding_number": 2,
     "status": "clean"
   },
   "round": 6,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T04:37:09.964311+00:00",
@@ -119,6 +105,10 @@
       "at": "2026-12-08T09:57:13.025216+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:03:54.882486+00:00",
+      "step": "review"
     }
   ],
   "stop": {
