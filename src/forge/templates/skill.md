@@ -132,7 +132,8 @@ After setup or upgrade, add `review_backup = "claude"` to the top level of `forg
 Choose `codex`, `claude` or `antigravity`. Close tries it once after two unreadable replies,
 even when the repo, clone or item names the primary. The backup must be signed in, must differ
 from the primary and must have built no round of the item. The repo's `tools` setting must allow it.
-For Antigravity, set `tools = "both"`. Remove `review_backup` to restore the default retry behavior.
+For Antigravity, set `tools = "both"`. Close gives the path to each saved reply that it cannot read.
+If Antigravity gives two unreadable replies and there is no `review_backup`, close tries one other eligible reviewer.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
