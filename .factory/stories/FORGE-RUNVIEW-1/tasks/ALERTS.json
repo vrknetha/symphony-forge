@@ -38,18 +38,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c77250cc8ea30c61b27f54dba44e0ced221869efdc613177eac292f52ebb120b",
-    "changed": "360673d7fc2464b4b7361d7d4d7e8644c53c440c2296a1d794af80180c5d2f4d",
-    "commit": "0bd04d0a0825e53361561bdff773f168250e2a5e",
+    "branch_diff": "796c4f8cfb99a272de2ae4085a7990ba45e15b6e1621c94a2781f77827a58919",
+    "changed": "b3e1dd2edc31bf5f57acb9a455d3068e6c7ded0370d85fcad2064e8875f7b571",
+    "commit": "b0823842a79a177c0dd915de804be9f106a3f240",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 1
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Codex and Antigravity coordinators in new and upgraded repos still receive Claude-Code-only background wait instructions because neither host completed the live wait-and-resume proof and the shared guide was not updated.\n\nDone-when 1 (\"First prove that a coordinator in Codex and Antigravity can use the existing wait command to hear about a new runner stop and start waiting again after handling it, then ship the proven steps in the shared guide for new and upgraded repos.\") is unmet:\n- The branch's Functional check and Proof list confirm neither host completed the two-stop wait-and-resume check: Codex CLI 0.172.0 received no new stop (runner waited for memory at 1.4 GB free against a 1.7 GB threshold), and Antigravity 1.5.26 received two inherited trust stops on its second wait instead of the second disposable fix.\n- Because both live proofs are incomplete, `src/forge/templates/skill.md` (and synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) were not updated: `src/forge/templates/skill.md:25-27` still scopes background waiting to Claude Code (\"In an open Claude Code coordinator chat, keep one wait active in the background\"), and `src/forge/templates/skill.md:158` still states \"No host can wake an idle chat.\".\n- `tests/test_runner_wait_for_stop.py:147-163` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) was not extended to verify the shipped Codex and Antigravity wait-and-resume guide instructions for new repos.",
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Codex and Antigravity coordinators in new and upgraded repos still receive Claude-Code-only background wait instructions because the Antigravity live proof has not passed and the shared guide and new-repo test were not updated.\n\nRound 1 already raised this clause (`plans/FORGE-RUNVIEW-1.md:20`), and it remains not fixed:\n- While the owner's coordinator note waived the live Codex check after the authorized retry failed to refresh its ChatGPT access token, the live Antigravity CLI 1.5.26 wait-and-resume proof still did not pass. As recorded in the branch's Functional check and Proof list, the disposable Antigravity run hit `PermissionError` on `.git/forge/runner.guard` and `.git/forge/events.guard`, returned an already-recorded stop on one retry, returned 1,530 historical merge notices with no fresh stops on the next, and never delivered two distinct fresh stops to the same chat.\n- Because the guide change remained gated on that proof, `src/forge/templates/skill.md` (and synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) is unchanged: `src/forge/templates/skill.md:25-27` still restricts background `forge next --wait` to Claude Code, and `src/forge/templates/skill.md:158` still says \"No host can wake an idle chat.\".\n- `tests/test_runner_wait_for_stop.py:147-163` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) was not extended to check shipped Codex and Antigravity guide instructions.\n\nProposal to narrow the clause: either ask the owner to waive the live Antigravity check (as with Codex) and ship the shared guide update and new-repo test now, or narrow `ALERTS` to Windows desktop notices (Done-when 3) and defer Done-when 1 to a follow-up once Antigravity's `.git/forge/*.guard` permission error is resolved.",
         "file": "plans/FORGE-RUNVIEW-1.md",
         "gain": 5,
         "harm": 3,
@@ -57,24 +56,14 @@
         "priority": "P1",
         "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
         "work": 3
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\n\n`.github/workflows/forge-next.yml:65-73` adds the Windows-only `Check Windows runner stop notices` step, which will run on this PR because `.github/workflows/forge-next.yml` itself is listed under `on.pull_request.paths` (`.github/workflows/forge-next.yml:6-11`). However, `on.pull_request.paths` does not include `src/forge/stops.py`, `src/forge/windows_notice.py`, or the four notice test files, while `.github/workflows/forge.yml:62` runs PR checks only on `ubuntu-24.04`. Future PRs modifying Windows notification code or tests without editing `forge-next.yml` will skip the Windows transport check until the nightly `schedule` run.",
-        "file": ".github/workflows/forge-next.yml",
-        "gain": 2,
-        "harm": 1,
-        "line": 65,
-        "priority": "P2",
-        "title": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
-        "work": 1
       }
     ],
-    "id": "247e2baa-81f5-4301-a331-20a0a173a549",
+    "id": "473ae5c2-9153-477d-bdf2-ee1185d38322",
     "last_finding_number": 2,
     "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-08T04:37:09.964311+00:00",
@@ -108,8 +97,22 @@
       "at": "2026-12-08T08:51:21.441649+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:23:04.709566+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T09:23:04.710871+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-08T09:23:04.710871+00:00",
+    "file": "plans/FORGE-RUNVIEW-1.md",
+    "wait_id": "2c427762-a8b3-4c52-95b5-10270625dd9d"
+  },
   "stuck": {
     "close": "62dff633-ea50-4157-b936-91558d07f40a",
     "head": "ca8237f4c4791490acf0450b4b16a3b31950f8f5",
