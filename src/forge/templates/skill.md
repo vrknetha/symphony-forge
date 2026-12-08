@@ -96,7 +96,8 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Show me progress" | `forge board` |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
-| "Give this story or part to a developer" | `forge assign <KEY/TASK> <login>` for a part, or pass the story key |
+| Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
+| "Assign work" | `forge assign <KEY/TASK> <login>` or use a story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
 | "What should we build?" or "Find the real problem" | Discovery, below |
@@ -108,10 +109,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
-For plan reads, deferrals, specs, decisions, releases and other commands, open the
-[command recipes](settings-reference.md#choose-a-command-for-the-work).
+For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
 For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
-Before starting or building a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
+Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,

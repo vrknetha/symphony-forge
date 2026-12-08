@@ -161,6 +161,27 @@ def _runner_pids(tmp_path: Path) -> list[int]:
 
 
 def _process_running(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            error = ctypes.get_last_error()
+            if error == 87:  # ERROR_INVALID_PARAMETER: no process with that PID
+                return False
+            raise ctypes.WinError(error)
+        try:
+            result = kernel.WaitForSingleObject(handle, 0)
+            if result == 0xFFFFFFFF:  # WAIT_FAILED
+                raise ctypes.WinError(ctypes.get_last_error())
+            return result == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -228,6 +249,7 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
     assert "Disposition: keep Clarified the outcome." in notes and "No findings." in notes
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("source", ["dirty", "promoted", "renewed", "owner_answer"])
 def test_5_runner_resumes_planning_after_a_committed_change(
     source, land, tmp_path, monkeypatch, claude_payload,
@@ -369,13 +391,10 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert not task_folder.exists()
 
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1, notices
-        title = " ".join(notices[0])
-        assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
-        assert "ready" in title.lower(), title
+    assert len(notices) == 1, notices
+    title = " ".join(notices[0])
+    assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
+    assert "ready" in title.lower(), title
 
     # A fresh wake and a repeated idle pass do not rerun finished turns or notify again.
     turns_before = len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines())
@@ -470,7 +489,4 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
+    assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
