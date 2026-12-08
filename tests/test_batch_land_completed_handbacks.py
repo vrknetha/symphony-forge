@@ -27,7 +27,7 @@ def test_1_batch_closes_both_claude_handbacks_and_reports_one_left_out(client, m
             assert round_number, started.stdout + started.stderr
             client.commit(where, f"{item}.py", "value = 1\n", f"Complete {item}")
             handed = host.forge("handback", item, "--round", round_number[1], "--subagent", f"worker-{item}",
-                                input="The fix is complete.")
+                                input="Report: The fix is complete.")
             assert handed.returncode == 0, handed.stdout + handed.stderr
         done = host.forge("land", "first", "second", "unfinished")
     finally:

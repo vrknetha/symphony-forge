@@ -36,7 +36,7 @@ def test_11_claude_chat_with_the_sdk_installed_still_builds_as_a_helper(
         assert calls(log) == []
         number = re.search(r"--round (\d+)", offered.stdout)[1]
         returned = host.forge("handback", item, "--round", number,
-                              "--subagent", "worker", "--text", "Tidied the words.")
+                              "--subagent", "worker", "--text", "Report: Tidied the words.")
         assert returned.returncode == 0, returned.stdout + returned.stderr
 
         monkeypatch.setenv("FORGE_RUNNER", "1")
@@ -170,7 +170,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         # work still uncommitted warns and frees it.
         (folder / "web").mkdir(exist_ok=True)
         (folder / "web/help.py").write_text("WORDS = {}\n", "utf-8")
-        nudged = handback("BOARD/HELP", number, "Built it.")
+        nudged = handback("BOARD/HELP", number, "Report: Built it.")
         assert nudged.returncode == 0, nudged.stdout + nudged.stderr
         assert "Send this to subagent w1, then hand back again:" in nudged.stdout
         assert ("leave all automated tests to pull request ci."
@@ -178,7 +178,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         assert ("run the change's related tests through `forge test` in the foreground"
                 not in nudged.stdout.lower())
         assert lane("BOARD/HELP")
-        done = handback("BOARD/HELP", number, "Still not committed.")
+        done = handback("BOARD/HELP", number, "Report: Still not committed.")
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Warning: the worker ended its round with changes left uncommitted" in done.stdout
         assert "web/help.py" in done.stdout
@@ -216,7 +216,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         gh.respond("pr", "list", stdout=json.dumps([{"number": 7, "state": "OPEN", "body": "<!-- forge:begin -->\nOld record\n<!-- forge:end -->",
                                                      "isDraft": False}]))
         gh.respond("pr", "edit")
-        asked = handback("BOARD/HELP", number, "Done.\n\nQuestion: Which colour?", cwd=folder)
+        asked = handback("BOARD/HELP", number, "Report: Done.\n\nQuestion: Which colour?", cwd=folder)
         assert any(call[:3] == ["pr", "edit", "7"] for call in gh.calls())
         assert asked.returncode == 0, asked.stdout + asked.stderr
         assert (folder / "forge.toml").read_text("utf-8") == settings
@@ -302,7 +302,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         assert "Closing" not in again.stdout
         # A round that commits nothing still closes after its hand-back.
         number = int(re.search(r"--round (\d+)", landed.stdout)[1])
-        assert handback("tidy-words", number, "Tidied.").returncode == 0
+        assert handback("tidy-words", number, "Report: Tidied.").returncode == 0
         assert "Closing tidy-words." in host.forge("land", "tidy-words").stdout
 
         if tool == "codex":

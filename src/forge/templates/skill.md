@@ -396,8 +396,9 @@ hold. Stop the subagent in your session too. Stale rounds record nothing.
 **Native build rounds.** `forge work` and `forge land` print the role (`worker`, `fixer` or
 `frontend`), model, checkout and brief.
 For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
-or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
-handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
+or stdin. For a build, wait for the subagent to finish. Submit its final message starting with
+`Report:`. With no report, the build round stays open. Send any nudge and hand back again.
+Build handback restores `forge.toml` and records a `Question:`. Follow the printed next step.
 Antigravity builds return from `agy acp`.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
