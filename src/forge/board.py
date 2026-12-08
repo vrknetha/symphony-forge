@@ -832,21 +832,24 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "lanes": machine.view(), "machine": machine.load()}
 
 
-def numbers_line(top: Path, checks: list[str]) -> str:
+def numbers_line(top: Path, checks: list[str], history: Item | None = None) -> str:
     """The three success numbers in one line, for `forge next`."""
-    stories, prs = _gather(top, checks)
+    stories, prs = _gather(top, checks, history)
     return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
 
 
 # --- reading the state and GitHub ------------------------------------------------------------
 
 
-def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], list[Item] | None]:
+def _gather(top: Path, checks: list[str] | None = None, history: Item | None = None
+            ) -> tuple[list[Item], list[Item] | None]:
     """Each story with its parts' start, green and touches, for the success numbers, and gh's pull
     requests (None without a working gh)."""
     landed = story.landed_ref(top)
     best: dict[str, Item] = {}
-    for rel, state, _ in _copies(top, landed):
+    for rel, state, _ in history["copies"] if history is not None else _copies(top, landed):
+        if rel.startswith(board_facts.FIX_PATH):
+            continue
         if rel not in best or len(_steps(state)) > len(_steps(best[rel])):
             best[rel] = state
     prs = _prs(top)
@@ -870,7 +873,7 @@ def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], lis
     stories = []
     for key in [*roadmap, *sorted((set(found) | set(parts)) - set(roadmap))]:
         state = found.get(key, {})
-        completed = story.completed(top, key, landed)
+        completed = story.completed(top, key, landed, history)
         if state.get("status") != "done" and completed.get("status") == "done":
             state = completed
         if roadmap.get(key, {}).get("status") == "done":
@@ -898,26 +901,22 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
     return texts
 
 
-def _machine_history(top: Path) -> Item:
+def _machine_history(top: Path, *, queue: bool = False) -> Item:
     """A fresh bulk read: omit old completions before any per-item command work."""
     landed = story.landed_ref(top)
-    history: Item = {"landed": landed}
+    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
+    newest, first = board_facts.merge_dates(top, landed)
+    history: Item = {"landed": landed, **(board_facts.queue_history(top, landed, newest, first, cutoff) if queue else {})}
     copies = _copies(top, landed, history)
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%cI%x00%B%x00", "--name-only", landed, "--",
-                   ".factory/stories", ".factory/fixes", cwd=top).split("\0")[1:]
-    dates, messages = {}, {}
-    for at, message, paths in zip(log[::3], log[1::3], log[2::3]):
-        for rel in paths.splitlines():
-            if STATE.fullmatch(rel) and rel not in dates:
-                dates[rel], messages[rel] = _when(at).isoformat(), message
+    dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
+             if STATE.fullmatch(rel) and (at := _when(date)) is not None}
+    messages = board_facts.task_outcomes(top, landed, newest)
     landed_states = {rel: state for rel, state, where in copies if where == landed}
     states = {STATE.fullmatch(rel)["key"]: state for rel, state in landed_states.items()
               if STATE.fullmatch(rel)["key"] and not STATE.fullmatch(rel)["task"]}
     history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
     for key in states:
         states[key] = story.completed(top, key, landed, history)
-    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
     expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
                and _when(at) is not None and _when(at) < cutoff}
     best: dict[str, Item] = {}
@@ -945,6 +944,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     """Every copy of every state file as (path, state, where): local worktrees first (the freshest,
     so they win a tie), then Forge's branches on the remote, then the default branch."""
     found: list[tuple[str, Item, Path | str]] = []
+    omitted = history.get("omitted_fixes", set()) if history is not None else set()
     trees = story.worktrees(top)
     parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
     landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
@@ -973,7 +973,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
         for line in field.splitlines():
             if line.startswith(":"):
                 rel = next(fields)
-                if (STATE.fullmatch(rel) or rel == "forge.toml"
+                if rel not in omitted and (STATE.fullmatch(rel) or rel == "forge.toml"
                         or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
                     blob = line.split()[3]
                     if blob == "0" * len(blob):
@@ -1005,7 +1005,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                  for prefix in (os.path.relpath(folder, path).replace(os.sep, "/"),)
                  for name in names if name.endswith(".json"))
         for rel in sorted(paths):
-            if STATE.fullmatch(rel):
+            if rel not in omitted and STATE.fullmatch(rel):
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
