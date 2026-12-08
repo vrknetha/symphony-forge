@@ -216,13 +216,21 @@ def context_hook(args: Any, payload: dict[str, Any]) -> int:
     return 0
 
 
+@repo.command_cache(snapshot=True)
 def handoff_hook(args: Any) -> int:
+    from forge import workqueue
+
     top = repo.root()
     path = repo.forge_dir(top) / "handoff.md"
-    lines = _report(top)
-    step = ([journey.step_line(top, _report_config(top, {}), idle=_idle(top)[0] in lines)]
+    history = board._machine_history(top, queue=True)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        github, checks = board_facts.queue_prs(top, pool, numbers=False)
+        facts = {"github": github.result(), "checks": checks.result()}
+    facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"], False)
+    lines = _report(top, history, facts=facts)
+    step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
-    current = "\n".join(step + lines)
+    current = "\n".join(step + lines + workqueue.lines(facts["queue"], preview=True))
     temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
                                        prefix="handoff-", suffix=".tmp", delete=False)
     try:
