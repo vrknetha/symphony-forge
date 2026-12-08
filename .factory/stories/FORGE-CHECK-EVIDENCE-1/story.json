@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a256a0-5261-77e0-bd3e-61c08f4884c3",
+    "conversation": "01a2572c-465c-75e2-a0cb-f730c476fb3d",
     "head": null,
-    "start": "08be96b8aa87b017db042693bb1e82639357f070"
+    "start": "488f0b5864d6554e2883a20655150ab3fc676275"
   },
   "doc": "plans/FORGE-CHECK-EVIDENCE-1.md",
   "human_touches": 0,
