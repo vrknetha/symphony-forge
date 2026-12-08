@@ -978,6 +978,11 @@
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
       "order": 137
+    },
+    {
+      "key": "FORGE-CIONLY-1",
+      "title": "Run client change tests once in CI",
+      "order": 138
     }
   ],
   "epics": [

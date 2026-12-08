@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-CIONLY-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-08T16:53:19.412526+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Run client change tests once in CI",
+  "touch_tracking": true,
+  "touches": 0
+}
