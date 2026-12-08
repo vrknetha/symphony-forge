@@ -1181,7 +1181,8 @@ def warn_fix_kind(top: Path, state: dict[str, Any], base: str) -> None:
         return
     files = repo.git("diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD",
                      "--", ".", *[path.replace(":(glob)", ":(exclude,glob)")
-                                    for path in repo.TEST_PATHS], cwd=top).split("\0")
+                                    for path in repo.TEST_PATHS],
+                     ":(exclude,glob)**/__tests__/**", ":(exclude,glob)**/spec/**", cwd=top).split("\0")
     # This is advice: paths can suggest a mismatch, but cannot decide what a change does.
     code = [Path(path) for path in files if path and not path.startswith(
         (".factory/", "plans/", "docs/"))]
