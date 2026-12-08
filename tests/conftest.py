@@ -112,6 +112,11 @@ sys.path.insert(0, {src!r})
 from forge.cli import main
 sys.exit(main())
 """.replace("from forge.cli import main", IDLE_MACHINE + "from forge.cli import main")
+REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
+    "from forge.cli import main",
+    "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
+    "from forge.cli import main",
+)
 
 
 def machine_cores(repo, count, system_count=None):
@@ -435,14 +440,8 @@ class Repo:
         self.enable_codex_sdk()
         self.enable_claude_sdk()
 
-    def git(self, *args: str, cwd: Path | None = None) -> str:
-        git = "git"
-        scratch = self.bin.parent
-        if (os.name == "posix" and cwd is None and self.path == scratch / "repo"
-                and args == ("remote", "set-url", "origin", str(scratch / "remote.git"))
-                and os.environ.get("GIT_CONFIG_GLOBAL") == str(scratch / "gitconfig")
-                and os.environ.get("GIT_CONFIG_NOSYSTEM") == "1"):
-            git = _ForegroundExecutable(git)
+    def git(self, *args: str, cwd: Path | None = None, _fixture_remote: bool = False) -> str:
+        git = _ForegroundExecutable("git") if os.name == "posix" and _fixture_remote else "git"
         try:
             return subprocess.run([git, *args], cwd=cwd or self.path, check=True, capture_output=True,
                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
@@ -462,11 +461,12 @@ class Repo:
                 self.enable_codex_sdk()
             if not (data / CLAUDE_SDK.parent).exists():
                 self.enable_claude_sdk()
-        python = sys.executable
+        python, launcher = sys.executable, self.bin / "forge"
         if (os.name == "posix" and args == ("--version",) and cwd is None
-                and self.path == self.bin.parent / "repo" and self._request is not None):
+                and self.path == self.bin.parent / "repo" and self._request is not None
+                and launcher.is_file() and launcher.read_bytes() == REPO_FORGE_SHIM.encode()):
             python = _ForegroundExecutable(python)
-        return subprocess.run([python, str(self.bin / "forge"), *args],
+        return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
                               encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
 
@@ -775,10 +775,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shutil.copyfile(ROOT / "tests/stubs/json_log.py", bin_dir / "json_log.py")
-    forge = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src"))
-    _install(bin_dir, "forge", forge.replace("from forge.cli import main",
-             "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
-             "from forge.cli import main"))
+    _install(bin_dir, "forge", REPO_FORGE_SHIM)
     shutil.copyfile(ROOT / "tests/stubs/pypi.py", bin_dir / "forge_test_pypi.py")
     _install(bin_dir, "gh", GH_STUB.format(python=sys.executable))
     # Sync manages Claude's user-scope plugins. Never let a command test touch
@@ -815,7 +812,7 @@ elif args == ["plugin", "list", "--json"]:
     made = Repo(path, bin_dir, request)
     if "sdk_data" in request.fixturenames:
         made.enable_sdks()
-    made.git("remote", "set-url", "origin", str(remote))
+    made.git("remote", "set-url", "origin", str(remote), _fixture_remote=True)
     return made
 
 

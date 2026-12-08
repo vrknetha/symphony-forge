@@ -43,9 +43,10 @@ def test_leaves_a_running_process():
     _left("runs", stop=False)
 
 @pytest.fixture
-def detach_during_teardown():
+def detach_during_teardown(repo):
     yield
-    subprocess.run([sys.executable, "-c", {detach!r}], check=True, timeout=5)
+    (repo.bin / "forge").write_text({detach!r}, encoding="utf-8")
+    assert repo.forge("--version", timeout=5).returncode == 0
 
 def test_foreground_command_detaches_child(detach_during_teardown):
     pass
