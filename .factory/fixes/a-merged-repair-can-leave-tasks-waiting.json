@@ -1,0 +1,29 @@
+{
+  "base": "5779d0ed152338f92b325419b9dd0bc0f62483ba",
+  "branch": "fix/a-merged-repair-can-leave-tasks-waiting",
+  "done_when": "When a repair merges, Forge immediately starts the configured full suite on the default branch and records the GitHub run, or prints the exact command to start it if the launch fails, while forge next suppresses duplicate repairs until a new full run succeeds or fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/land.py",
+    "src/forge/merge.py",
+    "src/forge/nextstep.py",
+    "src/forge/prcheck.py",
+    "tests/test_failed_full_run_needs_you.py",
+    "tests/test_full_run_repair_reference.py",
+    "tests/test_main_has_only_nightly_tests.py",
+    "tests/test_nightly_result_controls_merges.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T03:35:44.979846+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A merged repair can leave tasks waiting for a full test run on the default branch while Forge suggests a second repair for the same failure."
+}
