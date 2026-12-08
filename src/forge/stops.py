@@ -632,7 +632,19 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
         others = sum(other != item for other, _, _ in open_list(top))
         if others:
             body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
-    _notify(f"{top.name}: {title}", body)
+    title = f"{top.name}: {title}"
+    if os.name == "nt":
+        # The balloon can truncate its body, so lead with the step recorded for the chat.
+        step = next(line for line in reversed(chat.splitlines()) if line.startswith("Next: "))
+        body = "\n".join([step, *(line for line in body.splitlines() if line != step)])
+        helper = Path(__file__).resolve().with_name("windows_notice.py")
+        with contextlib.suppress(OSError):
+            subprocess.Popen([sys.executable, str(helper), title, body],
+                             creationflags=subprocess.CREATE_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    else:
+        _notify(title, body)
 
 
 def summary(top: Path, merged: list[str]) -> None:
