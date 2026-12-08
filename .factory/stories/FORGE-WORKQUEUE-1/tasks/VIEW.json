@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-WORKQUEUE-1-VIEW",
+  "chat": {
+    "approval": "0afd06a5da40ecd9032b8f7e2e0a2c9bfe728b0dafe76d93b55a55b521c48270",
+    "claude": null,
+    "conversation": "01a253f6-d9a0-74c0-a35a-f92953c1d3e2",
+    "head": null,
+    "start": "6a4ad37be5ff5b5bbde88690d29f530ffa238b31"
+  },
   "round": 1,
   "status": "working",
   "steps": [
