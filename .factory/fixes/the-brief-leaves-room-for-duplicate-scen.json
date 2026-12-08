@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_builder_brief_limits_duplicate_scenarios.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T16:28:39.644350+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T16:32:24.157689+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "93c068c2a0b8a8afde9b17c555bf089fbdf09451",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The brief leaves room for duplicate scenarios, ordering checks that pass without sending the message, and checks that pin the exact count of incidental prompt text."
+  "why": "The brief leaves room for duplicate scenarios, ordering checks that pass without sending the message, and checks that pin the exact count of incidental prompt text.",
+  "worker": "codex"
 }
