@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-ASKCONTEXT-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-08T07:17:23.078954+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Keep context across Forge questions",
+  "touch_tracking": true,
+  "touches": 0
+}
