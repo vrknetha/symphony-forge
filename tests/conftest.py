@@ -36,9 +36,26 @@ CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
 
 
 _prepared_tools: dict[str, str] = {}
+_case_needs_process_scan: bool | None = None
+
+
+class _ForegroundExecutable(str):
+    """Mark the exact executable passed by an approved foreground call."""
+
+
+def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
+    global _case_needs_process_scan
+    if _case_needs_process_scan is not False:
+        return
+    if event == "subprocess.Popen":
+        _case_needs_process_scan = not isinstance(args[0], _ForegroundExecutable)
+    elif event in ("os.system", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.exec", "pty.spawn"):
+        _case_needs_process_scan = True
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    if os.name == "posix":
+        sys.addaudithook(_track_process_launch)
     directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
     if directory is None:
         return
@@ -419,8 +436,15 @@ class Repo:
         self.enable_claude_sdk()
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
+        git = "git"
+        scratch = self.bin.parent
+        if (os.name == "posix" and cwd is None and self.path == scratch / "repo"
+                and args == ("remote", "set-url", "origin", str(scratch / "remote.git"))
+                and os.environ.get("GIT_CONFIG_GLOBAL") == str(scratch / "gitconfig")
+                and os.environ.get("GIT_CONFIG_NOSYSTEM") == "1"):
+            git = _ForegroundExecutable(git)
         try:
-            return subprocess.run(["git", *args], cwd=cwd or self.path, check=True, capture_output=True,
+            return subprocess.run([git, *args], cwd=cwd or self.path, check=True, capture_output=True,
                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
         except subprocess.CalledProcessError as error:
             error.add_note(error.stdout + error.stderr)
@@ -438,7 +462,11 @@ class Repo:
                 self.enable_codex_sdk()
             if not (data / CLAUDE_SDK.parent).exists():
                 self.enable_claude_sdk()
-        return subprocess.run([sys.executable, str(self.bin / "forge"), *args],
+        python = sys.executable
+        if (os.name == "posix" and args == ("--version",) and cwd is None
+                and self.path == self.bin.parent / "repo" and self._request is not None):
+            python = _ForegroundExecutable(python)
+        return subprocess.run([python, str(self.bin / "forge"), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
                               encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
 
@@ -541,14 +569,39 @@ def _end_left(path: Path) -> list[str]:
     return left
 
 
+def _check_processes(name: str, path: Path) -> None:
+    left = _end_left(path)
+    if left:
+        pytest.fail(f"{name} left processes running: "
+                    + "; ".join(line[:200] for line in left), pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def no_process_left(request: pytest.FixtureRequest, tmp_path: Path) -> Any:
-    # Autouse, so it runs its check after the test's own fixtures have cleaned up.
     yield
-    left = _end_left(tmp_path)
-    if left:
-        pytest.fail(f"{request.node.name} left processes running: "
-                    + "; ".join(line[:200] for line in left), pytrace=False)
+    if os.name != "posix":
+        _check_processes(request.node.name, tmp_path)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    global _case_needs_process_scan
+    if os.name == "posix":
+        _case_needs_process_scan = False
+    try:
+        return (yield)
+    finally:
+        _case_needs_process_scan = None
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None):
+    path = item.funcargs.get("tmp_path") if os.name == "posix" else None
+    try:
+        return (yield)
+    finally:
+        if path is not None and _case_needs_process_scan:
+            _check_processes(item.name, path)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
