@@ -1,6 +1,13 @@
 {
   "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
   "branch": "fix/the-brief-leaves-room-for-duplicate-scen",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25680-2f5e-7ef2-ad2a-6ac4dca63291",
+    "head": null,
+    "start": "08bfd9e00ec58dadba775e2715868b96d782762f"
+  },
   "done_when": "In the first release after v1.2.59, generated briefs for new, adopting, and upgrading clients call for one primary test per behaviour at the strongest boundary, limit duplicate scenarios without a test-to-code line ratio, and rule out assertions that pass when the behaviour never occurs or pin exact counts of incidental text.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
