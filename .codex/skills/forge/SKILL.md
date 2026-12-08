@@ -17,20 +17,19 @@ Start a helper agent only for independent work that can run in parallel, or for
 a read across many files whose conclusion you need. Use the explorer for that read.
 Do a small lookup or a handful of tool calls yourself.
 
-For a long run that nobody watches:
+When no one watches:
 
-1. Read `forge next` for the full list of open stops and their next steps.
-2. Answer questions that the repo, the approved plan, or a recorded decision settles.
-3. Start ready work the runner cannot start. Leave routine builds and close checks to the runner.
-4. In the open coordinator chat, run `forge next --wait` for new stops, merges, and failures.
-   In Claude Code, keep one wait active in the background. In Codex, start the command with a
-   short yield and keep waiting on the returned terminal session. In Antigravity, run it in
-   the sandbox with a short async yield and check that command until it exits.
-   Read the result, handle its next step, and run the wait again in the same chat.
+1. Use `forge next` to see open stops and next steps.
+2. Answer questions the repo, approved plan, or recorded decision settles.
+3. Start ready work the runner cannot. Leave builds and close checks to the runner.
+4. Run `forge next --wait` for new stops, merges, and failures.
+   In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
+   returned terminal session. In Antigravity, use a short async yield in the sandbox and
+   check the command until it exits.
+   Restart the wait in the same coordinator chat after handling the results.
 
-Stop when every open item needs the owner or no work is left. Report once.
-If it says `No work is left.`, wait for new work before restarting. Check progress on demand
-with `forge board` or plain `forge next`.
+Report once when all work needs the owner or is done.
+If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 

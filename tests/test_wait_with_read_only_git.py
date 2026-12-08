@@ -8,6 +8,7 @@ from test_runner_wait_for_stop import _start_fix
 STORY = "review-findings-split-from-forge-runview"
 
 
+@pytest.mark.platform
 @pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 0)() == 0,
                     reason="Requires POSIX directory permissions")
 def test_1_wait_delivers_a_saved_stop_with_read_only_git(repo):

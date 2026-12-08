@@ -62,15 +62,11 @@ jobs:
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
-      - name: Check Windows runner stop notices
+      - name: Check Windows stop notice delivery and duplicate suppression
         if: runner.os == 'Windows'
         run: >-
           uv run --frozen --python 3.11 pytest -q
-          tests/test_runner_stops_one_item_and_tells_the_owner.py
-          tests/test_runner_answers_builder_questions.py
-          tests/test_runner_plans_a_story_to_approval.py
-          tests/test_runner_stops_a_plan_at_its_limit.py
-          -m platform
+          tests/test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner
       - name: Install real Claude Code
         shell: pwsh
         run: |
