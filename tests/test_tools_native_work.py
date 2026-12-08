@@ -239,7 +239,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         (folder / "web/help.py").write_text("WORDS = {'done': 'Done'}\n", "utf-8")
         (folder / "forge.toml").write_text(settings.replace(version, "v9.9.9"), "utf-8")
         repo.git("commit", "--allow-empty", "-q", "-am", "Finish the words and try another release", cwd=folder)
-        finished = handback("BOARD/HELP", number, "Committed everything.", cwd=folder)
+        finished = handback("BOARD/HELP", number, "Report: Committed everything.", cwd=folder)
         assert finished.returncode == 0, finished.stdout + finished.stderr
         assert "Send this to subagent" not in finished.stdout and "Warning" not in finished.stdout
         assert lane("BOARD/HELP") == []
@@ -268,7 +268,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         no_hooks = tmp_path / "no-hooks"
         no_hooks.mkdir()
         repo.git("-c", f"core.hooksPath={no_hooks.as_posix()}", "merge", "-q", "--no-edit", "origin/main", cwd=folder)
-        merged = handback("BOARD/HELP", number, "Merged main.", cwd=folder)
+        merged = handback("BOARD/HELP", number, "Report: Merged main.", cwd=folder)
         assert merged.returncode == 0, merged.stdout + merged.stderr
         assert "Restored forge.toml" not in merged.stdout
         assert (folder / "forge.toml").read_bytes() == newer

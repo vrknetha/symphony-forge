@@ -56,7 +56,7 @@ assert sys.argv[1:6] == ["tool", "run", "--from", "symphony-forge=={OLD[1:]}", "
 sys.exit(subprocess.call([sys.executable, "-S", "-c", {script!r}, *sys.argv[6:]], timeout=60))
 """)
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
-                        input="The earlier round is complete.")
+                        input="Report: The earlier round is complete.")
     assert handed.returncode == 0, handed.stdout + handed.stderr
     assert f"Handback ran with Forge {OLD}" in handed.stderr
 
