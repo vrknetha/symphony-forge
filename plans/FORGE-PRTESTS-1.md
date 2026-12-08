@@ -1,11 +1,13 @@
 # Run only related tests on pull requests
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: selected tests can miss indirect failures until the nightly run · New moving parts: one maintainer script
 
 ## What changes for you
 
-- Pull request checks run tests related to the changed paths plus the always-run list, including when the default branch moves and checks rerun.
-- The full suite runs nightly on the default branch and at the release cut, which can reuse a passing nightly result for the exact cut commit.
+- Pull request checks run tests related to the changed paths plus the always-run list, including when the default branch moves and checks rerun. (Source: the owner’s request, 8 December 2026.)
+- The full suite runs nightly on the default branch and at the release cut, which can reuse a passing nightly result for the exact cut commit. (Source: the owner’s request, 8 December 2026.)
+
+Design: none (this changes which tests the existing checks run and which evidence the existing release cut uses).
 
 ## Why
 
@@ -20,49 +22,33 @@ Forge runs the full suite when it cannot use the release test map. On 8 December
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Risks: changed-path selection can miss a test that reaches the change indirectly. The always-run list covers known cases, and the nightly full run covers the rest. Incomplete trace files can delay a release until a passing run supplies them.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Keep function-level selection when the release map applies. When the map is missing, unreadable, from the wrong release, cannot classify a change, or disagrees with pytest's collection, log the reason and reuse the existing related-path picker. Use the pull request's checked base for this fallback, including for new files. Keep changed test files, tests that the path picker relates to the diff, both existing sources of always-run entries, and tests named as proof. Give pytest-split the full collection before filtering each group's tests, so a fallback group keeps the same shard boundaries as a mapped group. Treat a group with no selected tests as a successful empty group and preserve failures from selected tests. Keep the separate shared-input rule from `FORGE-PRTEST-1/SHARED-INPUTS`, which deliberately runs the affected suites when its own path rules match.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Replace the grouped unsafe-map test's full-suite expectations with test receipts and a reason in the check output. Exercise a missing map, a stale map including a collection mismatch, a new file and an unclassified change. Assert each case runs the related, always-run and proof tests without running an unrelated test. Keep the existing valid-map test as the control. For mixed map availability, also check stable shard assignment and that always-run tests run once across the groups.
+
+2. Pass the pull request event's base to `forge test --change` from the generated workflow and compare it with the checkout for that run. Keep the merge queue's explicit base and its validation. A check for a newly updated pull request must recompute selection on the new checkout. Keep recorded-result reuse for a qualifying unchanged tree, with the existing base and proof checks. In the workflow test, advance the default branch and check a new pull request merge checkout with no usable map. Verify the rerun executes the selected and always-run tests against the new tree, surfaces a selected test's failure and leaves the unrelated test out.
+
+3. For Forge's package release, replace the manual run lookup, download and map assembly with one checked command in the existing cut instructions. Read the successful `forge-full-suite` status on the exact cut commit, check that its linked Linux workflow run passed on that commit, and use that run's trace files with the existing map combiner. The passing run can be nightly or a manually started full run on the default branch. Refuse to produce the release asset from a failed, different-commit or incomplete run. Prepare the asset before tagging and attach it to the GitHub release using the existing publication command. Keep the existing full-run, notes and tag checks. Exercise the documented preparation and publication commands with GitHub calls stubbed at the command boundary. Verify the exact passing nightly run supplies the uploaded map without starting a second run, and that wrong or incomplete evidence prevents publication. Confirm the asset is downloadable at the next normal release cut.
+
+4. Ship the generated workflow through setup, including adoption, and through the existing upgrade and sync path. A GitHub CI client gets event-based changed-path selection and its always-run tests without needing a Forge release map. Keep client settings for custom commands, small selection and local checks. Update the canonical Forge guide where it describes CI test selection. Extend the existing fresh-client workflow test to run the generated check and verify related and always-run receipts, an unrelated test excluded, and the existing lint step. Use the installed-release upgrade test and check the synced workflow matches a fresh setup for the same CI settings.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| RELEASE | Publish the release test map | The cut uses a passing full run for the exact commit and publishes its map. | 3 | `scripts/prepare_release_map.py`, `docs/guide.md`, `tests/test_release_cut_map.py` | `tests/test_release_cut_map.py::test_3_release_cut_publishes_the_exact_map` | | Yes | |
+| SELECT | Run related tests on pull requests | The required check uses related tests when it cannot use the map, applies the same rule on reruns, and ships through setup and upgrade. | 1, 2, 4 | `src/forge/fasttest.py`, `src/forge/function_selection.py`, `src/forge/prcheck.py`, `.github/workflows/forge.yml`, `src/forge/templates/skill.md`, `tests/test_function_selection.py`, `tests/test_pr_test_rerun.py`, `tests/test_testplace_workflow.py` | `tests/test_function_selection.py::test_3_pull_request_selects_related_tests_when_the_map_is_unusable`, `tests/test_pr_test_rerun.py::test_2_pull_request_rerun_selects_again_after_main_moves`, `tests/test_testplace_workflow.py::test_1_ci_workflow_installs_the_pin_and_runs_change_tests` | `FORGE-PRTEST-1/SHARED-INPUTS`, `FORGE-SOURCES-1/GUIDE` | Yes | |
 
-New moving parts: none
+New moving parts: `scripts/prepare_release_map.py` prepares the release asset from an existing passing full run for Done when 3.
 
 ## Notes
+
+- RELEASE can start independently. SELECT builds on the shared-input decision and the single source guide. SHARED-INPUTS owns the shared-path classifier and its generated copy. GUIDE owns the guide layout and generated entries, and VIEW owns the terminal instructions. SELECT edits only the CI test-selection guidance and regenerates the tracked workflow from its generator after its prerequisites merge. The state move and test setup cleanup own their existing files.
+- The release map is for Forge's own CI. Client release-branch checks, local test selection and lint and type checks keep their existing behavior. New and upgraded clients on GitHub CI receive the same generated pull request rules for the same settings.
+- Run both Forge rule checks in each builder round: `tests/test_rules.py::test_4_one_test_per_rule` and `tests/test_rules.py::test_5_forge_stays_small`. Also run the existing release-map and nightly result tests for RELEASE, and the existing shared-input, small-selection, merge-queue and installed-release upgrade tests for SELECT.
