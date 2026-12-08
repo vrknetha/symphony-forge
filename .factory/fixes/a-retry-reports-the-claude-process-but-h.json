@@ -1,6 +1,13 @@
 {
   "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
   "branch": "fix/a-retry-reports-the-claude-process-but-h",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25581-1dbf-7670-80ea-df5459ec5303",
+    "head": null,
+    "start": "a0828acf3336b3f5d5cce964652d590483291cce"
+  },
   "done_when": "Retrying work on an open native round prints its saved brief path and handback step, and Forge explains that a plan edit requires another cold read before or as that read starts.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
