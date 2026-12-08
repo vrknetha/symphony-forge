@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
@@ -16,13 +17,25 @@
     "tests/test_fix_routing.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T12:38:13.598120+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T12:41:22.381872+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ecd47dcfd17e512838faecbd77b85e11502cc2e0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "An unreadable Antigravity review can stop a client fix without leaving the rejected reply for diagnosis, and moving test helpers can trigger a misleading worker kind warning."
+  "why": "An unreadable Antigravity review can stop a client fix without leaving the rejected reply for diagnosis, and moving test helpers can trigger a misleading worker kind warning.",
+  "worker": "codex"
 }
