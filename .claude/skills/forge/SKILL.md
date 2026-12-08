@@ -22,9 +22,11 @@ For a long run that nobody watches:
 1. Read `forge next` for the full list of open stops and their next steps.
 2. Answer questions that the repo, the approved plan, or a recorded decision settles.
 3. Start ready work the runner cannot start. Leave routine builds and close checks to the runner.
-4. Wait with `forge next --wait` for new stops, merges, and failures. In an open Claude Code
-   coordinator chat, keep one wait active in the background. Restart the wait in the same
-   coordinator chat after handling the results.
+4. In the open coordinator chat, run `forge next --wait` for new stops, merges, and failures.
+   In Claude Code, keep one wait active in the background. In Codex, start the command with a
+   short yield and keep waiting on the returned terminal session. In Antigravity, run it in
+   the sandbox with a short async yield and check that command until it exits.
+   Read the result, handle its next step, and run the wait again in the same chat.
 
 Stop when every open item needs the owner or no work is left. Report once.
 If it says `No work is left.`, wait for new work before restarting. Check progress on demand
