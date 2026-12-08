@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
@@ -292,7 +293,14 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return snapshots[args]
     if args[0] == "gh":
         from forge import github
-        done = github.read(args, lambda: github.run(args, execute, cwd))
+        done = github.request(args, lambda: github.run(args, execute, cwd))
+    elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
+        for pause in (2, 4, 8, None):
+            done = execute()
+            if pause is None or not done.returncode or not any(
+                    marker in done.stderr for marker in NETWORK):
+                break
+            time.sleep(pause)
     else:
         done = execute()
     if args[:3] == ("gh", "pr", "merge") and not done.returncode:
@@ -350,7 +358,7 @@ def resolve_commit(top: Path, ref: str) -> str:
 
 # Short network outages, as git and gh print them; the queue (land.py) starts a change again on them too.
 NETWORK = ("Could not resolve host", "i/o timeout", "Connection timed out", "Connection reset",
-           "error connecting to")
+           "Failed to connect to", "error connecting to")
 
 
 def quote(argument: object) -> str:
