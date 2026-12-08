@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-RUNVIEW-1-VIEW",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T11:57:31.697493+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T12:13:06.796515+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "153903a379a8b804d1abd5a5d7a16d954a0b2859",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
