@@ -27,7 +27,7 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
@@ -38,7 +38,7 @@
     "tests/test_fix_routing.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T12:38:13.598120+00:00",
@@ -61,13 +61,18 @@
     {
       "at": "2026-12-08T14:03:44.440092+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T15:25:11.898951+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "7e5920f0-1d47-49b5-a1a9-55be9bab1f80",
-    "head": "be6acb69ec899125a73281525603878019d5b571",
+    "close": "607d94cf-7fb0-4389-8e92-b4d249e9c0d1",
+    "head": "b0191adec06823511ebfeca11a2cdc37c06e5ece",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "An unreadable Antigravity review can stop a client fix without leaving the rejected reply for diagnosis, and moving test helpers can trigger a misleading worker kind warning.",
