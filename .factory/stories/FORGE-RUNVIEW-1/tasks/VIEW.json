@@ -64,33 +64,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7fab30917a6f7a76bd77f16e872ec6b4bab87b8e031f045d5a8465b661fbeba5",
-    "changed": "09e26e4d50c4c6c40c4b0c589cab2248f51d1124ce41272617fecb06eb76de2f",
-    "commit": "9d31939b3a0805f4fcb91aff8e6a6c8e96a2004e",
+    "branch_diff": "4026cfeb62c4823519db111eb683fe1644cb80e1de5e010fe9f2de214f3fe9ed",
+    "changed": "27838395d76a8b03de2cb9b9a6bd0ce4bbd14bdfd4366a99a9e731970b4a15c3",
+    "commit": "678bfd2180a481160d2dc4afc49c0f32c4a7f0d9",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\n`tests/runner_windows_console.py:243-244` replaces `sys.stdin`, `sys.stdout`, and `sys.stderr` with newly opened `CONIN$` and `CONOUT$` streams while `sys.__stdin__`, `sys.__stdout__`, and `sys.__stderr__` keep file descriptors 0, 1, and 2 open and the process's Win32 standard handles (`STD_INPUT_HANDLE`, `STD_OUTPUT_HANDLE`, `STD_ERROR_HANDLE`) stay pointing at the CI launcher's redirected pipes. As a result, `sys.stdout.fileno()` in `wrapper` returns a file descriptor >= 3 rather than 1. When `runpy.run_path` starts `forge next --watch`, `src/forge/runner_view.py:193` calls `os.get_terminal_size(sys.stdout.fileno())` outside its snapshot `try/except` block. On Windows, CPython's `os.get_terminal_size(fd)` (`TERMSIZE_USE_CONIO`) accepts only file descriptors 0, 1, or 2 and reads `GetStdHandle(STD_*_HANDLE)`, so passing an fd >= 3 raises `ValueError: bad file descriptor` (and fd 1 would fail with an invalid handle unless `STD_OUTPUT_HANDLE` is also updated). Duplicate the `CONIN$`/`CONOUT$` descriptors onto fds 0, 1, and 2 (`os.dup2`), update `STD_INPUT_HANDLE`/`STD_OUTPUT_HANDLE`/`STD_ERROR_HANDLE` with `SetStdHandle`, and bind `sys.stdin`/`sys.stdout`/`sys.stderr` to those descriptors so `sys.stdout.fileno() == 1` and `os.get_terminal_size` sees the ConPTY buffer.\nCase: normal use - running the hosted Windows proof (`tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity[windows-q]` and `[windows-ctrl-c]`) crashes `forge next --watch` on the first frame before any screen output is drawn.",
-        "file": "tests/runner_windows_console.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 244,
-        "priority": "P1",
-        "title": "Windows console test wrapper triggers ValueError in os.get_terminal_size",
-        "work": 1
-      }
-    ],
-    "id": "497cd325-3501-40ff-bde9-ab7cbf52fd2c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c0b82544-068e-4a21-9d87-24ccb8aa7bd1",
     "last_finding_number": 4,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T11:57:31.697493+00:00",
@@ -132,6 +118,10 @@
       "at": "2026-12-08T16:07:37.095718+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T16:15:13.491691+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
