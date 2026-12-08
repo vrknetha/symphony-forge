@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 
 import pytest
 
@@ -95,9 +94,6 @@ def _answer_runs(events: list[dict]) -> list[dict]:
 
 def _owner_notices(log, question: str) -> list[list[str]]:
     notices = _notices(log)
-    if os.name == "nt":
-        assert notices == []
-        return []
     owner = [notice for notice in notices
              if not any("Forge runner done" in arg for arg in notice)]
     assert len(owner) == 1, notices
@@ -147,11 +143,8 @@ def test_3_runner_answers_a_source_backed_builder_question_and_merges(
     calls = [json.loads(line) for line in (land.repo.bin / "claude-sdk-calls.jsonl").read_text(
         encoding="utf-8").splitlines()]
     assert any("The coordinator answered:" in call["prompt"] for call in calls), calls
-    if os.name == "nt":
-        assert _notices(notice_log) == []
-    else:
-        assert [notice for notice in _notices(notice_log)
-                if not any("Forge runner done" in arg for arg in notice)] == []
+    assert [notice for notice in _notices(notice_log)
+            if not any("Forge runner done" in arg for arg in notice)] == []
 
 
 def _assert_unanswered_builder_question_reaches_owner(
@@ -230,8 +223,8 @@ def _assert_nonquestion_stop_does_not_run_answer_step(
                                  "--slug", "size-fix")
         assert started.returncode == 0, started.stderr
     else:
-        p1 = finding("P1", "Missing validation on empty input", file="work-1.txt")
-        land.reviews({"exit": 0, "report": report(p1)})
+        p0 = finding("P0", "Missing error check on empty input", file="work-1.txt")
+        land.reviews({"exit": 0, "report": report(p0)})
         started = land.repo.forge("fix", "start", "Review fix", "--done", "Review fixed",
                                  "--slug", "review-fix")
         assert started.returncode == 0, started.stderr
