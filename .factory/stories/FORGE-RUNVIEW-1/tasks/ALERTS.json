@@ -8,8 +8,73 @@
     "start": "0e9b13daaf71c24d78b7df9e4c367ce3061c087e"
   },
   "human_touches": 2,
+  "known": [
+    {
+      "area": "plans/FORGE-RUNVIEW-1.md",
+      "file": "plans/FORGE-RUNVIEW-1.md",
+      "gain": 5,
+      "harm": 3,
+      "line": 20,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "work": 3
+    },
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 2,
+      "harm": 1,
+      "line": 65,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c77250cc8ea30c61b27f54dba44e0ced221869efdc613177eac292f52ebb120b",
+    "changed": "360673d7fc2464b4b7361d7d4d7e8644c53c440c2296a1d794af80180c5d2f4d",
+    "commit": "0bd04d0a0825e53361561bdff773f168250e2a5e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Codex and Antigravity coordinators in new and upgraded repos still receive Claude-Code-only background wait instructions because neither host completed the live wait-and-resume proof and the shared guide was not updated.\n\nDone-when 1 (\"First prove that a coordinator in Codex and Antigravity can use the existing wait command to hear about a new runner stop and start waiting again after handling it, then ship the proven steps in the shared guide for new and upgraded repos.\") is unmet:\n- The branch's Functional check and Proof list confirm neither host completed the two-stop wait-and-resume check: Codex CLI 0.172.0 received no new stop (runner waited for memory at 1.4 GB free against a 1.7 GB threshold), and Antigravity 1.5.26 received two inherited trust stops on its second wait instead of the second disposable fix.\n- Because both live proofs are incomplete, `src/forge/templates/skill.md` (and synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`) were not updated: `src/forge/templates/skill.md:25-27` still scopes background waiting to Claude Code (\"In an open Claude Code coordinator chat, keep one wait active in the background\"), and `src/forge/templates/skill.md:158` still states \"No host can wake an idle chat.\".\n- `tests/test_runner_wait_for_stop.py:147-163` (`test_6_wait_keeps_saved_stops_on_a_new_repo`) was not extended to verify the shipped Codex and Antigravity wait-and-resume guide instructions for new repos.",
+        "file": "plans/FORGE-RUNVIEW-1.md",
+        "gain": 5,
+        "harm": 3,
+        "line": 20,
+        "priority": "P1",
+        "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+        "work": 3
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\n`.github/workflows/forge-next.yml:65-73` adds the Windows-only `Check Windows runner stop notices` step, which will run on this PR because `.github/workflows/forge-next.yml` itself is listed under `on.pull_request.paths` (`.github/workflows/forge-next.yml:6-11`). However, `on.pull_request.paths` does not include `src/forge/stops.py`, `src/forge/windows_notice.py`, or the four notice test files, while `.github/workflows/forge.yml:62` runs PR checks only on `ubuntu-24.04`. Future PRs modifying Windows notification code or tests without editing `forge-next.yml` will skip the Windows transport check until the nightly `schedule` run.",
+        "file": ".github/workflows/forge-next.yml",
+        "gain": 2,
+        "harm": 1,
+        "line": 65,
+        "priority": "P2",
+        "title": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+        "work": 1
+      }
+    ],
+    "id": "247e2baa-81f5-4301-a331-20a0a173a549",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 3,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T04:37:09.964311+00:00",
@@ -29,6 +94,10 @@
       "at": "2026-12-08T06:37:47.467952+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T07:21:16.210200+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
