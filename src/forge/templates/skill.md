@@ -10,25 +10,25 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 ### Working style
 
-Reply in one or two lines unless the owner asks for more. Say what changed and what needs
-their attention. Give the exact next step when the owner has to act.
+Reply in one or two lines unless the owner asks for more. State changes, what needs attention,
+and any exact next step for the owner.
 
-Start a helper agent only for independent work that can run in parallel, or for
-a read across many files whose conclusion you need. Use the explorer for that read.
-Do a small lookup or a handful of tool calls yourself.
+Use a helper agent only for independent work that can run in parallel or for a read across
+many files. Use the explorer for that read. Do small lookups and tool calls yourself.
 
-For a long run that nobody watches:
+When no one watches:
 
-1. Read `forge next` for the full list of open stops and their next steps.
-2. Answer questions that the repo, the approved plan, or a recorded decision settles.
-3. Start ready work the runner cannot start. Leave routine builds and close checks to the runner.
-4. Wait with `forge next --wait` for new stops, merges, and failures. In an open Claude Code
-   coordinator chat, keep one wait active in the background. Restart the wait in the same
-   coordinator chat after handling the results.
+1. Read `forge next` for open stops and next steps.
+2. Answer questions the repo, the approved plan, or a recorded decision settles.
+3. Start ready work the runner cannot. Leave builds and close checks to the runner.
+4. Run `forge next --wait` for new stops, merges, and failures.
+   In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
+   returned terminal session. In Antigravity, use a short async yield in the sandbox and
+   check the command until it exits.
+   Restart the wait in the same coordinator chat after handling the results.
 
-Stop when every open item needs the owner or no work is left. Report once.
-If it says `No work is left.`, wait for new work before restarting. Check progress on demand
-with `forge board` or plain `forge next`.
+Report once when every open item needs the owner or no work is left.
+If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
