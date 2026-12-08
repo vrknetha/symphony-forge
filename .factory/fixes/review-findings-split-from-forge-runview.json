@@ -94,9 +94,9 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 4,
+  "round": 5,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T09:33:37.675604+00:00",
@@ -133,13 +133,18 @@
     {
       "at": "2026-12-08T13:06:31.807559+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T13:53:28.231341+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "489f1cf3-f8cb-4dd3-883c-31d00dcbcd39",
-    "head": "073b23a8e36510fdcd9cbc1e00afba78e80e2f00",
+    "close": "3119f6c9-3464-462a-8a45-c02b9806dc8e",
+    "head": "99c4a41429e0646d5c64c9cf91379e5d411b3f2e",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "ce7586c983657be8cdee1ba4",
