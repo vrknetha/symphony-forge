@@ -223,8 +223,8 @@ def _assert_nonquestion_stop_does_not_run_answer_step(
                                  "--slug", "size-fix")
         assert started.returncode == 0, started.stderr
     else:
-        p1 = finding("P1", "Missing validation on empty input", file="work-1.txt")
-        land.reviews({"exit": 0, "report": report(p1)})
+        p0 = finding("P0", "Missing error check on empty input", file="work-1.txt")
+        land.reviews({"exit": 0, "report": report(p0)})
         started = land.repo.forge("fix", "start", "Review fix", "--done", "Review fixed",
                                  "--slug", "review-fix")
         assert started.returncode == 0, started.stderr
