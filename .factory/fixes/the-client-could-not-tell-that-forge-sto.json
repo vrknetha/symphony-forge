@@ -13,6 +13,48 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 96,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Shipped skill template exceeds the 63,000-byte CI limit",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9f52d363cd8c3796f8b86fddd1c8cbf3a26d3a6f418c7e6cd6c8ba356877cb9d",
+    "changed": "d90ba9a93c17bea1fc5fcb1b83aae8b7d4704fccaed0c2e303e8bd1a1b78be23",
+    "commit": "bc32b842bd5fdd1338dee316b3547610e17ba4c3",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Every pull request runs the required byte-limit test in `.forge/always-tests.txt` (line 5), which now fails because `src/forge/templates/skill.md` exceeds its 63,000-byte budget.\n\nAdding the two hold/resume rows at `src/forge/templates/skill.md:96-97` increases the file from 62,956 bytes (at base `1787ee0b0fe6c1e8ac4f80b4f0978dac83866455`) to 63,191 bytes (+235 bytes, 191 bytes over budget). `tests/test_prompt_template_byte_limits.py:7-14` enforces `limits = {\"skill.md\": 63_000, \"brief.md\": 48_000, \"review.md\": 43_500}` and is listed in `.forge/always-tests.txt:5`, so CI will reject this branch with `skill.md: 63,191 bytes exceeds the 63,000-byte limit`.\n\nKeep the hold and resume commands in `src/forge/templates/skill.md` while tightening text in `src/forge/templates/skill.md` (or moving rarely used detail to a reference page) so the file is at most 63,000 bytes, then re-run `uv run --frozen forge sync` to refresh `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 96,
+        "priority": "P1",
+        "title": "Shipped skill template exceeds the 63,000-byte CI limit",
+        "work": 1
+      }
+    ],
+    "id": "5708c4d3-e0d1-46e2-804c-dd24519f5306",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/ideas.py",
@@ -21,7 +63,7 @@
     "tests/test_next_shows_held_stories.py",
     "tests/test_story_hold.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T10:55:54.186310+00:00",
@@ -31,6 +73,10 @@
       "at": "2026-12-08T11:01:14.278318+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:26:05.388095+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
