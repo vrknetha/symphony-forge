@@ -92,7 +92,7 @@ def _machine_prs(top: Path) -> list[Item]:
     return board_facts.machine_prs(top)
 
 
-def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list[Item]]:
+def _checks(pr: Item | None, required: list[str], *, legacy_train: bool = False) -> tuple[str, list[Item], list[Item]]:
     if not pr:
         return "unknown", [], []
     try:
@@ -113,6 +113,11 @@ def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list
         name = check.get("name") or check.get("context") or "Check"
         suite = check.get("checkSuite") or {}
         workflow = (suite.get("workflowRun") or {}).get("workflow") or {}
+        # Train drafts deliberately fail the Forge review guard while their tests run.
+        if legacy_train and (
+                check.get("context") == "forge-pr-check"
+                or (name == "Review pull request" and (workflow.get("name") or "").casefold() == "forge")):
+            continue
         workflow_id = workflow.get("id")
         if (workflow_id and suite.get("status") == "COMPLETED" and suite.get("conclusion")
                 and workflow_id not in workflows):
@@ -195,7 +200,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, intake, known_issues, nextstep, releases, time_records
+    from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
 
     repo.forge_dir(top)
     repo.default_branch(top)
@@ -828,6 +833,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 if (match := STATE.fullmatch(rel))}, landed),
             "viewer": viewer, "signoff": nextstep.signoff(top, configuration(top)),
             "items": list(items.values()),
+            "queue": workqueue.rows(top, history, github, prs,
+                                    any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
             "lanes": machine.view(), "machine": machine.load()}
 
