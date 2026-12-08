@@ -34,6 +34,9 @@ In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, o
 
 Start with `forge next` for the next command and five queue rows.
 Use `forge next --offline` for local runner status and saved owner stops.
+Run `forge next --watch` in a terminal from a Forge repo to see live work and items
+that need you. It updates every five seconds without contacting GitHub. Press `q`
+or `Ctrl+C` to close the view while the work keeps running.
 Use plain `forge next` for current GitHub status.
 Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
 If a plan removes a started part, `forge next` names its branch once. The part releases its files.

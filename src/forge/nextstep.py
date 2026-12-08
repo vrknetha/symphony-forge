@@ -28,8 +28,8 @@ COMMANDS = [
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
         "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"}), (("--offline",), {"action": "store_true", "help": "Show local runner status and saved owner stops"}),
-                 (("--queue",), {"action": "store_true", "help": "Show all items in the work queue"})], "position": 50,
-        "listing": "| `forge next [--queue \\| --wait \\| --offline]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, or local runner status and saved owner stops |",
+                 (("--queue",), {"action": "store_true", "help": "Show all items in the work queue"}), (("--watch",), {"action": "store_true", "help": "Show live runner progress in a terminal"})], "position": 50,
+        "listing": "| `forge next [--queue \\| --wait \\| --offline \\| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
