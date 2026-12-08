@@ -1,6 +1,13 @@
 {
   "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
   "branch": "fix/an-unreadable-antigravity-review-can-sto",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a255ac-9db4-7853-810b-d8f54ae9017c",
+    "head": null,
+    "start": "7cd11f3bae696febfaaa0f1ef9a4cf1d27b4b1dd"
+  },
   "done_when": "When closing a mechanical fix that only moves test helpers and updates imports, Forge names the saved raw reply for each parse failure, tries an allowed, signed-in reviewer that built no round after two unreadable replies even when the primary is named and no backup is configured, and emits no worker kind warning.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
