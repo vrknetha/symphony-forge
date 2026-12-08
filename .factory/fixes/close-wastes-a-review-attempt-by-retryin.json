@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/review_retry.py",
     "tests/test_close_backup_reviewer.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T16:29:24.770994+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T16:33:27.360604+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "7e2b348df6df76d686c0b32963940b3981c5bc99",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Close wastes a review attempt by retrying the primary reviewer after an unreadable or unfinished reply. Start after the unreadable Antigravity review fix merges and ship after v1.2.59."
+  "why": "Close wastes a review attempt by retrying the primary reviewer after an unreadable or unfinished reply. Start after the unreadable Antigravity review fix merges and ship after v1.2.59.",
+  "worker": "codex"
 }
