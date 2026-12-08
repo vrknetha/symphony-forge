@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tForge sync wrote both guide copies but failed to remove a temporary worktree during chat preservation.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 248,
+      "text": "Forge sync wrote both guide copies but failed to remove a temporary worktree during chat preservation.",
+      "from": "worker",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTools section in skill.md now has 41 lines, breaking test_tools_guide.py's 40-line cap",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 399,
+      "text": "Tools section in skill.md now has 41 lines, breaking test_tools_guide.py's 40-line cap",
+      "from": "review",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_tools_native_work.py\tMissing Report: prefix breaks two native build handbacks in test_tools_native_work.py",
+      "kind": "edge",
+      "path": "tests/test_tools_native_work.py",
+      "line": 242,
+      "text": "Missing Report: prefix breaks two native build handbacks in test_tools_native_work.py",
+      "from": "review",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
