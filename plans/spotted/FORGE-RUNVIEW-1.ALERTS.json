@@ -21,6 +21,17 @@
       "item": "FORGE-RUNVIEW-1/ALERTS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tplans/FORGE-RUNVIEW-1.md\tNot done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "kind": "edge",
+      "path": "plans/FORGE-RUNVIEW-1.md",
+      "line": 20,
+      "text": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
