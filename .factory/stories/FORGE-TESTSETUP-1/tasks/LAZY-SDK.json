@@ -103,33 +103,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "baef0958520d2436996955b7a99d823b7a76744924e9c6b41c4227e1c9d23013",
+    "branch_diff": "e64d3a2e386da25f3718bbf6227bd8f574c6e9cb8304f31e8b92bbb68aff986c",
     "changed": "1e795f4dd020a4c132f7060029088c8913d7af38b9763f9e732803ffdb67ef5b",
-    "commit": "038cb1b440e76d5a4ad93e79caac6b2f374b0f2c",
+    "commit": "4e163b4ca3717f999c2f7c56a6c9a123bd2494b4",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 2, Work 1, Harm 1\nRaise: Not done\nCase: normal use - running the full local test suite offline from an empty test cache.\nDone-when item 2 requires: \"The full local suite passes with networking disabled and an empty test cache. SDK setup runs only for tests that need it, and existing SDK coverage still passes.\" Round 1 already raised this clause.\nThe main case now works on commit a4fa7d283: in a Linux network namespace blocking external TCP with loopback enabled, prepared tools, UV_OFFLINE=1, and fresh cache and temp directories, collection matched online mode exactly (4,650 cases, 0 deselections), 4,618 tests passed with the 30 existing skips, and fixture counts showed 2,085 of 4,532 repo tests skipped both SDK copies while all real SDK, sync, browser, packaging, wheel, native Claude package, and pane private-home checks passed offline.\nHowever, the Proof list still records \"missing passing full-suite result\" and \"The CPU failure in the exact over-1,000-rows case is unresolved\" because two pre-existing timing/CPU-budget tests missed their limits under 4-worker VM load: tests/test_pane_session.py:71 (60.3 ms vs 50 ms limit; also failed alone at 121.5 ms on merged main 5779d0ed1) and tests/test_pane_speed.py:97 (0.395131 s vs 0.3 s CPU limit; newer main 894968d5b also failed at 0.315768 s under 4-worker load, while both passed alone and 5/5 in focused 4-worker pane runs on this branch). Neither failure is caused by the lazy SDK change at tests/conftest.py:762.\nProposal: narrow Done-when item 2 to accept the offline full-suite proof excluding these two unrelated pre-existing pane timing/CPU-budget flakes under parallel VM contention (already noted outside Done-when), or record a clean zero-failure full run with lower worker contention.",
-        "file": "tests/conftest.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 2,
-        "harm": 1,
-        "line": 762,
-        "priority": "P1",
-        "title": "Not done: The full local suite passes with networking disabled and an empty test cache.",
-        "work": 1
-      }
-    ],
-    "id": "3eda80f1-0804-4c28-8ca0-a4d4b41f9f6f",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "67cd45f6-179f-4d96-9195-e8e073eec046",
     "last_finding_number": 7,
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T01:14:16.118930+00:00",
@@ -162,6 +148,10 @@
       "at": "2026-12-08T09:27:18.847240+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:35:28.159776+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
