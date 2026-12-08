@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a256c7-7cca-7b31-a240-4fd8cdc53311",
+    "head": null,
+    "start": "9b63465125e7f95ec22ddab8cf32a390a56c900c"
+  },
   "doc": "plans/FORGE-CIONLY-1.md",
   "human_touches": 0,
   "status": "planning",
