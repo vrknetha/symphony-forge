@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a256a0-5261-77e0-bd3e-61c08f4884c3",
+    "head": null,
+    "start": "08be96b8aa87b017db042693bb1e82639357f070"
+  },
   "doc": "plans/FORGE-CHECK-EVIDENCE-1.md",
   "human_touches": 0,
   "status": "planning",
