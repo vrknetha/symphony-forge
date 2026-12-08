@@ -12,6 +12,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_board_half_screen_width.py\tPull request CI crashed when the drawer's Close button had no bounding box after Escape in the Assign form.",
+      "kind": "bug",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 58,
+      "text": "Pull request CI crashed when the drawer's Close button had no bounding box after Escape in the Assign form.",
+      "from": "worker",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/native.py\tReport: prefix requirement breaks newly merged test_open_round_instructions.py",
+      "kind": "edge",
+      "path": "src/forge/native.py",
+      "line": 438,
+      "text": "Report: prefix requirement breaks newly merged test_open_round_instructions.py",
+      "from": "review",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/templates/skill.md\tTools section in skill.md now has 41 lines, breaking test_tools_guide.py's 40-line cap",
       "kind": "edge",
       "path": "src/forge/templates/skill.md",
