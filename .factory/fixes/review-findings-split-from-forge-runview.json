@@ -82,34 +82,20 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8f69a8d9f7c9e376342d13b6bf0fb451e080e22fee7903942c1d6a6e358ba6d1",
-    "changed": "a01d99a4c76254491dcc9af7d39d6abf883edd23d5747cec59c180d0a665abc4",
-    "commit": "aa0d7cff84b85fa08815f6ecccb1f9824838d50a",
+    "branch_diff": "62e4081d2afa52f49336b07410a9311cff6f1d9ab8081bf4b90576d545a1a3e4",
+    "changed": "92ae7ad7a7442ff0a424bff7e5a24b42bcda341fd57cc05b8fa83fbac0614186",
+    "commit": "8d07924bb4451be2f3a628cfd9ed91bd5d24076e",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge init or forge sync delivers the trimmed step-4 wording from src/forge/templates/skill.md:25-28, causing tests/test_runner_wait_for_stop.py::test_6_wait_keeps_saved_stops_on_a_new_repo (a Proof list Done-when test) to fail on lines 162-164.\n\nTo stay under the 63,000-byte limit while restoring the working-style phrases for test_short_guide.py, commit aa0d7cff84b85fa08815f6ecccb1f9824838d50a shortened step 4 in src/forge/templates/skill.md:26-28 (and synced .claude/skills/forge/SKILL.md:26-28 and .codex/skills/forge/SKILL.md:26-28) without updating tests/test_runner_wait_for_stop.py:162-164. All three assertions in test_6_wait_keeps_saved_stops_on_a_new_repo passed at the previously reviewed commit e1d28663a7d15c4e959b4efe48b54d1a365cdac9 and now fail:\n- tests/test_runner_wait_for_stop.py:162 asserts `\"In Codex, use a short yield and wait on the returned terminal session.\"` while src/forge/templates/skill.md:26-27 now has `\"In Codex, use a short yield and wait on the terminal session.\"`.\n- tests/test_runner_wait_for_stop.py:163 asserts `\"In Antigravity, use a short async yield in the sandbox and check the command until it exits.\"` while src/forge/templates/skill.md:27-28 now has `\"In Antigravity, use a short async yield in the sandbox and check until the command exits.\"`.\n- tests/test_runner_wait_for_stop.py:164 asserts `\"Restart the wait in the same coordinator chat after handling the results.\"` while src/forge/templates/skill.md:28 now has `\"Handle the result and restart in the same chat.\"`.\n\nUpdate tests/test_runner_wait_for_stop.py:162-164 to match the trimmed step-4 wording in src/forge/templates/skill.md:26-28 (or restore those phrases in skill.md while trimming elsewhere to keep skill.md <= 63,000 bytes and re-running forge sync).",
-        "file": "tests/test_runner_wait_for_stop.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 162,
-        "priority": "P1",
-        "title": "Trimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
-        "work": 1
-      }
-    ],
-    "id": "2b043fd6-e3f1-42a1-9df7-43c01a1b12c8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9f4909b0-095b-4334-8b79-de766f9f03f9",
     "last_finding_number": 5,
     "status": "clean"
   },
   "round": 7,
   "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T09:33:37.675604+00:00",
@@ -165,6 +151,10 @@
       "at": "2026-12-08T15:27:31.433797+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T15:39:13.095809+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
