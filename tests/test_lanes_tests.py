@@ -255,6 +255,7 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
 
 
 def check_stop_removes_waiter_and_ends_worker_and_test(env, tmp_path, release_server, monkeypatch, lane_adapter):
+    env.repo.enable_claude_sdk()
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     server, connections = release_server
     repo = env.repo

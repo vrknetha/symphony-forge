@@ -30,6 +30,7 @@ def _approved(intake, claude_payload, key, tmp_path, monkeypatch):
 def test_1_dropped_story_with_an_unmerged_part_frees_its_files(intake, claude_payload, monkeypatch, tmp_path):
     repo, top, owner, *_ = intake
     from test_fix_drop import _github
+    repo.enable_codex_sdk()
     home = tmp_path / "codex-home"
     home.mkdir()
     (home / "config.toml").write_text(
