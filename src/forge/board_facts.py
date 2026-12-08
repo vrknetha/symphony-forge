@@ -131,6 +131,8 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
 # The explicit query retains GitHub's own occurrence ids; gh pr list's default rollup does not.
@@ -280,8 +282,24 @@ def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str
     return rows if isinstance(rows, list) and all(isinstance(r, dict) for r in rows) else None
 
 
-def prs(top: Path, *, fresh: bool = False, people: bool = False,
-        merged_fields: str = FIELDS, open_fields: str = FIELDS,
+def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Future[Item | None], Future[list[Item]]]:
+    open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
+    opened = pool.submit(_listing, top, "open", fields=open_fields)
+    github = pool.submit(prs, top, fresh=True, open_read=opened,
+                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+
+    def checks() -> list[Item]:
+        return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
+
+    return github, pool.submit(checks)
+
+
+def cached_prs(top: Path) -> Item | None:
+    """Read the board's inventory within its usual cache lifetime, without a GitHub request."""
+    return _cached(top, "prs-cache", lambda _: None)
+
+
+def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: str = FIELDS,
         open_read: Future[list[Item] | None] | None = None) -> Item | None:
     """Open pull requests, and the merged ones searched one week at a time for six full weeks and
     this one. Past weeks live a day; open and current-week lists live a minute.
@@ -377,7 +395,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=open_fields if fresh else FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -396,7 +414,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             weeks.append({"start": start.isoformat(), "prs": found or [],
                           "complete": found is not None and len(found) < 1000})
         return {"open": opened or [], "open_complete": opened is not None and len(opened) < 1000,
-                "weeks": weeks}
+                "weeks": weeks, **({"available": opened is not None and None not in lists} if fresh else {})}
     if fresh:
         return fetch(time_records.when(repo.now()) or datetime.now(timezone.utc))
     current = repo.command_fact("github prs", top, lambda: _cached(top, "prs-cache", fetch))  # one try a command
@@ -456,7 +474,7 @@ def details(top: Path) -> list[Item]:
     """The last 25 merged pull requests with their files and checks, for the success numbers,
     cached for a minute like the lists."""
     return _cached(top, "prs-details-cache", lambda now: _listing(
-        top, "merged", fields="headRefName,headRefOid,state,title,body,mergedAt,mergedBy,url,files,statusCheckRollup",
+        top, "merged", fields="headRefName,state,mergedAt,files,statusCheckRollup",
         limit="25")) or []
 
 

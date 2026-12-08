@@ -832,36 +832,19 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "lanes": machine.view(), "machine": machine.load()}
 
 
-def numbers_line(top: Path, checks: list[str], history: Item | None = None) -> str:
-    """The three success numbers in one line, for `forge next`."""
-    stories, prs = _gather(top, checks, history)
-    return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
-
-
-# --- reading the state and GitHub ------------------------------------------------------------
-
-
-def _gather(top: Path, checks: list[str] | None = None, history: Item | None = None
-            ) -> tuple[list[Item], list[Item] | None]:
-    """Each story with its parts' start, green and touches, for the success numbers, and gh's pull
-    requests (None without a working gh)."""
-    landed = story.landed_ref(top)
-    best: dict[str, Item] = {}
-    for rel, state, _ in history["copies"] if history is not None else _copies(top, landed):
-        if rel.startswith(board_facts.FIX_PATH):
-            continue
-        if rel not in best or len(_steps(state)) > len(_steps(best[rel])):
-            best[rel] = state
-    prs = _prs(top)
+def numbers_line(top: Path, checks: list[str], history: Item | None, facts: Item | None) -> str:
+    """The three success numbers, from the queue's existing Git and GitHub reads."""
+    if history is None:  # The handoff hook has no queue snapshot.
+        history = _machine_history(top, queue=True)
+    github = facts["github"] if facts is not None else board_facts.prs(top)
+    prs = _numbers_prs(top, github, facts)
     by_branch: dict[str, Item] = {}
     for pr in prs or []:  # newest first; a merged one wins
         if pr.get("headRefName") not in by_branch or pr.get("state") == "MERGED":
             by_branch[str(pr.get("headRefName"))] = pr
-    if checks is None:
-        checks = repo.config(top)["checks"] if (top / "forge.toml").is_file() else []
     found: dict[str, Item] = {}
     parts: dict[str, list[Item]] = {}
-    for rel, state in best.items():
+    for rel, state in history["best"].items():
         match = STATE.fullmatch(rel)
         if match["task"]:
             pr = by_branch.get(state.get("branch") or f"task/{match['key']}-{match['task']}")
@@ -873,7 +856,8 @@ def _gather(top: Path, checks: list[str] | None = None, history: Item | None = N
     stories = []
     for key in [*roadmap, *sorted((set(found) | set(parts)) - set(roadmap))]:
         state = found.get(key, {})
-        completed = story.completed(top, key, landed, history)
+        completed = history["stories"][key] if key in history["stories"] else story.completed(
+            top, key, history["landed"], history)
         if state.get("status") != "done" and completed.get("status") == "done":
             state = completed
         if roadmap.get(key, {}).get("status") == "done":
@@ -881,7 +865,10 @@ def _gather(top: Path, checks: list[str] | None = None, history: Item | None = N
         mine = parts.get(key, [])
         stories.append({"parts": mine, "approved": bool(_when((state.get("approval") or {}).get("at"))),
                         "touches": state.get("touches", 0) + sum(part["touches"] for part in mine)})
-    return stories, prs
+    return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
+
+
+# --- reading the state and GitHub ------------------------------------------------------------
 
 
 def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> dict[str, str]:
@@ -937,7 +924,7 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
         match = STATE.fullmatch(rel)
         if match["task"] and repo.state_path(match["key"]) in expired:
             expired.add(rel)
-    return {**history, "expired": expired, "step_counts": step_counts}
+    return {**history, "expired": expired, "step_counts": step_counts, "best": best}
 
 
 def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[str, Item, Path | str]]:
@@ -1038,16 +1025,17 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     return found
 
 
-def _prs(top: Path) -> list[Item] | None:
-    """Every pull request gh can see, newest first, or None without a working gh."""
-    github = board_facts.prs(top)
+def _numbers_prs(top: Path, github: Item | None, facts: Item | None) -> list[Item] | None:
+    # A failed slice can reuse the board's recent inventory. A capped slice still contributes its rows.
+    if github is not None and not github.get("available", True):
+        github = board_facts.cached_prs(top)
     if github is None:
         return None
     prs = list({(pr.get("number"), pr.get("headRefName")): pr
                 for pr in [*github["open"], *board_facts.merged_prs(github)]}.values())
     by_branch = {pr["headRefName"]: pr for pr in board_facts.details(top)
                  if isinstance(pr.get("headRefName"), str)}
-    opened = {p["headRefName"]: p for p in _machine_prs(top)}
+    opened = {p["headRefName"]: p for p in (facts["checks"] if facts is not None else _machine_prs(top))}
     return [{**pr, **by_branch.get(pr.get("headRefName"), {}),
              **({"statusCheckRollup": _rollup({**opened.get(pr.get("headRefName"), {}), **pr})}
                 if pr.get("state") == "OPEN" else {})} for pr in prs]
