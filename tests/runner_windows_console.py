@@ -239,6 +239,9 @@ def check_windows_console_view(repo, tmp_path: Path, exit_key: bytes) -> None:
     wrapper.write_text(
         "import ctypes, json, msvcrt, pathlib, runpy, sys\n"
         "from ctypes import wintypes\n"
+        # The CI launcher can leave standard streams redirected even in a ConPTY.
+        "sys.stdin = open('CONIN$', encoding='utf-8')\n"
+        "sys.stdout = sys.stderr = open('CONOUT$', 'w', encoding='utf-8', buffering=1)\n"
         "kernel = ctypes.WinDLL('kernel32', use_last_error=True)\n"
         "handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdout.fileno()))\n"
         "def mode():\n"
@@ -246,7 +249,7 @@ def check_windows_console_view(repo, tmp_path: Path, exit_key: bytes) -> None:
         "    return value.value if kernel.GetConsoleMode(handle, ctypes.byref(value)) else None\n"
         "original = mode()\n"
         "if original is None or not kernel.SetConsoleMode(handle, original & ~4):\n"
-        "    raise OSError('Could not set the console baseline mode')\n"
+        "    raise ctypes.WinError(ctypes.get_last_error())\n"
         "before = mode()\n"
         f"command = {json.dumps(str(repo.bin / 'forge'))}\n"
         "sys.argv = [command, 'next', '--watch']\n"
