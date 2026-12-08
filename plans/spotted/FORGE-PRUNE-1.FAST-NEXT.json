@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tscripts/bench_forge_next.py\tTest: Finished plans are retrievable by release, and the board shows the same history and metrics in fresh clones and upgraded repos\tFORGE-PRUNE-1/FAST-NEXT",
+      "kind": "bug",
+      "path": "scripts/bench_forge_next.py",
+      "line": 448,
+      "text": "Test: Finished plans are retrievable by release, and the board shows the same history and metrics in fresh clones and upgraded repos",
+      "from": "blocking",
+      "item": "FORGE-PRUNE-1/FAST-NEXT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tFunctional: Preserve valid cached numbers after a GitHub request fails\tFORGE-PRUNE-1/FAST-NEXT",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 1030,
+      "text": "Functional: Preserve valid cached numbers after a GitHub request fails",
+      "from": "blocking",
+      "item": "FORGE-PRUNE-1/FAST-NEXT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
