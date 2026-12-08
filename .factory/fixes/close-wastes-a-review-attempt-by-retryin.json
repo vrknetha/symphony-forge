@@ -1,6 +1,13 @@
 {
   "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
   "branch": "fix/close-wastes-a-review-attempt-by-retryin",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25681-1fad-76e0-8be3-235fa70a4682",
+    "head": null,
+    "start": "c42be41c4216b117de925ad50dafa10d34c420ea"
+  },
   "done_when": "After one unreadable or unfinished review with no verdict, close sends the same item to the eligible configured fallback reviewer on the next attempt.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
