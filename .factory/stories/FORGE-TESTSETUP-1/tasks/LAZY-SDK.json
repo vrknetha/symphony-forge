@@ -128,8 +128,8 @@
     "last_finding_number": 7,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T01:14:16.118930+00:00",
@@ -157,18 +157,18 @@
     {
       "at": "2026-12-08T09:01:59.820565+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-08T09:27:18.847240+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "6a60bf45-a0f8-476a-b30b-8554b88aa434",
-    "head": "3aa4f13744c0f7043cc8498bcfe5b4485c8c6876",
-    "keys": {
-      "the open P0 dynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache in tests/conftest.py": 1,
-      "the open P0 install_claude(worker=false), approve_story, and codex test helpers miss sdk setup in tests/test_worker.py": 1,
-      "the open P0 not done: the full local suite passes with networking disabled and an empty test cache. in tests/conftest.py": 1,
-      "the open P0 repo clones without request and subprocess sync callers bypass lazy sdk setup in tests/conftest.py": 1
-    },
-    "round": 1
+    "close": "12f4de2f-0a8d-4531-9f8f-12ff5dda1014",
+    "head": "e60007754eb54dc4e5b9f4d904b6aecc36684f28",
+    "keys": {},
+    "round": 3
   },
   "touch_tracking": true,
   "worker": "codex"
