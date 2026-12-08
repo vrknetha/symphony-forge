@@ -1,0 +1,22 @@
+{
+  "base": "70ff282ba2fe7b0acbeefb95ae91835e1d5e4b2e",
+  "branch": "fix/batch-land-checks-the-item-s-status-but",
+  "done_when": "A batch with two handed-back Claude fixes and one unfinished fix runs the normal close checks for both handed-back fixes and reports one item left out in the final summary.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "tests/test_queue_land_all.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-08T06:45:03.200318+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Batch land checks the item\u2019s status but misses the completed handback that single land recognizes, and its final summary omits the items it skips."
+}
