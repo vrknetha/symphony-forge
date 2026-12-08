@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/land.py",
     "tests/test_queue_land_all.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-08T06:45:03.200318+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-08T07:02:59.206994+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3d65fe78f2be3b9513252209b91a5cc74fd41b33",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Batch land checks the item\u2019s status but misses the completed handback that single land recognizes, and its final summary omits the items it skips."
+  "why": "Batch land checks the item\u2019s status but misses the completed handback that single land recognizes, and its final summary omits the items it skips.",
+  "worker": "codex"
 }
