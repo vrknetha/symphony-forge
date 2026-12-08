@@ -19,8 +19,8 @@ SETUP = "python3 scripts/prepare_test_tools.py"
 READY = "ready.json"
 
 
-def codex_pin():
-    source = (ROOT / "src/forge/codex.py").read_text("utf-8")
+def sdk_pin(module):
+    source = (ROOT / "src/forge" / f"{module}.py").read_text("utf-8")
     return re.search(r'^SDK_PIN = "([^"]+)"$', source, re.M)[1]
 
 
@@ -65,7 +65,8 @@ def fingerprint():
                         "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "apps/api/uv.lock",
                         "apps/api/pyproject.toml"):
             paths.extend(starter.glob(pattern))
-    pins = [sys.platform, platform.machine(), codex_pin(), *(package for package, _ in npm_exec_packages())]
+    pins = [sys.platform, platform.machine(), sdk_pin("codex"), sdk_pin("claude_sdk"),
+            *(package for package, _ in npm_exec_packages())]
     key = hashlib.sha256(json.dumps([pins, python_test_pins()]).encode())
     for file in sorted(set(paths)):
         key.update(file.relative_to(ROOT).as_posix().encode() + b"\0" + file.read_bytes())
@@ -191,9 +192,10 @@ def prepare(directory):
         for axe in [(), *axe_versions]:
             run("uv", "run", "--no-project", "--python", "3.11", "--with", playwright,
                 *axe, "python", "-c", "pass", cwd=scratch)
-        run("uv", "pip", "install", "--python", python, "--no-deps", f"openai-codex=={codex_pin()}")
+        run("uv", "pip", "install", "--python", python, "--no-deps", f"openai-codex=={sdk_pin('codex')}")
         needs = codex_dependencies(python)
         run("uv", "pip", "install", "--python", python, *needs)
+        run("uv", "pip", "install", "--python", python, f"claude-agent-sdk=={sdk_pin('claude_sdk')}")
         for starter in STARTERS:
             copy = scratch / starter.name
             shutil.copytree(starter, copy, ignore=shutil.ignore_patterns("node_modules", ".venv"))
