@@ -14,8 +14,8 @@
       "gain": 3,
       "harm": 3,
       "line": 1030,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Functional: Preserve valid cached numbers after a GitHub request fails",
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 448,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,43 +37,33 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "eb1b2db1450baf5f42a593269723fe1e98081fe6421250c4d340f827b34ca98f",
-    "changed": "21c3851a8d2aa4d302e1158b4740615a875654b92fc12b6d10fc67710e476b31",
-    "commit": "2c3995227d40d02181b583c305af2839a0590ec4",
+    "branch_diff": "010f45e9eb85501620712efe8b8671e10c065a6cdabd24c7aba8ea9501f4aa85",
+    "changed": "ccd261495e8e68282b293dfa6efb3930ae09307c82941a9e8d936e7b416b6faa",
+    "commit": "111f3a18334a8cc3d657ba6cbdd5c3b966cef05e",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 1
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a repository with measured parts and finished changes runs `forge next` shortly after a successful board refresh, while one GitHub weekly search temporarily fails.\nThe queue always requests fresh lists, and this return discards all PR facts when any slice fails. Previously, the numbers read could reuse the complete, still-valid 60-second `prs-cache` (`src/forge/board_facts.py:248-257` and `:415`). The same run now replaces the measured cycle time and Forge-fix share with \u201cisn't measured yet,\u201d despite having valid cached evidence.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate merges the last open, green task PR within a minute of a board and queue refresh, and a weekly GitHub search fails on the next run.\nThe fallback restores the cached inventory, which still contains that PR as open, but `queue_prs` skips the checks read when the fresh open list is empty (`src/forge/board_facts.py:291-294`). `_numbers_prs` then uses the empty checks list at `src/forge/board.py:1038-1041`. If the merged-PR details cache also predates the merge, the part loses its green-check time even though the valid checks cache contains it, so the cycle number changes or becomes unmeasured. The previous reader independently reused that checks cache.",
         "file": "src/forge/board.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 1030,
+        "line": 1031,
         "priority": "P1",
         "title": "Functional: Preserve valid cached numbers after a GitHub request fails",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a user opens a released story and its history after cloning or upgrading a repository.\nThe release-plan comparison here runs in the manual benchmark, not the test suite. The named fresh-clone test checks published PR history (`tests/test_fresh_clone_preserves_time_history.py:65`); the release test checks a fix (`tests/test_release_tracking.py:30`); the board-server test opens an untagged plan (`tests/test_board_server.py:137`); and the upgrade test checks an open part's repaired start (`tests/test_first_start_survives_history_changes.py:72`). Those tests can all pass if a released plan becomes unreadable or released board history and metrics differ in a fresh clone or upgraded repo. The covered item needs an automated check at the command or HTTP boundary.",
-        "file": "scripts/bench_forge_next.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 448,
-        "priority": "P1",
-        "title": "Test: Finished plans are retrievable by release, and the board shows the same history and metrics in fresh clones and upgraded repos",
-        "work": 2
       }
     ],
-    "id": "3b1410b8-75fd-4e53-882a-be3c9605fedf",
+    "id": "1eb6026d-ed6a-40d2-8183-97b5240035bb",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T02:19:45.961372+00:00",
@@ -92,6 +82,10 @@
       "at": "2026-12-08T03:31:17.442170+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T04:07:32.351808+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
