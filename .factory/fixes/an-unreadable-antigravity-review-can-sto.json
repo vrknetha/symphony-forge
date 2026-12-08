@@ -16,14 +16,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "71cefc6e07da36c71734da814b4b485efc64761205a5d005402e1da0e7733e1c",
-    "changed": "cc59d8907ceda2d19456632c3eaa4c8ab0bc6505a61bd472c9a8e50a7de603a3",
-    "commit": "bdad9987a6fad1b2cab997b171ea60fa7308b43e",
+    "branch_diff": "62a1e6a6c5b8f90c34c4e731783e385684b652de2d1e44818ef6f5a2feaaeada",
+    "changed": "903724cdfd0178f6570fe2f9595ffe6d0df1fe26fa58df6a7fbc97316eb38f44",
+    "commit": "1b7b0fbf3a8e5430e1a0022e11d2eeb200e6c4cc",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "eb35d437-fc01-48ed-bc93-7d57ae8dda18",
+    "id": "256ab67d-8835-429d-ac53-d537b491ea15",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -38,7 +38,7 @@
     "tests/test_fix_routing.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T12:38:13.598120+00:00",
@@ -57,6 +57,10 @@
       "at": "2026-12-08T13:53:11.066478+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:03:44.440092+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
