@@ -1,6 +1,13 @@
 {
   "base": "0e0bead5af16f6def0a795870f0aef8e4fcc6ffa",
   "branch": "fix/when-two-land-runs-fetch-at-the-same-tim",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b60-d689-7711-8d1b-5d474519cff7",
+    "head": null,
+    "start": "ddbff935c257aa2037c31e332cb7043b1ac30235"
+  },
   "done_when": "Land waits briefly and retries the failed fetch when the remote branch reference is locked, continues if the retry succeeds, and prints a Next line with the same land command if the retry fails.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
