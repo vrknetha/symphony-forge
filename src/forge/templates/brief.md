@@ -228,7 +228,7 @@ Report both results without guessing the cause.
 Name each runtime test for its Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
 In local-test repos, watch each test fail before building and pass after. In
-CI-test repos, wider related tests, lint and type checks stay in pull request CI. Never edit
+CI-test repos, leave automated tests to pull request CI. Never edit
 or delete a test to make it pass. Report wrong tests. A stub or fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
 JavaScript and TypeScript test-only changes use one CI group when fast_test selects the
@@ -237,10 +237,9 @@ its record files for this choice. Selection reads paths and settings without loa
 A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
 groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
 init; existing repos get it on upgrade and sync.
-In CI-test repos, a worker's local `forge test --change` uses the same test selection as bare
-`forge test`. If a pytest change reaches more than a third of the test files, the worker runs
-the item's tests and required tests with the configured checks. GitHub Actions still runs
-its pull request selection. New repos get this at setup, and existing repos get it on upgrade.
+In CI-test repos, a worker's local `forge test --change` runs separate lint and type checks
+without waiting for a test slot. Pull request CI runs the tests and Forge gives the failed
+checks to the next build round. New repos get this at setup. Existing repos get it on upgrade.
 In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
 (`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
 counts only the pull request's own changes. Local-test repos keep all incoming changes in
@@ -678,6 +677,9 @@ acceptance (AC) lines name the rule that they check by its ID, for example
 lines that name its ID in the same change.
 
 ## When you finish
+
+For a docs-only fix, use this form in the Proof list:
+`- Done when: check: I read the README and found the corrected spelling.`
 
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries

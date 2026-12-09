@@ -14,6 +14,7 @@ from forge import machine, read_notes, repo, score
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 REPAIR_FOLLOWUP = "Follow-up: new finding below P0 in a repair review"
+UNREADABLE_ANTIGRAVITY_REPLY = "Unreadable Antigravity reply: "
 
 
 def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
@@ -219,6 +220,8 @@ def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top
 
 
 def findings(code: int, last: str, raw: str | None, strict: bool) -> tuple[list[dict[str, Any]], str]:
+    if code == 1 and last.startswith(UNREADABLE_ANTIGRAVITY_REPLY):
+        return [], last
     try:
         # Decode first: JSON represents null characters as escaped text.
         report = json.loads(raw or "", object_hook=lambda fields: {

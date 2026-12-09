@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import BinaryIO
 
-from forge import antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
+from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
 
 QUESTION = "### Question for the owner"
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
@@ -49,20 +49,25 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
     result = box_rounds.prepared_turn(folder, key, cfg, family, chosen, "plan", prompt, paths)
     if result is not None:
         return result
-    if family == "antigravity":
-        chosen = antigravity.ready(cfg, roles.ROLES["planner"][0], True)
+    driver = agent_tools.tool(family)
+    if problem := driver.health():
+        if driver.route == "cli":
+            repo.refuse((problem, antigravity.INSTALL))
+        refusal = "sdk" if family == "codex" else "claude_sdk"
+        repo.refuse(worker.REFUSALS[refusal], problem=problem, top=repo.quote(folder))
     with machine.agent_slot(folder, "work", key, **chosen):
         return planner(key, folder, family, cfg, chosen, prompt)
 
 
 def planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt: str) -> str:
     kind = roles.ROLES["planner"][0]
+    driver = agent_tools.tool(family)
     if family == "claude":
         models = ["--model", chosen["model"], "--effort", chosen["effort"]]
-        return worker._run(key, folder, prompt, models, repo.subagent_budget(cfg, kind))
+        return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
     if family == "antigravity":
-        return worker._agy_turn(key, folder, prompt, chosen, kind, None)
-    result = codex.run(folder, key, "Build", f"Plan · {key}", prompt, "full-access", **chosen)
+        return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
+    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}", **chosen)
     if result["status"] != "completed":
         raise ValueError(f"The planner's turn ended with status {result['status']}.")
     return result["text"] or ""
@@ -144,8 +149,8 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(result.stdout + result.stderr, end="")
+            stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        print(result.stderr, end="")
         if (folder / notes).is_file():
             repo.commit_state(f"Save the cold read of {key}", notes, state, top=folder)
         # The next pass reads the persisted stop and sends the question.
