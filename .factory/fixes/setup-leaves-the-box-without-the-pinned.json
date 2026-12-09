@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/box_ssh.py",
     "tests/ssh_host.py",
     "tests/test_host_setup.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T11:48:26.130671+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:49:18.288436+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "b5ed41f14d2abb659e77a5ace68c42ac07af5874",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Setup leaves the box without the pinned Autoreview helper, so reviews fall back to the laptop, and leaves Forge\u2019s clone untrusted in Claude Code, so Claude skips the repo\u2019s settings and hooks."
+  "why": "Setup leaves the box without the pinned Autoreview helper, so reviews fall back to the laptop, and leaves Forge\u2019s clone untrusted in Claude Code, so Claude skips the repo\u2019s settings and hooks.",
+  "worker": "codex"
 }
