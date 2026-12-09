@@ -42,9 +42,10 @@ supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
 
-In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
-Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
-before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
+Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
+run `uv run --frozen forge sync` and stage the refreshed entries before committing.
+If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
 
 $delegation
 - Edit files only inside this checkout.
