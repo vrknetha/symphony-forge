@@ -1038,6 +1038,11 @@
       "key": "FORGE-ASKCONTEXT-1",
       "title": "Keep context across Forge questions",
       "order": 138
+    },
+    {
+      "key": "FORGE-SOURCES-1",
+      "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
     }
   ],
   "epics": [

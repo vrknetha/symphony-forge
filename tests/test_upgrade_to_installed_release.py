@@ -5,7 +5,7 @@ repairs an older published task record in the same upgrade. Existing
 coverage rebuilds old records separately; it does not cover this upgrade path.
 Use the real command and a GitHub edge fake, with no production seam.
 """
-import json
+
 import os
 import re
 import shutil
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
 from conftest import ROOT, Repo
+from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import History
@@ -122,9 +123,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         # must receive that whole release template, including the marker.
         template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
         assert "## GitHub merge protection" in template
-        committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
-        part = committed[len(template.rstrip("\n")):]  # the open known issues follow the template
-        expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + part.rstrip("\n")
+        expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + release_appendix().rstrip("\n")
         for host in (".claude", ".codex"):
             folder = f"fix/{name}:{host}/skills/forge"
             guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
