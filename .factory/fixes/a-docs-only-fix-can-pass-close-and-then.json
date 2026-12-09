@@ -1,6 +1,13 @@
 {
   "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
   "branch": "fix/a-docs-only-fix-can-pass-close-and-then",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25933-24d5-7d31-9ce3-8af0f8674583",
+    "head": null,
+    "start": "1b1ebf60b9ba76c92413b2dc273fa934501bc829"
+  },
   "done_when": "Close and the pull request check both accept `- Done when: check: <what you checked and found>` for a docs-only fix and point to that form when proof is missing, with the same example in the brief and skill for new and upgraded clients.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
