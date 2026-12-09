@@ -194,11 +194,21 @@ wheels = [
 ]
 
 [[package]]
+name = "slack-sdk"
+version = "3.50.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c7/f2/46c915487a4770b14083fda19406278cc953bf76d54d79f42fcf87b78f6b/slack_sdk-3.50.0.tar.gz", hash = "sha256:249ab3c206d86a78d0e26e40a292852a5088aaf9b74d6b090556366f406bc6e7", size = 287615 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a6/b4/e30819df2cce0cf0f8d51a405e522005e523171bf85f1c117a3b058c7df2/slack_sdk-3.50.0-py3-none-any.whl", hash = "sha256:03c3e11729f323599e488b079d0e43c2791a38f30b6b4f40ecc77a63bc1a622b", size = 346669 },
+]
+
+[[package]]
 name = "symphony-forge"
 version = "1.2.58"
 source = { editable = "." }
 dependencies = [
     { name = "pillow" },
+    { name = "slack-sdk" },
 ]
 
 [package.dev-dependencies]
@@ -210,7 +220,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pillow", specifier = ">=12.3.0" }]
+requires-dist = [
+    { name = "pillow", specifier = ">=12.3.0" },
+    { name = "slack-sdk", specifier = ">=3.35.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [
