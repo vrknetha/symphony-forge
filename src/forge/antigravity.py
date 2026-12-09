@@ -85,6 +85,11 @@ def _item_branches(item: str) -> tuple[str, ...]:
     return f"fix/{item}", f"forge/{item}"
 
 
+def _branch_folder(main: Path, branch: str) -> Path:
+    name = branch.removeprefix("task/").replace("/", "-")
+    return main.parent / f"{main.name}-{name}"
+
+
 def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
     """Remove a finished item's copies, private worker profile and work log."""
     from forge import story
@@ -97,12 +102,42 @@ def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
         trees = story.worktrees(top) if checkout is None else {}
         folders = [checkout] if checkout is not None else [trees[b] for b in branches if b in trees]
         main = repo.forge_dir(top).parent.parent
-        folders.extend(main.parent / f"{main.name}-{branch.replace('/', '-')}" for branch in branches)
+        folders.extend(_branch_folder(main, branch) for branch in branches)
         paths = [root / "review" / item, root / "read" / item,
                  *(root / "full" / _key(folder) for folder in folders if folder != main)]
         if any(path.is_dir() for path in paths):
             _remove_data(root, paths)
             repo.work_log(top, item).unlink(missing_ok=True)
+
+
+def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
+    """Clear item data at the same finish points as its test output."""
+    from forge import story, task
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        if not _data_folder(top).is_dir():
+            return
+        landed = story.landed_ref(top)
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                clean_item(top, item)
+            return
+        # The folder sweep calls before removal only for a confirmed merged PR.
+        # After removal, a closed PR alone is insufficient evidence.
+        if not (merged or task._merged(landed, item, top)
+                or story.worktrees(top).keys() & _item_branches(item)):
+            return
+        clean_item(top, item)
+        if "/" in item:
+            key, part = item.split("/")
+            # A direct merge can confirm the final part before origin/main is fetched again.
+            plan = story.show(top, story.plan_ref(top, key), f"plans/{key}.md") or ""
+            parts = {row["id"] for row in story.parse(plan)["tasks"]}
+            if (part in parts and all(task._merged(landed, f"{key}/{other}", top)
+                                      for other in parts - {part})):
+                clean_item(top, key)
 
 
 def clean_old_data(top: Path) -> None:
@@ -169,8 +204,7 @@ def clean_old_data(top: Path) -> None:
             finished.update(names)
         keep = {_key(Path(entry["worktree"])) for entry in entries
                 if entry.get("branch", "").removeprefix("refs/heads/") not in finished}
-        keep.update(_key(main.parent / f"{main.name}-{branch.replace('/', '-')}")
-                    for branch in branches - finished)
+        keep.update(_key(_branch_folder(main, branch)) for branch in branches - finished)
         if full.resolve() == full:
             _remove_data(root, (path for path in full.glob("*")
                                 if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
