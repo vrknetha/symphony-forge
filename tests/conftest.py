@@ -494,7 +494,9 @@ class StubGh:
         """Answer any call starting with args. The newest matching response wins."""
         rules = json.loads(self.responses.read_text("utf-8")) if self.responses.exists() else []
         rules.append({"args": list(args), "stdout": stdout, "stderr": stderr, "exit": exit})
-        self.responses.write_text(json.dumps(rules), encoding="utf-8")
+        pending = self.responses.with_suffix(".tmp")
+        pending.write_text(json.dumps(rules), encoding="utf-8")
+        pending.replace(self.responses)
 
     def calls(self, *prefix: str, path: str | None = None,
               query: str | None = None) -> list[list[str]]:

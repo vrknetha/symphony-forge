@@ -290,7 +290,8 @@ def next_lines(top: Path, history: dict | None = None) -> list[str]:
     for row in items:
         key, title, state = row["key"], row["title"], row["state"]
         if state == "held":
-            lines.extend((f"{title} is held for later.", f"Next: forge story drop {key} --undo"))
+            lines.extend((f"{title} is held for later.", f"Next: forge story drop {key} --undo",
+                          f"Hold a story with forge story drop {key} --later."))
         elif state == MERGED:
             merged.append(title)
         else:

@@ -29,6 +29,7 @@ REFUSALS = {
                 "rerun the tests job, or split the suite, then forge close {item}"),
     "not_green": ("The checks are not green yet: {reason}.", "forge close {item}"),
     "connection": ("GitHub did not answer while Forge was checking status.", "forge close {item}"),
+    "evidence_pending": ("Evidence is pending: {reason}.", "forge {command} {item}"),
     "wait_ended": ("The check wait ended: {reason}. No decision is needed. "
                    "Run forge land again to resume without restarting checks.", "forge land {item}"),
     "no_start": ("The review check failed to start on GitHub.",
@@ -40,6 +41,10 @@ PASS, PENDING, RED, SKIPPED, QUEUED = "pass", "pending", "red", "skipped", "queu
 POLL = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
 # One CLI process can wait before a push, after it, and again during merge.
 _progress_at: float | None = None
+
+
+def evidence_pending(item: str, reason: str, command: str = "close") -> None:
+    repo.refuse(REFUSALS["evidence_pending"], reason=reason, command=command, item=item)
 
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
@@ -297,6 +302,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
     queued_since = None
     requested: set[int] = set()
     review_retry = None
+    retrying = False
     connection_delays = iter((1, 2, 4))
     cache = (repo.forge_dir(top) / f"check-wait-{repo.blob_hash(branch + sha)}.json"
              if progress else None)
@@ -330,10 +336,13 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 if review_retry:
                     review_state = PENDING
             if review_state:
+                retrying = True
                 if cache is not None:
                     cache.unlink(missing_ok=True)
-            elif _recover(top, item, sha, names, check_runs, seen) and cache is not None:
-                cache.unlink(missing_ok=True)  # Read the new attempt instead of cached failures.
+            elif _recover(top, item, sha, names, check_runs, seen):
+                retrying = True
+                if cache is not None:
+                    cache.unlink(missing_ok=True)  # Read the new attempt instead of cached failures.
             if review_state:
                 # A fresh result on the current head can arrive before the old job finishes.
                 reason = _pending(item, [], [("forge-pr-check", review_state)])
@@ -396,6 +405,8 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 reason = f"GitHub has shown no check progress for {timeout / 60:g} minutes: {reason}"
             if progress:
                 repo.refuse(REFUSALS["wait_ended"], reason=reason, item=item)
+            if retrying:
+                evidence_pending(item, reason)
             repo.refuse(REFUSALS["not_green"], reason=reason, item=item)
         # Queued checks keep backpressure; running checks need no local close place.
         waiting(not queued)
@@ -538,6 +549,7 @@ def _review_workflow(top: Path, item: str, run_id: str) -> dict[str, Any]:
 def _retry_failed_review(top: Path, item: str, names: list[str],
                          seen: list[tuple[str, str]], statuses: list[dict[str, Any]]) -> str | None:
     from forge import prcheck
+    from forge.close_remote import write
 
     failed = [i for i, (name, state) in enumerate(seen)
               if state in (RED, SKIPPED) and any(
@@ -561,9 +573,23 @@ def _retry_failed_review(top: Path, item: str, names: list[str],
             or (event == "workflow_run" and path == prcheck.REVIEW_WORKFLOW_PATH)):
         return None
     if workflow.get("status") != "completed":
-        return run_id if workflow.get("run_attempt") == 2 else None
+        receipt = repo.forge_dir(top) / "reruns" / f"{run_id}-1"
+        return run_id if workflow.get("run_attempt") == 2 or receipt.is_file() else None
     if workflow.get("run_attempt") == 1 and workflow.get("conclusion") == "failure":
-        if repo.run("gh", "run", "rerun", run_id, "--failed", cwd=top, timeout=60).returncode == 0:
+        def observed():
+            try:
+                current = _review_workflow(top, item, run_id)
+            except repo.Refused:
+                return None
+            attempt, state = current.get("run_attempt"), current.get("status")
+            if type(attempt) is int and state:
+                return attempt > 1 or state != "completed"
+            return None
+
+        done = write(top, ("run", "rerun", run_id, "--failed"), observed, item,
+                     "GitHub's restart of the review job",
+                     receipt=repo.forge_dir(top) / "reruns" / f"{run_id}-1")
+        if done is None or not done.returncode:
             return run_id
     return None
 
@@ -624,14 +650,12 @@ def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]]
                  if run.get("status") == "completed" and run.get("conclusion") == "cancelled"]
     groups = [index for index, run in enumerate(runs)
               if re.fullmatch(r"test group \d+ of \d+", str(run.get("name", "")))]
-    failed = [index for index in groups if seen[index][1] == RED]
+    failed = [index for index, run in enumerate(runs) if seen[index][1] == RED
+              and (index in groups or run.get("name") == "tests")]
     retry_suites = {runs[index].get("check_suite", {}).get("id") for index in cancelled + failed}
     cancelled_suites = {runs[index].get("check_suite", {}).get("id") for index in cancelled}
     # A retry's dependent aggregate can show its earlier failure until the workflow ends.
     suites = {runs[index].get("check_suite", {}).get("id") for index in groups} - {None}
-    failed += [index for index, run in enumerate(runs)
-               if run.get("name") == "tests" and run.get("conclusion") == "failure"
-               and run.get("check_suite", {}).get("id") in suites]
     retryable = [index for index in cancelled + failed
                  if runs[index].get("check_suite", {}).get("id") is not None]
     if not retryable:
@@ -641,6 +665,7 @@ def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]]
     workflows = _ask(top, item, ".workflow_runs", "repos/{owner}/{repo}/actions/runs", "--method", "GET",
                      "--raw-field", "per_page=100", "--raw-field", f"head_sha={sha}")
     decided: dict[Any, str | None] = {}
+    waiting = ""
     for index in retryable:
         suite = runs[index].get("check_suite", {}).get("id")
         current = next((run for run in workflows if suite is not None and run.get("check_suite_id") == suite), None)
@@ -656,23 +681,34 @@ def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]]
                 decided[suite] = PASS if all(run.get("status") == "completed" for run in newer) else PENDING
             elif current.get("status") != "completed":
                 decided[suite] = PENDING  # A rerun is already going; GitHub keeps the run and counts attempts.
-            elif ((attempt == 1 and (suite not in suites or suite in retry_suites))
-                  or (attempt == 2 and suite in cancelled_suites)):
+            else:
                 from forge import land
-                late = land._restart(top, [str(current["id"])], starting_attempt=attempt)
+                run_id = str(current["id"])
+                can_retry = ((attempt == 1 and (suite not in suites or suite in retry_suites))
+                             or (attempt == 2 and suite in cancelled_suites))
+                if can_retry:
+                    late = land._restart(top, item, [run_id], attempt)
+                elif land._interruption(top, run_id, exhausted_attempt=attempt):
+                    waiting = "fresh GitHub checks for this revision are missing"
+                    decided[suite], late = PENDING, "gh"
+                else:
+                    late = "gh"
+                    if suite in suites and suite in retry_suites:
+                        _pending(item, [], seen)
                 if late and late != "gh":
-                    repo.refuse(REFUSALS["not_green"], item=item,
-                                reason="GitHub has not started the failed test jobs again")
+                    waiting = "GitHub has not started the failed test jobs again"
+                    decided[suite] = PENDING
                 if not late:
-                    if suite in suites and attempt == 1:
+                    if suite not in cancelled_suites:
                         print("Started the failed test jobs again once; waiting for them.", flush=True)
                     else:
                         print(f"Run {current['id']} was cancelled. Started it again; waiting for it.", flush=True)
                     decided[suite] = PENDING
-            elif suite in suites and suite in retry_suites:
-                _pending(item, [], seen)  # A second test timeout is a failure too: send it to work.
         if decided[suite]:
             seen[index] = (seen[index][0], decided[suite])
+    if waiting:
+        _pending(item, names, seen)
+        evidence_pending(item, waiting)
     return any(decided.values())
 
 

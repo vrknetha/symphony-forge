@@ -214,14 +214,16 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
             '\n'
             'options:\n'
             '  -h, --help  show this help message and exit\n',
- 'next': 'usage: forge next [-h] [--wait] [--offline]\n'
+ 'next': 'usage: forge next [-h] [--wait] [--offline] [--queue] [--watch]\n'
          '\n'
          'Say where things stand and give the exact next command\n'
          '\n'
          'options:\n'
          '  -h, --help  show this help message and exit\n'
          '  --wait      Wait for new stops, merges, and failures\n'
-         '  --offline   Show local runner status and saved owner stops\n',
+         '  --offline   Show local runner status and saved owner stops\n'
+         '  --queue     Show all items in the work queue\n'
+         '  --watch     Show live runner progress in a terminal\n',
  'board': 'usage: forge board [-h] [--json] [--out PATH]\n'
           '\n'
           'Open the live board page on this computer\n'

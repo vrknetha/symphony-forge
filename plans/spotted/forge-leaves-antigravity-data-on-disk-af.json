@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/antigravity.py\tTask worktree paths use <repo>-task-<KEY>-<TASK> instead of <repo>-<KEY>-<TASK>\tforge-leaves-antigravity-data-on-disk-af",
+      "kind": "bug",
+      "path": "src/forge/antigravity.py",
+      "line": 100,
+      "text": "Task worktree paths use <repo>-task-<KEY>-<TASK> instead of <repo>-<KEY>-<TASK>",
+      "from": "blocking",
+      "item": "forge-leaves-antigravity-data-on-disk-af",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/event_log.py\tNot done: After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers\tforge-leaves-antigravity-data-on-disk-af",
+      "kind": "bug",
+      "path": "src/forge/event_log.py",
+      "line": 125,
+      "text": "Not done: After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers",
+      "from": "blocking",
+      "item": "forge-leaves-antigravity-data-on-disk-af",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/antigravity.py\tUpgrade cleanup leaves full/ profiles for dropped and merged items whose branches remain",
+      "kind": "edge",
+      "path": "src/forge/antigravity.py",
+      "line": 172,
+      "text": "Upgrade cleanup leaves full/ profiles for dropped and merged items whose branches remain",
+      "from": "review",
+      "item": "forge-leaves-antigravity-data-on-disk-af",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/sync.py\tUpgrade cleanup in forge sync skips forge-source repositories",
+      "kind": "edge",
+      "path": "src/forge/sync.py",
+      "line": 816,
+      "text": "Upgrade cleanup in forge sync skips forge-source repositories",
+      "from": "review",
+      "item": "forge-leaves-antigravity-data-on-disk-af",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

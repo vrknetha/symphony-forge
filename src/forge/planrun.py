@@ -31,6 +31,8 @@ def _needs_owner(key: str, question: str) -> int:
 
 
 def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bool) -> str:
+    if pending := box_rounds.pending_plan(folder, key):
+        return box_rounds.recover_plan(folder, key, *pending)
     template = (story.TEMPLATES / "plan-run.md").read_text(encoding="utf-8")
     write, answer = template.split("\n<!-- answer -->\n")
     prompt = (write if step == "write" else answer).replace("<KEY>", key)
@@ -46,7 +48,7 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
         prompt += "\nA previous turn stopped. Finish the work in the checkout and keep any edits already there.\n"
     chosen = repo.design_models(cfg, family)
     paths = (f"plans/{key}.md", f"plans/{key}.read.md")
-    result = box_rounds.prepared_turn(folder, key, cfg, family, chosen, "plan", prompt, paths)
+    result = box_rounds.plan_turn(folder, key, cfg, family, chosen, prompt, paths)
     if result is not None:
         return result
     driver = agent_tools.tool(family)
@@ -149,8 +151,8 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(result.stdout + result.stderr, end="")
+            stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        print(result.stderr, end="")
         if (folder / notes).is_file():
             repo.commit_state(f"Save the cold read of {key}", notes, state, top=folder)
         # The next pass reads the persisted stop and sends the question.
@@ -211,13 +213,29 @@ def main() -> int:
     folder = story.stories_here(top).get(key)
     if folder is None:
         return 3
+    try:
+        return _locked_step(top, key, folder)
+    except (repo.Refused, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
+
+
+def collect(key: str, folder: Path) -> int:
+    """Finish the interrupted plan step before starting its cold read."""
+    if not box_rounds.pending_plan(folder, key):
+        return 0
+    return _locked_step(repo.root(), key, folder, collect=True)
+
+
+def _locked_step(top: Path, key: str, folder: Path, *, collect: bool = False) -> int:
     with (repo.forge_dir(top) / f"plan-{key}.lock").open("a+b") as lock:
         if not codex._try_lock(lock):
+            if collect:
+                raise repo.Refused("Forge is still checking the plan turn.", f"forge read {key}")
             return 3
         try:
+            if collect and not box_rounds.pending_plan(folder, key):
+                return 0
             return _step(top, key, folder, lock)
-        except (repo.Refused, ValueError) as exc:
-            print(exc, file=sys.stderr)
-            return 1
         finally:
             codex._unlock(lock)

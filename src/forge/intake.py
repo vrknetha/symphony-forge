@@ -17,8 +17,9 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "listing": '| `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |'},
             {"words": "story drop", "run": "story_drop", "changes_state": True, "position": 75,
              "help": "Drop or hold a story and keep its branches",
-             "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
-                      (("--undo",), {"action": "store_true"})],
+             "args": [(("key",), {}), (("--because",), {}),
+                      (("--later",), {"action": "store_true", "help": "Hold the story and pause its remaining parts."}),
+                      (("--undo",), {"action": "store_true", "help": "Resume a held story or restore a dropped story."})],
              "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |\n'
                         '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
                         '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
@@ -292,7 +293,7 @@ def _single_line(value: str) -> str:
 
 
 def story_drop(args: Any) -> None:
-    from forge import close, story, task
+    from forge import antigravity, close, story, task
 
     top, key = repo.root(), args.key
     if not story.KEY.fullmatch(key):
@@ -315,7 +316,9 @@ def story_drop(args: Any) -> None:
         if repo.run("git", "merge-base", "--is-ancestor", branch, main, cwd=top).returncode:
             raise repo.Refused(f"Kept {key} because its branch has commits outside the default branch.",
                                "recover the plan or save those commits first")
+        root = machine.main_checkout(top)
         _remove_plan_checkout(top, key, path or story.missing_worktree(top, branch))
+        antigravity.clean_item(root, key, path)
         print(f"Removed the local branch for {key}. It had no plan.")
         return
     ref = story.plan_ref(top, key)
@@ -383,6 +386,10 @@ def story_drop(args: Any) -> None:
     if args.later:
         print(f"Held story {key}. Its branches keep the work.")
     else:
+        antigravity.clean_item(top, key, path)
+        for record in records:
+            part = Path(record).stem
+            antigravity.clean_item(top, f"{key}/{part}", trees.get(f"task/{key}-{part}"))
         print(f"Dropped plan {key}. Its remote branch keeps the work.")
         if previous == "approved":
             print(f"The approval is dropped too. Use forge story drop {key} --undo to bring it back, "
