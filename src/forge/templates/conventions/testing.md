@@ -22,9 +22,9 @@ and browser tests. Set forge.toml's `test` to `node scripts/test.mjs --group {gr
 dependencies and builds the apps. On Ubuntu, run `sudo apt-get update` immediately before
 `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec playwright install --with-deps chromium`.
 The script starts a fresh test database and app, then runs the root test script.
-Forge refreshes the Ubuntu package list before the test command in generated Playwright CI.
-Setup and upgrade write this step into the generated workflow. Run `forge sync` to refresh the
-workflow at the current Forge version. Set a separate change command that excludes browser steps:
+Forge setup and upgrade write the package refresh into the one `tests` check and the nightly
+workflow for Playwright. Run `forge sync` to refresh the workflow at the current Forge version.
+Set a separate change command that excludes browser steps:
 
 ```toml
 test = "node scripts/test.mjs --group {group}/{groups}"
