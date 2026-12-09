@@ -12,7 +12,7 @@
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "kind": "fix",
-  "round": 7,
+  "round": 8,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -59,6 +59,11 @@
     {
       "at": "2026-12-09T17:35:41.712869+00:00",
       "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T18:44:40.747445+00:00",
+      "round": 8,
       "step": "resume"
     }
   ],
