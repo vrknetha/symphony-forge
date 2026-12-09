@@ -899,16 +899,6 @@
       "order": 78
     },
     {
-      "key": "FORGE-RUNVIEW-1",
-      "title": "Runner progress and alerts across hosts",
-      "order": 137
-    },
-    {
-      "key": "FORGE-TESTSETUP-1",
-      "title": "Run Forge tests faster and offline",
-      "order": 137
-    },
-    {
       "key": "FORGE-MERGEBASE-1",
       "title": "Test pull requests together before they merge",
       "order": 137
@@ -990,6 +980,21 @@
       "order": 137
     },
     {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
       "key": "FORGE-LAYERS-1",
       "title": "Give Forge four layers with one-way imports",
       "order": 137
@@ -1018,6 +1023,11 @@
       "key": "FORGE-WORKQUEUE-1",
       "title": "One work queue with an order the owner can change",
       "order": 137
+    },
+    {
+      "key": "FORGE-PART-SIZING",
+      "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
     }
   ],
   "epics": [

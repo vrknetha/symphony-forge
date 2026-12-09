@@ -380,6 +380,30 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert "Choices made while answering notes:" in plan
     assert "Disposition: keep The plan now states the observable outcome." in notes
     assert "No findings." in notes and not state.get("approval")
+    # Check what each provider turn received. A revised plan uses a separate prompt.
+    turns = [json.loads(line) for line in (bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines()]
+    assert [turn["step"] for turn in turns] == [
+        "Write the plan for PLAN.", "Answer the cold read for PLAN.",
+    ]
+    sizing = (
+        "one demonstrable outcome", "1–3 short Done-when lines",
+        "4–8 hand-edited production files", "generated migrations, snapshots and Forge records",
+    )
+    for turn in turns:
+        prompt = " ".join(turn["prompt"].split())
+        for instruction in (*sizing, "250 new hand-written test lines", "can share setup",
+                            "already prove the same behaviour"):
+            assert instruction in prompt, (turn["step"], instruction)
+    reads = [json.loads(line)["prompt"] for line in
+             (bin_dir / "claude-calls.jsonl").read_text("utf-8").splitlines()]
+    assert len(reads) == 2
+    for read in reads:
+        prompt = " ".join(read.split())
+        assert "even when they fit in one Done-when line" in prompt
+        assert "name the separate outcomes and suggest a split" in prompt
+        assert "give advice when size alone is the concern" in prompt
+    for instruction in sizing:
+        assert instruction in " ".join(reads[0].split()), instruction
     first_read = land.repo.git(
         "log", "-1", "--format=%H", "--grep=^Save the cold read of PLAN$", cwd=folder
     )
