@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-CI-SETUP-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-09T18:45:58.855069+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Keep client CI setup through Forge upgrades",
+  "touch_tracking": true,
+  "touches": 0
+}
