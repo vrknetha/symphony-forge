@@ -54,12 +54,12 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/machine.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T11:48:13.157423+00:00",
@@ -82,13 +82,18 @@
     {
       "at": "2026-12-09T12:37:20.569570+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T13:22:43.863571+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "25921d15-2bb3-41c2-a374-32a5070ed3e5",
-    "head": "c7c6c0963517d2774ba0a1e48a2b736ccd76d217",
+    "close": "d59c2d6a-6730-4fbc-a77a-58a1cbeb61e2",
+    "head": "49c95ec8ebcba50c4adf2c714a00b84681faffaf",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "SSH reviews of story parts try to read a local default branch from an isolated review checkout that contains only the prepared snapshot.",
