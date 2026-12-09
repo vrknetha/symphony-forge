@@ -298,7 +298,8 @@ If Gemini does not offer the requested level, Forge refuses to send the question
 Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
 Gemini asks use high when no effort is set by a flag or a matching entry.
 It runs one read-only turn in an agent place and prints the answer.
-Codex asks stay out of the owner's chat list.
+Claude and Gemini resume in the same checkout and model family. Add `--new` to start fresh.
+Codex always starts fresh and stays out of the owner's chat list.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,

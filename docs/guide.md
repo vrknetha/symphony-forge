@@ -652,10 +652,11 @@ If that round fails or is interrupted, answer again with `--note`; the question 
 
 For a quick read-only question about this checkout, hand it to the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`; no separate Forge command is needed.
-To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>]`.
+To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
 It runs one read-only turn in an agent place and prints the answer. The flags apply to one
 question. Without a matching `[models.ask]` entry, Forge uses the selected family's
-`[models.lite]` settings. Codex asks stay out of the owner's chat list.
+`[models.lite]` settings. Claude and Gemini resume in the same checkout and model family.
+Use `--new` to start fresh. Codex starts fresh and stays out of the chat list.
 
 New repos get explore on Claude with `claude-haiku-5-5` at high effort and on Codex with the
 initial lite settings. Upgrading and syncing an existing repo preserves its settings: without

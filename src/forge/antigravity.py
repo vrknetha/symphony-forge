@@ -466,7 +466,8 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
          kind: str = "grill", again: str | None = None,
-         exact_effort: bool = False) -> subprocess.CompletedProcess[str]:
+         exact_effort: bool = False, ask_key: str | None = None, resume: str | None = None,
+         on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review, story
     helper = Path(__file__).with_name("review_process.py")
@@ -478,14 +479,20 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
                                input=json.dumps(paths), encoding="utf-8",
                                capture_output=True, check=True)
     folder = home(top)
-    rules = story.agents_section(top, "Review rules")
-    suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
+    suffix = ""
+    if not ask_key:
+        rules = story.agents_section(top, "Review rules")
+        suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
     path = codex._item_file(top, target, ".json", "Grill")
-    saved = codex.record(top, target, "Grill") if kind == "grill" else {}
-    resume = (saved.get("antigravity") or {}).get("id")
-    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind in ("explore", "ask") else nullcontext()) as scratch, \
+    if kind == "grill":
+        resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
+    temporary = kind in ("explore", "ask") and not ask_key
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
             repo.record_run(top, target, "read", family="antigravity", **models) as ran:
-        cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
+        if ask_key:
+            cwd = folder / "ask" / ask_key
+        else:
+            cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
         clone_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
@@ -493,8 +500,10 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
-            if resume:
+            ran["model_kind"] = kind
+            if kind == "grill" and resume:
                 codex._record(path, antigravity=None)
+            if resume:
                 ran.pop("chat", None)
                 print("Antigravity could not load the saved conversation. Starting a fresh read.", flush=True)
             result = turn(top, target, fresh + suffix, **kwargs)
@@ -502,6 +511,8 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
             if kind == "grill" and ran.get("chat"):
                 codex._record(path, antigravity={"id": ran["chat"]})
         ran["outcome"] = "completed"
+        if on_answer and ran.get("chat"):
+            on_answer(ran["chat"])
     said = result["text"].replace(str(cwd), str(top)).replace(cwd.as_posix(), top.as_posix())
     return subprocess.CompletedProcess([PROGRAM], 0, said, "")
 
@@ -724,8 +735,9 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 select("thought_level", effort)
             elif exact_effort:
                 repo.refuse(("Antigravity's {model} cannot use thinking level {effort}. Available levels: {values}.",
-                             "run forge ask again with an available --effort level or omit --effort"),
-                            model=current, effort=effort, values=", ".join(levels) or "none")
+                             "{retry}. Use an available --effort level or omit --effort."),
+                            model=current, effort=effort, values=", ".join(levels) or "none",
+                            retry=again.replace(f" and --effort {effort}", ""))
             elif effort:
                 print(f"Antigravity's {current} has no thinking level {effort}; it runs at its own level.")
             level = options.get("thought_level", {}).get("currentValue")
