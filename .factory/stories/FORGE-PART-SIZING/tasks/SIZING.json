@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PART-SIZING-SIZING",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T08:50:44.093687+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T08:51:30.763930+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "3e4ae6fd2fe859634235c4a4c5b899046cfdb6fd",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
