@@ -23,34 +23,70 @@
       "security": false,
       "title": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
       "work": 1
+    },
+    {
+      "area": "test_1_ask_runs_one_read_only_codex_turn() in tests/test_ask_command.py",
+      "file": "tests/test_ask_command.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 105,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Resumed Codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 4,
+      "line": 112,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "skill.md still restricts forge ask resume to Claude and Gemini, breaking test_2_a_new_repos_guide_shows_ask",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5131ef2368e0736bf6bc9d3ea04ce89bfa351695684968e30bb830a2a717a2da",
-    "changed": "b08f3d01cb64bbf47ffd61620c3c85f635750ea394625d22895a51c032b8bac6",
-    "commit": "72351acd241f0c96125cc565cffc26e467a2c2ea",
+    "branch_diff": "746069b504a6cbbc2311395ea2f6d624913444c2fdf5e865ce349334f8ef757b",
+    "changed": "2fc52c43208e69862a750fb80286ec1f8810c270ec13579f55045cb541e6e1c6",
+    "commit": "0f035b9b02551c6323b16ef013a812956f2ec79c",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1
+      "1": 2,
+      "2": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the contributor test suite offline with FORGE_TEST_TOOLS_DIR after python3 scripts/prepare_test_tools.py <directory> as documented in README.md.\n\ntests/test_ask_lite_defaults_and_ephemeral_chat.py:67-75 introduces a session fixture pinned_codex_binary that runs `uv run --no-project --python <exe> --with openai-codex-cli-bin==0.171.0 ...` during the default pytest suite.\n\nWhen a contributor runs the documented offline test mode (README.md:135-156), tests/conftest.py:41-56 loads scripts/prepare_test_tools.py:prepared_environment(), which sets UV_CACHE_DIR to the prepared cache and UV_OFFLINE=1 (scripts/prepare_test_tools.py:109). However, scripts/prepare_test_tools.py:114-120 and 195-197 explicitly install openai-codex with --no-deps and exclude openai-codex-cli-bin (`and \"openai-codex-cli-bin\" not in line`), unlike the other `uv run --no-project --with ...` test dependencies cached at scripts/prepare_test_tools.py:185-194. As a result, test_2_a_completed_ask_is_absent_from_the_real_codex_chat_list fails offline because openai-codex-cli-bin==0.171.0 cannot be resolved from the prepared cache.\n\nCache `openai-codex-cli-bin=={sdk_pin('codex')}` in scripts/prepare_test_tools.py using the same `uv run --no-project --python 3.11 --with ...` pattern (and match `--python 3.11` or the prepared interpreter) so the full suite stays runnable offline.",
-        "file": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
-        "follow_up": "Named follow-up at the round limit",
+        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nCase: normal use - running the fix's proof test tests/test_ask_command.py::test_1_ask_runs_one_read_only_codex_turn in pytest or CI.\n\nThe repair commit breaks the fix's sole proof test. In tests/test_ask_command.py:100-106, after switching back to default_config (which provides [models.lite] effort = \"low\" and no [models.ask]), `forge ask \"What changed?\" --model gpt-6.2-sol` resumes `first_conversation` and line 105 asserts `resumed[\"config\"][\"model_reasoning_effort\"] == \"low\"`.\n\nHowever, src/forge/codex_turn.py:211-214 intentionally pops `model_reasoning_effort` out of `resume_config` (`configured_effort = resume_config.pop(\"model_reasoning_effort\", None)`) before calling `codex.thread_resume(request[\"thread\"], **resume_settings)` at line 269, passing effort on `turn/start` instead (lines 302-303) to preserve prompt caching. Because `resumed[\"config\"]` never contains `model_reasoning_effort`, line 105 raises `KeyError: 'model_reasoning_effort'` on every run. Keep `assert \"model_reasoning_effort\" not in resumed[\"config\"]` at line 105 while keeping line 106's `turn/start` effort assertion.",
+        "file": "tests/test_ask_command.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 105,
+        "priority": "P0",
+        "title": "Resumed Codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 4\nRaise: Functional\nCase: normal use - generating repo skills via forge init or forge sync and running tests/test_ask_command.py::test_2_a_new_repos_guide_shows_ask.\n\nsrc/forge/templates/skill.md:111-112 still states: \"`forge ask` resumes the last [read-only chat](...) in the same checkout and model family for Claude and Gemini. `--new` starts fresh.\"\n\nThis contradicts the actual behavior in src/forge/ask.py:34-35 and 83-87 (where `forge ask` passes `keep_context=True`, so `ephemeral=False` and Codex conversations are saved and resumed like Claude and Gemini), the owner's recorded decision, docs/guide.md:656, and src/forge/templates/settings-reference.md:300. It also directly breaks tests/test_ask_command.py:127-130 (`test_2_a_new_repos_guide_shows_ask`), which runs `forge init` and asserts `\"in the same checkout and model family. `--new` starts fresh.\" in text` on the generated `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`. Remove \" for Claude and Gemini\" from src/forge/templates/skill.md:112.",
+        "file": "src/forge/templates/skill.md",
         "gain": 4,
-        "harm": 2,
-        "line": 71,
-        "priority": "P1",
-        "title": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+        "harm": 4,
+        "line": 112,
+        "priority": "P0",
+        "title": "skill.md still restricts forge ask resume to Claude and Gemini, breaking test_2_a_new_repos_guide_shows_ask",
         "work": 1
       }
     ],
-    "id": "324e64db-b931-425d-8703-8090f0018f74",
-    "last_finding_number": 1,
-    "status": "clean"
+    "id": "96f99b73-80eb-43d3-a8d5-ed273ffaf9dd",
+    "last_finding_number": 3,
+    "status": "blocked"
   },
   "round": 4,
   "status": "fixing",
@@ -77,6 +113,10 @@
       "at": "2026-12-09T18:44:35.427627+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:16:37.604400+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
