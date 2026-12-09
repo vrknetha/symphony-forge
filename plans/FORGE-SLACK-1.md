@@ -4,41 +4,21 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Coordinators can send any work message through Slack to a person, one of that person's sessions, or every coordinator, and reply in the same thread.
+- Forge refuses to start a part assigned to someone else, and the first successful branch push still decides who claims it.
 
 ## Why
 
-Forge coordinators can reach each other through Slack
-
-
+Coordinators on different laptops and Claude accounts relay messages by hand or wait up to 30 minutes for a Slack poll that costs a model turn each time. Forge currently lets someone start a part assigned to another person after printing a warning.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **First, prove delivery across two laptops on different Claude accounts using one Slack app in Socket Mode. Slack can route each event to any connected listener, so the test must show that messages reach the intended laptop regardless of which connection receives them. [Slack Socket Mode documentation](https://docs.slack.dev/apis/events-api/using-socket-mode/#using-multiple-connections)**
+2. **A person sets up one Slack app per workspace, and a background listener on each coordinator laptop wakes sessions as messages arrive, without polling, a public server, or model calls in the listener.**
+3. **A person tag wakes that person's coordinator, adding a session name followed by a colon wakes only that session, and forge-all wakes every coordinator. Unaddressed messages wake nobody.**
+4. **Coordinators send updates and replies through the same app, with replies appearing in the original thread.**
+5. **Forge refuses to start a part assigned to someone else before creating a part branch. The first successful Git branch push claims the part, and Slack makes the claim visible.**
+6. **New clients receive the integration at setup, existing clients receive it on upgrade, and the coordinator guide explains how to set up the app and each laptop.**
 
 ## Risks
 
