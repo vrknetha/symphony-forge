@@ -1,0 +1,46 @@
+{
+  "base": "3a8333a46432d21264da9420e9b2e2b0ebc39f30",
+  "branch": "fix/forge-s-current-release-references-still",
+  "done_when": "The release commit passes .github/release-notes-check.py v1.2.59 HEAD, every current release reference including forge.toml and uv.lock points to v1.2.59, older minimum-version references are preserved, and src/forge/release-notes/v1.2.59.md gives agents one actionable line per client-visible change in the first-parent history from v1.2.58 to origin/main and records the four reported known issues with bold titles, symptoms and their specified workarounds.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    ".claude-plugin/marketplace.json",
+    "forge.toml",
+    "scripts/install-mac.sh",
+    "scripts/install-windows.ps1",
+    "src/forge/__init__.py",
+    "src/forge/mod/.claude-plugin/plugin.json",
+    "tests/test_fix_clients_pin_forge_v1_0_2_but_main_has_28.py",
+    "tests/test_fix_clients_pin_forge_v1_1_0_but_main_has_th.py",
+    "tests/test_release_version.py",
+    "tests/test_sales_install.py",
+    "tests/test_split_page.py",
+    "tests/test_split_ships.py",
+    "tests/test_switch.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T12:18:52.956854+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-09T12:18:52.240726+00:00",
+    "predicted_files": [
+      ".claude-plugin/marketplace.json",
+      "forge.toml",
+      "scripts/install-mac.sh",
+      "scripts/install-windows.ps1",
+      "src/forge/__init__.py",
+      "src/forge/mod/.claude-plugin/plugin.json"
+    ],
+    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
+    "wait_id": "0a53e432-53f5-4284-a854-f16794dda0ee"
+  },
+  "touch_tracking": true,
+  "why": "Forge\u2019s current release references still point to v1.2.58, and agents need upgrade instructions and workarounds for v1.2.59."
+}
