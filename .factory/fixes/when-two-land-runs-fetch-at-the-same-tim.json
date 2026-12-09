@@ -13,6 +13,20 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "98b0789efc570421d024b0f3972bc68f61797a190ca3d75c0124badb9ea49cdc",
+    "changed": "f3a4a054b8f3a6e26c2ee65b2db05b768ecbc4cba638f594c16390c913f672f6",
+    "commit": "3bf2f0596261dd598e845c4fa4a5654383a3aa38",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6fafa7d3-7d22-4cb3-8740-101bb336cf4f",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/cli.py",
@@ -20,7 +34,7 @@
     "src/forge/stops.py",
     "tests/test_land_starts_a_change_again_after_git_lock_collisions.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T15:16:09.971211+00:00",
@@ -30,6 +44,10 @@
       "at": "2026-12-09T15:16:40.723099+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T15:29:32.128138+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
