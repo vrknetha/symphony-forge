@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T15:34:13.715770+00:00
-seconds: 76.583
-read_hash: 81c2cc73cf1783f7fa56ed3a67a2743fbc6d15b0
-round: 2
-passed: yes
-doc_seen: 81c2cc73cf1783f7fa56ed3a67a2743fbc6d15b0
+read_at: 2026-12-09T15:38:15.584888+00:00
+seconds: 104.611
+read_hash: eab27ada10dff2c4d16c18c8f4460dbf889b7414
+round: 3
+passed: no
+doc_seen: eab27ada10dff2c4d16c18c8f4460dbf889b7414
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: b5d5120e65d0018ac242d7bdf45cbc80751be951
+notes_seen: 66387ebcb8e5284b2e458b5fb1bead235d4dc70e
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -77,3 +77,25 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 2, Work 1, Harm 1
 
 ## Round 2
+
+## Round 3
+
+7. Blocking: `runner.py`'s ready-first hold deadlocks red-nightly recovery and starves active work when a ready item is in `polling` or outside `current_items`
+   Raise: Functional
+   `plans/FORGE-CATCHUP-1.md` Done-when details 6 tells `src/forge/runner.py` (in the `current_items` loop, lines 813-856) to call `land.ready_items(top, item)` and ignore only ready items that are stopped, parked, in a retry wait, or quiet. Two normal states are missed: first, when the nightly full suite fails or a main-red repair fix is open, `runner.py` puts the waiting ready story task into `polling` with `deadline = inf` (`src/forge/runner.py:585-587, 608-610`); because `polling` is not ignored, that held ready task stays in `land.ready_items` and permanently blocks the non-ready repair fix that would turn the nightly run green. Second, `land.ready_items` (`src/forge/land.py:627-650`) scans all `_item_worktrees(top)` regardless of `runner.py`'s recency `cutoff` (`src/forge/runner.py:804-806`), so an older ready worktree outside `current_items` is never spawned by `runner.py`, yet holds every non-ready item in `current_items` and causes `runner.py:871-876` to exit 0 with active work untouched. Pin restricting ready blockers in `runner.py` to `current_items` and also ignoring items in `polling`.
+   Case: normal use - the background runner holds a ready task on a failed nightly run while trying to build and merge the repair fix, or runs with an older ready worktree outside the recency cutoff
+   Gain 5, Work 1, Harm 4
+   Disposition: cut - the runner hold keeps only ready items that are in `current_items` and ignores those in `polling` (failed nightly or open main-red repair), stopped, parked, retrying or quiet; a test case covers a ready item in `polling` or outside `current_items` (plan: Done-when details 6; READY-FIRST tests).
+
+8. Blocking: `land._queue` deadlocks in an infinite loop holding `land-all.lock` when a ready stacked fix is queued with its unready base
+   Raise: Functional
+   `plans/FORGE-CATCHUP-1.md` Done-when details 6 places the ready-first hold in `land._queue` beside `older and not ready and hold` (`src/forge/land.py:772-778`). Unlike `land.ready_items` (`src/forge/land.py:646`), which excludes stacked items whose base has not merged yet, `land._queue` sets `is_ready` at `src/forge/land.py:715` without checking `stacked_on`. When a stacked fix has `ready=True` and its base is in `changes` with `ready=False`, the new hold stops the base from starting while `if hold and parent in queued: if parent not in finished: continue` (`src/forge/land.py:764-766`) stops the stacked fix from starting. Neither item ever starts and `while len(finished) < len(changes):` (`src/forge/land.py:744`) spins forever while holding `land-all.lock` (`src/forge/land.py:608`), blocking both `forge land --all` and `runner.py:849`. Pin excluding ready items whose `stacked_on` base is not yet merged/finished from holding non-ready items in `land._queue`.
+   Case: normal use - running `forge land --all` or a named batch containing an unready base item and a ready stacked fix on top of it
+   Gain 4, Work 1, Harm 4
+   Disposition: cut - in `land._queue` a ready item whose `stacked_on` base has not merged never holds other items; a test case runs a ready stacked fix with an unready base to the end (plan: Done-when details 6; READY-FIRST tests).
+
+9. Advisory: Requiring `repo.pytest_split` silently skips the pytest test and import guard on pytest repos that do not install `pytest-split`
+   Raise: Plan gap
+   `plans/FORGE-CATCHUP-1.md` Done-when details 2 (line 42) gates the pytest `fasttest.related` / `fasttest.mentions` check on `quicktest.test_parts` and `repo.pytest_split`, and skips that check for all other repos. In `src/forge/repo.py:574-580`, `repo.pytest_split` returns `False` unless `"pytest-split"` is listed in `pyproject.toml` or `requirements*.txt`. Standard Python repos initialized by Forge (`test = "uv run pytest"`, `src/forge/init.py:72`) do not list `pytest-split`, so they will silently skip the pytest test/import guard and take the shortcut even when incoming commits modify a selected test or an imported module. Checking `quicktest.test_parts` for one `"python"` step (and `not cfg.get("fast_test")` or the pytest picker, without `repo.pytest_split`) covers all single-step pytest repos.
+   Gain 3, Work 1, Harm 3
+   Disposition: cut - the pytest check now needs one `python` step from `quicktest.test_parts` (with `fast_test` unset or the pytest picker) and no longer `repo.pytest_split`; a test case uses `uv run pytest` without `pytest-split` (plan: Done-when details 2; CATCH-UP tests).
