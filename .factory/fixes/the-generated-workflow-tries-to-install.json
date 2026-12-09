@@ -1,0 +1,83 @@
+{
+  "base": "3cd7744002bc421df6cbea27d4f7ea7f3bbe255f",
+  "branch": "fix/the-generated-workflow-tries-to-install",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25a25-eead-7ed2-a3da-82a9e53731f9",
+    "head": null,
+    "start": "b076acfbc7dc0afa65489b553c6c09eb481606a8"
+  },
+  "done_when": "Every generated job that uses pnpm sets up compatible Node first on init and upgrade, and a pnpm 12 client\u2019s upgrade pull request passes test setup.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2d344a5258ebc7af114a0438d6622d4389a591c3fd913562877396183d876ed1",
+    "changed": "2187cecf21c214989e04bd38b3223410d0415aef7fe0696e8641d1e5fca7aab0",
+    "commit": "efd3c851df370272478b4afb2d7f24150d174f84",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`tests/test_pnpm_bootstrap_order.py::test_1_init_and_pnpm_12_upgrade_set_up_node_before_pnpm` (now importing the required `env` fixture) verifies that both `forge init --starter` and `forge upgrade` on a `pnpm@12.0.0` repo generate `actions/setup-node@v7` before `pnpm/action-setup@v6` in `tests` and `full-suite`, using a fake GitHub edge, and the worker verified `pnpm/action-setup@v6` locally. Running an actual pnpm 12 client's upgrade pull request through GitHub Actions test setup can only happen after this fix merges and ships in a Forge release.\nCheck: Cut a Forge release containing this fix, run `forge upgrade` in a pnpm 12 client repository, and confirm its upgrade pull request passes the Node and pnpm setup steps in CI.\nOwner: Release owner",
+        "file": "tests/test_pnpm_bootstrap_order.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 26,
+        "priority": "P2",
+        "title": "After merge: A pnpm 12 client's upgrade pull request passes test setup",
+        "work": 1
+      }
+    ],
+    "id": "fe80455f-0755-44ba-b237-d7d39791f9e0",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_pnpm_ready_in_ci.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T09:32:15.637016+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T09:32:43.261296+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T09:46:10.352426+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T10:10:02.669921+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T10:14:03.490503+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "571ccbdc-d1dd-4a74-b9ae-84c6ec7dca57",
+    "head": "93fd3aeefe3d95befd0f3409ce7fd37f022a62e2",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The generated workflow tries to install pnpm 12 before setting up Node, so the upgrade pull request fails before tests start.",
+  "worker": "codex"
+}
