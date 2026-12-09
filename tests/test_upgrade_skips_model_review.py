@@ -81,7 +81,7 @@ def test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review(unsynced_up, case
     assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
     if "nested" in case:
         want = '"^9.1.0"' if "engines" in case else '"8"'
-        assert f"uses: pnpm/action-setup@v4\n        if: steps.parent-tests.outputs.reuse != 'true'\n        with:\n          version: {want}\n" \
+        assert f"uses: pnpm/action-setup@v6\n        if: steps.parent-tests.outputs.reuse != 'true'\n        with:\n          version: {want}\n" \
             in up.show(".github/workflows/forge.yml")
     else:
         assert re.search(r"pnpm-lock\.yaml|cache-dependency-path: package-lock\.json",
