@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 2,
       "line": 503,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 2,
       "line": 139,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,43 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f9943e218968cf544701193eed22e19869a6e19e96f9ae416f69e2981ebfc4ad",
-    "changed": "1c39c65ae0642fd4e46acabf0d85a28ff682591886818530d143468eff674564",
-    "commit": "6ded570ca53a2ff22f1a3bf1391709bc52090fff",
+    "branch_diff": "cdec5a3f7f499677531aa68cef4218b7f7d856c1685825e0b330b20a5bb0b117",
+    "changed": "941d5019b9f13ab0330d2353206d3b619122903cfdbe550c9a2825619b24e550",
+    "commit": "3aaa547b0b950c8ce9f73b0b610d2809970db5af",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nWhen a resumed Gemini ask recovers from a missing session, the replacement turn runs with `kind=\"build\"` instead of `kind=\"ask\"`, bypassing empty-answer and tool-refusal protections.\nAt `src/forge/antigravity.py:497`, `read()` sets `ran[\"model_kind\"] = kind`, and `_turn()` consumes it via `kind = ran.pop(\"model_kind\", \"build\")` (`src/forge/antigravity.py:566`) before calling `session/resume` (`src/forge/antigravity.py:697`). Because this branch enables `resume` for `kind == \"ask\"` (`src/forge/antigravity.py:469, 487-488`), a missing or expired session raises `NoSession` (`src/forge/antigravity.py:674-678`) after `\"model_kind\"` has already been popped, and `except NoSession:` retries `turn(..., ran=ran)` at `src/forge/antigravity.py:502-503` without restoring `ran[\"model_kind\"] = kind`. On the replacement turn, `_turn()` defaults `kind` to `\"build\"`, which skips the `kind == \"ask\"` empty-answer refusal (`src/forge/antigravity.py:792-794`), skips ask-mode tool-refusal tracking/retry and `Refused calls:` reporting (`src/forge/antigravity.py:621, 654, 776, 787, 795-798, 809-811`), and reports `models.build.antigravity` instead of `models.ask.antigravity` if a model is unavailable (`src/forge/antigravity.py:723`). Restore `ran[\"model_kind\"] = kind` before the `NoSession` retry (and cover recovery with an empty answer or refused tool).\nCase: normal use - a follow-up Gemini ask whose saved session expired or was cleared recovers via `session/new` with `kind=\"build\"`, allowing an empty answer to exit 0 or mishandling a read-only tool refusal.",
-        "file": "src/forge/antigravity.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 503,
-        "priority": "P1",
-        "title": "Gemini missing-session recovery drops kind=\"ask\" and bypasses ask-mode guards",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nThe runner-isolation check added to `test_3_runner_answers_a_source_backed_builder_question_and_merges` would still pass if `ask.read_answer` defaulted to `keep_context=True` and saved or resumed runner answers.\nIn `tests/test_runner_answers_builder_questions.py:122, 127`, the owner's `forge ask` runs in `folder` (`repo-story-SHOP-1`, returned by `_setup_two_part_story` at `tests/test_runner_moves_approved_work_to_merge.py:442`), writing `.git/forge/threads/ask/<key(repo-story-SHOP-1)>.json`. When the builder later asks a question, `src/forge/stops.py:582, 616` resolves `tree = _worktree(top, \"SHOP-1/ONE\")` to the separate task worktree `repo-SHOP-1-ONE` (`src/forge/stops.py:44-53`) and calls `ask.read_answer(tree, prompt, install_missing=False)`. Because `repo-story-SHOP-1` and `repo-SHOP-1-ONE` hash to different keys, even if `read_answer` saved and resumed context by default, `repo-SHOP-1-ONE` has no prior record (so `runner_call[\"options\"].get(\"resume\")` stays `None` and `session_id != owner_session`) and writes a second file `<key(repo-SHOP-1-ONE)>.json` without modifying `owner_ask` (`<key(repo-story-SHOP-1)>.json`). Asserting only `owner_ask.read_bytes() == owner_ask_bytes` (`tests/test_runner_answers_builder_questions.py:139`) misses a new record written for the task worktree. Assert that no additional `.json` ask record is created in `owner_ask_dir` (e.g. `list(owner_ask_dir.glob(\"*.json\")) == [owner_ask]`) or run the owner ask in the task worktree / verify repeated runner answers do not resume.\nCase: normal use - regressing `read_answer` to `keep_context=True` lets runner auto-answers write and resume ask records in task worktrees and overwrite owner asks there while `test_3` stays green.",
-        "file": "tests/test_runner_answers_builder_questions.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 139,
-        "priority": "P1",
-        "title": "Gate: tests/test_runner_answers_builder_questions.py::test_3_runner_answers_a_source_backed_builder_question_and_merges",
-        "work": 1
-      }
-    ],
-    "id": "de31b047-67f2-4204-b3dd-6ecf00837bed",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "899527ad-bfad-4b9d-a05e-625f0b612b9f",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T12:10:24.705126+00:00",
@@ -93,6 +69,10 @@
       "at": "2026-12-09T12:40:51.609687+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:45:47.041504+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
