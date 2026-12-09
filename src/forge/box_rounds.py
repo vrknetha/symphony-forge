@@ -49,11 +49,25 @@ def record(top: Path, item: str, **fields: Any) -> None:
 
 
 def pending(top: Path, item: str) -> dict[str, Any] | None:
+    if plan := pending_plan(top, item):
+        return plan[1]
     return codex._json(codex._item_file(top, item, ".json", "Build")).get("box_round")
+
+
+def pending_plan(top: Path, item: str) -> tuple[Path, dict[str, Any]] | None:
+    for kind in ("Plan", "Build"):  # v1.2.58 saved planner rounds in threads/fix.
+        path = codex._item_file(top, item, ".json", kind, create=False)
+        saved = codex._json(path).get("box_round") or {}
+        if saved.get("operation") == "plan":
+            return path, saved
+    return None
 
 
 def require_recovered(top: Path, item: str) -> None:
     if found := pending(top, item):
+        if found.get("operation") == "plan":
+            raise repo.Refused(f"A plan turn on {found['host']} still needs to be collected.",
+                               f"forge read {item}")
         raise repo.Refused(f"A build on {found['host']} still needs to be checked before using this branch.",
                            f"forge work {item}")
 
@@ -115,7 +129,9 @@ def launch(top: Path, request: Request, saved: dict[str, Any], admission: dict[s
            *, log_path: Path | None = None) -> None:
     from forge import box_ssh_rounds
 
-    record(top, request.item, box_round=saved, round_location=saved["host"])
+    kind = "Plan" if request.operation == "plan" else "Build"
+    codex._record(codex._item_file(top, request.item, ".json", kind),
+                  box_round=saved, round_location=saved["host"])
     path = log_path or repo.work_log(top, request.item)
     admission["output_path"] = path.as_posix()
     try:
@@ -161,14 +177,28 @@ def _receipt(request: Request) -> str:
     return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def prepared_turn(top: Path, item: str, config: dict[str, Any], family: str, chosen: dict[str, str],
-                  operation: str, prompt: str, paths: tuple[str, ...]) -> str | None:
-    retry = "Run forge next to resume the plan."
-    clear_prepared(top, item, operation, retry)
-    remote = candidate(top, config, family, "", operation=operation, paths=paths)
+def plan_turn(top: Path, item: str, config: dict[str, Any], family: str, chosen: dict[str, str],
+              prompt: str, paths: tuple[str, ...]) -> str | None:
+    require_recovered(top, item)
+    remote = candidate(top, config, family, "", operation="plan", paths=paths)
     if remote is None or (saved := prepare(top, remote)) is None:
         return None
-    return prepared_round(top, item, saved, chosen, prompt, paths, retry)
+    return prepared_round(top, item, saved, chosen, prompt, paths, f"forge read {item}")
+
+
+def recover_plan(top: Path, item: str, path: Path, saved: dict[str, Any]) -> str:
+    from forge import box_ssh_rounds
+
+    retry = f"forge read {item}"
+    result = box_ssh_rounds.prepared_result(saved, retry)
+    request = box_ssh_rounds.plan_request(saved, retry)
+    if (request.operation != "plan" or request.item != item or request.source != saved["source"]
+            or request.base != saved["base"] or request.tool != saved["tool"]
+            or request.inputs.get("round_id") != saved["round_id"]
+            or not isinstance(request.inputs.get("files"), dict)
+            or request.inputs["files"].keys() != {f"plans/{item}.md", f"plans/{item}.read.md"}):
+        raise repo.Refused("Forge received an unexpected request for this plan turn.", retry)
+    return _finish_prepared(top, path, saved, request, result, retry)
 
 
 def clear_prepared(top: Path, item: str, operation: str, retry: str) -> None:
@@ -188,7 +218,6 @@ def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str
     from forge import box_ssh_rounds
 
     operation, family = saved["operation"], saved["tool"]
-    label = TURN_NAMES[operation]
     files = {name: _file_bytes(top, name) for name in paths}
     changed = "The plan, notes or story branch changed during the Linux turn. Forge kept the local version."
     read_round = None
@@ -206,7 +235,15 @@ def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str
                             read_round=read_round, remote=saved) as admission:
         launch(top, request, saved, admission, retry)
         result = box_ssh_rounds.prepared_result(saved, retry)
-    record(top, item, box_round=None)
+    path = codex._item_file(top, item, ".json", "Plan" if operation == "plan" else "Build")
+    return _finish_prepared(top, path, saved, request, result, retry)
+
+
+def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Request,
+                     result: Result | None, retry: str) -> str:
+    operation, files = request.operation, request.inputs["files"]
+    label = TURN_NAMES[operation]
+    codex._record(path, box_round=None)
     if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
             or result.head != request.source or not isinstance(result.output, str)
             or not isinstance(result.files, dict) or not result.files.keys() <= files.keys()
@@ -221,7 +258,8 @@ def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str
     if (repo.git("rev-parse", "HEAD", cwd=top) != request.source
             or repo.current_branch(top) != saved["branch"]
             or any(_file_bytes(top, name) != content for name, content in files.items())):
-        raise repo.Refused(changed, retry)
+        raise repo.Refused(
+            "The plan, notes or story branch changed during the Linux turn. Forge kept the local version.", retry)
     for name, data in edits.items():
         _replace(top / name, data)
     return result.output
@@ -291,6 +329,8 @@ def recover(top: Path, item: str) -> Result | None:
     saved = pending(top, item)
     if not saved:
         return None
+    if saved.get("operation") == "plan":
+        require_recovered(top, item)
     if saved.get("operation") == "review":
         clear_prepared(top, item, "review", f"forge close {item}")
         return None

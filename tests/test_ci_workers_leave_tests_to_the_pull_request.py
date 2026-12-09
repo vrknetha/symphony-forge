@@ -1,22 +1,19 @@
-"""Prove local worker and CI selection through the same public change command.
-
-The closest test is test_worker_tests_stay_bounded's broad case, which uses
-bare forge test and cannot catch --change bypassing worker selection.
-The native session case catches a worker going undetected without FORGE_WORKER.
-Real pytest runs record which files ran. No production test seam is needed.
-"""
+"""A CI worker runs checks outside the test lane. The pull request runs pytest."""
 import json
 import re
 import sys
 from pathlib import Path
 
+import pytest
+
 from test_close import env  # noqa: F401
 from test_tools_session_hold import Session
 
-STORY = "FIX-CI-WORKER-CHANGE-STAYS-NARROW"
+STORY = "FIX-BUILDERS-IN-CI-TEST-REPOS-CAN-WAIT-40-MI"
 
 
-def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(env, monkeypatch):
+@pytest.mark.parametrize("bundled", [False, True], ids=["separate-checks", "bundled-suite"])
+def test_1_worker_runs_lint_and_types_without_a_test_slot_and_ci_runs_tests(env, monkeypatch, bundled):
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.delenv("FORGE_GROUPS", raising=False)
@@ -29,12 +26,18 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
               f"    with Path({receipt}).open('a', encoding='utf-8') as runs:\n"
               "        runs.write(name + '\\n')\n")
     python = json.dumps(Path(sys.executable).as_posix())
-    command = f"{python} check_types.py && {python} -m pytest tests -q"
+    command = f"{python} check_lint.py && {python} check_types.py && {python} -m pytest tests -q"
+    if bundled:
+        env.repo.write("run_suite.py", "import subprocess\n"
+                       f"raise SystemExit(subprocess.call({command!r}, shell=True))\n")
+        command = f"{python} run_suite.py"
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     config = "\n".join(line for line in config.splitlines()
                        if line.partition("=")[0].strip() not in {"test", "fast_test", "test_place"})
     env.repo.write("forge.toml", f"test = {json.dumps(command)}\ntest_place = 'ci'\n" + config)
     env.repo.write("record_run.py", record)
+    env.repo.write("check_lint.py", "import os\nfrom record_run import record\n"
+                   "record('lint in lane' if os.getenv('FORGE_TEST_LANE') else 'lint')\n")
     env.repo.write("check_types.py", "from typing import get_type_hints\n"
                    "from shared import value\nfrom record_run import record\n"
                    "assert type(value()) is get_type_hints(value)['return']\nrecord('types')\n")
@@ -56,8 +59,12 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
     local = env.repo.forge("test", "--change", cwd=where)
     assert local.returncode == 0, local.stdout + local.stderr
     runs = env.tmp / "runs"
-    assert runs.read_text("utf-8").splitlines() == ["types", "test-0"], local.stdout
-    runs.unlink()
+    if bundled:
+        assert not runs.exists(), local.stdout
+    else:
+        assert runs.read_text("utf-8").splitlines() == ["lint", "types"], local.stdout
+        runs.unlink()
+    assert "The pull request runs the tests." in local.stdout
 
     monkeypatch.delenv("FORGE_WORKER")
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
@@ -73,8 +80,11 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
 
         local = host.forge("test", "--change", cwd=where)
         assert local.returncode == 0, local.stdout + local.stderr
-        assert runs.read_text("utf-8").splitlines() == ["types", "test-0"], local.stdout
-        runs.unlink()
+        if bundled:
+            assert not runs.exists(), local.stdout
+        else:
+            assert runs.read_text("utf-8").splitlines() == ["lint", "types"], local.stdout
+            runs.unlink()
 
         # A CI run keeps its own selection even if this checkout holds a worker place.
         with monkeypatch.context() as ci_env:
@@ -83,11 +93,11 @@ def test_1_worker_checks_touched_tests_and_types_before_ci_runs_the_full_suite(e
             ci_env.setenv("FORGE_GROUPS", "1")
             ci = env.repo.forge("test", "--change", cwd=where)
         assert ci.returncode == 0, ci.stdout + ci.stderr
-        assert sorted(runs.read_text("utf-8").splitlines()) == [
-            "test-0", "test-1", "test-2", "types"]
+        ran = runs.read_text("utf-8").splitlines()
+        assert sorted(ran) == ["lint in lane", "test-0", "test-1", "test-2", "types"]
 
         returned = host.forge("handback", item, "--round", round_number[1], "--subagent", "worker",
-                              "--text", "Checked the change.", cwd=where)
+                              "--text", "Report: Checked the change.", cwd=where)
         assert returned.returncode == 0, returned.stdout + returned.stderr
     finally:
         host.close()

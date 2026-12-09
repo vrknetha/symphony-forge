@@ -118,7 +118,7 @@ Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-onl
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.58 release notes](src/forge/release-notes/v1.2.58.md) for the latest changes.
+See the [v1.2.59 release notes](src/forge/release-notes/v1.2.59.md) for the latest changes.
 
 ## Inspect a real change
 
@@ -131,3 +131,36 @@ Forge builds itself with this same process. To see a real pull request with its 
 - [Release notes](src/forge/release-notes/): what changed in each Forge release.
 - [Standards](src/forge/standards.md): engineering rules every worker follows.
 - **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.
+
+### Run the contributor tests offline
+
+With network access, run this once from the checkout. Use a directory outside
+the checkout and your pytest cache and temporary directories.
+
+```sh
+python3 scripts/prepare_test_tools.py "$HOME/.cache/forge-test-tools"
+```
+
+The setup command needs Git, uv 0.9 or later, Node.js, npm, Corepack and Go on
+your path. It reuses a complete directory when the pinned inputs match.
+Run it again after an interrupted setup or when the pins change.
+
+Select that directory and pass its cache paths to uv before pytest starts.
+
+```sh
+export FORGE_TEST_TOOLS_DIR="$HOME/.cache/forge-test-tools"
+export UV_CACHE_DIR="$FORGE_TEST_TOOLS_DIR/uv"
+export UV_PYTHON_INSTALL_DIR="$FORGE_TEST_TOOLS_DIR/python"
+export UV_OFFLINE=1
+uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+```
+
+In PowerShell, set the same values with `$env:NAME = "value"`. The test
+installers use the prepared inputs and still install into their private
+test directories. Run without these environment variables for the normal
+online setup.
+
+If uv reports a missing package or interpreter before pytest starts, check
+that the two cache paths point into the prepared directory and that you are
+using the same uv as during setup. If the cache was cleared, prepare a new
+directory with network access and select it before running the suite again.

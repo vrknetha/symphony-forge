@@ -2,7 +2,7 @@
 reader closes it. A refresh replaces only the part of a screen that changed, also when something else on
 the screen changed: a plan, the Releases page and the first screen keep their scroll, selection, open
 sections and elements. A story's full page keeps its older parts, a failed run's row opens the newest
-run, and the four changed screens pass the shipped rendered check.
+run, and the five changed views pass the shipped rendered check.
 
 Test audit: replacing native details loses reading state. Existing keyboard tests
 restore focused links and miss reading without focus inside the fold. This uses
@@ -34,12 +34,14 @@ STORY = "FIX-BOARD-FOLD-STAYS-OPEN"
 pytestmark = pytest.mark.platform
 
 SCRIPT = r"""
+import os
 import re, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 url, teammate, client = sys.argv[1:]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#item/SHOP')
@@ -200,8 +202,10 @@ LONG = PLAN.replace("Hostile:", "\n\n".join(f"Builder note {n}. " + "It says wha
                     + "\n\nHostile:", 1)
 
 PLAN_PAGE = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#item/SHOP')
@@ -247,8 +251,10 @@ def test_2_a_plan_keeps_its_scroll_selection_and_open_section_through_refreshes(
 
 
 OPENS = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         asked = []
@@ -285,8 +291,10 @@ def moving_machine(repo):
 
 
 RELEASES = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#releases')
@@ -344,8 +352,10 @@ MANY = MANY[:MANY.index("| SAVE |")] + "\n".join(
     for n in range(1, 31)) + "\n" + MANY[MANY.index("\nNew moving parts"):]
 
 FIRST_SCREEN = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url)
@@ -386,8 +396,10 @@ def test_5_the_first_screen_keeps_the_scroll_of_its_long_list_through_refreshes(
 OLDER_PLAN = DOC.replace("| SHOW |", "| OLD | Remember old baskets | Old baskets stay | 1 | `src/old.py` | `tests/test_old.py` | none | no |\n| SHOW |", 1)
 
 OLDER = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         old = page.get_by_role('button', name='Remember old baskets')
@@ -430,9 +442,11 @@ def test_6_a_storys_full_page_keeps_the_parts_merged_over_a_week_ago(client, gh,
 AGAIN = "https://github.com/acme/shop/actions/runs/42"
 
 FAILED_AGAIN = r"""
+import os
 again = sys.argv[4]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         context = browser.new_context(viewport={'width': 1440, 'height': 900})
         context.route('https://github.com/**', lambda route: route.fulfill(
@@ -484,7 +498,24 @@ def test_7_a_failed_run_row_opens_the_newest_failed_run_after_a_refresh(client, 
 
 # The shipped rendered check opens each changed screen in light and dark. A measured merge keeps the new figure
 # on the Now screen while the check measures its text.
-SCREENS = [("now", ""), ("item", "#item/SHOP"), ("releases", "#releases"), ("insights", "#insights")]
+SCREENS = [("now", "", False), ("queue", "#queue", True), ("item", "#item/SHOP", False),
+           ("releases", "#releases", False), ("insights", "#insights", False)]
+
+QUEUE_ROUTE = r"""
+import os
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get('PLAYWRIGHT_CHROME_EXECUTABLE_PATH'),
+                                headless=True, args=['--no-sandbox'])
+    try:
+        page = browser.new_page(viewport={'width': 1440, 'height': 900})
+        page.goto(url + '#queue')
+        expect(page.get_by_role('status')).to_have_text('Live', timeout=60000)
+        queue = page.get_by_role('region', name='Queue')
+        expect(queue).to_be_visible()
+        expect(queue.get_by_role('button', name='Save a basket')).to_be_visible()
+    finally:
+        browser.close()
+"""
 
 
 @pytest.mark.timeout(480)
@@ -504,9 +535,11 @@ def test_8_the_changed_screens_pass_the_rendered_check(client, gh, tmp_path, ins
     monkeypatch.setenv("FORGE_NOW", merged_at.isoformat())
     with live(client, FORGE_BOARD_FETCH_WAIT="3600") as url:
         assert snapshot(url)["daily_start_to_merge"]["line"] == "Median start to merge today (UTC): 1h0m"
+        shown(QUEUE_ROUTE, url, teammate, client)
         address = urlsplit(url)
         command = prepare(installed, ROOT / ".forge/design", [
-            {"name": name, "path": f"/?{address.query}{where}"} for name, where in SCREENS])
+            {"name": name, "path": f"/?{address.query}{where}", **({"phone": True} if phone else {})}
+            for name, where, phone in SCREENS])
         monkeypatch.setenv("BASE_URL", f"{address.scheme}://{address.netloc}")
         monkeypatch.setenv("CHROME_BIN", _browser())
         done = run(command)
