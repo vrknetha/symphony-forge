@@ -186,7 +186,7 @@ def installed() -> bool:
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     """The item's record: its Codex processes, conversation, checkout, approval, the commit its
     last turn started from, and HEAD when a turn last ended. A cold read's (Grill) is its own."""
-    saved = _json(_item_file(checkout, item, ".json", kind))
+    saved = _json(_item_file(checkout, item, ".json", kind, create=False))
     if kind == "Grill":
         from forge import story
         _, _, notes, _ = story._paths(item, checkout)
@@ -209,7 +209,7 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     if not (saved.get("native") or saved.get("pending")) and not (
             saved.get("conversation") or (saved.get("claude") or {}).get("id")) and not (
             chat.get("conversation") or (chat.get("claude") or {}).get("id")):
-        lines = sync.read(_item_file(checkout, item, ".log", kind)).splitlines()
+        lines = sync.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
         if lines:
             logged = json.loads(lines[-1])
             saved.update({key: logged[key] for key in ("conversation", "claude", "head")
@@ -811,14 +811,16 @@ def _append(path: Path, line: dict[str, Any]) -> None:
         out.write(json.dumps(line) + "\n")
 
 
-def _item_file(checkout: Path, item: str, suffix: str, kind: str) -> Path:
+def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
     """The item's record (.json), lock (.lock) or turn log (.log), in git's folder that every
     worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>."""
     # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
     # a fix of one name never share a conversation.
     folder = {"Grill": "read", "Ask": "ask"}.get(kind) or ("task" if "/" in item else "fix")
-    path = repo.forge_dir(checkout) / "threads" / folder / f"{item}{suffix}"
-    path.parent.mkdir(parents=True, exist_ok=True)
+    forge_dir = repo.forge_dir(checkout) if create else repo._common_path(checkout) / "forge"
+    path = forge_dir / "threads" / folder / f"{item}{suffix}"
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
