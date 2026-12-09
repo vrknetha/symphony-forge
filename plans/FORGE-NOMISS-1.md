@@ -4,41 +4,22 @@
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
-
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+- Start by recording why each item stopped and publishing that stop on its branch so teammates can see it in Forge’s next-step report and board.
+- Forge handles routine recovery itself and keeps delivering one concrete question to the owner until the owner answers.
+- The runner, next-step report, and wait mode use one list of unfinished work regardless of age, and a teammate’s runner can recover an item while its original laptop is offline.
 
 ## Why
 
-Every unfinished Forge item stays visible and keeps moving
-
-
+The runner treats routine recovery as owner work, some cold-read questions appear only when someone checks the queue, the seven-day cutoff hides open items, and stops saved on one laptop leave teammates unable to resume them.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **Forge reclassifies already parked items on upgrade, merges the default branch when it can do so cleanly and reruns close, refreshes stale Forge pins, and retries temporary failures at increasing intervals.**
+2. **Forge saves one question for each unresolved stop and retries delivery after failure or restart until the owner answers, even when nobody has wait mode open.**
+3. **Every open Forge pull request, started branch or worktree, active plan, and unmerged approved part has a running action, a scheduled action with a wake condition, or a delivered unanswered question.**
+4. **A CLI test seeds old and remote work, a stale pin, and an owner question, fails a delivery, and restarts the runner without a waiter. Every seeded item is acted on or its question is delivered.**
+5. **In a two-clone CLI test, both teammates see the same stop on an old blocking pull request. Only the runner that wins an expiring claim against the exact branch tip recovers it, and the dependent part resumes after merge under the existing merge policy. Owner decisions stay with the original owner.**
+6. **New clients get this at setup or adoption, and existing clients get it on upgrade. The coordinator guide explains how stops, questions, and teammate recovery work.**
 
 ## Risks
 
