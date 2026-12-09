@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -93,13 +93,20 @@
     {
       "at": "2026-12-09T16:03:44.087757+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T16:04:52.573943+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "17082d44b84ec364632d82b1ce8653bd7f9ff728",
-    "keys": {},
-    "round": null
+    "close": "0c40bd20-f05b-43e1-a6f8-c4a825d0da3e",
+    "head": "e8873e844c446e275fd951b50a69ce5e589b10fe",
+    "keys": {
+      "the open P0 not done: 1. first, prove with two people, two slack apps and two laptops direct delivery and delivery with one disconnected in docs/slack-pilot.md": 1
+    },
+    "round": 2
   },
   "touch_ids": [
     "9bf07a703e4e3209fd08a683"
