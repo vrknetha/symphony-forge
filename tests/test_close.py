@@ -9,12 +9,13 @@ import os
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 import conftest
-from test_story import READER
+from test_story import DESIGN_IMAGE, DESIGN_TREE, READER, approved_constitution
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN = re.search(r'AUTOREVIEW_PIN = "(\w+)"',
@@ -26,7 +27,7 @@ import json, pathlib, subprocess, sys
 args = sys.argv[1:]
 folder = args[args.index("-C") + 1]
 head = subprocess.run(["git", "-C", folder, "rev-parse", "HEAD"], capture_output=True,
-                      text=True).stdout.strip()
+                      text=True, stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
 log = pathlib.Path(__file__).resolve().parent / "codex-calls.jsonl"
 with open(log, "a", encoding="utf-8") as calls:
     calls.write(json.dumps({{"folder": folder, "head": head}}) + "\\n")
@@ -36,6 +37,8 @@ STORY_DOC = """# Shoppers can save a basket
 
 ## What changes for you
 Shoppers can save a basket and come back to it.
+
+Design: docs/design/baskets/ (<design tree>)
 
 ## Why
 Shoppers lose their basket when they leave.
@@ -57,9 +60,16 @@ Risks: none
 """
 
 
+STORY_DOC = STORY_DOC.replace("<design tree>", DESIGN_TREE)
+
+# A default score line per priority that keeps each finding's outcome under today's rule.
+SCORES = {"P0": "Gain 5, Work 2, Harm 4", "P1": "Gain 4, Work 2, Harm 1"}
+
+
 def finding(priority: str, title: str, file: str = "app.py", line: int = 1) -> dict:
-    # confidence, category and column are fields Forge doesn't use; it must ignore them.
-    return {"title": title, "body": f"Evidence for: {title}", "priority": priority,
+    # confidence and column are unused; unknown categories such as bug are tolerated.
+    return {"title": title, "body": f"{SCORES.get(priority, 'Gain 2, Work 1, Harm 1')}\n"
+                                    f"Evidence for: {title}", "priority": priority,
             "confidence": 0.8, "category": "bug",
             "code_location": {"file_path": file, "line": line, "column": 1}}
 
@@ -95,7 +105,17 @@ def approve_story(repo: conftest.Repo, key_doc: str, key: str = "SHOP", cwd: Pat
     branch (with a stub reader and the client's accepted sign-off), then send the hook a completed
     ExitPlanMode showing that doc."""
     top = cwd or repo.path
+    # New reads require the app look as well as screens. Older approved fixtures
+    # stay unchanged; this helper creates a new approval through the real read.
+    design = top / "DESIGN.md"
+    if not design.exists():
+        design.write_text("# App look\n\nUse a clear, quiet design for the basket shop.\n", encoding="utf-8")
+    if f"Design: docs/design/baskets/ ({DESIGN_TREE})" in key_doc:
+        image = top / "docs/design/baskets/screen.svg"
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_text(DESIGN_IMAGE, encoding="utf-8")
     toml = top / "forge.toml"
+    settings = tomllib.loads(toml.read_text("utf-8"))
     if "models.grill" not in toml.read_text("utf-8"):
         toml.write_text(toml.read_text("utf-8") + 'models.grill.claude = { model = "opus", effort = "high" }\n',
                         encoding="utf-8")
@@ -108,14 +128,18 @@ def approve_story(repo: conftest.Repo, key_doc: str, key: str = "SHOP", cwd: Pat
     signoff.write_text('---\nstatus: accepted\nconfirmed_by: "A Client"\n---\n\n# The client signed off\n',
                        encoding="utf-8")
     repo.git("add", "-A", cwd=top)
-    repo.git("commit", "-q", "-m", "Sign-off and roadmap", cwd=top)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Sign-off and roadmap", cwd=top)
     repo.git("push", "-q", "origin", "main", cwd=top)
+    if (settings.get("repo", "client") == "client"
+            and not (top / "docs/product/CONSTITUTION.md").exists()):
+        approved_constitution(repo, where=top)
     conftest._install(repo.bin, "claude", READER.format(python=sys.executable))
     made = repo.forge("story", "new", key, "Shoppers can save a basket", cwd=top)
     assert made.returncode == 0, made.stderr
     where = Path(re.search(rf"^worktree (.+)\n[^\n]*\nbranch refs/heads/story/{key}$",
                            repo.git("worktree", "list", "--porcelain", cwd=top), re.M)[1])
     (where / "plans" / f"{key}.md").write_text(key_doc, encoding="utf-8")
+    repo.enable_claude_sdk()
     read = repo.forge("read", key, cwd=top)
     assert read.returncode == 0, read.stderr
     plan = {"plan": key_doc, "isAgent": False, "filePath": "/plans/plan.md"}
@@ -140,8 +164,10 @@ class Forge:
         return [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
 
     def prompt(self) -> str:
-        args = self.review_calls()[-1]["args"]
-        return args[args.index("--prompt") + 1]
+        call = self.review_calls()[-1]
+        args = call["args"]
+        return "\n\n".join([value for flag, value in zip(args, args[1:]) if flag == "--prompt"]
+                           + list(call["prompt_files"].values()))
 
     def codex_calls(self) -> list[dict]:
         return [json.loads(line) for line in
@@ -151,31 +177,74 @@ class Forge:
         # gh api --paginate --jq '<field>[]' prints one object per line across every page.
         lines = lambda rows: "".join(json.dumps(row) + "\n" for row in rows)  # noqa: E731
         self.gh.respond("api", "--paginate", "--jq", ".check_runs[]", stdout=lines(runs))
+        # Historical all-attempt reads have independent snapshots, not live polling queues.
+        self.gh.respond("api", "--paginate", "--method", "GET", "--raw-field", "filter=all", stdout=lines(runs))
         self.gh.respond("api", "--paginate", "--jq", ".statuses[]", stdout=lines(statuses or []))
+        # Full-run status reads are independent of the pull request's checks.
+        self.gh.respond("api", "--paginate", "--jq", ".[]", stdout="")
+        # Ordinary PR fixtures have no nightly history; gate tests supply it.
+        self.gh.respond("api", "repos/{owner}/{repo}/actions/workflows/forge.yml/runs",
+                        stdout=json.dumps({"workflow_runs": []}))
+        # No old queued workflow unless the case supplies one explicitly.
+        self.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]", stdout="")
+        self.gh.respond("api", "--jq", ".workflow_runs[]", stdout="")
 
     def open_pr(self, body: str, state: str = "OPEN", draft: bool = False) -> None:
         self.gh.respond("pr", "list", "--head", stdout=json.dumps(
             [{"number": 7, "state": state, "body": body, "isDraft": draft}]))
 
-    def gh_calls(self, *prefix: str) -> list[list[str]]:
-        return [call for call in self.gh.calls() if call[:len(prefix)] == list(prefix)]
+    def gh_calls(self, *prefix: str, path: str | None = None,
+                 query: str | None = None) -> list[list[str]]:
+        return self.gh.calls(*prefix, path=path, query=query)
 
     def commit(self, where: Path, rel: str, text: str, message: str = "More work") -> str:
         (where / rel).parent.mkdir(parents=True, exist_ok=True)
-        (where / rel).write_text(text, "utf-8")
+        (where / rel).write_bytes(text.encode("utf-8"))  # Same bytes on Windows as on Linux.
         self.repo.git("add", "-A", cwd=where)
-        self.repo.git("commit", "-q", "-m", message, cwd=where)
+        self.repo.git("commit", "--allow-empty", "-q", "-m", message, cwd=where)
         return self.repo.git("rev-parse", "HEAD", cwd=where)
+
+    def approve_working_build(self) -> None:
+        """The owner's accepted build request for general close and land fixtures."""
+        # General close cases start after the owner requested a working build. The gate's
+        # tests use the real fix-start command instead and keep their unsigned canvas strict.
+        settings = tomllib.loads((self.repo.path / "forge.toml").read_text("utf-8"))
+        approval = "docs/decisions/0000-prototype-build.md"
+        if settings.get("stage") == "prototype" and not (self.repo.path / approval).exists():
+            # Seed the owner's accepted request through another clone, as a merged decision.
+            writer = self.tmp / "working-build-writer"
+            self.repo.git("clone", "-q", self.repo.git("remote", "get-url", "origin"), str(writer))
+            self.commit(writer, approval,
+                        '---\nstatus: accepted\nconfirmed_by: "A Client"\n---\n'
+                        '# Build the demo to check its data boundary\n', "Request the working build")
+            self.repo.git("push", "-q", "origin", "main", cwd=writer)
+            self.repo.git("fetch", "-q", "origin")
+            self.repo.git("merge", "-q", "--no-edit", "origin/main")
 
     def start(self, item: str, branch: str, rel: str, state: dict,
               changes: dict[str, str]) -> tuple[str, Path]:
         """What `forge task start` and `forge fix start` (WORK) do, until they land: a branch in its
         own worktree with the item's state, then the worker's commit."""
+        self.approve_working_build()
         where = self.tmp / branch.replace("/", "-")
         self.repo.git("worktree", "add", "-q", "-b", branch, str(where))
         self.commit(where, rel, json.dumps({"branch": branch, "status": "working", **state}), "Start")
+        if "/" in item:
+            key, task = item.split("/", 1)
+            plan = (where / "plans" / f"{key}.md").read_text("utf-8")
+            done = plan.partition("## Done when")[2].partition("\n## ")[0]
+            descriptions = {number: text.strip() for number, text in
+                            re.findall(r"(?m)^\s*(\d+)\.\s*(.+)$", done)}
+            row = next((line for line in plan.splitlines()
+                        if line.startswith("|") and line.split("|")[1].strip() == task), "")
+            covers = row.split("|")[4].strip() if row else "1"
+            numbers = re.findall(r"\d+", covers) or ["1"]
+            proof = "\n".join(f"- {number}: check: {descriptions.get(number, number)}"
+                               for number in numbers)
+        else:
+            proof = f"- Done when: check: {state.get('done_when', 'the fix is done')}"
         for path, text in changes.items():
-            self.commit(where, path, text, "Work")
+            self.commit(where, path, text, f"Work\n\nProof list:\n{proof}")
         return item, where
 
     def start_fix(self, changes: dict[str, str] | None = None, **state: str) -> tuple[str, Path]:
@@ -201,8 +270,12 @@ class Forge:
         started = self.repo.forge("task", "start", f"SHOP/{task}")
         assert started.returncode == 0, started.stderr
         where = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        row = next(line for line in doc.splitlines()
+                   if line.startswith("|") and line.split("|")[1].strip() == task)
+        proof = "\n".join(f"- {number}: check: Covered Done-when {number}"
+                          for number in re.findall(r"\d+", row.split("|")[4]))
         for path, text in (changes or {"app.py": "print('saved')\n", "other.py": "x = 1\n"}).items():
-            self.commit(where, path, text, "Work")
+            self.commit(where, path, text, f"Work\n\nProof list:\n{proof}")
         return f"SHOP/{task}", where
 
     def close(self, item: str, *extra: str):
@@ -226,12 +299,14 @@ def env(repo, gh, tmp_path, monkeypatch) -> Forge:
     monkeypatch.delenv("CODEX_BIN", raising=False)
     conftest._install(repo.bin, "codex", CODEX_STUB.format(python=sys.executable))
     version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\nchecks = ["tests", "forge-pr-check"]\n'
+    repo.write("forge.toml", f'version = "{version}"\nworkers = "claude"\n'
+                             'checks = ["tests", "forge-pr-check"]\n'
                              'interfaces = ["**/routes/**"]\n'
                              'models.build = { model = "opus", effort = "high" }\n')
     repo.write("plans/SHOP.md", STORY_DOC)
+    repo.write("docs/design/baskets/screen.svg", DESIGN_IMAGE)
     repo.git("add", "-A")
-    repo.git("commit", "-q", "-m", "Run on Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Run on Forge")
     repo.git("push", "-q", "origin", "main")
     gh.respond("pr", "list", stdout="[]")
     gh.respond("pr", "create", stdout="https://github.com/acme/shop/pull/7\n")
@@ -250,7 +325,7 @@ def _review_fails_twice(env):
     return {"item": env.start_fix()[0], "reviews": 2,
             "problem": "Autoreview did not finish a review twice in a row: "
                        "codex: the model is unavailable.",
-            "next": "forge doctor, then forge close tidy-readme"}
+            "next": "check Autoreview's output above, then forge close tidy-readme"}
 
 
 def _review_incomplete_twice(env):
@@ -258,14 +333,14 @@ def _review_incomplete_twice(env):
     return {"item": env.start_fix()[0], "reviews": 2,
             "problem": "Autoreview did not finish a review twice in a row: "
                        "it reported the review as incomplete.",
-            "next": "forge doctor, then forge close tidy-readme"}
+            "next": "check Autoreview's output above, then forge close tidy-readme"}
 
 
 def _open_serious_finding(env):
     env.reviews(blocked(finding("P0", "Saving drops the basket", line=2)))
-    return {"item": env.start_fix()[0],
+    return {"item": env.start_task()[0],
             "problem": "The review left serious findings open: finding 1 (Saving drops the basket).",
-            "next": 'forge work tidy-readme, or forge close tidy-readme --dismiss <n> '
+            "next": 'forge work SHOP/T1, or forge close SHOP/T1 --dismiss <n> '
                     '--because "<file:line> <reason>"'}
 
 
@@ -296,16 +371,18 @@ def _skipped_named_check(env):
 
 
 def _pending_check_not_named(env):
+    # A queued check has not started running; close now preserves that distinction.
     env.checks([run("tests"), run("forge-pr-check"), run("lint", None, "queued")])
     return {"draft": True, "item": env.start_fix()[0],
-            "problem": "The checks are not green yet: lint is still running.",
+            "problem": "The checks are not green yet: lint is still queued.",
             "next": "forge close tidy-readme"}
 
 
 def _pending_check(env):
+    # An explicit zero wait reports its limit as well as the running check.
     env.checks([run("tests (ubuntu-latest)", None, "in_progress"), run("forge-pr-check")])
     return {"draft": True, "item": env.start_fix()[0],
-            "problem": "The checks are not green yet: tests is still running.",
+            "problem": "The checks are not green yet: GitHub has shown no check progress for 0 minutes: tests (ubuntu-latest) is still running.",
             "next": "forge close tidy-readme"}
 
 
@@ -319,16 +396,35 @@ def _missing_required_check(env):
 def _github_api_error(env):
     env.gh.respond("api", stdout="HTTP 502: Bad Gateway", exit=1)
     return {"draft": True, "item": env.start_fix()[0],
-            "problem": "The checks are not green yet: GitHub did not answer: HTTP 502: Bad Gateway.",
+            # A lasting server outage now has a bounded retry and a plain rerun instruction.
+            "problem": "The checks are not green yet: GitHub did not answer. Rerun the command.",
+            "next": "forge close tidy-readme"}
+
+
+def _unnamed_check_run(env):
+    # Valid named failures have their own cases. A malformed API row must not
+    # become a failed check called None or invite an unnecessary worker round.
+    env.checks([{}])
+    return {"draft": True, "item": env.start_fix()[0],
+            "problem": "The checks are not green yet: GitHub reported no check name.",
+            "next": "forge close tidy-readme"}
+
+
+def _unnamed_commit_status(env):
+    env.checks(GREEN, [{}])
+    return {"draft": True, "item": env.start_fix()[0],
+            "problem": "The checks are not green yet: GitHub reported no check name.",
             "next": "forge close tidy-readme"}
 
 
 def _no_checks_named(env):
     env.commit(env.repo.path, "forge.toml",
                env.repo.path.joinpath("forge.toml").read_text("utf-8").replace(
-                   'checks = ["tests", "forge-pr-check"]', "checks = []"))
+                   'checks = ["tests", "forge-pr-check"]',
+                   'test_place = "ci"\nchecks = []'))
     return {"item": env.start_fix()[0],
-            "problem": "forge.toml names no checks for close to wait for.", "next": "forge doctor"}
+            "problem": "forge.toml runs change tests in CI but names no checks.",
+            "next": 'name the checks in forge.toml or set test_place = "local"'}
 
 
 def _not_started(env):
@@ -348,32 +444,70 @@ def _merge_conflict(env):
     env.repo.git("push", "-q", "origin", "main")
     return {"item": item, "clean": where,
             "problem": "Merging main into fix/tidy-readme conflicts in README.md.",
-            "next": re.compile(r"Next: git -C .+ merge origin/main, fix the conflicts and commit, "
-                               r"then forge close tidy-readme")}
+            # The normal worker finishes the merge before it continues the item's work.
+            "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
+
+
+def _antigravity_skills_conflict(env):
+    repo = env.repo
+    manifest = ".agents/skills.json"
+    settings = (repo.path / "forge.toml").read_text("utf-8")
+    env.commit(repo.path, "forge.toml",
+               settings.replace('workers = "claude"', 'workers = "antigravity"'))
+    entries = [{"path": ".codex/skills"}]
+    env.commit(repo.path, manifest, json.dumps({"entries": entries}))
+    task_skills = {"entries": [*entries, {"path": "tools/task-skills"}]}
+    main_skills = {"entries": [*entries, {"path": "tools/main-skills"}]}
+    item, where = env.start_fix({manifest: json.dumps(task_skills)})
+    env.commit(repo.path, manifest, json.dumps(main_skills))
+    repo.git("push", "-q", "origin", "main")
+    return {"item": item, "clean": where,
+            "kept": {(where, manifest): task_skills, (repo.path, manifest): main_skills},
+            "problem": f"Merging main into fix/tidy-readme conflicts in {manifest}.",
+            "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
+
+
+def _antigravity_hooks_conflict(env):
+    manifest = ".agents/hooks.json"
+    def client_hooks(command):
+        return {"client": {"SessionStart": [{"type": "command", "command": command}]}}
+
+    env.commit(env.repo.path, manifest, json.dumps(client_hooks("echo original")))
+    task_hooks, main_hooks = client_hooks("echo task"), client_hooks("echo main")
+    item, where = env.start_fix({manifest: json.dumps(task_hooks)})
+    env.commit(env.repo.path, manifest, json.dumps(main_hooks))
+    env.repo.git("push", "-q", "origin", "main")
+    return {"item": item, "clean": where,
+            "kept": {(where, manifest): task_hooks, (env.repo.path, manifest): main_hooks},
+            "problem": f"Merging main into fix/tidy-readme conflicts in {manifest}.",
+            "next": "forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme"}
 
 
 def _bad_dismissal(env):
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+    env.reviews(blocked(finding("P0", "Not done: The readme opens with a greeting")))
     item = env.start_fix()[0]
     env.close(item)
     return {"item": item, "args": ["--dismiss", "1", "--because", "it is fine"],
-            "problem": "Each --dismiss needs a finding number from the latest review and its own "
+            "problem": "Each --dismiss needs an open finding number from the item's review and its own "
                        "--because that starts with the file:line proving that finding wrong.",
             "next": 'forge close tidy-readme --dismiss <n> --because "<file:line> <reason>"'}
 
 
-def _stale_dismissal(env):
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+def _dismissal_of_replaced_finding(env):
+    # A dismissal request for the earlier finding leaves the distinct new defect open.
+    env.reviews(blocked(finding("P1", "The greeting is missing")),
+                blocked(finding("P0", "A different defect")))
     item, where = env.start_fix()
     env.close(item)
     env.commit(where, "app.py", "print('hello again')\n")
     return {"item": item, "args": ["--dismiss", "1", "--because", "app.py:1 it greets here"],
-            "problem": "The branch changed since the review those finding numbers came from.",
-            "next": "forge close tidy-readme"}
+            "problem": "The review left serious findings open: finding 2 (A different defect).",
+            "next": 'forge work tidy-readme, or forge close tidy-readme --dismiss <n> '
+                    '--because "<file:line> <reason>"'}
 
 
 def _dismissal_cites_no_such_line(env):
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+    env.reviews(blocked(finding("P1", "The greeting is missing")))
     item = env.start_fix()[0]  # app.py has one line
     env.close(item)
     return {"item": item, "args": ["--dismiss", "1", "--because", "app.py:3 it greets here"],
@@ -383,7 +517,7 @@ def _dismissal_cites_no_such_line(env):
 
 
 def _dismissal_cites_no_such_file(env):
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting")))
+    env.reviews(blocked(finding("P1", "The greeting is missing")))
     item = env.start_fix()[0]
     env.close(item)
     return {"item": item, "args": ["--dismiss", "1", "--because", "greet.py:1 it greets here"],
@@ -403,24 +537,31 @@ def _helper_not_pinned(env):
 
 def _task_row_missing(env):
     return {"item": env.start_task("T9")[0],
-            "problem": "plans/SHOP.md has no usable Tasks row for T9.",
-            "next": "fix that row in plans/SHOP.md, then forge close SHOP/T9"}
+            "problem": "The story doc of SHOP has no task T9.",
+            "next": "forge next"}
 
 
 GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _red_check,
          _red_check_not_named, _skipped_named_check, _pending_check_not_named, _pending_check,
-         _missing_required_check, _github_api_error, _no_checks_named,
-         _not_started, _merge_conflict, _bad_dismissal, _stale_dismissal,
+         _missing_required_check, _github_api_error,
+         pytest.param(_unnamed_check_run, marks=pytest.mark.platform),
+         pytest.param(_unnamed_commit_status, marks=pytest.mark.platform), _no_checks_named,
+         _not_started, _merge_conflict, _antigravity_skills_conflict, _antigravity_hooks_conflict,
+         _bad_dismissal, _dismissal_of_replaced_finding,
          _dismissal_cites_no_such_line, _dismissal_cites_no_such_file, _helper_not_pinned,
          _task_row_missing]
 
 
 @pytest.mark.parametrize("case", GATES, ids=lambda case: case.__name__.strip("_"))
-def test_2_gates_check_outcomes(env, case):
+def test_2_gates_check_outcomes(env, case, request):
+    if case is _github_api_error:
+        request.getfixturevalue("fake_clock")
     want = case(env)
     if want.get("draft"):  # a draft left by an earlier blocked review
         env.open_pr("", draft=True)
     done = env.close(want["item"], *want.get("args", []))
+    for (where, path), manifest in want.get("kept", {}).items():
+        assert json.loads(env.repo.git("show", f"HEAD:{path}", cwd=where)) == manifest
     assert done.returncode == 1, done.stdout + done.stderr
     problem, next_line = done.stderr.splitlines()[-2:]
     assert problem == want["problem"]
@@ -446,36 +587,48 @@ def test_2_gates_check_outcomes(env, case):
 
 @pytest.mark.parametrize("kind", ["task", "fix"])
 def test_18_close(env, kind):
-    toml = env.repo.path / "forge.toml"  # the review kind's model and effort go to Autoreview
+    if kind == "fix":
+        config = (env.repo.path / "forge.toml").read_text("utf-8")
+        env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
+    # This existing close flow exercises the configured human merge after client sign-off.
+    env.commit(env.repo.path, "docs/decisions/0001-client-signoff.md",
+               '---\nstatus: accepted\nconfirmed_by: "A Client"\n---\n')
+    env.repo.git("push", "-q", "origin", "main")
+    toml = env.repo.path / "forge.toml"  # configured review pins override Autoreview defaults
     env.commit(env.repo.path, "forge.toml", toml.read_text("utf-8")
                + '\n[models.review]\nmodel = "gpt-6-astra"\neffort = "high"\n')
     item, where = env.start_task() if kind == "task" else env.start_fix()
+    title = "Saving loses the basket" if kind == "task" else "Not done: The readme opens with a greeting"
     branch = "task/SHOP-T1" if kind == "task" else "fix/tidy-readme"
     moved = env.commit(env.repo.path, "NEWS.md", "The shop opens.\n")  # main moves on meanwhile
     env.repo.git("push", "-q", "origin", "main")
-    env.reviews(blocked(finding("P1", "Not done: A shopper can save a basket"),
+    env.reviews(blocked(finding("P1", title),
                         finding("P2", "Simpler: drop the cache → a dict")))
 
     first = env.close(item)
 
-    # The default branch is merged in first, and Autoreview reviews that head, read-only.
-    assert first.returncode == 1
+    # An unrelated main move stays out of the branch; Autoreview still reads its actual head.
+    assert first.returncode == 1, first.stdout + first.stderr
     [call] = env.review_calls()
-    env.repo.git("merge-base", "--is-ancestor", moved, call["head"])  # raises if main wasn't merged
+    assert env.repo.git("merge-base", moved, call["head"]) != moved
     options = dict(zip(call["args"][::2], call["args"][1::2]))
-    assert {name: options[name] for name in ("--mode", "--base", "--engine", "--max-priority",
-                                             "--model", "--thinking")} == {
-        "--mode": "branch", "--base": "origin/main", "--engine": "codex", "--max-priority": "P3",
-        "--model": "codex=gpt-6-astra", "--thinking": "codex=high"}
+    # The old contract passed origin/main, which a clone could resolve to stale local main.
+    # The reviewer now gets the exact fetched remote commit.
+    assert {name: options[name] for name in ("--mode", "--base", "--engine", "--max-priority")} == {
+        "--mode": "branch", "--base": env.repo.git("rev-parse", "origin/main"),
+        "--engine": "codex", "--max-priority": "P3"}
+    assert options["--model"] == "codex=gpt-6-astra"
+    assert options["--thinking"] == "codex=high"
     assert "--json-output" in options
     assert [codex["head"] for codex in env.codex_calls()] == [call["head"]]  # it read that tree
     # The instructions: scope and what's outside it, the Done-when items (only covered ones
     # block), the tests with the test-audit rule, and the Simpler rule with New moving parts.
-    prompt = options["--prompt"]
+    prompt = env.prompt()
     if kind == "task":
         scope, rest = prompt.split("outside that scope")
         outside, rest = rest.split("## Done when")
-        covered, context = rest.split("context only")
+        # The later design guidance can also describe a folder as context only.
+        covered, context = rest.split("context only", 1)
         assert "- app.py" in scope and "- other.py" in outside and "app.py" not in outside
         assert "- 1. A shopper can save a basket." in covered and "Not done: <the item>" in covered
         assert "- 2. A saved basket comes back after sign-in." in context
@@ -485,12 +638,38 @@ def test_18_close(env, kind):
                      "`Not done: The readme opens with a greeting`"):
             assert line in prompt
     assert "## Test audit" in prompt and "`Simpler: <what to cut> → <what replaces it>`" in prompt
+    # A required fix finding gets a repair even when the ordinary limit is one review.
+    if kind == "fix":
+        assert title in first.stderr and "Ask the human" not in first.stderr
+        env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
+        env.commit(where, "app.py", "print('hello again')\n")
+        stopped = env.close(item)
+        assert stopped.returncode == 1 and "reached the round limit with open findings" in stopped.stderr
+        accepted = env.close(item, "--resolve", "accept", "--reason", "Keep this greeting for now")
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        [create] = env.gh_calls("pr", "create")
+        published = body(env.gh_calls("pr", "edit")[-1])
+        # Close publishes a draft before review; the clean fix then becomes ready.
+        assert "--draft" in create
+        assert env.gh_calls("pr", "ready")
+        assert "dismissed because Human accepted the remaining finding: Keep this greeting for now" in published
+        assert f"Finding 1 (P1): {title} (app.py:1)" in published
+        assert "Simpler: drop the cache → a dict" in published
+        assert "blocks the merge" not in published
+        assert accepted.stdout.splitlines()[-1] == (
+            f"Ready: {item} has a clean review and green checks. A human merges its pull request.")
+        assert env.repo.git("status", "--porcelain", cwd=where) == ""
+        assert env.repo.git("ls-remote", "origin", branch).split()[0] == env.repo.git(
+            "rev-parse", "HEAD", cwd=where)
+        return
     # A serious finding blocks, so the pull request opens as a draft; the advisory one is listed;
     # the result is committed and pushed.
     [create] = env.gh_calls("pr", "create")
     assert create[2] == "--draft" and not env.gh_calls("pr", "ready")
-    assert "1. P1 Not done: A shopper can save a basket (app.py:1): blocks the merge" in body(create)
-    assert "2. P2 Simpler: drop the cache → a dict (app.py:1): advisory" in body(create)
+    assert f"- Finding 1 (P1): {title} (app.py:1): blocks the merge" in body(create)
+    assert "- Finding 2 (P2): Simpler: drop the cache → a dict (app.py:1): Gain 2, Work 1, Harm 1" in body(create)
     assert env.repo.git("status", "--porcelain", cwd=where) == ""
     assert env.repo.git("ls-remote", "origin", branch).split()[0] == env.repo.git(
         "rev-parse", "HEAD", cwd=where)
@@ -503,30 +682,58 @@ def test_18_close(env, kind):
 
     # A dismissal cites the line that proves the finding wrong; the committed review still covers
     # the head (only state moved it), so no new round runs, and close waits for green checks.
+    # Inspect this invocation's checks, without earlier closes satisfying the assertion.
+    env.gh.log.write_text("", encoding="utf-8")
     second = env.close(item, "--dismiss", "1", "--because", "app.py:1 the basket is saved here")
     assert second.returncode == 0, second.stderr
     assert len(env.review_calls()) == 1
-    assert ("1. P1 Not done: A shopper can save a basket (app.py:1): dismissed because app.py:1 "
+    assert (f"- Finding 1 (P1): {title} (app.py:1): dismissed because app.py:1 "
             "the basket is saved here") in body(env.gh_calls("pr", "edit")[-1])
     assert second.stdout.splitlines()[-1] == (
         f"Ready: {item} has a clean review and green checks. A human merges its pull request.")
     # The checks close waited for are on the pushed head, and nothing was committed after them.
     pushed = env.repo.git("ls-remote", "origin", branch).split()[0]
     assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
-    assert all(f"/commits/{pushed}/" in call[-1] for call in env.gh_calls("api")[-2:])
-    # Right after the checks are green, close marks the draft ready for review.
-    assert env.gh.calls()[-3:] == [*env.gh_calls("api")[-2:], ["pr", "ready", "7"]]
+    check_reads = env.gh_calls("api", path=f"/commits/{pushed}/check-runs?")
+    status_reads = env.gh_calls("api", path=f"/commits/{pushed}/status?")
+    assert check_reads and status_reads
+    # Before, ready was the final call. Close now publishes CI completion before ready and
+    # the human merge wait after it; those body updates must not move ready ahead of checks.
+    seen_checks, seen_status = False, False
+    for call in env.gh.calls():
+        seen_checks |= call in check_reads
+        seen_status |= call in status_reads
+        if call == ["pr", "ready", "7"]:
+            assert seen_checks and seen_status
+            break
+    else:
+        pytest.fail("Close did not make the pull request ready after its checks")
+    published = body(env.gh_calls("pr", "edit")[-1])
+    assert "## How it went" in published
+    assert "CI passed" in published
+    assert "waiting for the owner (ongoing)" in published
 
-    # A new commit needs a new round; the older result and its dismissal no longer count, so the
-    # finding blocks again and the ready pull request goes back to a draft.
+    # A new commit needs a new round. The old contract dropped every dismissal; now a matching
+    # file and title keeps it. A new P0 in normal use stops in round two and returns the PR to a draft.
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
+    env.reviews(blocked({**finding("P0", "Saving deletes the basket"),
+                         "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving deletes the basket."},
+                        finding("P2", "Simpler: drop the cache → a dict")))
     env.commit(where, "app.py", "print('saved twice')\n")
     third = env.close(item)
     assert third.returncode == 1
     rounds = env.review_calls()
     assert len(rounds) == 2 and rounds[1]["head"] != rounds[0]["head"]
-    assert "dismissed" not in body(env.gh_calls("pr", "edit")[-1])
+    # Only the repeated advice is settled: it was known below the bar from the earlier round.
+    assert [line for line in body(env.gh_calls("pr", "edit")[-1]).splitlines() if "dismissed" in line] == [
+        "- Finding 2 (P2): Simpler: drop the cache → a dict (app.py:1): dismissed because known: "
+        "below the bar (live with); Gain 2, Work 1, Harm 1"]
     assert env.gh_calls("pr", "ready") == [["pr", "ready", "7"], ["pr", "ready", "7", "--undo"]]
+
+    # Round two holds the P0 for the owner before another close can publish it.
+    assert f"Review round 2 of {item} reached the round limit with open findings, so Forge stopped." in third.stderr
+    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
+    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
 
     # A repo that allows no drafts (a private one on GitHub's free plan): the pull request opens,
     # and stays, ready for review, and forge-pr-check still blocks its merge.
@@ -549,9 +756,9 @@ def test_18_close(env, kind):
 
 # --- criterion 19: the functional check -----------------------------------------------------
 
-MISSING_CHECK = finding("P1", "Not done: functional check", "show.py")
-HOLLOW_CHECK = {**MISSING_CHECK, "body": "The check says only 'it works'; nothing was exercised."}
-STALE_CHECK = {**MISSING_CHECK, "body": "The only check is in an older commit's message."}
+MISSING_CHECK = finding("P1", "Gate: functional check", "show.py")
+HOLLOW_CHECK = {**MISSING_CHECK, "body": "Gain 4, Work 2, Harm 1\nThe check says only 'it works'; nothing was exercised."}
+STALE_CHECK = {**MISSING_CHECK, "body": "Gain 4, Work 2, Harm 1\nThe only check is in an older commit's message."}
 
 
 @pytest.mark.parametrize("task, answer, refused", [
@@ -561,7 +768,7 @@ STALE_CHECK = {**MISSING_CHECK, "body": "The only check is in an older commit's 
     ids=["missing", "hollow", "stale", "user-facing-clean", "not-user-facing", "empty-commit"])
 def test_19_functional_check(env, task, answer, refused):
     # A user-facing task's review is told to report a missing or hollow functional check as a P1
-    # `Not done`; close refuses on that finding and passes once the check is there.
+    # `Gate`; close refuses on that finding and passes once the check is there.
     if task == "empty":
         return _empty_commit_check(env)
     item, where = env.start_task(task, {"show.py": "print('basket')\n"})
@@ -573,11 +780,11 @@ def test_19_functional_check(env, task, answer, refused):
         env.commit(where, "show.py", "print('saved basket twice')\n", "Tidy the basket")
     env.reviews(answer)
     done = env.close(item)
-    assert ("`Not done: functional check`" in env.prompt()) is (task == "T2")
+    assert ("`Gate: functional check`" in env.prompt()) is (task == "T2")
     if refused:
         assert done.returncode == 1
         assert done.stderr.splitlines()[-2] == (
-            "The review left serious findings open: finding 1 (Not done: functional check).")
+            "The review left serious findings open: finding 1 (Gate: functional check).")
         assert "None: the worker's last commit message has no `Functional check:`" in env.prompt()
         [create] = env.gh_calls("pr", "create")
         assert check not in env.prompt() and check not in body(create)
@@ -608,7 +815,7 @@ def _empty_commit_check(env):
 # --- criterion 27: the pull request's title and summary ----------------------------------------
 
 @pytest.mark.parametrize("kind, title, summary", [
-    ("task", "Save a basket", "Shoppers can save their basket with one click"),
+    ("task", "Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click"),
     ("fix", "Readme greets new readers", "The readme opens with a greeting")])
 def test_27_title_and_summary(env, kind, title, summary):
     item, where = env.start_task() if kind == "task" else env.start_fix()
@@ -616,17 +823,28 @@ def test_27_title_and_summary(env, kind, title, summary):
     assert env.close(item).returncode == 0
     [create] = env.gh_calls("pr", "create")
     assert create[create.index("--title") + 1] == title
-    assert "--draft" not in create  # a clean review opens ready for review
-    assert body(create).splitlines()[0] == summary
+    # Close now opens a draft before review, then makes it ready after both gates pass.
+    assert "--draft" in create
+    assert env.gh_calls("pr", "ready") == [["pr", "ready", "7"]]
+    assert body(create).splitlines()[1] == f"Done when: {summary}"
+    assert "CI passed" in body(create)
+    assert "waiting for the owner (ongoing)" in body(create)
 
     # Someone adds a line under Forge's block; the next round replaces only the block.
     edited = body(create) + "Checked by hand on the staging shop.\n"
     env.open_pr(edited)
     env.commit(where, "app.py", "print('tidied')\n")
     assert env.close(item).returncode == 0
-    [edit] = env.gh_calls("pr", "edit")
+    # Before, only review changes updated the body. CI completion and the ongoing owner wait
+    # now refresh How it went too; every refresh must preserve the user's text outside the block.
+    edit = env.gh_calls("pr", "edit")[-1]
     assert "--title" not in edit
     begin, end = "<!-- forge:begin -->", "<!-- forge:end -->"
     assert body(edit).split(begin)[0] == edited.split(begin)[0]
     assert body(edit).split(end)[1] == edited.split(end)[1]
     assert "Simpler (existing): the old loop" in body(edit) and body(edit).count(begin) == 1
+    assert "## How it went" in body(edit)
+    assert "CI passed" in body(edit)
+    assert "waiting for the owner (ongoing)" in body(edit)
+    # This old fixture has no worker-start or earlier review counters to establish ordinals.
+    assert len(re.findall(r"^Round unknown:", body(edit), re.M)) == 2

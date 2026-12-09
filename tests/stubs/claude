@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Stub claude: records its arguments, folder and brief, prints one line like a worker, and exits
-with STUB_CLAUDE_EXIT (0 by default)."""
+"""Stub claude: records its arguments, folder and brief, prints one line like a worker, inside the result event claude ends with, and exits
+with STUB_CLAUDE_EXIT (0 by default). With STUB_CLAUDE_LEAVE set, it writes that file in its folder
+and leaves it uncommitted; with STUB_CLAUDE_COMMIT_FROM=<n>, from its nth call it commits
+everything in its folder, as a worker does. Like claude, it keeps each --session-id it starts, for its
+folder, in claude-sessions.json beside it, and refuses to --resume an ID it doesn't have.
+Explicit --resume IDs can cross folders; --continue instead selects the current folder."""
+import atexit
 import io
 import json
 import os
@@ -8,10 +13,66 @@ import pathlib
 import sys
 
 here = pathlib.Path(__file__).resolve().parent
+args = sys.argv[1:]
+# Plugin maintenance and version queries do not start a model turn.
+if args == ["--version"]:
+    print("2.1.291 (Claude Code)")
+    sys.exit(0)
+if args[:1] == ["plugin"]:
+    if args == ["plugin", "marketplace", "list", "--json"]:
+        print(json.dumps([{"name": "symphony-forge", "source": "github",
+                           "repo": "vrknetha/symphony-forge"}]))
+    elif args == ["plugin", "list", "--json"]:
+        print(json.dumps([{"id": "symphony-forge@symphony-forge", "scope": "user", "enabled": True,
+                           "version": "1.2.6"}]))
+    sys.exit(0)
 # The brief arrives as UTF-8 whatever the console code page (Windows would read it as cp1252).
 brief = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8").read()
-call = {"args": sys.argv[1:], "cwd": os.getcwd(), "brief": brief}
+# Like claude -p --output-format stream-json: JSON events go out as printed, and unless one is
+# the result, it ends with a result event holding the plain text it printed.
+class Said:
+    def __init__(self, out):
+        self.out, self.line, self.text, self.ended = out, "", "", False
+
+    def write(self, text):
+        self.line += text
+        while "\n" in self.line:
+            line, self.line = self.line.split("\n", 1)
+            if line.startswith("{"):
+                self.ended = self.ended or '"type": "result"' in line
+                self.out.write(line + "\n")
+            else:
+                self.text += line + "\n"
+        return len(text)
+
+    def flush(self):
+        self.out.flush()
+
+
+said = Said(sys.stdout)
+if "--output-format" in args:
+    sys.stdout = said
+    atexit.register(lambda: said.ended or said.out.write(
+        json.dumps({"type": "result", "result": said.text + said.line}) + "\n"))
+call = {"args": args, "cwd": os.getcwd(), "brief": brief}
 with open(here / "claude-calls.jsonl", "a", encoding="utf-8") as calls:
     calls.write(json.dumps(call) + "\n")
+store = here / "claude-sessions.json"
+sessions = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
+if "--resume" in args:
+    session = args[args.index("--resume") + 1]
+    if session not in sessions:
+        print(f"No conversation found with session ID: {session}", file=sys.stderr)
+        sys.exit(1)
+if "--session-id" in args:
+    sessions[args[args.index("--session-id") + 1]] = os.getcwd()
+    store.write_text(json.dumps(sessions), encoding="utf-8")
+if os.environ.get("STUB_CLAUDE_LEAVE"):
+    pathlib.Path(os.environ["STUB_CLAUDE_LEAVE"]).write_text("half done\n", encoding="utf-8")
+if len((here / "claude-calls.jsonl").read_text(encoding="utf-8").splitlines()) >= int(
+        os.environ.get("STUB_CLAUDE_COMMIT_FROM") or 0) > 0:
+    import subprocess
+    subprocess.run(["git", "add", "-A"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "Worker round"], check=True)
 print("stub claude: built it")
 sys.exit(int(os.environ.get("STUB_CLAUDE_EXIT", "0")))

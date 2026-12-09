@@ -1,0 +1,82 @@
+{
+  "branch": "task/FORGE-TESTQUAL-1-LINT",
+  "chat": {
+    "approval": "10c7b46e0abf7e63454fbb0e2020c765bb28c10070ac9fdb1fbf7c1dfaf05663",
+    "claude": null,
+    "conversation": "01a231dc-6783-77b3-86fd-fcbf54fdab18",
+    "head": null,
+    "start": "38754967b72658dc9e81197474a554817315c7dc"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/starter/.oxlintrc.json",
+      "file": "src/forge/templates/starter/.oxlintrc.json",
+      "gain": 4,
+      "harm": 2,
+      "line": 341,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Playwright expect-expect rule rejects Forge's required checkScreen tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "169caaa3efd80224a10b6b95e110e9b23dd91c37c011d99f191c09a644f7546a",
+    "changed": "a5196e60f0ef7cf5ca06c43f3144823ee3d15c38d78a88cc2574f55348a12bd2",
+    "commit": "8212e4b24ab39006566b68a3b1df1e2a58fcc582",
+    "dismissals": [],
+    "findings": [],
+    "id": "4173a99d-a66a-47bd-8551-7313a11e16f1",
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T13:42:55.055241+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T13:47:34.610247+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:24:55.791884+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:42:16.004768+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:47:17.055823+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:56:59.367136+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T15:04:44.027366+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T15:10:27.735710+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "34b006e2-ff09-4384-8807-67fbe40d5a8f",
+    "head": "f97d99696e899cb62154cf39082a4f5e1ed35480",
+    "keys": {},
+    "round": 3
+  },
+  "worker": "codex"
+}

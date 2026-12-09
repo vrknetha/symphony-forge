@@ -1,0 +1,80 @@
+{
+  "approval": {
+    "at": "2026-12-01T12:24:56.949330+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01X6g5S4n2Hqe2DSjSKaAiuX",
+    "hash": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "round": 10,
+    "runtime": "claude",
+    "session": "c8745298-216f-41d1-8625-bee80a12af2b"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2305d-9035-7560-adba-0c657f0cb992",
+    "head": null,
+    "start": "2fac2ae2fa6259ac0fa354a0602d0563d86b7bae"
+  },
+  "doc": "plans/FORGE-PROVIDER-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-12T15:50:13.481414+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-12T16:27:15.010449+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-12T16:54:20.252061+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-12T17:16:32.063684+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-12T17:31:42.483311+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-13T02:19:30.252100+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-13T03:30:14.858129+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-11-27T18:04:36.087979+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-27T18:19:43.612170+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-28T00:53:09.504005+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-12-01T11:42:17.226614+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T11:59:17.739283+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T12:12:13.913633+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T12:24:56.949898+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Builds and tests run on separate cloud machines when the laptop is full",
+  "touches": 3
+}

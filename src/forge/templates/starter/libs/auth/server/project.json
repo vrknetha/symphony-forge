@@ -1,0 +1,15 @@
+{
+  "name": "@app/auth-server",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "oxlint libs/auth/server" }
+    }
+  },
+  "sourceRoot": "libs/auth/server/src",
+  "tags": [
+    "type:server",
+    "scope:auth"
+  ]
+}

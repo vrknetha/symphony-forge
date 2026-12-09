@@ -1,0 +1,60 @@
+"""Close publishes after review and requires both review and CI before Ready."""
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from test_close import CLEAN, blocked, env, finding, run  # noqa: F401
+
+STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
+
+
+@pytest.mark.parametrize("review_clean", [True, False], ids=["clean", "blocked"])
+def test_1_close_publishes_after_review_and_ready_needs_both(env, review_clean):
+    item, where = env.start_task()
+    env.reviews(CLEAN if review_clean else blocked(finding("P1", "Greeting is missing")))
+    helper = Path(os.environ["AUTOREVIEW"])
+    # Observe real Git and the GitHub edge at review launch; the observer does not decide
+    # either outcome. The branch and pull request must wait until the review finishes.
+    observer = '''
+remote = subprocess.run(["git", "ls-remote", {origin!r}, "task/SHOP-T1"],
+                        capture_output=True, text=True).stdout.strip()
+gh_log = Path({gh_log!r})
+Path({observed!r}).write_text(json.dumps({{"remote": remote,
+    "github": gh_log.read_text() if gh_log.exists() else ""}}))
+'''.format(origin=env.repo.git("remote", "get-url", "origin"),
+           gh_log=str(env.repo.bin / "gh-calls.jsonl"), observed=str(env.tmp / "observed.json"))
+    helper.write_text(helper.read_text().replace('args = sys.argv[1:]', observer + '\nargs = sys.argv[1:]'))
+
+    # Review once, then let the same head's CI progress from pending through red to green.
+    # Every close still uses the real command; no repeated repo/review setup is needed to
+    # prove the check gate. The fixture sets FORGE_CHECKS_WAIT=0, so pending looks once.
+    for tests in ([None, "failure", "success"] if review_clean else ["success"]):
+        env.checks([run("tests", tests, "in_progress" if tests is None else "completed"),
+                    run("forge-pr-check")])
+        before_commit_reads = env.gh_calls("api", path="/commits/")
+        closed = env.close(item)
+        assert (closed.returncode == 0) == (review_clean and tests == "success"), closed.stderr
+        assert ("Ready:" in closed.stdout) == (review_clean and tests == "success")
+        edits = env.gh_calls("pr", "edit")
+        assert edits
+        body = Path(edits[-1][edits[-1].index("--body-file") + 1]).read_text()
+        assert ("Review: clean" in body) == review_clean
+        assert ("The review found serious problems." in body) == (not review_clean)
+        pushed = env.repo.git("ls-remote", "origin", "task/SHOP-T1").split()[0]
+        assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
+        if review_clean:
+            for endpoint in ("check-runs", "status"):
+                path = f"/commits/{pushed}/{endpoint}"
+                reads_before = sum(call[-1].split("?")[0].endswith(path)
+                                   for call in before_commit_reads)
+                assert len(env.gh_calls("api", path=path)) > reads_before
+        # GitHub remembers the draft created by the first round; later rounds edit it.
+        env.open_pr(body, draft=closed.returncode != 0)
+
+    seen = json.loads((env.tmp / "observed.json").read_text())
+    assert not seen["remote"], "Close published the branch before saving its review"
+    calls = [json.loads(line) for line in seen["github"].splitlines()]
+    assert not any(call[:2] == ["pr", "create"] for call in calls)
+    assert len(env.review_calls()) == 1

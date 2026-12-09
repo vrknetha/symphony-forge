@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "improve\tsrc/forge/box_ssh.py\tThe box removal message implies that turning it off moves builds back to the laptop.",
+      "kind": "improve",
+      "path": "src/forge/box_ssh.py",
+      "line": 207,
+      "text": "The box removal message implies that turning it off moves builds back to the laptop.",
+      "from": "worker",
+      "item": "issue-217-the-guide-and-forge-lanes-box",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/machine.py\tThe command listing still describes box setup as being for Codex rounds.",
+      "kind": "improve",
+      "path": "src/forge/machine.py",
+      "line": 39,
+      "text": "The command listing still describes box setup as being for Codex rounds.",
+      "from": "worker",
+      "item": "issue-217-the-guide-and-forge-lanes-box",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

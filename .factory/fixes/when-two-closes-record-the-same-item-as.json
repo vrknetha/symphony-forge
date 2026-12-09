@@ -1,0 +1,65 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/when-two-closes-record-the-same-item-as",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23602-2de1-70b0-a286-f2582a70af34",
+    "head": null,
+    "start": "0f8a6c7dc34a10e6892552518f7ccccb49c13bbe"
+  },
+  "done_when": "Two overlapping closes of the same item with passing checks finish without crashing and leave a complete ready record for the checked commit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "eec48b62d8fd422e2499a75cabb8a2777ded7798bff91bebb9c36d561fc77686",
+    "changed": "bb4f9d7466796db611ac09ca98cface704126a8f77187c0f134eb6390300f327",
+    "commit": "ab9b818125253d315ab8d118eb9ff3be984a1807",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "39a54eec-ce2f-4960-8ed1-4fa9af8d22ac",
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/close.py",
+    "tests/test_merge_ready.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T09:06:36.341649+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:07:19.634943+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:16:06.898743+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:20:23.084159+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:26:02.282760+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "20534a42-a1f2-45f2-81c9-5b147af1e3ed",
+    "head": "a702ed46362bf3a5cb2150cf18d83bc307f1bc51",
+    "keys": {},
+    "round": 1
+  },
+  "why": "When two closes record the same item as ready, one can move the shared temporary file before the other uses it, causing the second close to crash.",
+  "worker": "codex"
+}

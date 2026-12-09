@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tGate: change does not state what new and existing client repos each get",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 1789,
+      "text": "Gate: change does not state what new and existing client repos each get",
+      "from": "review",
+      "item": "a-task-or-fix-with-no-code-on-its-branch",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

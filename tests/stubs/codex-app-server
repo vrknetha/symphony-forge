@@ -9,8 +9,13 @@ the answer is a decline. Its message echoes the config overrides the thread star
 STUB_CODEX_STATUS sets the turn's final status (completed by default; "vanish" exits before the
 turn ends; "hold" never answers thread/start, and "stall" never answers initialize, each ignoring
 stdin for two minutes, as a stuck server would), and STUB_CODEX_NO_USAGE leaves out the token
-counts. STUB_CODEX_TOUCH names a file it writes in the thread's folder during the turn, to stand
-for a reader that changes a file. `--version` prints the version.
+counts. STUB_CODEX_OVERLOADED=<n> fails the first n turns as Codex does when the model is at
+capacity; each turn's start time is logged. STUB_CODEX_TOUCH names a file it writes in the thread's folder during the turn, to stand
+for a reader that changes a file; STUB_CODEX_COMMIT commits the thread's folder after the turn's
+requests, as a worker does, and STUB_CODEX_COMMIT_FROM=<n> does so from the nth turn this stub
+has run. hooks/list lists each hook in the main checkout's .codex/hooks.json as a project hook, once
+CODEX_HOME trusts the project, and trusted unless STUB_CODEX_HOOK_TRUST names another status.
+It resumes a thread as it starts one. `--version` prints the version.
 """
 import json
 import os
@@ -18,7 +23,7 @@ import pathlib
 import sys
 import time
 
-VERSION = "0.156.1"
+VERSION = "0.171.0"
 THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
@@ -42,9 +47,19 @@ def notify(method, **params):
     send(method=method, params=dict(params, stubUnknownField=True))
 
 
-def finish_turn(config, status):
-    item = {"type": "agentMessage", "id": "msg-1", "text": "stub codex: built it with "
-            + json.dumps(config, sort_keys=True) + os.environ.get("STUB_SAY", "")}
+def finish_turn(config, status, overloaded=False, cwd=".", test=None):
+    if test:
+        notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=test)
+        if gate := os.environ.get("STUB_CODEX_WAIT_FOR"):
+            if marker := os.environ.get("STUB_CODEX_WAITING"):
+                pathlib.Path(marker).touch()
+            deadline = time.monotonic() + 60
+            while not pathlib.Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not pathlib.Path(gate).exists():
+                status = "failed"
+    item = {"type": "agentMessage", "id": "msg-1", "text": os.environ.get("STUB_CODEX_TEXT",
+            "stub codex: built it with " + json.dumps(config, sort_keys=True) + os.environ.get("STUB_SAY", ""))}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=item)
     command = {"type": "commandExecution", "id": "cmd-1", "command": "touch ran-stub-ask-1",
                "commandActions": [], "cwd": "/", "status": "declined"}
@@ -66,18 +81,82 @@ def finish_turn(config, status):
         notify("thread/tokenUsage/updated", threadId=THREAD, turnId=TURN,
                tokenUsage={"last": last, "total": last})
     turn = {"id": TURN, "items": [], "status": status, "startedAt": 1, "completedAt": 4}
-    if status == "failed":
+    if overloaded:
+        turn.update(status="failed", error={
+            "message": "Selected model is at capacity. Please try a different model.",
+            "codexErrorInfo": "serverOverloaded"})
+    elif status == "failed":
         turn["error"] = {"message": "stub codex: the model gave up"}
     notify("turn/completed", threadId=THREAD, turn=turn)
+
+
+def hooks(cwd):
+    """Project hooks from the main checkout, as Codex 0.171.0 loads linked worktrees."""
+    import hashlib
+    import re
+
+    import subprocess
+    import tomllib
+
+    # As Codex does, none unless CODEX_HOME's config trusts the cwd or its main checkout.
+    config = pathlib.Path(os.environ.get("CODEX_HOME", "~/.codex"), "config.toml").expanduser()
+    projects = tomllib.loads(config.read_text(encoding="utf-8")).get("projects", {}) \
+        if config.exists() else {}
+    main = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                          cwd=cwd, capture_output=True, text=True).stdout.strip()
+    places = {pathlib.Path(cwd).resolve(), pathlib.Path(main).parent.resolve()}
+    if not any(pathlib.Path(root).resolve() in places and project.get("trust_level") == "trusted"
+               for root, project in projects.items()):
+        return []
+    # Codex's root_checkout_hooks_folder_for_dir replaces worktree hook declarations with
+    # the corresponding main-checkout layer. Forge's hooks live at the repository root.
+    root = pathlib.Path(main).parent if main else pathlib.Path(cwd)
+    path = root.resolve() / ".codex" / "hooks.json"
+    events = json.loads(path.read_text(encoding="utf-8"))["hooks"] if path.exists() else {}
+    return [{"key": f"{path}:{re.sub('(?<!^)(?=[A-Z])', '_', event).lower()}:{g}:{h}",
+             "eventName": event[0].lower() + event[1:], "handlerType": hook["type"],
+             "command": hook.get("command"), "async": hook.get("async", False),
+             "matcher": group.get("matcher"), "timeoutSec": hook.get("timeout", 600),
+             "statusMessage": hook.get("statusMessage"), "additionalContextLimit": None,
+             "sourcePath": str(path), "source": "project", "pluginId": None, "enabled": True,
+             "isManaged": False, "environmentId": None,
+             "displayOrder": 0, "currentHash": "sha256:" + hashlib.sha256(
+                 json.dumps([event, group.get("matcher"), hook]).encode()).hexdigest(),
+             "trustStatus": os.environ.get("STUB_CODEX_HOOK_TRUST", "trusted")}
+            for event, groups in events.items() for g, group in enumerate(groups)
+            for h, hook in enumerate(group["hooks"])]
+
+
+def started():
+    """When this process started: a Windows start time there, the second elsewhere. A process id
+    soon passes to another process once its own has gone, so a test tells its launcher from a
+    later process by this."""
+    if os.name != "nt":
+        import subprocess
+        import time
+
+        said = subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True,
+                              text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+        return int(time.mktime(time.strptime(" ".join(said.split()), "%a %b %d %H:%M:%S %Y")))
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE, *([ctypes.POINTER(wintypes.FILETIME)] * 4))
+    times = [wintypes.FILETIME() for _ in range(4)]
+    kernel32.GetProcessTimes(kernel32.GetCurrentProcess(), *map(ctypes.byref, times))
+    return times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
 
 
 def main():
     if sys.argv[1:] == ["--version"]:
         print("codex-cli " + VERSION)
         return
-    log(pid=os.getpid(), args=sys.argv[1:])
+    log(pid=os.getpid(), started=started(), args=sys.argv[1:],
+        forge_worker=os.environ.get("FORGE_WORKER"))
     status = os.environ.get("STUB_CODEX_STATUS", "completed")
-    cwd, config, asked = ".", None, {}
+    cwd, config, asked, turns = ".", None, {}, 0
     for line in sys.stdin:
         message = json.loads(line)
         if "method" not in message:  # the answer to one of this stub's own requests
@@ -91,12 +170,33 @@ def main():
                 if os.environ.get("STUB_CODEX_TOUCH"):
                     (pathlib.Path(cwd) / os.environ["STUB_CODEX_TOUCH"]).write_text(
                         "changed by the reader\n", encoding="utf-8")
+                test = None
+                if command := os.environ.get("STUB_CODEX_TEST_COMMAND"):
+                    import subprocess
+                    result = subprocess.run(command, cwd=cwd, shell=True, capture_output=True,
+                                            text=True, encoding="utf-8", timeout=60)
+                    test = {"type": "commandExecution", "id": "cmd-test", "command": command,
+                            "commandActions": [], "cwd": cwd,
+                            "status": "completed" if result.returncode == 0 else "failed",
+                            "exitCode": result.returncode,
+                            "aggregatedOutput": result.stdout + result.stderr}
+                ran = sum("turn_started" in line for line in LOG.read_text(encoding="utf-8").splitlines())
+                if os.environ.get("STUB_CODEX_COMMIT") or ran >= int(
+                        os.environ.get("STUB_CODEX_COMMIT_FROM") or 0) > 0:  # a worker commits
+                    import subprocess
+                    subprocess.run(["git", "add", "-A"], cwd=cwd, check=True)
+                    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=cwd).returncode:
+                        subprocess.run(["git", "commit", "-q", "-m", "Worker round"], cwd=cwd,
+                                       check=True, stdout=sys.stderr)
                 if status == "vanish":
                     return
-                finish_turn(config, status)
+                finish_turn(config, status,
+                            turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd, test)
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
+        if method == "thread/resume":
+            method = "thread/start"  # resumed as it starts one
         if "id" not in message:  # a notification, such as initialized
             continue
         if method == "initialize":
@@ -117,11 +217,28 @@ def main():
             reply(message, {"approvalPolicy": params.get("approvalPolicy", "on-request"),
                             "approvalsReviewer": "user", "cwd": cwd,
                             "model": (config or {}).get("model", "stub-model"),
+                            "reasoningEffort": (config or {}).get("model_reasoning_effort"),
                             "modelProvider": "openai", "sandbox": {"type": "dangerFullAccess"},
                             "thread": thread})
+        elif method == "model/list":
+            assert params["includeHidden"] is True
+            model = (config or {}).get("model", "stub-model") if params.get("cursor") else "other-model"
+            reply(message, {"data": [{"id": model, "model": model,
+                                     "displayName": model, "description": "Stub model",
+                                     "hidden": True, "isDefault": False,
+                                     "defaultReasoningEffort": "medium" if params.get("cursor") else "high",
+                                     "supportedReasoningEfforts": [{"reasoningEffort": "medium", "description": "Default"}]}],
+                            "nextCursor": None if params.get("cursor") else "selected-model"})
+        elif method == "hooks/list":
+            listed = [{"cwd": cwd, "hooks": hooks(cwd), "errors": [], "warnings": []}
+                      for cwd in params["cwds"]]
+            log(listed=listed)
+            reply(message, {"data": listed})
         elif method == "thread/name/set":
             reply(message, {})
         elif method == "turn/start":
+            turns += 1
+            log(turn_started=time.time())
             reply(message, {"turn": {"id": TURN, "items": [], "status": "inProgress"}})
             notify("turn/started", threadId=THREAD, turn={"id": TURN, "items": [],
                                                           "status": "inProgress"})

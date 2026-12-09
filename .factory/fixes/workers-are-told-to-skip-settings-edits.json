@@ -1,0 +1,105 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/workers-are-told-to-skip-settings-edits",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a225de-7cc2-7603-80ad-2cf7e99e86ca",
+    "head": null,
+    "start": "048fb41a19796c3884bba08837ddfcc090de674b"
+  },
+  "done_when": "Worker briefs follow Forge\u2019s existing settings permission, the guide explains that an explicit reviewer choice takes priority, and Forge prints the required runner drain on the upgrade\u2019s Next line before installing, with the version-specific step removed from the guide.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 467,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: coordinator guide still forbids worker forge.toml edits on story parts",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 1713,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: change does not say what new and existing client repos each get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9f548b83c02ec6322f83744b7fc768335aac54388435d558ca5c209ce33a047c",
+    "changed": "ae05d088ee49b478a7ac1e8b41b67350f13fa7ab704e02f4e3ec9f1f1632345f",
+    "commit": "518c5321ce20e0ea16640b54096f0ecb96aa5089",
+    "dismissals": [],
+    "findings": [],
+    "id": "0d254bf2-d4f9-499d-ac48-ab0b3d099da4",
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T05:52:43.862382+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T05:54:24.708641+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:04:08.616242+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:04:32.137899+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:09:49.974126+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:22:45.010058+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:26:42.211156+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:32:43.027969+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:37:50.633557+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4adcb9aa-3232-47c5-a085-c22a5f32b52a",
+    "head": "c3a0a9b7a23e8d13117e78bbd86033c78b4bf8c3",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Workers are told to skip settings edits that Forge permits, coordinators can overlook the configured plan reviewer, and people upgrading to v1.2.52 can miss the required runner drain.",
+  "worker": "codex"
+}

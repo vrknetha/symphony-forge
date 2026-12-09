@@ -43,7 +43,7 @@ ALL = "- Metric:, - Baseline:, - Target:, - Check date: YYYY-MM-DD"
 DUE = ["Every story from the Invoices by email spec is done and its check date has passed; "
        "measure share of invoices paid within 30 days.",
        'Next: forge fix start "Record the invoices success result" --done "The invoices spec '
-       'records its result"',
+       'records its result" --kind mechanical',
        'Next: forge spec measure invoices --result "<measured result>"']
 
 
@@ -58,7 +58,7 @@ def _ok(done) -> str:
 
 def _fix(repo, why: str):
     """Start a real fix and return its worktree."""
-    started = _ok(repo.forge("fix", "start", why, "--done", "It is recorded"))
+    started = _ok(repo.forge("fix", "start", why, "--done", "It is recorded", "--kind", "mechanical"))
     path = Path(started.splitlines()[0].rsplit(" in ", 1)[1])
     (path / "docs/specs").mkdir(parents=True, exist_ok=True)
     return path
@@ -68,9 +68,11 @@ def _confirm(repo, fix, slug: str) -> None:
     """Save, read (as `forge read` leaves its notes) and confirm a spec in the fix's worktree."""
     _ok(repo.forge("spec", "save", slug, cwd=fix))
     read_hash = repo.git("hash-object", f"docs/specs/{slug}.md", cwd=fix)
+    # Confirm needs a passing round since FORGE-READLOOP-1; notes without one used to confirm. The
+    # round passes on its text, "No findings.", not on the passed flag.
     (fix / f"docs/specs/{slug}.read.md").write_text(
-        f"---\nreader: codex\nread_at: 2026-09-25T10:00:00+00:00\nread_hash: {read_hash}\n---\n",
-        encoding="utf-8")
+        f"---\nreader: codex\nread_at: 2026-09-25T10:00:00+00:00\nread_hash: {read_hash}\n"
+        "round: 1\npassed: yes\n---\n\n## Round 1\n\nNo findings.\n", encoding="utf-8")
     _ok(repo.forge("spec", "confirm", slug, "--by", "Ravi", cwd=fix))
 
 
@@ -157,11 +159,14 @@ def test_6_forge_next_lists_a_due_check_until_forge_spec_measure_records_it(repo
     assert not set(DUE) & set(_next(repo, monkeypatch, "2026-10-01"))
     _done(repo, "INV-2")
     assert not set(DUE) & set(_next(repo, monkeypatch, "2026-09-30"))
-    # A due check comes before the idle lines, where discovery and the next planning step go.
-    assert _next(repo, monkeypatch, "2026-10-01") == DUE + [
+    # A due check comes before the idle advice and capacity summary.
+    lines = _next(repo, monkeypatch, "2026-10-01")
+    summary = next(i for i, line in enumerate(lines) if line.startswith("Free places: "))
+    assert lines[:summary] == DUE + [
         "No story or fix is in progress.",
-        'Next: forge story new <KEY> "<title>" for an item on plans/roadmap.json',
-        'Next: forge fix start "<why>" --done "<done when>"']
+        'Next: forge start "<idea>"',
+        "Merged and waiting for a release: INV-1, INV-2, Plan invoices by email.",
+    ]
 
     # Recording the result: only in a fix, only on the confirmed text, and the spec stays confirmed.
     record = _fix(repo, "Record the invoices success result")

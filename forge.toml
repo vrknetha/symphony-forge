@@ -1,34 +1,78 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.0.2"
+version = "v1.2.59"
 repo = "forge-source"
 workers = "codex"
-test = "uv run --python 3.11 --with pytest --with pytest-xdist --with pytest-timeout python -m pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread"
+review_backup = "claude"
+merge = "agent"
+test = "uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread"
+fast_test = "uv run --frozen --python 3.11 forge test --pytest {base}"
 checks = ["tests", "forge-pr-check"]
+test_place = "ci"
+test_select = "small"
 interfaces = ["**/routes/**", "**/*.controller.*", "**/migrations/**", "**/schema.*", "**/*.schema.*", "**/cli.*"]
 
-[models.build]
-model = "gpt-6-sol"
+[models.build.codex]
+model = "gpt-6.2-sol"
+effort = "low"
+
+[models.build.claude]
+model = "claude-sonnet-5-5"
+effort = "low"
+subagents = "claude-haiku-5-5"
+subagent_effort = "high"
+
+[models.fix.codex]
+model = "gpt-6.2-sol"
+effort = "low"
+
+[models.fix.claude]
+model = "claude-sonnet-5-5"
+effort = "low"
+subagents = "claude-haiku-5-5"
+subagent_effort = "high"
+
+[models.lite.codex]
+model = "gpt-6.2-sol"
+effort = "low"
+subagents = "gpt-6-luna"
+subagent_effort = "max"
+
+[models.lite.claude]
+model = "claude-sonnet-5-5"
+effort = "low"
+subagents = "claude-haiku-5-5"
+subagent_effort = "high"
+
+[models.explore.codex]
+model = "gpt-6.2-sol"
 effort = "medium"
 subagents = "gpt-6-luna"
 subagent_effort = "max"
 
-[models.fix]
-model = "gpt-6-sol"
-effort = "medium"
-subagents = "gpt-6-luna"
-subagent_effort = "max"
-
-[models.lite]
-model = "gpt-6-sol"
-effort = "medium"
+[models.explore.claude]
+model = "claude-haiku-5-5"
+effort = "high"
 
 [models.grill.codex]
-model = "gpt-6-sol"
-effort = "high"
+model = "gpt-6.1-terra"
+effort = "max"
 
 [models.grill.claude]
-model = "opus"
+model = "claude-sonnet-5-5"
 effort = "high"
 
-[models.review]
-model = "gpt-6-astra"
+[models.design.claude]
+model = "claude-sonnet-5-5"
+effort = "high"
+
+[models.design.codex]
+model = "gpt-6.2-sol"
+effort = "high"
+
+[models.review.codex]
+model = "gpt-6.1-terra"
+effort = "max"
+
+[models.review.claude]
+model = "claude-sonnet-5-5"
+effort = "high"

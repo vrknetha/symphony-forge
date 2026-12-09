@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-11-29T06:13:33.258191+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_012Dg2h84vpShNwXcLCUnYT8",
+    "hash": "6d6e2dcf2d68151bfec54ed681e921aed7ac3f11da42f2407918a9d7697ef49a",
+    "round": 2,
+    "runtime": "claude",
+    "session": "26518c53-7541-418c-a81e-9f4aa1925767"
+  },
+  "doc": "plans/FORGE-GUIDECUT-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-29T05:57:23.174353+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T06:09:05.784742+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T06:11:59.585378+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T06:13:33.258360+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Load Forge guidance when it applies",
+  "touches": 1
+}

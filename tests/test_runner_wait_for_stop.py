@@ -1,0 +1,270 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from contextlib import contextmanager
+
+import pytest
+
+from conftest import _install
+from test_close import env  # noqa: F401
+from test_land import URL, land  # noqa: F401
+from test_runner_moves_approved_work_to_merge import (
+    TWO_PART_PLAN,
+    _install_multi_gh,
+    _runner_exited,
+    _runner_log,
+    _setup_two_part_story,
+    _wait_for,
+    runner_cleanup,  # noqa: F401
+)
+from test_runner_stops_one_item_and_tells_the_owner import _install_notifier
+
+
+STORY = "FORGE-RUNNER-2"
+
+
+def _start_fix(repo, item):
+    started = repo.forge("fix", "start", f"Work on {item}", "--done", "The work is complete",
+                         "--kind", "mechanical", "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+
+
+@contextmanager
+def _waiting(repo, tmp_path):
+    trace = tmp_path / "wait-git.log"
+    output = tmp_path / "wait-output.log"
+    trace.unlink(missing_ok=True)
+    offline = tmp_path / "wait-bin"
+    offline.mkdir(exist_ok=True)
+    gh_called = offline / "gh-called"
+    _install(offline, "gh", f"#!{sys.executable}\nfrom pathlib import Path\n"
+             f"Path({gh_called.as_posix()!r}).touch()\nraise SystemExit(1)\n")
+    with output.open("w+b") as stream, subprocess.Popen(
+        [sys.executable, str(repo.bin / "forge"), "next", "--wait"],
+        cwd=repo.path, env={**os.environ, "FORGE_NO_RUNNER": "1", "FORGE_RUNNER_TICK": "0.05",
+                            "GIT_TRACE": trace.as_posix(), "PATH": f"{offline}{os.pathsep}{os.environ['PATH']}"},
+        stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+    ) as wait:
+        def polled():
+            if wait.poll() is not None:
+                raise AssertionError(output.read_text(encoding="utf-8"))
+            return trace.exists() and trace.read_text(encoding="utf-8").count("git worktree list") >= 2
+
+        try:
+            _wait_for(polled, timeout=20)
+            assert output.read_text(encoding="utf-8") == ""
+            yield wait, output
+        finally:
+            if wait.poll() is None:
+                wait.kill()
+            wait.wait(timeout=10)
+    assert not gh_called.exists()
+
+
+# Done-when 5: a chat sees a new runner stop while an owner stop remains, without GitHub.
+@pytest.mark.platform
+def test_5_wait_returns_on_first_new_stop(land, tmp_path, monkeypatch):
+    repo = land.repo
+    _install_multi_gh(land, tmp_path)
+    _install_notifier(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
+    _start_fix(repo, "first-fix")
+    _start_fix(repo, "second-fix")
+    stopped = repo.forge("stop", "first-fix")
+    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    initial = repo.forge("next", "--wait", timeout=15)
+    assert initial.returncode == 0, initial.stderr
+    assert "first-fix needs you:" in initial.stdout
+    question = "Question: Which label should the fix use?"
+    sdk = repo.bin / "claude_agent_sdk" / "__init__.py"
+    original = sdk.read_text(encoding="utf-8")
+    before_commit = '    if options.permission_mode != "plan" and not int('
+    assert before_commit in original
+    sdk.write_text(original.replace(before_commit,
+        '    if options.permission_mode != "plan" and os.environ.get("STUB_WAIT_QUESTION"):\n'
+        '        yield ResultMessage(session_id=session, result=os.environ["STUB_WAIT_QUESTION"])\n'
+        '        return\n' + before_commit, 1), encoding="utf-8")
+
+    with _waiting(repo, tmp_path) as (wait, output):
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            start.setenv("STUB_WAIT_QUESTION", question)
+            assert repo.forge("lanes").returncode == 0
+        assert wait.wait(timeout=90) == 0
+        assert output.read_text(encoding="utf-8").splitlines() == [
+            "second-fix needs you:",
+            question,
+            'Next: forge work second-fix --note "<answer>"',
+        ]
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+
+    with _waiting(repo, tmp_path) as (wait, output):
+        changed = "Question: Where should that label go?"
+        with monkeypatch.context() as answer:
+            answer.setenv("STUB_WAIT_QUESTION", changed)
+            answered = repo.forge("work", "second-fix", "--note", "Use the short label.")
+            assert answered.returncode == 0 and changed in answered.stdout, answered.stdout + answered.stderr
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        assert wait.wait(timeout=90) == 0
+        assert changed in output.read_text(encoding="utf-8")
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+
+    with _waiting(repo, tmp_path) as (wait, output):
+        with monkeypatch.context() as answer:
+            answer.setenv("STUB_WAIT_QUESTION", question)
+            repeated = repo.forge("work", "second-fix", "--note", "Put it in the heading.")
+            assert repeated.returncode == 0 and question in repeated.stdout, repeated.stdout + repeated.stderr
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        assert wait.wait(timeout=90) == 0
+        assert question in output.read_text(encoding="utf-8")
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+
+    with _waiting(repo, tmp_path) as (wait, output):
+        answered = repo.forge("work", "second-fix", "--note", "Use the short label.")
+        assert answered.returncode == 0, answered.stdout + answered.stderr
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        assert wait.wait(timeout=90) == 0
+        assert output.read_text(encoding="utf-8").splitlines() == [
+            "second-fix needs you:",
+            f"second-fix is ready; a human merges its pull request: {URL}",
+            f"Next: merge {URL}",
+        ]
+    stopped = repo.forge("stop", "second-fix")
+    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+
+
+# Done-when 6: init ships the chat and age rules, and saved stops survive until merge.
+def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch):
+    client, remote = tmp_path / "client", tmp_path / "client.git"
+    repo.git("init", "-q", "--bare", "-b", "main", str(remote))
+    repo.git("init", "-q", "-b", "main", str(client))
+    repo = repo.at(client)
+    repo.git("remote", "add", "origin", str(remote))
+    gh.respond("api", stdout="{}")
+    gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
+               stdout='{"message":"Branch not protected","status":"404"}')
+    initialized = repo.forge("init", "--actions", "yes")
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    for family in ("claude", "codex"):
+        path = repo.path / f".{family}/skills/forge/SKILL.md"
+        guide = " ".join(path.read_text(encoding="utf-8").split())
+        assert "forge next --wait" in guide and "new stops, merges, and failures" in guide
+        assert "In Codex, use a short yield and wait on the returned terminal session." in guide
+        assert "In Antigravity, use a short async yield in the sandbox and check the command until it exits." in guide
+        assert "Restart the wait in the same coordinator chat after handling the results." in guide
+        assert "If it says `No work is left.`, wait for new work" in guide
+        assert "recorded activity in the last seven days" in guide
+    monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
+    _start_fix(repo, "saved-fix")
+    monkeypatch.setenv("FORGE_NOW", "2026-11-09T00:00:00+00:00")
+    idle = repo.forge("next", "--wait", timeout=20)
+    assert idle.returncode == 0, idle.stderr
+    assert idle.stdout.strip() == "No work is left."
+    # Independent compatibility fixture: an owner stop saved before --wait existed.
+    saved = '{"stopped": ["saved-fix"], "told": {}}'
+    record = repo.write(".git/forge/runner.json", saved)
+    synced = repo.forge("sync")
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    assert record.read_text(encoding="utf-8") == saved
+    initial = repo.forge("next", "--wait", timeout=15)
+    assert initial.returncode == 0, initial.stderr
+    assert "saved-fix needs you:" in initial.stdout
+    with _waiting(repo, tmp_path):
+        pass
+    _start_fix(repo, "next-fix")
+    assert repo.forge("stop", "next-fix").returncode == 0
+    repo.git("update-ref", "refs/remotes/origin/main", "refs/heads/fix/saved-fix")
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-saved-fix")))
+    batch = repo.forge("next", "--wait", timeout=15)
+    assert batch.returncode == 0, batch.stderr
+    assert "next-fix needs you:" in batch.stdout and "Merged saved-fix." in batch.stdout
+    with _waiting(repo, tmp_path):
+        pass
+
+
+# Done-when 7: approval notices distinguish stories and the content the owner approves.
+def test_7_wait_reports_approval_per_story_and_plan(land, tmp_path, monkeypatch):
+    repo = land.repo
+    other = "FORGE-RUNNER-3"
+    _install_multi_gh(land, tmp_path)
+    _install_notifier(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
+    folder = _setup_two_part_story(land, key=STORY)
+    _setup_two_part_story(land, key=other)
+    reason = "The plan is ready for your approval."
+
+    def run_to_stops(expected):
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_log(land).count(f"[stop {STORY} ") == expected,
+                  timeout=30, detail=lambda: _runner_log(land))
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
+
+    run_to_stops(1)
+    batch = repo.forge("next", "--wait", timeout=15)
+    assert batch.returncode == 0, batch.stderr
+    for key in (STORY, other):
+        assert f"{key} needs you:\n{reason}" in batch.stdout
+
+    plan = f"plans/{STORY}.md"
+    land.commit(folder, plan, TWO_PART_PLAN.replace("First part is done.", "First part can be used."),
+                "Revise the first acceptance criterion")
+    digest = repo.git("hash-object", plan, cwd=folder)
+    land.commit(folder, f"plans/{STORY}.read.md",
+                f"---\nround: 1\nread_hash: {digest}\n---\n\n## Round 1\n\nNo findings.\n",
+                "Read the revised plan")
+    repo.git("push", "-q", "origin", f"story/{STORY}", cwd=folder)
+    stopped_part = f"{STORY}/ONE"
+    stopped = repo.forge("stop", stopped_part)
+    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    run_to_stops(2)
+    revised = repo.forge("next", "--wait", timeout=15)
+    assert revised.returncode == 0, revised.stderr
+    assert f"{STORY} needs you:\n{reason}" in revised.stdout
+    assert f"{stopped_part} needs you:" in revised.stdout
+    assert f"{other} needs you:" not in revised.stdout
+
+
+# Done-when 8: a fresh stop reports again after the owner starts a repair round.
+@pytest.mark.platform
+def test_8_wait_reports_repeated_failure_after_work(land, tmp_path, monkeypatch):
+    repo = land.repo
+    _install_multi_gh(land, tmp_path)
+    _install_notifier(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
+    item = "repeat-fix"
+    _start_fix(repo, item)
+
+    def stopped(times):
+        with monkeypatch.context() as start:
+            start.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_log(land).count(f"[stop {item} ") == times
+                  and _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
+
+    stopped(1)
+    first = repo.forge("next", "--wait", timeout=15)
+    assert first.returncode == 0, first.stderr
+    assert f"Next: forge work {item}" in first.stdout and "exit code 3" in first.stdout, first.stdout
+    with _waiting(repo, tmp_path):
+        pass
+    repaired = repo.forge("work", item)
+    assert repaired.returncode != 0 and "exit code 3" in repaired.stderr, repaired.stdout + repaired.stderr
+    stopped(2)
+    repeated = repo.forge("next", "--wait", timeout=10)
+    assert repeated.returncode == 0, repeated.stderr
+    assert repeated.stdout == first.stdout

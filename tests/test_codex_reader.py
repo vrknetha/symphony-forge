@@ -14,20 +14,24 @@ from pathlib import Path
 
 from conftest import _install
 from test_codex_record import _crash, _down, _held
-from test_codex_worker import MODELS_REFUSAL, NOW, ROOT, _lines, _sent, _stub, _toml
+from test_codex_worker import MODELS_REFUSAL, NOW, QUIET, ROOT, _lines, _sent, _stub, _toml
 from test_codex_worker import sdk_data  # noqa: F401  (a fixture)
 from test_setup import _fresh_client
 from test_story import DOC, new_story, setup
 from test_worker import calls as claude_calls
 
+import pytest
+
 STORY = "FORGE-WARM-1"
-GRILL = {"grill.codex": {"model": "gpt-6-sol", "effort": "high"},
+GRILL = {"grill.codex": {"model": "gpt-6.1-terra", "effort": "max"},
          "grill.claude": {"model": "opus", "effort": "high"}}
 COORDINATOR = ("Forge can't tell which app is coordinating, so it can't pick the other one to "
                "read.\nNext: run forge read SHOP from Claude Code or Codex\n")
 
 
+@pytest.mark.platform
 def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_data, tmp_path):
+    monkeypatch.setenv("STUB_CODEX_RESUME", "1")
     monkeypatch.setenv("FORGE_NOW", NOW)
     setup(repo, keys=("SHOP", "WISH"))
     _install(repo.bin, "codex-app-server",
@@ -35,10 +39,11 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     program = repo.bin / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")
     monkeypatch.setenv("CODEX_BIN", str(program))
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
-    # Codex trusts no project here: a read-only turn with approvals "never" can't write, so a read
-    # needs no trust.
     (tmp_path / "codex-home").mkdir()
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
+    # Codex runs project hooks, Forge's guard among them, only in a project it trusts.
+    ((tmp_path / "codex-home") / "config.toml").write_text(
+        f'[projects.{json.dumps(str(repo.path))}]\ntrust_level = "trusted"\n', encoding="utf-8")
     stub, claude = repo.bin / "codex-app-server.jsonl", repo.bin / "claude-calls.jsonl"
     version = repo.forge("--version").stdout.split()[-1]
     shop = new_story(repo, "SHOP")
@@ -61,19 +66,20 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     assert repo.forge("read", "SHOP").stderr == COORDINATOR
     assert unchanged() and not stub.exists() and not claude.exists()
 
-    # Under Claude Code the reader is Codex, and the grill kind needs Codex's own entry; the grill
-    # kind has one entry per family.
+    # Under Claude Code the reader is Codex. The grill kind accepts only per-family entries,
+    # and Antigravity adds a family to the list in the refusal.
     monkeypatch.delenv("CODEX_THREAD_ID")
-    for models, problem in (
-            ({"grill.claude": GRILL["grill.claude"]}, "it has no [models.grill.codex], which this work uses"),
-            ({"grill": GRILL["grill.claude"]},
-             "models.grill has one entry per family, codex and claude, so it can't set model")):
-        toml.write_text(_toml(version, "claude", models), encoding="utf-8")
-        assert repo.forge("read", "SHOP").stderr == MODELS_REFUSAL.format(problem)
+    toml.write_text(_toml(version, "claude", {"grill": GRILL["grill.claude"]}), encoding="utf-8")
+    assert repo.forge("read", "SHOP").stderr == MODELS_REFUSAL.format(
+        "models.grill has one entry per family, codex, claude and antigravity, so it can't set model")
     toml.write_text(_toml(version, "claude", GRILL), encoding="utf-8")
     assert unchanged() and not stub.exists()
 
-    # A failed turn, and a file changed during the read, leave the notes and the state unchanged.
+    # Started reads keep a durable chat binding; failed and discarded findings stay unaccepted.
+    def unaccepted() -> bool:
+        return (state.read_text("utf-8") == planned and "read_hash:\n" in notes.read_text("utf-8")
+                and "## Round " not in notes.read_text("utf-8"))
+
     monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
     failed = repo.forge("read", "SHOP")
     assert failed.stderr == ("The cold read of plans/SHOP.md failed: Codex reported the turn "
@@ -85,7 +91,7 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
                                 "was discarded.\nNext: git status, then forge read SHOP\n")
     monkeypatch.delenv("STUB_CODEX_TOUCH")
     (shop / "scratch.txt").unlink()
-    assert unchanged()
+    assert unaccepted()
 
     if os.name != "nt":  # the crash is made with POSIX signals
         # A crashed read leaves its Codex processes behind, and doctor stops them though the
@@ -95,30 +101,33 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
         _crash(crashed, saved)
         assert ("- Stopped the Codex processes that a crashed forge read SHOP left.\n"
                 in repo.forge("doctor", cwd=shop).stdout)
-        assert _down(server) and _down(saved["driver"]["pid"]) and unchanged()
+        assert _down(server) and _down(saved["driver"]["pid"]) and unaccepted()
+        claude.unlink(missing_ok=True)  # doctor's sign-in check calls Claude; the read itself must not
 
     # The read: a "Grill" conversation in the story's checkout, read-only with approvals "never"
     # at its start and on its turn, on the grill kind's models. Codex's text becomes the notes.
     win = str(shop).replace("/", "\\")  # the checkout spelled with backslashes, as a Windows reader cites it
-    monkeypatch.setenv("STUB_SAY", f" see {shop.resolve()}/plans/SHOP.md, {shop}/docs/a.md and {win}\\docs\\c.md")
+    monkeypatch.setenv("STUB_CODEX_TEXT",
+                       f"1. See {shop.resolve()}/plans/SHOP.md, {shop}/docs/a.md and {win}\\docs\\c.md")
     read = repo.forge("read", "SHOP")
     assert read.returncode == 0, read.stdout + read.stderr
     starts, turns = _sent(stub, "thread/start"), _sent(stub, "turn/start")
-    assert len(starts) == len(turns) == 3
+    assert len(starts) == 1 and len(turns) == 3
+    assert all(resume["threadId"] == "thr-stub-1" and "model_reasoning_effort" not in resume["config"]
+               for resume in _sent(stub, "thread/resume"))
     assert all((start["sandbox"], start["approvalPolicy"]) == ("read-only", "never")
-               and start["config"] == {"model": "gpt-6-sol", "model_reasoning_effort": "high"}
+               and start["config"] == {**QUIET, "model": "gpt-6.1-terra", "model_reasoning_effort": "max"}
                and Path(start["cwd"]).resolve() == shop.resolve() for start in starts)
-    assert all((turn["sandboxPolicy"]["type"], turn["approvalPolicy"]) == ("readOnly", "never")
+    assert all((turn["sandboxPolicy"]["type"], turn["approvalPolicy"], turn["effort"])
+               == ("readOnly", "never", "max")
                for turn in turns)
-    assert _sent(stub, "thread/name/set")[-1]["name"] == "Grill · SHOP · plans/SHOP.md"
+    assert _sent(stub, "thread/name/set")[-1]["name"] == "Read · SHOP"
     written = notes.read_text("utf-8")
     # The reader gets exactly the bytes whose hash the notes record: one read, after the baseline.
     data = doc.read_bytes()
     blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
     assert data.decode("utf-8") in turns[-1]["input"][0]["text"]
-    for fact in (f"read_hash: {blob}", "reader: codex (gpt-6-sol)", f"read_at: {NOW}",
-                 '1. stub codex: built it with {"model": "gpt-6-sol", "model_reasoning_effort": '
-                 '"high"}'):
+    for fact in (f"read_hash: {blob}", "reader: codex (gpt-6.1-terra)", f"read_at: {NOW}"):
         assert fact in written, written
     assert json.loads(state.read_text("utf-8"))["status"] == "read"
     turn_log = repo.path / ".git" / "forge" / "threads" / "read" / "SHOP.log"
@@ -136,13 +145,11 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
 
     # Absolute paths under the checkout become repo-root paths in the notes, for either reader.
     assert str(shop.resolve()) not in written and str(shop) not in written and win not in written
-    assert "see /plans/SHOP.md, /docs/a.md and /docs/c.md" in written
+    assert "1. See /plans/SHOP.md, /docs/a.md and /docs/c.md" in written
 
-    # Recording the amendment runs no model, so it needs no coordinator.
+    # The old contract recorded an amendment here with --amended; FORGE-READLOOP-1 removed it.
     monkeypatch.delenv("CLAUDECODE")
     before = len(_stub(stub))
-    assert repo.forge("read", "SHOP", "--amended").returncode == 0
-    assert len(_stub(stub)) == before and not claude.exists()
 
     # Under Codex the reader is Claude, read-only, on the grill kind's model and effort.
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-coordinator")
@@ -151,27 +158,50 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     (repo.bin / "claude-says.md").write_text(f"1. see {wish.resolve()}/docs/b.md\n", encoding="utf-8")
     assert repo.forge("read", "WISH").returncode == 0
     [call] = claude_calls(claude)
-    assert call["args"] == ["-p", "--model", "opus", "--effort", "high", "--permission-mode", "plan"]
+    # The SDK replaces the CLI transport and preserves the reader's settings and session.
+    assert call["options"]["permission_mode"] == "plan"
+    assert call["options"]["model"] == "opus"
+    assert call["options"]["effort"] == "high"
+    assert call["options"]["session_id"]
     assert Path(call["cwd"]).resolve() == wish.resolve()
     wished = (wish / "plans" / "WISH.read.md").read_text("utf-8")
     assert "reader: claude (opus)" in wished and "see /docs/b.md" in wished
     (repo.bin / "claude-says.md").unlink()
-    monkeypatch.delenv("STUB_SAY")
+    monkeypatch.delenv("STUB_CODEX_TEXT")
     assert len(_stub(stub)) == before
 
-    # forge init writes the models table, grill with an entry per family, and no single model key;
-    # an old one refuses.
+    # forge init writes the models table, grill and design with an entry per family, and no single model key;
+    # an old one gets the ordinary unknown-key refusal. Codex work uses GPT-6.2 Sol;
+    # Codex read and review entries use Sol high; new Claude reviews use Opus high.
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr
     written = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
     assert "model" not in written
+    # Lite keeps first fix rounds; explore now owns read-only work with separate host defaults.
     assert written["models"] == {
-        "build": {"model": "opus", "effort": "high"}, "fix": {"model": "opus", "effort": "high"},
-        "lite": {"model": "sonnet", "effort": "medium"},
-        "grill": {"codex": {"model": "gpt-6-sol", "effort": "high"},
-                  "claude": {"model": "opus", "effort": "high"}},
-        "review": {"model": "gpt-6-astra"}}
+        "build": {"codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                  "claude": {"model": "claude-sonnet-5-5", "effort": "low",
+                             "subagents": "claude-haiku-5-5", "subagent_effort": "high"}},
+        "fix": {"codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                "claude": {"model": "claude-sonnet-5-5", "effort": "low",
+                           "subagents": "claude-haiku-5-5", "subagent_effort": "high"}},
+        "lite": {"codex": {"model": "gpt-6.2-sol", "effort": "low",
+                           "subagents": "gpt-6-luna", "subagent_effort": "max"},
+                 "claude": {"model": "claude-sonnet-5-5", "effort": "low",
+                            "subagents": "claude-haiku-5-5", "subagent_effort": "high"}},
+        "explore": {"codex": {"model": "gpt-6.1-terra", "effort": "medium",
+                              "subagents": "gpt-6-luna", "subagent_effort": "max"},
+                    "claude": {"model": "claude-haiku-5-5", "effort": "high"},
+                    "antigravity": {"model": "gemini-4-neon", "effort": "low"}},
+        "grill": {"codex": {"model": "gpt-6.2-sol", "effort": "high"},
+                  "claude": {"model": "claude-sonnet-5-5", "effort": "high"}},
+        "review": {"codex": {"model": "gpt-6.2-sol", "effort": "high"},
+                   "claude": {"model": "claude-opus-5-5", "effort": "high"}},
+        "light_review": {"codex": {"model": "gpt-6.2-sol", "effort": "high"}},
+        "design": {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
+                   "codex": {"model": "gpt-6.2-sol", "effort": "high"}},
+    }
     toml.write_text(f'version = "{version}"\nmodel = "opus"\n', encoding="utf-8")
     old = repo.forge("doctor", cwd=shop)
-    assert old.stderr == ("forge.toml's model setting is now the [models] table.\n"
-                          "Next: ask your agent to move it into forge.toml's [models] table\n")
+    assert old.stderr == ("forge.toml is not usable: 'model' is not a forge.toml key.\n"
+                          "Next: forge doctor\n")

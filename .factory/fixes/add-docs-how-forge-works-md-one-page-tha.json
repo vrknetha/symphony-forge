@@ -1,0 +1,45 @@
+{
+  "base": "b6ed4a7a5f79b4de37de5c3b8d76cfe96482349a",
+  "branch": "fix/add-docs-how-forge-works-md-one-page-tha",
+  "done_when": "docs/how-forge-works.md has the ten stage sections with the five points each, true to Astra's outline, and README.md links to it from the factory floor section",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4e1e9ef1a8576e33f9e657a4430411b2f95398c978abdb826170e35ac8d46167",
+    "changed": "3c8493a3ad5d2f3237eedbbe5d25fa1c1ae52cc7bfdd188cddd26217864ad87f",
+    "commit": "5e28ce4a619034d42659d6ff8f9219a196b5fa93",
+    "dismissals": [],
+    "findings": [],
+    "id": "8771df96-d16b-4128-b12e-dc701531766e",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T12:57:22.559331+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T12:57:48.684498+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T13:01:10.850083+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "937dddb72dc2ce0f52af9b3b73341740928486cc",
+    "keys": {},
+    "round": null
+  },
+  "tool": "antigravity",
+  "why": "Add docs/how-forge-works.md, one page that walks through every stage of Forge in order (owner, 30 Nov 2026), and link it from the README's 'On the factory floor' section with one sentence. Follow Astra's outline in /Users/ravikiranvemula/Workdir/forge-handoff-files/ask-astra-howitworks.log exactly for content and facts: ten sections (Idea, Plan, Cold read, Your approval, Build, Review, Tests, Merge, Release, Ideas tracked until shipped), each with the same five short points (what happens; who does it and on which model; what you do; what can stop it and what then; where to look). Keep Astra's facts, drop its file:line links from the reader text (keep at most one 'Details' link per section to docs/guide.md or docs/commands.md). Write for easy reading: short sentences, plain words for a non-native reader, each technical term explained once, no hype, no emoji, no contrast slogans, headings a visitor can scan, at most one table. Do not change any other file except that one README sentence.",
+  "worker": "antigravity"
+}

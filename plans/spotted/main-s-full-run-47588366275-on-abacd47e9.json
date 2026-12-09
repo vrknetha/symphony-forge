@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_handover_guide.py\tNot done: Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test\tmain-s-full-run-47588366275-on-abacd47e9",
+      "kind": "bug",
+      "path": "tests/test_handover_guide.py",
+      "line": 65,
+      "text": "Not done: Main's full test suite passes on the merge commit, and no guide rule that the shorter-guides story kept loses its test",
+      "from": "blocking",
+      "item": "main-s-full-run-47588366275-on-abacd47e9",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

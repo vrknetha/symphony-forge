@@ -3,14 +3,22 @@ permission for a fix to go over the fix limit. Also the story-doc reading that w
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
+import os
 import re
+import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
 from forge import repo
 from forge.repo import git, refuse, run
+
+IDEAS = "plans/ideas.md"  # a carried idea is not work
+COORDINATOR_GUIDES = frozenset({
+    "src/forge/templates/skill.md", "docs/commands.md",
+    ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
+})
 
 REFUSALS = {
     "bad_task": ("{item!r} is not a task; a task is named KEY/TASK.", "forge next"),
@@ -18,17 +26,44 @@ REFUSALS = {
                'forge story new {key} "<title>"'),
     "no_task": ("The story doc of {key} has no task {task}.", "forge next"),
     "not_approved": ("Story {key} is not approved yet.", "forge next"),
+    "dropped": ("Story {key} is dropped, so its parts stop.", "forge next"),
     "changed": ('"What changes for you" or "Done when" of story {key} changed after its approval, '
                 "so it needs a new approval.", "forge next"),
-    "started": ("{item} is already started on {branch}.", "forge work {item}"),
+    "started": ("{item} is already started on {branch}{person}.", "forge {command} {item}"),
     "waiting": ("{item} waits for {deps} to merge first.", "forge next"),
+    "base_not_started": ("{item} builds on {base}, which hasn't started yet.", "forge task start {base}"),
+    "base_local": ("{item} waits for {base} to publish reviewed changes.", "forge close {base}"),
+    "base_not_built": ("{item} builds on {base}, whose latest changes haven't passed review.", "forge close {base}"),
+    "base_stacked": ("{item} waits for {base}, which builds on {below}, so it starts once {below} merges.", "forge next"),
+    "base_behind": ("{item} waits for {base} to include the merge of {below} from {default}.", "forge close {base}"),
+    "base_older": ("{item} waits for {base}, which runs an older Forge release, so it starts once {base} merges.", "forge next"),
+    "two_bases": ("{item} waits for {deps}, so it starts once all but one of them merge.", "forge next"),
     "overlap": ("{item} would change {paths}, which {other} is changing and hasn't merged yet.",
                 "forge close {other}"),
     "fix_lines": ("A fix needs a one-line why and a one-line done-when.",
                   'forge fix start "<why>" --done "<done when>"'),
+    "fix_placeholder": ("Find the problem to solve does not name a problem to fix. Nothing started.",
+                        'forge start "<the idea you want to explore>"'),
+    "fix_kind": ("A prototype fix needs --kind ui, backend or mechanical.",
+                 'forge fix start "<why>" --done "<done when>" --kind <kind>'),
     "not_fix": ("{branch} is not a fix, and allow-large works only inside a fix's folder.",
                 'cd <the fix folder> && forge fix allow-large "<reason>"'),
+    "worker_allow": ("A worker cannot allow a fix past the five-file limit: stop and report this refusal "
+                     "to the coordinator, who records the allowance between rounds.", "forge next"),
     "no_reason": ("The permission needs a one-line reason.", 'forge fix allow-large "<reason>"'),
+    "bad_slug": ("{slug!r} is not a fix name; a fix name is lowercase words joined by hyphens.",
+                 'forge fix start "<why>" --done "<done when>" --slug <name>'),
+    "amend_lines": ("A new done-when needs one line of text and a one-line reason.",
+                    'forge fix amend {fix} --done "<done when>" --because "<why>"'),
+    "amend_choice": ("Use either --done to replace the Done-when or --append to add to it.",
+                     'forge fix amend {fix} --append "<text>" --because "<why>"'),
+    "settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
+                 "The branch keeps its change.",
+                 'forge fix amend {item} --done "<done when naming forge.toml>" --because "<why>"'),
+    "task_settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
+                      "The branch keeps its change.",
+                      "In this task checkout, name forge.toml in the plan's covered Done-when details "
+                      "and commit the plan, then forge close {item}"),
 }
 
 
@@ -53,7 +88,7 @@ def rows(doc: dict[str, str]) -> dict[str, dict[str, str]]:
         return {}
     header = [cell.strip() for cell in lines[0].split("|")]
     table = (dict(zip(header, (cell.strip() for cell in line.split("|")))) for line in lines[2:])
-    return {row.get("ID", ""): row for row in table}
+    return {row.get("ID", "").strip("` "): row for row in table}
 
 
 def cell_list(cell: str) -> list[str]:
@@ -62,11 +97,91 @@ def cell_list(cell: str) -> list[str]:
     return [item for item in items if item.lower() not in ("", "none", "—", "-")]
 
 
-def approval_hash(text: str) -> str:
+def approval_hash(text: str) -> str | None:
     """The hash an approval binds: "What changes for you" and "Done when", nothing else."""
-    doc = sections(text)
-    both = f"{doc.get('What changes for you', '')}\n{doc.get('Done when', '')}"
-    return hashlib.sha256(both.encode("utf-8")).hexdigest()
+    from forge import story
+
+    return story.approval_hash(text)
+
+
+def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
+    """Publish a task's owner choice in its builder plan and bring it to the worker."""
+    from forge import read_notes, score, story
+
+    match = repo.ITEM.fullmatch(item)
+    if not match or not match["task"]:
+        return False  # fixes already carry their Done-when and choice in their own record
+    key, name = match["key"], match["task"]
+    branch, rel = f"story/{key}", f"plans/{key}.md"
+    retry = f'forge close {item} --resolve {choice} --reason {repo.quote(reason)}'
+    if git("status", "--porcelain", cwd=top):
+        raise repo.Refused("Commit or stash the task's changes before updating its plan.", retry)
+    git("fetch", "-q", "origin", cwd=top)
+    source = story.plan_ref(top, key)
+    folder = story.stories_here(top).get(key)
+    if folder is None:
+        if git("branch", "--list", branch, cwd=top):
+            main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+            folder = main.parent / f"{main.name}-story-{key}"
+            git("worktree", "add", "-q", str(folder), branch, cwd=top)
+        else:
+            folder = story.add_worktree(top, branch, source)
+    if git("status", "--porcelain", cwd=folder):
+        raise repo.Refused("Commit or stash the story's changes before updating its plan.", retry)
+    updated = run("git", "merge", "-q", "--ff-only", source, cwd=folder)
+    if updated.returncode:
+        raise repo.Refused("The local and published story plans diverged; reconcile them first.", retry)
+    path = folder / rel
+    text = path.read_text(encoding="utf-8")
+    row = rows(sections(text))[name]
+    note = f"Owner's {choice} choice for {name}: {' '.join(reason.split())}"
+    # A failed push or task merge can be retried without creating another follow-up.
+    if note not in text:
+        moved_notes = ""
+        notes = folder / f"plans/{key}.read.md"
+        if choice == "split":
+            existing = rows(sections(text))
+            followup, number = f"{name}-FOLLOWUP", 2
+            while followup in existing:
+                followup, number = f"{name}-FOLLOWUP-{number}", number + 1
+            following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
+                         "What it delivers": " ".join(reason.split()).replace("|", "/"), "After": name}
+            lines = text.splitlines(keepends=True)
+            index = next(i for i, line in enumerate(lines)
+                         if line.lstrip().startswith("|") and
+                         line.strip().strip("|").split("|")[0].strip("` ") == name)
+            lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
+            text = "".join(lines)
+            review = (repo.read_state(item, top) or {}).get("review") or {}
+            numbers = read_notes.split_numbers(top, item, score.open_findings(review))
+            if numbers and notes.is_file():
+                moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
+        more = story.details(text)
+        for covered in (int(n) for n in re.findall(r"\d+", row["Covers"])):
+            more[covered] = (more.get(covered, "") + "\n   " + note).strip()
+        body = "\n".join(f"{n}. {entry}" for n, entry in sorted(more.items())) + "\n\n"
+        found = story.DETAILS.search(text)
+        if found:
+            text = text[:found.start(1)] + body + text[found.end(1):]
+        else:
+            if not story.BUILDERS.search(text):
+                text = text.rstrip() + "\n\n## For the builders\n"
+            text = text.rstrip() + "\n\n### Done-when details\n\n" + body
+        story.parse(text, folder, key=key)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        paths = [rel]
+        if moved_notes:
+            notes.write_text(moved_notes, encoding="utf-8", newline="\n")
+            paths.append(notes.relative_to(folder).as_posix())
+        repo.commit_state(f"Record the owner's {choice} choice in the plan", *paths, top=folder)
+    git("push", "-q", "-u", "origin", branch, cwd=folder)
+    merged = run("git", "merge", "-q", "--no-edit", branch, cwd=top)
+    if merged.returncode:
+        if not run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
+            git("merge", "--abort", cwd=top)
+        raise repo.Refused("The updated story plan conflicts with this task; merge the story branch first.",
+                           f"git merge {branch}, resolve and commit, then {retry}")
+    return True
 
 
 # --- branches, checkouts and the default branch ----------------------------------------
@@ -77,23 +192,56 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
     kind, _, name = branch.partition("/")
     if kind == "task":  # task/<KEY>-<TASK>: both may hold hyphens, so try every split
         items = [f"{name[:i]}/{name[i + 1:]}" for i, char in enumerate(name) if char == "-"]
-    else:  # forge/<name> is migrate's fix branch
+    else:  # Older fix records can use forge/<name>.
         items = [name] if kind in ("story", "fix", "forge") else []
     for item in items:
-        if repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None:
+        if (repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None
+                and (kind != "task" or state.get("branch") == branch)):
             return item, state
     return None
 
 
+def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
+    """Refuse unlisted settings changes without editing the branch."""
+    if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
+            "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
+        return
+    head = git("show", "HEAD:forge.toml", cwd=top)
+    current = tomllib.loads(head)
+    incoming = tomllib.loads(git("show", f"origin/{default}:forge.toml", cwd=top))
+    current.pop("version", None)
+    incoming.pop("version", None)
+    if current == incoming:
+        return
+    refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
+
+
+def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
+    """Only this item's own Done-when can permit forge.toml edits."""
+    done = state.get("done_when", "")
+    if (match := repo.ITEM.fullmatch(item))["task"]:
+        from forge import story
+
+        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
+        row = rows(sections(text)).get(match["task"], {})
+        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
+        try:
+            parsed = story.parse(text)
+        except ValueError as exc:
+            refuse(story.REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
+        done = "\n".join(story.item(parsed, n, True) for n in parsed["done"] if n in covers)
+    return "forge.toml" in done
+
+
 def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    git("fetch", "-q", "--prune", "origin")
+    git("fetch", "-q", "--prune", "--tags", "origin")
     return f"origin/{repo.default_branch()}"
 
 
-def show(ref: str, rel: str) -> str | None:
+def show(ref: str, rel: str, top: Path | None = None) -> str | None:
     """A file's text at a commit, or None when it isn't there."""
-    done = run("git", "show", f"{ref}:{rel}")
+    done = run("git", "show", f"{ref}:{rel}", cwd=top)
     return done.stdout if done.returncode == 0 else None
 
 
@@ -103,15 +251,210 @@ def _folder(name: str) -> Path:
     return main.parent / f"{main.name}-{name}"
 
 
+def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
+               allow_native: bool = True) -> None:
+    """Check the selected builder before changing the item. Starts need the runner's SDK."""
+    from forge import agent_tools, antigravity, routing
+
+    config = repo.config(top) if ref == "HEAD" else repo._with_local(repo.default_config(top, ref), top)
+    config = routing.routed(top, config, ref)
+    tools = config["tools"]
+    if family != "antigravity" and tools not in ("both", family):
+        source = repo.LOCAL if "tools" in config.get("local", {}) else "forge.toml"
+        raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
+                           f"run it again with --tool {tools}, or without --tool")
+    if config["boxes"] == "ssh":
+        return
+    native = (allow_native and family != "antigravity" and repo.coordinator() == family
+              and os.environ.get("FORGE_RUNNER") != "1"
+              and (family != "codex" or config["codex_fast"] != "off"))
+    driver = agent_tools.tool(family, native=native)
+    if problem := driver.health():
+        raise repo.Refused(problem, antigravity.INSTALL if driver.route == "cli" else "forge doctor --fix")
+
+
+def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
+            tool: str | None = None) -> Path | None:
+    """Find the item's checkout, or make one from its published state."""
+    from forge import owner_choices, story
+
+    top = repo.root()
+    for branch, tree in story.worktrees(top).items():
+        state = repo.read_state(item, tree)
+        if state and state.get("branch") == branch:
+            if tool:
+                check_tool(tree, item, tool)
+            if not allow_size:
+                owner_choices.require_size(tree, state)
+            return tree
+    for branch in branches:
+        if run("git", "fetch", "-q", "origin", branch, repo.replayed_tags(branch), cwd=top).returncode:
+            continue
+        remote = f"origin/{branch}"
+        state = story.json_of(show(remote, repo.state_path(item), top))
+        if state.get("branch") != branch:
+            continue
+        if "/" not in item and state.get("status") == "dropped":
+            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
+        if tool:
+            check_tool(top, item, tool, ref=remote)
+        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
+        if git("branch", "--list", branch, cwd=top):
+            git("worktree", "add", "-q", str(path), branch, cwd=top)
+            if run("git", "merge", "--ff-only", "--no-overwrite-ignore", remote, cwd=path).returncode:
+                raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.",
+                                   f"forge work {item}")
+        else:
+            git("worktree", "add", "-q", "--track", "-b", branch, str(path), remote, cwd=top)
+        if not allow_size:
+            owner_choices.require_size(path, state)
+        return path
+    return None
+
+
 def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[str, Any],
-                  message: str) -> Path:
-    """Make the branch in its own worktree and commit the item's state there."""
+                  message: str, carry: tuple[str, list[str]] | None = None) -> Path:
+    """Make the branch in its own worktree and commit the item's state there, after a first
+    commit of the files `carry` names from its branch."""
     path = _folder(folder)
     git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), base)
     rel = repo.write_state(item, repo.add_step({**state, "status": "started", "branch": branch},
                                                "start"), path)
+    if carry:  # after the state, so the git hooks know the branch
+        # Copying files alone would lose the story's starter and approval after cleanup.
+        git("update-ref", f"refs/tags/forge-plan/{branch}", carry[0], "", cwd=path)
+        git("checkout", carry[0], "--", *carry[1], cwd=path)
+        key = item.split("/")[0]
+        entries = json.loads(show(carry[0], "plans/roadmap.json") or "{}").get("items", [])
+        entry = next((entry for entry in entries if entry["key"] == key), None)
+        if entry and key not in {entry["key"] for entry in repo.roadmap(path)}:
+            from forge import story
+            carry[1].extend(story.add_to_roadmap(path, [entry]))
+        repo.commit_state(f"Bring in the approved plan from {carry[0]}", *carry[1], top=path)
     repo.commit_state(message, rel, top=path)
+    publish_start(path, branch)
     return path
+
+
+def _task_next(item: str, path: Path) -> str:
+    """Check the profile after its worktree exists, before telling an SSH user to work."""
+    if not os.environ.get("SSH_CONNECTION"):
+        return f"Next: forge land {item}"
+    from forge import antigravity, routing
+
+    config = routing.routed(path, repo.config(path))
+    if config["boxes"] == "ssh" or repo.worker_family(config, False) != "antigravity":
+        return f"Next: forge land {item}"
+    signed_in, reason = antigravity.signed_in(path, mode="full", again=f"forge work {item}")
+    if signed_in is False:
+        return ("Antigravity's full profile for this worktree is not signed in.\n"
+                f"Next: {reason}")
+    if signed_in is None:
+        return (f"Forge could not check Antigravity's sign-in for this worktree: {reason}.\n"
+                f"Next: cd {repo.quote(str(path))} && forge doctor")
+    return f"Next: forge land {item}"
+
+
+def publish_start(top: Path, branch: str) -> None:
+    """Create the remote claim only if nobody else has made it."""
+    # Keep the original commit reachable after squash merges and branch cleanup.
+    tag = f"refs/tags/forge-start/{branch}"
+    git("update-ref", tag, "HEAD", "", cwd=top)
+    pushed = run("git", "push", "-q", "--atomic", "--set-upstream",
+                 f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
+                 "origin", branch, tag, cwd=top)
+    if pushed.returncode:
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{pushed.stderr.strip()}",
+              file=sys.stderr)
+
+
+def starters(top: Path, ref: str = "--all") -> dict[str, str]:
+    """Names from the commits that started items, never from their later contributors."""
+    log = git("log", ref, "--reverse", "--diff-filter=A", "--no-renames", "--grep=^Start ",
+              "--format=%x00%an%x00", "--name-only", "--", ".factory/stories", ".factory/fixes",
+              cwd=top).split("\0")[1:]
+    found: dict[str, str] = {}
+    for name, paths in zip(log[::2], log[1::2]):
+        for rel in paths.splitlines():
+            if rel.endswith(".json"):
+                found.setdefault(rel, name)
+    return found
+
+
+def github_login(top: Path) -> str | None:
+    def read() -> str | None:
+        result = run("gh", "api", "user", "--jq", ".login", cwd=top)
+        if not result.returncode and result.stdout.strip():
+            return result.stdout.strip()
+        print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        return None
+    return repo.command_fact("GitHub login", top, read)
+
+
+def developer(row: dict[str, Any]) -> str | None:
+    return (row.get("Developer") or "").strip("` ") or None
+
+
+def owner(text: str) -> str | None:
+    found = re.search(r"^Owner:[ \t]*`?([^`\s]+)", text, re.M)
+    return found[1] if found else None
+
+
+def assign(args: argparse.Namespace) -> None:
+    from forge import story
+
+    top, login = repo.root(), args.login
+    match = repo.ITEM.fullmatch(args.item)
+    if not match or not story.KEY.fullmatch(match["key"]):
+        raise repo.Refused("Use a story key or a story key and part to assign work.",
+                           "forge assign <KEY or KEY/TASK> <login>")
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login) or "--" in login:
+        raise repo.Refused("Use a GitHub username with letters, digits and single hyphens, without @.",
+                           "forge assign <KEY or KEY/TASK> <login>")
+    key, part = match["key"], match["task"]
+    main_ref()
+    branch, rel = f"story/{key}", f"plans/{key}.md"
+    source = story.plan_ref(top, key)
+    text = story.show(top, source, rel) or ""
+    tasks = rows(sections(text))
+    if not tasks:
+        raise repo.Refused("This story has no plan. Plan it first, then assign it.", "forge next")
+    if part and part not in tasks:
+        refuse(REFUSALS["no_task"], key=key, task=part)
+    path = story.stories_here(top).get(key)
+    if path and git("status", "--porcelain", cwd=path):
+        raise repo.Refused("The story has local changes. Commit or set them aside before you assign it.",
+                           "forge next")
+    if path is None:
+        if git("branch", "--list", branch, cwd=top):
+            path = _folder(branch.replace("/", "-"))
+            git("worktree", "add", "-q", str(path), branch, cwd=top)
+        else:
+            path = story.add_worktree(top, branch, source)
+    if git("rev-parse", "HEAD", cwd=path) != git("rev-parse", source, cwd=top):
+        updated = run("git", "merge", "--ff-only", source, cwd=path)
+        if updated.returncode:
+            raise repo.Refused("The local and published story differ. Reconcile them before you assign it.",
+                               "forge next")
+    text = (path / rel).read_text(encoding="utf-8")
+    if part:
+        assignments = {tid: developer(row) for tid, row in rows(sections(text)).items()}
+        assignments[part] = login
+        text = story._with_developers(text, assignments, True)
+    elif re.search(r"^Owner:", text, re.M):
+        text = re.sub(r"^Owner:[^\n]*", f"Owner: {login}", text, count=1, flags=re.M)
+    else:
+        # Keep assignment metadata out of the approval's What changes and Done when sections.
+        heading = re.search(r"^## For the builders[ \t]*$", text, re.M)
+        at = heading.end() if heading else text.index("\n")
+        text = text[:at] + f"\nOwner: {login}" + text[at:]
+    (path / rel).write_bytes(text.encode("utf-8"))
+    repo.commit_state(f"Assign the {'part' if part else 'story'} to {login}", rel, top=path)
+    pushed = run("git", "push", "-q", "--set-upstream", "origin", branch, cwd=path)
+    if pushed.returncode:
+        raise repo.Refused("The assignment is local. The push failed: " + pushed.stderr.strip(),
+                           f"git -C {str(path)!r} push origin {branch}")
+    print(f"Assigned the {'part' if part else 'story'} to {login} and published it.")
 
 
 # --- forge task start ------------------------------------------------------------------
@@ -123,18 +466,50 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
+    from forge import design, owner_touches, story  # story imports this module's helpers
     main = main_ref()
-    doc_rel = f"plans/{key}.md"
-    # The story doc lands on the default branch with its first merged task; until then the
-    # story branch holds it, and tasks start from there.
-    base = main if show(main, doc_rel) is not None else f"story/{key}"
-    text = show(base, doc_rel)
+    top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
+    published = story.plan_ref(top, key)
+    old_pin = published != main and repo._older(repo._pin(show(published, "forge.toml") or ""),
+                                                 repo._pin(show(main, "forge.toml") or ""))
+    update_plan = published != main and (old_pin or (show(published, doc_rel) is not None and
+            run("git", "diff", "--name-only", "-z", published, main).stdout == doc_rel + "\0"))
+    # Preview the automatic update without creating a branch, checkout or commit.
+    preview = None
+    folder = story.stories_here(top).get(key)
+    if update_plan and (folder is None or not git("status", "--porcelain", cwd=folder)):
+        merged = run("git", "merge-tree", "--write-tree", published, main)
+        if merged.returncode == 0:
+            preview = merged.stdout.splitlines()[0]
+    notes_rel = f"plans/{key}.read.md"
+    # Published builder assignments stay current even after the first part lands.
+    state_rel = repo.state_path(key)
+    source = preview or story.plan_ref(top, key)
+    text = show(source, doc_rel)
     if text is None:
         refuse(REFUSALS["no_doc"], key=key, default=repo.default_branch())
+    if preview is None:
+        text = story._plan(top, key)
+    try:
+        story.parse(text, repo.root(), key=key)
+    except ValueError as exc:
+        refuse(story.REFUSALS["bad_doc"], doc=doc_rel, problem=exc)
+    design_folder = design.check(top, text, source, required=False)
+    notes = show(source, notes_rel)
+    if story.rounds(notes, show(source, state_rel)):
+        checkout = story.stories_here(repo.root()).get(key)
+        if checkout and source == story_branch:  # edits not committed yet count too
+            story.check_read(key, checkout)
+        digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
+        story.gate(key, doc_rel, notes or "", digest, text)
     tasks = rows(sections(text))
     if task not in tasks:
         refuse(REFUSALS["no_task"], key=key, task=task)
-    approved = (json.loads(show(base, repo.state_path(key)) or "{}").get("approval") or {}).get("hash")
+    record = json.loads(show(source, repo.state_path(key)) or "{}")
+    if record.get("status") == "dropped":
+        refuse(REFUSALS["dropped"], key=key)
+    approval = record.get("approval") or {}
+    approved = approval.get("hash")
     if not approved:
         refuse(REFUSALS["not_approved"], key=key)
     if approved != approval_hash(text):
@@ -143,50 +518,289 @@ def start(args: argparse.Namespace) -> None:
     branch = f"task/{key}-{task}"
     started = _started(main)
     if item in started or _merged(main, item):
-        refuse(REFUSALS["started"], item=item, branch=branch)
-    waiting = [dep for dep in cell_list(tasks[task].get("After", ""))
-               if not _merged(main, f"{key}/{dep}")]
-    if waiting:
-        refuse(REFUSALS["waiting"], item=item, deps=", ".join(f"{key}/{dep}" for dep in waiting))
+        ref = f"origin/{branch}" if show(f"origin/{branch}", repo.state_path(item)) else "--all"
+        name = starters(top, ref).get(repo.state_path(item))
+        state = story.json_of(show(branch, repo.state_path(item)) or
+                              show(f"origin/{branch}", repo.state_path(item)))
+        command = "land" if item in started and state.get("status") == "started" else "work"
+        refuse(REFUSALS["started"], item=item, branch=branch, command=command,
+               person=f" by {name}" if name else "")
+    waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in cell_list(tasks[task].get("After", ""))]
+    waiting = [dep for dep in waiting if not _merged(main, dep)]
     scope = cell_list(tasks[task].get("Scope", ""))
-    for other, theirs in started.items():
-        shared = [path for path in scope if any(_overlap(path, their) for their in theirs)]
+    stacked, refusal = can_start(item, waiting, scope, started, main, top)
+    if refusal:
+        raise refusal
+    blockers = waits_for(item, waiting, scope, started)
+    tool = getattr(args, "tool", None)
+    if tool:
+        check_tool(top, item, tool, ref=stacked or start_base(main, key, tasks[task]), allow_native=False)
+
+    if (published != main and not git("branch", "--list", story_branch)
+            and show(f"origin/{story_branch}", doc_rel) is not None):
+        git("branch", "--track", story_branch, f"origin/{story_branch}")
+    behind = story.plan_behind(top, key, main) if published != main else ""
+    if update_plan:
+        folder = story.stories_here(top).get(key)
+        if folder is None:
+            folder = _folder(f"story-{key}")
+            git("worktree", "add", "-q", str(folder), story_branch)
+        retry = f"forge task start {item}"
+        if old_pin:
+            if not run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode:
+                raise repo.Refused(f"Resolve the merge conflicts, if any, in {folder}, then commit the merge.", retry)
+            if git("status", "--porcelain", cwd=folder):
+                raise repo.Refused(f"Commit or stash the changes in {folder} before updating its Forge release.", retry)
+        if (not git("status", "--porcelain", cwd=folder) and
+                run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode):
+            if published != story_branch:
+                git("merge", "-q", "--ff-only", published, cwd=folder)
+            merged = run("git", "merge", "-q", "--no-edit", main, cwd=folder)
+            if not merged.returncode:
+                reason = "updated its Forge release" if old_pin else "only the story doc differs"
+                print(f"Merged {main} into {story_branch}; {reason}.")
+                behind = ""
+            elif old_pin:
+                if git("diff", "--name-only", "--diff-filter=U", cwd=folder):
+                    raise repo.Refused(f"Resolve the merge conflicts, if any, in {folder}, then commit the merge.", retry)
+                raise repo.Refused(f"Could not update {story_branch}'s Forge release: {merged.stderr.strip()}",
+                                   f"git -C {repo.quote(str(folder))} status; fix the reported problem "
+                                   f"and finish the merge, then {retry}")
+            elif not run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode:
+                git("merge", "--abort", cwd=folder)
+    if behind:
+        sys.exit(behind)  # the same one line forge next prints
+    source = story.plan_ref(top, key)
+
+    assigned = developer(tasks[task]) or owner(text)
+    if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
+        print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
+    base = stacked or start_base(main, key, tasks[task])
+    carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
+             ) if source != base else None
+    state = owner_touches.begin({"tool": tool} if tool else {})
+    if stacked:
+        state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
+    path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
+    on = f" on top of {blockers[0]}" if stacked else ""
+    print(f"Started {item}{on} on {branch} in {path}")
+    print("Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger.")
+    print(_task_next(item, path))
+
+
+def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
+              main: str, top: Path) -> tuple[str | None, repo.Refused | None]:
+    """The shared waiting-part admission rule, returning its base or refusal."""
+    try:
+        key = item.split("/", 1)[0]
+        waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in waiting]
+        waiting = [dep for dep in waiting if not _merged(main, dep, top)]
+        blockers = waits_for(item, waiting, scope, started)
+        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
+            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
+                               "Parts of another story must merge first.", "forge next")
+        stacked = stack_base(item, blockers, main, top)
+        if waiting and not stacked:
+            refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
+        for other, theirs in started.items():
+            if stacked and other == blockers[0]:
+                continue
+            shared = [path for path in scope if any(_overlap(path, their) for their in theirs)]
+            if shared:
+                refuse(REFUSALS["overlap"], item=item, paths=", ".join(shared), other=other)
+        return stacked, None
+    except repo.Refused as error:
+        shared = []
+        for other, theirs in started.items():
+            if other == item:
+                continue
+            for a in scope:
+                for b in theirs:
+                    if _overlap(a, b):
+                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
+                        shared.append(a if not left else b if not right else max((left, right), key=len))
         if shared:
-            refuse(REFUSALS["overlap"], item=item, paths=", ".join(shared), other=other)
+            problem, _, next_step = str(error).partition("\nNext: ")
+            error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",
+                                 next_step, error.code, error.entry)
+        return None, error
 
-    path = _new_checkout(item, branch, f"{key}-{task}", base, {}, f"Start {item}")
-    print(f"Started {item} on {branch} in {path}")
-    print(f"Next: forge work {item}")
+
+def _merge_commit(main: str, item: str, top: Path | None = None) -> str:
+    """The default branch commit that brought this item's state, however it was merged."""
+    return git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", main,
+               "--", repo.state_path(item), cwd=top)
 
 
-def _merged(main: str, item: str) -> bool:
+def forge_merged(main: str, item: str, top: Path | None = None) -> str:
+    """The default branch commit where Forge merged this item, or an empty string."""
+    commit = _merge_commit(main, item, top)
+    if commit and f"Forge-merged: {item}" in git("show", "-s", "--format=%B", commit, cwd=top).splitlines():
+        return commit
+    return ""
+
+
+def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
+    """The single reviewed remote base for a new part; refuse before any start mutation."""
+    top = top or repo.root()
+    if not blockers or repo.config(top)["stack"] == "off" or os.environ.get("FORGE_RUNNER"):
+        return None
+    if any(base.split("/", 1)[0] != item.split("/", 1)[0] for base in blockers):
+        return None
+    if len(blockers) != 1:
+        refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
+    base = blockers[0]
+    ref = "origin/task/" + base.replace("/", "-")
+    state = json.loads(show(ref, repo.state_path(base), top) or "{}")
+    if not state or state.get("branch") != ref.removeprefix("origin/"):
+        local = ref.removeprefix("origin/")
+        local_state = json.loads(show(local, repo.state_path(base), top) or "{}")
+        if local_state.get("branch") == local:
+            refuse(REFUSALS["base_local"], item=item, base=base)
+        refuse(REFUSALS["base_not_started"], item=item, base=base)
+    if below := state.get("stacked_on"):
+        # A merge with GitHub's button has no trailer; the base containing that commit is the proof.
+        merged = _merge_commit(main, below, top)
+        if not merged:
+            refuse(REFUSALS["base_stacked"], item=item, base=base, below=below)
+        if run("git", "merge-base", "--is-ancestor", merged, ref, cwd=top).returncode:
+            refuse(REFUSALS["base_behind"], item=item, base=base, below=below,
+                   default=main.removeprefix("origin/"))
+    if repo._pin(show(ref, "forge.toml", top) or "") != repo._pin(show(main, "forge.toml", top) or ""):
+        refuse(REFUSALS["base_older"], item=item, base=base)
+    from forge import review
+    from forge.prcheck import _on_branch
+    result = state.get("review") or {}
+    if (result.get("status") != "clean" or not _on_branch(top, str(result.get("commit", "")), ref)
+            or review.blocking(result)
+            or result.get("changed") != review.fingerprint(ref, base, top, state, main)):
+        refuse(REFUSALS["base_not_built"], item=item, base=base)
+    return ref
+
+
+def start_base(main: str, key: str, row: dict[str, str], history: dict[str, Any] | None = None,
+               top: Path | None = None) -> str:
+    """Where forge task start branches a task, so the task takes that branch's forge.toml: the
+    default branch once the story doc is there, or when the task comes after another story's
+    task, whose merged code is only there; else the story branch."""
+    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
+                else show(main, f"plans/{key}.md") is not None)):
+        return main
+    from forge import story
+    return story.plan_ref(top or repo.root(), key, history)
+
+
+def _merged(main: str, item: str, top: Path | None = None) -> bool:
     """An item's state reaches the default branch only with its merged pull request."""
-    return show(main, repo.state_path(item)) is not None
+    return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
-def _started(main: str) -> dict[str, list[str]]:
-    """Every story's started, unmerged tasks, each with its Scope."""
-    # ponytail: a few git calls per task branch; fine for the handful of tasks in flight.
-    found: dict[str, list[str]] = {}
-    refs = git("for-each-ref", "--format=%(refname)", "refs/heads/task/",
-               "refs/remotes/origin/task/").splitlines()
-    for ref in refs:
-        branch = "task/" + ref.split("/task/", 1)[1]
-        for rel in git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories").splitlines():
-            match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
-            if match and f"task/{match[1]}-{match[2]}" == branch and not _merged(
-                    main, f"{match[1]}/{match[2]}"):
-                doc = rows(sections(show(ref, f"plans/{match[1]}.md") or ""))
-                found[f"{match[1]}/{match[2]}"] = cell_list(doc.get(match[2], {}).get("Scope", ""))
-    return found
+def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
+    """A dropped story's unmerged parts hold no files."""
+    from forge import story
+
+    top = top or repo.root()
+    return story.state_of(top, key, story.plan_ref(top, key, history), history).get("status") == "dropped"
+
+
+def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
+    """A current story plan exists and no longer lists this part."""
+    from forge import story
+
+    key, part = item.split("/", 1)
+    plan = story._plan(top, key, history=history)
+    return bool(plan) and part not in rows(sections(plan))
+
+
+def _started(main: str, top: Path | None = None,
+             history: dict[str, Any] | None = None) -> dict[str, list[str]]:
+    """Every story's active, unmerged parts, each with its Scope."""
+    from forge import machine
+
+    return {item: scope for item, scope in machine.started_parts(top or repo.root(), main, history).items()
+            if scope is not None}
 
 
 def _overlap(a: str, b: str) -> bool:
     """Two Scope entries (files, folders or globs) that may touch the same file: their literal
     prefixes, up to the first wildcard, are disjoint only when neither contains the other."""
     # ponytail: prefix rule, may refuse some disjoint globs; widen only with a real need
+    if a == b and a in COORDINATOR_GUIDES:
+        return False
+    if any(segment in {"tests", "test", "__tests__", "spec"}
+           for entry in (a, b) for segment in entry.split("/")):
+        return False
     a, b = (re.split(r"[*?[]", entry, maxsplit=1)[0] for entry in (a, b))
     return a.startswith(b) or b.startswith(a)
+
+
+def waits_for(part: str, after: list[str], scope: list[str] | None = None,
+              busy: dict[str, list[str]] | None = None) -> list[str]:
+    """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
+    never waits for itself."""
+    key = part.split("/", 1)[0]
+    waits = [item if "/" in item else f"{key}/{item}" for item in after]
+    blockers = [item for item, owned in (busy or {}).items()
+                if any(_overlap(a, b) for a in (scope or []) for b in owned)]
+    return [item for item in dict.fromkeys(waits + blockers) if item != part]
+
+
+def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:
+    """Added and removed content per hunk, with paths so equal lines stay separate."""
+    changes = []
+    for block in re.split(r"(?m)^diff --git ", patch)[1:]:
+        path, _, body = block.partition("\n")
+        if re.search(r"(?m)^GIT binary patch$", body):
+            index = re.search(r"(?m)^index [0-9a-f]+\.\.([0-9a-f]+)", body)
+            changes.append(({path + "\n" + index[1]}, set()))
+        for hunk in re.split(r"(?m)^@@[^\n]*\n", body)[1:]:
+            added = {path + "\n" + line for line in hunk.splitlines() if line.startswith("+")}
+            removed = {path + "\n" + line for line in hunk.splitlines() if line.startswith("-")}
+            if added or removed:
+                changes.append((added, removed))
+    return changes
+
+
+def check_foreign_work(top: Path, item: str, main: str, base: str) -> None:
+    """Compare open tasks' patches, but refuse only changes left in this task's net diff."""
+    if "/" not in item:
+        return
+    from forge import review
+
+    paths = [".", *(f":(exclude,glob){path}**" for path in review.BOOKKEEPING)]
+    net = set().union(*(added | removed for added, removed in _patch_changes(
+        git("diff", "--binary", "--full-index", "--no-renames", "-U0", base, "HEAD", "--", *paths, cwd=top))))
+    if not net:
+        return
+
+    def patches(*refs: str) -> dict[str, str]:
+        diff = git("log", "--format=commit %H", "--no-merges", "-p", "--binary", "--no-renames",
+                   *refs, "--", *paths, cwd=top)
+        result = run("git", "patch-id", "--stable", input=diff, cwd=top)
+        result.check_returncode()
+        return dict(line.split() for line in result.stdout.splitlines())
+
+    ours = patches("HEAD", "--not", base, main)
+    foreign = []
+    for other in _started(main, top):
+        if other == item:
+            continue
+        branch = f"task/{other.replace('/', '-')}"
+        refs = git("for-each-ref", "--format=%(refname)", f"refs/heads/{branch}",
+                   f"refs/remotes/origin/{branch}", cwd=top).splitlines()
+        for ref in refs:
+            start = git("log", "--reverse", "--format=%H", "--diff-filter=A", ref,
+                        "--", repo.state_path(other), cwd=top).splitlines()[0]
+            shared = ours.keys() & patches(ref, "--not", start, base, main).keys()
+            if any(any((added or removed) <= net for added, removed in _patch_changes(
+                    git("show", "--format=", "--binary", "--full-index", "--no-renames", "-U0",
+                        ours[patch], "--", *paths, cwd=top))) for patch in shared):
+                foreign.append(other)
+                break
+    if foreign:
+        raise repo.Refused(f"{item} includes unmerged commits from {', '.join(foreign)}. "
+                           "Remove or revert those changes before close.", f"forge work {item}")
 
 
 # --- forge fix start / forge fix allow-large -------------------------------------------
@@ -197,21 +811,60 @@ def _one_line(text: str) -> bool:
 
 
 def fix_start(args: argparse.Namespace) -> None:
+    from forge import design, owner_choices, owner_touches, story
+
     if not (_one_line(args.why) and _one_line(args.done)):
         refuse(REFUSALS["fix_lines"])
     why, done = args.why.strip(), args.done.strip()
+    if args.slug is not None and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args.slug):
+        refuse(REFUSALS["bad_slug"], slug=args.slug)
+    slug = args.slug or re.sub(r"[^a-z0-9]+", "-", why.lower()).strip("-")[:40].strip("-") or "fix"
+    problem = re.sub(r"[^a-z0-9]+", "-", why.lower()).strip("-")
+    if any(re.fullmatch(r"find-the-problem-to-solve(?:-\d+)?", value) for value in (problem, slug)):
+        refuse(REFUSALS["fix_placeholder"])
     main = main_ref()
-    slug = re.sub(r"[^a-z0-9]+", "-", why.lower()).strip("-")[:40].strip("-") or "fix"
     taken = {ref.split("/fix/", 1)[1] for ref in git(
-        "for-each-ref", "--format=%(refname)", "refs/heads/fix/", "refs/remotes/origin/fix/").splitlines()}
+        "for-each-ref", "--format=%(refname)", "refs/heads/fix/", "refs/remotes/origin/fix/",
+        "refs/tags/forge-start/fix/").splitlines()}
     name, n = slug, 1
     while name in taken or _merged(main, name):
         n += 1
         name = f"{slug}-{n}"
-    state = {"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", main)}
-    path = _new_checkout(name, f"fix/{name}", f"fix-{name}", main, state, f"Start the fix: {why}")
+    top = repo.root()
+    base, parent = main, None
+    if branch := getattr(args, "parent", None):
+        where = story.worktrees(top).get(branch)
+        if where is None or (parent := branch_item(branch, where)) is None:
+            raise repo.Refused(f"No local Forge work folder for parent {branch}.",
+                               "git worktree list, then retry with a Forge work branch")
+        require_active(parent[0], where)
+        base = f"refs/heads/{branch}"
+    prototype = show(base, "forge.toml", top) is not None and repo.is_prototype(
+        top, repo.default_config(top, base), (base,))
+    fix_kind = args.kind
+    if prototype and fix_kind is None:
+        refuse(REFUSALS["fix_kind"])
+    if prototype and fix_kind == "ui":
+        design.require_prototype(top, base)
+    state = owner_touches.begin({"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
+                                 "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None})
+    if parent:
+        state["stacked_on"] = parent[0]
+    if tool := getattr(args, "tool", None):
+        check_tool(top, name, tool, ref=base, allow_native=False)
+        state["tool"] = tool
+    if prototype:
+        state["allow_large"] = "Prototype before sign-off"
+    owner_choices.size_choice(top, name, state, getattr(args, "files", []))
+    path = _new_checkout(name, f"fix/{name}", f"fix-{name}", base, state, f"Start the fix: {why}")
     print(f"Started fix {name} on fix/{name} in {path}")
-    print(f"Next: forge work {name}")
+    if stop := state.get("stop"):
+        print(f'Ask the owner: {stop["question"]} Record the choice with forge fix allow-large "<reason>".')
+        print(f'Next: cd {repo.quote(str(path))} && forge fix allow-large "<reason>"')
+        return
+    if name != slug:
+        print(f"Fix name {slug} is already taken; using {name}.")
+    print(f"Next: forge {getattr(args, 'next', 'land')} {name}")
 
 
 def allow_large(args: argparse.Namespace) -> None:
@@ -219,11 +872,328 @@ def allow_large(args: argparse.Namespace) -> None:
         refuse(REFUSALS["no_reason"])
     top = repo.root()
     branch = repo.current_branch(top)
-    found = branch_item(branch, top) if branch.startswith(("fix/", "forge/")) else None
+    found = branch_item(branch, top) if branch.startswith(("fix/", "forge/", "task/")) else None
     if found is None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
+    from forge import board, close, owner_choices, owner_touches, stops
+    if os.environ.get("FORGE_WORKER") or any(
+            run.get("kind") in ("work", "worker") for run in board.active_runs(top, name)):
+        refuse(REFUSALS["worker_allow"])
     state["allow_large"] = args.reason.strip()
-    repo.commit_state(f"Allow the fix past the fix limit: {state['allow_large']}",
+    size_stop = state.get("stop") or {}
+    if size_stop.get("predicted_files"):
+        repo.record_event(top, name, "owner wait end", wait_id=state["stop"].get("wait_id"))
+        del state["stop"]
+    answered = owner_choices.answer_command(top, name, state, "forge fix allow-large")
+    if size_stop.get("predicted_files") and not answered:
+        owner_touches.capture(top, name, state, f"fix-size:{name}:{size_stop.get('wait_id') or 'legacy'}")
+    kind, limit = ("story part", "line limit") if "/" in name else ("fix", "fix limit")
+    repo.commit_state(f"Allow the {kind} past the {limit}: {state['allow_large']}",
                       repo.write_state(name, state, top), top=top)
-    print(f"Fix {name} may now go over the fix limit.")
+    stops.lift(top, name, keep_stop=True)
+    if answered:
+        close.share_wait(top, name, state)
+    print(f"{kind.capitalize()} {name} may now go over the {limit}.")
+    if answered and unbuilt_fix(name, state, top):
+        print(f"Next: forge work {name}")
+
+
+def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
+                        decisions: set[str]) -> None:
+    """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
+    def record(path: str) -> bool:
+        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
+
+    if state.get("kind") != "fix" or decisions or any(path and not record(path) for path in files):
+        return
+    untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
+    detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
+    from forge.close_remote import fix_change_sources
+    default = f"origin/{repo.default_branch(top)}"
+    sources = fix_change_sources(top, state, default, record)
+    if sources:
+        empty = "After merging the default branch, this fix has no change left. "
+        if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
+                            "--", path, cwd=top).returncode for path, commit in sources.items()):
+            raise repo.Refused(empty + f"Forge verified its changes on the default branch.{detail}",
+                               f'forge fix drop {item} --because "<why>"')
+        raise repo.Refused(empty + f"Forge could not verify the changes on the default branch.{detail}",
+                           f"forge work {item}")
+    raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
+                       f"forge work {item}")
+
+
+def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
+    """State updates are not work; a work commit can change other Forge records."""
+    if state.get("kind") != "fix":
+        return False
+    path = repo.state_path(item)
+    start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--", path, cwd=top)
+    if not start:
+        return False
+    own = set(repo.git("rev-list", "--no-merges", "HEAD", "--not", start,
+                       f"origin/{repo.default_branch(top)}", cwd=top).splitlines())
+    from forge import review
+
+    ignored = {path, IDEAS} - review.owner_records(state)
+    return not any(sha in own and any(file not in ignored for file in files)
+                   for sha, _, files in repo.commit_log(top, start))
+
+
+def amend(args: argparse.Namespace) -> None:
+    from forge import close, owner_choices, owner_touches, stops
+    if (args.done is None) == (args.append is None):
+        refuse(REFUSALS["amend_choice"], fix=args.item)
+    text = args.done if args.done is not None else args.append
+    if not (_one_line(text) and _one_line(args.because)):
+        refuse(REFUSALS["amend_lines"], fix=args.item)
+    require_active(args.item, allow_size=True)
+    top = pick_up(args.item, [f"fix/{args.item}", f"forge/{args.item}"], allow_size=True)
+    if top is None:
+        repo.refuse(close.REFUSALS["not_started"], item=args.item)
+    state = repo.read_state(args.item, top) or {}
+    old = state.get("done_when", "")
+    new = text.strip() if args.done is not None else f"{old} {text.strip()}"
+    print(f"Old Done-when:\n{old}\nNew Done-when:\n{new}", flush=True)
+    # The old text and the reason stay in the record; the next review reads only done_when.
+    state.setdefault("amendments", []).append(
+        {"done_when": old, "because": args.because.strip(), "at": repo.now()})
+    state["done_when"] = new
+    size_stop = state.get("stop") or {}
+    if size_stop.get("predicted_files"):
+        repo.record_event(top, args.item, "owner wait end", wait_id=state["stop"].get("wait_id"))
+        del state["stop"]  # The first plan checks the narrower result's files again.
+    # The review reads Ruling: lines from the branch's commits, so it drops findings on the old text.
+    ruling = (f'Ruling: Done-when changed from "{old}" to '
+              f'"{new}" because {args.because.strip()}; judge the new text.')
+    answered = owner_choices.answer_command(top, args.item, state, "forge fix amend")
+    if size_stop.get("predicted_files") and not answered:
+        owner_touches.capture(top, args.item, state,
+                              f"fix-size:{args.item}:{size_stop.get('wait_id') or 'legacy'}")
+    repo.commit_state(f"Change the fix's done-when\n\n{ruling}",
+                      repo.write_state(args.item, state, top), top=top)
+    stops.lift(top, args.item, keep_stop=True)
+    if answered:
+        close.share_wait(top, args.item, state)
+    print(f"Fix {args.item} is now done when: {state['done_when']}")
+    command = "work" if unbuilt_fix(args.item, state, top) else "close"
+    print(f"Next: forge {command} {args.item}")
+
+
+def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
+                   allow_stopped: bool = False) -> None:
+    """Check that the item can resume from its checkout."""
+    from forge import nextstep, owner_choices, stops, story
+
+    location = top or repo.root()
+    if "/" in item:
+        key, part = item.split("/", 1)
+        git("fetch", "-q", "origin", cwd=top)  # a clone that has not fetched the drop must still refuse
+        if _dropped(key, top, None):
+            refuse(REFUSALS["dropped"], key=key)
+        if part_removed(location, item) and not _merged(story.landed_ref(location), item, location):
+            refuse(REFUSALS["no_task"], key=key, task=part)
+    if not allow_stopped and stops.stopped(location, item):
+        raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
+    location = next((path for branch, path in story.worktrees(location).items()
+                     if branch == f"fix/{item}"), location)
+    state = repo.read_state(item, location) or {}
+    if not allow_size:
+        owner_choices.require_size(location, state)
+    if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", item):
+        top = top or repo.root()
+        for branch in (f"fix/{item}", f"forge/{item}"):
+            if nextstep.remote_state(top, item, branch).get("status") == "dropped":
+                raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
+
+
+def worktree_files(path: Path) -> list[str]:
+    """Local files that finished-work cleanup must preserve, including ignored data."""
+    from forge import githooks
+
+    status = run("git", "status", "--porcelain", "-z", "--no-renames", "--ignored=matching",
+                 "--untracked-files=all", cwd=path)
+    status.check_returncode()
+    generated = {file for file, text in githooks.shims(path, repo.config(path)).items()
+                 if not file.is_symlink() and file.is_file() and file.read_text(encoding="utf-8") == text}
+    return [entry[3:] for entry in status.stdout.split("\0") if entry and not (
+        entry[3:] == "uv.lock" and entry[:2] not in ("??", "!!") or
+        entry[:2] == "??" and path / entry[3:] in generated or
+        entry[:2] == "!!" and entry.endswith("/") and Path(entry[3:]).name in repo.CACHES)]
+
+
+def fix_drop(args: argparse.Namespace) -> None:
+    from forge import antigravity, close, codex, machine, story
+
+    item = args.item
+    command = f'forge fix drop {item} --undo' if args.undo else f'forge fix drop {item} --because "<reason>"'
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", item):
+        raise repo.Refused("Give the name of a fix to drop or restore.", "forge next")
+    if bool(args.undo) == bool(args.because) or (args.because is not None and not _one_line(args.because)):
+        raise repo.Refused("Give one reason with --because, or use --undo to restore the fix.", command)
+    top = repo.root()
+    main = main_ref()
+    branch, rel = f"fix/{item}", repo.state_path(item)
+    remote = f"origin/{branch}"
+    trees = story.worktrees(top)
+    path = trees.get(branch)
+    local = show(branch, rel, top)
+    published = show(remote, rel, top)
+    state = json.loads((local if local else published) or "{}")
+    if not state or state.get("branch") != branch or state.get("kind") != "fix":
+        raise repo.Refused(f"Fix {item} has not started.", "forge next")
+    if path and (dirty := git("status", "--porcelain", "--untracked-files=all", cwd=path)):
+        # The drop commit will replace an unstaged rewrite of this record.
+        expected = (json.dumps(repo.without_size_stop(state), indent=2, sort_keys=True) + "\n").encode()
+        if (args.undo or state.get("status") == "dropped" or dirty != f"M {rel}"
+                or git("diff", "--summary", "--", rel, cwd=path) or (path / rel).read_bytes() != expected):
+            raise repo.Refused(f"Fix {item} has uncommitted changes. Commit or set them aside first.", command)
+    root = machine.main_checkout(top)
+    held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
+               for entry in machine.entries())
+    lock = codex._item_file(top, item, ".lock", "Build")
+    if held or lock.exists() and codex._alive(codex._json(lock)) is not False:
+        raise repo.Refused(f"A Forge run on this machine holds fix {item}. Wait for it to finish.", command)
+    prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
+                             "--json", "number,state"))
+    if _merged(main, item, top) or any(pr.get("state") == "MERGED" for pr in prs):
+        raise repo.Refused(f"Fix {item} is already merged. Start a new fix instead.",
+                           'forge fix start "<why>" --done "<done when>"')
+    if not args.undo:
+        dependents = set()
+        refs = git("for-each-ref", "--format=%(refname)", "refs/heads/fix/",
+                   "refs/remotes/origin/fix/", cwd=top).splitlines()
+        for ref in refs:
+            name = ref.split("/fix/", 1)[1]
+            # The published record wins over a stale local checkout after another machine drops it.
+            text = show(f"origin/fix/{name}", repo.state_path(name), top) or show(ref, repo.state_path(name), top)
+            other = json.loads(text or "{}")
+            if (other.get("stacked_on") == item and other.get("status") != "dropped"
+                    and not _merged(main, name, top)):
+                dependents.add(name)
+        if dependents:
+            raise repo.Refused(f"Open fixes stacked on {item}: {', '.join(sorted(dependents))}. "
+                               "Drop or finish them first.", "forge next")
+    # Reconcile before writing the record; fast-forward only, so local work is never overwritten.
+    if published and local and run("git", "merge-base", "--is-ancestor", remote, branch, cwd=top).returncode:
+        if run("git", "merge-base", "--is-ancestor", branch, remote, cwd=top).returncode:
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", command)
+    if args.undo and (json.loads(published or local or "{}").get("status") != "dropped"):
+        raise repo.Refused(f"Fix {item} is not dropped.", "forge next")
+    if path is None:
+        path = _folder(f"fix-{item}")
+        if local:
+            git("worktree", "add", "-q", str(path), branch, cwd=top)
+        else:
+            git("worktree", "add", "-q", "-b", branch, str(path), remote, cwd=top)
+    if published:
+        git("merge", "--ff-only", "--no-overwrite-ignore", remote, cwd=path)
+    state = repo.read_state(item, path) or {}
+    if args.undo:
+        dropped = state["drop"]
+        if number := dropped.get("pull_request"):
+            if any(pr.get("number") == number and pr.get("state") == "CLOSED" for pr in prs):
+                close._gh(path, "pr", "reopen", str(number))
+        previous = dropped["status"]
+        state["status"] = "waiting for checks" if previous == "ready" else previous
+        dropped["restored_at"] = repo.now()
+        repo.add_step(state, "restore")
+        repo.commit_state(f"Restore the fix: {state['why']}", repo.write_state(item, state, path), top=path)
+        git("push", "-q", "--set-upstream", "origin", branch, cwd=path)
+        print(f"Restored fix {item} in {path}.")
+        next_command = "close" if previous in ("ready", "waiting for checks", "reviewing") else "work"
+        print(f"Next: forge {next_command} {item}")
+    else:
+        git("push", "-q", "--set-upstream", "origin", branch, cwd=path)
+        pr = next((pr for pr in prs if pr.get("state") == "OPEN"), None)
+        if state.get("status") != "dropped":
+            state["drop"] = {"because": args.because.strip(), "by": git("var", "GIT_AUTHOR_IDENT", cwd=path),
+                             "at": repo.now(), "status": state.get("status", "started")}
+            if pr:
+                state["drop"]["pull_request"] = pr["number"]
+            state["status"] = "dropped"
+            repo.add_step(state, "drop")
+            repo.commit_state(f"Drop the fix: {state['why']}", repo.write_state(item, state, path), top=path)
+            git("push", "-q", "origin", branch, cwd=path)
+        if pr:
+            close._gh(path, "pr", "close", str(pr["number"]), "--comment", state["drop"]["because"])
+        antigravity.clean_item(top, item, path)
+        kept = worktree_files(path)
+        print(f"Dropped fix {item}. Its remote branch keeps the work.")
+        if kept:
+            print(f"Kept the worktree at {path} with local files: {', '.join(kept[:3])}")
+        elif path.resolve() == root:
+            print("Kept the main checkout. Its fix is still dropped.")
+        else:
+            git("worktree", "remove", "--force", str(path), cwd=root)
+            git("branch", "-d", branch, cwd=root)
+    (repo.forge_dir(top if top.exists() else root) / "prs-cache.json").unlink(missing_ok=True)
+
+
+COMMANDS = [
+    {"words": "assign", "run": "assign", "changes_state": True,
+     "help": "Give a story or part to a developer by GitHub username",
+     "args": [(('item',), {}), (('login',), {})], "position": 95,
+     "listing": '| `forge assign <KEY or KEY/TASK> <login>` | Gives a story or part to a developer and publishes the plan |'},
+    {"words": "task start", "run": "start", "changes_state": True,
+     "help": "Start a task in its own branch and worktree",
+     "args": [(('item',), {"metavar": "KEY/TASK"}),
+              (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                             "help": "build this item with this tool, now and in later rounds"})],
+     "position": 100,
+     "listing": "| `forge task start <KEY>/<TASK>` | Starts a task in its own branch and worktree; `--tool <family>` chooses its builder |"},
+    {"words": "fix start", "run": "fix_start", "changes_state": True,
+     "help": "Start a fix from the freshly fetched default branch or a named parent",
+     "args": [(('why',), {}), (('--done',), {"required": True, "metavar": "DONE_WHEN"}),
+              (('--kind',), {"choices": ["ui", "backend", "mechanical"],
+                             "help": "the worker kind; required for prototype fixes"}),
+              (('--slug',), {"metavar": "NAME", "help": "the fix's name, instead of one cut from the why"}),
+              (('--parent',), {"metavar": "BRANCH", "help": "start from this local Forge work branch"}),
+              (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
+                             "help": "build this item with this tool, now and in later rounds"})],
+     "position": 110,
+     "listing": '| `forge fix start "<why>" --done "<done when>"` | Starts a fix from the freshly fetched remote default branch. `--parent <branch>` uses a local Forge work branch, `--slug <name>` names the fix, and `--tool <family>` chooses its builder |'},
+    {"words": "fix drop", "run": "fix_drop", "changes_state": True,
+     "help": "Drop a fix with a reason, or restore it with --undo",
+     "args": [(("item",), {"metavar": "FIX"}), (("--because",), {"metavar": "REASON"}),
+              (("--undo",), {"action": "store_true"})], "position": 115,
+     "listing": '| `forge fix drop <fix> --because "<reason>"` / `--undo` | Drops a fix with your reason, or brings it back, keeping its remote branch |'},
+    {"words": "fix allow-large", "run": "allow_large", "changes_state": True,
+     "help": "Record the human's permission for this fix to go over the fix limit",
+     "args": [(('reason',), {})], "position": 120,
+     "listing": '| `forge fix allow-large "<reason>"` | Records the human\'s permission for a fix to go over the fix limit |'},
+    {"words": "fix amend", "run": "amend", "changes_state": True,
+     "help": "Show the old and new Done-when, then replace it with --done or add text with --append",
+     "args": [(('item',), {"metavar": "FIX"}), (('--done',), {"metavar": "DONE_WHEN"}),
+              (('--append',), {"metavar": "TEXT"}),
+              (('--because',), {"required": True, "metavar": "WHY"})], "position": 125,
+     "listing": '| `forge fix amend <fix> --done "<done when>" --because "<why>"` | Shows the old and new Done-when before it writes. Use --append "<text>" instead of --done to add text. The old text and reason stay in its record |'},
+]
+
+GROUP_HELP = {
+    "task": "Start a task",
+    "fix": "Start a fix, let it go over the fix limit, or change its done-when",
+}
+
+
+def warn_fix_kind(top: Path, state: dict[str, Any], base: str) -> None:
+    kind = state.get("fix_kind")
+    if not kind:
+        return
+    files = repo.git("diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD",
+                     "--", ".", *[path.replace(":(glob)", ":(exclude,glob)")
+                                    for path in repo.TEST_PATHS],
+                     ":(exclude,glob)**/__tests__/**", ":(exclude,glob)**/spec/**", cwd=top).split("\0")
+    # This is advice: paths can suggest a mismatch, but cannot decide what a change does.
+    code = [Path(path) for path in files if path and not path.startswith(
+        (".factory/", "plans/", "docs/"))]
+    ui = any(path.suffix in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
+             or set(path.parts) & {"web", "frontend", "components", "screens", "pages"}
+             for path in code)
+    backend = any(path.suffix in {".py", ".ts", ".js", ".go", ".rs", ".java", ".rb"}
+                  for path in code)
+    if (kind == "backend" and ui or kind == "ui" and backend and not ui
+            or kind == "mechanical" and (ui or backend)):
+        print("Warning: The changed files do not match this fix's worker kind "
+              f"({kind}). Check the kind before the next round.")

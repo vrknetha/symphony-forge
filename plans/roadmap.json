@@ -55,7 +55,7 @@
         "Workflow rules are enforced by forge commands and git hooks, with the PR check as backstop, identically on Claude and Codex",
         "Clients install a pinned Forge tool; forge sync regenerates the adapter; forge migrate moves a vendored client in one PR",
         "The board tells history and current state in plain English for non-technical readers",
-        "Switch checks pass: the FDE story end to end, a fresh client fix, and migrating myclaw; then the old tree is deleted"
+        "Switch checks pass: the FDE story end to end, a fresh client fix, and migrating a copied-in client; then the old tree is deleted"
       ],
       "order": 52,
       "status": "active",
@@ -78,6 +78,956 @@
       "spec": "docs/specs/agent-merge.md",
       "status": "pending",
       "order": 54
+    },
+    {
+      "key": "FORGE-ONECHAT-1",
+      "title": "One main chat approves every Forge repo's stories",
+      "spec": "docs/specs/one-chat-approval.md",
+      "status": "pending",
+      "order": 55
+    },
+    {
+      "key": "FORGE-TRIM-1",
+      "title": "Forge sheds dead and duplicated code before it grows again",
+      "status": "pending",
+      "order": 56,
+      "spec": "docs/specs/forge-trim.md"
+    },
+    {
+      "key": "FORGE-CHATVIEW-1",
+      "title": "Forge's Codex chats are easy to follow in the Codex app",
+      "status": "pending",
+      "order": 57,
+      "spec": "docs/specs/codex-chat-view.md"
+    },
+    {
+      "key": "FORGE-SPLIT-1",
+      "title": "Each Forge behaviour owns its own entry",
+      "spec": "docs/specs/own-your-entry.md",
+      "status": "pending",
+      "order": 58
+    },
+    {
+      "key": "FORGE-PROTO-1",
+      "title": "A customer signs off a working prototype before any story exists",
+      "spec": "docs/specs/prototype-signoff.md",
+      "status": "pending",
+      "order": 59
+    },
+    {
+      "key": "FORGE-DESIGN-1",
+      "title": "Design work (screens and flows) runs on Codex like everything else, but the owner wants UI and UX built by Opus 5.5 with impeccable, Emil and the app baseline, falling back to Codex Sol high",
+      "status": "pending",
+      "order": 60
+    },
+    {
+      "key": "FORGE-SALES-1",
+      "title": "Salespeople can run the FDE route but trip on the engineering around it: they would have to merge pull requests, set up Node, Docker and test browsers by hand, see each small tweak wait for a full review, and hear Forge's words instead of the demo's",
+      "status": "pending",
+      "order": 61
+    },
+    {
+      "key": "FORGE-LIVE-1",
+      "title": "Forge can't tell a live production app from a prototype: without a sign-off record it applies prototype rules, it has no route to adopt a repo with history, and its pull-request check blocks the team's own branches",
+      "status": "pending",
+      "order": 62
+    },
+    {
+      "key": "FORGE-READLOOP-1",
+      "title": "Gaps a plan never pins down come back as many review rounds, because the cold read runs once and nobody checks the amended plan",
+      "status": "pending",
+      "order": 63
+    },
+    {
+      "key": "FORGE-AHA-1",
+      "title": "Forge covers building and sign-off records, but almost nothing the customer sees: no pre-meeting brief, no recap in their words, no realistic demo data, no demo script, no record of their reactions, and new projects are sent to a removed /office-hours step",
+      "status": "pending",
+      "order": 64
+    },
+    {
+      "key": "FORGE-UPGRADE-1",
+      "title": "Upgrading Forge in a client repo is blocked: the upgrade pull request can never pass Forge's check, close calls it clean with stale synced files, and the default branch refuses every command until the upgrade merges",
+      "status": "pending",
+      "order": 65
+    },
+    {
+      "key": "FORGE-SHORTPLAN-1",
+      "title": "The plan the owner approves is long and full of test lists, tasks and notes that only agents use",
+      "status": "pending",
+      "order": 66
+    },
+    {
+      "key": "FORGE-MERGESWITCH-1",
+      "title": "Nothing in the flow can switch a repo to agent merges: Forge tells the owner to ask the agent, and the agent's own permission checks rightly refuse to loosen a gate on itself",
+      "status": "pending",
+      "order": 67
+    },
+    {
+      "key": "FORGE-LAND-1",
+      "title": "Landing a change takes a hand-run loop of build, close, another round, close again, re-run a flaky check and merge",
+      "status": "pending",
+      "order": 68
+    },
+    {
+      "key": "FORGE-UPGRADECMD-1",
+      "title": "Upgrading Forge in a repo takes six manual steps, and a stale install or cached build breaks them",
+      "status": "pending",
+      "order": 69
+    },
+    {
+      "key": "FORGE-DOCTORFIX-1",
+      "title": "forge doctor only reports setup problems, so developers run each repair by hand",
+      "status": "pending",
+      "order": 70
+    },
+    {
+      "key": "FORGE-TOOLS-1",
+      "title": "A repo can't run Forge all in Claude or all in Codex: reviews use Codex whenever it's installed and plan reads always use the other tool",
+      "status": "pending",
+      "order": 71
+    },
+    {
+      "key": "FORGE-SPOTTED-1",
+      "title": "What agents notice while working is lost, and reviews keep fixing the same area round after round instead of simplifying it",
+      "status": "pending",
+      "order": 72
+    },
+    {
+      "key": "FORGE-MOD-1",
+      "title": "Developers on Claude Code babysit Forge: they ask for status, poll runs, type each next command and approve by pasting plan text",
+      "status": "pending",
+      "order": 73
+    },
+    {
+      "key": "FORGE-LANES-1",
+      "title": "Forge runs agents and test suites on one machine with no plan for its cores, so parallel suites time out, overload the machine and cost extra rounds",
+      "status": "pending",
+      "order": 74
+    },
+    {
+      "key": "FORGE-BOARD-2",
+      "title": "The board tells a team what's happening, what needs them and when it goes live",
+      "spec": "docs/specs/board-for-the-team.md",
+      "status": "pending",
+      "order": 75
+    },
+    {
+      "key": "FORGE-SCORE-1",
+      "title": "Reads and reviews score each note on Gain, Work and Harm, and only notes above the bar hold work back",
+      "status": "pending",
+      "order": 76
+    },
+    {
+      "key": "FORGE-QUEUE-1",
+      "title": "Forge merges ready changes for you, several at a time, in a safe order",
+      "status": "pending",
+      "order": 77
+    },
+    {
+      "key": "FORGE-SANDBOX-1",
+      "title": "Close runs in a Mainline sandbox when the laptop's test lane is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 78
+    },
+    {
+      "key": "FORGE-SANDBOX-2",
+      "title": "Build rounds run in a Mainline sandbox when the laptop's agent line is full",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 79
+    },
+    {
+      "key": "FORGE-SANDBOX-3",
+      "title": "A team shares sandbox places, one live team board and its credits",
+      "spec": "docs/specs/sandbox-runs.md",
+      "status": "pending",
+      "order": 80
+    },
+    {
+      "key": "FORGE-COST-1",
+      "title": "Every run keeps its token count, and the board shows cost and time per item",
+      "spec": "docs/specs/item-cost.md",
+      "status": "pending",
+      "order": 81
+    },
+    {
+      "key": "FORGE-COST-2",
+      "title": "The board shows how close each developer is to their plan limits",
+      "spec": "docs/specs/item-cost.md",
+      "status": "pending",
+      "order": 82
+    },
+    {
+      "key": "FORGE-NOTES-1",
+      "title": "A coordinator's note reaches a running worker at once",
+      "spec": "docs/specs/live-notes.md",
+      "status": "pending",
+      "order": 83
+    },
+    {
+      "key": "FORGE-BOARD-4",
+      "title": "The board shows a team what moves, what needs them and when it ships, at a glance",
+      "status": "pending",
+      "order": 84
+    },
+    {
+      "key": "FORGE-PACE-1",
+      "title": "Prototypes start from an approved design and reach sign-off faster, and signed-off work ships without redoing it",
+      "status": "pending",
+      "order": 84
+    },
+    {
+      "key": "FORGE-STACK-1",
+      "title": "A story's parts build on each other instead of clashing through main",
+      "status": "pending",
+      "order": 76
+    },
+    {
+      "key": "FORGE-MAINONCE-1",
+      "title": "Pull requests take in main only on a real clash",
+      "status": "pending",
+      "order": 76
+    },
+    {
+      "key": "FORGE-BOARD-3",
+      "title": "The board's data knows who owns what, what shipped when, and what was left",
+      "status": "pending",
+      "order": 84
+    },
+    {
+      "key": "FORGE-DROP-1",
+      "title": "Drop a fix nobody wants any more, and bring it back later",
+      "status": "pending",
+      "order": 85
+    },
+    {
+      "key": "FORGE-GITCOST-1",
+      "title": "Forge commands start far fewer git processes",
+      "status": "pending",
+      "order": 86
+    },
+    {
+      "key": "FORGE-BUDGET-1",
+      "title": "One machine budget for workers, reviews, tests and CI runners, counting memory",
+      "status": "pending",
+      "order": 87
+    },
+    {
+      "key": "FORGE-INTAKE-1",
+      "title": "Forge sorts every new idea into a fix, a plan, discovery or the idea list",
+      "status": "pending",
+      "order": 88
+    },
+    {
+      "key": "FORGE-ROUNDS-1",
+      "title": "Reads and reviews end after two rounds",
+      "status": "pending",
+      "order": 88
+    },
+    {
+      "key": "FORGE-ROUNDS-2",
+      "title": "Owner decides before open findings drop at the round limit",
+      "status": "pending",
+      "order": 89
+    },
+    {
+      "key": "FORGE-CONSTITUTION-1",
+      "title": "Setup interview and app constitution for client repos",
+      "status": "pending",
+      "order": 90
+    },
+    {
+      "key": "FORGE-STARTER-1",
+      "title": "Starter app for new client React apps",
+      "status": "pending",
+      "order": 91
+    },
+    {
+      "key": "FORGE-MODULAR-1",
+      "title": "New client apps start from the client notes and a fixed modular stack",
+      "status": "pending",
+      "order": 92
+    },
+    {
+      "key": "FORGE-FASTAPI-1",
+      "title": "FastAPI starter for Python backends",
+      "status": "pending",
+      "order": 93
+    },
+    {
+      "key": "FORGE-REACTDEFAULTS-1",
+      "title": "Four frontend defaults for new client React apps",
+      "status": "pending",
+      "order": 92
+    },
+    {
+      "key": "FORGE-ZOD-1",
+      "title": "One zod schema checks every client app input",
+      "status": "pending",
+      "order": 93
+    },
+    {
+      "key": "FORGE-DEFAULTS-1",
+      "title": "New client apps start with the constitution's built-in defaults",
+      "status": "pending",
+      "order": 94
+    },
+    {
+      "key": "FORGE-TESTPLACE-1",
+      "title": "Tests run once per change, in one place per repo, and CI is optional",
+      "status": "pending",
+      "order": 95
+    },
+    {
+      "key": "FORGE-GROUPS-1",
+      "title": "Split any test runner's CI tests into parallel groups",
+      "status": "pending",
+      "order": 96
+    },
+    {
+      "key": "FORGE-DATABASE-1",
+      "title": "Database rules for every client app",
+      "status": "pending",
+      "order": 97
+    },
+    {
+      "key": "FORGE-SINGLECO-1",
+      "title": "One-company client apps",
+      "status": "pending",
+      "order": 97
+    },
+    {
+      "key": "FORGE-LIBS-1",
+      "title": "Client apps can split into services and frontends later without a rewrite",
+      "status": "pending",
+      "order": 98
+    },
+    {
+      "key": "FORGE-BAR-1",
+      "title": "Clients choose which added-work review notes hold their work",
+      "status": "pending",
+      "order": 99
+    },
+    {
+      "key": "FORGE-SERVICES-1",
+      "title": "Client apps can deploy several services from one repo",
+      "status": "pending",
+      "order": 100
+    },
+    {
+      "key": "FORGE-FEATURE-1",
+      "title": "Build a client feature from the starter in one step",
+      "status": "pending",
+      "order": 100
+    },
+    {
+      "key": "FORGE-DEPLOY-1",
+      "title": "Client apps deploy to dev and preview on their own, and production waits for a person's Promote",
+      "status": "pending",
+      "order": 101
+    },
+    {
+      "key": "FORGE-MCP-1",
+      "title": "Client apps ship an MCP server so agents can use their features",
+      "status": "pending",
+      "order": 102
+    },
+    {
+      "key": "FORGE-ASKED-1",
+      "title": "Build only what is needed",
+      "status": "pending",
+      "order": 103
+    },
+    {
+      "key": "FORGE-SPECRULES-1",
+      "title": "Client specs state each rule once",
+      "status": "pending",
+      "order": 103
+    },
+    {
+      "key": "FORGE-SIGNOFF-1",
+      "title": "Client apps reach sign-off through five guided steps and one list of open decisions",
+      "status": "pending",
+      "order": 104
+    },
+    {
+      "key": "FORGE-EXPAND-1",
+      "title": "Client migrations keep the previous release working",
+      "status": "pending",
+      "order": 105
+    },
+    {
+      "key": "FORGE-JOURNEY-1",
+      "title": "Agents teach the seven-step journey to new users",
+      "status": "pending",
+      "order": 103
+    },
+    {
+      "key": "FORGE-MCPRES-1",
+      "title": "Client apps offer MCP resources and prompts too",
+      "status": "pending",
+      "order": 106
+    },
+    {
+      "key": "FORGE-AGENTREADY-1",
+      "title": "Client apps are ready for agents from day one",
+      "status": "pending",
+      "order": 107
+    },
+    {
+      "key": "FORGE-GUIDES-1",
+      "title": "Guides and starters agree",
+      "status": "pending",
+      "order": 107
+    },
+    {
+      "key": "FORGE-EFFORT-1",
+      "title": "Build and fix rounds raise their effort after a failure",
+      "status": "pending",
+      "order": 108
+    },
+    {
+      "key": "FORGE-AGENTS-1",
+      "title": "Client apps with agents get agent must-haves before they build",
+      "status": "pending",
+      "order": 108
+    },
+    {
+      "key": "FORGE-REQLOG-1",
+      "title": "Log every API request safely in client apps",
+      "status": "pending",
+      "order": 108
+    },
+    {
+      "key": "FORGE-MAIL-1",
+      "title": "Email and member removal for client apps",
+      "status": "pending",
+      "order": 109
+    },
+    {
+      "key": "FORGE-NOSCREENS-1",
+      "title": "Starter ships no screens",
+      "status": "pending",
+      "order": 110
+    },
+    {
+      "key": "FORGE-PARTWARN-1",
+      "title": "Warn instead of stop for story parts over 400 lines",
+      "status": "pending",
+      "order": 111
+    },
+    {
+      "key": "FORGE-ONEPLAN-1",
+      "title": "One prototype approval, then the agent builds every record type",
+      "status": "pending",
+      "order": 110
+    },
+    {
+      "key": "FORGE-HANDOVER-1",
+      "title": "Hand over client work to another machine",
+      "status": "pending",
+      "order": 110
+    },
+    {
+      "key": "FORGE-SAMPLE-1",
+      "title": "Sample-data prototypes get a light sign-off",
+      "status": "pending",
+      "order": 112
+    },
+    {
+      "key": "FORGE-AFTERDEMO-1",
+      "title": "After a demo: waiting items show in the app, notes become changes, and releases get a backup before Promote",
+      "status": "pending",
+      "order": 113
+    },
+    {
+      "key": "FORGE-SECAUDIT-1",
+      "title": "Security audit skill for client apps",
+      "status": "pending",
+      "order": 114
+    },
+    {
+      "key": "FORGE-UISTANDARDS-1",
+      "title": "Client app designs stop looking machine-made",
+      "status": "pending",
+      "order": 115
+    },
+    {
+      "key": "FORGE-ASSIST-1",
+      "title": "Client apps get an optional in-app assistant",
+      "status": "pending",
+      "order": 107
+    },
+    {
+      "key": "FORGE-SPLITREVIEW-1",
+      "title": "After a conflict, close reviews only the conflict fix, and plans keep task files apart",
+      "status": "pending",
+      "order": 116
+    },
+    {
+      "key": "FORGE-FULLCAP-1",
+      "title": "Waiting parts start and merge on their own once the part before them is done",
+      "status": "pending",
+      "order": 116
+    },
+    {
+      "key": "FORGE-REVIEWCHOICE-1",
+      "title": "A person can skip the model review, and forge.toml sets the review rounds",
+      "status": "pending",
+      "order": 117
+    },
+    {
+      "key": "FORGE-AFFECTED-1",
+      "title": "Tests run once, and only for the parts a change touches",
+      "status": "pending",
+      "order": 116
+    },
+    {
+      "key": "FORGE-BENCH-1",
+      "title": "Score each Forge release on the same reference app",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-THEME-1",
+      "title": "One shared design system and theme, set in Claude and checked at close",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-POLISH-1",
+      "title": "Client apps look finished without design instructions",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-FEATUREDROP-1",
+      "title": "Remove a feature from a client app in one change",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-PRODGAP-1",
+      "title": "List prototype gaps after sign-off and close each one before production",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-RENDER-1",
+      "title": "Close shows what a changed screen looks like",
+      "status": "pending",
+      "order": 118
+    },
+    {
+      "key": "FORGE-PROSPECT-1",
+      "title": "Research the prospect before a prototype and propose features from what is found",
+      "status": "pending",
+      "order": 119
+    },
+    {
+      "key": "FORGE-SLOWTEST-1",
+      "title": "Faster tests for repos with one combined test command",
+      "status": "pending",
+      "order": 120
+    },
+    {
+      "key": "FORGE-GENCOMMIT-1",
+      "title": "Stop committing generated API types in Python apps",
+      "status": "pending",
+      "order": 120
+    },
+    {
+      "key": "FORGE-GENFILE-1",
+      "title": "Flag a generated file that many tasks share",
+      "status": "pending",
+      "order": 120
+    },
+    {
+      "key": "FORGE-NIGHTLY-1",
+      "title": "Show a failed full test run under Needs you",
+      "status": "pending",
+      "order": 121
+    },
+    {
+      "key": "FORGE-PANE-1",
+      "title": "/forge opens a small live pane of what is running on this laptop",
+      "status": "pending",
+      "order": 122
+    },
+    {
+      "key": "FORGE-TRAIN-1",
+      "title": "Merge several ready items in one train",
+      "status": "pending",
+      "order": 122
+    },
+    {
+      "key": "FORGE-NEWESTONLY-1",
+      "title": "Forge tests each rule on a new repo only",
+      "status": "pending",
+      "order": 123
+    },
+    {
+      "key": "FORGE-FINDINGS-1",
+      "title": "Show the full text of the last close's findings without running close again",
+      "status": "pending",
+      "order": 124
+    },
+    {
+      "key": "REMOTE-1",
+      "title": "Codex build rounds run on a machine you own",
+      "status": "pending",
+      "order": 125
+    },
+    {
+      "key": "FORGE-FASTCI-1",
+      "title": "Faster checks and CI for client repos",
+      "status": "pending",
+      "order": 125
+    },
+    {
+      "key": "FORGE-CITIME-1",
+      "title": "Client pull requests finish CI in about 10 minutes, and Forge shows when they do not",
+      "status": "pending",
+      "order": 126
+    },
+    {
+      "key": "FORGE-MERGEQ-1",
+      "title": "Ready pull requests stop re-running CI against each other",
+      "status": "pending",
+      "order": 127
+    },
+    {
+      "key": "FORGE-ANTIGRAVITY-1",
+      "title": "Google Antigravity as a third coding agent",
+      "status": "pending",
+      "order": 128
+    },
+    {
+      "key": "FORGE-RELNOTES-1",
+      "title": "Tell clients what each Forge release changed",
+      "status": "pending",
+      "order": 128
+    },
+    {
+      "key": "FORGE-TESTQUAL-1",
+      "title": "Make agent-written tests prove real behaviour",
+      "status": "pending",
+      "order": 128
+    },
+    {
+      "key": "FORGE-TIDYUP-1",
+      "title": "Finished work is cleaned up every time, and leftover work is listed with one next step",
+      "status": "pending",
+      "order": 129
+    },
+    {
+      "key": "FORGE-TOKENS-1",
+      "title": "Builder rounds send fewer input tokens",
+      "status": "pending",
+      "order": 129
+    },
+    {
+      "key": "FORGE-RUNNER-1",
+      "title": "Approved work keeps moving to merge without reminders",
+      "status": "pending",
+      "order": 130
+    },
+    {
+      "key": "FORGE-CHATHANDOVER-1",
+      "title": "Hand a long coordinator chat over to a fresh chat",
+      "status": "pending",
+      "order": 130
+    },
+    {
+      "key": "FORGE-REVIEWPROOF-1",
+      "title": "Separate review severity from merge decisions",
+      "status": "pending",
+      "order": 131
+    },
+    {
+      "key": "FORGE-CODEXAPPROVE-1",
+      "title": "Approve a story from a Codex chat",
+      "status": "pending",
+      "order": 130
+    },
+    {
+      "key": "FORGE-TOKENS-2",
+      "title": "Fewer costly rounds: keep the saved prompt and shorten long builder chats",
+      "status": "pending",
+      "order": 130
+    },
+    {
+      "key": "FORGE-THINREVIEW-1",
+      "title": "Shorten reviews and carry plan requirements through to close",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-ITEMTOOL-1",
+      "title": "Choose a builder for one item",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-STORYHOLD-1",
+      "title": "Hold and safely drop stories",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PRUSAGE-1",
+      "title": "Show model use and change size in pull requests",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-ASKFAMILY-1",
+      "title": "Ask another model family for a second opinion",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PROVIDER-1",
+      "title": "A private repo's test jobs run on throwaway machines from the provider it names (AWS first)",
+      "status": "pending",
+      "order": 121
+    },
+    {
+      "key": "FORGE-PROVIDER-2",
+      "title": "The laptop's builder test runs go to AWS boxes when the laptop is busy",
+      "story": "Builder tests use boxes = \"aws\" when the laptop is busy. Laptop first, while its load is under half of today's limit and it has no swap. A box works like a second laptop: Forge runs inside it and packs several build rounds and test runs into it by its processors and memory, with the same lane rules as the laptop; a box takes new work only in its first 2 hours and ends by 3 hours; the default size is 4 processors and 16 GiB.",
+      "status": "pending",
+      "order": 122
+    },
+    {
+      "key": "FORGE-PROVIDER-3",
+      "title": "Claude, Codex and Neon build rounds use boxes = \"aws\"",
+      "story": "Claude rounds use every box from day one, with the developer's own setup-token in Secrets Manager. The story tests one Codex sign-in serving 3 to 4 rounds through one app server in one box, with an OpenAI API key as the fallback in busy times, and Neon's plan sign-in made once through the box terminal (Neon stays on the laptop if that fails). The box pushes with the developer's GitHub sign-in; if the laptop is away, the round finishes and waits. A box works like a second laptop: Forge runs inside it and packs several build rounds and test runs into it by its processors and memory, with the same lane rules as the laptop; a box takes new work only in its first 2 hours and ends by 3 hours; the default size is 4 processors and 16 GiB.",
+      "status": "pending",
+      "order": 123
+    },
+    {
+      "key": "FORGE-PROVIDER-4",
+      "title": "Add boxes = \"agent37\"",
+      "story": "An adapter behind the same admission path and machine limit as the AWS boxes. No Kubernetes: one small adapter per cloud.",
+      "status": "pending",
+      "order": 124
+    },
+    {
+      "key": "FORGE-PLANQUEUE-1",
+      "title": "Move story plans to approval without reminders",
+      "status": "pending",
+      "order": 133
+    },
+    {
+      "key": "FORGE-IDEATRACK-1",
+      "title": "Track every idea until it ships or the owner drops it",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-PRSMOKE-1",
+      "title": "Run fewer tests on Forge pull requests",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-CIBASE-1",
+      "title": "Repair shared test failures once",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-RUNNER-2",
+      "title": "Keep approved work moving without reminders",
+      "status": "pending",
+      "order": 133
+    },
+    {
+      "key": "FORGE-GUIDECUT-1",
+      "title": "Load Forge guidance when it applies",
+      "status": "pending",
+      "order": 134
+    },
+    {
+      "key": "FORGE-ASKEFFORT-1",
+      "title": "Choose a thinking level for each Forge question",
+      "order": 135
+    },
+    {
+      "key": "FORGE-AGYCHAT-1",
+      "title": "Use Forge from Antigravity",
+      "order": 135
+    },
+    {
+      "key": "FORGE-LANDDEFAULT-1",
+      "title": "Land is the default way to run each change",
+      "status": "pending",
+      "order": 129
+    },
+    {
+      "key": "FORGE-RELEASEBRANCH-1",
+      "title": "Release from a separate production branch",
+      "order": 135
+    },
+    {
+      "key": "FORGE-REPAIRRUN-1",
+      "title": "Run the full test suite after a default branch repair",
+      "order": 136
+    },
+    {
+      "key": "FORGE-RUNNER-3",
+      "title": "Keep approved work moving to merge with every chat closed",
+      "order": 135
+    },
+    {
+      "key": "FORGE-RUNNERS-1",
+      "title": "Choose CI runners by provider name",
+      "order": 136
+    },
+    {
+      "key": "FORGE-ITEMREVIEW-1",
+      "title": "Choose a reviewer for each item",
+      "order": 135
+    },
+    {
+      "key": "FORGE-PROVIDER-5",
+      "title": "Mainline as a later provider for boxes and runners",
+      "story": "Added by the owner on 1 Dec 2026, replacing FORGE-SANDBOX-1 to -3 and their spec. One module and one entry in the provider list.",
+      "status": "pending",
+      "order": 78
+    },
+    {
+      "key": "FORGE-MERGEBASE-1",
+      "title": "Test pull requests together before they merge",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGY-READONLY-1",
+      "title": "Give Antigravity the same read-only access as Codex",
+      "order": 137
+    },
+    {
+      "key": "FORGE-ROUNDNOTE-1",
+      "title": "Send coordinator notes to the current builder round",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TOUCHES-1",
+      "title": "Measure how often work needs the owner",
+      "order": 137
+    },
+    {
+      "key": "FORGE-REVIEWBACKUP-1",
+      "title": "Let owners name a backup reviewer",
+      "order": 137
+    },
+    {
+      "key": "FORGE-DESIGNSKILLS-1",
+      "title": "Give client UI builders the design skills they need",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHATWAKE-1",
+      "title": "Reduce unnecessary coordinator wake-ups",
+      "order": 137
+    },
+    {
+      "key": "FORGE-FUNCSEL-1",
+      "title": "Select Forge tests by the functions they run",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PLUGIN-1",
+      "title": "Give Forge\u2019s Claude Code plugin a unique name",
+      "order": 136
+    },
+    {
+      "key": "REMOTE-2",
+      "title": "Run all three build tools on your own Linux machine",
+      "order": 137
+    },
+    {
+      "key": "FORGE-FIXBASE-1",
+      "title": "Start independent fixes from the default branch",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CALM-1",
+      "title": "Make client screens calm and focused on the task",
+      "order": 137
+    },
+    {
+      "key": "FORGE-GUIDECUT-2",
+      "title": "Agents read short, opinionated guides",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AUDIT-CLEANUP-1",
+      "title": "Simplify Forge\u2019s duplicated code",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CLI-OFFLINE-1",
+      "title": "Easier command help and fast offline status",
+      "order": 137
+    },
+    {
+      "key": "FORGE-MODULES-1",
+      "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
+      "order": 137
+    },
+    {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGENTEFF-1",
+      "title": "Simplify agent calls and speed up documentation reviews",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
+      "order": 137
+    },
+    {
+      "key": "FORGE-RETIREMIGRATE-1",
+      "title": "Retire the old Forge migration command",
+      "order": 138
+    },
+    {
+      "key": "FORGE-WORKQUEUE-1",
+      "title": "One work queue with an order the owner can change",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PART-SIZING",
+      "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
     }
   ],
   "epics": [

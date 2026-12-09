@@ -1,0 +1,95 @@
+{
+  "base": "6c194d24fe5435128e8620cfe2138de7a139d447",
+  "branch": "task/FORGE-STORYHOLD-1-HELD",
+  "chat": {
+    "approval": "c834bb01e399e37e93acc1edabf79d8ab11efe20bba03edd9f3fead4b3bbd161",
+    "claude": null,
+    "conversation": "01a2228a-906a-7af0-b6c1-0bfaea48e3ec",
+    "head": null,
+    "start": "da3be2f7778f0696a56780f765ddca21455ca609"
+  },
+  "known": [
+    {
+      "area": "held_block() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 358,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dropping a held story with --because keeps it listed as held in forge next",
+      "work": 1
+    },
+    {
+      "area": "_report() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 391,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge next still emits migration conflict warnings for a held story's started parts",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d8db94cc1baab4db624e7a6ae6dbc7d1c3a45ab787398e3a46e54440d39df5bd",
+    "changed": "9aadd73a9ec5db5b18484e1ac44775927e81ed6a5f463b07fe566d658bf6c130",
+    "commit": "24eb86e7b86f8c71a76bc746d05a219968dcfa6f",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - An owner holds a story with `forge story drop <KEY> --later`, then later drops it permanently with `forge story drop <KEY> --because \"<reason>\"` (or drops with `--because` first and later runs `--later`).\n`held_block` at `src/forge/intake.py:358` is the only reader of `drop.later` and lists every story with `status == \"dropped\"` and `drop.later` truthy. In `story_drop`, `previous == \"dropped\"` is explicitly allowed (`src/forge/intake.py:287`), and `src/forge/intake.py:314` copies the existing `drop` dict while `src/forge/intake.py:327-328` only sets `drop[\"later\"] = True` when `args.later` is true and never clears it when dropping with `--because` alone. After a plain drop of an already-held story, Forge prints `Dropped plan <KEY>` and deletes the local worktree/branch, yet `forge next` keeps showing `<title> is held for later.` and `Next: forge story drop <KEY> --undo` on every run. Symmetrically, `src/forge/intake.py:275-277` exits early with `<KEY> is already held.` whenever `args.later and previous == \"dropped\"` without checking `drop.later`, so running `--later` on a story previously dropped with `--because` leaves `drop.later` unset and `forge next` never lists it.",
+        "file": "src/forge/intake.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 358,
+        "priority": "P1",
+        "title": "Dropping a held story with --because keeps it listed as held in forge next",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Functional\nCase: normal use - A held story has a started, unmerged part that added a numbered migration file, and subsequent active work (a fix or another story's part) adds a migration with the same number.\n`next_step` at `src/forge/nextstep.py:175-181` prepends `migration_warnings.warnings(top)` to the `_report` lines printed by `forge next`. In `src/forge/migration_warnings.py:76-88`, each `origin/task/<KEY>-<TASK>` branch is filtered only by checking `state.get(\"status\") not in (\"dropped\", \"merged\", \"done\")` on the task's own record (`.factory/stories/<KEY>/tasks/<TASK>.json`), never on the parent story's record. Because `story_drop --later` only marks `.factory/stories/<KEY>/story.json` as `dropped` (`src/forge/intake.py:329-331`) and keeps every remote task branch with its task record in `started`/`working` status, `forge next` still prints `Warning: <KEY>/<TASK> and <other> add migration number <N>. Change one number before merge.`, listing a held story's part as a conflict.",
+        "file": "src/forge/nextstep.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 391,
+        "priority": "P1",
+        "title": "forge next still emits migration conflict warnings for a held story's started parts",
+        "work": 2
+      }
+    ],
+    "id": "33ac63f8-888a-4dc2-b2e5-84467a713c0a",
+    "status": "clean"
+  },
+  "round": 1,
+  "stacked_on": "FORGE-STORYHOLD-1/RESTORE",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T14:23:31.450543+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T14:23:53.247267+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T14:35:30.587094+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "df0ebac78388699438baaae634b74c8e46fc4266",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

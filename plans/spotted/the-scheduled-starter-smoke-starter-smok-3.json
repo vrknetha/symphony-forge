@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\t.github/workflows/starter-smoke.yml\tNot done: starter-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main\tthe-scheduled-starter-smoke-starter-smok-3",
+      "kind": "bug",
+      "path": ".github/workflows/starter-smoke.yml",
+      "line": 69,
+      "text": "Not done: starter-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-starter-smok-3",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/starter-smoke.yml\tGate: proof list",
+      "kind": "edge",
+      "path": ".github/workflows/starter-smoke.yml",
+      "line": 69,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "the-scheduled-starter-smoke-starter-smok-3",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -16,8 +16,12 @@ from conftest import _install
 from test_close import STORY_DOC, approve_story
 from test_setup import _autoreview, _fresh_client, _stub_forge
 
+import pytest
+
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-WARM-1"
-PIN = "0.156.1"
+PIN = "0.171.0"
 UNTRUSTED = "- Codex doesn't trust this project"
 APPROVE = "- Note: when Codex asks you to approve Forge's hooks, approve them"
 
@@ -62,7 +66,18 @@ def _workers(top: Path, kind: str) -> None:
                            toml.read_text(encoding="utf-8")), encoding="utf-8")
 
 
+def _signed_in_codex(repo) -> None:
+    # These SDK/trust tests require a signed-in CLI, independent of the host machine.
+    _install(repo.bin, "codex", f"#!{sys.executable}\nimport sys\n"
+             "if sys.argv[1:] == ['login', 'status']:\n"
+             "    print('Logged in using ChatGPT')\n"
+             "    sys.exit(0)\n"
+             "sys.exit(2)\n")
+
+
 def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
+    repo.enable_sdks()
+    _signed_in_codex(repo)
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr
     gh.respond("auth", "status")
@@ -70,18 +85,25 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
     codex_home = tmp_path / "codex"  # the user's Codex config, which records trusted projects
     codex_home.mkdir()
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
-    # The one required UI skill, where each worker reads skills; test_29 covers its absence.
+    # Both required UI skills, where each worker reads skills; test_29 covers impeccable's absence.
     claude_home = tmp_path / "claude"
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
     for home in (codex_home, claude_home):
-        (home / "skills" / "impeccable").mkdir(parents=True)
-        (home / "skills" / "impeccable" / "SKILL.md").write_text("impeccable\n", encoding="utf-8")
+        for name in ("impeccable", "emil-design-eng"):
+            (home / "skills" / name).mkdir(parents=True)
+            (home / "skills" / name / "SKILL.md").write_text(f"{name}\n", encoding="utf-8")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real SDK environment
     env = tmp_path / "data" / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
+    shutil.rmtree(env)
     program = tmp_path / ("bundled-codex.cmd" if os.name == "nt" else "bundled-codex")
     _program(program, f"echo codex-cli {PIN}")
     hooks = _stub_forge(tmp_path, monkeypatch)
     _workers(client, "codex")
+    # Default-branch file repairs now require a clean checkout at origin/main. Land the
+    # worker setting so this SDK test still isolates SDK and trust problems.
+    repo.git("add", "forge.toml", cwd=client)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Use Codex workers", cwd=client)
+    repo.git("push", "-q", "origin", "main", cwd=client)
 
     def trust(level: str) -> None:
         (codex_home / "config.toml").write_text(
@@ -102,7 +124,13 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
                 UNTRUSTED, APPROVE):
         assert row in first.stdout, first.stdout
     assert not env.exists()
-    assert hooks.read_text(encoding="utf-8").count('"hook_event_name"') == 6
+    # The shared event/command pairs run once, and the Codex prompt hook adds one pair.
+    calls = hooks.read_text(encoding="utf-8")
+    assert calls.count('"hook_event_name"') == 6
+    assert calls.count('"hook_event_name": "UserPromptSubmit"') == 1
+    assert calls.count('"SessionEnd"') == 1
+    assert calls.count("hook handoff\n") == 1
+    assert calls.count("hook approval\n") == 2
     monkeypatch.setenv("PATH", path)
     _install(repo.bin, "uv", UV_STUB.format(python=sys.executable, pin=PIN, program=str(program)))
 
@@ -153,23 +181,40 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
     assert started.returncode == 0, started.stderr
     worktree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
     _workers(worktree, "codex")  # forge init wrote the [models] table
+    head = repo.git("rev-parse", "HEAD", cwd=worktree)
+    refused = "Codex doesn't trust this project, so it would skip Forge's hooks; Forge starts no Codex turn here.\nNext: "
+    # Only a parent folder trusted: work refuses and names the main checkout's entry to add.
+    (codex_home / "config.toml").write_text(
+        f'[projects.{json.dumps(str(client.parent))}]\ntrust_level = "trusted"\n', encoding="utf-8")
+    parent_only = repo.forge("work", "SHOP/CART", cwd=worktree)
+    assert parent_only.returncode == 1 and parent_only.stderr.startswith(
+        refused + 'open Codex here and trust the project, or add trust_level = "trusted" '
+        f'under [projects.{json.dumps(str(client))}] in {codex_home / "config.toml"}, the main checkout'), parent_only.stderr
+    assert "a parent folder's entry does not count" in parent_only.stderr
+    assert repo.git("rev-parse", "HEAD", cwd=worktree) == head
+    # An untrusted entry blocks: the Next line names it.
     trust("untrusted")
     untrusted = repo.forge("doctor", cwd=client)
     assert untrusted.returncode == 1 and UNTRUSTED in untrusted.stdout, untrusted.stdout
-    head = repo.git("rev-parse", "HEAD", cwd=worktree)
-    refused = repo.forge("work", "SHOP/CART", cwd=worktree)
-    assert refused.stderr == ("Codex doesn't trust this project, so it would skip Forge's hooks; "
-                              "Forge starts no Codex worker here.\nNext: forge doctor\n")
+    blocked = repo.forge("work", "SHOP/CART", cwd=worktree)
+    assert blocked.stderr == (refused + f'set trust_level = "trusted" under [projects.{json.dumps(str(client))}] '
+                              f'in {codex_home / "config.toml"}; a parent folder\'s entry does not count\n'), blocked.stderr
     assert repo.git("rev-parse", "HEAD", cwd=worktree) == head
     trust("trusted")
     in_worktree = repo.forge("doctor", cwd=worktree)
     assert in_worktree.returncode == 0, in_worktree.stdout + in_worktree.stderr
 
-    # Claude workers: no Codex rows and no approval note, even with no SDK and no trust entry, and
+    # A Claude-only repo: no Codex rows or approval note, even with no SDK or trust entry, and
     # --fix installs nothing.
     shutil.rmtree(env)
     (codex_home / "config.toml").unlink()
     _workers(client, "claude")
+    config = client / "forge.toml"
+    config.write_text(config.read_text("utf-8").replace(
+        'workers = "claude"', 'workers = "claude"\ntools = "claude"'), encoding="utf-8")
+    repo.git("add", "forge.toml", cwd=client)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Use Claude workers", cwd=client)
+    repo.git("push", "-q", "origin", "main", cwd=client)
     _install(repo.bin, "claude", "#!/bin/sh\n")
     claude = repo.forge("doctor", "--fix", cwd=client)
     assert claude.returncode == 0, claude.stdout + claude.stderr
@@ -180,8 +225,13 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
     assert not env.exists()
     assert len((repo.bin / "uv-calls.jsonl").read_text(encoding="utf-8").splitlines()) == 2
 
-    # Under Claude Code the cold read runs on Codex, so with Claude workers doctor checks the SDK
-    # and --fix installs it; trust stays advice.
+    # Permit both tools again: a Codex cold read needs its SDK, and reviews need trust.
+    trust("trusted")
+    config.write_text(config.read_text("utf-8").replace('tools = "claude"', 'tools = "both"'), "utf-8")
+    repo.git("add", "forge.toml", cwd=client)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Permit both tools", cwd=client)
+    repo.git("push", "-q", "origin", "main", cwd=client)
+    _install(repo.bin, "codex", "#!/bin/sh\n")
     monkeypatch.setenv("CLAUDECODE", "1")
     reader = repo.forge("doctor", cwd=client)
     assert reader.returncode == 1

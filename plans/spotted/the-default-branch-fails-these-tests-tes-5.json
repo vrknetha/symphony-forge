@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_commands_load_only_their_owner.py\tA Windows CI worker timed out in the earlier-client upgrade call; its cause remains unknown.",
+      "kind": "bug",
+      "path": "tests/test_commands_load_only_their_owner.py",
+      "line": 90,
+      "text": "A Windows CI worker timed out in the earlier-client upgrade call; its cause remains unknown.",
+      "from": "worker",
+      "item": "lane-stop-race",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-5"
+    },
+    {
+      "key": "edge\ttests/test_close_explains_findings_and_requires_done_when.py\tSibling pr-check-before-branch-diff fixture caller still crashes on missing args.reviewer",
+      "kind": "edge",
+      "path": "tests/test_close_explains_findings_and_requires_done_when.py",
+      "line": 116,
+      "text": "Sibling pr-check-before-branch-diff fixture caller still crashes on missing args.reviewer",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-5",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

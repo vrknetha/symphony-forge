@@ -1,0 +1,12 @@
+tests/test_platform_sensitive_selection.py
+tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff
+tests/test_rules.py::test_4_one_test_per_rule
+tests/test_rules.py::test_5_forge_stays_small
+tests/test_prompt_template_byte_limits.py
+tests/test_split_keeps_review_findings.py
+tests/test_since_7_nov_review_noise.py
+tests/test_close.py::test_18_close
+tests/test_task.py::test_16_task_start
+tests/test_next.py::test_15_human_touches
+tests/test_ci_runner_selection.py::test_1_new_client_init_selects_runner_and_bootstraps_tools
+tests/test_merge_command.py::test_4_merge_refuses_a_changed_head_and_checks_the_recorded_head

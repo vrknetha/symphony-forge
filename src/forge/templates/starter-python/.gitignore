@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+test-results/
+playwright-report/
+forge.local.toml
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+libs/shared/api-types/openapi.json
+libs/shared/api-types/src/api-types.ts
+.forge/screens/
+.forge/wait/

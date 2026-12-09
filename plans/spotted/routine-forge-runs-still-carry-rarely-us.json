@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_lanes_view.py\tThe CI lane test failed to stop a worker when Git could not acquire the worktree index lock.",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 184,
+      "text": "The CI lane test failed to stop a worker when Git could not acquire the worktree index lock.",
+      "from": "worker",
+      "item": "routine-forge-runs-still-carry-rarely-us",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

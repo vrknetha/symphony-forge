@@ -11,9 +11,8 @@ import sys
 from pathlib import Path
 
 import conftest
-from test_board import seen as page_text
 from test_close import body, env  # noqa: F401 (env is a fixture)
-from test_story import READER, claude_plan, hook, worktree
+from test_story import READER, approved_constitution, claude_plan, hook, worktree
 
 STORY = "FORGE-NEXT-1"
 DOC = """# Shoppers can share a cart
@@ -71,19 +70,22 @@ def walk(env, claude_payload, monkeypatch) -> dict:
                json.dumps({"items": [{"key": "CART", "title": "Shoppers can share a cart"}]}))
     env.commit(repo.path, "docs/decisions/0001-client-signoff.md", SIGNOFF)
     repo.git("push", "-q", "origin", "main")
+    approved_constitution(repo)
     # One stub claude reads the story doc ("No findings.") and stands in for the worker.
     conftest._install(repo.bin, "claude", READER.format(python=sys.executable))
     seen: dict = {}
+    heads: dict[str, str] = {}
     merged: dict[str, str] = {}  # branch -> when the human merged its pull request
 
-    def step(when: str, *args: str):
+    def step(when: str, *args: str, **options):
         monkeypatch.setenv("FORGE_NOW", f"2026-09-{when}:00+00:00")
-        done = repo.forge(*args)
+        done = repo.forge(*args, **options)
         assert done.returncode == 0, (args, done.stdout, done.stderr)
         return done
 
     def merge(branch: str, when: str) -> None:
         """The human merges the pull request: a squash merge on the default branch."""
+        heads[branch] = repo.git("rev-parse", branch)
         stamp = f"2026-09-{when}:00+00:00"
         for name in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
             monkeypatch.setenv(name, stamp)
@@ -105,6 +107,7 @@ def walk(env, claude_payload, monkeypatch) -> dict:
     monkeypatch.setenv("FORGE_NOW", "2026-09-21T10:00:00+00:00")
     approved = hook(repo, claude_plan(claude_payload, DOC, cwd=plan))
     assert approved.returncode == 0, approved.stderr
+    heads["story/CART"] = repo.git("rev-parse", "story/CART")
 
     for task, code, start, ready, landed in (("SAVE", "cart.py", "21T11", "21T12", "22T10"),
                                              ("SEND", "send.py", "22T11", "22T12", "23T10")):
@@ -119,7 +122,18 @@ def walk(env, claude_payload, monkeypatch) -> dict:
         seen["close"] = step(f"{landed}:05", "close", item)
 
     seen["next"] = repo.forge("next").stdout
-    seen["done"] = step("23T11:00", "story", "done", "CART", OUTCOME)
+    # A human merge has no Forge squash message. Recording or correcting its outcome now uses
+    # an existing work branch; story done itself no longer opens an outcome fix.
+    step("23T10:55", "fix", "start", "Correct the cart outcome", "--done",
+         "The board describes what the cart achieved", "--slug", "cart-done")
+    # The outcome command records state on an existing work branch. Give this
+    # fix real documentation work so close does not reject a records-only result.
+    # The command-wide tests still check default-branch isolation and state ownership.
+    env.commit(worktree(repo, "fix/cart-done"), "docs/cart-outcome.md",
+               f"# Cart outcome\n\n{OUTCOME}\n", "Describe the cart outcome\n\nProof list:\n"
+               "- Done when: check: I read the cart outcome page and found the recorded outcome.")
+    seen["done"] = step("23T11:00", "story", "done", "CART", OUTCOME,
+                        cwd=worktree(repo, "fix/cart-done"))
     step("23T11:10", "close", "cart-done")
     merge("fix/cart-done", "23T12:00")
 
@@ -128,10 +142,11 @@ def walk(env, claude_payload, monkeypatch) -> dict:
                 "title": call[call.index("--title") + 1], "body": body(call),
                 "mergedAt": merged[call[call.index("--head") + 1]], "files": [],
                 "statusCheckRollup": []} for call in env.gh_calls("pr", "create")]
-    gh.respond("pr", "list", "--state", "all", stdout=json.dumps(listing))
-    page = env.tmp / "board.html"
+    gh.respond("pr", "list", "--state", "merged", stdout=json.dumps(listing))
+    page = env.tmp / "board.json"
     step("24T09:00", "board", "--out", str(page))
-    seen["board"] = page_text(page)
+    seen["board"] = json.loads(page.read_text("utf-8"))
+    seen["heads"] = heads
     return seen
 
 
@@ -147,22 +162,19 @@ def test_42_story_done(env, claude_payload, monkeypatch):
     assert seen["close"].stdout.splitlines()[-2:] == [
         "Every part of CART is merged.", 'Next: forge story done CART "<outcome>"']
     assert ("Every part of Shoppers can share a cart is merged; record its outcome.\n"
-            'Next: forge story done CART "<outcome sentence>"') in seen["next"]
-    # It records the outcome, the finished date (the last merge) and each part's merged date,
-    # through a fix Forge made.
-    assert seen["done"].stdout.splitlines()[-1] == "Next: forge close cart-done"
-    made = repo.git("log", "-1", "--format=%H", "--grep=Record the outcome", "fix/cart-done")
+            'Next: git fetch origin, then forge story done CART "<outcome sentence>"') in seen["next"]
+    # It retains outcome and date recording on the caller's existing correction branch.
+    assert seen["done"].stdout.splitlines()[-1] == "Next: forge next"
+    made = repo.git("log", "-1", "--format=%H", "--grep=Record the outcome", seen["heads"]["fix/cart-done"])
     recorded = repo.git("show", "--format=", made, "--", ".factory/stories/CART/story.json")
     for fact in (OUTCOME, "2026-09-22T10:00:00+00:00", "2026-09-23T10:00:00+00:00"):
         assert fact in recorded, fact
 
-    # The board tells the story in order: the approval, each merged part, then the outcome.
-    text = seen["board"]
-    assert "Shoppers can share a cart Finished on 23 September 2026." in text, text
-    timeline = ["21 September 2026 Forge Test approved the plan.",
-                "22 September 2026 Save a cart Shoppers can save their cart",
-                "23 September 2026 Send a cart Friends open a sent cart with one click",
-                f"23 September 2026 The story was finished. {OUTCOME}"]
-    assert all(entry in text for entry in timeline), text
-    assert [text.index(entry) for entry in timeline] == sorted(text.index(entry)
-                                                               for entry in timeline)
+    # The board shows the finished story, who approved it, its outcome and each merged part.
+    cart = next(row for row in seen["board"]["items"] if row["id"] == "CART")
+    assert (cart["title"], cart["state"], cart["status"]) == (
+        "Shoppers can share a cart", "done", "Finished on 23 September 2026")
+    assert (cart["approved_by"], cart["outcome"]) == ("Forge Test", OUTCOME)
+    assert [(part["title"], part["state"], part["status"], part["merged_at"][:10]) for part in cart["children"]] == [
+        ("Save a cart", "done", "Finished on 22 September 2026", "2026-09-22"),
+        ("Send a cart", "done", "Finished on 23 September 2026", "2026-09-23")]

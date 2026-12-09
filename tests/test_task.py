@@ -6,11 +6,15 @@ import json
 import re
 from pathlib import Path
 
+from test_story import DESIGN_IMAGE, DESIGN_TREE
+
 DOC = """# Board shows each story in plain English
 
 ## What changes for you
 
 Anyone can open one page and see where each piece of work stands.
+
+Design: docs/design/baskets/ (<design tree>)
 
 ## Why
 
@@ -41,7 +45,7 @@ Risks: none
 ## Notes
 
 Reuse the old board's look.
-"""
+""".replace("<design tree>", DESIGN_TREE)
 
 
 def story(repo, doc=DOC, approved=DOC, key="BOARD"):
@@ -60,6 +64,11 @@ def story(repo, doc=DOC, approved=DOC, key="BOARD"):
     exists = repo.git("branch", "--list", f"story/{key}")
     repo.git("checkout", "-q", *([] if exists else ["-b"]), f"story/{key}")
     repo.write(f"plans/{key}.md", doc)
+    # These task and worker tests now start from an approved design as well as approved outcomes.
+    # A later read in a worker lifecycle test needs the app look too.
+    if not (repo.path / "DESIGN.md").exists():
+        repo.write("DESIGN.md", "# App look\n\nUse a clear, quiet design for the basket shop.\n")
+    repo.write("docs/design/baskets/screen.svg", DESIGN_IMAGE)
     repo.write(f".factory/stories/{key}/story.json", json.dumps(state))
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "Story doc and its approval")
@@ -92,6 +101,13 @@ def test_13_approval_scope(repo):
 
 
 def test_16_task_start(repo):
+    # This test owns the original wait-until-merge lane. Stacking's default-on
+    # admission and refusal contract is covered by test_stack_start.py.
+    version = repo.forge("--version").stdout.split()[-1]
+    repo.write("forge.toml", f'version = "{version}"\nstack = "off"\n')
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Keep tasks waiting for merges")
+
     def refused(item, text):
         result = repo.forge("task", "start", item)
         assert result.returncode == 1, result.stdout
@@ -109,24 +125,29 @@ def test_16_task_start(repo):
     started = repo.forge("task", "start", "BOARD/PAGE")
     assert started.returncode == 0, started.stderr
     folder = repo.path.parent / "repo-BOARD-PAGE"
-    first, second = started.stdout.splitlines()
+    # The approved size rule adds a reminder between the existing start and next lines.
+    first, reminder, second = started.stdout.splitlines()
     assert first.startswith("Started BOARD/PAGE on task/BOARD-PAGE in ")
     assert Path(first.split(" in ", 1)[1]).resolve() == folder.resolve()
-    assert second == "Next: forge work BOARD/PAGE"
+    assert reminder == "Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger."
+    assert second == "Next: forge land BOARD/PAGE"
     assert repo.git("branch", "--show-current", cwd=folder) == "task/BOARD-PAGE"
     assert repo.git("rev-parse", "task/BOARD-PAGE~1") == repo.git("rev-parse", "story/BOARD")
     assert repo.git("status", "--porcelain", cwd=folder) == ""
 
-    refused("BOARD/PAGE", "BOARD/PAGE is already started on task/BOARD-PAGE.\n"
-                          "Next: forge work BOARD/PAGE\n")
+    # Starting now publishes the claim, so the refusal identifies its starter.
+    refused("BOARD/PAGE", "BOARD/PAGE is already started on task/BOARD-PAGE by Forge Test.\n"
+                          "Next: forge land BOARD/PAGE\n")
     refused("BOARD/WORDS", "BOARD/WORDS waits for BOARD/PAGE to merge first.\nNext: forge next\n")
     refused("BOARD/STYLE", "BOARD/STYLE would change web/templates/board.html, which BOARD/PAGE is "
-                           "changing and hasn't merged yet.\nNext: forge close BOARD/PAGE\n")
+                           "changing and hasn't merged yet.\nScope overlap: web/templates/board.html.\n"
+                           "Next: forge close BOARD/PAGE\n")
     # Globs overlap unless their literal prefixes (before the first wildcard) are disjoint:
     # src/ contains src/api/, so the routes may touch the data's files.
     assert repo.forge("task", "start", "BOARD/API").returncode == 0
     refused("BOARD/ROUTES", "BOARD/ROUTES would change src/**/routes/*, which BOARD/API is "
-                            "changing and hasn't merged yet.\nNext: forge close BOARD/API\n")
+                            "changing and hasn't merged yet.\nScope overlap: src/api/.\n"
+                            "Next: forge close BOARD/API\n")
 
     # PAGE merges, bringing the story doc to the default branch: tasks now start from there.
     repo.git("merge", "-q", "--no-ff", "-m", "The board page", "task/BOARD-PAGE")
@@ -136,3 +157,25 @@ def test_16_task_start(repo):
         assert started.returncode == 0, started.stderr
         assert repo.git("rev-parse", f"task/{item.replace('/', '-')}~1") == repo.git(
             "rev-parse", "origin/main")
+
+    # FORGE-READLOOP-1: a story read in rounds is read from its story branch, and its task waits
+    # for the latest round to pass on the doc there; the notes then come with the task.
+    def notes(passed, said="1. Too big.\n   Disposition: cut"):
+        blob = repo.git("rev-parse", "story/BOARD:plans/BOARD.md")
+        repo.git("checkout", "-q", "story/BOARD")
+        repo.write("plans/BOARD.read.md", f"---\nread_hash: {blob}\nround: 1\npassed: {passed}\n"
+                                          f"---\n## Round 1\n\n{said}\n")
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "-m", "A round of cold read")
+        repo.git("checkout", "-q", "main")
+
+    # The latest round's text decides, never the passed flag: a finding marked passed is refused.
+    for flag in ("no", "yes"):
+        notes(flag)
+        refused("BOARD/HELP", "Round 1 of the cold read of plans/BOARD.md hasn't passed, so it "
+                              "needs another round.\nNext: forge read BOARD\n")
+    notes("yes", "No findings.")
+    started = repo.forge("task", "start", "BOARD/HELP")
+    assert started.returncode == 0, started.stderr
+    assert repo.git("rev-parse", "task/BOARD-HELP~2") == repo.git("rev-parse", "origin/main")
+    assert "passed: yes" in repo.git("show", "task/BOARD-HELP:plans/BOARD.read.md")

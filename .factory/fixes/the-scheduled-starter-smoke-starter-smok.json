@@ -1,0 +1,112 @@
+{
+  "base": "2688d7ffed9ebe15810326d5908e44c5e94b15ff",
+  "branch": "fix/the-scheduled-starter-smoke-starter-smok",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230eb-1d83-7533-9d23-0667223ab9a8",
+    "head": null,
+    "start": "6d0455f987e5f10bb690430ca84eb874b8a916ce"
+  },
+  "done_when": "python-feature-permissions-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": ".github/workflows/starter-smoke.yml",
+      "file": ".github/workflows/starter-smoke.yml",
+      "gain": 4,
+      "harm": 1,
+      "line": 180,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Python feature permissions smoke still pulls Dockerfile base images from Docker Hub",
+      "work": 2
+    },
+    {
+      "area": ".github/workflows/starter-smoke.yml",
+      "file": ".github/workflows/starter-smoke.yml",
+      "gain": 4,
+      "harm": 1,
+      "line": 178,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Seven sibling smoke jobs in starter-smoke.yml still pull Docker Hub images unauthenticated",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "eeafc5c7caccfaee3b4f8667b8ac5f5cb6a099758d565d65fd56dbfb26d41a6f",
+    "changed": "922cce6627073292ab43042da603b33783e0bf415f9cb02ae84b8a46f832e0ac",
+    "commit": "1764a03786de23fbe13a704d193f3b2ef22aed28",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 1\nRaise: Functional\nCase: normal use - scheduled Starter smoke run of python-feature-permissions-smoke on an ubuntu-24.04 runner subject to Docker Hub unauthenticated pull rate limits\n\nThe new preload step at .github/workflows/starter-smoke.yml:178-182 only preloads services.database.image (postgres:18.6-alpine from src/forge/templates/starter-python/compose.test.yml:3) from Amazon ECR Public. However, python-feature-permissions-smoke runs tests/test_feature_access.py:147 (feature_python_live_run -> _run_live_starter in tests/test_starter_tree.py:200-223, which sets DOCKER_CONFIG to an empty '{}' config so all pulls are unauthenticated) and executes src/forge/templates/starter-python/scripts/test.mjs:53: `docker compose -f compose.test.yml up -d --build --wait --wait-timeout 180`. Building the api, one-company-api, and production-api services (src/forge/templates/starter-python/compose.test.yml:16,32,49) uses src/forge/templates/starter-python/Dockerfile, which has `FROM node:24-bookworm-slim` (lines 1 and 7) and `FROM python:3.14-slim-bookworm` (line 18). Because GitHub-hosted ubuntu-24.04 runners have no pre-cached Docker images, python-feature-permissions-smoke still pulls both Dockerfile base images unauthenticated from Docker Hub and can still fail with Docker Hub rate limits before the permission checks start. Preload or mirror the Dockerfile Docker Hub base images as well as the database image (and verify BuildKit uses the preloaded/mirrored images without hitting Docker Hub).",
+        "file": ".github/workflows/starter-smoke.yml",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 180,
+        "priority": "P1",
+        "title": "Python feature permissions smoke still pulls Dockerfile base images from Docker Hub",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 1\nRaise: Functional\nCase: normal use - daily scheduled Starter smoke run on main launches all 8 live smoke jobs in parallel on ubuntu-24.04 runners against Docker Hub\nAdds work: apply the image preload or mirror setup across the 7 sibling live smoke jobs in .github/workflows/starter-smoke.yml; F 2 x H 2 = 4; 2 x C = 2\n\nThis fix addresses `The scheduled Starter smoke (starter-smoke.yml) run fails on main`, where `schedule` triggers all 8 live smoke jobs via `scripts/smoke_select.py --all` (.github/workflows/starter-smoke.yml:47-51). Only python-feature-permissions-smoke (lines 178-182) received the preload step; the 7 sibling jobs in the same workflow (`starter-smoke` lines 53-70, `organisation-invites-smoke` lines 71-86, `member-removal-smoke` lines 87-102, `python-starter-smoke` lines 103-118, `python-database-kinds-smoke` lines 119-134, `python-feature-api-smoke` lines 135-150, and `python-feature-history-smoke` lines 151-166) still run `_run_live_starter` (tests/test_starter_tree.py:200-223, with empty DOCKER_CONFIG) and `docker compose -f compose.test.yml up -d --build` (src/forge/templates/starter/scripts/test.mjs:103 and src/forge/templates/starter-python/scripts/test.mjs:53) pulling `postgres:18.6-alpine`, `node:24-bookworm-slim`, and (for Python jobs) `python:3.14-slim-bookworm` unauthenticated from Docker Hub. Patching only one of the 8 sibling jobs leaves the same rate-limit root cause in place for the rest of the scheduled workflow.",
+        "file": ".github/workflows/starter-smoke.yml",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 178,
+        "priority": "P1",
+        "title": "Seven sibling smoke jobs in starter-smoke.yml still pull Docker Hub images unauthenticated",
+        "work": 2
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nDone-when item: python-feature-permissions-smoke of the scheduled Starter smoke (starter-smoke.yml) workflow pass again on the next scheduled run on main.\n\n.github/workflows/starter-smoke.yml:3-6 runs only on `schedule` (`0 3 * * *` on main) and `workflow_dispatch`, not on pull requests, so the proof list's `check: python-feature-permissions-smoke in the next scheduled Starter smoke run on main` can only be confirmed after merge.\nCheck: Inspect the next scheduled Starter smoke (.github/workflows/starter-smoke.yml) workflow run on main after merge and verify python-feature-permissions-smoke passes without Docker Hub rate-limit errors.\nOwner: repository maintainer / coordinator",
+        "file": ".github/workflows/starter-smoke.yml",
+        "follow_up": "Pending after merge",
+        "gain": 1,
+        "harm": 1,
+        "line": 178,
+        "priority": "P2",
+        "title": "After merge: python-feature-permissions-smoke passes on the next scheduled Starter smoke (starter-smoke.yml) run on main",
+        "work": 1
+      }
+    ],
+    "id": "fb254b18-66c0-4117-9ce8-b440c9b5227f",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T09:23:19.688900+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:23:56.121184+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T09:57:27.670593+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "3c5f53fd85ef4832e853e209aa760951c7f6cb6d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The scheduled Starter smoke (starter-smoke.yml) run fails on main",
+  "worker": "codex"
+}

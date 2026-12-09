@@ -17,14 +17,15 @@ SPLIT_BY_FILES = ("split tasks so each owns its files; shared lines (command tab
 def test_1_the_skill_says_to_split_by_files_and_start_ready_work_together(repo, gh, tmp_path):
     client = _client(repo, gh, tmp_path)
     for host in HOSTS:
-        skill = _flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
-        planning = skill.split("## Planning a story")[1].split(" ## ")[0]
+        skill = _flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8"))
+        planning = skill.split("## Planning a story")[1].split(" ## Cold read findings ")[0]
         for rule in ("split tasks so each owns its files", "a command-table row, a guide list or a "
                      "registry", "goes to one task, or to a small last wiring task",
                      "Use After only when a task needs another task's code"):
             assert rule in planning, rule
-        assert ("Start every task and fix `forge next` lists as ready at once, and close each as "
-                "its worker finishes") in skill
+        # FORGE-RUNNER-1 replaces manual coordinator starts with the background runner.
+        assert ("Forge's background runner starts each ready part after approval and builds, closes "
+                "and merges started parts and fixes through `forge land`") in skill
 
 
 def test_2_the_story_template_and_cold_read_say_to_split_by_files(repo):
@@ -48,6 +49,7 @@ def test_3_forge_next_says_to_start_the_ready_parts_together(repo, claude_payloa
     parallel = DOC.replace("`tests/test_page.py` | SAVE |", "`tests/test_page.py` | none |")
     shop = ready(repo, "SHOP", parallel)
     assert hook(repo, claude_plan(claude_payload, parallel, cwd=shop)).returncode == 0
-    assert repo.forge("next").stdout.splitlines()[:3] == [
+    assert repo.forge("next").stdout.splitlines()[1:4] == [
         "2 parts of Shoppers can save a basket can start now; start them together.",
-        "Next: forge task start SHOP/SAVE", "Next: forge task start SHOP/SHOW"]
+        "Next: forge task start SHOP/SAVE  # Codex builds it",
+        "Next: forge task start SHOP/SHOW  # Codex builds it"]

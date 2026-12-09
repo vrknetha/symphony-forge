@@ -1,0 +1,60 @@
+{
+  "base": "e227defdcf945c9429b60f83448b514246eacfd2",
+  "branch": "task/FORGE-RUNNERS-1-SUPPORT",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "2a698ad1-5dc9-48ec-9a11-6624a064b889",
+      "rounds": 0,
+      "start": "36f22a51000be22535eb97ac0ee5ea2e50b91385"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "774edb25da389c564d4ceaec5d8795ba1baa24ee12337b3cf08bca8b8d3f0d74",
+    "changed": "03dfbbc2537489bc6e49af2eb7bbf44ecec6f617d497d19314c09aa6a6b07c15",
+    "commit": "c398c0d83f6cc372f35a4f5bb6b2a023ba945d64",
+    "dismissals": [],
+    "findings": [],
+    "id": "d88b39ca-aa07-43a3-b36d-d00edac29f22",
+    "status": "clean"
+  },
+  "round": 2,
+  "stacked_on": "FORGE-RUNNERS-1/SWITCH",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T12:27:25.106682+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T12:27:39.143368+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T12:32:32.191542+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T13:06:34.347460+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T13:08:18.529190+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6f137533-1240-4c4f-b4f5-6f49339b2b97",
+    "head": "ca5b418cab1e289b22ad8780fdcd2ef7440f354f",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "claude"
+}

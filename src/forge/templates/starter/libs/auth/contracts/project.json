@@ -1,0 +1,15 @@
+{
+  "name": "@app/auth-contracts",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "oxlint libs/auth/contracts" }
+    }
+  },
+  "sourceRoot": "libs/auth/contracts/src",
+  "tags": [
+    "type:contracts",
+    "scope:auth"
+  ]
+}

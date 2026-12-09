@@ -1,0 +1,113 @@
+{
+  "branch": "task/FORGE-LANDDEFAULT-1-NEXT",
+  "chat": {
+    "approval": "251f75941bcebf9bb839f0eb0f3bcf71164ad646d5fda5e917da44446f770d00",
+    "claude": null,
+    "conversation": "01a22b35-a554-7052-8d62-fa923b61a811",
+    "head": null,
+    "start": "65673b8f7474123b946cc5a33347b0806681267d"
+  },
+  "known": [
+    {
+      "area": "src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 53,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge next reports \"check and merge\" instead of \"build\" as the runner's next action for started items",
+      "work": 1
+    },
+    {
+      "area": "test_1_fix_title_is_the_whole_first_sentence() in tests/test_fix_pr_title_whole_sentence.py",
+      "file": "tests/test_fix_pr_title_whole_sentence.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 48,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Earlier-release fix test expects forge land from the v1.2.2 fixture and raises IndexError",
+      "work": 1
+    },
+    {
+      "area": "test_2_shipped_instructions_name_land_for_started_work() in tests/test_next_step_names_land.py",
+      "file": "tests/test_next_step_names_land.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 31,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2: shipped guide and repo instructions for forge work and forge close are untested",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "18446befe22c7ca70e6f13358c867790f3fa4cd7e18207fb809df926567be25d",
+    "changed": "caf2a976b06e1e7d5c00dbabf3317fdbec72d6b2cd7ad014794d8f1673054564",
+    "commit": "d733fd74ddf190ff3a8b55ae35f6e56ac4f55512",
+    "dismissals": [],
+    "findings": [],
+    "id": "efb150ed-cabe-43c1-957e-8055bf7cf3a4",
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T06:46:49.580925+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T06:47:43.627323+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T07:02:55.238583+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T07:03:17.415122+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T07:09:46.702100+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T11:22:59.595500+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T11:28:37.745059+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T14:36:43.079430+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T14:42:02.463744+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "595cbfb8-e98f-4aff-8a20-869017ef4d72",
+    "head": "a5f95990872dbea44d8e0dbe8aca71cf7945ead7",
+    "keys": {},
+    "round": 4
+  },
+  "worker": "codex"
+}

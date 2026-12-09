@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tBoard history can crash when a worktree directory disappears before Git reads it.",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 988,
+      "text": "Board history can crash when a worktree directory disappears before Git reads it.",
+      "from": "worker",
+      "item": "a-long-list-of-problem-files-hides-free",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe adoption check expects a settings sentence that the worker brief replaced with instructions specific to each item.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The adoption check expects a settings sentence that the worker brief replaced with instructions specific to each item.",
+      "from": "worker",
+      "item": "a-long-list-of-problem-files-hides-free",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_speed.py\tThe pane speed check exceeded its 0.3 second limit on GitHub and passed when run alone locally.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 94,
+      "text": "The pane speed check exceeded its 0.3 second limit on GitHub and passed when run alone locally.",
+      "from": "worker",
+      "item": "a-long-list-of-problem-files-hides-free",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "base": "6616b39714ae14839f303962a09e0a6f1a86e0e2",
+  "branch": "fix/the-v1-2-55-full-test-run-on-badf98d20-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23121-4b1d-7731-9b41-e3319cc6bbc8",
+    "head": null,
+    "start": "385ded9d1c2a20dc0f2b76172f87fb822707c130"
+  },
+  "done_when": "tests/test_ci_retries_failed_test_jobs.py, tests/test_guide_loads_by_topic.py and tests/test_lanes_tests.py pass on the fix branch, fixing the code or the out-of-date test, without weakening what each test's rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b58c0d0ccf341d03a8ec7ddfdffc0b8b3fb7ccea67bd6864dc893126b60312a3",
+    "changed": "9acec632e20f61716a800ecd4f22f8b37cc7c1376a08fdd5858f242ba7cfc6a8",
+    "commit": "3c76d4279fa78d7a55bf6ed5ea5ef44867e67e25",
+    "dismissals": [],
+    "findings": [],
+    "id": "53d968c0-2056-40d0-bb93-2c33ef2b6923",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T10:22:51.860582+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T10:23:12.792866+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T10:50:46.612085+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "1bd130823a5b01c5e6569163f0cdb913d53c536c",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.55 full test run on badf98d20 fails 5 tests: test_ci_retries_failed_test_jobs.py test_1_failed_test_jobs_retry_once_and_wait[runner-loss-cancelled-close/land/merge], test_guide_loads_by_topic.py test_1_init_ships_a_smaller_guide_with_topic_references, and one in test_lanes_tests.py near line 315 (log: GitHub run 46619174330)",
+  "worker": "codex"
+}

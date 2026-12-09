@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_design_skills.py\tThe new client setup test fails on main because doctor reports missing UI skills.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "The new client setup test fails on main because doctor reports missing UI skills.",
+      "from": "worker",
+      "item": "forge-checks-for-file-overlaps-within-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_planner_sees_owned_paths.py\tNew test omits reader sequence and notifier stub, causing a 40s retry crash loop and host pop-ups",
+      "kind": "edge",
+      "path": "tests/test_planner_sees_owned_paths.py",
+      "line": 32,
+      "text": "New test omits reader sequence and notifier stub, causing a 40s retry crash loop and host pop-ups",
+      "from": "review",
+      "item": "forge-checks-for-file-overlaps-within-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

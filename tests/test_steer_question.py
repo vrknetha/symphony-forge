@@ -10,9 +10,13 @@ import time
 
 import pytest
 
-from conftest import _install
+from conftest import _install, patient
 from test_codex_resume import _resuming
 from test_codex_worker import _codex_repo, _lines, _sent, sdk_data  # noqa: F401
+from test_close import env  # noqa: F401
+from test_upgrade_command import Upgrade
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-STEER-1"
 
@@ -39,26 +43,44 @@ def _resumable_question(repo, monkeypatch, sdk_data):
     return folder, calls, turns, record, question
 
 
-@pytest.mark.parametrize("scenario", ("fresh", "resume", "interrupt"))
+@pytest.mark.parametrize("scenario", ("fresh", "resume", "interrupt", "offline-before-pr",
+                                     "offline-after-failed-publish"))
 def test_2_question_blocks_work_and_close_until_answered(repo, monkeypatch, sdk_data, gh,
-                                                         scenario):
+                                                         scenario, claude_session, request):
     if scenario == "resume":
         _answer_continues_the_same_conversation(repo, monkeypatch, sdk_data)
         return
     if scenario == "interrupt":
         _interrupted_answer_keeps_the_question_unanswered(repo, monkeypatch, sdk_data)
         return
+    forge = request.getfixturevalue("env") if scenario == "offline-after-failed-publish" else None
     folder, calls = _codex_repo(repo, monkeypatch, sdk_data)
+    if forge:
+        config = folder / "forge.toml"
+        Upgrade(forge, forge.tmp).on_main("forge.toml", 'checks = ["tests", "forge-pr-check"]\n'
+                                        'test = "echo passed"\n' + config.read_text("utf-8"))
+        repo.git("merge", "-q", "--no-edit", "main", cwd=folder)
+        forge.commit(folder, "web/board.py", "print('built')\n")
+        gh.respond("pr", "create", exit=1, stderr="GitHub refused the first publication\n")
+        failed_publish = forge.close("BOARD/PAGE")
+        assert failed_publish.returncode == 1
+        assert "GitHub refused the first publication" in failed_publish.stderr
+    if scenario.startswith("offline-"):
+        gh.respond("pr", "list", exit=1, stderr="GitHub is unavailable\n")
     question = "Question: May I use the existing parser?"
     monkeypatch.setenv("STUB_SAY", "\n\n" + question)
     before = repo.git("rev-list", "--count", "HEAD", cwd=folder)
     asked = repo.forge("work", "BOARD/PAGE")
     assert asked.returncode == 0, asked.stderr
     assert question in asked.stdout and 'forge work BOARD/PAGE --note "<answer>"' in asked.stdout
-    assert int(repo.git("rev-list", "--count", "HEAD", cwd=folder)) == int(before) + 1
+    # The status and durable chat binding are Forge commits; the worker commits no answer.
+    assert int(repo.git("rev-list", "--count", "HEAD", cwd=folder)) == int(before) + 2
     record = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD" / "PAGE.json"
     assert json.loads(record.read_text("utf-8"))["question"] == question
 
+    # Initial work may consult GitHub to choose Fast; unanswered work only looks up the branch's pull
+    # request, to read the shared record before it refuses, and close does not consult GitHub.
+    patient(lambda: gh.log.write_text("", encoding="utf-8"))
     head = repo.git("rev-parse", "HEAD", cwd=folder)
     blocked = repo.forge("work", "BOARD/PAGE")
     closed = repo.forge("close", "BOARD/PAGE")
@@ -67,7 +89,7 @@ def test_2_question_blocks_work_and_close_until_answered(repo, monkeypatch, sdk_
     assert blocked.stderr == expected
     assert closed.stderr == expected
     assert repo.git("rev-parse", "HEAD", cwd=folder) == head
-    assert not gh.calls()
+    assert all(call[:3] == ["pr", "list", "--head"] for call in gh.calls())
 
     monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
     failed = repo.forge("work", "BOARD/PAGE", "--note", "Yes, use it.")
@@ -80,6 +102,8 @@ def test_2_question_blocks_work_and_close_until_answered(repo, monkeypatch, sdk_
     brief = _sent(calls, "turn/start")[-1]["input"][0]["text"]
     assert question in brief and "Yes, use it." in brief
     assert json.loads(record.read_text("utf-8"))["question"] is None
+    if scenario.startswith("offline-"):  # only the failed lookup by branch; no publish is tried
+        assert all(call[:3] == ["pr", "list", "--head"] for call in gh.calls() if call[:2] == ["pr", "list"])
 
 
 def _answer_continues_the_same_conversation(repo, monkeypatch, sdk_data):
@@ -106,18 +130,28 @@ def _interrupted_answer_keeps_the_question_unanswered(repo, monkeypatch, sdk_dat
         [sys.executable, str(repo.bin / "forge"), "work", "BOARD/PAGE", "--note", "Yes, use it."],
         cwd=repo.path, env={**os.environ, "STUB_CODEX_STATUS": "hold"},
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    for _ in range(600):
-        try:
-            if len(_lines(turns)) > before:
-                break
-        except (FileNotFoundError, ValueError):
-            pass  # the turn log may be halfway through a line
-        time.sleep(0.05)
-    else:
-        answering.kill()
-        pytest.fail(f"the answering turn never started: {answering.communicate()[1]}")
-    answering.send_signal(signal.SIGINT)
-    answering.communicate(timeout=30)
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and answering.poll() is None:
+            try:
+                # The turn log precedes the recovery record; wait for both, as _holding does.
+                if len(_lines(turns)) > before:
+                    saved = json.loads(record.read_text("utf-8"))
+                    if saved.get("pending") is None and "continued" in saved:
+                        break
+            except (FileNotFoundError, ValueError):
+                pass  # either file may be halfway written
+            time.sleep(0.05)
+        else:
+            pytest.fail("the answering turn never started")
+        answering.send_signal(signal.SIGINT)
+        # Driver cleanup itself has a five-second wait and a thirty-second group-exit bound.
+        _, error = answering.communicate(timeout=60)
+        assert answering.returncode == 130, error
+    finally:
+        if answering.poll() is None:
+            answering.kill()
+        answering.communicate(timeout=60)
 
     assert json.loads(record.read_text("utf-8"))["question"] == question
     expected = (f"The worker is waiting for an answer:\n{question}\n"

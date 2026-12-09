@@ -1,0 +1,35 @@
+{
+  "name": "api",
+  "projectType": "application",
+  "sourceRoot": "apps/api/src",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "oxlint apps/api" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "vitest run --config apps/api/vitest.config.ts" }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -b apps/api/tsconfig.json"
+      },
+      "outputs": [
+        "{workspaceRoot}/apps/api/dist",
+        "{workspaceRoot}/libs/*/*/dist"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -b apps/api/tsconfig.json && tsc --noEmit -p apps/api/tsconfig.test.json"
+      }
+    }
+  },
+  "tags": [
+    "type:api",
+    "scope:app"
+  ]
+}

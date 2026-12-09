@@ -1,14 +1,19 @@
-"""The forge command. One table maps every command to the module function that runs it."""
-from __future__ import annotations
-
+"""The forge command. Each command is declared by its owning module."""
 import argparse
+import ast
+import contextlib
+import functools
 import importlib
+import json
+import os
+import re
 import subprocess
 import sys
-from collections.abc import Callable
+from pathlib import Path
 from typing import Any, NoReturn
 
 from forge import __version__, repo
+import forge
 
 REFUSALS = {
     "usage": ("{problem}.", "{prog} --help"),
@@ -16,95 +21,82 @@ REFUSALS = {
     "failed": ("{command} failed: {problem}", "forge doctor"),
 }
 
-
-def _arg(*names: str, **options: Any) -> tuple[tuple[str, ...], dict[str, Any]]:
-    return names, options
-
-
-# Command words, "module:function", whether it changes state, help, arguments.
-# A command that changes state refuses unless the installed Forge matches the forge.toml pin.
-# Each function takes the parsed arguments and returns an exit code (None means 0).
-TABLE = [
-    ("init", "init:init", True,
-     "Set up a new repo: forge.toml, the docs skeleton, the first commit, then sync", []),
-    ("sync", "sync:sync", True,
-     "Write the generated adapter files and git hooks for the pinned version", []),
-    ("doctor", "doctor:doctor", False,
-     "Check tools, versions, hooks, adapter drift and the named CI checks",
-     [_arg("--fix", action="store_true",
-           help="with Codex workers, install the pinned Codex SDK if it is missing or wrong")]),
-    ("migrate", "migrate:migrate", True,
-     "Move a client from the copied-in Forge to v1 in one pull request",
-     [_arg("--dry-run", action="store_true", help="print the full plan and change nothing")]),
-    ("next", "nextstep:next_step", False,
-     "Say where things stand and give the exact next command", []),
-    ("board", "board:board", False, "Write and open the plain-English board page",
-     [_arg("--out", metavar="PATH", help="write the page here instead of .git/forge/board.html")]),
-    ("story new", "story:new", True, "Start a story branch, worktree and story doc, or promote a fix",
-     [_arg("key"), _arg("title", nargs="?"), _arg("--from-fix", metavar="FIX")]),
-    ("story done", "story:done", True, "Record a finished story's outcome sentence and dates",
-     [_arg("key"), _arg("outcome")]),
-    ("read", "story:read", True, "Run the one cold read of a story doc or spec",
-     [_arg("target", help="a story key or a spec slug"),
-      _arg("--amended", action="store_true", help="record the one amendment")]),
-    ("task start", "task:start", True, "Start a task in its own branch and worktree",
-     [_arg("item", metavar="KEY/TASK")]),
-    ("fix start", "task:fix_start", True,
-     "Start a fix in its own branch and worktree, with a one-line why and done-when",
-     [_arg("why"), _arg("--done", required=True, metavar="DONE_WHEN")]),
-    ("fix allow-large", "task:allow_large", True,
-     "Record the human's permission for this fix to go over the fix limit", [_arg("reason")]),
-    ("work", "worker:work", True, "Run the configured worker on a task or fix",
-     [_arg("item"), _arg("--note", metavar="TEXT", help="guide this round of work")]),
-    ("ask", "ask:ask", False, "Ask Codex a read-only question about this checkout",
-     [_arg("question")]),
-    ("close", "close:close", True, "Close a task or fix by the close rule",
-     [_arg("item"), _arg("--dismiss", type=int, action="append", metavar="N"),
-      _arg("--because", action="append", metavar="FILE:LINE_REASON")]),
-    ("spec save", "records:spec_save", True, "Save a spec as a draft", [_arg("slug")]),
-    ("spec confirm", "records:spec_confirm", True,
-     "Mark a spec confirmed after the human confirms in chat",
-     [_arg("slug"), _arg("--by", required=True, metavar="NAME")]),
-    ("spec measure", "records:spec_measure", True,
-     "Record the measured result in a confirmed spec's Success measure; it stays confirmed",
-     [_arg("slug"), _arg("--result", required=True, metavar="TEXT")]),
-    ("spec payback", "payback:payback", False,
-     "Say whether a build pays back: build, smallest slice first, don't build or find out first",
-     [_arg("--build-days", metavar="DAYS"), _arg("--day-rate", metavar="AMOUNT"),
-      _arg("--hours-per-month", metavar="HOURS", help="hours saved per person each month"),
-      _arg("--people", metavar="COUNT"), _arg("--hourly-rate", metavar="AMOUNT"),
-      _arg("--revenue-per-month", metavar="AMOUNT"), _arg("--incident-cost", metavar="AMOUNT"),
-      _arg("--incident-chance", metavar="CHANCE", help="the chance each month, from 0 to 1"),
-      _arg("--confidence", choices=("measured", "estimated", "guessed"), default="guessed",
-           help="weighs the value by 1, 1/2 or 1/5 (default: guessed)")]),
-    ("decision new", "records:decision_new", True, "Write a decision record", [_arg("slug")]),
-    ("decision accept", "records:decision_accept", True,
-     "Accept a decision after the human confirms in chat",
-     [_arg("slug"), _arg("--by", required=True, metavar="NAME")]),
-    ("roadmap add", "records:roadmap_add", True, "Add roadmap items from a confirmed spec",
-     [_arg("spec")]),
-    # Hooks get any extra arguments (git's pre-push remote, pr-check's flags) as args.args.
-    ("hook context", "nextstep:context_hook", False,
-     "Session start: print forge next and the story state", []),
-    ("hook approval", "approval:hook", True,
-     "After a plan or question tool: record approvals and count human touches", []),
-    ("hook deny", "deny:hook", False,
-     "Before a shell command: block destructive commands, --no-verify and gh pr merge", []),
-    ("hook pre-commit", "githooks:pre_commit", False, "The git pre-commit rules", []),
-    ("hook pre-push", "githooks:pre_push", False, "The git pre-push rules", []),
-    ("hook pr-check", "prcheck:pr_check", False,
-     "The required forge-pr-check, run from the base branch", []),
-]
-
-GROUPS = {
-    "story": "Start a story, or record its outcome",
-    "task": "Start a task",
-    "fix": "Start a fix, or let it go over the fix limit",
-    "spec": "Save and confirm specs, weigh whether a build pays back, and record its result",
-    "decision": "Write and accept decisions",
-    "roadmap": "Add roadmap items",
-    "hook": "Internal: the one entry point that git hooks, host hooks and CI call",
+# Names and display order are known without reading command implementations. Arguments,
+# descriptions and handlers still belong to their owners.
+ROUTES = {
+    "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
+    "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
+    "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
+    "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
+    "spec save": "records", "spec confirm": "records", "spec measure": "records",
+    "spec payback": "payback", "decision new": "records", "decision accept": "records",
+    "decision open": "open_decisions", "decision answer": "open_decisions",
+    "roadmap add": "records", "roadmap retire": "records",
+    "hook context": "nextstep", "hook handoff": "nextstep", "hook approval": "approval",
+    "hook deny": "deny", "hook pre-commit": "githooks", "hook pre-push": "githooks",
+    "hook merge-roadmap": "sync", "hook pr-check": "prcheck",
 }
+GROUP_OWNERS = {"story": "story", "task": "task", "fix": "task", "spec": "records",
+                "decision": "records", "roadmap": "records", "hook": "nextstep"}
+EVERYDAY = ("start", "next", "board", "lanes", "ask", "work", "test", "close", "land", "merge")
+INTERNAL = {"hook", "handback"}
+
+
+class _Commands(argparse._SubParsersAction):
+    """Argparse's normal choices and errors, with parsers built only when selected."""
+
+    def __init__(self, *args: Any, prefix: str, load: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.prefix, self.load = prefix, load
+        for words in ROUTES:
+            if words.startswith(prefix):
+                self._name_parser_map.setdefault(words[len(prefix):].split()[0], None)
+
+    def _description(self, words: str) -> str:
+        if words in ROUTES:
+            return self._command(words)["help"]
+        owner = GROUP_OWNERS.get(words)
+        if not owner or words not in self.load(owner).get("GROUP_HELP", {}):
+            raise ValueError(f"group help missing: {words}")
+        return self.load(owner)["GROUP_HELP"][words]
+
+    def _command(self, words: str) -> dict[str, Any]:
+        return next(command for command in self.load(ROUTES[words])["COMMANDS"]
+                    if command["words"] == words)
+
+    def _get_subactions(self) -> list[Any]:
+        # Only help needs the descriptions of siblings; running a command never reads them.
+        return [self._ChoicesPseudoAction(name, [], self._description(self.prefix + name))
+                for name in self._name_parser_map]
+
+    def format_root_help(self, formatter: argparse.HelpFormatter) -> str:
+        advanced = [name for name in self.choices if name not in INTERNAL and name not in EVERYDAY]
+        for title, names in (("Everyday", EVERYDAY), ("Advanced", advanced)):
+            formatter.start_section(title)
+            for name in names:
+                formatter.add_argument(self._ChoicesPseudoAction(name, [], self._description(name)))
+            formatter.end_section()
+        return formatter.format_help()
+
+    def __call__(self, parser: Any, namespace: Any, values: Any, option_string: Any = None) -> None:
+        name = values[0]
+        if name in self._name_parser_map and self._name_parser_map[name] is None:
+            words = self.prefix + name
+            command = self._command(words) if words in ROUTES else None
+            selected = _Parser(prog=f"{self._prog_prefix} {name}",
+                               description=self._description(words) if command or
+                               values[1:2] in (["--help"], ["-h"]) else None)
+            if command:
+                for names, options in command["args"]:
+                    selected.add_argument(*names, **options)
+                selected.set_defaults(words=words, handler=f"{ROUTES[words]}:{command['run']}",
+                                      changes=command["changes_state"])
+            else:
+                selected.add_subparsers(action=_Commands, required=True, title="commands",
+                                       prefix=words + " ", load=self.load)
+            self._name_parser_map[name] = selected
+        super().__call__(parser, namespace, values, option_string)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -112,54 +104,161 @@ class _Parser(argparse.ArgumentParser):
         repo.refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
 
 
+class _RootParser(_Parser):
+    commands: _Commands
+
+    def format_help(self) -> str:
+        return super().format_help() + "\n" + self.commands.format_root_help(self._get_formatter())
+
+
+@functools.cache
 def _parser() -> _Parser:
-    parser = _Parser(prog="forge",
-                     description="Forge takes a story from approval to a merged pull request.")
+    parser = _RootParser(prog="forge", usage="%(prog)s [-h] [--version] command ...",
+                         description="Forge takes a story from approval to a merged pull request.")
     parser.add_argument("--version", action="version", version=f"forge v{__version__}")
-    commands = parser.add_subparsers(required=True, title="commands")
-    groups: dict[str, Any] = {}
-    for words, target, changes, text, arguments in TABLE:
-        name, _, sub = words.partition(" ")
-        if sub:
-            if name not in groups:
-                group = commands.add_parser(name, help=GROUPS[name], description=GROUPS[name])
-                groups[name] = group.add_subparsers(required=True, title="commands")
-            command = groups[name].add_parser(sub, help=text, description=text)
-        else:
-            command = commands.add_parser(name, help=text, description=text)
-        for names, options in arguments:
-            command.add_argument(*names, **options)
-        # "handler", not "target": `forge read` has a positional argument named target.
-        command.set_defaults(words=words, handler=target, changes=changes)
+    declarations: dict[str, dict[str, Any]] = {}
+
+    def load(owner: str) -> dict[str, Any]:
+        if owner not in declarations:
+            source = Path(__file__).with_name(f"{owner}.py")
+            # Evaluate only declarations, without importing the owner's runtime dependencies.
+            tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+            declarations[owner] = {
+                target.id: eval(compile(ast.Expression(node.value), str(source), "eval"))
+                for node in tree.body if isinstance(node, ast.Assign) for target in node.targets
+                if isinstance(target, ast.Name) and target.id in ("COMMANDS", "GROUP_HELP")}
+        return declarations[owner]
+
+    parser.commands = parser.add_subparsers(action=_Commands, prog=parser.prog, required=True,
+                                            help=argparse.SUPPRESS, prefix="", load=load)
     return parser
 
 
-def _function(args: argparse.Namespace) -> Callable[[argparse.Namespace], int | None]:
+def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
+    words = sys.argv[1:] if argv is None else argv
+    git_checked = os.environ.pop("FORGE_GIT_CHECKED", "") == "1"
+    needs_git_check = words[:1] in (["test"], ["doctor"]) or words[:2] == ["hook", "pr-check"]
+    if needs_git_check and not git_checked and not {"-h", "--help"}.intersection(words):
+        version = repo.git("--version").removeprefix("git version ")
+        match = re.match(r"(\d+)\.(\d+)", version)
+        if match and tuple(map(int, match.groups())) < (2, 38):
+            raise repo.Refused(
+                f"Found Git {version}. Forge needs Git 2.38 or newer. Install a newer Git on this runner. "
+                "On Ubuntu, run sudo add-apt-repository -y ppa:git-core/ppa, "
+                "then sudo apt-get update and sudo apt-get install -y git.", "")
+        git_checked = True
+    # A forge installed from this repo runs its old code, so run this checkout's; never another repo's.
+    top = repo.run("git", "rev-parse", "--show-toplevel").stdout.strip()
+    if top and Path(top, "src", "forge").is_dir():
+        from importlib import metadata
+        import urllib.request
+
+        url = json.loads(next((d.read_text("direct_url.json") or "{}" for d in metadata.distributions(name="symphony-forge")), "{}")).get("url") or ""
+        made = urllib.request.url2pathname(urllib.parse.urlparse(url).path) if url.startswith("file:") else ""
+        src = str(Path(top, "src"))
+        forwarding = (made and os.environ.get("FORGE_FROM_CHECKOUT") != src
+                      and Path(forge.__file__).resolve().parent != Path(src, "forge"))
+        # Read the folders directly: a hook's GIT_DIR must not answer for both of them.
+        if forwarding and repo._common_path(top) == repo._common_path(made):
+            print(f"Running this checkout's code in {Path(src, 'forge')}, not the installed Forge.", file=sys.stderr)
+            return subprocess.run([sys.executable, "-c", "from forge.cli import main; raise SystemExit(main())", *(argv or sys.argv[1:])],
+                                  env={**os.environ, "PYTHONPATH": src, "FORGE_FROM_CHECKOUT": src,
+                                       "FORGE_GIT_CHECKED": str(int(git_checked))}).returncode
+    args, extra = _parser().parse_known_args(argv)
+    if extra and not args.words.startswith("hook "):
+        repo.refuse(REFUSALS["usage"],
+                    problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
+                    prog=f"forge {args.words}")
+    args.args = extra
+    if args.words == "next" and args.watch:
+        from forge import runner_view
+
+        return runner_view.watch(args, top)
+    if args.words == "next" and args.queue and (args.wait or args.offline):
+        repo.refuse(REFUSALS["usage"], prog="forge next",
+                    problem="Use --queue on its own. Remove --wait or --offline")
+    if args.words == "next" and args.offline:
+        if args.wait:
+            repo.refuse(REFUSALS["usage"], prog="forge next",
+                        problem="Use --offline or --wait. Remove one of these options")
+        from forge import stops
+
+        return stops.offline_report(repo.root())
+    if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
+        repo.refuse(REFUSALS["usage"], prog="forge close",
+                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
+    if args.words == "work":
+        from forge.worker import stop_signals
+        holding.enter_context(stop_signals(args))
+    if args.words == "sync":
+        # The user-scoped mod follows installed Forge; repo adapters follow its pin.
+        from forge.sync import install_mod
+        install_mod(repo.root())
+    if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
+        from forge import review_skip
+        return review_skip.show(args)
+    if args.words in ("work", "land") and getattr(args, "note", None) is not None:
+        from forge import round_notes
+
+        item = args.item if args.words == "work" else (
+            args.item[0] if len(args.item) == 1 and not args.all else None)
+        if item is not None and round_notes.route(item, args.note, holding):
+            return 0
+    if args.changes and not args.words.startswith("hook ") and args.words != "release":
+        named = getattr(args, "item", None) or ""
+        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                       words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
-        found = importlib.import_module(f"forge.{module}")
+        function = getattr(importlib.import_module(f"forge.{module}"), name, None)
     except ModuleNotFoundError as exc:
         if exc.name != f"forge.{module}":
             raise
-        found = None
-    function = getattr(found, name, None)
+        function = None
     if function is None:
         repo.refuse(REFUSALS["not_built"], command=args.words)
-    return function
-
-
-def _run(argv: list[str] | None) -> int:
-    args, extra = _parser().parse_known_args(argv)
-    if extra and not args.words.startswith("hook "):
-        prog = f"forge {args.words}"
-        repo.refuse(REFUSALS["usage"], problem=f"{prog}: unrecognized arguments: {' '.join(extra)}",
-                    prog=prog)
-    args.args = extra
-    if args.changes:
-        repo.check_pin()
-    function = _function(args)
+    wake_runner = args.words not in ("test", "release") and (
+        not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
-        return function(args) or 0
+        with contextlib.ExitStack() as command:
+            if args.words == "work" and not os.environ.get("FORGE_RUNNER"):
+                from forge import stops, worker
+
+                _, tree, _, _ = worker.prepare(args.item, args.tool)
+                command.enter_context(stops.work_resumes(tree, args.item))
+            result = function(args) or 0
+        if result == 0 and args.words == "close" and args.resolve:
+            from forge import stops
+
+            stops.lift(Path.cwd(), args.item, keep_stop=True)
+        # Give the command first use of its checkout. These commands and hooks own their cleanup.
+        if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+                and args.words not in ("doctor", "land", "next", "start", "release")):
+            from forge import doctor
+
+            requested = (args.item,) if args.words in ("close", "merge") else ()
+            if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
+                print(f"Removed {removed} finished folders.", file=sys.stderr)
+        if result == 0 and args.words in ("init", "sync", "next"):
+            from forge import machine
+
+            machine.remember(Path.cwd())
+        if result == 0 and wake_runner:
+            from forge import runner
+            runner.wake(Path.cwd())
+        return result
+    except repo.Refused as refusal:
+        # A held part: start the runner, which waits for a passing full run and carries the part on.
+        if args.words in ("land", "merge"):
+            from forge import merge, runner, stops
+            if refusal.entry is merge.REFUSALS["red_default"]:
+                # An earlier notice would keep the runner off the part. Land's own lift skips the queued
+                # children of land --all, so lift here for every person's merge or land.
+                if not os.environ.get("FORGE_RUNNER"):
+                    for item in [args.item] if args.words == "merge" else args.item:
+                        stops.lift(Path.cwd(), item, keep_stop=True)
+                runner.wake(Path.cwd())
+        raise
     except subprocess.CalledProcessError as exc:
         # A git (or gh) failure the command didn't expect: show what the tool said.
         repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
@@ -172,7 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     try:
-        return _run(argv)
+        with repo.command_cache(), contextlib.ExitStack() as holding:
+            return _run(argv, holding)
     except repo.Refused as refusal:
         print(refusal, file=sys.stderr)
         return refusal.code

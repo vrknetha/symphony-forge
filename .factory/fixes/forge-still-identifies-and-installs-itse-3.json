@@ -1,0 +1,61 @@
+{
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
+  "base": "6f2b08cf734f1a0db4b181f4f4cbeec1626fa7aa",
+  "branch": "fix/forge-still-identifies-and-installs-itse-3",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a228fa-8fbf-7150-852b-133812536a96",
+    "head": null,
+    "start": "4f785518700a6a54d18600017a79b1dd32f56dd5"
+  },
+  "done_when": "Every current release reference, including the forge.toml pin and uv.lock, names v1.2.53, older minimum-version references remain intact, src/forge/release-notes/v1.2.53.md has an actionable entry for each merged change and a Workaround line for each known issue, the release notes checker and release tests pass, and the diff contains only release changes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b2e37e44e76a746e531997d49950357fc86fe9f3d978954b7ba59cba45eb062b",
+    "changed": "ae87573a8217fe7a06a502de1c49ca4520eabb1bcbd3b3330581f921aad9a998",
+    "commit": "d754fd3f5a63c54d1eddaaeaec1f4803cd6a583c",
+    "dismissals": [],
+    "findings": [],
+    "id": "3b4621c4-04ac-4c21-939e-52aee40053c8",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T20:23:32.195531+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T20:23:57.164915+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T20:35:53.321331+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T20:41:04.915975+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T20:48:49.944005+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "186891d8-e5b6-4ee4-97da-24d2d6983b35",
+    "head": "9b2495ff546a6391f9f535c5256aebdfb738266d",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Forge still identifies and installs itself as v1.2.52, and agents lack release notes that explain the merged changes and any steps they or the owner need to take.",
+  "worker": "codex"
+}

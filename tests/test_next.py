@@ -18,13 +18,18 @@ def test_15_human_touches(repo, claude_payload, codex_payload):
 
     # In the story's worktree, an answered question and the approval each add one; a question
     # that failed, or whose response has no answer, adds none.
-    ask(shop)
+    accepted = claude_payload("PostToolUse", "AskUserQuestion", question,
+                              {"answers": {"Which colour?": "Blue"}}, cwd=shop)
+    assert hook(repo, accepted).returncode == 0
+    assert hook(repo, accepted).returncode == 0  # A repeated hook event is the same touch.
     for unanswered in ({"is_error": True}, {"answers": {}}, {"status": "success"}):
         ask(shop, unanswered)
     assert hook(repo, claude_payload("PostToolUse", "AskUserQuestion", question,
                                      cwd=shop)).returncode == 0  # no tool_response at all
     assert hook(repo, claude_plan(claude_payload, (shop / "plans" / "SHOP.md").read_text("utf-8"),
                                   cwd=shop)).returncode == 0
+    state = json.loads((shop / ".factory" / "stories" / "SHOP" / "story.json").read_text("utf-8"))
+    assert state["human_touches"] == 2, state
 
     # On the default branch a question counts for nothing and changes nothing; forge doctor's
     # sample payloads record nothing either.
@@ -54,7 +59,10 @@ def test_15_human_touches(repo, claude_payload, codex_payload):
     context = repo.forge("hook", "context",
                          input=json.dumps(claude_payload("SessionStart")))
     assert context.returncode == 0, context.stderr
-    assert "Shoppers can save a basket (approved): 3 human touches so far." in context.stdout
-    assert "The fix tidy-up (started): 1 human touch so far." in context.stdout
-    assert "A worker is building SHOP/SAVE." in context.stdout
-    assert context.stdout.startswith(repo.forge("next").stdout.strip())
+    assert context.stdout.startswith("Ideas: "), context.stdout
+    assert context.stdout.rstrip().endswith("Run forge next for the full picture."), context.stdout
+    # The hook lists no touches; forge next shows the measure.
+    shown = repo.forge("next").stdout
+    assert "a story usually needs a person 3 times" in shown, shown
+    # SHOP/SAVE reads working, but no worker process is recorded for it, so none is building it.
+    assert "SHOP/SAVE's worker has stopped." in shown

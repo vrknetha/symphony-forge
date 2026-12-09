@@ -1,0 +1,105 @@
+{
+  "allow_large": "Owner chose three README images, each a light and a dark SVG: six SVG files under docs/assets",
+  "base": "b5fa083ed694278a8108bfe89187ff9eec2fd5a2",
+  "branch": "fix/rewrite-readme-md-so-a-visitor-understan",
+  "done_when": "README.md follows Astra's first screen and outline in about 1,150 words with three light/dark SVG images from Neon's spec under docs/assets, the moved README sections are in docs/guide.md, and every claim matches Forge today",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "README.md",
+      "file": "README.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 8,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Python badge will read \"missing\" in red because the package publishes no Python version classifiers",
+      "work": 1
+    },
+    {
+      "area": "README.md",
+      "file": "README.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 4,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the three README images will be broken on the PyPI project page",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b0acd343134ec966a7a2c30af73184126763040eb81c350c9a8f0a6862543deb",
+    "changed": "6c945293d4630be46180e728be5ac1354445626efa38cd60dcaaa2b47fe9c887",
+    "commit": "8709b34b1b590be17574888c7c0bf4438ab36452",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - any visitor opening the README on GitHub sees the second badge directly under the hero banner.\nREADME.md:8 uses the dynamic shields.io endpoint `pypi/pyversions/symphony-forge` with the alt text \"Python 3.11+\". That endpoint builds its message from the package's `Programming Language :: Python :: X` trove classifiers, not from `requires-python`. pyproject.toml:5-11 declares `requires-python = \">=3.11\"` and no `classifiers`, and `dynamic` lists only `version`, so the published metadata has none. The shields.io service tests show the no-versions case renders the message \"missing\" in red; the `color=0F766E` query can change the colour but not the text.\nResult: the brand README's first screen shows \"python | missing\" where the Why asks for a \"Python 3.11+\" badge, and the claim is not what the badge shows.\nFix within this docs-only change: use a static badge, as the licence badge on line 9 already does, for example `https://img.shields.io/badge/python-3.11%2B-0F766E?style=flat-square`. Adding classifiers to pyproject.toml would also work but only after the next release.\nUncertainty: I could not load the live badge from this sandbox; the conclusion rests on pyproject.toml and the shields.io service behaviour.",
+        "file": "README.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 8,
+        "priority": "P1",
+        "title": "Python badge will read \"missing\" in red because the package publishes no Python version classifiers",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - a visitor follows either PyPI badge (README.md:7-8) to pypi.org/project/symphony-forge after the next release.\npyproject.toml:9 sets `readme = \"README.md\"`, so this file is the PyPI long description. The new images at README.md:4, :50 and :62 use repository-relative paths (`docs/assets/hero-light.svg` and so on). PyPI does not resolve relative paths against the repository, and its renderer does not keep `<picture>`/`<source>`, so the fallback `<img>` points at a path that does not exist on pypi.org. The page will show three broken images with their alt text, including the hero banner that carries the brand mark.\nThe removed README embedded its one image through an absolute GitHub URL, so that image did render on PyPI; relative text links were already broken there before this change.\nThe Done-when does not name the PyPI page, so this does not hold the merge.\nAdds work: absolute `https://raw.githubusercontent.com/vrknetha/symphony-forge/main/docs/assets/...` URLs in the three `<img src>` and six `srcset` attributes; F 3 x H 1 = 3; 2 x C = 2.",
+        "file": "README.md",
+        "gain": 2,
+        "harm": 2,
+        "line": 4,
+        "priority": "P2",
+        "title": "Follow-up: the three README images will be broken on the PyPI project page",
+        "work": 1
+      }
+    ],
+    "id": "cdf43248-35c4-4939-bc1a-263b45564be2",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T08:11:52.525942+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T08:12:22.334082+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T08:20:30.282845+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T08:26:25.881282+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T08:39:37.530380+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "65bbf79d2bf3aac38de0e7be39026e64bf20156c",
+    "keys": {},
+    "round": null
+  },
+  "tool": "antigravity",
+  "why": "Rewrite README.md so a visitor understands Symphony Forge in seconds as a software factory for their repository, and make Symphony Forge a recognisable brand (owner, 30 Nov 2026). Follow Astra's positioning and outline in /Users/ravikiranvemula/Workdir/forge-handoff-files/ask-astra-readme.log (tagline \"A software factory for your repository.\", its first screen word for word including the line that Symphony Forge is an independent implementation of OpenAI's Symphony specification and OpenAI does not publish or endorse it, the worked CSV-export example, its section order, about 1,150 words). Follow Neon's visual spec in /Users/ravikiranvemula/Workdir/forge-handoff-files/ask-neon-readme.log for exactly three images, each a light and a dark SVG embedded with <picture> and prefers-color-scheme: docs/assets/hero-light.svg / hero-dark.svg (banner with the Forge Bar mark), docs/assets/factory-floor-light.svg / -dark.svg, docs/assets/family-pairing-light.svg / -dark.svg; good alt text; 3 shields.io badges (PyPI version, Python 3.11+, license). Easy to read: short sentences, plain words for a non-native reader, each technical term explained once, no hype, no emoji, no contrast slogans, at most one table. True: claim only what Forge does today (README.md, docs/guide.md, release notes v1.2.48-v1.2.54); say Codex-built work is reviewed by Codex by default. Move the scoring tables, round rules, command list and upgrade recovery from README.md into docs/guide.md (keep their text), and keep links to docs/guide.md, docs/start-a-prototype.md and the release notes. No client names.",
+  "worker": "antigravity"
+}

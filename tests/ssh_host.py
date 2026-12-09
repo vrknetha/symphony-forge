@@ -1,0 +1,243 @@
+"""A stand-in for a Linux machine reached with ssh: a folder with its own home, programs and git.
+
+The `ssh` program it installs runs the command with `sh -c` in that home. Like the real ssh, it
+relays its pipes, so ending it closes the command's stdin. Not a test file.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install, _install_claude_sdk
+
+AUTOREVIEW_PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
+
+SSH = '''#!{python}
+import json, os, shutil, subprocess, sys, threading
+hosts = {hosts!r}
+args, host, command, i = sys.argv[1:], None, "", 0
+while i < len(args):
+    if args[i] in ("-o", "-p", "-l", "-i", "-F"):
+        i += 2
+    elif args[i].startswith("-"):
+        i += 1
+    else:
+        host, command = args[i], " ".join(args[i + 1:])
+        break
+home = os.path.join(hosts, host or "", "home")
+with open(os.path.join(hosts, "ssh-calls.jsonl"), "a", encoding="utf-8") as log:
+    log.write(json.dumps({{"host": host, "command": command}}) + "\\n")
+def cut(text):
+    print(text, file=sys.stderr)
+    sys.exit(255)
+if not os.path.isdir(home) or os.path.exists(os.path.join(hosts, host, "down")):
+    cut("ssh: Could not resolve hostname " + str(host))
+for name in os.listdir(os.path.join(hosts, host)):
+    if name.startswith("fail-") and name[5:] in command:
+        os.remove(os.path.join(hosts, host, name))
+        cut("ssh: connect to host " + host + " failed")
+env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "FORGE_", "PYTEST_", "AUTOREVIEW"))
+       and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}}
+path = [folder for folder in env["PATH"].split(os.pathsep)
+        if not any(shutil.which(tool, path=folder) for tool in ("claude", "agy"))]
+env.update(HOME=home, XDG_CONFIG_HOME=home + "/.config", XDG_DATA_HOME=home + "/.local/share",
+           CODEX_HOME=home + "/.codex", PATH=os.pathsep.join([home + "/.local/bin", *path]),
+           PYTHONPATH=home + "/.local/bin")
+env.pop("CODEX_BIN", None)
+env.pop("AGY_BIN", None)
+child = subprocess.Popen(["sh", "-c", command], cwd=home, env=env, stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+def feed():
+    try:
+        while data := os.read(0, 65536):
+            child.stdin.write(data)
+            child.stdin.flush()
+    except OSError:
+        pass
+    finally:
+        try:
+            child.stdin.close()
+        except OSError:
+            pass
+def copy(src, fd):
+    while data := src.read1(65536):
+        os.write(fd, data)
+threads = [threading.Thread(target=feed, daemon=True),
+           threading.Thread(target=copy, args=(child.stdout, 1)),
+           threading.Thread(target=copy, args=(child.stderr, 2))]
+for thread in threads:
+    thread.start()
+code = child.wait()
+for thread in threads[1:]:
+    thread.join()
+disconnect = os.path.join(hosts, host, "disconnect-round")
+if "nohup" in command and os.path.exists(disconnect):
+    os.remove(disconnect)
+    cut("ssh: connection dropped after the remote build")
+sys.exit(code)
+'''
+
+
+class Host:
+    def __init__(self, repo, name: str, kit: Path):
+        self.name, self.hosts = name, repo.path.parent / "hosts"
+        self.folder = self.hosts / name
+        self.home = self.folder / "home"
+        self.kit = kit
+        (self.home / ".local/bin").mkdir(parents=True)
+        self.program("codex", 'if [ "$1 $2" = "login status" ]; then [ -f "$HOME/.codex/auth.json" ]; exit $?; fi; exit 0')
+        self.tool_dir = self.home / ".local/share/uv/tools"
+        self.program("uv", f'[ "$1 $2" = "tool dir" ] && {{ echo {shlex.quote(str(self.tool_dir))}; exit 0; }}\n'
+                           'echo "$*" >> "$HOME/uv.log"\n'
+                           '[ "$1" = venv ] && { for last; do :; done; mkdir -p "$(dirname "$last")"; '
+                           'case "$last" in */claude-sdk/*) cp -a "$HOME/claude-kit" "$last";; '
+                           f'*) cp -a "{kit}" "$last";; esac; }}\nexit 0')
+        self.forge()
+        self.cores(4)
+        upstream = ROOT / "tests/fixtures" / f"autoreview-{AUTOREVIEW_PIN[:8]}" / "scripts/autoreview"
+        url = f"https://raw.githubusercontent.com/openclaw/agent-skills/{AUTOREVIEW_PIN}/skills/autoreview/scripts/autoreview"
+        self.program("curl", 'for url; do :; done\n'
+                             f'[ "$url" = {shlex.quote(url)} ] || exit 22\n'
+                             f'cat {shlex.quote(str(upstream))}')
+
+    def program(self, name: str, body: str) -> None:
+        _install(self.home / ".local/bin", name, "#!/bin/sh\n" + body + "\n")
+
+    def cores(self, count: int) -> None:
+        self.program("getconf", f'[ "$1" = _NPROCESSORS_ONLN ] && {{ echo {count}; exit 0; }}; '
+                                'exec /usr/bin/getconf "$@"')
+
+    def forge(self, version: str | None = None, load: float = 0.0, cores: int = 4) -> None:
+        """The test's own forge, with a load and processor count, or a forge of another version."""
+        target = self.home / ".local/bin/forge"
+        if version:
+            self.program("forge", f'echo "forge {version}"')
+            return
+        text = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
+            "(0.0, 0.0, 0.0)", repr((load,) * 3)).replace(
+            "from forge.cli import main", f"import os\nos.cpu_count = os.process_cpu_count = lambda: {cores}\n"
+            "from forge.cli import main")
+        _install(target.parent, "forge", text)
+
+    def install_round_runner(self) -> None:
+        """Install this checkout's Forge package in the isolated guest Python."""
+        env = self.tool_dir / "symphony-forge"
+        subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(env)],
+                       check=True, capture_output=True, timeout=60)
+        python = env / "bin/python"
+        site = Path(subprocess.run([python, "-I", "-c",
+                                    "import sysconfig; print(sysconfig.get_path('purelib'))"],
+                                   check=True, capture_output=True, text=True, timeout=10).stdout.strip())
+        shutil.copytree(ROOT / "src/forge", site / "forge", ignore=shutil.ignore_patterns("__pycache__"))
+        (site / "sitecustomize.py").write_text(
+            "import os\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n" + IDLE_MACHINE,
+            encoding="utf-8",
+        )
+
+    def install_codex_app_server(self) -> None:
+        """Let the remote SDK find the same app-server stand-in through host PATH."""
+        _install(self.home / ".local/bin", "codex-app-server",
+                 (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
+
+    def install_claude(self) -> None:
+        self.program("claude", 'test "$1 $2" = "auth status"')
+        _install_claude_sdk(self.home / ".local/bin", self.home / ".local/share")
+
+    def install_antigravity(self) -> None:
+        _install(self.home / ".local/bin", "agy", (ROOT / "tests/stubs/agy").read_text("utf-8"))
+
+    def pause_lanes(self) -> None:
+        """Hold the readiness probe so a test can advance the default during preparation."""
+        executable = self.home / ".local/bin/forge"
+        original = self.home / ".local/bin/forge-original"
+        executable.rename(original)
+        _install(self.home / ".local/bin", "forge", f'''#!{sys.executable}
+import os, sys, time
+from pathlib import Path
+
+if sys.argv[1:] == ["lanes", "--json"]:
+    home = Path(os.environ["HOME"])
+    ready, release = home / "lanes-ready", home / "lanes-release"
+    ready.touch()
+    deadline = time.monotonic() + 60
+    while not release.exists() and time.monotonic() < deadline:
+        time.sleep(.05)
+    if not release.exists():
+        sys.exit(1)
+os.execv({json.dumps(str(original))}, [{json.dumps(str(original))}, *sys.argv[1:]])
+''')
+
+    def sign_in(self) -> None:
+        (self.home / ".codex").mkdir(exist_ok=True)
+        (self.home / ".codex/auth.json").write_text("{}", encoding="utf-8")
+
+    def trust(self, path: str) -> None:
+        (self.home / ".codex").mkdir(exist_ok=True)
+        with (self.home / ".codex/config.toml").open("a", encoding="utf-8") as out:
+            out.write(f'[projects.{json.dumps(path)}]\ntrust_level = "trusted"\n')
+
+    def down(self, on: bool = True) -> None:
+        (self.folder / "down").touch() if on else (self.folder / "down").unlink()
+
+    def no_git(self, on: bool = True) -> None:
+        if on:
+            self.program("git", "exit 127")
+        else:
+            (self.home / ".local/bin/git").unlink()
+
+    def fail(self, word: str) -> None:
+        (self.folder / f"fail-{word}").touch()
+
+    def disconnect_round(self) -> None:
+        (self.folder / "disconnect-round").touch()
+
+    def run(self, script: str) -> subprocess.CompletedProcess[str]:
+        """Run a shell script on the machine, as the stand-in ssh does."""
+        return subprocess.run(["ssh", self.name, script], capture_output=True, text=True, timeout=60)
+
+    def git(self, *args: str) -> str:
+        done = self.run("git " + " ".join(f"'{a}'" for a in args))
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+
+    def calls(self) -> list[str]:
+        log = self.hosts / "ssh-calls.jsonl"
+        return [json.loads(line)["command"] for line in log.read_text("utf-8").splitlines()] if log.exists() else []
+
+
+def machine(repo, name: str = "devbox", kit: Path | None = None) -> Host:
+    """Put a stand-in ssh first on PATH and make the machine NAME."""
+    _install(repo.bin, "ssh", SSH.format(python=sys.executable, hosts=str(repo.path.parent / "hosts")))
+    data = Path(kit or os.environ["XDG_DATA_HOME"])
+    env = data / "forge" / "codex-sdk"
+    host = Host(repo, name, next(p for p in env.glob("openai-codex-*") if p.is_dir()))
+    host.install_codex_app_server()
+    return host
+
+
+def setup_machine(repo, monkeypatch, sdk_data: Path, name: str = "devbox", *,
+                  claude: bool = False) -> tuple[Host, Path]:
+    """Set up a signed-in test machine for a repo that already has boxes = "ssh" on main."""
+    program = repo.bin / "codex-app-server"
+    _install(repo.bin, "codex-app-server",
+             (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
+    monkeypatch.setenv("CODEX_BIN", str(program))
+    monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
+    host = machine(repo, name)
+    host.install_round_runner()
+    host.sign_in()
+
+    setup = repo.forge("lanes", "--box", "setup", "--host", name)
+    assert setup.returncode == 1 and f"Codex on {name} does not trust" in setup.stderr, setup.stderr
+    clone = next(host.home.glob("forge-host/*/clone"))
+    host.trust(str(clone))
+    if claude:
+        host.install_claude()
+    setup = repo.forge("lanes", "--box", "setup", "--host", name)
+    assert setup.returncode == 0, setup.stderr
+    return host, clone

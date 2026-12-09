@@ -1,0 +1,521 @@
+/* The Now screen, laid out to fit one laptop window: the needs-you strip, the five stages and the
+   stories rail, and the figures along the bottom. Tokens come from tokens.css. */
+/* Only while the Now screen shows: a hidden main must stay hidden (display none), so an item page can take its place. */
+body:has(> main:not([hidden]) > .now) { height: 100vh; }
+
+main:not([hidden]):has(> .now) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+/* Short class names belong to this screen alone. */
+@scope (.now) {
+
+:scope {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+:scope h2 {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+
+:scope ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:scope button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+:scope button:active { transform: scale(0.97); }
+
+.key, .count, .owner, .chip-meta {
+  font-size: var(--size-label);
+  color: var(--ink-2);
+}
+
+/* Needs you */
+.needs {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-height: 72px;
+}
+
+.needs-count {
+  width: 96px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: var(--size-label);
+  color: var(--ink-2);
+}
+
+.needs-count strong {
+  font-size: var(--size-title);
+  line-height: 28px;
+  color: var(--needs-you);
+}
+
+.needs-count .now-who {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.needs > .note { align-self: center; }
+
+/* Open before sign-off: quiet text only, no colour and no badge. */
+.signoff { flex: none; }
+
+.signoff-line {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-label);
+  color: var(--ink-2);
+}
+
+.signoff ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.signoff li { display: flex; flex-direction: column; }
+.signoff-item { font-weight: 600; }
+.signoff-say, .ask-why { font-size: var(--size-label); color: var(--ink-2); }
+
+.ask {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  background: var(--surface);
+}
+
+.ask-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.verb {
+  border-radius: var(--radius-tag);
+  padding: 2px var(--space-2);
+  background: var(--needs-you);
+  color: var(--surface);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.ask-title, .chip-title, .story-title, .merged-button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* A card, a Needs you card, a story in the rail or a merged line shows its whole title: it wraps, and a word longer than the box breaks. */
+.ask-title, .chip-title, .story-title, .merged-button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+:scope .now-more {
+  align-self: center;
+  border: 0;
+  border-radius: var(--radius-tag);
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  color: var(--moving);
+  min-height: 24px;
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.stage .now-more, .rail .now-more { align-self: flex-start; }
+
+/* Pipeline and rail */
+.work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-6);
+}
+
+.pipeline {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.views, .kinds {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 2px;
+  background: var(--surface);
+}
+
+.views button, .kinds button {
+  border: 0;
+  border-radius: 4px;
+  padding: var(--space-1) var(--space-3);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--size-label);
+  line-height: 16px;
+}
+
+.views button[aria-pressed="true"], .kinds button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.queue {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.queue h2, .queue-empty { margin: 0; padding: var(--space-3) var(--space-4); }
+.queue h2 { flex: none; justify-content: flex-start; gap: var(--space-2); font-size: var(--size-region); }
+.queue-empty { color: var(--ink-2); }
+
+.queue-list { min-height: 0; }
+.queue-rows { margin: 0; padding: 0; list-style: none; }
+.queue-columns, .queue-row {
+  display: grid;
+  grid-template-columns: 40px minmax(160px, 1.4fr) minmax(112px, .6fr) minmax(180px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+}
+
+.queue-columns {
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--size-label);
+}
+
+.queue-row {
+  min-height: 68px;
+  border-bottom: 1px solid var(--line);
+}
+
+.queue-row:last-child { border-bottom: 0; }
+.queue-row[data-group] { border-left: 3px solid var(--moving); background: color-mix(in srgb, var(--moving) 6%, var(--surface)); }
+.queue-place { text-align: right; color: var(--ink-2); }
+.queue-item { min-width: 0; }
+.queue-title {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.queue-title:hover { text-decoration: underline; }
+.queue-meta, .queue-group { margin: 0; color: var(--ink-2); font-size: var(--size-label); overflow-wrap: anywhere; }
+.queue-state { justify-self: start; border-radius: var(--radius-tag); padding: 0 var(--space-2); background: color-mix(in srgb, var(--waiting) 20%, var(--surface)); color: var(--ink); font-size: var(--size-label); line-height: 20px; }
+.queue-state[data-tone="moving"], .queue-state[data-tone="ready"], .queue-state[data-tone="needs-you"], .queue-state[data-tone="stuck"] { color: var(--surface); }
+.queue-state[data-tone="moving"] { background: var(--moving); }
+.queue-state[data-tone="ready"] { background: var(--ready); }
+.queue-state[data-tone="needs-you"] { background: var(--needs-you); }
+.queue-state[data-tone="stuck"] { background: var(--stuck); }
+.queue-action { margin: 0; overflow-wrap: anywhere; }
+.queue-action strong { font-weight: 600; }
+
+.kinds {
+  align-self: flex-end;
+}
+
+.kinds button {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.stages {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.stage {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto; /* tall cards scroll inside their stage and never cover another region */
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--line) 45%, var(--ground));
+}
+
+.stage h2 { padding-bottom: var(--space-1); }
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--waiting);
+  border-radius: var(--radius-card);
+  padding: 6px 10px;
+  background: var(--surface);
+}
+
+.chip[data-tone="building"], .chip[data-tone="review"] { border-left-color: var(--moving); }
+.chip[data-tone="ready"], .chip[data-tone="merged"] { border-left-color: var(--ready); }
+.chip[data-stage="checks failed"], .chip[data-stage="hotspot"] { border-color: var(--stuck); }
+
+/* A long key keeps all its letters: the tags drop to a second line before the key is cut. */
+.chip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  white-space: nowrap;
+}
+
+.chip-meta .key {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.chip-meta .now-tag { flex: none; }
+.chip-meta .key + .now-tag { margin-left: auto; }
+
+.now-tag {
+  border-radius: var(--radius-tag);
+  padding: 0 6px;
+  border: 1px dashed var(--ink-2);
+}
+
+.now-tag[data-note="checks failed"], .now-tag[data-note="idle"] {
+  border: 0;
+  color: var(--stuck);
+  font-weight: 600;
+}
+
+.done li + li { border-top: 1px solid var(--line); }
+
+.merged-button {
+  width: 100%;
+  border: 0;
+  padding: 6px 0;
+  background: none;
+  font-size: var(--size-label);
+  line-height: 16px;
+}
+
+.merged-detail {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.rail, .list {
+  width: 352px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  background: var(--surface);
+}
+
+.rail { min-height: 0; overflow-y: auto; } /* a long rail scrolls inside itself, never into the figures */
+
+.rail h2, .list h2 { font-size: var(--size-region); }
+
+.stories, .runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.story {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-tag);
+  padding: 0;
+  background: none;
+}
+
+.parts {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.parts span {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.parts [data-status="Merged"] { background: var(--ready); }
+.parts [data-status="Running"] { background: var(--moving); }
+.parts [data-status="Waiting"] { background: var(--waiting); }
+
+.runs li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A full list, opened from "and N more", in the drawer area */
+.list {
+  width: 480px;
+  min-height: 0;
+}
+
+.list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.list h2:focus { outline: none; }
+
+.list ul {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+}
+
+.list .ask { width: 100%; }
+
+.now-close {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-1) var(--space-3);
+  background: none;
+  font-size: var(--size-label);
+}
+
+/* Figures */
+.now-figures {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  border-top: 1px solid var(--line);
+  padding: var(--space-4) 0 var(--space-6);
+}
+
+.now-figures p {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--size-label);
+  color: var(--ink-2);
+}
+
+.now-figures strong {
+  font-size: var(--size-title);
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.now-figures [data-tone="needs-you"] strong { color: var(--needs-you); }
+.now-figures [data-tone="stuck"] strong { color: var(--stuck); }
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover, .ask:hover { border-color: var(--ink-2); }
+  .story:hover .story-title, .done button:hover, .now-more:hover { text-decoration: underline; }
+  .views button[aria-pressed="false"]:hover, .kinds button[aria-pressed="false"]:hover { color: var(--ink); }
+}
+
+/* Under 1,280 pixels the stages need the whole width to fit a wrapped title: they wrap to columns that fit one and the stories rail goes under them. */
+@media (max-width: 1279px) {
+  .work { flex-direction: column; }
+  .stages { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .rail, .list { width: auto; }
+  .now-figures { flex-wrap: wrap; gap: var(--space-2) var(--space-8); }
+}
+
+@media (max-width: 600px) {
+  .needs { flex-direction: column; }
+  .needs > .ask { width: min(300px, 100%); }
+  .needs > .now-more { align-self: flex-start; }
+  .signoff ul { grid-template-columns: minmax(0, 1fr); }
+  .queue-controls { align-items: flex-start; flex-direction: column; }
+  .kinds { align-self: flex-start; }
+  :scope button, :scope .now-more { min-height: 40px; }
+  .queue-columns { display: none; }
+  .queue-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+  .queue-place { grid-column: 1; grid-row: 1 / span 3; }
+  .queue-item, .queue-state, .queue-action { grid-column: 2; }
+  .queue-state { grid-row: 2; }
+  .queue-action { grid-row: 3; }
+}
+
+}
+
+/* The page scrolls here, since the stacked screen is taller than the window. */
+@media (max-width: 1279px) {
+  body:has(> main:not([hidden]) > .now) { height: auto; }
+}

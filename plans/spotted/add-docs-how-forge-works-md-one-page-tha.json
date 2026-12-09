@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tREADME.md\tFollow-up: the three README images will be broken on the PyPI project page",
+      "kind": "edge",
+      "path": "README.md",
+      "line": 4,
+      "text": "Follow-up: the three README images will be broken on the PyPI project page",
+      "from": "review",
+      "item": "rewrite-readme-md-so-a-visitor-understan",
+      "status": "done",
+      "closed_by": "add-docs-how-forge-works-md-one-page-tha"
+    },
+    {
+      "key": "edge\tREADME.md\tPython badge will read \"missing\" in red because the package publishes no Python version classifiers",
+      "kind": "edge",
+      "path": "README.md",
+      "line": 8,
+      "text": "Python badge will read \"missing\" in red because the package publishes no Python version classifiers",
+      "from": "review",
+      "item": "rewrite-readme-md-so-a-visitor-understan",
+      "status": "done",
+      "closed_by": "add-docs-how-forge-works-md-one-page-tha"
+    }
+  ]
+}

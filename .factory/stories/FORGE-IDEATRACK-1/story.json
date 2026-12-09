@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-11-29T12:37:57.484109+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_017otChV75LDSSkAemsZ3BTg",
+    "hash": "5ade496fd9d5c5057b30b1ad0813d2e03c9d2ef895dfb263c2bb7c0707cf56e5",
+    "round": 2,
+    "runtime": "claude",
+    "session": "26518c53-7541-418c-a81e-9f4aa1925767"
+  },
+  "doc": "plans/FORGE-IDEATRACK-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-29T12:07:54.365307+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T12:29:40.700165+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T12:33:47.548073+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T12:37:57.484287+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Track every idea until it ships or the owner drops it",
+  "touches": 1
+}

@@ -1,0 +1,156 @@
+{
+  "branch": "task/FORGE-NEWESTONLY-1-TESTS-4",
+  "chat": {
+    "approval": "42c00a8c8a6ad3925f271af0bae8de12f11dc4803c113982863a1c2d1137d2b9",
+    "claude": null,
+    "conversation": "01a23514-8c29-7c22-8008-313c64be10ad",
+    "head": null,
+    "start": "758fd1680d0978390806b1818ae7027ea016e00c"
+  },
+  "known": [
+    {
+      "area": "test_1_short_names_run_matching_tests() in tests/test_short_task_names_run_tests.py",
+      "file": "tests/test_short_task_names_run_tests.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 17,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: run_task lost its `adopted` argument but test_short_task_names_run_tests.py still passes it",
+      "work": 1
+    },
+    {
+      "area": "test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree() in tests/test_tools_agent_sdk.py",
+      "file": "tests/test_tools_agent_sdk.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 37,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_6 Claude SDK worker cases lose the settings their assertions depend on",
+      "work": 1
+    },
+    {
+      "area": "tests/test_uistandards_words.py",
+      "file": "tests/test_uistandards_words.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 32,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
+      "work": 1
+    },
+    {
+      "area": "test_1_short_names_run_matching_tests() in tests/test_short_task_names_run_tests.py",
+      "file": "tests/test_short_task_names_run_tests.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 17,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
+      "work": 1
+    },
+    {
+      "area": "test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review() in tests/test_upgrade_skips_model_review.py",
+      "file": "tests/test_upgrade_skips_model_review.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 69,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
+      "work": 1
+    },
+    {
+      "area": "tests/test_upgrade_waits_for_machine_runs.py",
+      "file": "tests/test_upgrade_waits_for_machine_runs.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 16,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Functional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "work": 1
+    },
+    {
+      "area": "test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree() in tests/test_tools_agent_sdk.py",
+      "file": "tests/test_tools_agent_sdk.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 37,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Functional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4390e1c5e2a97a4f6676d4665fe8529823b28be61c36042d5766dfd54a4b4785",
+    "changed": "18ed26aebc86168476f9e04265b4a921f990c4cd951ae0f28360f479c5e96ec2",
+    "commit": "367dcae4b1e2605593a789b5a60f1ad407c6a1cd",
+    "dismissals": [],
+    "findings": [],
+    "id": "120eb030-b649-4fc8-92e6-5fb75aa956fe",
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T04:47:05.106911+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:47:38.922111+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:15:38.568211+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T06:28:57.451824+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:38:08.896373+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T06:52:27.519064+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:57:59.293356+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "062851d7-9be6-4c3c-ab3c-ff8f90acc182",
+    "head": "30d9e63eaab2131ba848fef24e655826f39687a2",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

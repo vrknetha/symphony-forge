@@ -1,0 +1,50 @@
+{
+  "base": "9b9d7717bee804f8c45f35136422018971ce77d7",
+  "branch": "fix/redraw-the-readme-s-builder-reviewer-pic",
+  "done_when": "Both family-pairing SVGs show the 3x3 builder/reviewer grid with same-family cells crossed out and the caption, and the README alt text and defaults line match",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0d17b634cd29db60a61ce23e9871b67edd604c0dff9444e92a9862884108b91a",
+    "changed": "051134458cc617076edcf7b9cb633f19de01cb4f490663c42aeb1da3a71e8ec4",
+    "commit": "953b40ee32201580681f9f3c5cc29af324c9ba3f",
+    "dismissals": [],
+    "findings": [],
+    "id": "15cabf7a-af44-4d89-8530-6ab896bb0f54",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T11:04:15.249396+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T11:04:37.444739+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T12:53:00.379988+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T12:54:14.389299+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "ba44e019ada514c848678516bd4122bd466a336d",
+    "keys": {},
+    "round": null
+  },
+  "tool": "antigravity",
+  "why": "Redraw the README's builder/reviewer picture (docs/assets/family-pairing-light.svg and family-pairing-dark.svg) so it shows choice, not a Codex-only default (owner, 30 Nov 2026): a small grid with builders Codex, Claude and Antigravity as rows and reviewers Codex, Claude and Antigravity as columns; the three same-family cells are visibly crossed out; caption 'You choose the reviewer. It is always a different family than the builder.' Keep Neon's palette, light and dark versions, all SVG text at least 14px. Update the README's image alt text and the sentence beside it so the defaults appear as one plain line of text (with reviews unset, Codex reviews Claude and Antigravity work; Codex-built work is reviewed by Codex until Claude passes Forge's recorded review cases; set reviews in forge.local.toml to choose). Change nothing else in the README.",
+  "worker": "antigravity"
+}

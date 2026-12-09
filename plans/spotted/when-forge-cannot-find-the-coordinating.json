@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_coordinating_session_retry.py\tNew missing-session test fails when run inside Claude Code or Node",
+      "kind": "edge",
+      "path": "tests/test_coordinating_session_retry.py",
+      "line": 12,
+      "text": "New missing-session test fails when run inside Claude Code or Node",
+      "from": "review",
+      "item": "when-forge-cannot-find-the-coordinating",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

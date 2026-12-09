@@ -1,0 +1,75 @@
+{
+  "branch": "task/FORGE-IDEATRACK-1-NOTICE",
+  "chat": {
+    "approval": "5ade496fd9d5c5057b30b1ad0813d2e03c9d2ef895dfb263c2bb7c0707cf56e5",
+    "claude": null,
+    "conversation": "01a22ac3-1894-7d31-997e-22a27dc92519",
+    "head": null,
+    "start": "34333162bf8435af9161575eac5752cdf6dd04c8"
+  },
+  "known": [
+    {
+      "area": "release_lines() in src/forge/ideas.py",
+      "file": "src/forge/ideas.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 267,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: prerelease tag sort picks an older tag in release_lines",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "45f3bc79cfb5e20db8ad8b36917c5c929aec2d627865169d60f9a4fc49b44728",
+    "changed": "e73fec236b45ff4e69d0098e7292104b5021099bf8c507971edffb0bf1b03a90",
+    "commit": "3a71b92f0c40d006d801b39b1b8865120243cbd5",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nIn `src/forge/ideas.py:263-269`, `release_lines` selects a single `previous` tag using `git tag --merged <tagged> --sort=-version:refname`. Without `versionsort.suffix=-` configured in Git (not the default), Git sorts prerelease suffixes after the base release (`v1.0.0-rc.1` sorts ahead of `v1.0.0` under `-version:refname`), and `v`-prefixed tags sort ahead of non-`v` tags that `releases.VERSION` also matches. In a repo that tagged `v1.0.0-rc.1`, later tagged `v1.0.0`, and then pushes `v1.1.0`, `previous` selects `v1.0.0-rc.1` and `Ships in v1.1.0:` repeats items that already shipped in `v1.0.0`. Passing all merged `releases.VERSION` tags except `tag` to `git rev-list` (matching the existing `tagged is None` branch at `src/forge/ideas.py:137-141`) determines newly shipped commits directly from Git ancestry without relying on tag sort order.",
+        "file": "src/forge/ideas.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 267,
+        "priority": "P2",
+        "title": "Follow-up: prerelease tag sort picks an older tag in release_lines",
+        "work": 1
+      }
+    ],
+    "id": "18ea38b0-2f38-412d-b5af-01288e0db096",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T04:42:14.651984+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T04:42:36.364767+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T05:45:15.410591+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T05:59:08.596160+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "98f605a5fde0ad64c3e2a45c48636226e24f022e",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

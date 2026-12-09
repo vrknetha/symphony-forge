@@ -1,0 +1,44 @@
+{
+  "base": "5113cf677a1128bfc8e29af04b7103f1ab31c9d4",
+  "branch": "fix/the-v1-2-55-full-test-run-on-5934b2ba9-f",
+  "done_when": "tests/test_polish_parts.py passes on the fix branch, fixing the starter test or the out-of-date check without weakening what the rule checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0153c4091ece476d3adf025f3e1287face2350122fcbb41be5a3a2fe98e01e85",
+    "changed": "15e79732664e7f788ac87aedee12e89bea55e3efec7d4866f84e8dee8b67624c",
+    "commit": "73e300fa4501292393751af2226a484e8ab8a15d",
+    "dismissals": [],
+    "findings": [],
+    "id": "1d81117a-9fbe-4be9-b553-3db5e8a7260f",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T11:43:05.090466+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T11:43:32.639017+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T11:50:04.656653+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "7b70b908ffb10ed7c0ae2bc11daf17d29a0b0cf2",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.55 full test run on 5934b2ba9 fails tests/test_polish_parts.py::test_3_new_apps_have_shared_loading_empty_and_error_parts_and_a_rule_to_use_them[react] and [python]: the starter's states test no longer contains 'toHaveBeenCalledTimes(1)' (likely changed by the Oxlint starter change; log GitHub run 46633189443)",
+  "worker": "claude"
+}

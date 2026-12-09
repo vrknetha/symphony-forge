@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import json
-import re
-from html.parser import HTMLParser
 
-from test_story import claude_plan, hook, ready, setup, worktree
+from test_story import DESIGN_TREE, claude_plan, hook, ready, setup, worktree
 
 DOC = """# Shoppers can save a basket
 
 ## What changes for you
 
 Shoppers can save a basket and come back to it later.
+
+Design: docs/design/baskets/ (<design tree>)
 
 ## Why
 
@@ -39,32 +39,13 @@ Risks: none
 
 ## Notes
 """
-IDS = ("SHOP", "WISH", "SAVE", "SHOW", "SHARE", "shop-done", "upgrade-forge", "readme-greets")
+DOC = DOC.replace("<design tree>", DESIGN_TREE)
 
 
-class _Text(HTMLParser):
-    """The words a person sees on the page: everything outside <style>."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.words: list[str] = []
-        self.hidden = 0
-
-    def handle_starttag(self, tag, attrs):
-        self.hidden += tag == "style"
-
-    def handle_endtag(self, tag):
-        self.hidden -= tag == "style"
-
-    def handle_data(self, data):
-        if not self.hidden:
-            self.words.append(data)
-
-
-def seen(path) -> str:
-    parser = _Text()
-    parser.feed(path.read_text("utf-8"))
-    return " ".join(" ".join(parser.words).split())
+def facts(path) -> dict:
+    """Every item and part in the board's facts that `forge board --out` writes, by its key."""
+    items = json.loads(path.read_text("utf-8"))["items"]
+    return {row["id"]: row for item in items for row in (item, *item["children"])}
 
 
 def pr(branch, title, summary, merged, checks, files):
@@ -129,9 +110,13 @@ def test_26_board(repo, gh, claude_payload, monkeypatch):
     merge("fix/upgrade-forge", "16T15:00")
     merge("task/SHOP-SHARE", "18T11:00")
 
-    # The outcome, recorded by the real command; its state then lives only on a remote branch.
+    # An existing legacy outcome branch remains readable after its worktree is removed.
+    # story done now corrects the outcome in this branch rather than creating another one.
+    work("fix/shop-done", ".factory/fixes/shop-done.json", "main", [("start", "18T11:30")],
+         kind="story-done", why="Correct the outcome", done_when="The board describes baskets")
     monkeypatch.setenv("FORGE_NOW", "2026-09-18T12:00:00+00:00")
-    done = repo.forge("story", "done", "SHOP", "Shoppers keep their basket between visits.")
+    done = repo.forge("story", "done", "SHOP", "Shoppers keep their basket between visits.",
+                      cwd=worktree(repo, "fix/shop-done"))
     assert done.returncode == 0, done.stderr
     repo.git("push", "-q", "origin", "fix/shop-done")
     repo.git("worktree", "remove", "--force", str(worktree(repo, "fix/shop-done")))
@@ -160,62 +145,32 @@ def test_26_board(repo, gh, claude_payload, monkeypatch):
     ])
     gh.respond("pr", "list", stdout=listing)
 
-    # The board, a week later: every story in plain English.
-    monkeypatch.setenv("FORGE_NOW", "2026-09-22T10:00:00+00:00")
-    made = repo.forge("board")
+    # The board's facts, a week later: every story, fix and part with its state and its people.
+    page = repo.path / ".git" / "forge" / "board.json"
+    made = repo.forge("board", "--out", str(page))
     assert made.returncode == 0, made.stderr
-    page = repo.path / ".git" / "forge" / "board.html"
     assert made.stdout == f"Wrote the board to {page}\n"
-    text = seen(page)
-    for line in (
-            "Shoppers can save a basket Finished on 18 September 2026.",
-            "Planning took 1 hour. A person stepped in 3 times, plus accepting 3 finished parts.",
-            "Save a basket : Finished on 14 September 2026. Built in 1 hour 10 minutes; reviewed and "
-            "checked in 20 minutes; waited 30 minutes to be accepted.",
-            "Show when it was saved : Finished on 15 September 2026. Built in 1 hour; reviewed and checked "
-            "in 50 minutes; waited 10 minutes to be accepted. Reviewing and checking this part took 50 "
-            "minutes, which is slow.",
-            "Share a basket : Finished on 18 September 2026. Built in 3 days; reviewed and checked in 20 "
-            "minutes; waited 40 minutes to be accepted. This part was open for 3 working days, which is "
-            "slow.",
-            "Shoppers can keep a wish list Not started yet.",
-            "Readme greets new readers : Being built. This fix has been open for 3 working days, which "
-            "is slow.",
-            "Upgrade Forge to the newest version : Finished on 16 September 2026. Forge now runs its "
-            "newest version here. Built in 20 minutes;",
-            "A part usually takes 1 hour 50 minutes from its start to ready (target: under 2 hours).",
-            "A story usually needs a person 3 times (target: 3 times or fewer).",
-            "1 of the last 5 finished changes fixed Forge itself (target: under 10%)."):
-        assert line in text, f"{line!r} is not on the page:\n{text}"
-    # The timeline, oldest first: the approval, each merged part by merge date, then the outcome.
-    timeline = ["14 September 2026 Forge Test approved the plan.",
-                "14 September 2026 Save a basket Shoppers can save their basket with one click.",
-                "15 September 2026 Show when it was saved The basket page now says when it was saved.",
-                "18 September 2026 Share a basket Shoppers can send a saved basket to a friend.",
-                "18 September 2026 The story was finished. Shoppers keep their basket between visits."]
-    assert all(entry in text for entry in timeline), text
-    assert [text.index(entry) for entry in timeline] == sorted(text.index(entry) for entry in timeline)
-    # Plain English: no IDs, hashes, file paths or jargon, and nothing but a pull request's summary.
-    for word in IDS:
-        assert not re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", text), word
-    assert not re.search(r"\b[0-9a-f]{7,}\b", page.read_text("utf-8")), "a hash is on the page"
-    assert not re.search(r"\w/\w|\.(py|md|json|toml|txt)\b", text), "a file path is on the page"
-    assert not re.search(r"\b(P0|P1|CI|PR|commit|branch|worktree)\b", text, re.I), text
-    assert "bump" not in text.lower()  # only Forge's own work is on the board
+    expected = {
+        "SHOP": ("Shoppers can save a basket", "Finished on 18 September 2026"),
+        "SHOP/SAVE": ("Save a basket", "Finished on 14 September 2026"),
+        "SHOP/SHOW": ("Show when it was saved", "Finished on 15 September 2026"),
+        "SHOP/SHARE": ("Share a basket", "Finished on 18 September 2026"),
+        "WISH": ("Shoppers can keep a wish list", "Not started yet"),
+        "readme-greets": ("Readme greets new readers", "In progress"),
+        "upgrade-forge": ("Upgrade Forge to the newest version", "Finished on 16 September 2026")}
+    rows = facts(page)
+    # Only Forge's own work is on the board: the other pull request is no item.
+    assert {key: (row["title"], row["status"]) for key, row in rows.items()} == expected
+    assert (rows["SHOP"]["started_by"], rows["SHOP"]["approved_by"]) == ("Forge Test", "Forge Test")
 
-    # Without gh: the state and its dates, and a plain word that the finished work list is missing.
+    # Without gh: the state and its dates are still there.
     gh.respond("pr", "list", exit=1)
-    out = repo.path.parent / "board-offline.html"
+    (repo.path / ".git/forge/prs-cache.json").unlink()  # the last minute's lists have expired
+    out = repo.path.parent / "board-offline.json"
     assert repo.forge("board", "--out", str(out)).returncode == 0
-    offline = seen(out)
-    assert "GitHub couldn't be reached, so the list of finished work isn't available." in offline
-    for line in ("Shoppers can save a basket Finished on 18 September 2026.",
-                 "Share a basket : Finished on 18 September 2026. Built in 3 days. This part was open "
-                 "for 3 working days, which is slow.",
-                 "14 September 2026 Forge Test approved the plan. 18 September 2026 The story was "
-                 "finished. Shoppers keep their basket between visits."):
-        assert line in offline, f"{line!r} is not on the page:\n{offline}"
-    assert "one click" not in offline
+    offline = facts(out)
+    for key in ("SHOP", "SHOP/SHARE"):
+        assert offline[key]["status"] == "Finished on 18 September 2026", offline[key]
 
     # forge next shows the three numbers in one line, only from the check date on.
     assert "How the factory is doing" not in repo.forge("next").stdout
@@ -223,6 +178,25 @@ def test_26_board(repo, gh, claude_payload, monkeypatch):
     gh.respond("pr", "list", stdout=listing)
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stderr
-    assert ("How the factory is doing: a part usually takes 1 hour 50 minutes from its start to ready "
+    numbers = ("How the factory is doing: a part usually takes 1 hour 50 minutes from its start to ready "
+               "(target: under 2 hours); a story usually needs a person 3 times (target: 3 times or fewer); "
+               "1 of the last 5 finished changes fixed Forge itself (target: under 10%).")
+    assert numbers in shown.stdout.splitlines()
+
+    # A successful board export keeps the measurements available during a brief GitHub search failure.
+    assert repo.forge("board", "--out", str(page)).returncode == 0
+    current_week = gh.calls("pr", "list", "--state", "merged", query="merged:2026-11-16..2026-11-22")
+    for request in current_week:
+        gh.respond(*request, exit=1)
+    monkeypatch.setenv("FORGE_NOW", "2026-11-16T09:00:30+00:00")
+    during = repo.forge("next")
+    assert during.returncode == 0, during.stderr
+    assert numbers in during.stdout.splitlines()
+
+    monkeypatch.setenv("FORGE_NOW", "2026-11-16T09:01:01+00:00")
+    expired = repo.forge("next")
+    assert expired.returncode == 0, expired.stderr
+    assert ("How the factory is doing: the usual time from a part's start to ready isn't measured yet "
             "(target: under 2 hours); a story usually needs a person 3 times (target: 3 times or fewer); "
-            "1 of the last 5 finished changes fixed Forge itself (target: under 10%).") in shown.stdout.splitlines()
+            "the share of finished changes that fixed Forge itself isn't measured yet "
+            "(target: under 10%).") in expired.stdout.splitlines()

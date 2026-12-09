@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tJS plan-note proof fails to match starter libs/ Vitest paths and misses @playwright/test/cli.js\tFORGE-THINREVIEW-1/RECORD",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 829,
+      "text": "JS plan-note proof fails to match starter libs/ Vitest paths and misses @playwright/test/cli.js",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tDocs-only and synced-markdown parts with a must-prove test deadlock in local close and skip runs in CI\tFORGE-THINREVIEW-1/RECORD",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 449,
+      "text": "Docs-only and synced-markdown parts with a must-prove test deadlock in local close and skip runs in CI",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_thinreview_record.py\tTest: tests/test_thinreview_record.py misses light review prompt, real-flow/leaf checks, and Vitest/Playwright proof\tFORGE-THINREVIEW-1/RECORD",
+      "kind": "bug",
+      "path": "tests/test_thinreview_record.py",
+      "line": 40,
+      "text": "Test: tests/test_thinreview_record.py misses light review prompt, real-flow/leaf checks, and Vitest/Playwright proof",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded its 0.30-second limit in CI and passed in isolation on both branches.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane read exceeded its 0.30-second limit in CI and passed in isolation on both branches.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

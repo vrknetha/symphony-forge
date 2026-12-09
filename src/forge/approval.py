@@ -1,24 +1,30 @@
 """v1 approval: one human approval binds a story doc's "What changes for you" and "Done when".
 
-`forge hook approval` runs after Claude Code's ExitPlanMode and AskUserQuestion and after Codex's
-request_user_input. It keeps today's trust checks (docs/specs/plan-approval.md), applied to the
-section hash: a completed call, the exact digest, the runtime, the tool, a stable session and event
-identity, replay refusal and exactly one story waiting for that digest. It also holds the client
-sign-off gate, and counts every answered question as a human touch of the item being worked on.
+`forge hook approval` runs after Claude Code's plan and question tools and after Codex's question
+tool or prompt submission. Each path checks the sender and event, rejects replays, and matches
+one waiting story by its section hash. The recorder also checks client sign-off and counts
+answered questions as human touches.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-from forge import repo, story
+from forge import __version__, design, machine, owner_touches, repo, story
 
 REFUSALS = {
+    "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. Please "
+                     "approve this plan in Claude Code or Codex.",
+                     "open the same repo in Claude Code or Codex and run forge next"),
+    "dropped": ("{key} is dropped. Bring it back before approving it.", "forge story drop {key} --undo"),
     "bad_payload": ("The hook input is not a JSON object.", "forge doctor"),
+    "bad_line": ("The approval line must read approve <KEY> <6-character code>.", "forge next"),
+    "not_owner": ("Only the owner can type the approval line, so nothing was recorded.", "forge next"),
     "wrong_runtime": ("{tool} is not {runtime}'s approval tool, so nothing was recorded.", "forge next"),
     "not_completed": ("The approval question was cancelled or failed, so nothing was recorded.",
                       "forge next"),
@@ -37,11 +43,38 @@ REFUSALS = {
                    'forge decision new client-signoff, then forge decision accept client-signoff '
                    '--by "<client name>"'),
 }
+OTHER_VERSION = ("{repo} pins Forge {pinned}, but {installed} is installed; the approval is recorded "
+                 "anyway. {advice}")
 
 TOOLS = {"claude": "ExitPlanMode", "codex": "request_user_input"}
 QUESTIONS = ("AskUserQuestion", "request_user_input")
 SUCCESS = {"success", "succeeded", "completed"}
 CHOICES = ["Approve plan", "Request changes", "Stop"]
+
+
+def codex_guidance(shown: str, key: str, digest: str) -> list[str]:
+    return [
+        f"Next: in Codex, show {shown}, then ask the owner to type approve {key} {digest[:6]}. "
+        f"In Plan Mode, you can instead ask request_user_input with id approve_plan_{digest}, "
+        'question "Approve this plan?", header "Approve plan" and choices "Approve plan", '
+        '"Request changes", "Stop".',
+        "After the owner types the line, run forge next. If the story still waits and Forge gives "
+        "no reason, ask the owner to review and trust the new hook with /hooks in Codex. "
+        "Check that the installed Forge version matches the version this repo pins.",
+    ]
+
+
+def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
+    from forge import sync
+
+    return {".claude/skills/remote-approval/SKILL.md":
+            sync._synced_text(".claude/skills/remote-approval/SKILL.md",
+                              "skills/remote-approval/SKILL.md")}
+
+
+def _antigravity_input(payload: dict[str, Any]) -> bool:
+    return bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or "conversationId" in payload
+                or "hookEventName" in payload)
 
 
 def hook(args: Any) -> int:
@@ -51,6 +84,8 @@ def hook(args: Any) -> int:
         payload = None
     if not isinstance(payload, dict):
         repo.refuse(REFUSALS["bad_payload"])
+    if payload.get("hook_event_name") == "UserPromptSubmit":
+        return _typed(payload)
     tool, answered = payload.get("tool_name"), _answered(payload)
     approving = tool == "ExitPlanMode" or (tool == "request_user_input" and _asks_approval(payload))
     if not approving and not (tool in QUESTIONS and answered):
@@ -61,49 +96,80 @@ def hook(args: Any) -> int:
         try:
             _approve(top, payload, tool)
         except repo.Refused as refusal:
-            if answered:
-                _touch(top)
             last_refusal(top).write_text(str(refusal).partition("\nNext: ")[0], encoding="utf-8")
             raise
         last_refusal(top).unlink(missing_ok=True)
-    else:
-        _touch(top)
+    elif not _antigravity_input(payload):
+        _touch(top, payload)
     return 0
 
 
-def waiting_digest(key: str, top: Path) -> str | None:
+def author(top: Path, key: str) -> dict[str, str] | None:
+    """The approval commit's own author, independent of the plan's assignee."""
+    def read():
+        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
+                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
+        found = {}
+        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
+            for rel in paths.splitlines():
+                found.setdefault(rel, {"name": name, "email": email})
+        return found
+    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
+
+
+def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
     """The story doc's section hash when the story waits for a first or renewed approval."""
     state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
     if state is None or not doc.is_file():
         return None
-    digest = story.approval_hash(doc.read_text(encoding="utf-8"))
-    return None if (state.get("approval") or {}).get("hash") == digest else digest
-
-
-def signed_off(top: Path) -> bool:
-    """Forge's own repo needs no sign-off. A client repo needs its sign-off record accepted, in this
-    checkout or on the default branch: exactly the record forge.toml's signoff pins, or, with none
-    pinned, a decision whose slug ends in client-signoff."""
-    cfg = repo.config(top)
-    if cfg["repo"] == "forge-source":
-        return True
-    pinned = cfg["signoff"]
-
-    def wanted(name: str) -> bool:
-        return name == pinned if pinned else name.endswith("client-signoff.md")
-
-    texts = [path.read_text(encoding="utf-8") for path in top.glob("docs/decisions/*.md")
-             if wanted(path.relative_to(top).as_posix())]
-    ref = story.landed_ref(top)
-    names = repo.git("ls-tree", "-r", "--name-only", ref, "--", "docs/decisions", cwd=top).splitlines()
-    texts += [story.show(top, ref, name) or "" for name in names if wanted(name)]
-    return any(re.search(r"^status:\s*[\"']?accepted\b", text.split("---")[1], re.M)
-               for text in texts if text.startswith("---"))
+    text = doc.read_text(encoding="utf-8")
+    digest = story.approval_hash(text)
+    if state.get("status") == "dropped":
+        return digest if include_dropped else None
+    if (state.get("approval") or {}).get("hash") == digest:
+        try:
+            design.check(top, text, required=False)
+        except (repo.Refused, ValueError):
+            return digest
+        return None
+    return digest
 
 
 def last_refusal(top: Path) -> Path:
     """Why the last approval recorded nothing, for `forge next`. Local, never committed."""
     return repo.forge_dir(top) / "approval-refused.txt"
+
+
+def _typed(payload: dict[str, Any]) -> int:
+    if os.environ.get("FORGE_WORKER") == "1":
+        return 0
+    prompt = _text(payload.get("prompt"))
+    prefix = rf"approve[ \t]+({story.KEY.pattern})"
+    start = re.match(prefix + r"(?=\s|$)", prompt, re.I | re.ASCII)
+    if not start:
+        return 0
+    line = re.fullmatch(prefix + r"[ \t]+([0-9a-f]{6})", prompt, re.I | re.ASCII)
+    typed_key = start[1]
+    key = typed_key.upper()
+    cwd = payload.get("cwd")
+    top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
+    # A bare lowercase word can be prose ("approve the plan") or a real short story key.
+    if not line and typed_key.isalpha() and typed_key.islower() and not any(
+            key in story.stories_here(checkout) for checkout in _checkouts(top)):
+        return 0
+    try:
+        if "agent_id" in payload:
+            repo.refuse(REFUSALS["not_owner"])
+        if not line:
+            repo.refuse(REFUSALS["bad_line"])
+        _record_approval(top, payload, "codex", line[2].lower(), "turn_id", key)
+    except repo.Refused as refusal:
+        reason = str(refusal).partition("\nNext: ")[0]
+        last_refusal(top).write_text(reason, encoding="utf-8")
+        print(str(refusal) if refusal.entry is REFUSALS["dropped"] else reason)
+    else:
+        last_refusal(top).unlink(missing_ok=True)
+    return 0
 
 
 def _approve(top: Path, payload: dict[str, Any], tool: str) -> None:
@@ -113,34 +179,108 @@ def _approve(top: Path, payload: dict[str, Any], tool: str) -> None:
     if not _completed(payload):
         repo.refuse(REFUSALS["not_completed"])
     digest = _claude_digest(payload) if runtime == "claude" else _codex_digest(payload)
-    session, event = _text(payload.get("session_id")), _text(payload.get("tool_use_id"))
+    _record_approval(top, payload, runtime, digest, "tool_use_id")
+
+
+def _checkouts(top: Path) -> dict[Path, None]:
+    return dict.fromkeys([machine.main_checkout(top), *machine.remembered()])
+
+
+def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str, event_field: str,
+                     named_key: str | None = None) -> None:
+    if _antigravity_input(payload):
+        repo.refuse(REFUSALS["agy_unproven"])
+    session, event = _text(payload.get("session_id")), _text(payload.get(event_field))
     if not session or not event:
         repo.refuse(REFUSALS["no_identity"])
-    used = repo.forge_dir(top) / "approvals" / hashlib.sha256(
-        f"{runtime}\0{session}\0{event}".encode("utf-8")).hexdigest()
-    if used.exists():
+    marker = hashlib.sha256(f"{runtime}\0{session}\0{event}".encode("utf-8")).hexdigest()
+    chat_used = repo.forge_dir(top) / "approvals" / marker
+    if chat_used.exists():
         repo.refuse(REFUSALS["replay"])
-    matches = [(key, path) for key, path in story.stories_here(top).items()
-               if waiting_digest(key, path) == digest]
+    matches = []
+    dropped = []
+    for checkout in _checkouts(top):
+        for key, path in story.stories_here(checkout).items():
+            if named_key is not None and key != named_key:
+                continue
+            digest = waiting_digest(key, path, include_dropped=True)
+            if digest is None or digest[:len(code)] != code:
+                continue
+            state = repo.read_state(key, path) or {}
+            if state.get("status") == "dropped":
+                dropped.append(key)
+            else:
+                matches.append((key, path, digest, state))
+    count = len(matches) + len(dropped)
+    if count > 1:
+        repo.refuse(REFUSALS["several"], count=count)
+    if dropped:
+        repo.refuse(REFUSALS["dropped"], key=dropped[0])
     if not matches:
         repo.refuse(REFUSALS["no_match"])
-    if len(matches) > 1:
-        repo.refuse(REFUSALS["several"], count=len(matches))
-    key, path = matches[0]
+    key, path, digest, state = matches[0]
+    pinned = repo.config(path)["version"]
+    story_used = repo.forge_dir(path) / "approvals" / marker
+    if story_used.exists():
+        repo.refuse(REFUSALS["replay"])
+    doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
+    folder = design.check(path, doc)
     story.check_read(key, path)
-    if not signed_off(path):
+    if repo.is_prototype(path):
         repo.refuse(REFUSALS["no_signoff"])
-    state = repo.read_state(key, path) or {}
+    notes = story._record(story._text(path / "plans" / f"{key}.read.md"))[0]  # pyright: ignore[reportPrivateUsage]
+    # The round it passed, so the story keeps needing a passing round even if its notes go.
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
-                "runtime": runtime, "session": session, "event": event}
-    state.update(status="approved", approval=approval, touches=state.get("touches", 0) + 1)
+                "runtime": runtime, "session": session, "event": event,
+                "round": int(notes.get("round") or 1)}
+    state.update(status="approved", approval=approval)
+    owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)
-    title = state.get("title") or key
+    heading = re.search(r"^# (.+)$", doc, re.M)
+    title = heading[1] if heading else key
     repo.commit_state(f"Approve the plan: {title}", f"plans/{key}.md", f"plans/{key}.read.md", rel,
-                      top=path)
-    used.parent.mkdir(exist_ok=True)
-    used.write_text(json.dumps(approval), encoding="utf-8")
+                      *([folder] if folder else []), top=path)
+    for used in dict.fromkeys((chat_used, story_used)):
+        used.parent.mkdir(exist_ok=True)
+        used.write_text(json.dumps(approval), encoding="utf-8")
     print(f"Recorded the approval of {title}.")
+    # A version mismatch warns only after the approval is recorded.
+    if pinned.removeprefix("v") != __version__:
+        from forge import upgrade
+
+        installed, checkout = f"v{__version__}", machine.main_checkout(path)
+        advice = (f"Ask your agent to install Forge {pinned}."
+                  if upgrade._numbers(pinned) > upgrade._numbers(installed)  # pyright: ignore[reportPrivateUsage]
+                  else f"Ask your agent to upgrade {checkout} to {installed}.")
+        print(OTHER_VERSION.format(repo=checkout, pinned=pinned, installed=installed,
+                                   advice=advice), file=sys.stderr)
+    # Tasks start from origin, so the approval must reach it; a failed push never undoes the approval.
+    if repo.run("git", "remote", "get-url", "origin", cwd=path).returncode == 0 and repo.run(
+            "git", "push", "-q", "origin", f"story/{key}", cwd=path).returncode:
+        print(f"Forge couldn't push story/{key}; run git push origin story/{key} so tasks see "
+              "this approval.")
+    _to_promoted(key, path)
+
+
+def _to_promoted(key: str, path: Path) -> None:
+    """Merge the story branch into a task promoted from a fix, so the approved doc, its notes, the
+    story's state and its roadmap entry reach that task's pull request. On any failure, leave the
+    task as it was and name the merge to finish."""
+    folder = story.worktrees(path).get(f"task/{key}-SPEC")
+    state = repo.read_state(f"{key}/SPEC", folder) if folder else None
+    if not state or "done_when" not in state:  # only a promoted fix's state has a done-when
+        return
+    if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode == 0:
+        print(f"{key}/SPEC's folder has a merge in progress, so Forge left it untouched.\n"
+              f"Next: in {folder}, finish that merge, then git merge story/{key}")
+        return
+    merged = repo.run("git", "merge", "-q", "--no-edit", "-m", "Bring in the approved plan",
+                      f"story/{key}", cwd=folder)
+    if merged.returncode:
+        if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode == 0:
+            repo.run("git", "merge", "--abort", cwd=folder)
+        print(f"Forge couldn't bring the approved plan into {key}/SPEC's branch.\n"
+              f"Next: in {folder}, git merge story/{key}, then forge close {key}/SPEC")
 
 
 def _completed(payload: dict[str, Any]) -> bool:
@@ -156,8 +296,19 @@ def _answered(payload: dict[str, Any]) -> bool:
     """The human answered: the call completed with a response, and a question's response holds an
     answer. A plan that ExitPlanMode completed was accepted by the human."""
     response = payload.get("tool_response")
-    return (_completed(payload) and isinstance(response, dict)
-            and (payload.get("tool_name") == "ExitPlanMode" or bool(response.get("answers"))))
+    if not _completed(payload) or not isinstance(response, dict):
+        return False
+    if payload.get("tool_name") == "ExitPlanMode":
+        return True
+    answers = response.get("answers")
+    if not isinstance(answers, dict):
+        return False
+    for answer in answers.values():
+        choices = answer.get("answers") if isinstance(answer, dict) else [answer]
+        if isinstance(choices, list) and any(isinstance(choice, str) and choice.strip()
+                                            for choice in choices):
+            return True
+    return False
 
 
 def _claude_digest(payload: dict[str, Any]) -> str:
@@ -210,13 +361,17 @@ def _asks_approval(payload: dict[str, Any]) -> bool:
         for question in questions)
 
 
-def _touch(top: Path) -> None:
+def _touch(top: Path, payload: dict[str, Any]) -> None:
     """Add a human touch to the story, task or fix this checkout works on; elsewhere, nothing."""
     item = _item_here(top)
     state = repo.read_state(item, top) if item else None
-    if state is not None:
-        state["touches"] = state.get("touches", 0) + 1
-        repo.write_state(item, state, top)
+    if state is None or (story.KEY.fullmatch(item) and state.get("status") == "dropped"):
+        return
+    session, event = _text(payload.get("session_id")), _text(payload.get("tool_use_id"))
+    if not session or not event:
+        return
+    owner_touches.capture(top, item, state, f"question:{session}:{event}")
+    repo.write_state(item, state, top)
 
 
 def _item_here(top: Path) -> str:
@@ -231,3 +386,11 @@ def _item_here(top: Path) -> str:
 
 def _text(value: object) -> str:
     return str(value).strip() if value is not None else ""
+
+
+COMMANDS = [{
+    "words": "hook approval", "run": "hook", "changes_state": True,
+    "help": "After a plan or question tool: record approvals and count human touches",
+    "args": [], "position": 250,
+    "listing": "| `forge hook approval` | After the plan and question tools: records approvals and counts human touches |",
+}]

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_rules.py\tGate: tests/test_rules.py::test_31_speed\tpin-ubuntu-24-04",
+      "kind": "bug",
+      "path": "tests/test_rules.py",
+      "line": 125,
+      "text": "Gate: tests/test_rules.py::test_31_speed",
+      "from": "blocking",
+      "item": "pin-ubuntu-24-04",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-2"
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tGate: proof list",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 68,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

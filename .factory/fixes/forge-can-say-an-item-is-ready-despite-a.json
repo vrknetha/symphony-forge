@@ -1,0 +1,135 @@
+{
+  "base": "886590f32f8fcac7645326bf10691e8f20be6267",
+  "branch": "fix/forge-can-say-an-item-is-ready-despite-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23603-88f6-7162-90d2-40841dc1c1a0",
+    "head": null,
+    "start": "343d51629fa5a798a91ced074117e3958e15f1ea"
+  },
+  "done_when": "Forge next names the merge conflict, forge merge finds the existing open pull request and reports any actual blocker, and Needs you clears the round-limit question once the answer is recorded.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "merge() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 227,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "forge merge still queries gh pr view by branch inside checks.wait after gh pr list fallback",
+      "work": 1
+    },
+    {
+      "area": "_item_readiness() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 895,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "forge next keeps advising forge work for a merge conflict after the worker resolves it",
+      "work": 1
+    },
+    {
+      "area": "merge() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 165,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "forge merge and post-CI close do not record merge conflicts, so forge next still says ready",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1f6912a9e11348b13d1ff51f68f61366d92b2655d405f46b6a86405d1d3b7e70",
+    "changed": "fd009b506f596837cf04be14a844ce7000a50bce42d0fe52d0dc4e1596646e96",
+    "commit": "4c2b68cd18fe175bae25dd23f5b28991e85c1d79",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an item has an existing open non-draft pull request that gh pr view <branch> fails to resolve or resolves to a different pull request (such as a closed or other-base pull request), and forge merge runs in a CI repo.\n\nWhen gh pr view <branch> fails or returns the wrong pull request, src/forge/merge.py:84-101 falls back to gh pr list and resolves the real open pull request (pr[\"number\"]). However, src/forge/merge.py:227 still calls checks.wait(..., branch=branch, ...) without passing pr[\"number\"], and src/forge/checks.py:413-424 calls gh pr view <branch> --json mergeable,headRefOid,number,headRefName by branch name. In a CI repo, if gh pr view <branch> fails (for example, cannot resolve the branch to one pull request), checks._wait at src/forge/checks.py:298-300 refuses with \"The checks are not green yet: GitHub did not answer: ...\" before forge merge can either merge the pull request or report its actual merge blocker; if gh pr view <branch> returns a different pull request, checks.wait reads mergeable, headRefOid and number from the wrong pull request (also affecting close.py:508). tests/test_merge_reports_existing_pull_request.py misses this because the failing gh pr view case exits early at merge.py:119 on isDraft=True, and lines 43-48 stub gh pr view <branch> to return wrong_base while adding a contradictory stub on lines 46-48 that makes gh pr view <branch> --json mergeable,headRefOid,number,headRefName return PR #7.",
+        "file": "src/forge/merge.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 227,
+        "priority": "P1",
+        "title": "forge merge still queries gh pr view by branch inside checks.wait after gh pr list fallback",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - close records a merge conflict, forge next points to forge work <item>, the worker merges the default branch, resolves the conflict, commits and exits cleanly, and the coordinator or user runs forge next for the next step.\n\nsrc/forge/nextstep.py:895-897 sets status = \"conflict\" (whose next step at nextstep.py:59 is \"forge work {item}\") whenever wait_records contains an open owner wait start with reason \"merge conflict\" and no live run is active. However, src/forge/worker.py:258-262 only ends pending_merge_wait with the default reason \"merge\" (src/forge/time_records.py:190), not \"merge conflict\", and wait_records at src/forge/nextstep.py:988-993 only auto-closes worker question events after a later worker round; only src/forge/close.py:265-267 ends the \"merge conflict\" wait. Previously, once the worker finished cleanly (state[\"status\"] == \"working\", lock released, not interrupted), src/forge/nextstep.py:1104-1113 reported \"Next: forge close <item>\". Now status = \"conflict\" overrides \"working\" so lines 1104-1113 never run: forge next and forge board keep reporting a merge conflict and \"Next: forge work <item>\" after the worker (or a human following src/forge/templates/skill.md:2278-2289) has already resolved and committed the merge, looping back into forge work until someone manually bypasses forge next and runs forge close. tests/test_next_reports_merge_conflicts.py:31-35 skips this transition by calling env.close(item) immediately after git merge without running forge work or forge next in between.",
+        "file": "src/forge/nextstep.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 895,
+        "priority": "P1",
+        "title": "forge next keeps advising forge work for a merge conflict after the worker resolves it",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an item is closed ready in an agent-merge repo, the default branch advances with a conflicting commit, the user or coordinator runs forge merge <item> as forge next advises, merge refuses with a conflict, and the next forge next run still reports the item ready to merge.\n\nIn an agent-merge repo, forge next tells the caller to run forge merge <item> for a ready item rather than forge close <item>. When origin/<default> has moved, src/forge/merge.py:165 calls close._merge_default(...) directly; similarly, when origin/<default> moves during CI checks, src/forge/close.py:522 calls _merge_default(...) outside the try/except block at close.py:231-243. Because close._merge_default (src/forge/close.py:737, 829) aborts the merge and raises REFUSALS[\"conflict\"] or REFUSALS[\"replay_conflict\"] without recording an \"owner wait start\" event with reason \"merge conflict\" (which only close.py:234-243 records) and without clearing the ready receipt, the next forge next or forge board run sees no open conflict wait at src/forge/nextstep.py:895-896, still matches the old ready receipt at nextstep.py:877-901, and continues to report the item ready to merge with \"Next: forge merge <item>\". tests/test_next_reports_merge_conflicts.py:19-28 only tests rerunning env.close(item), not forge merge.",
+        "file": "src/forge/merge.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 165,
+        "priority": "P1",
+        "title": "forge merge and post-CI close do not record merge conflicts, so forge next still says ready",
+        "work": 1
+      }
+    ],
+    "id": "74188c8b-7efe-48ba-b526-0ef114f99b36",
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/close.py",
+    "src/forge/merge.py",
+    "src/forge/nextstep.py",
+    "tests/test_machine_views.py",
+    "tests/test_merge_command.py",
+    "tests/test_next_batches_ready_merges.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T09:08:17.364711+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:08:48.630570+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:39:11.407730+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "70b8b03dbfdfef508e99ab9ff6f3e9e3321ce681",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge can say an item is ready despite a merge conflict, ask for a pull request that is already open, or keep an answered review question in Needs you.",
+  "worker": "codex"
+}

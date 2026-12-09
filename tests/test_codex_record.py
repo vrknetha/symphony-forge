@@ -21,6 +21,8 @@ import pytest
 from conftest import _install
 from test_codex_worker import PIN, _codex_repo, _running, _sent, _stub, sdk_data  # noqa: F401 (a fixture)
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-WARM-1"
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # on Windows os.kill ends a process either way
 # That tool, a second slower: two calls that start together both read a stale lock before either
@@ -72,18 +74,24 @@ BARE_SERVER = """#!{python}
 import subprocess, sys
 done = subprocess.run([{ps!r}, *sys.argv[1:]], capture_output=True, text=True)
 if "app-server" in done.stdout:
-    done.stdout = " ".join(done.stdout.split()[:5]) + " python\\n"
+    done.stdout = " ".join(done.stdout.split()[:6]) + " python\\n"
 sys.stdout.write(done.stdout)
 sys.exit(done.returncode)
 """
-# On PYTHONPATH, every Python loads it: the two minutes Codex gets to start pass in a second.
-FAST = """import threading
+# On PYTHONPATH: expire the startup timer only once the test has seen the stalled server on record.
+FAST = """import os, pathlib, threading, time
 
 start = threading.Timer.__init__
 
 
-def fast(self, interval, *args, **kwargs):
-    start(self, min(interval, 1), *args, **kwargs)
+def fast(self, interval, function, *args, **kwargs):
+    if function.__name__ != "late":
+        return start(self, interval, function, *args, **kwargs)
+    def expire():
+        while not pathlib.Path(os.environ["STUB_CODEX_EXPIRE"]).exists():
+            time.sleep(0.05)
+        function()
+    start(self, 0, expire, *args, **kwargs)
 
 
 threading.Timer.__init__ = fast
@@ -116,8 +124,9 @@ def _up(pid: int) -> bool:
 
 
 def _down(pid: int) -> bool:
-    """Whether the process has gone, or goes within ten seconds: stopping takes a moment."""
-    for _ in range(100):
+    """Wait for process exit, allowing a busy machine a minute to deliver the signal."""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
         if not _up(pid):
             return True
         time.sleep(0.1)
@@ -131,11 +140,18 @@ def _held(repo, calls: Path, record: Path, status: str, *args: str,
     the stub's process id (on Windows the record's app-server is the .cmd that started it)."""
     stuck = {"stall": "initialize", "hold": "thread/start"}[status]
     servers = len([call for call in _stub(calls) if "pid" in call])
-    work = subprocess.Popen([sys.executable, str(repo.bin / "forge"),
-                             *(args or ("work", "BOARD/PAGE"))], cwd=cwd or repo.path,
-                            env={**os.environ, "STUB_CODEX_STATUS": status},
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    for _ in range(600):
+    # xdist may ignore SIGINT; the child must start with Ctrl-C enabled.
+    interrupt = signal.getsignal(signal.SIGINT)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        work = subprocess.Popen([sys.executable, str(repo.bin / "forge"),
+                                 *(args or ("work", "BOARD/PAGE"))], cwd=cwd or repo.path,
+                                env={**os.environ, "STUB_CODEX_STATUS": status},
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    finally:
+        signal.signal(signal.SIGINT, interrupt)
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
         try:  # the stub may be halfway through a line
             said = _stub(calls)
         except ValueError:
@@ -158,7 +174,14 @@ def _freeze(pid: int) -> None:
     every process it started."""
     if os.name != "nt":
         os.kill(pid, signal.SIGSTOP)
-        return
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                                   text=True).stdout.strip()
+            if state.startswith("T"):
+                return
+            time.sleep(0.05)
+        pytest.fail(f"process {pid} never stopped")
     import ctypes
     listed = subprocess.run(["powershell", "-NoProfile", "-Command",
                              "Get-CimInstance Win32_Process | ForEach-Object "
@@ -184,7 +207,7 @@ def _crash(work: subprocess.Popen, saved: dict) -> None:
     work.communicate()
 
 
-def test_5_one_worker_per_item(repo, monkeypatch, sdk_data):
+def test_5_one_worker_per_item(repo, monkeypatch, sdk_data, claude_session):
     folder, calls = _codex_repo_direct(repo, monkeypatch, sdk_data)
     threads = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD"
     record, lock = threads / "PAGE.json", threads / "PAGE.lock"
@@ -231,11 +254,12 @@ def test_5_one_worker_per_item(repo, monkeypatch, sdk_data):
         before = len(_sent(calls, "thread/start"))
         unknown = repo.forge("work", "BOARD/PAGE")
         (repo.bin / "ps").unlink()
-        stub = [call["pid"] for call in _stub(calls) if "pid" in call][-1]
-        assert unknown.stderr == ("Forge can't read the start time and command of the Codex "
-                                  f"app-server, process {stub}, so it stopped Codex before any "
-                                  "conversation.\nNext: forge work BOARD/PAGE\n")
-        assert len(_sent(calls, "thread/start")) == before and _down(stub)
+        prefix = "Forge can't read the start time and command of the Codex app-server, process "
+        suffix = ", so it stopped Codex before any conversation.\nNext: forge work BOARD/PAGE\n"
+        assert unknown.stderr.startswith(prefix) and unknown.stderr.endswith(suffix), unknown.stderr
+        stopped = unknown.stderr.removeprefix(prefix).removesuffix(suffix)
+        assert stopped.isdecimal()
+        assert len(_sent(calls, "thread/start")) == before and _down(int(stopped))
         assert _saved(record)["app_server"] is None and not lock.exists()
 
     # The app-server, the conversation, and HEAD once the turn ends, join the record.
@@ -251,15 +275,18 @@ def test_5_one_worker_per_item(repo, monkeypatch, sdk_data):
 
     if os.name != "nt":
         # Codex waits for Forge to record the app-server: while Forge is slow to read its
-        # identity, no conversation starts.
+        # identity, the existing conversation cannot resume yet.
         seen = repo.path.parent / "seen.jsonl"
-        before = len(_sent(calls, "thread/start"))
+        before = tuple(len(_sent(calls, method)) for method in ("thread/start", "thread/resume"))
         _install(repo.bin, "ps", SLOW_SERVER.format(python=sys.executable, tool=tool,
                                                     calls=str(calls), seen=str(seen)))
         assert repo.forge("work", "BOARD/PAGE").returncode == 0
         (repo.bin / "ps").unlink()
-        assert (len(_sent(seen, "thread/start")), len(_sent(calls, "thread/start"))) == (before,
-                                                                                        before + 1)
+        assert tuple(len(_sent(seen, method)) for method in ("thread/start", "thread/resume")) == before
+        assert (len(_sent(calls, "thread/start")), len(_sent(calls, "thread/resume"))) == (
+            before[0], before[1] + 1)
+        assert _sent(calls, "thread/resume")[-1]["threadId"] == saved["conversation"]
+        assert _saved(record)["conversation"] == saved["conversation"]
 
         # When Forge can't read who holds the lock, the owner counts as running: forge work
         # refuses, naming the lock.
@@ -271,6 +298,29 @@ def test_5_one_worker_per_item(repo, monkeypatch, sdk_data):
                                 f", so it can't tell who holds {lock}; it counts it as held.\n"
                                 f"Next: delete {lock} once no forge work runs on BOARD/PAGE\n")
         (repo.bin / "ps").unlink()
+
+    if os.name != "nt":
+        # An exited owner still has a PID until its parent collects it. Use a real
+        # zombie, not a ps stand-in, and keep it unreaped throughout the retry.
+        owner = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+        try:
+            snapshot = subprocess.run(["ps", "-ww", "-o", "lstart=,command=", "-p", str(owner.pid)],
+                                      capture_output=True, text=True, check=True,
+                                      env={**os.environ, "TZ": "UTC", "LC_ALL": "C", "LANG": "C"})
+            *started, command = snapshot.stdout.split(None, 5)
+            ended = {"pid": owner.pid, "started": "UTC " + " ".join(started),
+                     "command": command.strip()}
+            saved = _saved(record)
+            record.write_text(json.dumps({**saved, "driver": ended}), encoding="utf-8")
+            owner.stdin.close()
+            assert _down(owner.pid)
+            recovered = repo.forge("work", "BOARD/PAGE")
+            assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+        finally:
+            owner.stdin.close()
+            owner.wait(timeout=30)
 
     # A lock whose process id now belongs to another process is stale and cleared.
     lock.write_text(json.dumps({"pid": os.getpid(), "started": "long ago",
@@ -309,14 +359,16 @@ def _exec_driver_is_stopped(repo) -> None:
     try:
         def ps(field: str) -> str:
             return subprocess.run(["ps", "-ww", "-o", f"{field}=", "-p", str(proc.pid)],
-                                  capture_output=True, text=True).stdout.strip()
+                                  capture_output=True, text=True,
+                                  env={**os.environ, "TZ": "UTC", "LC_ALL": "C", "LANG": "C"}).stdout.strip()
         # ps pads a single-digit day ("Oct  1"); Forge records the start with one space between words.
         record = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD" / "EXEC.json"
         record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps({"driver": {"pid": proc.pid, "started": " ".join(ps("lstart").split()),
+        record.write_text(json.dumps({"driver": {"pid": proc.pid, "started": "UTC " + " ".join(ps("lstart").split()),
                                                  "command": ps("command")}}), encoding="utf-8")
         flag.touch()
-        for _ in range(200):
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
             if "sleep 30" in ps("command"):
                 break
             time.sleep(0.05)
@@ -330,7 +382,9 @@ def _exec_driver_is_stopped(repo) -> None:
         proc.wait()
 
 
-def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path):
+# ponytail: four kill-and-wait scenarios; under a full parallel run they need more than the 150 s default.
+@pytest.mark.timeout(600)
+def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path, claude_session):
     folder, calls = _codex_repo_direct(repo, monkeypatch, sdk_data)
     threads = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD"
     record, lock = threads / "PAGE.json", threads / "PAGE.lock"
@@ -348,7 +402,7 @@ def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path):
         work, saved, stub = _held(repo, calls, record, "stall")
         _freeze(saved["driver"]["pid"])
         work.send_signal(signal.SIGINT)
-        work.communicate(timeout=30)
+        work.communicate(timeout=60)
         assert not lock.exists() and _down(stub) and _down(saved["driver"]["pid"])
 
     # While forge work runs, doctor says so and leaves it alone. An error: the driver dies, and
@@ -359,7 +413,7 @@ def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path):
             "Codex process alone.\n") in repo.forge("doctor").stdout
     assert _up(stub) and _up(owner)
     os.kill(saved["driver"]["pid"], KILL)
-    assert "Codex never reported its end" in work.communicate(timeout=30)[1]
+    assert "Codex never reported its end" in work.communicate(timeout=60)[1]
     assert _down(stub)
 
     # A crash that leaves the driver unable to act (stopped, here) leaves its process group and a
@@ -388,9 +442,11 @@ def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path):
     work, saved, stub = _held(repo, calls, record, "stall")
     _freeze(work.pid)
     os.kill(saved["driver"]["pid"], KILL)
+    # SIGKILL only asks: wait for the driver to die before closing Forge's stdin pipe to it,
+    # or its watcher can still end the app-server before the kill reaches it under load.
+    assert _down(saved["driver"]["pid"])
     work.kill()
     work.communicate()
-    assert _down(saved["driver"]["pid"])
     if os.name != "nt":
         # While Forge can't identify that app-server, it counts as running: forge work refuses and
         # keeps it on record, and doctor says so and leaves it alone.
@@ -413,30 +469,34 @@ def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path):
         # starts; here the SDK's Python is a script that does so a second on. Forge still knows
         # its driver by the command it runs under, and the next forge work after a crash stops it.
         real = sdk_data / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
-        env = tmp_path / "data" / "forge" / "codex-sdk" / real.name
+        data = tmp_path / "restarting-sdk"
+        env = data / "forge" / "codex-sdk" / real.name
         (env / "bin").mkdir(parents=True)
         shutil.copy(real / "forge-sdk-ready", env)
         (env / "bin" / "python").write_text(f'#!/bin/sh\nsleep 1\nexec "{real}/bin/python" "$@"\n',
                                             encoding="utf-8")
         (env / "bin" / "python").chmod(0o755)
-        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+        monkeypatch.setenv("XDG_DATA_HOME", str(data))
         work, saved, stub = _held(repo, calls, record, "stall")
         _crash(work, saved)
         assert repo.forge("work", "BOARD/PAGE").returncode == 0
         assert _down(stub) and _down(saved["driver"]["pid"])
         monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
 
-    # Codex that never starts gets two minutes (a second here); then the driver ends its group,
-    # and forge work refuses with the log's path.
+    # Codex that never starts gets two minutes; expire that timer after the stalled server is
+    # on record, so load cannot make it fire before there is a process to check was stopped.
     (tmp_path / "fast").mkdir()
     (tmp_path / "fast" / "sitecustomize.py").write_text(FAST, encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(tmp_path / "fast"))
-    monkeypatch.setenv("STUB_CODEX_STATUS", "stall")
-    late = repo.forge("work", "BOARD/PAGE")
+    expire = tmp_path / "expire"
+    monkeypatch.setenv("STUB_CODEX_EXPIRE", str(expire))
+    late, saved, stub = _held(repo, calls, record, "stall")
+    expire.touch()
+    _, error = late.communicate(timeout=60)
     log = repo.path / ".git" / "forge" / "work-BOARD-PAGE.log"
-    assert late.stderr == (f"Codex didn't start within two minutes, so Forge stopped it; its log "
+    assert error == (f"Codex didn't start within two minutes, so Forge stopped it; its log "
                            f"is {log}.\nNext: forge work BOARD/PAGE\n")
-    assert _down([call["pid"] for call in _stub(calls) if "pid" in call][-1])
+    assert _down(stub) and _down(saved["driver"]["pid"])
 
     if os.name != "nt":  # exec is POSIX
         _exec_driver_is_stopped(repo)

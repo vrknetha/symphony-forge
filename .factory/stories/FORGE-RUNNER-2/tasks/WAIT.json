@@ -1,0 +1,121 @@
+{
+  "branch": "task/FORGE-RUNNER-2-WAIT",
+  "chat": {
+    "approval": "85f5f2390eab12256a7249a0e1681c847de2f3f7be1086cb60180457d7db2046",
+    "claude": null,
+    "conversation": "01a227f9-cbfa-7a02-83b0-a2b1232a3249",
+    "head": null,
+    "start": "d17fcc184749ecb60cd2f3dbd01acfcd2c3de615"
+  },
+  "known": [
+    {
+      "area": "_print_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 181,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Adjacent runner.log runs for one item make _print_stop report stale merge or Next lines",
+      "work": 1
+    },
+    {
+      "area": "test_6_wait_keeps_saved_stops_on_a_new_repo() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 96,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 6. A new repo gets all of this at setup and an existing repo on upgrade, keeping stops you set before.",
+      "work": 1
+    },
+    {
+      "area": "test_5_wait_returns_on_first_new_stop() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 60,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_5_wait_returns_on_first_new_stop tests internal runner files and hash instead of real stops",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8a37d72edb88b28d4747b235a1d3d85fd74656c047db875aa3439325470df415",
+    "changed": "5bea173703a12fbf214b88edd2222648007ed81e5f32e412b09b77164eea929a",
+    "commit": "13c2dde0df8efce17c2319c5fbf8fb201a88af3c",
+    "dismissals": [],
+    "findings": [],
+    "id": "ab01aa68-dbc5-4c4e-984c-e39d64d5ea66",
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T15:43:10.177335+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T15:43:29.761406+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T15:59:04.447101+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T15:59:27.789202+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T16:08:46.177181+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T17:02:38.139924+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T17:09:59.691219+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T17:43:28.612629+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T18:14:30.984180+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T19:02:50.218261+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T19:06:07.486355+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0e291fcd-b500-43e5-b20d-8e6ecfb21f0f",
+    "head": "1daf9f8c7a0bc3177e48a6f4b02d55b949f9df3a",
+    "keys": {},
+    "round": 4
+  },
+  "worker": "codex"
+}

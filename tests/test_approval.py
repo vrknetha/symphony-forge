@@ -1,4 +1,5 @@
-"""Approval capture on both hosts, and the client sign-off gate (spec criteria 14 and 32)."""
+"""Approval capture in src/forge/approval.py on both hosts and the client sign-off gate
+(spec criteria 14 and 32)."""
 from __future__ import annotations
 
 import json
@@ -24,8 +25,9 @@ def test_14_approval_capture(repo, claude_payload, codex_payload, monkeypatch):
     ready(repo, "WISH", DOC.replace("save a basket", "keep a wish list →"))
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
 
-    # Claude Code: a successful ExitPlanMode showing the doc records the approval, and commits the
-    # doc, its read notes and its state on the story branch.
+    # Claude Code: a successful ExitPlanMode showing the doc records the approval, and commits its
+    # state on the story branch. FORGE-READLOOP-1: the passing round already committed the doc and
+    # its read notes there, so they are in the commit before the approval's.
     # The payload's "→" arrives as UTF-8 bytes, not a JSON escape, as Claude Code sends it.
     claude_approval = claude_plan(claude_payload, shop)
     sent = json.dumps(claude_approval, ensure_ascii=False)
@@ -34,10 +36,14 @@ def test_14_approval_capture(repo, claude_payload, codex_payload, monkeypatch):
     assert recorded.returncode == 0, recorded.stderr
     assert "Recorded the approval of Shoppers can save a basket → and find it later." in recorded.stdout
     committed = repo.git("show", "--name-only", "--format=", "story/SHOP").splitlines()
-    assert {"plans/SHOP.md", "plans/SHOP.read.md"} <= set(committed)
+    read = repo.git("show", "--name-only", "--format=", "story/SHOP~1").splitlines()
+    assert {"plans/SHOP.md", "plans/SHOP.read.md"} <= set(read)
     assert any(path.startswith(".factory/") for path in committed)
     shown = repo.forge("next").stdout
-    assert "Next: forge task start SHOP/SAVE" in shown and "SHOP/SHOW" not in shown
+    # Stacking names the dependent part's blocker; approval still offers only SAVE.
+    assert "Next: forge task start SHOP/SAVE" in shown
+    assert "Next: forge task start SHOP/SHOW" not in shown
+    assert "SHOP/SHOW builds on SHOP/SAVE, which hasn't started yet." in shown
 
     # Codex: a completed request_user_input that follows the contract records it the same way.
     recorded = hook(repo, codex_question(codex_payload, _digest(repo)))
@@ -63,7 +69,9 @@ def test_14_approval_capture(repo, claude_payload, codex_payload, monkeypatch):
             "The approved plan matches 2 story docs, so nothing was recorded.")
     (card / "plans" / "CARD.md").write_text(shared.replace("2. The basket", "2. The card"),
                                             encoding="utf-8")
-    assert repo.forge("read", "CARD", "--amended").returncode == 0
+    assert repo.forge("read", "CARD").returncode == 0  # the next round passes
+    # FORGE-READLOOP-1: a passing round commits the doc and its notes, so CARD's head moves here.
+    heads[1] = repo.git("rev-parse", "story/CARD")
     cancelled = codex_question(codex_payload, digest)
     cancelled["tool_response"]["status"] = "cancelled"
     refused(cancelled, "The approval question was cancelled or failed, so nothing was recorded.")
@@ -92,7 +100,12 @@ def _decision(repo, rel, status):
 
 def test_32_client_signoff(repo, claude_payload):
     setup(repo, kind="client", keys=("SHOP", "OWN", "PIN"))
+    # This story predates the new creation gate; its approval still needs the sign-off check.
+    version = repo.forge("--version").stdout.split()[-1]
+    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n{GRILL}')
     shop = ready(repo, "SHOP")
+    (shop / "forge.toml").write_text(
+        f'version = "{version}"\nrepo = "client"\nstage = "prototype"\n{GRILL}', encoding="utf-8")
     head = repo.git("rev-parse", "story/SHOP")
     approval = claude_plan(claude_payload, DOC)
 
@@ -108,8 +121,6 @@ def test_32_client_signoff(repo, claude_payload):
     assert repo.git("rev-parse", "story/SHOP") == head
 
     # Forge's own repo needs no sign-off.
-    version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n{GRILL}')
     repo.git("commit", "-q", "-am", "This is Forge's own repo")
     own = DOC.replace("save a basket", "own a basket")
     ready(repo, "OWN", own)
@@ -122,7 +133,8 @@ def test_32_client_signoff(repo, claude_payload):
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "The client signed off")
     repo.git("push", "-q", "origin", "main")  # as when the decision's fix merges
-    assert not (shop / "docs" / "decisions").exists()  # so it is found on the default branch
+    # Constitution decisions already exist; this sign-off is still found only on the default branch.
+    assert not (shop / "docs/decisions/0001-client-signoff.md").exists()
     recorded = hook(repo, approval)
     assert recorded.returncode == 0, recorded.stderr
     assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
@@ -130,10 +142,13 @@ def test_32_client_signoff(repo, claude_payload):
     # forge.toml's signoff pins the client's sign-off record, and approval needs exactly that one
     # accepted: the other accepted sign-off decision above doesn't count.
     pin = "docs/decisions/0002-client-signoff.md"
-    repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\nsignoff = "{pin}"\n{GRILL}')
-    _decision(repo, pin, "proposed")
     pinned = DOC.replace("save a basket", "pin a basket")
-    ready(repo, "PIN", pinned)
+    pin_story = ready(repo, "PIN", pinned)
+    (pin_story / "forge.toml").write_text(
+        f'version = "{version}"\nrepo = "client"\nstage = "prototype"\nsignoff = "{pin}"\n{GRILL}',
+        encoding="utf-8")
+    repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\nstage = "prototype"\nsignoff = "{pin}"\n{GRILL}')
+    _decision(repo, pin, "proposed")
     approval = claude_plan(claude_payload, pinned)
     refused = hook(repo, approval)
     assert refused.returncode == 1

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import threading
 import uuid
@@ -16,8 +17,12 @@ from pathlib import Path
 
 import pytest
 
+from conftest import REAL_CODEX_HOME
+
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-WARM-1"
-PIN = "0.156.1"
+PIN = "0.171.0"
 ROOT = Path(__file__).resolve().parents[1]
 TURN = ROOT / "src" / "forge" / "codex_turn.py"
 # Where forge doctor --fix installs the SDK, marked ready once the install finished.
@@ -60,11 +65,12 @@ finally:
 """
 
 
-def _drive(cwd: Path, name: str, prompt: str, thread: str | None = None) -> list[dict]:
+def _drive(cwd: Path, name: str, prompt: str, thread: str | None = None,
+           *, config: dict | None = None) -> list[dict]:
     """One read-only turn through Forge's driver, answering it as Forge does: the request once the
     driver runs, and "recorded" for the app-server and the conversation. Its lines, in order."""
     request = {"cwd": str(cwd), "name": name, "prompt": prompt, "sandbox": "read-only",
-               "config": CONFIG, "thread": thread}
+               "config": CONFIG if config is None else config, "thread": thread}
     driver = subprocess.Popen([str(PYTHON), str(TURN)], cwd=cwd, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               encoding="utf-8", start_new_session=os.name != "nt")
@@ -94,9 +100,10 @@ def _drive(cwd: Path, name: str, prompt: str, thread: str | None = None) -> list
     return lines
 
 
-def _sdk(*args: str) -> str:
+def _sdk(*args: str, env: dict[str, str] | None = None) -> str:
     done = subprocess.run([str(PYTHON), "-c", *args], capture_output=True, text=True,
-                          encoding="utf-8", timeout=WAIT)
+                          encoding="utf-8", timeout=WAIT,
+                          env={**os.environ, **env} if env else None)
     assert done.returncode == 0, done.stdout + done.stderr
     return done.stdout
 
@@ -119,9 +126,13 @@ def _one(lines: list[dict], key: str) -> dict:
     return found[0]
 
 
-@pytest.mark.skipif(not (ENV / "forge-sdk-ready").is_file(),
-                    reason=f"the Codex SDK {PIN} isn't installed in {ENV}; forge doctor --fix installs it")
-def test_12_the_real_sdk_starts_names_resumes_declines_streams_and_stops(tmp_path):
+@pytest.mark.skipif(os.environ.get("FORGE_LIVE_CODEX") != "1" or not (ENV / "forge-sdk-ready").is_file(),
+                    reason=f"calls a real Codex model: runs only with FORGE_LIVE_CODEX=1 and the Codex SDK {PIN} "
+                           f"installed in {ENV} (forge doctor --fix installs it)")
+def test_12_the_real_sdk_starts_names_resumes_declines_streams_and_stops(tmp_path,
+                                                                         isolated_codex_home):
+    shutil.copyfile(REAL_CODEX_HOME / "auth.json", isolated_codex_home / "auth.json")
+    (isolated_codex_home / "auth.json").chmod(0o600)
     word = f"smoke-{uuid.uuid4().hex[:8]}"
     name = f"Smoke · Forge SDK check · {word}"
 

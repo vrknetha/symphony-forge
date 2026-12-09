@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.platform
 
 NEXT_PROMOTE = "Next: forge story new <KEY> --from-fix {fix}\n"
 
@@ -12,7 +17,9 @@ NEXT_PROMOTE = "Next: forge story new <KEY> --from-fix {fix}\n"
 def hooked(repo, interfaces=()):
     """Pin Forge on main, then install the two git hook shims the way forge sync does."""
     version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\ninterfaces = {json.dumps(list(interfaces))}\n')
+    # Forge's own repo retains the normal fix limit; unsigned client fixes get an allowance.
+    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n'
+               f'interfaces = {json.dumps(list(interfaces))}\n')
     repo.git("add", "forge.toml")
     repo.git("commit", "-q", "-m", "Pin Forge")
     repo.git("push", "-q", "origin", "main")
@@ -77,9 +84,15 @@ def test_20_pre_commit(repo):
         "the human allows it with forge fix allow-large.\n" + NEXT_PROMOTE.format(fix=fix))
 
 
-def test_21_pre_push(repo):
-    hooked(repo)
+@pytest.mark.parametrize("synced", [False], ids=["new-repo"])
+def test_21_pre_push(repo, synced):
+    # Audit: real Git push must accept a large fix after a commit bypass elsewhere.
+    # The old refusal cases covered the opposite contract. No test-only seam is needed.
+    hooked(repo, interfaces=["**/routes/**"])
     fix, folder = start_fix(repo, "Fix the login typo")
+    if synced:
+        updated = repo.forge("sync", cwd=folder)
+        assert updated.returncode == 0, updated.stderr
     assert commit(folder, "src/app.py").returncode == 0
     assert push(folder, f"fix/{fix}").returncode == 0
 
@@ -88,18 +101,43 @@ def test_21_pre_push(repo):
     assert ("main changes only through a merged pull request, so this push is refused.\n"
             "Next: forge close <item>\n") in to_main.stderr
 
-    # Commits made with --no-verify skip pre-commit, but not pre-push. The destination names the
-    # fix, so pushing the branch, its commit ID or another branch to it is refused alike.
-    assert commit(folder, *(f"src/f{n}.py" for n in range(5)), flags=("--no-verify",)).returncode == 0
+    # Commit and pull request checks own fix limits. Push must not repeat their refusal.
+    assert commit(folder, *(f"src/f{n}.py" for n in range(5)), "api/routes/users.py",
+                  flags=("--no-verify",)).returncode == 0
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True,
                          check=True).stdout.strip()
     subprocess.run(["git", "branch", "side"], cwd=folder, check=True)
     for refspec in (f"fix/{fix}", f"{sha}:refs/heads/fix/{fix}", f"side:fix/{fix}"):
         over = push(folder, refspec)
-        assert over.returncode != 0, refspec
-        assert (f"Fix {fix} changes 6 code files, over the limit of 5, so it has to become a story, "
-                "unless the human allows it with forge fix allow-large.\n"
-                + NEXT_PROMOTE.format(fix=fix)) in over.stderr, refspec
+        assert over.returncode == 0, over.stderr
+
+    # A task push on a pre-adoption default branch reads no release setting. Keep forge.toml
+    # absent on main and trace Git's child calls during the real push.
+    no_hooks = repo.path.parent / "no-hooks"
+    no_hooks.mkdir(exist_ok=True)
+    (repo.path / "forge.toml").unlink()
+    repo.git("add", "forge.toml")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "commit", "-q", "-m",
+             "Remove the optional Forge settings")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "push", "-q", "origin",
+             "HEAD:refs/heads/main")
+    repo.git("fetch", "-q", "origin")
+    repo.git("remote", "set-head", "origin", "main")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "switch", "-q", "-c", "task/no-settings")
+    (repo.path / "task.txt").write_text("task work\n", encoding="utf-8")
+    repo.git("add", "task.txt")
+    repo.git("-c", f"core.hooksPath={no_hooks}", "commit", "-q", "-m", "Start the task")
+    trace = repo.path.parent / "task-push-trace.jsonl"
+    push_env = os.environ.copy()
+    push_env["GIT_TRACE2_EVENT"] = str(trace)
+    task_push = subprocess.run(["git", "push", "origin", "HEAD:refs/heads/task/no-settings"],
+                               cwd=repo.path, env=push_env, capture_output=True, text=True,
+                               encoding="utf-8")
+    assert task_push.returncode == 0, task_push.stderr
+    # Git logs the cat-file command, but the path it reads arrives over stdin.
+    events = map(json.loads, trace.read_text("utf-8").splitlines())
+    assert not any("cat-file" in event.get("argv", []) for event in events)
+    assert repo.git("ls-remote", "--heads", "origin", "task/no-settings")
 
 
 def test_39_fix_lines_and_permission(repo):

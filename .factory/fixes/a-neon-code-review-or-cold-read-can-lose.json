@@ -1,0 +1,124 @@
+{
+  "amendments": [
+    {
+      "at": "2026-11-28T18:05:24.150712+00:00",
+      "because": "Owner, 28 Nov 2026: Google documents that agy --sandbox allows writes in the workspace and temp folders, so ship refusal plus recovery now and try the sandbox inside the throwaway review copy later",
+      "done_when": "On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only Git command in its filtered copy, and requests with pipes, redirections, other shell operators, or options that write are refused."
+    }
+  ],
+  "base": "dcc551c0b982d50bc453fc04954e0a5406ed1ce8",
+  "branch": "fix/a-neon-code-review-or-cold-read-can-lose",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2233e-9b11-74b0-a730-8d135a913747",
+    "head": null,
+    "start": "8fab3698ddde40e7065eb51d88c2ae671940908c"
+  },
+  "done_when": "Neon read-only turns keep every shell command refused, the read-mode prompt says commands are unavailable, and a refused command no longer ends a Neon code review or cold read: the turn goes on with the refusal reason and finishes with its answer. Tests: the review recovery test, plus one command-level forge read case where the stub refuses a shell call and ends the turn and the read still finishes with the recovery answer. No --sandbox path and no live sandbox test in this fix (moved to the idea list). New and existing client repos get it on upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "turn() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 368,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only...",
+      "work": 4
+    },
+    {
+      "area": "test_1_close_recovers_neon_review_after_shell_denial() in tests/test_neon_review_recovers_after_shell_denial.py",
+      "file": "tests/test_neon_review_recovers_after_shell_denial.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: the named proof passes while the Done-when is false, and the new cold-read recovery has no test",
+      "work": 2
+    },
+    {
+      "area": "test_2_live_acp_sandbox_blocks_shell_writes() in tests/test_antigravity_live.py",
+      "file": "tests/test_antigravity_live.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 64,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8900a70329dc1328023eb8faa5783a138e78cfb71eca1901918db7c72f12f095",
+    "changed": "42ed8159414195ab65d431d47897270eaf50d91ea960b5e61562d212446b3874",
+    "commit": "b36e131261aebe51d80bfdd5f4303e4f06a711f6",
+    "dismissals": [],
+    "findings": [],
+    "id": "2c15b7c8-d12a-4c3f-a410-7bdf101bb896",
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T17:40:11.719041+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T17:40:32.566757+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T17:46:22.889178+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T17:47:53.383297+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:02:49.310311+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T18:03:12.754066+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:06:53.275340+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T18:13:09.176521+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "bc53d870-c967-4d3f-bcfe-b56ed01a0331",
+    "head": "5827bdbe168eeaa1fa541737ba5ad20b4bcf9c1b",
+    "keys": {
+      "the open P0 not done: on new client repos and after upgrade on existing repos, a neon read-mode review can finish after running an approved read-only... in src/forge/antigravity.py": 1
+    },
+    "round": 3
+  },
+  "why": "A Neon code review or cold read can lose its round when it asks Git for history or other read-only evidence.",
+  "worker": "codex"
+}

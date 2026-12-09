@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/deny.py\tNative Claude Code subagents consume the coordinator chat's stop-list update in deny.hook\tFORGE-RUNNER-3/LIST",
+      "kind": "bug",
+      "path": "src/forge/deny.py",
+      "line": 63,
+      "text": "Native Claude Code subagents consume the coordinator chat's stop-list update in deny.hook",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-3/LIST",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

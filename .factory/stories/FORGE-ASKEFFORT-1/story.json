@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-11-30T19:32:32.955115+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01MokTmXLGpZxhSdDYAg4N4D",
+    "hash": "6ae2d8e6ed2e17e22d743876d5d8108ef07f2aba77c4e6dbdd7120cad03677c8",
+    "round": 2,
+    "runtime": "claude",
+    "session": "26518c53-7541-418c-a81e-9f4aa1925767"
+  },
+  "doc": "plans/FORGE-ASKEFFORT-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-30T19:22:08.178873+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T19:30:14.684737+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-30T19:31:50.493919+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-30T19:32:32.955317+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Choose a thinking level for each Forge question",
+  "touches": 1
+}

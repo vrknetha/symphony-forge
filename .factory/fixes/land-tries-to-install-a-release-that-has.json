@@ -1,0 +1,132 @@
+{
+  "allow_large": "Owner, 29 Nov 2026: one problem (choosing the Forge code that matches the checkout) touching land, close, hooks and their shared helper",
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/land-tries-to-install-a-release-that-has",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a225e1-af17-7680-a0bf-338b8c299b24",
+    "head": null,
+    "start": "1f97f549b20fee461abe40e8318137e82d794a16"
+  },
+  "done_when": "From the main checkout, land continues on an unpublished release using the item checkout\u2019s Forge without a manual rerun, and approval and pre-push checks run with compatible Forge code even when the installed version rejects a local setting.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "launcher() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 117,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Approval and pre-push hooks in client repos still run an older installed Forge that rejects local settings",
+      "work": 2
+    },
+    {
+      "area": "check_pin() in src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 1011,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Unpublished-release pin handoff still queries PyPI in check_pin and sibling callers of run_release",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 1,
+      "line": 2745,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Change does not state what new and existing client repos each get",
+      "work": 1
+    },
+    {
+      "area": "shims() in src/forge/githooks.py",
+      "file": "src/forge/githooks.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 82,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Source hooks invoke uv without checking command -v uv or adding uv's install folders in git shims",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d60d45e0780eaa9177f35887dd9b9f126eba2a956b93c8948524c1d451097bf6",
+    "changed": "d36c4df567c772e140b44865b5dab42864e6a0dd422176149eb61a7617f8ccac",
+    "commit": "9dc0c09b3d381daa1a92465c51878f58bc3f31e7",
+    "dismissals": [],
+    "findings": [],
+    "id": "f9bc4739-2788-426b-a93e-566daf084e6c",
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T05:56:28.301168+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T05:57:54.137530+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:17:23.737658+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:17:44.768606+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:33:53.226014+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T07:42:34.587882+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T08:00:57.569085+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T09:02:27.618199+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T09:10:28.384760+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "19d4e1b4-bbd5-45b7-a578-f5ed66b829a3",
+    "head": "36e5f62164513cedc382c4e71a6f2b074ebad0d8",
+    "keys": {},
+    "round": 3
+  },
+  "why": "Land tries to install a release that has yet to be published, and the approval and pre-push hooks can run an older Forge that rejects local settings the checkout supports.",
+  "worker": "codex"
+}

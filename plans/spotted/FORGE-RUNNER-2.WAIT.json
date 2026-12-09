@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/stops.py\tAdjacent runner.log runs for one item make _print_stop report stale merge or Next lines\tFORGE-RUNNER-2/WAIT",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 181,
+      "text": "Adjacent runner.log runs for one item make _print_stop report stale merge or Next lines",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_wait_for_stop.py\tGate: test_5_wait_returns_on_first_new_stop tests internal runner files and hash instead of real stops\tFORGE-RUNNER-2/WAIT",
+      "kind": "bug",
+      "path": "tests/test_runner_wait_for_stop.py",
+      "line": 60,
+      "text": "Gate: test_5_wait_returns_on_first_new_stop tests internal runner files and hash instead of real stops",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_wait_for_stop.py\tTest: 6. A new repo gets all of this at setup and an existing repo on upgrade, keeping stops you set before.\tFORGE-RUNNER-2/WAIT",
+      "kind": "bug",
+      "path": "tests/test_runner_wait_for_stop.py",
+      "line": 96,
+      "text": "Test: 6. A new repo gets all of this at setup and an existing repo on upgrade, keeping stops you set before.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_signoff_refuses_the_old_review_model.py\tThe synced guide check still expects wording removed by the reviewer-family change.",
+      "kind": "bug",
+      "path": "tests/test_signoff_refuses_the_old_review_model.py",
+      "line": 30,
+      "text": "The synced guide check still expects wording removed by the reviewer-family change.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/WAIT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

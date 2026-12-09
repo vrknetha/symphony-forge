@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/intake.py\tUndo refuses a held story whose started part has unpushed builder commits\tFORGE-STORYHOLD-1/RESTORE",
+      "kind": "bug",
+      "path": "src/forge/intake.py",
+      "line": 400,
+      "text": "Undo refuses a held story whose started part has unpushed builder commits",
+      "from": "blocking",
+      "item": "FORGE-STORYHOLD-1/RESTORE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

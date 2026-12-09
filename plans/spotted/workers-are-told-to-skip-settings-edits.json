@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/sync.py\tSync can exit with a Git worktree error while checking older chats after it writes the guides.",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 774,
+      "text": "Sync can exit with a Git worktree error while checking older chats after it writes the guides.",
+      "from": "worker",
+      "item": "workers-are-told-to-skip-settings-edits",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tGate: change does not say what new and existing client repos each get\tworkers-are-told-to-skip-settings-edits",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1713,
+      "text": "Gate: change does not say what new and existing client repos each get",
+      "from": "blocking",
+      "item": "workers-are-told-to-skip-settings-edits",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tGate: coordinator guide still forbids worker forge.toml edits on story parts\tworkers-are-told-to-skip-settings-edits",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 467,
+      "text": "Gate: coordinator guide still forbids worker forge.toml edits on story parts",
+      "from": "blocking",
+      "item": "workers-are-told-to-skip-settings-edits",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

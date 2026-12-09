@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/repo.py\tFunctional: Unpublished-release pin handoff still queries PyPI in check_pin and sibling callers of run_release\tland-tries-to-install-a-release-that-has",
+      "kind": "bug",
+      "path": "src/forge/repo.py",
+      "line": 1011,
+      "text": "Functional: Unpublished-release pin handoff still queries PyPI in check_pin and sibling callers of run_release",
+      "from": "blocking",
+      "item": "land-tries-to-install-a-release-that-has",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tNot done: Approval and pre-push hooks in client repos still run an older installed Forge that rejects local settings\tland-tries-to-install-a-release-that-has",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 117,
+      "text": "Not done: Approval and pre-push hooks in client repos still run an older installed Forge that rejects local settings",
+      "from": "blocking",
+      "item": "land-tries-to-install-a-release-that-has",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tGate: Change does not state what new and existing client repos each get\tland-tries-to-install-a-release-that-has",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 2745,
+      "text": "Gate: Change does not state what new and existing client repos each get",
+      "from": "blocking",
+      "item": "land-tries-to-install-a-release-that-has",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe adoption guidance test still expects a sentence removed from the worker brief on main.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The adoption guidance test still expects a sentence removed from the worker brief on main.",
+      "from": "worker",
+      "item": "land-tries-to-install-a-release-that-has",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
+  "branch": "fix/forge-treats-story-outcomes-hold-and-dro",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d50-9f40-76b0-9f12-4bda8d8104eb",
+    "head": null,
+    "start": "77f64b6faade33a5a06503ab4239983b3d989a3a"
+  },
+  "done_when": "New client repos and existing client repos after upgrade can merge records-only fixes for story outcomes, story holds or drops, and edits to plans/ideas.md when the Done-when names the intended change and normal review and checks pass. Forge still refuses every other records-only fix. One command-level test proves each outcome.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/brief.md",
+      "file": "src/forge/templates/brief.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 188,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: missing coordinator guide update in src/forge/templates/skill.md",
+      "work": 1
+    },
+    {
+      "area": "owner_decisions() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 136,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: owner_decisions rejects past-tense and plural Done-when words",
+      "work": 1
+    },
+    {
+      "area": "test_1_named_owner_decision_goes_through_review_and_merges() in tests/test_owner_decision_fixes.py",
+      "file": "tests/test_owner_decision_fixes.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 27,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Forge still refuses every other records-only fix",
+      "work": 2
+    },
+    {
+      "area": "unbuilt_fix() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 948,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: carried waiting ideas make land skip building a plans/ideas.md fix",
+      "work": 1
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 321,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: re-closing an owner-decision fix discards a human's --no-review skip",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2090900ff313d0e2fd5b4f805b9e1810a528562b7caf6db96474631a928d706a",
+    "changed": "a7b98b8dc7af4417c18dc95823a7d4bf2a644e593c7d947dbc4e084351ae8106",
+    "commit": "175b8b9c2992bed3f6ea7ac5be38a7a4f9d86cc8",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - A coordinator starts or amends an owner-decision fix following SKILL.md without knowing Done-when must name the exact record path and decision word, or believes records-only owner-decision fixes cannot merge.\nThis change alters a coordinator step (setting Done-when with `.factory/stories/<KEY>/story.json` plus `outcome`, `hold`, or `drop`, or naming `plans/ideas.md`), yet only updates `src/forge/templates/brief.md:188-191`, which workers read and cannot use to set or amend Done-when. `src/forge/templates/skill.md` was not updated (nor regenerated into `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`), and `src/forge/templates/skill.md:2082-2084` still tells coordinators that a fix changing only `.factory/` and spotted records cannot merge. Update `src/forge/templates/skill.md` with the new rule (including what new and upgraded repos get) and sync the generated skill copies.",
+        "file": "src/forge/templates/brief.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 188,
+        "priority": "P1",
+        "title": "Gate: missing coordinator guide update in src/forge/templates/skill.md",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - A fix's Done-when describes the observable result using standard past-tense or plural forms (\"Story SHOP is held in .factory/stories/SHOP/story.json\", \"Story SHOP is dropped in .factory/stories/SHOP/story.json\", or \"outcomes\"), and close/land refuses the finished fix as an unfinished records-only build.\nIn `src/forge/review.py:136` and `src/forge/review.py:142`, `owner_decisions` checks only for the exact lowercase tokens `\"outcome\"`, `\"hold\"`, or `\"drop\"` in `words`. Because Forge Done-when lines state observable end states (matching `story.json`'s `\"dropped\"` status and `forge story drop`'s `\"Held\"`/`\"Dropped\"` output), phrasing with `held`, `holds`, `dropped`, `drops`, or `outcomes` causes `owner_decisions` to return an empty set and `require_fix_changes` to refuse with `The build round did not finish. This fix changes only Forge's records.`. Accept standard inflections for outcome, hold, and drop.",
+        "file": "src/forge/review.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 136,
+        "priority": "P1",
+        "title": "Functional: owner_decisions rejects past-tense and plural Done-when words",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Test\nCase: normal use - An interrupted or mis-specified records-only fix edits `plans/ideas.md` or `story.json` without a matching Done-when decision (or edits non-decision fields in a named `story.json`), and the test suite still passes if `owner_decisions` fails to refuse it.\nThe Done-when requires that \"Forge still refuses every other records-only fix. One command-level test proves each outcome.\" The Proof list maps only the four merge cases (`outcome`, `hold`, `drop`, `ideas`) and omits any entry for the refusal outcome. The closest existing test (`tests/test_fix_requires_product_changes.py:41-44`) only tests `.factory/threads/fix/tidy-readme.json` and `plans/spotted/tidy-readme.json` with an unrelated Done-when. If `review.owner_decisions` (`src/forge/review.py:126-145`) ignored `done_when` or skipped its `outcome`/`hold`/`drop` and field-change checks entirely, both `tests/test_owner_decision_fixes.py` and `tests/test_fix_requires_product_changes.py` would still pass. Add command-level refusal coverage for unnamed/mismatched `story.json` and `plans/ideas.md` edits and other records-only fixes, and record it in the Proof list.",
+        "file": "tests/test_owner_decision_fixes.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 27,
+        "priority": "P1",
+        "title": "Test: Forge still refuses every other records-only fix",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - A repo has a waiting idea in the main checkout's `plans/ideas.md` and `forge start` starts a fix whose Done-when names `plans/ideas.md`; `intake.act` commits `\"Add ideas for later\"` touching `plans/ideas.md`, causing `forge land` to skip the worker build and close an unbuilt fix.\nIn `src/forge/intake.py:240-253`, starting a fix carries waiting lines from the main checkout's `plans/ideas.md` onto the new fix branch in a commit titled `\"Add ideas for later\"` touching `plans/ideas.md`. Because `src/forge/task.py:948-950` computes `ignored = {path, IDEAS} - review.owner_records(state)` without skipping that carry commit, `unbuilt_fix` returns `False`, `src/forge/land.py:202-203` skips `Building <item>.`, and `close` (`src/forge/review.py:130`) admits the carried `plans/ideas.md` diff without running a worker round.",
+        "file": "src/forge/task.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 948,
+        "priority": "P1",
+        "title": "Functional: carried waiting ideas make land skip building a plans/ideas.md fix",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - A person runs `forge close <item> --no-review --by ... --reason ...` on an owner-decision fix, and `close` runs again (after checks finish, through `forge land`, or via `src/forge/close.py:497-505` when the default branch moves during checks), unexpectedly running a model review.\nWhen `--no-review` is used, `src/forge/close.py:376-378` records `\"mechanical\": True` alongside `\"skipped\": skip`. On any later close without `--no-review`, `src/forge/close.py:321` evaluates `decisions and result.get(\"mechanical\")` without checking `not result.get(\"skipped\")`, forcing `fresh = False` and running `review.run(...)` instead of preserving the human's recorded skip as other fixes do.",
+        "file": "src/forge/close.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 321,
+        "priority": "P1",
+        "title": "Functional: re-closing an owner-decision fix discards a human's --no-review skip",
+        "work": 1
+      }
+    ],
+    "id": "6b4585e5-7d46-41cd-b5aa-6a750c0e38dc",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T16:35:53.802221+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T16:36:25.582550+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T16:52:48.996928+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "2ba0835ccceaef06f62d2b8d0f371dc59e70bc7c",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge treats story outcomes, hold and drop records, and idea-list edits as bookkeeping, so those owner decisions can be blocked from reaching the default branch.",
+  "worker": "codex"
+}

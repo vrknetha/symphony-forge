@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "neverConnectToCloud": true,
+  "defaultBase": "main",
+  "useDaemonProcess": false,
+  "targetDefaults": { "build": { "cache": true } }
+}

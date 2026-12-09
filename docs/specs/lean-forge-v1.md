@@ -27,11 +27,12 @@ Each principle has a check; the check is an acceptance criterion, a CI check or 
 4. Fail loud, early, once: enforce at the command or commit, never silently. Check: a behaviour test for every refusal message.
 5. No rule without a test; no test without a rule. Check: the suite maps one test to one rule and tests no internal record format.
 6. Forge shrinks over time: every story removes at least as much process as it adds. Check: no module over 1,200 lines, a fixed ceiling on `forge` commands, refactor ratchet in CI.
+   There is no total Python line ceiling (decision 0106).
 7. Adapt to third parties, never mirror them (Autoreview, Codex, Claude, GitHub): read only used fields, tolerate new ones, pin versions. Check: one boundary contract test per external tool.
 8. The agent does the work; the human decides (approve a story, choose between options, merge). Check: human touches per story are counted; target three or fewer.
 9. Same result from any agent: logic in `forge` commands and git, thin host adapters. Check: the same behaviour tests run through both adapters.
 10. Slow is a bug: close in minutes, CI under 5 minutes. Check: time per step is recorded and shown on the board; over-budget steps get fixes.
-11. Plain English wherever a human looks: no IDs, hashes or jargon on the board, in PR summaries or in questions. Check: reviewed on board and PR text.
+11. Plain English wherever a human looks: no IDs, hashes or jargon on the board, in PR summaries or in questions; the one exception is a story's own key, shown small beside its title on the board so similar titles can be told apart. Check: reviewed on board and PR text.
 12. Reversible by default: every change and every migration is one PR; rollback is a revert. Check: no command changes a client repo outside a branch and PR.
 13. Measure the factory: task cycle time, human touches per story, share of PRs fixing Forge instead of the product. Check: these three are the rebuild's success measure.
 
@@ -96,9 +97,9 @@ migrate` write its defaults.
   schema and migrations, a CLI command table, and the config schema.
 - When `interfaces` is empty, the review instructions tell the reviewer to report any interface
   change as a P1 `Promote` finding.
-- `repo = "forge-source"` marks Forge's own repo. Nothing is inferred from which paths exist,
-  except by `forge migrate`: before this repo has a `forge.toml`, its source-repo mode runs in the
-  repo that holds `src/forge/cli.py` (note, 2026-09-26).
+- `repo = "forge-source"` marks Forge's own repo. Nothing is inferred from which paths exist.
+  `forge migrate` refuses there because the repo already moved at the switch. Its source-repo
+  migration mode was needed only for that switch and is gone.
 
 Every command that changes state refuses when the installed Forge differs from `version`, and
 prints the exact `uv tool install` line. `forge --version`, `forge doctor` and `forge next` still
@@ -338,7 +339,7 @@ Planning documents (specs, decisions, the roadmap, discovery notes) ship through
 ### Client apps are built simple
 
 The apps Forge builds follow the 11 client-app principles on the standards page: problem first,
-smallest slice, only what Done-when needs, fewest moving parts, delete before adding, one home per
+smallest slice, only what is needed, fewest moving parts, delete before adding, one home per
 fact, the simplest UI, measure then check back, reversible, runnable by a non-technical client, and
 security and accessibility never simplified away. They add no gate, record or command. Their checks
 run inside steps Forge already has:
@@ -533,8 +534,8 @@ The session-start hook prints the same output.
 
 ### `forge migrate` (clients that copied Forge in)
 
-`forge migrate` runs in a client that copied in the `factory/` layout (the myclaw family, copied
-on 12 September). It works only on its own `forge/migrate-v1` branch and ends with one pull request
+`forge migrate` runs in a client that copied in the `factory/` layout. It works only on its own
+`forge/migrate-v1` branch and ends with one pull request
 through the normal close. It writes a fix state of kind `migrate`, so the hooks allow the branch
 and `forge close` works on it.
 
@@ -572,15 +573,11 @@ and `forge close` works on it.
 - **It writes** `forge.toml` pinned to the running version. The client's accepted sign-off
   decision stays in `docs/decisions/`, so the sign-off gate is already met.
 
-Clients from before the `factory/` layout (Gantry-fork, openclaw) are refused with a pointer to the
+Clients from before the `factory/` layout are refused with a pointer to the
 "move vendored clients" story.
 
-In Forge's own repo (it holds `src/forge/cli.py`), `forge migrate` deletes nothing. It converts only
-the plans the switch carries, reading their approvals from the old plan metadata
-(`.factory/stories/<KEY>/plan-meta.json`), leaves every other active plan for the switch to
-supersede, replaces `AGENTS.md` and `CLAUDE.md` wholly with the Forge block, and writes
-`forge.toml` (`repo = "forge-source"`) and the adapter. The switch deletes the old tree after the
-switch checks pass.
+In Forge's own repo, `forge migrate` refuses before planning or changing anything. That repo
+already moved at the switch; the command tells the user to run `forge next`.
 
 ### Tests and CI in this repo
 
@@ -592,18 +589,16 @@ switch checks pass.
   (parametrised cases allowed). A CI check fails when:
   - a criterion has no test, or a test cites no criterion;
   - a module in `src/forge/` is over 1,200 lines;
-  - the command table has more than 20 commands;
-  - `src/forge/` as a whole is over the line ceiling set in `pyproject.toml` (8,000 to start).
-    Raising the ceiling needs an accepted decision.
+  - the command table has more than 21 commands (decision 0104);
 - CI prints each pull request's net lines added or removed.
 - The new suite runs on Linux, macOS and Windows runners, each in under 5 minutes.
 
 ### The switch
 
 1. **Adopt.** This repo moves onto v1 with a release-candidate tag. Its `forge.toml` says
-   `repo = "forge-source"`, and `forge migrate` runs in its source-repo mode: this story and the
-   warm-threads story become story docs with their approvals, the FDE story becomes a draft for
-   its re-plan, the other active plans wait for the switch, and the old host hooks are replaced.
+   `repo = "forge-source"`. The one-time source-repo migration converted this story and the
+   warm-threads story to story docs with their approvals; the FDE story became a draft for
+   its re-plan, the other active plans waited for the switch, and the old host hooks were replaced.
    The old tree stays, unused.
 2. **Switch checks.** All three must pass:
    - The FDE story runs as the pilot on v1: story doc, one read, one approval, its own tasks, each
@@ -611,8 +606,8 @@ switch checks pass.
      `spec measure`, the doctor rows). The check is that the whole flow completes; the commands
      don't need to exist beforehand.
    - A fresh client made with `forge init` closes one fix.
-   - myclaw's `forge migrate` pull request closes and is merged, and a fix in myclaw then closes
-     on v1.
+   - a copied-in client's `forge migrate` pull request closes and is merged, and a fix in that
+     client then closes on v1.
 3. **Switch.** Tag the last old-tree commit. Replace the old workflows with v1's generated CI
    (`tests` and `forge-pr-check`) and delete the old ones. Then delete:
    - the old tree (`factory/`, `forge`, `forge.cmd`, `harness.yaml`, `constitution/`, `install/`,
@@ -646,8 +641,7 @@ switch checks pass.
    recorded.
 5. **Forge stays small (principle 6).**
    - CI fails when a module in `src/forge/` is over 1,200 lines, when the command table has more
-     than 20 commands, or when `src/forge/` is over the line ceiling in `pyproject.toml` (8,000
-     to start).
+     than 21 commands (decision 0104). There is no total Python line ceiling (decision 0106).
    - CI prints each pull request's net lines.
 6. **Third-party contracts (principle 7).** Autoreview, the GitHub CLI, Claude Code (hook payloads
    and the headless worker) and Codex (hook payloads) each have one contract test. Each test feeds
@@ -781,7 +775,7 @@ switch checks pass.
       - a `tests` workflow that doesn't run the `test` command.
     - It passes on a repo just made by `forge init`.
 30. **Migrate.**
-    - On a copy of a myclaw-shaped fixture, `forge migrate` makes one branch with a fix state of
+    - On a copy of a copied-in client fixture, `forge migrate` makes one branch with a fix state of
       kind `migrate`. On that branch it:
       - deletes exactly the listed Forge-owned paths and touches nothing else;
       - moves client-changed copies to `.forge-migrate/kept/` and lists them in the pull request;
@@ -792,10 +786,8 @@ switch checks pass.
     - It refuses while work is in flight, refuses a path outside the repo, and refuses an
       `.agents/`-era layout.
     - After an interrupted run, a second run produces the same branch.
-    - In Forge's own repo (it holds `src/forge/cli.py`), it converts only the plans the switch
-      carries, with their approvals from the old plan metadata, leaves the other active plans as
-      they are, replaces `AGENTS.md` and `CLAUDE.md` wholly, and writes `forge.toml` and the
-      adapter, but deletes nothing.
+    - In Forge's own repo (`repo = "forge-source"`), it refuses before planning or changing
+      anything because that repo already moved at the switch, and points to `forge next`.
 31. **Speed.** The new suite finishes in under 5 minutes on each CI runner.
 32. **Client sign-off.**
     - In a client repo with no accepted `client-signoff` decision, a matching approval records
@@ -872,7 +864,7 @@ switch checks pass.
   comes after the switch.
 - The FDE story's own features (discovery questions, payback, success-measure checks). That
   story's tasks build them on v1 during the pilot.
-- Moving clients from before the `factory/` layout, and any client other than myclaw. These belong
+- Moving clients from before the `factory/` layout, and other clients. These belong
   to the "move vendored clients" story.
 - Merging pull requests automatically; a human merges.
 - Lessons, deferrals, audits, outcome files, event export and the old history folders.

@@ -1,0 +1,77 @@
+{
+  "base": "b509b0c7e2ef2977cb1a285533b74cc514414e2e",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-first",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a234fc-b9ea-7381-9314-f49b4f4980a7",
+    "head": null,
+    "start": "8ce2eefc80f4fc855a84c523a4f12a02d65d1a2e"
+  },
+  "done_when": "src/forge/release-notes/v1.2.56.md tells client agents what this part gives new and existing client repos (off unless runners = \"aws\"; setup makes the stack but no runner works until later parts ship) and names the open setup-permission findings as a known issue with a Workaround line; python3 .github/release-notes-check.py v1.2.56 HEAD passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 18,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Keep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ad9d6f4f2fb06d09b1feefef83d1a49593947e10f8f804c7ec55c471b047a5ec",
+    "changed": "0da431887d070c7e21c2c522fb7466ca0f31c1006bee9fcbf7e1318d57bd062d",
+    "commit": "70aac8c31b9976a71d3b5ace4754abdbc45ca6a3",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - every client repo that runs `forge sync`, `forge upgrade`, or `forge next` on v1.2.56 receives the AWS runner known issue without its workaround.\n\nPutting `Workaround:` on an indented continuation line (`src/forge/release-notes/v1.2.56.md:18`) drops the workaround from every channel client agents actually read. `releases()` in `src/forge/release_notes.py:32-38` only collects lines starting with `\"- \"` (`elif line.startswith(\"- \") and heading:`), ignoring continuation lines. Both generated guides in this diff already show the bug: `.claude/skills/forge/SKILL.md:2460` and `.codex/skills/forge/SKILL.md:2460` end with `...its roles can launch. (Since v1.2.56.)` and omit the workaround completely, and `release_notes.changes()` (`src/forge/release_notes.py:78-91`) omits it on `forge upgrade` and `forge next` for the same reason.\n\nPut `Workaround: keep AWS runner setup off and use the current CI runner until a follow-up verifies these limits in a real AWS account.` inline on line 17 of `src/forge/release-notes/v1.2.56.md` (matching existing release notes such as `src/forge/release-notes/v1.2.55.md:35`), then re-run `uv run --frozen forge sync` so `.claude/skills/forge/SKILL.md:2460` and `.codex/skills/forge/SKILL.md:2460` include the workaround.",
+        "file": "src/forge/release-notes/v1.2.56.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 18,
+        "priority": "P1",
+        "title": "Keep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+        "work": 1
+      }
+    ],
+    "id": "0c269177-5de0-4831-a2d3-f3026b2cd30b",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T04:21:12.109428+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T04:21:43.689771+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:40:56.640199+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "026fde9ea8704bfeddf2b02d514432aa2f387038",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 release notes miss the first part of the AWS runner story that merged after the notes were written (b509b0c7e): forge lanes --runners setup now checks the laptop and makes the repo's one AWS stack with the machine limit, the pinned Ubuntu image, the role limits, the budget email and the optional aws_spend_stop",
+  "worker": "codex"
+}

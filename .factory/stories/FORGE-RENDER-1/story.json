@@ -1,0 +1,47 @@
+{
+  "approval": {
+    "at": "2026-11-10T17:59:32.859491+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_014hY77nc92tA9AiKYkBdJYj",
+    "hash": "7f3c21f4dc20731209cd03eab5a3847334e8f8293d7ea705e39b668e760ed62c",
+    "round": 3,
+    "runtime": "claude",
+    "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
+  },
+  "doc": "plans/FORGE-RENDER-1.md",
+  "finished": "2026-11-11T06:09:49+00:00",
+  "merged": {
+    "HELPER": "2026-11-11T00:21:20+00:00",
+    "WORDS": "2026-11-11T06:09:49+00:00"
+  },
+  "outcome": "Close shows what a changed screen looks like",
+  "status": "done",
+  "steps": [
+    {
+      "at": "2026-11-10T17:11:24.283031+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-10T17:34:53.309720+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-10T17:47:52.354347+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-10T17:55:22.212231+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-10T17:59:32.859662+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-11-30T17:24:53.858803+00:00",
+      "step": "done"
+    }
+  ],
+  "title": "Close shows what a changed screen looks like",
+  "touches": 1
+}

@@ -1,0 +1,220 @@
+/* The board's design tokens, from the approved design language (docs/board-design/Main), and the
+   shell around every page: the header bar, the status mark and the page's own states. */
+:root {
+  color-scheme: light dark;
+  --ground: #F4F5F2;
+  --surface: #FFFFFF;
+  --line: #E2E4E0;
+  --ink: #15171A;
+  --ink-2: #4A4F57;
+  --moving: #1D4ED8;
+  --needs-you: #B54708;
+  --stuck: #9F1239;
+  --ready: #0F766E;
+  --waiting: #8A9096;
+  /* The header bar stays dark in both themes, as in the design. */
+  --bar: #15171A;
+  --bar-raised: #2C3034;
+  --bar-ink: #ECEDEA;
+  --bar-ink-2: #B4B8BC;
+  --bar-live: #5CC8B8;
+  --bar-moving: #7AA2F7;
+  --bar-stuck: #F08AA6;
+
+  --font: -apple-system, "Segoe UI", system-ui, sans-serif;
+  --size-title: 24px;
+  --size-region: 17px;
+  --size-body: 14px;
+  --size-label: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-card: 6px;
+  --radius-tag: 3px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #141618;
+    --surface: #1D2023;
+    --line: #2C3034;
+    --ink: #ECEDEA;
+    --ink-2: #B4B8BC;
+    --moving: #7AA2F7;
+    --needs-you: #F0A35C;
+    --stuck: #F08AA6;
+    --ready: #5CC8B8;
+    --waiting: #6B717A;
+    --bar: #0C0D0E;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+  font: var(--size-body) / 20px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--moving);
+  outline-offset: 2px;
+}
+
+.bar {
+  flex: none;
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-2) var(--space-8);
+  background: var(--bar);
+  color: var(--bar-ink);
+}
+
+.bar :focus-visible { outline-color: var(--bar-ink); }
+
+.brand {
+  margin: 0;
+  font-weight: 600;
+}
+
+.repo {
+  font-weight: 400;
+  color: var(--bar-ink-2);
+}
+
+.pages {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.pages a {
+  border-radius: var(--radius-card);
+  padding: 6px var(--space-3);
+  color: var(--bar-ink-2);
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.pages a:active, .switch button:active { transform: scale(0.97); }
+
+.pages a[aria-current="page"] {
+  background: var(--bar-ink);
+  color: var(--bar);
+  font-weight: 600;
+}
+
+.tail {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.switch {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius-card);
+  background: var(--bar-raised);
+}
+
+.switch button {
+  border: 0;
+  border-radius: 4px;
+  padding: var(--space-1) var(--space-3);
+  background: none;
+  color: var(--bar-ink-2);
+  font: inherit;
+  font-size: var(--size-label);
+  line-height: 16px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pages a:not([aria-current]):hover, .switch button[aria-pressed="false"]:hover { color: var(--bar-ink); }
+}
+
+.switch button[aria-pressed="true"] {
+  background: var(--bar-ink);
+  color: var(--bar);
+  font-weight: 600;
+}
+
+.status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--size-label);
+  color: var(--bar-ink-2);
+}
+
+.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bar-ink-2);
+}
+
+.status[data-state="live"]::before { background: var(--bar-live); }
+.status[data-state="updating"]::before { background: var(--bar-moving); }
+.status[data-state="offline"]::before, .status[data-state="stale"]::before { background: var(--bar-stuck); }
+
+.stale {
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-8);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  text-wrap: pretty;
+}
+
+.stale:empty { display: none; }
+
+/* What sits above main can be taller than 48 pixels (app.js sets --below-bar to the excess): the header wraps on a
+   narrow window, and the line shows when data is old. The item drawer starts below it, and the Releases and
+   Insights pages shrink by it. Those pages have the height of the window less 96px only from 1,100 pixels wide
+   (pages.css); under that they are as tall as what they hold, and this leaves them so. */
+.drawer { margin-top: var(--below-bar, 0px); }
+@media (min-width: 1100px) {
+  main > :is(.releases, .insights) { height: calc(100vh - 96px - var(--below-bar, 0px)); }
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-6) var(--space-8);
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.problem {
+  max-width: 60ch;
+  margin: 0;
+  border-left: 3px solid var(--stuck);
+  border-radius: var(--radius-tag);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

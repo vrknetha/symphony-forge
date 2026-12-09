@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/github_app.mjs\tApp manifest name exceeds GitHub's 34-character limit for most repos\tFORGE-PROVIDER-1/APP",
+      "kind": "bug",
+      "path": "src/forge/templates/github_app.mjs",
+      "line": 109,
+      "text": "App manifest name exceeds GitHub's 34-character limit for most repos",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/APP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/github_app.mjs\tFollow-up: symlinked install path skips CLI entry in github_app.mjs",
+      "kind": "edge",
+      "path": "src/forge/templates/github_app.mjs",
+      "line": 144,
+      "text": "Follow-up: symlinked install path skips CLI entry in github_app.mjs",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/APP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

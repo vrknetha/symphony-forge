@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/release-notes/v1.2.56.md\tSimpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+      "kind": "simplify",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 13,
+      "text": "Simpler: missing Before coding approach lines \u2192 record Need, Simplest option, and Existing code reused",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-worke",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

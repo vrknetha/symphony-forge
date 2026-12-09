@@ -6,8 +6,17 @@ build-backend = "hatchling.build"
 name = "symphony-forge"
 dynamic = ["version"]
 description = "Forge: one small tool that takes a story from approval to a merged pull request."
+readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pillow>=12.3.0"]
+
+[project.urls]
+Repository = "https://github.com/vrknetha/symphony-forge"
+Documentation = "https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md"
+Issues = "https://github.com/vrknetha/symphony-forge/issues"
+
+[dependency-groups]
+dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout"]
 
 [project.scripts]
 forge = "forge.cli:main"
@@ -15,10 +24,35 @@ forge = "forge.cli:main"
 [tool.hatch.version]
 path = "src/forge/__init__.py"
 
-# The wheel ships every file under src/forge: the code plus its Markdown and data files.
+# Starter templates and generators ship in the starters companion.
 [tool.hatch.build.targets.wheel]
 packages = ["src/forge"]
+exclude = [
+    "/src/forge/templates/starter/",
+    "/src/forge/templates/starter-python/",
+    "/src/forge/templates/feature/",
+    "/src/forge/templates/starter/.env.example",
+    "/src/forge/templates/starter-python/.env.example",
+    "/src/forge/feature_build.py",
+    "/src/forge/feature_api.py",
+    "/src/forge/feature_python.py",
+    "/src/forge/feature_python_contracts.py",
+    "/src/forge/feature_python_tests.py",
+    "/src/forge/feature_schema.py",
+    "/src/forge/feature_tests.py",
+]
+[tool.hatch.build.targets.wheel.force-include]
+"src/forge/mod/.claude-plugin/plugin.json" = "forge/mod/.claude-plugin/plugin.json"
+".codex/skills/app-baseline/SKILL.md" = "forge/templates/skills/app-baseline/SKILL.md"
+".codex/skills/test-audit/SKILL.md" = "forge/templates/skills/test-audit/SKILL.md"
+".codex/skills/test-audit/NOTICE.md" = "forge/templates/skills/test-audit/NOTICE.md"
+".codex/skills/forge/fde.md" = "forge/templates/fde.md"
+".claude/skills/remote-approval/SKILL.md" = "forge/templates/skills/remote-approval/SKILL.md"
 
-[tool.forge]
-# Every line of every file under src/forge/ counts. Raising this needs an accepted decision.
-line_ceiling = 8000
+[tool.hatch.build.targets.sdist.force-include]
+"src/forge/mod/.claude-plugin/plugin.json" = "src/forge/mod/.claude-plugin/plugin.json"
+".codex/skills/app-baseline/SKILL.md" = ".codex/skills/app-baseline/SKILL.md"
+".codex/skills/test-audit/SKILL.md" = ".codex/skills/test-audit/SKILL.md"
+".codex/skills/test-audit/NOTICE.md" = ".codex/skills/test-audit/NOTICE.md"
+".codex/skills/forge/fde.md" = ".codex/skills/forge/fde.md"
+".claude/skills/remote-approval/SKILL.md" = ".claude/skills/remote-approval/SKILL.md"

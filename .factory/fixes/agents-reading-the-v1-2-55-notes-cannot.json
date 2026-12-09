@@ -1,0 +1,51 @@
+{
+  "base": "c90a9133f6bbbc83e97ee51f964ac93c87859cc0",
+  "branch": "fix/agents-reading-the-v1-2-55-notes-cannot",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230b2-270b-76b1-91de-a468ec58840b",
+    "head": null,
+    "start": "87cb884c67341481114e11650e33f64672a8f339"
+  },
+  "done_when": "Update only src/forge/release-notes/v1.2.55.md with agent-facing entries for both changes and any other shipped change the checker names, and verify that python3 .github/release-notes-check.py v1.2.55 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c591994953bb6fafef6ac237e4568c1e0969d7405ce08081cfcd8e9b7e423314",
+    "changed": "d00032baf247640f971b6236d43cdc2ce21dfd6f4fe62ae7f726c7e4ea473b65",
+    "commit": "19e87bd3e0c63bac44713dccd66c8a5986a84324",
+    "dismissals": [],
+    "findings": [],
+    "id": "4f33ce6f-b7c1-48b9-b0dd-2de7134eda4a",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T08:21:28.932813+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T08:21:48.509919+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T08:26:10.954683+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "225c7807643b431f581c9c6087a13b7ba3372a54",
+    "keys": {},
+    "round": null
+  },
+  "why": "Agents reading the v1.2.55 notes cannot tell that Forge now fails with an error when Antigravity cannot read repository files or that the stop message gives a next step when the coordinating Claude Code session is missing.",
+  "worker": "codex"
+}

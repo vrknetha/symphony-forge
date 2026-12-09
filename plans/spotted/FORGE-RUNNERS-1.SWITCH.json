@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "improve\tsrc/forge/repo.py\trepo.py is at 1,200 lines, so the next settings change needs a split first.",
+      "kind": "improve",
+      "path": "src/forge/repo.py",
+      "line": 1,
+      "text": "repo.py is at 1,200 lines, so the next settings change needs a split first.",
+      "from": "worker",
+      "item": "FORGE-RUNNERS-1/SWITCH",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_sync_keeps_chats_without_checkouts.py\tSync fails when Git still registers the deleted story worktree.",
+      "kind": "bug",
+      "path": "tests/test_sync_keeps_chats_without_checkouts.py",
+      "line": 43,
+      "text": "Sync fails when Git still registers the deleted story worktree.",
+      "from": "worker",
+      "item": "tests-that-expect-forge-to-select-relate",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

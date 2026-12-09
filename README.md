@@ -1,15 +1,166 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
+  <img alt="Symphony Forge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
+</picture>
+
+[![PyPI version](https://img.shields.io/pypi/v/symphony-forge?style=flat-square&color=1D4ED8)](https://pypi.org/project/symphony-forge/)
+[![Python 3.11+](https://img.shields.io/pypi/pyversions/symphony-forge?style=flat-square&color=0F766E)](https://pypi.org/project/symphony-forge/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-59636E?style=flat-square)](LICENSE)
+
 # Symphony Forge
 
-Forge takes a change from an approved plan to a reviewed pull request. It keeps the current work in the repository, runs tests and review before closing a task, and leaves merging to a human.
+**A software factory for your repository.**
 
-## Install
+Describe a change in Claude Code or Codex. For a feature, Forge drafts a plan, has a second agent read it, and asks you to approve it once. Its background runner then gives each ready part to a builder and takes it through review and tests to a pull request you can merge.
 
-Install [uv](https://docs.astral.sh/uv/) and then Forge:
+Install from PyPI with `uv`:
 
 ```sh
-uv tool install git+https://github.com/knacklabs/symphony-forge@v1.0.0
+uv tool install --python 3.11 symphony-forge
 ```
 
-Run `forge init` in a new repository to set it up. Run `forge next` to see its state and the next command.
+Open your agent in a GitHub repo and say:
 
-See the [Forge guide](docs/guide.md) for the full workflow, commands, and upgrade instructions.
+**“Set up Forge in this repo. My first idea is to let users export their search results as a CSV. Show me the plan.”**
+
+Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
+
+## Results so far
+
+Forge's own repository, 2026-11-25 to 2026-12-03 (UTC).
+The counts include fixes and story parts that merged in these nine days.
+
+| Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
+| --- | ---: | ---: | ---: | ---: |
+| Fixes | 116 | 32 min (116 of 116) | 50% (54 of 108) | 78% (84 of 108) |
+| Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
+| Total | 183 | — | 36% (62 of 170) | 67% (114 of 170) |
+
+Median human touches per story: — (0 of 25 stories).
+A story counts when its last approved part merges in these nine days.
+The median uses stories with complete touch counts.
+
+Times use the recorded Forge start and the GitHub merge time. Round counts use Forge's pull request summaries.
+Each result shows how many records it uses. A dash means there is no value to report.
+
+## Follow one change
+
+Here is a worked example of that CSV export request.
+
+In a live app (or after prototype sign-off in a new project), you describe the feature in chat. Because it adds a new endpoint and a button, Forge starts a **story** (a planned change that touches an interface or more than five code files) and drafts a short plan in plain English.
+
+Before you see the plan, Forge runs a **cold read**: a second agent that did not write the plan checks it for gaps. On this request, the cold reader asks: *Does the CSV export include every matching row from the search, or only the current page?*
+
+The planner updates the plan to answer that question and adds a clear finish line (called a **Done-when** item):
+
+> Clicking Export CSV downloads all rows matching the active search filter, up to 10,000 rows, with the same columns shown in the table.
+
+Now Forge asks you to approve the plan once. You read the short summary and Done-when list, not the internal code steps, and approve it (in Claude Code you approve in Plan Mode; in a regular Codex chat you type the approval line Forge shows).
+
+After approval, a builder writes the code and an end-to-end test that runs a filtered search across multiple pages, clicks Export CSV, and checks every returned row. That test and the code review appear on the **pull request** (the proposed change waiting to join the main branch).
+
+## On the factory floor
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/factory-floor-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/factory-floor-light.svg">
+  <img alt="The Symphony Forge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
+</picture>
+
+Once you approve a story, Forge's background runner takes over. You can close the chat.
+
+Each ready part of the plan runs in its own Git **branch** (a separate line of work) and its own folder, so builders do not overwrite each other. Depending on your repository settings, a builder on Codex, Claude, or Antigravity picks up the part. As one part finishes and its dependencies clear, the runner fills free builder and test slots with the next ready part.
+
+Small changes take a shorter path called a **fix** (at most five code files and no interface change). A fix skips the story plan and approval, but still runs in its own branch with tests and a code review.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/family-pairing-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/family-pairing-light.svg">
+  <img alt="Builder and reviewer grid: Codex, Claude, and Antigravity as builder rows and reviewer columns, with the three same-family cells crossed out. Caption: You choose the reviewer. It is always a different family than the builder." src="docs/assets/family-pairing-light.svg" width="100%">
+</picture>
+
+When a builder finishes, Forge runs an automatic code review and the repository's tests (in GitHub **CI** — continuous integration — or locally, depending on the repo). Documentation-only changes skip tests, and sample-data prototypes can skip tests and CI. With `reviews` unset, Codex reviews Claude and Antigravity work; Codex-built work is reviewed by Codex until Claude passes Forge's recorded review cases; set `reviews` in `forge.local.toml` to choose.
+
+Every review finding gets three scores — Gain, Work, and Harm — so serious problems block the merge while minor findings stay recorded (and some become follow-ups). Full scoring rules and round limits are in the [Forge guide](docs/guide.md#how-forge-weighs-a-note).
+
+For a stage-by-stage walkthrough from idea to release, see [How Forge works](docs/how-forge-works.md).
+
+## Where you decide
+
+Agents do the routine work. You step in at three points:
+
+- **Plan approval:** Nothing in a story is built until you approve its summary and Done-when list once.
+- **Questions that change scope:** If a builder or reviewer hits a choice that changes what users get, or a required check cannot pass within the review limit, Forge stops that item and asks you. Other unrelated ready work keeps moving (a shared test failure on the main branch can hold several affected items until one fix repairs it).
+- **Merging:** By default (`merge = "human"`), Forge marks the pull request ready only after review and tests pass, and you click merge. Set `merge = "agent"` in `forge.toml` if you want Forge to merge ready pull requests for you.
+
+Early prototypes have one exception: before client sign-off, Forge lets prototype work run as fixes and lets the agent merge ready prototype changes so you can reach a live demo faster (see [Start a prototype](docs/start-a-prototype.md) and [decision 0095](docs/decisions/0095-prototype-before-stories.md)).
+
+## Try it in your repo
+
+You need `git`, the GitHub CLI (`gh`, signed in with `gh auth login`), `uv` (from [docs.astral.sh/uv](https://docs.astral.sh/uv/)), Python 3.11 or later, and Claude Code or Codex (or both). Check your installation with `forge --version`.
+
+Choose the entrance that matches your repository:
+
+- **Empty GitHub repo:** Clone the empty repo and run `forge init --actions yes` or `forge init --actions no` (according to whether the repo uses GitHub Actions). Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch where the GitHub plan offers it.
+- **Live app repo:** Ask your agent to adopt Forge. Forge opens a setup pull request so you can inspect the proposed rules, hooks, and checks before merging, while keeping your app code intact (see the [live-app adoption guide](src/forge/templates/adopt-reference.md)).
+- **Older copied-in Forge:** Run `forge migrate` to move over in one pull request.
+
+Every Forge repository pins its exact version in `forge.toml`, and Forge prints the matching install command if your installed version differs. On each new clone, run `forge sync` and `forge doctor` to install Git hooks and check your setup.
+
+## When you come back
+
+Close the chat whenever you want. When you return, run `forge next` (or ask your agent "what's next?"). It answers "What needs me?" in plain English: free builder and test slots, ready pull requests, any item waiting for your decision, and the exact next command.
+
+Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress.
+
+Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
+
+Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
+
+See the [v1.2.59 release notes](src/forge/release-notes/v1.2.59.md) for the latest changes.
+
+## Inspect a real change
+
+Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
+
+### Learn more
+
+- [Forge guide](docs/guide.md): commands, scoring tables, review round rules, upgrading, and releasing.
+- [Start a prototype](docs/start-a-prototype.md): checklist from an empty repo to a live demo.
+- [Release notes](src/forge/release-notes/): what changed in each Forge release.
+- [Standards](src/forge/standards.md): engineering rules every worker follows.
+- **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.
+
+### Run the contributor tests offline
+
+With network access, run this once from the checkout. Use a directory outside
+the checkout and your pytest cache and temporary directories.
+
+```sh
+python3 scripts/prepare_test_tools.py "$HOME/.cache/forge-test-tools"
+```
+
+The setup command needs Git, uv 0.9 or later, Node.js, npm, Corepack and Go on
+your path. It reuses a complete directory when the pinned inputs match.
+Run it again after an interrupted setup or when the pins change.
+
+Select that directory and pass its cache paths to uv before pytest starts.
+
+```sh
+export FORGE_TEST_TOOLS_DIR="$HOME/.cache/forge-test-tools"
+export UV_CACHE_DIR="$FORGE_TEST_TOOLS_DIR/uv"
+export UV_PYTHON_INSTALL_DIR="$FORGE_TEST_TOOLS_DIR/python"
+export UV_OFFLINE=1
+uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+```
+
+In PowerShell, set the same values with `$env:NAME = "value"`. The test
+installers use the prepared inputs and still install into their private
+test directories. Run without these environment variables for the normal
+online setup.
+
+If uv reports a missing package or interpreter before pytest starts, check
+that the two cache paths point into the prepared directory and that you are
+using the same uv as during setup. If the cache was cleared, prepare a new
+directory with network access and select it before running the suite again.
