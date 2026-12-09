@@ -887,8 +887,6 @@ def start_base(top: Path) -> str:
 
 
 def _starts_work(words: str, item: str, top: Path) -> bool:
-    if words in ("story new", "start"):
-        return True
     if words == "fix start":
         return not any(arg.partition("=")[0] == "--parent" for arg in sys.argv[3:])
     if words == "handback" and re.fullmatch(r"intake-[0-9a-f]{64}", item):
@@ -896,7 +894,7 @@ def _starts_work(words: str, item: str, top: Path) -> bool:
 
         pending = codex._json(codex._item_file(top, item, ".json", "Grill")).get("pending") or {}  # pyright: ignore[reportPrivateUsage]
         return "intake" in pending.get("result", {})
-    return False
+    return words in ("story new", "start")
 
 
 def _start_pin(top: Path) -> bool:
@@ -904,8 +902,7 @@ def _start_pin(top: Path) -> bool:
         return False
     forwarded = "FORGE_START_BASE" in os.environ
     base = start_base(top)
-    text = read_blob(top, f"{base}:forge.toml")
-    if text is None:
+    if (text := read_blob(top, f"{base}:forge.toml")) is None:
         return False
     pin = _pin(text)
     if not forwarded and _older(pin) and pin == _pin((top / "forge.toml").read_text("utf-8")):
@@ -953,15 +950,14 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         top = Path(done.stdout.strip())
     if not (top / "forge.toml").is_file():
         return
-    if _starts_work(words, item, top):
-        try:
-            if _start_pin(top):
-                return
-        except subprocess.CalledProcessError as exc:
-            from forge.cli import REFUSALS as CLI_REFUSALS
+    try:
+        if _starts_work(words, item, top) and _start_pin(top):
+            return
+    except subprocess.CalledProcessError as exc:
+        from forge.cli import REFUSALS as CLI_REFUSALS
 
-            refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
-                   problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
+        refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
+               problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
         from forge import land
         if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:

@@ -140,8 +140,6 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
     title = args.title or (why if fix else "")
     if not title:
         repo.refuse(REFUSALS["no_title"], key=key)
-    if not fix:
-        why = title
     repo.roadmap(top)  # Validate local input before starting from the default branch.
     base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
             else repo.default_branch(top))
@@ -151,7 +149,7 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
     from forge.intake import save_first_plan
 
     save_first_plan(top, key, path, render(text.safe_substitute(
-        title=title, why=why, done=done, tasks=row, **design.handoff(path))))
+        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
