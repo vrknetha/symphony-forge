@@ -20,7 +20,7 @@
       "gain": 5,
       "harm": 3,
       "line": 125,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -33,7 +33,7 @@
       "gain": 4,
       "harm": 4,
       "line": 100,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -69,64 +69,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8ae62d860c8b5c1f9ba844a3f05beca4155c24850bfbbc83728e127b1b5364b7",
-    "changed": "f18049a40486532356fe8b22d77da5f5575e1f36db52a1b3397ceba243dd3bca",
-    "commit": "fc5897185481af1ca01cd8be701de596b986682a",
+    "branch_diff": "46d5335a1b1f28f0b9ee79c0034208f9c2a77062e6800fb6e0df79bf3205a784",
+    "changed": "0753cccb3d28f7d7366f8da80df1eac0b3a513aa0da770c17d97b50e1b8f23c9",
+    "commit": "d901775d4b583f25097d66c1e21dfe7e54c81f78",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A repository using Forge's default merge = \"human\" or a GitHub merge queue merges a PR, or a story's last task merges, and doctor.tidy_finished removes the finished worktree while leaving all of that item's Antigravity data on disk.\n\nDone-when unmet: \"After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers while preserving open items\u2019 data and shared profiles.\"\n\nCleanup on merge is wired only into event_log.append when an \"item finished\" event is recorded (src/forge/event_log.py:122-125). That event is emitted only in src/forge/merge.py:364 (direct squash merge) and src/forge/close.py:217 (only if forge close is re-run on an already-merged PR). It is never emitted when:\n- A human merges a PR on GitHub under Forge's default merge = \"human\" setting (src/forge/repo.py:512; forge merge is disabled).\n- GitHub's merge queue merges a PR (src/forge/merge.py:318-333 returns 0 right after enqueueing, before line 364).\n- A story finishes after its last task merges (src/forge/merge.py:364 records \"item finished\" only for KEY/TASK, never for the parent story KEY).\n\nIn all of those paths, doctor.tidy_finished (src/forge/doctor.py:279-366, invoked by forge next, land, start, doctor, cli and runner) cleans up the finished worktree and calls event_log.clean_test_output(top, ...) at src/forge/doctor.py:325 and 348, but never calls antigravity.clean_item(top, item, path). Note tests/test_antigravity_finished_data_cleanup.py::test_1 only exercises direct forge merge and forge fix drop, so this gap is untested.",
-        "file": "src/forge/event_log.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 125,
-        "priority": "P1",
-        "title": "Not done: After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 4\nRaise: Data loss\nCase: normal use - Upgrading while an open or held task branch has no local worktree deletes its full/ Antigravity profile, and dropping a story or cleaning a task after its worktree is gone leaves its full/ profile behind.\n\nForge creates task worktrees without a \"task-\" prefix: <main.name>-<KEY>-<TASK> (see src/forge/task.py:584, src/forge/task.py:301, and src/forge/intake.py:358). However, both clean_item (src/forge/antigravity.py:100) and clean_old_data (src/forge/antigravity.py:172) compute:\n  main.parent / f\"{main.name}-{branch.replace('/', '-')}\"\nFor branch \"task/KEY-TASK\", this hashes <main.name>-task-KEY-TASK instead of <main.name>-KEY-TASK.\n\nThis causes two defects:\n1. Data loss in clean_old_data (src/forge/antigravity.py:172-176): for an open or held task whose branch exists in refs/heads or refs/remotes/origin without a currently registered worktree entry, keep records the hash of <main.name>-task-KEY-TASK instead of <main.name>-KEY-TASK, so lines 175-176 delete the open task's real full/<hash> profile.\n2. Missed cleanup in clean_item (src/forge/antigravity.py:100-105): when clean_item is called with checkout=None for a task whose worktree is not currently registered (for example src/forge/intake.py:390-392 in story_drop when trees.get(f\"task/{key}-{part}\") is None, src/forge/antigravity.py:168 in clean_old_data, or close/merge after worktree removal), it looks for the wrong full/<hash> path and leaves the task's profile (and work log if read/ and review/ are absent) on disk.",
-        "file": "src/forge/antigravity.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 100,
-        "priority": "P1",
-        "title": "Task worktree paths use <repo>-task-<KEY>-<TASK> instead of <repo>-<KEY>-<TASK>",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - On upgrade, a previously dropped fix or story (whose remote branch Forge intentionally keeps) or a merged item whose remote branch was not deleted on GitHub retains its full/ Antigravity worker profile when it has no read/ or review/ copy and its local worktree was already removed.\n\nBoth fix_drop (src/forge/task.py:1117,1122,1128) and story_drop (src/forge/intake.py:385,393,401) remove the local worktree while keeping the remote branch (origin/fix/<item>, origin/story/<KEY>). Similarly, PRs merged on GitHub without auto-deleting head branches leave origin/fix/* or origin/task/* refs after doctor.tidy_finished removes the local worktree.\n\nIn clean_old_data (src/forge/antigravity.py:123-138), candidates are gathered only from read/, review/, and currently registered worktree_entries. A finished item that ran an Antigravity worker (creating full/<hash>) without leaving a read/ or review/ folder\u2014such as workers = \"antigravity\" with reviews = \"codex\"/\"claude\", or a fix dropped before close\u2014is never added to candidates and therefore never added to finished (lines 140-169). Lines 172-173 then add the expected worktree hash of every branch in branches - finished to keep, preventing lines 175-176 from removing those finished items' full/ profiles.",
-        "file": "src/forge/antigravity.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 172,
-        "priority": "P1",
-        "title": "Upgrade cleanup leaves full/ profiles for dropped and merged items whose branches remain",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - Bumping Forge's version in forge.toml and running forge sync in a forge-source repository skips antigravity.clean_old_data because the call is nested inside the client-only MERGE_GUIDE_NOTICE branch.\n\nIn src/forge/sync.py:810-819, antigravity.clean_old_data(top) is placed inside `if cfg.get(\"repo\") == \"client\":` alongside `print(MERGE_GUIDE_NOTICE)`. Unlike MERGE_GUIDE_NOTICE, old Antigravity leftover cleanup applies to forge-source repositories too (compare release_notes.upgrade_notice right below at src/forge/sync.py:820 and src/forge/release_notes.py:99-107, which runs for all repos when cfg[\"version\"] > origin/<default>'s pin). Keeping clean_old_data gated on repo == \"client\" prevents Forge's own repository (which sets repo = \"forge-source\" in forge.toml:3) from clearing old leftovers when moving to a newer release.",
-        "file": "src/forge/sync.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 816,
-        "priority": "P1",
-        "title": "Upgrade cleanup in forge sync skips forge-source repositories",
-        "work": 1
-      }
-    ],
-    "id": "666330a8-d76f-4fbe-82a2-d41d1c5ca221",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "62485035-e1da-4f86-ae36-408bcd0c214c",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -141,7 +93,7 @@
     "tests/test_squashed_worktree_cleanup.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T06:55:09.385146+00:00",
@@ -160,6 +112,10 @@
       "at": "2026-12-09T07:41:46.922998+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T07:53:41.921564+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
