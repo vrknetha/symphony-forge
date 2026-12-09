@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close_remote.py\tReplay lease blocks normal unpushed stacked fixes and breaks land queue",
+      "kind": "edge",
+      "path": "src/forge/close_remote.py",
+      "line": 29,
+      "text": "Replay lease blocks normal unpushed stacked fixes and breaks land queue",
+      "from": "review",
+      "item": "a-fix-can-lose-hand-written-commits-befo",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/native.py\tStale handback refusal drops replaced-round message and lane cleanup",
+      "kind": "edge",
+      "path": "src/forge/native.py",
+      "line": 415,
+      "text": "Stale handback refusal drops replaced-round message and lane cleanup",
+      "from": "review",
+      "item": "a-fix-can-lose-hand-written-commits-befo",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/task.py\tUnverified empty-fix refusal omits no-change-left message and breaks test",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 923,
+      "text": "Unverified empty-fix refusal omits no-change-left message and breaks test",
+      "from": "review",
+      "item": "a-fix-can-lose-hand-written-commits-befo",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
