@@ -902,12 +902,10 @@ def allow_large(args: argparse.Namespace) -> None:
 def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
                         decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
-    if state.get("kind") != "fix":
-        return
     def record(path: str) -> bool:
         return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
 
-    if decisions or any(path and not record(path) for path in files):
+    if state.get("kind") != "fix" or decisions or any(path and not record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
