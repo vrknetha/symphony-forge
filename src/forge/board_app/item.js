@@ -218,14 +218,19 @@ function partList(parts, current) {
 function drawerBody(row) {
   const parent = row.kind === 'story' ? row : parentOf(row.id);
   const parts = parent ? parent.children : [];
-  return [
-    el('div', { class: 'head' },
-      el('p', { class: 'kind' }, tag(row), el('span', {}, kind(row))),
+  const head = el('div', { class: 'head' },
+      el('p', { class: 'kind' }, row.queue_only ? null : tag(row), el('span', {}, kind(row))),
       el('button', { type: 'button', class: 'close', 'aria-label': 'Close', 'data-focus': 'close', onclick: closeDrawer }, closeIcon()),
       el('h2', { id: 'drawer-title', tabindex: '-1', 'data-focus': 'drawer-title' }, row.title),
       el('p', { class: 'who' }, el('span', { 'data-assign': row.id }, person(row)),
-        el('a', { href: `#item/${row.id}`, class: 'more', 'data-focus': 'history' }, 'Full history')),
-      el('p', { class: 'state-line' }, row.status || 'Status unknown.')),
+        row.queue_only ? el('span', { class: 'quiet' }, 'Full detail is unavailable on this board.')
+          : el('a', { href: `#item/${row.id}`, class: 'more', 'data-focus': 'history' }, 'Full history')),
+      el('p', { class: 'state-line' }, row.status || 'Status unknown.'));
+  if (row.queue_only) return [head, el('section', { class: 'block' },
+    el('h3', {}, 'What happens next'),
+    el('p', { class: 'quiet' }, el('strong', {}, row.queue_action_label), ' ', row.queue_action))];
+  return [
+    head,
     timeBar(row),
     el('section', { class: 'block' }, el('h3', {}, 'Rounds'), roundList(row, 4)),
     parts.length ? el('section', { class: 'block' }, el('h3', {}, row.kind === 'story' ? 'Its parts' : 'Its story’s parts'),
@@ -246,7 +251,7 @@ function closeIcon() {
 
 let pressed = null; // the control under a click while its handler runs
 
-async function openDrawer(id) {
+async function openDrawer(id, fallback = null) {
   let row = rows().find((one) => one.id === id);
   // Moving between items inside the drawer keeps its opener; choosing a card outside it makes that card the opener.
   const from = pressed || document.activeElement; // Safari does not focus a clicked button, so the click names it
@@ -255,12 +260,12 @@ async function openDrawer(id) {
   const back = inside ? drawer.back : placeOf(from);
   // Moving between items keeps the open drawer, so it slides in only once.
   const node = drawer?.node || el('aside', { class: 'drawer', 'aria-labelledby': 'drawer-title' });
-  drawer = { id, node, opener, back, seen: '' };
+  const opened = drawer = { id, node, opener, back, seen: '' };
   if (!node.isConnected) document.body.append(node);
   if (!row) {
     node.append(el('p', { class: 'quiet' }, 'Reading this item…'));
-    row = await item(id).catch((error) => error);
-    if (drawer?.node !== node) return;
+    row = await item(id).catch((error) => fallback && error.status === 404 ? fallback : error);
+    if (drawer !== opened) return;
     if (row instanceof Error) {
       node.replaceChildren(el('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick: closeDrawer }, closeIcon()),
         el('p', { role: 'alert', class: 'problem' }, row.message));
@@ -322,7 +327,11 @@ async function item(id) {
   try {
     body = await answer.json();
   } catch {}
-  if (!answer.ok) throw new Error(body.error || 'The board could not read this item. Open it again in a moment.');
+  if (!answer.ok) {
+    const error = new Error(body.error || 'The board could not read this item. Open it again in a moment.');
+    error.status = answer.status;
+    throw error;
+  }
   return { ...body.item, full: true };
 }
 

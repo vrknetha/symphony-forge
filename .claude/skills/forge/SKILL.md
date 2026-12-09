@@ -10,34 +10,35 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 ### Working style
 
-Reply in one or two lines unless the owner asks for more. Say what changed and what needs
-their attention. Give the exact next step when the owner has to act.
+Reply in one or two lines unless the owner asks for more. State changes, what needs attention,
+and any exact next step for the owner.
 
-Start a helper agent only for independent work that can run in parallel, or for
-a read across many files whose conclusion you need. Use the explorer for that read.
-Do a small lookup or a handful of tool calls yourself.
+Use a helper agent only for independent work that can run in parallel or for a read across
+many files. Use the explorer for that read. Do small lookups and tool calls yourself.
 
-For a long run that nobody watches:
+When no one watches:
 
-1. Read `forge next` for the full list of open stops and their next steps.
-2. Answer questions that the repo, the approved plan, or a recorded decision settles.
-3. Start ready work the runner cannot start. Leave routine builds and close checks to the runner.
-4. Wait with `forge next --wait` for new stops, merges, and failures. In an open Claude Code
-   coordinator chat, keep one wait active in the background. Restart the wait in the same
-   coordinator chat after handling the results.
+1. Read `forge next` for open stops and next steps.
+2. Answer questions the repo, the approved plan, or a recorded decision settles.
+3. Start ready work the runner cannot. Leave builds and close checks to the runner.
+4. Run `forge next --wait` for new stops, merges, and failures.
+   In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
+   returned terminal session. In Antigravity, use a short async yield in the sandbox and
+   check the command until it exits.
+   Restart the wait in the same coordinator chat after handling the results.
 
-Stop when every open item needs the owner or no work is left. Report once.
-If it says `No work is left.`, wait for new work before restarting. Check progress on demand
-with `forge board` or plain `forge next`.
+Report once when every open item needs the owner or no work is left.
+If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
-Start with `forge next`. It says where things stand and gives the exact next command.
+Start with `forge next` for the next command and five queue rows.
 Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
-If the current story plan removes a started part, `forge next` names its retained branch once.
-The part no longer holds files for other work. The owner decides when to delete the branch.
-If it names another coordinator session, use one chat to coordinate the repo.
+Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
+Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
+If a plan removes a started part, `forge next` names its branch once. The part releases its files.
+The owner decides when to delete the branch. If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 You can start ideas and continue work in Claude Code, Codex or Antigravity.
 
@@ -93,7 +94,8 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Show me progress" | `forge board` |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
-| "Give this story or part to a developer" | `forge assign <KEY/TASK> <login>` for a part, or pass the story key |
+| Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
+| "Assign work" | `forge assign <KEY/TASK> <login>` or use a story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
 | "What should we build?" or "Find the real problem" | Discovery, below |
@@ -105,11 +107,13 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
-For plan reads, deferrals, specs, decisions, releases and other commands, open the
-[command recipes](settings-reference.md#choose-a-command-for-the-work).
+For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
 For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
-Before starting or building a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
+Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
+
+For a docs-only fix, use this form in the Proof list:
+`- Done when: check: I read the README and found the corrected spelling.`
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
 and largest wait from How it went. The board shows the median start-to-merge time for
@@ -127,12 +131,12 @@ The runner starts ready parts of approved stories and runs `forge land` on start
 Leave routine builds and close checks to the runner.
 If the chosen reviewer helped build any round, the runner uses the first available independent
 reviewer for this attempt. It keeps the saved choice. If it cannot find one, it stops with a next step.
-It retries a check that GitHub cancels twice and tries another reviewer family after two unreadable reviews when the review settings permit it.
-After setup or upgrade, add `review_backup = "claude"` to the top level of `forge.toml` to name a backup for close.
-Choose `codex`, `claude` or `antigravity`. Close tries it once after two unreadable replies,
-even when the repo, clone or item names the primary. The backup must be signed in, must differ
-from the primary and must have built no round of the item. The repo's `tools` setting must allow it.
-For Antigravity, set `tools = "both"`. Remove `review_backup` to restore the default retry behavior.
+It retries a check that GitHub cancels twice. Close can switch reviewers after two unreadable replies.
+Set `review_backup = "claude"` at the top of `forge.toml`. Choose `codex`, `claude` or `antigravity`.
+Close tries the backup once, even with a named primary. The backup must be signed in, differ
+from the primary, have built no round and be allowed by `tools`. Antigravity needs `tools = "both"`.
+Close prints the path to each saved unreadable Antigravity reply. After two, it tries one eligible
+reviewer even without a named backup.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
@@ -175,19 +179,18 @@ with `--done` naming `forge.toml` so its worker can edit the named settings with
 Each row gives `forge fix drop <fix> --because "<reason>"`. Only drop a fix after
 the owner agrees. `forge doctor --fix` does not drop these fixes.
 
-Send every new idea through `forge start "<their words>"`. Never ask the human whether it is a
-story or a fix. Forge uses the same tool as a non-design build. If that tool matches this
-session, run the explorer and hand back its reply as instructed. Otherwise, Forge runs the
-explorer and acts on its reply directly. After two unreadable Antigravity replies, Forge
-tries one other available agent family once. Without a valid reply, nothing starts.
+Send each idea through `forge start "<their words>"`. Never ask the human whether it is a story
+or a fix. Forge uses the tool for non-design builds. If it matches this session, run the
+explorer and hand back its reply. Otherwise, Forge runs the explorer and uses its reply.
+After two unreadable Antigravity replies, Forge tries one other agent family once.
+Nothing starts without a valid reply.
 
-If a prompt for this session is lost, run the same
-`forge start "<idea>"` again or read `forge next` to see the prompt and handback command.
-Only the session that holds the prompt can hand back. When the answer is a fix, the background
-runner builds, checks and merges it automatically.
-For an idea that extends an existing story, the explorer can return that story's key with
-`Lane: plan`. Forge reuses its branch and worktree and adds to its plan. Read the revised plan
-before approval.
+To find a lost prompt and handback command, repeat `forge start "<idea>"` or read `forge next`.
+Only the session with the prompt can hand back. The runner builds, checks and merges fixes.
+If a story plan is missing, use the `forge story drop` command Forge prints.
+Forge keeps unmerged commits and local changes.
+To extend a story, the explorer can return its key with `Lane: plan`. Forge adds to the plan
+in the same branch and worktree. Read the revised plan before approval.
 
 The human approves stories and chooses between options. In a client repo with `stage = "prototype"` and no accepted sign-off on the fetched default
 branch, the agent runs `forge merge <item>` once `forge close` says Ready. A live client repo
@@ -394,12 +397,10 @@ Forge checks for changed files, numbers and records findings.
 The session holds the lock and machine place until handback or exit. `forge stop` frees Forge's
 hold. Stop the subagent in your session too. Stale rounds record nothing.
 
-**Native build rounds.** `forge work` and `forge land` print the role (`worker`, `fixer` or
-`frontend`), model, checkout and brief.
-For builds and reads, use `forge handback <item> --round <n> --subagent <id> --text "<its last message>"`
-or stdin. With no message, the round stays open. Send any nudge and hand back again. Build
-handback restores `forge.toml` and records a `Question:`. Then run `forge land` or `forge close`.
-Antigravity builds return from `agy acp`.
+**Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
+Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.
+Wait for the builder to finish. Its last message must start with `Report:` or the round stays open.
+Handback restores `forge.toml` and records any `Question:`. Follow the printed next step.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
 
@@ -728,13 +729,13 @@ If close stops because the branch pins an older release than the default branch,
 
 ## Refresh dependencies
 
-New starter apps use Playwright 1.64.0, which supports Ubuntu 24.04 and 26.04.
-Existing apps keep their own `package.json` and lockfile on upgrade and sync.
-When the owner asks for the same upgrade in a pnpm app, set `@playwright/test` and
-any `pnpm.overrides.playwright-core` pin to `1.64.0`, then run
-`corepack pnpm install --lockfile-only` and `corepack pnpm install --frozen-lockfile`.
-Keep `@axe-core/playwright` unless it needs an update for compatibility. Check any
-Playwright Docker image tag matches the package version, then run the app's browser tests.
+`forge init --starter` and `forge task feature` fetch matching starters once, then work offline.
+
+New starters use Playwright 1.64.0 for Ubuntu 24.04 and 26.04. Sync and upgrade keep existing
+`package.json` and locks. To update a pnpm app on request, set `@playwright/test` and any
+`pnpm.overrides.playwright-core` pin to `1.64.0`. Run `corepack pnpm install --lockfile-only`
+and `corepack pnpm install --frozen-lockfile`. Update `@axe-core/playwright` only for compatibility.
+Match any Playwright Docker tag to the package version and run the browser tests.
 
 New Python starter apps keep the API contract file (`libs/shared/api-types/openapi.json`) and its types (`libs/shared/api-types/src/api-types.ts`) out of git. Existing apps keep theirs on upgrade and sync; until an app has moved over, a part that changes the API lists both files in its scope as today, so Forge still sees that those parts change the same files.
 
@@ -881,9 +882,10 @@ Use `forge assign <KEY/TASK> <login>` to assign a part.
 
 ## Hotspots
 
-If `forge next` gives a fix command for a file that keeps breaking or a failed full test run,
-start that fix without asking. See [hotspots and owner decisions](run-reference.md#hotspots)
-for spotted items, review and read stops, and merge retries.
+Start the hotspot and full test fixes that `forge next` suggests without asking.
+After a full test repair merges, wait for a new result. The review workflow log shows
+the run link or the command to start the tests.
+See [hotspots and owner decisions](run-reference.md#hotspots).
 
 ## Check-back
 

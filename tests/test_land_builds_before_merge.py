@@ -76,7 +76,7 @@ def test_2_land_uses_completed_native_round_without_a_commit(land, monkeypatch, 
         number = re.search(r"--round (\d+)", started.stdout)[1]
         head = land.repo.git("rev-parse", "HEAD", cwd=where)
         finished = host.forge("handback", ITEM, "--round", number, "--subagent", "worker-one",
-                              input="The round is complete.")
+                              input="Report: The round is complete.")
         assert finished.returncode == 0, finished.stdout + finished.stderr
         assert land.repo.git("rev-parse", "HEAD", cwd=where) == head
         resumed = host.forge("land", ITEM)

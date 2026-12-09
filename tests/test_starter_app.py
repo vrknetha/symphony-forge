@@ -30,12 +30,15 @@ def test_3_init_writes_the_starter_and_the_nx_pages(repo, gh, tmp_path, monkeypa
         if (STARTER / (relative := Path(path).relative_to("src/forge/templates/starter"))).is_file()
     ]
     if case == "wheel":
+        # The starter companion now owns these files. Keep checking each tracked file byte for byte.
         built = subprocess.run(["uv", "build", "--wheel", "--out-dir", str(tmp_path / "dist")],
-                               cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)
+                               cwd=ROOT / "companions/starters", capture_output=True,
+                               text=True, encoding="utf-8", timeout=120)
         assert built.returncode == 0, built.stdout + built.stderr
         with zipfile.ZipFile(next((tmp_path / "dist").glob("*.whl"))) as wheel:
             for path in starter:
-                assert wheel.read(f"forge/templates/starter/{path.as_posix()}") == (STARTER / path).read_bytes()
+                member = f"symphony_forge_starters/templates/starter/{path.as_posix()}"
+                assert wheel.read(member) == (STARTER / path).read_bytes()
         return
     if case in ("pyproject", "package.json"):
         client, remote = tmp_path / "client", tmp_path / "client.git"

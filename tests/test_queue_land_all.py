@@ -25,7 +25,7 @@ from test_story import worktree
 # GitHub would, and every other call answered by the stub's queued responses.
 GH = '''#!PYTHON
 import json, pathlib, subprocess, sys, tempfile, time, zlib
-from json_log import append_json
+from json_log import append_json, write_snapshot
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = REMOTE
@@ -69,7 +69,7 @@ def pr(key):
 
 def save(found, **change):
     found = {**found, **change}
-    (here / ("pr-%d.json" % found["number"])).write_text(json.dumps(found))
+    write_snapshot(here / ("pr-%d.json" % found["number"]), json.dumps(found))
 
 
 def checks_file(key):
@@ -435,7 +435,8 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
     assert env.repo.git("rev-parse", "HEAD", cwd=started) == untouched, out + err + refused
     assert len(env.gh_calls("pr", "merge")) == 3, out + err + refused
     assert not cherry.exists(), out + err + refused
-    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none", lines[-1]), out + err + refused
+    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none"
+                        r" · Left out \(3\): busy, draft, gone", lines[-1]), out + err + refused
     # The close waiting for CI was killed: the next run takes its change again.
     (env.repo.bin / "checks-fix-busy.txt").unlink()
     again = _all(env)

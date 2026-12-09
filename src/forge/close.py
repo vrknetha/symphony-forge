@@ -209,9 +209,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     branch, default = state["branch"], repo.default_branch(top)
     stacked_on = state.get("stacked_on") if "/" in item else ""
     pr = _pull_request(top, branch)
-    migrating = state.get("kind") in ("migrate", "adopt")  # Forge isn't on the default branch yet
+    adopting = state.get("kind") == "adopt"
     if pr and pr["state"] == "MERGED":
-        if migrating:  # forge-pr-check can run now that the default branch has Forge, so require it
+        if adopting:  # forge-pr-check can run now that the default branch has Forge, so require it
             init.protect(top, default, cfg["checks"])
         _attach(top, item, branch)
         repo.record_event(top, item, "item finished")
@@ -310,7 +310,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     app_baseline.check(top, cfg, baseline, changed_files)
     app_baseline.services(top, cfg)
     app_baseline.migrations(top, cfg, baseline)
-    if not migrating:
+    if not adopting:
         _synced(top, item, changed_files)
     if skip:
         review_skip.requested(args, top, item, state)
@@ -369,7 +369,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     evidence = ("\n\n".join(part for part in (
                     review.before_coding(top, base, head),
                     review.commit_paragraph(top, review_ref, "Functional check:")) if part),
-                done_when_proof.proof_list(top, review_ref))
+                done_when_proof.for_close(top, item, review_ref, local_tests=local_tests))
     repo.record_event(top, item, "close result")  # a stuck worker counts failures once per close
     failed = 0
     if not fresh:
@@ -494,11 +494,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                         question=review.stop_question(top, item, state), **stopped)
         repo.refuse(REFUSALS["blocked"], item=item, findings="; ".join(
             f"finding {review.display_number(result, n)} ({f['title'].rstrip('.')})" for n, f in serious))
-    # forge-pr-check runs from the base branch, which has no Forge until migrate's or adopt's PR merges.
+    # forge-pr-check runs from the base branch, which gets Forge when adoption merges.
     try:
         if (not local_tests or checks.required(top, default, head) is not None) and not stacked_waiting:
             checks.wait(top, item, head, [name for name in cfg["checks"]
-                                         if not (migrating and name == "forge-pr-check")],
+                                         if not (adopting and name == "forge-pr-check")],
                         branch=branch, progress=getattr(args, "wait_for_progress", False),
                         slot=getattr(args, "check_slot", None))
     except BaseException:
@@ -679,8 +679,8 @@ def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False) 
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:
-    """"human" for migrate, adopt and the merge switch's fix, else the repo's merge setting."""
-    return "human" if state.get("kind") in ("migrate", "adopt") or state.get("why") == WHY else repo.merge_setting(top)
+    """"human" for adoption and the merge switch's fix, else the repo's merge setting."""
+    return "human" if state.get("kind") == "adopt" or state.get("why") == WHY else repo.merge_setting(top)
 
 
 def _worktree(item: str, *, tool: str | None = None) -> Path:
@@ -1011,7 +1011,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     body_file = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
     if pr is None:
         title, why, summary = _title(top, item, state)
-        notes = f"{state['notes']}\n\n" if state.get("notes") else ""  # migrate's plan
+        notes = f"{state['notes']}\n\n" if state.get("notes") else ""
         body_file.write_bytes(_bounded_body(f"Why: {why}\nDone when: {summary}\n\n{notes}{block}\n").encode("utf-8"))
         create = ("--base", default, "--head", branch, "--title", title, "--body-file",
                   str(body_file))

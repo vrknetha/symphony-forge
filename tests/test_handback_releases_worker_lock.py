@@ -33,7 +33,7 @@ def test_1_handback_releases_the_lock_of_a_completed_round(client, monkeypatch, 
         busy = host.forge("work", "correct-spelling")
         assert busy.returncode == 1 and "already running" in busy.stderr
         returned = host.forge("handback", "correct-spelling", "--round", number,
-                              "--subagent", "builder", "--text", "Done.")
+                              "--subagent", "builder", "--text", "Report: Done.")
         assert returned.returncode == 0, returned.stdout + returned.stderr
         assert not lock.exists(), "a successful handback must release the item"
         if leftover:
@@ -50,7 +50,7 @@ def test_1_handback_releases_the_lock_of_a_completed_round(client, monkeypatch, 
         assert "Start a new fixer subagent" in again.stdout or "Continue subagent" in again.stdout
         number = re.search(r"forge handback correct-spelling --round (\d+)", again.stdout)[1]
         ended = host.forge("handback", "correct-spelling", "--round", number,
-                           "--subagent", "builder", "--text", "Done.")
+                           "--subagent", "builder", "--text", "Report: Done.")
         assert ended.returncode == 0, ended.stdout + ended.stderr
     finally:
         host.close()

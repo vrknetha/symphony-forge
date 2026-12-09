@@ -69,9 +69,11 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
            "path": ".github/workflows/forge.yml"}
     answers["/repos/acme/shop/actions/runs/123"] = run
     answers["/repos/acme/shop/actions/runs/456"] = {**run, "path": ".github/workflows/smoke.yml"}
+    answers["/repos/acme/shop/actions/workflows/forge.yml/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
     launch("1", event)
     launch("2", event)
     dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
     expected = ("/repos/acme/shop/actions/workflows/forge.yml/dispatches",
-                "Bearer test-token", {"ref": "main"})
+                "Bearer test-token", {"ref": "main", "return_run_details": True})
     assert dispatched == ([expected] if dispatch else [])
