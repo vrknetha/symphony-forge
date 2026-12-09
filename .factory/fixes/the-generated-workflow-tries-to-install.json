@@ -1,0 +1,22 @@
+{
+  "base": "3cd7744002bc421df6cbea27d4f7ea7f3bbe255f",
+  "branch": "fix/the-generated-workflow-tries-to-install",
+  "done_when": "Every generated job that uses pnpm sets up compatible Node first on init and upgrade, and a pnpm 12 client\u2019s upgrade pull request passes test setup.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_pnpm_ready_in_ci.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T09:32:15.637016+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The generated workflow tries to install pnpm 12 before setting up Node, so the upgrade pull request fails before tests start."
+}
