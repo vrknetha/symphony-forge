@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-08T17:50:16.182465+00:00
-seconds: 368.275
-read_hash: 545de16cd74e45c1f097606545a3042b0da527da
-round: 1
-passed: no
-doc_seen: 545de16cd74e45c1f097606545a3042b0da527da
+read_at: 2026-12-09T05:49:18.097636+00:00
+seconds: 30.176
+read_hash: d1565dda6242ec56900b649165c9adadc8daeacf
+round: 2
+passed: yes
+doc_seen: d1565dda6242ec56900b649165c9adadc8daeacf
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 534f785dbad82f164f26408f8d08aa47cd7532b1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -47,3 +47,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `src/forge/__init__.py:6` is currently `"1.2.58"` and `plans/FORGE-PART-SIZING.md:73` states both parts ship together in a release after `v1.2.59`, yet `SHIP`'s `Tests` cell (`plans/FORGE-PART-SIZING.md:61`) includes "Check delivery from the release as described in item 4", referring to `plans/FORGE-PART-SIZING.md:52-54` ("At the release after v1.2.59 that includes both parts, verify in a disposable client pinned to an earlier release..."). Because `src/forge/templates/brief.md:314` and `src/forge/templates/review.md:318` require every check listed in a task's `Tests` column before closing, `SHIP` will stall or fail review waiting for a release that does not exist yet. Keep `SHIP`'s `Tests` cell to the pre-merge checks that run on the branch (`tests/test_story_part_size.py::test_3_the_guide_says_close_only_warns`, `tests/test_split_ships.py::test_3_sync_keeps_previous_output_and_gathers_new_owner`, and `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs`), and state in Done-when detail 4 that the disposable-client release verification is a post-merge check run when cutting that release.
    Gain 4, Work 1, Harm 2
    Disposition: cut Limit SHIP's tests to checks that can run before merge. The existing disposable-client check belongs at release cut.
+
+## Round 2
+
+No findings.
