@@ -1,0 +1,26 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/forge-stores-a-story-s-ssh-plan-round-un",
+  "done_when": "The first Next line gives a working forge read command that collects the finished plan from either the story path or the v1.2.58 fix path and continues to the cold read without rerunning the planner, and new rounds use the story path.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/box_rounds.py",
+    "src/forge/box_ssh_rounds.py",
+    "src/forge/codex.py",
+    "src/forge/planrun.py",
+    "src/forge/story.py",
+    "tests/test_ssh_plan_round.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T11:17:55.513428+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge stores a story\u2019s SSH plan round under the fix path, sends the owner to a work command that rejects planning stories, and discards the finished result when the planner retries."
+}
