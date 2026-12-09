@@ -811,6 +811,9 @@ def sync(args: argparse.Namespace) -> None:
         try:
             old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
             if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                from forge import antigravity
+
+                antigravity.clean_old_data(top)
                 print(MERGE_GUIDE_NOTICE)
         except (OSError, ValueError):
             pass
