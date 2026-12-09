@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-SLACK-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-09T10:16:26.276815+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Forge coordinators can reach each other through Slack",
+  "touch_tracking": true,
+  "touches": 0
+}
