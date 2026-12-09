@@ -64,9 +64,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "398d17ce4564e041c0fe7d7dfaace6015e0a4bc18a303271308f78e1b14330fe",
-    "changed": "647cde4ca25eea21c47fc351627a6847dfc70c00a20013d1ce3099f729cdefa1",
-    "commit": "60de8f0efed604cf92267990b86d9cdadd2eb9d3",
+    "branch_diff": "0c4605e38ade246e2d9f73fb9309cc72659260c69b2e0f21e1390a043d35586b",
+    "changed": "3553b6bca09b1fb52c50c7a11734de23c7558ac8df3cde68ccb20ca25a1fb682",
+    "commit": "7f5ef92cd93560ed3c91313e856c37a2454342b6",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
@@ -74,7 +74,7 @@
     },
     "findings": [
       {
-        "body": "Gain 1, Work 1, Harm 1\nCheck: After FORGE-CHECK-EVIDENCE-1/RETRY merges (FORGE-CHECK-EVIDENCE-1/LIVE is already on main), cut the release later than v1.2.59 and verify in disposable repos that setup and adoption supply the updated guides and that upgrading from the prior supported release installs the retry behavior and guides.\nOwner: release owner\n\nThe Proof list entry for Done-when item 5 verifies the merged 1.2.58 candidate wheel in disposable new repos now, while shipping after v1.2.59 and verifying upgrade from the prior supported release can only be completed after this part merges and the release is cut.",
+        "body": "Gain 1, Work 1, Harm 1\nCheck: After FORGE-CHECK-EVIDENCE-1/RETRY merges (FORGE-CHECK-EVIDENCE-1/LIVE is already on main), cut the release later than v1.2.59 and verify in disposable repos that setup and adoption supply the updated guides and that upgrading from the prior supported release installs the retry behavior and guides.\nOwner: release owner\n\nThe Proof list entry for Done-when item 5 verifies the rebuilt 1.2.58 candidate wheel in disposable new repos now, while shipping after v1.2.59 and verifying upgrade from the prior supported release can only be completed after this part merges and the release is cut.",
         "file": "src/forge/templates/skill.md",
         "follow_up": "Pending after merge",
         "gain": 1,
@@ -85,12 +85,12 @@
         "work": 1
       }
     ],
-    "id": "59ce8a27-d42f-44a3-8fac-8466b44f1b8e",
+    "id": "003ff2f3-eec7-42f2-be0e-2bba24f08e3e",
     "last_finding_number": 5,
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T08:59:31.414367+00:00",
@@ -139,6 +139,10 @@
       "at": "2026-12-09T11:44:26.124652+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:00:27.428124+00:00",
+      "step": "review"
     }
   ],
   "stop": {
