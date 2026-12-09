@@ -22,6 +22,8 @@ JS_PATH = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.[cm]?[jt]sx?$")
 RESULT_WORDS = ("passed", "failed", "error", "skipped", "xfail", "xpass")
 CI_DOCS_ONLY = ("CI treats this change as docs only and skips tests; "
                 "only test names on the branch are checked.")
+DOCS_FIX_PROOF = ('Done-when proof: Add "- Done when: check: <what you checked and found>" '
+                  'to the Proof list in a commit message.')
 
 
 def _test(rest: str) -> tuple[str, int, int] | None:
@@ -229,9 +231,21 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
     return not changed - sync.synced(top, cfg, base, head, sorted(changed), hashes=hashes)
 
 
+def _missing_docs_fix_proof(top: Path, base: str, head: str, proof: str) -> bool:
+    from forge import docskip, review
+
+    has_proof = any(
+        parsed and "Done when" in parsed[0] and parsed[2]
+        and (parsed[2][0] != "check:" or parsed[1][parsed[2][2]:].strip())
+        for parsed in map(_line, proof.splitlines())
+    )
+    return not has_proof and docskip.only_docs(top, base, review.DOC_EXCLUDES,
+                                               head=head, allow_required=True)
+
+
 def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
           head: str | None = None, include_notes: bool = True,
-          sharded: bool = False, docs_fix_only: bool = False) -> tuple[bool, list[str]]:
+          sharded: bool = False) -> tuple[bool, list[str]]:
     """Check each covered proof name, then named test outcomes from this run."""
     commit = head or "HEAD"
     state = _state(top, item, commit)
@@ -288,20 +302,8 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
     if generated_only and not notes:
         return True, ["Done-when proof: Forge's own settings or generated files only; no Done-when test needed."]
 
-    if "/" not in item:
-        from forge import docskip, review
-
-        has_proof = any(
-            parsed and "Done when" in parsed[0] and parsed[2]
-            and (parsed[2][0] != "check:" or parsed[1][parsed[2][2]:].strip())
-            for parsed in map(_line, proof.splitlines())
-        )
-        if (not has_proof
-                and docskip.only_docs(top, base, review.DOC_EXCLUDES, head=commit, allow_required=True)):
-            return False, ['Done-when proof: Add "- Done when: check: <what you checked and found>" '
-                           'to the Proof list in a commit message.']
-    if docs_fix_only:
-        return True, []
+    if not ran and "/" not in item and _missing_docs_fix_proof(top, base, commit, proof):
+        return False, [DOCS_FIX_PROOF]
 
     names: list[str] = []
     for key in covered:
@@ -485,15 +487,15 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
     return not refused, messages
 
 
-def for_close(top: Path, item: str, state: dict[str, Any], base: str, *, local_tests: bool) -> str:
+def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
     """Check docs-only proof before CI close, then render the proof for review."""
     if not local_tests and "/" not in item:
-        from forge import githooks
+        from forge import review
 
-        proof_base = githooks.fix_base(top, state, base, "HEAD")
-        valid, lines = check(top, item, proof_base, "", ran=False, docs_fix_only=True)
-        if not valid:
-            raise repo.Refused("\n".join(lines), f"forge work {item}")
+        proof = review.commit_paragraph(top, base, "Proof list:")
+        if (_missing_docs_fix_proof(top, base, "HEAD", proof)
+                and not repo.sample_data(top, ref="HEAD") and not _generated_only(top, base, "HEAD")):
+            raise repo.Refused(DOCS_FIX_PROOF, f"forge work {item}")
     return proof_list(top, base)
 
 
