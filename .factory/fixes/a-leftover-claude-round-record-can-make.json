@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/codex.py",
     "src/forge/native.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T05:04:21.099778+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:05:55.331314+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c3fd1c1f1c0eb5f18f49e0e29b48b6fce6cf2872",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A leftover Claude round record can make Codex recovery crash when a repo switches workers between rounds, blocking both forge work and forge land."
+  "why": "A leftover Claude round record can make Codex recovery crash when a repo switches workers between rounds, blocking both forge work and forge land.",
+  "worker": "codex"
 }
