@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/forge/board_app/now.css"
+        ],
+        "createdAt": "2026-12-08T07:01:11.392Z",
+        "reason": "user confirmed: the approved desktop and phone Queue designs use the blue left stripe to mark rows that share a test group."
+      }
+    ]
+  }
+}

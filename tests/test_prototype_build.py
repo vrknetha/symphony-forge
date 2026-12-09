@@ -130,7 +130,12 @@ def _start_fix(env, *, kind: str = "backend", path: str = "app.py",
            "else:\n"
            "    print(basket.read_text(encoding='utf-8'))\n" if demo_steps
            else "print('demo workflow')\n")
-    env.commit(where, path, app, "Build the demo workflow")
+    if path.endswith(".md"):
+        env.commit(where, path, "# Demo workflow\n",
+                   "Describe the demo workflow\n\nProof list:\n"
+                   "- Done when: check: I read the prototype notes and found the demo workflow heading.")
+    else:
+        env.commit(where, path, app, "Build the demo workflow")
     if demo_steps:
         env.commit(where, "tests/test_demo_steps.py",
                    "import subprocess\nimport sys\n\n\n"

@@ -66,9 +66,11 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
     assert closed.stderr.endswith(expected_next), closed.stderr
     assert not env.review_calls()
 
+    repo.enable_sdks()
     run_env = os.environ.copy()
     run_env.pop("VIRTUAL_ENV", None)
-    run_env.pop("PYTHONPATH", None)
+    # Keep the private Claude SDK stub visible without importing Forge from another checkout.
+    run_env["PYTHONPATH"] = str(repo.bin)
     run_env["UV_PROJECT_ENVIRONMENT"] = str(env.tmp / "uv-venv")
     rebuilt = subprocess.run(["uv", "run", "--frozen", "forge", "sync"],
                              cwd=where, env=run_env, capture_output=True, text=True)

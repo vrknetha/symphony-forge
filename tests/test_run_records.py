@@ -57,6 +57,7 @@ def configure(env):
 @pytest.mark.parametrize('family', ['claude', 'codex', 'docs', 'cached', 'adopted'])
 def test_2_each_round_records_worker_tests_review_and_ci_times(env, monkeypatch, request, family):
     # Older timing tests cover durations, but not the round association or close's test stage.
+    env.repo.enable_claude_sdk()
     if family == 'docs':
         _docs_only_close_records_skipped_tests(env)
         return
@@ -165,6 +166,7 @@ def test_3_run_and_question_occurrences(env, repo, monkeypatch, request, tmp_pat
 
 def _repeated_worker_questions(env, monkeypatch, request, family):
     # The external agent supplies text only; Forge must detect, persist and pause on it itself.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     question = 'Question: May I use the existing parser?'
     if family == 'codex':
@@ -195,6 +197,7 @@ def _repeated_worker_questions(env, monkeypatch, request, family):
 
 
 def _readers_inherit_worker_environment(repo, monkeypatch, request, family):
+    repo.enable_claude_sdk()
     setup(repo)
     where = new_story(repo, 'SHOP')
     (where / 'plans' / 'SHOP.md').write_text(DOC, 'utf-8')
@@ -312,6 +315,7 @@ def _control_requests_do_not_start_agent_runs(env, monkeypatch, request):
 
 def _worker_questions_survive_a_commit_nudge(env, monkeypatch, request, family, question_turn):
     # Agents supply text; Forge must retain the question and refuse another unanswered round.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     question = 'Question: May I use the existing parser?'
     second = 'Question: Should I also update the caller?'

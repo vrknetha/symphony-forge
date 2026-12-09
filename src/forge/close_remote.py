@@ -20,6 +20,37 @@ def save_replay(top: Path, branch: str, original: str, lease: str) -> None:
     temporary.replace(path)
 
 
+def replay_backup_ref(branch: str, original: str) -> str:
+    return f"refs/forge/replayed/{branch}/{original}"
+
+
+def replay_lease(top: Path, item: str, branch: str, original: str,
+                 remote_refusal: tuple[str, str]) -> str:
+    remote = repo.git("ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=top)
+    lease = remote.split()[0] if remote else ""
+    if lease and repo.run("git", "merge-base", "--is-ancestor", lease, original, cwd=top).returncode:
+        repo.refuse(remote_refusal, branch=branch, item=item)
+    return lease
+
+
+def fix_change_sources(top: Path, state: dict, default: str, is_record) -> dict[str, str]:
+    """The last own commit for each product path, before any later merge resolution."""
+    refs = [default]
+    if base := state.get("base"):
+        if repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode == 0:
+            refs.append(base)
+    own = repo.git("rev-list", "--first-parent", "--no-merges", "HEAD", "--not", *refs,
+                   cwd=top).splitlines()
+    sources: dict[str, str] = {}
+    for commit in own:
+        paths = repo.git("diff-tree", "--no-commit-id", "--name-only", "--no-renames",
+                         "-r", "-z", commit, cwd=top)
+        for path in paths.split("\0"):
+            if path and not is_record(path):
+                sources.setdefault(path, commit)
+    return sources
+
+
 def replay_baseline(top: Path, item: str, base: str, target: str, original: str) -> str:
     """A commit with the default branch's tree that counts as already holding what is not the
     part's own work: its start, the default branch, and every commit that a merge on the part's
@@ -81,21 +112,23 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     if not path.exists():
         return False
     pending = json.loads(path.read_text(encoding="utf-8"))
+    original = pending["original"]
     # Earlier review rounds cite commits that the replay drops. This tag lets another machine
     # read them. It is made here, since a fetch that prunes tags would remove an unpushed one.
-    kept = f"refs/tags/forge-replayed/{branch}/{pending['original']}"
-    repo.git("update-ref", kept, pending["original"], cwd=top)
+    kept = f"refs/tags/forge-replayed/{branch}/{original}"
+    repo.git("update-ref", kept, original, cwd=top)
     published = repo.run("git", "push", "-q", "--atomic", "-u",
                          f"--force-with-lease=refs/heads/{branch}:{pending['lease']}",
                          "origin", branch, *tags, kept, cwd=top)
     if published.returncode:
-        repo.git("reset", "--keep", pending["original"], cwd=top)
-        path.unlink()
+        repo.git("reset", "--keep", original, cwd=top)
+    repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
+    path.unlink()
+    if published.returncode:
         item = (review.branch_item(branch, top) or (branch, {}))[0]
         repo.refuse(("Git refused the replayed push, so Forge restored the original commits in this checkout.",
                      "check the remote branch and reconcile {branch}, then forge close {item}"),
                     branch=branch, item=item)
-    path.unlink()
     return True
 
 

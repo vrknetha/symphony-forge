@@ -5,13 +5,13 @@
   "plugins": [
     {
       "name": "symphony-forge",
-      "version": "1.2.58",
+      "version": "1.2.59",
       "description": "Forge's board and machine views inside Claude Code.",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/vrknetha/symphony-forge.git",
         "path": "src/forge/mod",
-        "ref": "v1.2.58"
+        "ref": "v1.2.59"
       }
     }
   ]
