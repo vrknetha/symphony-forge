@@ -37,6 +37,7 @@ Only a genuine trade-off goes to the human, as a question with options.
 ## Round 1
 
 1. Blocking: Plan gap: CI screenshot waiting contradicts Forge’s starter test scripts and blocks clients whose pull request CI does not run browser tests
+   Disposition: defer Enabling browser tests in starter PR CI and collecting from custom checks expand the test flow. The plan limits delivery to the existing managed test job and lets review proceed when it passes without screenshots.
    Raise: Plan gap
    Case: normal use - closing a screen change on a new or upgraded Forge starter client (React or Python), or on an adopted CI web client without Playwright in its pull request test command.
    `src/forge/init.py:240-251` sets `test_place = "ci"` and `fast_test = "node scripts/test.mjs {base} ..."` for both starters, which `.github/workflows/forge.yml` runs through `forge test --change` (`src/forge/prcheck.py:625-626`).
@@ -46,6 +47,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 5, Work 3, Harm 3
 
 2. Blocking: Plan gap: SCREENS does not pin which commit is "base" when matching CI screenshot artifacts, causing false refusals whenever main moves
+   Disposition: cut The lookup accepts only the head and base reported together by GitHub for the selected PR, and no longer refuses when matching images are unavailable.
    Raise: Plan gap
    Case: normal use - closing a screen change when the default branch has moved since branch start, while close pushes and opens the draft pull request, or before a close retry.
    `plans/FORGE-CIONLY-1.md:36,38` requires artifacts to be identified by pull request number, head, and base, and requires `close` to read artifacts for the same repository, pull request, head, and base (or an accepted same-code ancestor for the same base), without pinning which commit `base` is on the `close` side.
@@ -54,6 +56,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 3
 
 3. Blocking: Plan gap: pre-review CI wait does not reconcile checks.py’s all-checks gate, multi-check client repos, or land’s failure recovery
+   Disposition: cut The early wait and recovery cover only the managed tests check and its own group jobs. Red tests use the existing land recovery, and all other checks stay at the final gate.
    Raise: Plan gap
    Case: normal use - closing a screen change on a repair round (round 2 after a blocked review), on an adopted CI client with multiple required checks, or through `forge land` when the required test check fails.
    `plans/FORGE-CIONLY-1.md:38,49,56` leaves `src/forge/checks.py` out of `SCREENS` Scope while telling builders to reuse the existing check readers and leave `forge-pr-check` to the final gate. In `src/forge/checks.py:663-685`, `_pending` evaluates every check/status in `seen`, not only `names`: on round 1 `forge-pr-check` reports `pending` (`src/forge/prcheck.py:923-926`), and on round 2 after a blocked review `forge-pr-check` posts `failure` (`src/forge/prcheck.py:930-933`), causing `checks.wait` to spin or refuse immediately before the review runs.
@@ -62,6 +65,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 2, Harm 3
 
 4. Blocking: Plan gap: RULES omits Done-when 4 even though both parts must stay out of v1.2.59
+   Disposition: keep - must prove RULES: Before close, verify that origin has the published v1.2.59 tag and that its cut commit excludes RULES.
    Raise: Plan gap
    Case: normal use - `FORGE-SOURCES-1/GUIDE` merges before `v1.2.59` is cut and the background runner builds and merges `RULES` under `merge = "agent"`.
    `plans/FORGE-CIONLY-1.md:22,42` requires keeping both parts out of the `v1.2.59` cut ("Before either part lands, confirm the v1.2.59 cut commit is fixed"), the newest release tag is `v1.2.58`, and `forge.toml:6` sets `merge = "agent"`.
@@ -69,6 +73,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 1, Harm 3
 
 5. Blocking: Split: SCREENS → SCREENS-UPLOAD + SCREENS-REVIEW
+   Disposition: keep Retain the screenshot deliverable in two smaller parts. Upload proves the shared artifact format before review uses it.
    Raise: Plan gap
    Case: normal use - implementing all of `SCREENS` in a single task exceeds the ~400 changed-line bound and mixes workflow delivery, `close.py` refactoring at the 1,200-line ceiling, and GitHub artifact consumption.
    `plans/FORGE-CIONLY-1.md:49,56` assigns one task six production modules (`src/forge/prcheck.py` at 1,021 lines, `src/forge/close.py` at the 1,200-line ceiling, `src/forge/review.py` at 1,164 lines, `src/forge/ui_checks.py`, and a new `src/forge/review_screens.py` carrying extracted review prep, pre-review CI wait, run/attempt/artifact resolution, parent proof reuse, and PNG validation), three templates, a new end-to-end test file, and a hosted GitHub pull request proof—well over 400 non-test, non-doc lines.
