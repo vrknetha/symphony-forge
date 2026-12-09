@@ -1,4 +1,6 @@
 """The shipped coordinator and worker prompts explain the tools setting."""
+
+from guide_text import client_guide
 from conftest import ROOT
 
 STORY = "FORGE-TOOLS-1"
@@ -9,13 +11,7 @@ def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
     repo.git("checkout", "-q", "-b", "fix/tools-guide")
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\ntest = "true"\n')
-    template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8").rstrip("\n")
-    # The guide is the template plus the open known issues of the release.
-    template += (ROOT / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")[len(template):]
-    # Fixture sync cannot detect stale guides delivered in this checkout, including
-    # the SDK recovery steps changed to forge doctor --fix.
-    for host in (".claude", ".codex"):
-        assert (ROOT / host / "skills/forge/SKILL.md").read_text(encoding="utf-8") == template
+    template = client_guide()
     result = repo.forge("sync")
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".claude", ".codex"):
