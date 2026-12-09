@@ -14,7 +14,7 @@
       "gain": 5,
       "harm": 5,
       "line": 8,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,32 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "945f3d5b8b68e2ba7bc8f5db7f20ee96d48bc5cdc9ae052daf2146111b68d9cf",
-    "changed": "382bcd4fd7580cde5b240d0e3af62a88ca86c5abfdec44a5103c7aa1a1aba2b5",
-    "commit": "350f92df0e9dfa271554f5aea81c1573036e2cae",
+    "branch_diff": "b41069522565cc4c5dc5aa3995f9f53cae0514d608dcad48d117d069853d1aea",
+    "changed": "83cb60cd2f1a13612f2952eb9cdab7e371ed1595abc225b9cbd62ea52e6f0e0b",
+    "commit": "50d783f5e7a0e156bb2a000c5f9129f42e30db3c",
     "dismissals": [],
-    "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Functional\nCase: normal use - a client repo upgrades to a release built from this branch and opens any pull request. The `tests` job's `parent-tests` step crashes before any test runs.\nEvidence: `src/forge/prcheck.py:865-866` builds the client's `.forge/review-tests.py` by pasting the raw text of `src/forge/docskip.py` into it, a copy meant to run on its own. This branch moves the rule functions out of that file. `src/forge/docskip.py:8` now uses `from forge.state.docskip import (...)`, so the pasted script imports `forge` at the top. Generated CI steps run it with an interpreter that has no Forge package:\n- `prcheck.py:109-122`: the `tests` job runs `python .forge/review-tests.py` with plain setup-python 3.11, before `<test-install>`, on every `pull_request`.\n- `prcheck.py:844`: the docs-check fallback `python -I -S .forge/review-tests.py`.\n- `prcheck.py:264`: the self-hosted status report without gh.\nEach one raises `ModuleNotFoundError`. The parent-tests failure fails the required `tests` check on every client pull request. This is what existing clients get on upgrade, which the repo's AGENTS rules make P1.\nNo test catches it: every test that runs the copied script (for example `tests/test_docs_only_test_checks.py:59`, `tests/test_runner_without_gh.py:170`) uses `sys.executable` from the test venv, where `forge` is importable.\nFix: keep the standard-library rule functions self-contained in the embedded text. Either leave them in `docskip.py` and import them from there in `state/docskip.py`, or embed `state/docskip.py`'s text in place of the forwarding import. Also run the generated script once with `-I -S` in an existing review-tests test.",
-        "file": "src/forge/docskip.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 8,
-        "priority": "P1",
-        "title": "Functional: generated CI script now imports forge, so the pull-request test job fails on runners without Forge installed",
-        "work": 2
-      }
-    ],
-    "id": "5b9821d0-33b1-4209-9a28-04504352b407",
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f40b051c-5f22-4fcb-80b7-3f0715950f69",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T21:47:28.762681+00:00",
@@ -68,6 +55,10 @@
       "at": "2026-12-09T17:24:37.019805+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:31:36.928437+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
