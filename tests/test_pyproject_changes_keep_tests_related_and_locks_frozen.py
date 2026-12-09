@@ -183,6 +183,7 @@ def test_2_uv_setup_and_test_runs_keep_an_older_worktrees_lock_unchanged(repo, m
 
 
 def check_generated_ci(repo, lock, *, launcher=None):
+    repo.enable_sdks()
     if repo.git("branch", "--show-current") == "main":
         repo.git("switch", "-qc", "fix/check-client-ci")
     synced = subprocess.run([sys.executable, str(launcher or repo.bin / "forge"), "sync"],

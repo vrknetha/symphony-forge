@@ -129,6 +129,13 @@ class Upgrade:
         self.folder = tmp / f"{self.repo.path.name}-fix-{NAME}"
 
     def run(self, *args: str):
+        data = self.repo.bin.parent / "data"
+        # Upgrade tests can remove a pin to exercise the release's installer.
+        if os.environ.get("XDG_DATA_HOME") == str(data):
+            if not (data / conftest.CODEX_SDK.parent).exists():
+                self.repo.enable_codex_sdk()
+            if not (data / conftest.CLAUDE_SDK.parent).exists():
+                self.repo.enable_claude_sdk()
         return self.repo.forge("upgrade", *args)
 
     def on_main(self, rel: str, text: str | None, message: str = "Change on main") -> None:

@@ -11,7 +11,7 @@ def write_snapshot(path, text):
     for attempt in range(100):
         try:
             temp.replace(path)
-            break
+            return
         except PermissionError:
             if attempt == 99:
                 raise

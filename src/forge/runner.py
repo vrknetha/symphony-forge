@@ -507,7 +507,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             retries[key] = now + _retry_wait(count)
         else:
             clear_item_retry(key)
-            stops.ended(top, item, code, lines)
+            pending = next((line for line in reversed(lines)
+                            if line.startswith("Evidence is pending: ")), "")
+            if pending:
+                stops.failure(top, f"{item}: {pending} Next: forge land {item}",
+                              source="pending_evidence", identity=item)
+            else:
+                stops.ended(top, item, code, lines)
             quiet.add(key)
 
     def schedule_repo_retry(top: Path, now: float, problem: str) -> None:
