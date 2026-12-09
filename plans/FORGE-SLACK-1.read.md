@@ -42,6 +42,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Because `forge-slack send` posts through the shared workspace app and ingress accepts the configured app's own posts (`plans/FORGE-SLACK-1.md:33,60`), Slack delivers app posts back with the app bot as sender rather than the sending coordinator's person or session. Sending `forge-all` through `forge-slack send` therefore wakes the sending session itself, and recipients waking on an app-posted message have no sender user or session identity to address an in-thread reply (which wakes nobody unless addressed under `plans/FORGE-SLACK-1.md:20,35`).
    Case: normal use - a coordinator sends an addressed update or `forge-all` through `forge-slack send` and expects the recipient to wake and reply in the same thread
    Gain 4, Work 2, Harm 3
+   Disposition: cut Limit app wake routing to Slack ID mentions or `forge-all` with a valid sender line, excluding the sending session and using the sender's address for a wakeable reply in the original thread.
 
 2. Blocking: The local inbox IPC and peer SSH receive boundary lack access control, server-side SSH command restriction, and peer-payload validation.
    Raise: Security
@@ -50,6 +51,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Neither `PROVE` nor `WAKE` (`plans/FORGE-SLACK-1.md:44-45`) specifies or tests that the peer receive command itself re-validates workspace ID, channel ID, sender, and payload size and refuses to re-relay before delivering to the local inbox.
    Case: normal use - local inbox IPC and peer SSH receive accept events that wake an active Claude coordinator session
    Gain 4, Work 2, Harm 4
+   Disposition: cut Limit inbox access to the local user and peer delivery to a restricted SSH receiver that validates one bounded event for local delivery only.
 
 3. Blocking: No earlier task pins the shared local Slack config path, credential file permissions, or worktree-to-project lookup used across `PROVE`, `WAKE`, and `SEND-CLAIM`.
    Raise: Plan gap
@@ -57,6 +59,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `forge task start` (`src/forge/task.py:322,337`) and `forge close` (`src/forge/close.py:883`) run inside sibling task worktrees rather than the main checkout, and `forge-slack send` resolves the current project's channel from local configuration (`plans/FORGE-SLACK-1.md:36`). Without pinning a user-level config location (as in `src/forge/machine.py:114-116`) and a worktree-safe project key in `PROVE` (such as `machine.main_checkout(top)` at `src/forge/machine.py:119`), later tasks must rework the config schema and guide or fail to find the project channel inside worktrees.
    Case: normal use - `PROVE`, `WAKE`, and `SEND-CLAIM` share one local config while `forge task start` and `forge close` run inside sibling task worktrees
    Gain 4, Work 1, Harm 2
+   Disposition: cut Limit the three parts to one owner-only user config and the existing main-checkout lookup, with the standard config directory override for tests.
 
 4. Advisory: `SEND-CLAIM` omits `src/forge/nextstep.py` for unavailable-login filtering, and `task.start()` currently mutates `story/<key>` before its assignment check.
    Raise: Functional
