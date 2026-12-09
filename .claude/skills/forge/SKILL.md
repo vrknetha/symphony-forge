@@ -833,20 +833,20 @@ on the changed code still blocks under its own Raise line.
 
 ## Dropping a fix
 
-Only the human decides to drop a fix. Ask first and run `forge fix drop <fix> --because
-"<reason>"` only on a clear yes. Forge pushes the fix branch, records the reason, who and when
-on that branch, and closes its pull request with the reason. The fix leaves the board,
-`forge next` and the merge queue. Its name stays reserved and its remote branch keeps the work.
+Run `forge fix drop <fix> --because "<reason>"` only if the owner agrees. Forge pushes the fix,
+records who dropped it, when and why on its branch, and closes its pull request with the reason.
+The fix leaves the board, `forge next` and the merge queue. Its name and remote branch stay.
 
-Forge removes the clean worktree and local branch unless ignored files outside rebuildable
-folders keep it. It lists those paths and keeps their data. Commit uncommitted changes first;
-wait for local Forge runs to finish and drop or finish any open fixes stacked on this fix.
-A merged fix cannot be dropped.
+Commit all changes first. Wait for local Forge runs and finish or drop any open fixes stacked
+on this one. Forge keeps the checkout if ignored files outside rebuildable folders remain and
+lists those paths. Otherwise it removes the clean worktree and local branch.
 
-Run `forge fix drop <fix> --undo` to bring it back. Forge restores the worktree or reuses the
-kept one after a fast-forward, records the restore and reopens a pull request the drop closed.
-A fix that was ready needs `forge close` again for its new commit. Teammates see a drop or
-restore after they fetch.
+You cannot drop a merged fix. Close suggests drop only after it checks that the default branch
+has the fix's changes. Land saves local commits before replaying a fix.
+
+Run `forge fix drop <fix> --undo` to restore it. Forge restores or fast-forwards the worktree,
+records the restore and reopens any pull request it closed. Run `forge close` again if the fix was ready.
+Teammates see the change after they fetch.
 
 ## Closing
 

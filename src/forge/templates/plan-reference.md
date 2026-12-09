@@ -131,9 +131,14 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   is advice: it does not stop the read or the approval, and it looks only at the plan being read.
 - The Tests column names one end-to-end case per Done-when item that changes runtime behaviour,
   and none for settings, docs, deletions or test-only items: the check the item names proves those.
-- Keep tasks small: at most three Done-when items and about 400 changed lines each, counting
-  additions and removals outside tests, Markdown files, docs/, plans/ and .factory/.
-  Forge prints the rule when a part starts and close warns when a part is larger; split large parts when you plan them.
+- Give each part one demonstrable outcome and 1–3 short Done-when lines that describe it.
+  Estimate about 4–8 hand-edited production files. Exclude generated migrations, snapshots and
+  Forge records. Smaller parts are fine. If a part needs more than about 250 new hand-written
+  test lines, ask which cases can share setup and which already prove the same behaviour.
+  The cold reader names separate outcomes and suggests a split, even if they fit in one line.
+  These sizing signals are guidance. Forge still prints a reminder at part start and close warns
+  when a part is larger than about 400 changed lines, counting additions and removals outside
+  tests, Markdown files, docs/, plans/ and .factory/.
 - Keep each part's builder notes to its goal, files and one test per rule.
 - When a plan adds a new feature to a TypeScript or Python starter app, name its plural,
   singular and fields in the builder notes, and give the worker's first-step command:

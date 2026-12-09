@@ -1028,6 +1028,11 @@
       "key": "FORGE-PART-SIZING",
       "title": "Size story parts by outcome and hand-edited files",
       "order": 138
+    },
+    {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
     }
   ],
   "epics": [
