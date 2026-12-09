@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/cli.py",
     "src/forge/repo.py",
     "src/forge/stops.py",
     "tests/test_land_starts_a_change_again_after_git_lock_collisions.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T15:16:09.971211+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T15:16:40.723099+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "709c168aa2e3ceb84feaae54652842ddb481d684",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "When two land runs fetch at the same time, a temporary lock on the remote branch reference can stop one run and send the owner to forge doctor."
+  "why": "When two land runs fetch at the same time, a temporary lock on the remote branch reference can stop one run and send the owner to forge doctor.",
+  "worker": "codex"
 }
