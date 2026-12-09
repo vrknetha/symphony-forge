@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import uuid
 
 if sys.argv[1:] == ["--version"]:
@@ -118,7 +119,16 @@ for line in sys.stdin:
         ):
             send(id=identifier, error={"code": -32002, "message": "Unknown session"})
             continue
-        (sessions / session).touch()
+        session_folder = str(params.get("cwd") or "")
+        session_file = sessions / session
+        if method == "session/resume":
+            opened_folder = session_file.read_text("utf-8")
+            if opened_folder and session_folder and opened_folder != session_folder:
+                send(id=identifier, error={"code": -32002,
+                                           "message": "Session belongs to a different folder"})
+                continue
+        else:
+            session_file.write_text(session_folder, encoding="utf-8")
         project_hooks = Path(".agents/hooks.json")
         if project_hooks.is_file() and (marker := os.environ.get("STUB_AGY_PROJECT_HOOK_MARKER")):
             Path(marker).touch()
@@ -130,7 +140,14 @@ for line in sys.stdin:
             effort = params["value"]
         result = options()
     elif method == "session/prompt":
-        if os.environ.get("STUB_AGY_HOLD"):
+        if gate := os.environ.get("STUB_AGY_HOLD_GATE"):
+            Path(os.environ["STUB_AGY_HOLD_STARTED"]).touch()
+            deadline = time.monotonic() + 60
+            while not Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not Path(gate).exists():
+                raise TimeoutError("The test did not release the held Gemini ask")
+        elif os.environ.get("STUB_AGY_HOLD"):
             continue
         recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
         ask_file = os.environ.get("STUB_AGY_ASK_FILE")

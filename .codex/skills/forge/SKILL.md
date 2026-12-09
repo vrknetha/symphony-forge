@@ -103,12 +103,13 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Bring our live app into Forge" | [Adopt a live app](adopt-reference.md) |
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Name this fix" or "Make it a fix" | [Fix recipes](settings-reference.md#choose-a-command-for-the-work), with `--kind <kind>` in a prototype repo |
-| "Close it" or "Land it" | See [Close and release checks](close-reference.md) and the [close and land recipes](settings-reference.md#choose-a-command-for-the-work) |
+| "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
-For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
-For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+See [command recipes](settings-reference.md#choose-a-command-for-the-work).
+`forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
+in the same checkout and model family. `--new` starts fresh.
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 
