@@ -10,12 +10,25 @@
   },
   "done_when": "forge ask accepts --model and --effort, falls back to [models.lite] without them, stays read-only, and runs as an ephemeral Codex conversation that is never saved to the Codex chat list; an end-to-end test through forge ask with a throwaway Codex home proves each",
   "kind": "fix",
+  "round": 2,
   "status": "working",
   "steps": [
     {
       "at": "2026-09-27T16:12:40+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:44:56.477216+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
-  "why": "forge ask always uses the models in forge.toml's [models.lite], so the coordinator can't run a read-only audit on a stronger model or effort, and each ask leaves a chat in the owner's Codex list"
+  "stuck": {
+    "close": null,
+    "head": "e6fbc265c9592a21eb5ca88a4bf7936483256739",
+    "keys": {},
+    "round": null
+  },
+  "why": "forge ask always uses the models in forge.toml's [models.lite], so the coordinator can't run a read-only audit on a stronger model or effort, and each ask leaves a chat in the owner's Codex list",
+  "worker": "codex"
 }
