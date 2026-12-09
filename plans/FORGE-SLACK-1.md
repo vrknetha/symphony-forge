@@ -74,3 +74,5 @@ Owner decision (9 Dec 2026): one Slack app per person in Socket Mode. Each perso
 - Limit access to the local inbox to the account that runs it because it can wake a coordinator.
 - Use one owner-only TOML file in the existing user config directory because the listener and post commands need the same settings independent of checkout. Refuse broader permissions to protect the tokens. Use a temporary `XDG_CONFIG_HOME` in tests.
 - Use the resolved main checkout as the project key because a claim made during `forge close` from a linked worktree belongs to the same project channel as a send from the main checkout.
+
+- 9 Dec 2026 owner (main chat): "Will do the test later but finish the story." Build and merge all three parts now. The live two-laptop proof (Ravi and Kirti, docs/slack-pilot.md) runs later and is a check before this story is reported done and before any release note says Slack messaging works. Until then, the parts ship with their automated tests and the pilot guide.
