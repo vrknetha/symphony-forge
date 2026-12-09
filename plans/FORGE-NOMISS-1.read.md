@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T19:45:30.764873+00:00
-seconds: 446.411
-read_hash: a63d5c547f4923d887a32a79ffb6ee856e5c983b
-round: 1
-passed: no
-doc_seen: a63d5c547f4923d887a32a79ffb6ee856e5c983b
+read_at: 2026-12-09T20:31:17.603179+00:00
+seconds: 173.341
+read_hash: b5f17cb0d176aa87da0b9e1020bb63e2f462b324
+round: 2
+passed: yes
+doc_seen: b5f17cb0d176aa87da0b9e1020bb63e2f462b324
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 23ba41db5b55ea31741be05050305089a6169b0e
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -81,4 +81,18 @@ Only a genuine trade-off goes to the human, as a question with options.
 7. Advisory: Pin refresh in `RECOVER` does not account for `close._merge_default` skipping clean non-`BEHIND` branches or distinguish a stale work-branch pin from a repo pinned to another release.
    Raise: Plan gap
    `plans/FORGE-NOMISS-1.md:36, 39` tells `RECOVER` to "use the existing clean merge and pin refresh paths before dispatching on a stale release" without `src/forge/close.py` in Scope. `close._merge_default` (`src/forge/close.py:761-763`) skips merging `origin/<default>` when `trial.returncode == 0` and `(pr or {}).get("mergeStateStatus") != "BEHIND"`, after which `close._synced` (`src/forge/close.py:833-839`) refuses the stale work-branch pin unless the caller explicitly forces the behind merge (as `src/forge/land.py:217` does). Meanwhile, `src/forge/runner.py:696-698` skips the entire repo when local `top/forge.toml` differs from `(__version__, previous_pin)`, covered by `tests/test_runner_moves_approved_work_to_merge.py:619-632` (`other_pin_skipped`); clarify that `RECOVER` refreshes work branches whose pin lags `origin/<default>` while keeping other-pin repos skipped.
+   Gain 3, Work 1, Harm 2
+
+## Round 2
+
+8. Disputed keep 5: Pointing `refs/forge-recovery/<work-branch>` to a Git blob passes against a local bare remote but is rejected by GitHub.
+   Raise: Plan gap
+   `plans/FORGE-NOMISS-1.md:40` now pins the recovery claim ref `refs/forge-recovery/<work-branch>` as "pointing to a Git blob with the expected branch commit, a unique runner token and a UTC expiry." Local bare Git accepts pushing a blob-valued custom ref (so the two-clone test in `tests/test_runner_teammate_recovery.py` will pass), but GitHub's server-side ref validation rejects custom refs pointing directly to loose blobs (`fatal error in commit_refs_rules`) and expects commit objects. Wrapping the claim JSON in a parentless commit via `git commit-tree` against `review.EMPTY_TREE` (`src/forge/review.py:50`, using the same `commit-tree` pattern already in `src/forge/close_remote.py:36-38` and `src/forge/githooks.py:319-320`) keeps the same `--force-with-lease` compare-and-swap push while working on both local bare remotes and GitHub.
+   Case: normal use - two teammates run Forge against a GitHub repository and a runner tries to acquire, renew, or advance a recovery claim
+   Gain 4, Work 1, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Advisory: `stops.maintain(top, now)` returns UTC epoch seconds while `runner.py` schedules on `time.monotonic()` and `fake_clock` does not advance wall-clock time.
+   Raise: Plan gap
+   `plans/FORGE-NOMISS-1.md:57` specifies that `stops.maintain(top, now)` returns the earliest active retry time as UTC epoch seconds for `src/forge/runner.py` to schedule its next pass and idle exit, whereas `src/forge/runner.py:524, 673-680` runs on `time.monotonic()` and `tests/conftest.py:587-620` (`fake_clock`) patches only `time.sleep` and `time.monotonic` (not `time.time()` or `datetime.now()`). Mixing monotonic and epoch clocks in `runner.py` breaks wait calculations, and the fake-clock retry/expiry tests in `plans/FORGE-NOMISS-1.md:39, 48` will not advance `time.time()` across simulated sleeps unless `runner.py` converts between a monotonic-derived wall clock and monotonic deadlines (or `fake_clock` also advances `time.time()`).
    Gain 3, Work 1, Harm 2

@@ -17,6 +17,10 @@
     {
       "at": "2026-12-09T19:45:30.793892+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-09T20:31:17.630252+00:00",
+      "step": "read"
     }
   ],
   "title": "Every unfinished Forge item stays visible and keeps moving",
