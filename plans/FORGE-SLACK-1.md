@@ -68,3 +68,7 @@ queue, background job or abstraction layer, with the Done-when item that needs i
 New moving parts: none
 
 ## Notes
+
+Owner addressing decision (9 Dec 2026): one person can run coordinators on several projects and several coordinators per project. Address each coordinator by three parts. The Slack channel is the project: one channel per project, and a listener watches only its project's channel. The tag is the person: `@Ravi` wakes only that person's coordinators in that channel. An optional short session name picks one coordinator when a person runs several in the same project (`@Ravi ui:`), reusing the existing session name. A tag without a name goes to the person's main coordinator for that project, which can pass it on locally. `forge-all` in a project channel wakes every coordinator on that project; a Forge-wide channel carries cross-project news such as releases. Each listener wakes its session only on a match of channel, owner and name, or on `forge-all`.
+
+Owner (9 Dec 2026): Astra also certifies this plan after the cold read, before owner approval.
