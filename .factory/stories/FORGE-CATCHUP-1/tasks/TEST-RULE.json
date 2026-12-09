@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-CATCHUP-1-TEST-RULE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T15:52:35.286658+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
