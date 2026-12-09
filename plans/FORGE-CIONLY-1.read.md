@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T05:59:35.547009+00:00
-seconds: 592.157
-read_hash: 2f673e0e0ceb5f0f04c86b53f8ef8b29efcef888
-round: 1
-passed: no
-doc_seen: 2f673e0e0ceb5f0f04c86b53f8ef8b29efcef888
+read_at: 2026-12-09T06:54:35.366301+00:00
+seconds: 64.709
+read_hash: af2a6bb245c2d018a6661cefc55a15b5d64e3641
+round: 2
+passed: yes
+doc_seen: af2a6bb245c2d018a6661cefc55a15b5d64e3641
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 5cde5b9ed4df5d0eb6c17d2612fa143a51d42fd6
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -85,3 +85,11 @@ Only a genuine trade-off goes to the human, as a question with options.
    Approved story `origin/story/FORGE-PRTEST-1:plans/FORGE-PRTEST-1.md` lists `src/forge/review.py` in `MAIN-REPAIR`'s Scope (`After: SHARED-INPUTS`), while `plans/FORGE-CIONLY-1.md:49` lists `src/forge/review.py` in `SCREENS`'s Scope with `After: FORGE-PRTEST-1/SHARED-INPUTS, FORGE-SOURCES-1/GUIDE`.
    Once `FORGE-PRTEST-1/SHARED-INPUTS` merges, both `MAIN-REPAIR` and `SCREENS` become eligible simultaneously and collide on `src/forge/review.py` in `src/forge/task.py:610-612`; waiting on `FORGE-PRTEST-1/MAIN-REPAIR` (which already waits on `SHARED-INPUTS`) avoids the overlap cleanly.
    Gain 3, Work 1, Harm 1
+
+## Round 2
+
+7. Advisory: Test: SCREENS-UPLOAD changes src/forge/prcheck.py without an automated pytest test in its Tests cell
+   Raise: Test
+   In `plans/FORGE-CIONLY-1.md:51`, `SCREENS-UPLOAD` edits `src/forge/prcheck.py` to render the client screenshot upload step and its guards, but lists only `Hosted screen proof, release-order check` in `Tests` (while `tests/test_review_record_reuses_parent_tests.py::test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent` is listed only on `SCREENS-REVIEW`).
+   `src/forge/templates/brief.md:300-303,682` restricts `check:` proof entries to settings, docs, tests, or post-merge proof, so code review on `SCREENS-UPLOAD` may block on the missing automated workflow-generation test; adding a pytest check to `SCREENS-UPLOAD`'s `Tests` cell (test paths do not cause Scope overlaps per `src/forge/task.py:733-735`) verifies the generated artifact name, `pull_request` event guard, reuse guard, and `forge-source` exclusion directly on that PR.
+   Gain 3, Work 1, Harm 2
