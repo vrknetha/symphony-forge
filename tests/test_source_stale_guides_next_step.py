@@ -44,9 +44,10 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
 
     rel = "src/forge/templates/skill.md"
     template = (repo.path / rel).read_text("utf-8")
-    edited = template + "\nBranch template change.\n"
-    guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    expected = edited.rstrip("\n") + guide[len(template.rstrip("\n")):]
+    edited = template.replace("description: Run Forge", "description: Use Forge", 1)
+    entry = ".codex/skills/forge/SKILL.md"
+    expected = (repo.path / entry).read_text("utf-8").replace(
+        "description: Run Forge", "description: Use Forge", 1)
     changes = {rel: edited}
     if version_change:
         # Branch pins the installed Forge while its committed guides still match the installed
