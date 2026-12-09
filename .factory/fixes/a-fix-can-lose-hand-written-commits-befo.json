@@ -1,0 +1,27 @@
+{
+  "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
+  "branch": "fix/a-fix-can-lose-hand-written-commits-befo",
+  "done_when": "Reproduce the two unpushed docs commits in a command test and verify that handback names the open round, land preserves both commits or stops and names them, and Forge suggests dropping the fix only after verifying its changes reached the default branch.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/close_remote.py",
+    "src/forge/native.py",
+    "src/forge/task.py",
+    "tests/test_close_replays_followup_after_squash_merge.py",
+    "tests/test_close_reviews_only_product_changes.py",
+    "tests/test_handback_message_retry.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T05:07:40.244711+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A fix can lose hand-written commits before its first push, and close can suggest dropping it without proving the changes reached the default branch."
+}
