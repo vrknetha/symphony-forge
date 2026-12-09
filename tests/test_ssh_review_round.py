@@ -30,7 +30,7 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
 ''')
     skill = host.home / ".codex/skills/autoreview"
     helper = skill / "scripts/autoreview"
-    helper.parent.mkdir(parents=True)
+    helper.parent.mkdir(parents=True, exist_ok=True)
     stub = (ROOT / "tests/stubs/autoreview").read_text("utf-8")
     helper.write_text(stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"')
                       .replace('print(answer.get',
