@@ -50,28 +50,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e85579010c280401cf95c716d8afe05a6b7f3000f31c5ea44ab1f65789c858b6",
-    "changed": "f2f8681ac37ee286d8b5020754712311889a07e7314740a8ec33ec061ddfb423",
-    "commit": "2491d9b80f9f654346857db6d857d4f94c027133",
+    "branch_diff": "613fd43a421ba81eddb117eca8e0d0c58fd2d79c8a4f99c7d7532689fbbef9fd",
+    "changed": "e318c3445c03c88450e6bb9fd73a1efb066f54415e07bd5ab1a719c0e16e3d3f",
+    "commit": "0b5021768dcb1162b7f1bc3557b057adb5caa0bc",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCondensing step 3 under `## Refresh dependencies` in `src/forge/templates/skill.md:775-776` (and its synced copies `.claude/skills/forge/SKILL.md:775-776` and `.codex/skills/forge/SKILL.md:775-776`) breaks `tests/test_worker_nudge_names_related_tests.py::test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills`.\n\nIn `tests/test_worker_nudge_names_related_tests.py:38-44`, `_related_test_skills()` extracts the `## Refresh dependencies` section from both synced guides and asserts three exact lowercase substrings:\n- line 40: `\"follow the repo's `test_place`\"` (now `Follow \\`test_place\\`.`)\n- line 42: `\"run the related tests through `forge test`\"` (now `run related tests through \\`forge test\\`.`)\n- line 44: `\"do not run them here\"` (now `leave them to CI.`)\n\nNone of those three phrases remain in lines 763-783 of `src/forge/templates/skill.md`, so CI will fail on this pull request. Restoring those three phrases adds 19 bytes to `src/forge/templates/skill.md` (currently 62,885 bytes, keeping it at 62,904 bytes under the 63,000-byte budget in `tests/test_prompt_template_byte_limits.py:8`), then refreshing both synced guides.\nCase: normal use - running Forge's pull request test suite on this branch or any later guide sync.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 775,
-        "priority": "P1",
-        "title": "Shortened skill.md wording breaks test_worker_nudge_names_related_tests",
-        "work": 1
-      }
-    ],
-    "id": "fc891495-6ea7-4232-affa-bac20e8e7b8d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b9cad041-fb8e-4b98-b23b-fbcf51a2626a",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -107,6 +93,10 @@
     },
     {
       "at": "2026-12-09T17:22:52.103301+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T18:47:00.430359+00:00",
       "step": "review"
     }
   ],
