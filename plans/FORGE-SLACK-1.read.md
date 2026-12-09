@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T12:36:35.784288+00:00
-seconds: 59.796
-read_hash: 93b6c01ab2387011aa6d691a3781ef174e1f88fa
-round: 2
+read_at: 2026-12-09T13:43:28.976513+00:00
+seconds: 290.941
+read_hash: aa5c28c66c6a6d5b184510e7796957852138c66e
+round: 3
 passed: yes
-doc_seen: 93b6c01ab2387011aa6d691a3781ef174e1f88fa
+doc_seen: aa5c28c66c6a6d5b184510e7796957852138c66e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 52e27f98b11a312b1878b71867ea4fb9fe020504
+notes_seen: 9922b80f8d476361d6275933817f2ecebf1b7a6d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice: accept
-loop_reason: round limit: builders must prove the open notes
+loop_choice:
+loop_reason:
 read_bar: narrow
 ---
 # Cold read notes
@@ -82,3 +82,10 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - builders following the plan would build the rejected shared-app SSH relay without the shipped app manifest, and per-person listeners would drop teammates' app-posted messages
    Gain 5, Work 2, Harm 4
    Disposition: keep - must prove all: add a test that proves it
+
+## Round 3
+
+7. Advisory: Codex session configuration, setup guide steps, and undelivered-message behavior are left unspecified after adding Codex wake to item 2.
+   Raise: Plan gap
+   In `plans/FORGE-SLACK-1.md:19,36,47`, item 2 and `WAKE` require queuing to the exact Codex thread that owns the session and treating queued-but-not-resumed as not delivered (matching `codex queue --thread <THREAD> --message <TEXT> --resume`, where a failed resume warns and still exits 0). However, `PROVE`'s pinned `slack.toml` schema in `plans/FORGE-SLACK-1.md:35` does not record how a session distinguishes Claude wait from a Codex thread target (`--thread` UUID or exact session name), `plans/FORGE-SLACK-1.md:40` covers only "running the listener and arming each Claude session" in the setup guide without Codex setup steps, and `plans/FORGE-SLACK-1.md:36` does not say what observable listener outcome counts as "not delivered" when resume fails after the Slack envelope is acknowledged.
+   Gain 3, Work 1, Harm 2
