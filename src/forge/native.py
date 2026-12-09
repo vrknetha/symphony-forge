@@ -412,12 +412,6 @@ def handback(args: Any) -> int:
         held = codex._json(lock)
         owned = pending and pending["session"] == owner["id"] and round_notes.owned(
             lock, pending["entry"]["process"])
-        if owned and args.round != pending["result"]["round"]:
-            number = pending["result"]["round"]
-            subagent = pending.get("subagent") or "<id>"
-            raise repo.Refused(f"Round {number} is open in this session.",
-                               f"forge handback {args.item} --round {number} "
-                               f'--subagent {subagent} --text "<its final report>"')
         if not pending or args.round != pending["result"]["round"]:
             root = machine.main_checkout(top).as_posix()
             for entry in machine.entries():
@@ -425,7 +419,14 @@ def handback(args: Any) -> int:
                         and entry.get("repo_root") == root and entry.get("item") == args.item
                         and entry.get("round") == args.round):
                     machine.leave(entry)
-            raise repo.Refused("That round was stopped or replaced, so Forge recorded nothing.", "")
+            message = "That round was stopped or replaced, so Forge recorded nothing."
+            if owned:
+                number = pending["result"]["round"]
+                subagent = pending.get("subagent") or "<id>"
+                raise repo.Refused(f"{message} Round {number} is open in this session.",
+                                   f"forge handback {args.item} --round {number} "
+                                   f'--subagent {subagent} --text "<its final report>"')
+            raise repo.Refused(message, "")
         if not owned:
             what, command = ("build round", "work") if "role" in pending else ("read", "read")
             raise repo.Refused(f"This session has no pending {what} for that target.",

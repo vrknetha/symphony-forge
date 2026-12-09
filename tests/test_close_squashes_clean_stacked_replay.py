@@ -52,7 +52,6 @@ def test_1_close_squashes_only_intermediate_conflicts(env, kind):
     proof = "Functional check: read the final value.\n\nProof list: tests/test_work.py::test_value"
     env.commit(part, path, "VALUE = 3\n", "Keep the final value\n\n" + proof)
     if kind == "fix":
-        repo.git("push", "-q", "origin", branch, cwd=part)
         land_on_default(repo, parent)
     writer = repo.path.parent / "default-writer"
     if kind == "part":

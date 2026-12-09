@@ -1,5 +1,6 @@
 """Command tests for a fix with two hand-written documentation commits."""
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -55,25 +56,35 @@ def test_1_handback_with_a_stale_round_names_the_open_round(repo, gh, tmp_path, 
         host.close()
 
 
-def test_2_land_stops_before_replaying_two_unpushed_docs_commits(env):
+def test_2_land_keeps_two_unpushed_docs_commits_during_replay(env):
     repo = configured(env, False)
     parent, parent_folder = started(repo, "Add setup help")
     env.commit(parent_folder, "help.md", "Setup\n" + "Existing text\n" * 20)
     fix, where = started(repo, "Improve setup help", cwd=parent_folder, parent="fix/" + parent)
     remote = repo.git("ls-remote", "--heads", "origin", f"refs/heads/fix/{fix}")
     commits = docs_commits(repo, where)
+    assert repo.git("ls-remote", "--heads", "origin", f"refs/heads/fix/{fix}") == remote
     land_on_default(repo, parent)
     env.gh.respond("pr", "view", f"fix/{fix}", stdout='{"url": "https://github.com/acme/shop/pull/7"}')
+    hooks = repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=where)
+    hook = Path(hooks) / "post-rewrite"
+    saved = env.tmp / "original-refs"
+    # Observe Git after it rewrites the branch, while the original commits still have no remote copy.
+    hook.write_text("#!/bin/sh\n" + "".join(
+        f"git for-each-ref --contains {sha} > {shlex.quote((saved / sha).as_posix())}\n"
+        for sha, _ in commits
+    ), encoding="utf-8")
+    hook.chmod(0o755)
+    saved.mkdir()
 
-    stopped = repo.forge("land", fix)
+    landed = repo.forge("land", fix)
 
-    for sha, _ in commits:
-        repo.git("merge-base", "--is-ancestor", sha, "HEAD", cwd=where)
-    assert stopped.returncode == 1, stopped.stdout + stopped.stderr
-    assert "kept the local commits" in stopped.stderr
-    for _, subject in commits:
-        assert subject in stopped.stderr
-    assert repo.git("ls-remote", "--heads", "origin", f"refs/heads/fix/{fix}") == remote
+    assert landed.returncode == 0, landed.stdout + landed.stderr
+    assert repo.git("show", "HEAD:help.md", cwd=where) == "Explain setup"
+    assert repo.git("show", "HEAD:tips.md", cwd=where) == "Explain retries"
+    for sha, subject in commits:
+        assert (saved / sha).read_text("utf-8").strip(), subject
+        assert repo.git("for-each-ref", "--contains", sha, cwd=where), subject
 
 
 def test_3_close_offers_drop_only_after_main_has_both_docs_changes(env):

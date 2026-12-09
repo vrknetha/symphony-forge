@@ -836,9 +836,8 @@ folders keep it. It lists those paths and keeps their data. Commit uncommitted c
 wait for local Forge runs to finish and drop or finish any open fixes stacked on this fix.
 A merged fix cannot be dropped.
 
-If close finds an empty fix, it suggests drop only after it verifies the committed changes
-on the default branch. If land lists local commits before a replay, merge the default branch
-in the fix checkout and resolve any conflicts. Then run land again.
+Close suggests drop only after it verifies the fix's changes on the default branch.
+Land saves local commits before it replays a fix.
 
 Run `forge fix drop <fix> --undo` to bring it back. Forge restores the worktree or reuses the
 kept one after a fast-forward, records the restore and reopens a pull request the drop closed.

@@ -915,12 +915,12 @@ def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
     default = f"origin/{repo.default_branch(top)}"
     sources = fix_change_sources(top, state, default, record)
     if sources:
+        empty = "After merging the default branch, this fix has no change left. "
         if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
                             "--", path, cwd=top).returncode for path, commit in sources.items()):
-            raise repo.Refused("After merging the default branch, this fix has no change left. "
-                               f"Forge verified its changes on the default branch.{detail}",
+            raise repo.Refused(empty + f"Forge verified its changes on the default branch.{detail}",
                                f'forge fix drop {item} --because "<why>"')
-        raise repo.Refused("Forge could not verify the changes on the default branch." + detail,
+        raise repo.Refused(empty + f"Forge could not verify the changes on the default branch.{detail}",
                            f"forge work {item}")
     raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
                        f"forge work {item}")
