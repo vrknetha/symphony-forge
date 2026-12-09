@@ -22,6 +22,7 @@ def test_1_two_listeners_deliver_in_project_and_isolate_their_local_sessions(mon
     with tempfile.TemporaryDirectory(prefix="s-", dir="/tmp") as temporary:
         root = Path(temporary)
         home = root / "home"
+        home.mkdir()
         main_checkout = root / "main"
         linked_worktree = root / "linked"
         monkeypatch.setenv("HOME", str(home))
@@ -84,6 +85,16 @@ sessions = ["pilot"]
         for config_root, user_id in zip(roots, ("U1", "U2")):
             write_config(config_root, user_id)
 
+        for command in ("wait", "channel"):
+            refused = subprocess.run(
+                [sys.executable, "-m", "forge.slack", command, "pilot"], cwd=home,
+                env={**base_env, "XDG_CONFIG_HOME": str(roots[0])},
+                capture_output=True, text=True, timeout=5,
+            )
+            assert refused.returncode == 1
+            assert f"Run forge-slack {command} from a project checkout." in refused.stderr
+            assert "Traceback" not in refused.stderr
+
         fake_modules = root / "fake"
         fake_modules.mkdir()
         (fake_modules / "sitecustomize.py").write_text(
@@ -139,11 +150,11 @@ socket_mode.SocketModeClient = FakeSocketModeClient
         output_readers = []
         try:
             ready = []
-            for config_root, worktree, user_id in zip(
-                roots, (main_checkout, linked_worktree), ("U1", "U2")
+            for config_root, directory, user_id in zip(
+                roots, (home, linked_worktree), ("U1", "U2")
             ):
                 process = subprocess.Popen(
-                    [sys.executable, "-m", "forge.slack", "listen"], cwd=worktree,
+                    [sys.executable, "-m", "forge.slack", "listen"], cwd=directory,
                     env=environment(config_root, user_id), stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                 )

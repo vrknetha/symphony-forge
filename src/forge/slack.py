@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import sys
 from threading import Lock, Thread
 import tomllib
@@ -132,14 +133,18 @@ def main(argv=None) -> int:
     directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
     try:
         data = config(directory)
-        project = data["projects"].get(str(machine.main_checkout(Path.cwd())))
-        if project is None:
-            raise ValueError("Add this main checkout to [projects] in slack.toml.")
         if args.command == "listen":
             from forge import slack_transport
 
             slack_transport.listen(directory, data)
         else:
+            try:
+                checkout = machine.main_checkout(Path.cwd())
+            except subprocess.CalledProcessError:
+                raise ValueError(f"Run forge-slack {args.command} from a project checkout.") from None
+            project = data["projects"].get(str(checkout))
+            if project is None:
+                raise ValueError("Add this main checkout to [projects] in slack.toml.")
             if args.session not in project["sessions"]:
                 raise ValueError("Choose a session listed for this project in slack.toml.")
             path = slack_inbox.inbox(directory, data["user_id"], project["channel"], args.session)
