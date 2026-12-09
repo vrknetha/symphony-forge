@@ -123,7 +123,7 @@ jobs:
         run: python .forge/review-tests.py
       - if: steps.parent-tests.outputs.parent-conclusion == 'failure'
         run: exit 1
-<npm-cache><node><test-install>      - run: <test>
+<npm-cache><node><test-install><browser-packages>      - run: <test>
         if: steps.parent-tests.outputs.reuse != 'true'
 
   tests-passed:
@@ -632,6 +632,20 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     fixed = re.search(r"\{group\}/([1-9]\d*)\b", cfg["test"] or change_command)
     shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    browser_ci = not source and (
+        any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
+            for name in ("@playwright/test", "playwright"))
+        or re.search(r"\bplaywright\b", cfg["test"] + "\n" + (cfg.get("fast_test") or ""))
+    )
+    browser_packages = """\
+      - name: Refresh Ubuntu package list for Playwright
+        if: runner.os == 'Linux'<reuse-condition>
+        shell: bash
+        run: |
+          if [[ -r /etc/os-release ]] && ( . /etc/os-release && [[ "$ID" == ubuntu ]] ); then
+            sudo apt-get update
+          fi
+""" if browser_ci else ""
     test = "forge test --change" if ci_tests else cfg["test"]
     dispatch_workflow = board_facts.full_workflow(cfg)
     full_run = repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
@@ -710,6 +724,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "          python-version: '3.11'\n"
                   "      - uses: astral-sh/setup-uv@v6\n"
                   "<full-npm-cache><full-node>      - run: <full-install>\n"
+                  "<full-browser-packages>"
                   "      - run: forge test --full\n"
                   "<full-timings>"
                   "\n  full-suite-result:\n"
@@ -807,6 +822,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
     workflow = (template.replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
+                .replace("<browser-packages>", browser_packages.replace(
+                    "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
+                .replace("<full-browser-packages>", browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
