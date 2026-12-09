@@ -41,12 +41,12 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pnpm_ready_in_ci.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T09:32:15.637016+00:00",
@@ -60,13 +60,18 @@
     {
       "at": "2026-12-09T09:46:10.352426+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T10:10:02.669921+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "f183727530339e1e39004967b7f63b840b971f81",
+    "close": "571ccbdc-d1dd-4a74-b9ae-84c6ec7dca57",
+    "head": "93fd3aeefe3d95befd0f3409ce7fd37f022a62e2",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The generated workflow tries to install pnpm 12 before setting up Node, so the upgrade pull request fails before tests start.",
