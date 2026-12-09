@@ -134,3 +134,21 @@ def test_3_review_fallback_requires_the_helpers_invalid_body_reason(land, reason
     assert done.returncode == (0 if switched else 1), done.stdout + done.stderr
     if not switched:
         assert f"Autoreview did not finish a review twice in a row: {reason}" in done.stderr
+
+
+def test_4_land_all_reports_exhausted_reviewer_retries_as_waiting(land, fake_clock, monkeypatch, tmp_path):
+    # The single-land fallback tests cannot catch a queue turning pending evidence into an owner stop.
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    # The queue starts inline Python, so it does not get the test launcher's idle load reading.
+    with (tmp_path / "clock" / "sitecustomize.py").open("a", encoding="utf-8") as startup:
+        startup.write("\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n")
+    _fix(land, "reviewing", worked=True)
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+
+    done = land.repo.forge("land", "--all")
+
+    output = done.stdout + done.stderr
+    assert f"Waiting (1): {ITEM}" in output and "Needs you (0): none" in output, output
+    assert f"Next: forge land {ITEM}" in output
+    assert "Fix round " not in output

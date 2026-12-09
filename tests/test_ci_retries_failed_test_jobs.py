@@ -70,6 +70,16 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
         clock.gh.respond("run", "view", "77", "--job", "701", "--log", stdout="")
         _queue(clock, ["run", "view", "77", "--json", "attempt"],
                '{"attempt": 2}', '{"attempt": 3}')
+    elif failure == "runner-loss" and second in ("failure", "timed_out"):
+        # A new attempt has new jobs and logs. Its failing assertion must win even
+        # when the previous attempt lost its runner.
+        final_jobs = [{**jobs[0], "conclusion": second, "databaseId": 703}, jobs[1]]
+        clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": jobs}))
+        clock.gh.respond("run", "view", "77", "--json", "jobs", "--attempt", "2",
+                         stdout=json.dumps({"jobs": final_jobs}))
+        clock.gh.respond("run", "view", "77", "--job", "703",
+                         "--log" if second == "timed_out" else "--log-failed",
+                         stdout="FAILED tests/test_app.py::test_total - AssertionError: assert 1 == 2")
     else:
         clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": jobs}))
     group_log = {

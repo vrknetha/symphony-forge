@@ -218,6 +218,9 @@ def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
             done.stderr)
         if not read:
             # An unreadable response could hide a successful write.
+            if (args[1:3] in (("pr", "create"), ("pr", "ready"), ("run", "rerun"))
+                    or args[1:3] == ("pr", "edit") and "--body-file" in args):
+                return done  # The publication and CI boundaries read back before retrying.
             if not could_not_connect or pause is None:
                 return done
             time.sleep(pause)

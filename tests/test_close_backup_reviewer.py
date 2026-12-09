@@ -1,7 +1,6 @@
 """Close uses the repository's backup only after two unreadable primary replies."""
 import json
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -35,7 +34,7 @@ def _engines(env):
 
 
 @pytest.mark.parametrize("case", ["repository", "item", "capacity", "finding", "backup-finding", "mixed"])
-def test_1_close_uses_the_named_backup_once(env, monkeypatch, case):
+def test_1_close_uses_the_named_backup_once(env, monkeypatch, fake_clock, case):
     _claude(env, True)
     primary, backup = ("claude", "codex") if case == "capacity" else ("codex", "claude")
     if case == "capacity":
@@ -55,24 +54,17 @@ def test_1_close_uses_the_named_backup_once(env, monkeypatch, case):
     }.get(case, (UNREADABLE, UNREADABLE, CLEAN)))
 
     result = env.close(item, *(("--reviewer", primary) if case == "item" else ()))
-    assert _engines(env) == [primary, primary] + ([] if case in ("finding", "mixed") else [backup]), result.stderr
+    backups = [] if case in ("finding", "mixed") else [backup] * (2 if case == "capacity" else 1)
+    assert _engines(env) == [primary, primary] + backups, result.stderr
     assert len({call["head"] for call in env.review_calls()}) == 1
-    if case in ("repository", "item"):
+    if case in ("repository", "item", "capacity"):
         assert result.returncode == 0, result.stderr
         assert f"Ready: {item}" in result.stdout
     else:
         assert result.returncode == 1, result.stdout
-        assert {"capacity": "Backup reviewer Codex did not finish",
-                "finding": "The greeting crashes",
+        assert {"finding": "The greeting crashes",
                 "backup-finding": "The greeting crashes",
                 "mixed": "did not finish a review twice"}[case] in result.stdout + result.stderr
-    if case == "capacity":
-        raw = result.stderr.split("Raw Autoreview output: ", 1)[1].splitlines()[0]
-        assert "at capacity" in Path(raw).read_text("utf-8")
-        env.reviews(CLEAN)
-        result = env.close(item)
-        assert result.returncode == 0, result.stderr
-        assert _engines(env) == [primary, primary, backup, primary]
     if case == "item":
         env.commit(where, "app.py", "print('hello again')\n")
         env.reviews(UNREADABLE, UNREADABLE, CLEAN)

@@ -22,6 +22,34 @@ STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
+def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
+        land, tmp_path, monkeypatch, fake_clock):
+    # The queue test cannot catch the background runner recording an owner stop.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    item = "greet-readers"
+    started = land.repo.forge("fix", "start", "Greet readers", "--done", "Greet readers",
+                              "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+
+    assert land.repo.forge("lanes").returncode == 0
+    def log():
+        return _runner_log(land)
+
+    _wait_for(lambda: "Evidence is pending:" in log() and _runner_exited(tmp_path),
+              timeout=90, detail=log)
+
+    assert f"[stop {item} " not in log()
+    assert f"Next: forge land {item}" in log()
+    assert "Fix round " not in log()
+
+
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)

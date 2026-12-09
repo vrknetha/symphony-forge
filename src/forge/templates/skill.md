@@ -133,10 +133,13 @@ If the chosen reviewer helped build any round, the runner uses the first availab
 reviewer for this attempt. It keeps the saved choice. If it cannot find one, it stops with a next step.
 It retries a check that GitHub cancels twice. Close can switch reviewers after two unreadable replies.
 Set `review_backup = "claude"` at the top of `forge.toml`. Choose `codex`, `claude` or `antigravity`.
-Close tries the backup once, even with a named primary. The backup must be signed in, differ
+Unreadable replies can trigger the backup, even with a named primary. The backup must be signed in, differ
 from the primary, have built no round and be allowed by `tools`. Antigravity needs `tools = "both"`.
 Close prints the path to each saved unreadable Antigravity reply. After two, it tries one eligible
 reviewer even without a named backup.
+For temporary capacity or network failures, close retries the selected reviewer. If a reviewer
+outage or confirmed CI interruption uses all its retries, the evidence stays pending. Resume with
+the command shown. Forge keeps the evidence it already has for the same revision.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished

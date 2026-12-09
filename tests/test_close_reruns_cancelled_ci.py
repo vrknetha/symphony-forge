@@ -1,6 +1,8 @@
 """Close retries only failed jobs of a cancelled run, or waits for a newer run."""
 import json
 
+import pytest
+
 from test_close import GREEN, env, run  # noqa: F401
 from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, land  # noqa: F401
 from test_land_waits_for_check_progress import clock  # noqa: F401
@@ -108,3 +110,31 @@ def test_6_land_reads_fresh_checks_after_the_rerun_so_a_passed_retry_counts(cloc
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]]
+
+
+@pytest.mark.parametrize("lost_response", [False, True])
+def test_7_close_retries_a_single_tests_job_after_a_workerd_pool_crash(clock, monkeypatch, lost_response):
+    clock.gh.respond("run", "view", "77", "--job", "701", "--log-failed", stdout=(
+        "src/app.py running\n"
+        "Error running the Workers pool: workerd WebSocket closed with code 1009\n"))
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
+    _agent(clock)
+    _fix(clock, "working", worked=True, changes={"src/app.py": "print('hello')\n"})
+    if lost_response:
+        clock.gh.respond("run", "rerun", exit=1, stderr="connection reset by peer")
+        clock.gh.respond("run", "view", "77", "--json", "attempt,status",
+                         stdout='{"attempt": 2, "status": "in_progress"}')
+    else:
+        clock.gh.respond("run", "rerun")
+    clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": [
+        {"name": "tests", "conclusion": "failure", "databaseId": 701}]}))
+    clock.gh.respond("run", "view", "77", "--json", "attempt", stdout='{"attempt": 2}')
+    _queue(clock, RUNS, *_runs([_check("tests", "failure"), OTHER], GREEN))
+    _queue(clock, RUN_LIST, _workflow(5, 77, "failure"))
+
+    done = clock.repo.forge("close", ITEM)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]]
+    if lost_response:
+        assert clock.gh_calls("run", "view", "77", "--json", "attempt,status")
