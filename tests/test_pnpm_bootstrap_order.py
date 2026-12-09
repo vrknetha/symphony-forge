@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from test_close import env  # noqa: F401
 from test_testplace_workflow import _jobs
 from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
 from test_upgrade_skips_model_review import _ready
