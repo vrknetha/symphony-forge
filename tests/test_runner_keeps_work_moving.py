@@ -41,12 +41,22 @@ def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
     def log():
         return _runner_log(land)
 
-    _wait_for(lambda: "Evidence is pending:" in log() and _runner_exited(tmp_path),
-              timeout=90, detail=log)
+    def exhausted():
+        return log().count("Evidence is pending:") >= 3 and len(land.review_calls()) >= 12
 
+    _wait_for(exhausted, timeout=90, detail=log)
+
+    calls = land.review_calls()
+    assert "Evidence is pending: the review from Codex is missing." in log(), log()
+    assert len(calls) >= 12, calls
+    assert len({call["head"] for call in calls}) == 1, calls
     assert f"[stop {item} " not in log()
-    assert f"Next: forge land {item}" in log()
     assert "Fix round " not in log()
+
+    notice = land.repo.forge("next", "--wait", timeout=30)
+    assert notice.returncode == 0, notice.stdout + notice.stderr
+    assert "Evidence is pending: the review from Codex is missing." in notice.stdout, notice.stdout
+    assert f"Next: forge land {item}" in notice.stdout, notice.stdout
 
 
 @pytest.mark.platform

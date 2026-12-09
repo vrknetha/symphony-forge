@@ -68,15 +68,25 @@ def test_2_a_newer_run_of_the_same_event_is_waited_for_without_a_rerun(clock, mo
     assert len(clock.gh_calls(*RUNS)) >= 2  # Close read the checks again before it passed.
 
 
-def test_3_checks_cancelled_again_after_the_rerun_go_to_the_worker(clock, monkeypatch):
+def test_3_checks_cancelled_on_every_attempt_wait_for_fresh_evidence(clock, monkeypatch):
     _queue(clock, ["run", "view", "77", "--json", "attempt"], '{"attempt": 2}', '{"attempt": 3}')
     done = _close(clock, monkeypatch, CANCELLED, CANCELLED, CANCELLED,
                   workflows=(_workflow(5, 77), _workflow(5, 77, attempt=2),
                              _workflow(5, 77, attempt=3)))
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert "Checks failed on the pull request: tests, lint." in done.stderr
-    assert f"Next: forge work {ITEM}" in done.stderr
+    assert "Evidence is pending: fresh GitHub checks for this revision are missing." in done.stderr
+    assert f"Next: forge close {ITEM}" in done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * 2
+    reviews = clock.review_calls()
+    assert reviews
+
+    (clock.repo.bin / "gh-queues.json").unlink()
+    _queue(clock, RUNS, *_runs(GREEN))
+    resumed = clock.repo.forge("close", ITEM)
+
+    assert resumed.returncode == 0, resumed.stdout + resumed.stderr
+    assert clock.review_calls() == reviews
     assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * 2
 
 

@@ -553,7 +553,7 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     evidence = "\n".join(str(entry.get("message", "")) for entry in annotations)
     if _infrastructure(evidence):
         return text + "\n" + evidence
-    return text if not log.returncode else None
+    return text if not log.returncode or conclusion == "cancelled" else None
 
 
 def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) -> bool:
@@ -571,10 +571,10 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) 
     for job in failed:
         if groups and job.get("name") == "tests":
             continue  # The generated aggregate can fail its shell check after a failed group.
-        text = _job_log(top, str(job.get("databaseId", "")), run, job.get("conclusion", ""))
-        if (text is None or _product_failure(text)
-                or (exhausted_attempt is not None or job.get("conclusion") not in ("cancelled", "timed_out"))
-                and not _infrastructure(text)):
+        conclusion = job.get("conclusion", "")
+        text = _job_log(top, str(job.get("databaseId", "")), run, conclusion)
+        interrupted = conclusion == "cancelled" or (conclusion == "timed_out" and exhausted_attempt is None)
+        if text is None or _product_failure(text) or not (interrupted or _infrastructure(text)):
             return False
     return True
 

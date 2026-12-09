@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from forge import checks, repo, review
+from forge import checks, github, repo, review
 
 
 def write(top, args, observed, item, evidence, *, receipt=None):
@@ -15,11 +15,12 @@ def write(top, args, observed, item, evidence, *, receipt=None):
     if receipt is not None and receipt.is_file():
         return None
     for delay in (1, 2, 4, None):
-        done = repo.run("gh", *args, cwd=top)
+        done = repo.run("gh", *args, cwd=top, retry_github=False)
         if not done.returncode:
             break
-        if not any(
-                marker.casefold() in (done.stderr + done.stdout).casefold() for marker in repo.NETWORK):
+        said = (done.stderr + done.stdout).casefold()
+        if not github.DIAL_FAILURE.search(done.stderr) and not any(
+                marker.casefold() in said for marker in repo.NETWORK):
             return done
         try:
             accepted = observed()
