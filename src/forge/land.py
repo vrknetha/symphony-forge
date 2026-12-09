@@ -133,6 +133,15 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
 
 
 def land(args: argparse.Namespace) -> int:
+    words = ["--all"] if getattr(args, "all", False) else list(args.item)
+    for option in ("tool", "note"):
+        if (value := getattr(args, option, None)) is not None:
+            words.append(f"--{option}={value}")
+    with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
+        return _land(args)
+
+
+def _land(args: argparse.Namespace) -> int:
     tool = getattr(args, "tool", None)
     if tool and (len(args.item) != 1 or getattr(args, "all", False)):
         repo.refuse(REFUSALS["tool_all"])
