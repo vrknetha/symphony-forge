@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-SLACK-1-PROVE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T13:49:54.511115+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T13:50:24.516977+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "17082d44b84ec364632d82b1ce8653bd7f9ff728",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
