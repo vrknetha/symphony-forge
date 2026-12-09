@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.58
+uv tool install symphony-forge==1.2.59
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -765,8 +765,9 @@ required check keeps its `tests` name, so branch protection doesn't change.
 In CI mode, `forge.yml` also runs `forge test --full` once a day on the default branch and supports
 `workflow_dispatch`. Start a full run with `gh workflow run forge.yml --ref <default>`. In local
 mode, `forge next` says when the daily run is due; run `forge test --full` in the main checkout
-when the machine is quiet. A green full run on the latest default-branch commit gates release tags
-and client sign-off. Everyday merges do not wait for it.
+when the machine is quiet. A release tag needs a passing full run on the exact tagged commit in
+the default branch's first-parent history. Client sign-off checks full-run proof for the default
+branch. Everyday merges do not wait for it.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
 On a `windows-*` runner, the generated related-test job wraps `forge test --change` in PowerShell
 and retries it once after a failure. The command runs the configured test command with the same
@@ -931,8 +932,7 @@ Cut one release a day at 05:00 UTC from the newest main commit whose Linux full 
 Freeze the contents at the cut. Only a fix without which the
 release is unsafe or its checks cannot pass may join; later work waits for the next day.
 Publish within 30 minutes of the cut, without a separate owner yes.
-Skip the day when nothing merged since the last release or main is red.
-Hold merges from the cut until you push the tag and check the installed version.
+Skip the day when nothing merged since the last release or the cut commit has no passing Linux full run.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
@@ -946,7 +946,8 @@ Hold merges from the cut until you push the tag and check the installed version.
    The Linux full run must pass before the cut.
    At 05:00 UTC, select the bump's merge commit (or the last joining fix's), once its Linux full
    run passes. Record its full SHA (commit identifier) as the cut commit. It must contain the new version.
-   If current main is ahead of that commit, skip the day: the release gate requires current main.
+   The cut commit must be in main's first-parent history. Later merges can advance main while
+   the run finishes.
    Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
    If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
@@ -972,7 +973,7 @@ Hold merges from the cut until you push the tag and check the installed version.
    `git diff --quiet vX.Y.Z <full cut SHA>`.
    The tag push runs the plugin checks or reuses passed proof for the same tree.
    Confirm that run is green too.
-4. Install from the tag and check that `forge --version` prints `vX.Y.Z`. Then allow merges again.
+4. Install from the tag and check that `forge --version` prints `vX.Y.Z`.
    Publish the GitHub release from the cut commit's notes file, not the local one:
    `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz --notes-file -`.
 5. Score the release. Nothing else starts this, a pull request never does, and it never holds the

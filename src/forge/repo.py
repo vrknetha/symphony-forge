@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
@@ -224,7 +225,7 @@ def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
 
 def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         input: str | None = None, env: dict[str, str] | None = None,
-        timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        timeout: float | None = None, retry_github: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a program without a shell. It is looked up on PATH, so .cmd shims work on Windows."""
     exe = shutil.which(args[0])
     if exe is None:
@@ -292,7 +293,15 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return snapshots[args]
     if args[0] == "gh":
         from forge import github
-        done = github.read(args, lambda: github.run(args, execute, cwd))
+        done = (github.request(args, lambda: github.run(args, execute, cwd))
+                if retry_github else github.run(args, execute, cwd))
+    elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
+        for pause in (2, 4, 8, None):
+            done = execute()
+            if pause is None or not done.returncode or not any(
+                    marker in done.stderr for marker in NETWORK):
+                break
+            time.sleep(pause)
     else:
         done = execute()
     if args[:3] == ("gh", "pr", "merge") and not done.returncode:
@@ -350,7 +359,7 @@ def resolve_commit(top: Path, ref: str) -> str:
 
 # Short network outages, as git and gh print them; the queue (land.py) starts a change again on them too.
 NETWORK = ("Could not resolve host", "i/o timeout", "Connection timed out", "Connection reset",
-           "error connecting to")
+           "Failed to connect to", "error connecting to")
 
 
 def quote(argument: object) -> str:
@@ -843,9 +852,8 @@ def _config_problem(data: dict[str, Any]) -> str:
             return f"{key} must be a string"
         if kind is bool and type(value) is not bool:
             return f"{key} must be true or false"
-        if key in ("cold_read_rounds", "task_review_rounds"):
-            from forge import round_limits
-            if issue := round_limits.problem(key, value): return issue
+        if key in ("cold_read_rounds", "task_review_rounds") and (type(value) is not int or value not in (1, 2)):
+            return f"{key} must be 1 or 2"
         if kind is int and not (type(value) is int and value >= 1):
             return f"{key} must be a whole number of 1 or more"
         if kind is list and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):

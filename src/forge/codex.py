@@ -11,24 +11,30 @@ import contextlib
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from forge import machine, repo, routing, sync
 from forge import sdk_env as sdk
+from forge.process_control import GROUP as GROUP
+from forge.process_control import _alive as _alive
+from forge.process_control import _dropped_if_dead as _dropped_if_dead
+from forge.process_control import _group_alive as _group_alive
+from forge.process_control import _legacy_identity as _legacy_identity
+from forge.process_control import _one_at_a_time as _one_at_a_time
+from forge.process_control import _stop as _stop
+from forge.process_control import _stop_tree as _stop_tree
+from forge.process_control import _try_lock as _try_lock
+from forge.process_control import _unlock as _unlock
+from forge.process_control import identity as identity
+from forge.process_control import kill_driver_group
 from forge.sdk_env import READY as READY
-
-if os.name == "nt":
-    import msvcrt
-else:
-    import fcntl
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
@@ -53,8 +59,6 @@ GOOD = re.compile(re.escape(f"openai-codex {SDK_PIN}, openai-codex-cli-bin {SDK_
 # The driver the SDK's Python runs for one turn, in a process group of its own, so the driver, the
 # app-server it starts and whatever that starts can be stopped together.
 TURN = Path(__file__).with_name("codex_turn.py")
-GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
-         else {"start_new_session": True})
 # The Codex setting each key of a kind's [models] entry overrides. The app-server reads a dotted
 # key as a path, as `codex -c` does, so it sets one setting inside [agents] and keeps the rest.
 OVERRIDES = {"model": "model", "effort": "model_reasoning_effort",
@@ -182,7 +186,7 @@ def installed() -> bool:
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     """The item's record: its Codex processes, conversation, checkout, approval, the commit its
     last turn started from, and HEAD when a turn last ended. A cold read's (Grill) is its own."""
-    saved = _json(_item_file(checkout, item, ".json", kind))
+    saved = _json(_item_file(checkout, item, ".json", kind, create=False))
     if kind == "Grill":
         from forge import story
         _, _, notes, _ = story._paths(item, checkout)
@@ -205,7 +209,7 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     if not (saved.get("native") or saved.get("pending")) and not (
             saved.get("conversation") or (saved.get("claude") or {}).get("id")) and not (
             chat.get("conversation") or (chat.get("claude") or {}).get("id")):
-        lines = sync.read(_item_file(checkout, item, ".log", kind)).splitlines()
+        lines = sync.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
         if lines:
             logged = json.loads(lines[-1])
             saved.update({key: logged[key] for key in ("conversation", "claude", "head")
@@ -422,7 +426,10 @@ def recover(checkout: Path, item: str) -> None:
     last = json.loads(lines[-1]) if lines else {"status": None}
     path = _item_file(checkout, item, ".json", "Fix")
     saved = record(checkout, item)
-    pending = saved.get("pending")  # a turn about to start, until its "started" line is logged
+    pending = saved.get("pending") or {}
+    # Older releases could leave a native round handout here after Claude finished.
+    if "kind" not in pending:
+        pending = None
     if "status" in last and not pending:
         return
     conversation = saved["conversation"] if "status" in last else last["conversation"]
@@ -773,19 +780,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                 _stop_leftover(record)
                 driver.kill()  # not on record yet, it has started nothing
                 driver.wait()
-            if os.name != "nt":
-                # The group is Forge's own, and outlives its leader while anything runs in it, so
-                # this reaches an app-server the record can't name (a start time or command read
-                # wrong under load) after a driver that died without ending it.
-                stuck = False
-                with contextlib.suppress(OSError):
-                    os.killpg(driver.pid, signal.SIGKILL)
-                    for _ in range(300):  # SIGKILL only asks: wait until the group has no member
-                        os.killpg(driver.pid, 0)  # raises once none is left
-                        time.sleep(0.1)
-                    stuck = True  # thirty seconds on, a member still runs: don't claim it ended
-                if stuck:
-                    repo.refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
+            if os.name != "nt" and not kill_driver_group(driver.pid):
+                repo.refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
             ran["outcome"] = result.get("status") or "failed"
     if refused:
         repo.refuse(REFUSALS[refused], log=log, item=item, command=command,
@@ -818,14 +814,17 @@ def _append(path: Path, line: dict[str, Any]) -> None:
         out.write(json.dumps(line) + "\n")
 
 
-def _item_file(checkout: Path, item: str, suffix: str, kind: str) -> Path:
+def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
     """The item's record (.json), lock (.lock) or turn log (.log), in git's folder that every
-    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>."""
+    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>,
+    threads/story/<STORY>."""
     # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
     # a fix of one name never share a conversation.
-    folder = {"Grill": "read", "Ask": "ask"}.get(kind) or ("task" if "/" in item else "fix")
-    path = repo.forge_dir(checkout) / "threads" / folder / f"{item}{suffix}"
-    path.parent.mkdir(parents=True, exist_ok=True)
+    folder = {"Grill": "read", "Ask": "ask", "Plan": "story"}.get(kind) or ("task" if "/" in item else "fix")
+    forge_dir = repo.forge_dir(checkout) if create else repo._common_path(checkout) / "forge"
+    path = forge_dir / "threads" / folder / f"{item}{suffix}"
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -852,77 +851,6 @@ def _record(path: Path, **fields: Any) -> None:
             time.sleep(wait)
 
 
-def identity(pid: int) -> dict[str, Any] | None:
-    """A running process by its id, start time and command, so a reused id never passes for it.
-
-    None when no process has the id. Only the id when Forge can't read the rest: that matches no
-    record, and its owner counts as running.
-    """
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE, *([ctypes.POINTER(wintypes.FILETIME)] * 4))
-        kernel32.GetProcessTimes.restype = wintypes.BOOL
-        kernel32.QueryFullProcessImageNameW.argtypes = (wintypes.HANDLE, wintypes.DWORD,
-                                                        wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
-        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
-        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
-        kernel32.CloseHandle.restype = wintypes.BOOL
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return None if ctypes.get_last_error() == 87 else {"pid": pid}  # invalid process id
-        try:
-            created, exited, kernel, user = (wintypes.FILETIME() for _ in range(4))
-            if not kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
-                                            ctypes.byref(kernel), ctypes.byref(user)):
-                return {"pid": pid}
-            if exited.dwLowDateTime or exited.dwHighDateTime:
-                return None
-            path = ctypes.create_unicode_buffer(32768)
-            size = wintypes.DWORD(len(path))
-            if not kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)) or not path.value:
-                return {"pid": pid}
-            started = str((created.dwHighDateTime << 32) | created.dwLowDateTime)
-            return {"pid": pid, "started": started, "command": path.value}
-        finally:
-            kernel32.CloseHandle(handle)
-    done = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-ww", "-o",
-                    "stat=,lstart=,command=", "-p", str(pid))  # -ww: whole command
-    gone = done.returncode == 1 and not (done.stdout + done.stderr).strip()
-    fields = done.stdout.split(None, 1)
-    if not done.returncode and fields and fields[0].startswith("Z"):
-        return None
-    *start, command = (fields[1] if len(fields) > 1 else "").split(None, 5) or [""]
-    started = " ".join(start)
-    if gone:
-        return None
-    if done.returncode or not started.strip() or not command.strip():
-        return {"pid": pid}
-    return {"pid": pid, "started": "UTC " + started.strip(), "command": command.strip()}
-
-
-def _legacy_identity(recorded: dict[str, Any]) -> bool:
-    # Older POSIX text has no timezone: it cannot prove a PID was reused or is safe to signal.
-    started = str(recorded.get("started", ""))
-    return os.name != "nt" and len(started.split()) == 5
-
-
-def _alive(recorded: dict[str, Any]) -> bool | None:
-    """Whether the recorded process still runs: False once its id is free or another process has
-    it, None when Forge can't tell, which counts as running. It goes by id and start time: a
-    program that starts itself again (`env`, a macOS framework Python) keeps both but changes its
-    command, so a record made right after it started must still match once it runs."""
-    pid = recorded.get("pid")
-    now = identity(pid) if isinstance(pid, int) else {}
-    if now is not None and ("command" not in now or _legacy_identity(recorded)):
-        return None
-    return now is not None and now["started"] == recorded.get("started")
-
-
 def _stop_leftover(record: Path) -> tuple[bool, int | None]:
     """Stop what the item's last call left running: its driver's whole process group when the
     driver still runs as recorded, and its app-server when that does. Returns whether it stopped
@@ -945,99 +873,6 @@ def _stop_leftover(record: Path) -> tuple[bool, int | None]:
     return stopped, unknown
 
 
-def _group_alive(pid: int) -> bool | None:
-    """A group is ended only when every non-zombie member has ended, not just its leader."""
-    listed = repo.run("ps", "-axo", "pgid=,stat=")
-    if listed.returncode:
-        return None
-    return any(int(fields[0]) == pid and not fields[1].startswith("Z")
-               for line in listed.stdout.splitlines() if len(fields := line.split()) == 2)
-
-
-def _stop_tree(recorded: dict[str, Any]) -> bool:
-    """Stop an ungrouped run without signalling the terminal's shared process group."""
-    targets = {recorded["pid"]: recorded}
-    frozen = []
-    try:
-        deadline = time.monotonic() + 5
-        while True:
-            for pid, process in targets.items():
-                if pid not in frozen:
-                    live = _alive(process)
-                    if live is None:
-                        return False
-                    if live:
-                        os.kill(pid, signal.SIGSTOP)
-                        frozen.append(pid)
-            listed = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-axo",
-                              "pid=,ppid=,lstart=,stat=")
-            if listed.returncode:
-                return False
-            rows = [parts for line in listed.stdout.splitlines()
-                    if len(parts := line.split()) == 8 and not parts[7].startswith("Z")]
-            parents = {int(parts[0]) for parts in rows if int(parts[0]) in targets
-                       and "UTC " + " ".join(parts[2:7]) == targets[int(parts[0])].get("started")}
-            children = [parts for parts in rows if int(parts[1]) in parents and int(parts[0]) not in targets]
-            if not children:
-                break
-            if time.monotonic() > deadline:
-                return False
-            for parts in children:
-                targets[int(parts[0])] = {"pid": int(parts[0]), "started": "UTC " + " ".join(parts[2:7])}
-        # Keep identities after parents exit and their descendants are reparented.
-        # Kill while frozen: a termination handler must not fork an untracked child.
-        for pid, process in reversed(list(targets.items())):
-            if _alive(process) is True:
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(pid, signal.SIGKILL)
-        for _ in range(50):
-            listed = repo.run("ps", "-axo", "pid=,stat=")
-            if listed.returncode:
-                return False
-            live = {int(parts[0]) for line in listed.stdout.splitlines()
-                    if len(parts := line.split()) == 2 and not parts[1].startswith("Z")}
-            if all(pid not in live or _alive(process) is False for pid, process in targets.items()):
-                return True
-            time.sleep(0.1)
-        return False
-    except OSError:
-        return False
-    finally:
-        for pid in frozen:
-            if _alive(targets[pid]) is True:
-                with contextlib.suppress(OSError):
-                    os.kill(pid, signal.SIGCONT)
-
-
-def _stop(recorded: dict[str, Any], group: bool) -> bool:
-    """Stop a process, with its process group when `group`, and wait until it has gone: SIGTERM,
-    then SIGKILL five seconds on. On Windows taskkill ends it and everything it started."""
-    pid = recorded["pid"]
-    if os.name != "nt":
-        try:
-            group = group and os.getpgid(pid) == pid
-        except ProcessLookupError:
-            pass  # A dedicated group can outlive its leader.
-        except OSError:
-            return False
-        if not group:
-            return _stop_tree(recorded)
-    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
-        with contextlib.suppress(OSError):  # it may have ended on its own meanwhile
-            if os.name == "nt":
-                repo.run("taskkill", "/T", "/F", "/PID", str(pid))
-            elif group:
-                os.killpg(pid, sig)
-                os.killpg(pid, signal.SIGCONT)  # a stopped member acts on it too
-            else:
-                os.kill(pid, sig)
-        for _ in range(50):
-            if (_group_alive(pid) if group and os.name != "nt" else _alive(recorded)) is False:
-                return True
-            time.sleep(0.1)
-    return False
-
-
 def hold(checkout: Path, item: str, kind: str, *, notes: bool = False) -> contextlib.AbstractContextManager[None]:
     from forge import round_notes
 
@@ -1048,59 +883,6 @@ def _take(lock: Path, me: dict[str, Any], *, notes: bool = False) -> tuple[dict[
     from forge import round_notes
 
     return round_notes.acquire(lock, me, notes=notes)
-
-
-@contextlib.contextmanager
-def _one_at_a_time(lock: Path) -> Iterator[None]:
-    """Hold the lock's guard file while a call checks, clears or takes the lock, so two calls that
-    find one stale lock never both clear it, and one clears another's new lock. The system lets
-    go of the guard when its holder ends, however it ends, so it is never stale itself."""
-    with lock.with_suffix(".guard").open("ab") as guard:
-        if os.name != "nt":
-            fcntl.flock(guard, fcntl.LOCK_EX)
-            yield
-            return
-        guard.seek(0)
-        while True:  # LK_LOCK gives up after ten seconds
-            try:
-                msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
-                break
-            except OSError:
-                pass
-        try:
-            yield
-        finally:
-            guard.seek(0)
-            msvcrt.locking(guard.fileno(), msvcrt.LK_UNLCK, 1)
-
-
-def _dropped_if_dead(ticket: Path) -> bool:
-    """Delete a ticket whose holder has ended, which is when its lock is free. True if deleted."""
-    with ticket.open("ab") as handle:
-        if not _try_lock(handle):
-            return False
-        _unlock(handle)
-    ticket.unlink(missing_ok=True)
-    return True
-
-
-def _try_lock(handle: Any) -> bool:
-    try:
-        if os.name == "nt":
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except OSError:
-        return False
-
-
-def _unlock(handle: Any) -> None:
-    """Windows wants its lock let go before the file closes; elsewhere closing lets go."""
-    if os.name == "nt":
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def tidy(checkout: Path) -> list[str]:

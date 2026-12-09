@@ -20,7 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from forge.close_remote import push_replay, reconcile, replay_baseline, save_replay, squash_replay
+from forge.close_remote import gh as _gh
+from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
@@ -67,19 +68,19 @@ REFUSALS = {
                      "the repo owner removes the extra change, then forge close {item}"),
 }
 REFUSALS.update(review_skip.REFUSALS)
-BEGIN, END = pr_block.BEGIN, pr_block.END
 # forge merge enable's fix is known by these; only the repo owner merges it.
 WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default branch\'s forge.toml sets merge = "agent".'
 
 
 def close(args: argparse.Namespace) -> int:
-    from forge import box_rounds, land
+    from forge import box_rounds, land, stops
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
-        box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
-        return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
+        with stops.track_refusal(top, args.item, top):
+            box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
+            return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
@@ -209,9 +210,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     branch, default = state["branch"], repo.default_branch(top)
     stacked_on = state.get("stacked_on") if "/" in item else ""
     pr = _pull_request(top, branch)
-    migrating = state.get("kind") in ("migrate", "adopt")  # Forge isn't on the default branch yet
+    adopting = state.get("kind") == "adopt"
     if pr and pr["state"] == "MERGED":
-        if migrating:  # forge-pr-check can run now that the default branch has Forge, so require it
+        if adopting:  # forge-pr-check can run now that the default branch has Forge, so require it
             init.protect(top, default, cfg["checks"])
         _attach(top, item, branch)
         repo.record_event(top, item, "item finished")
@@ -310,7 +311,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     app_baseline.check(top, cfg, baseline, changed_files)
     app_baseline.services(top, cfg)
     app_baseline.migrations(top, cfg, baseline)
-    if not migrating:
+    if not adopting:
         _synced(top, item, changed_files)
     if skip:
         review_skip.requested(args, top, item, state)
@@ -369,7 +370,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     evidence = ("\n\n".join(part for part in (
                     review.before_coding(top, base, head),
                     review.commit_paragraph(top, review_ref, "Functional check:")) if part),
-                done_when_proof.proof_list(top, review_ref))
+                done_when_proof.for_close(top, item, review_ref, local_tests=local_tests))
     repo.record_event(top, item, "close result")  # a stuck worker counts failures once per close
     failed = 0
     if not fresh:
@@ -494,11 +495,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                         question=review.stop_question(top, item, state), **stopped)
         repo.refuse(REFUSALS["blocked"], item=item, findings="; ".join(
             f"finding {review.display_number(result, n)} ({f['title'].rstrip('.')})" for n, f in serious))
-    # forge-pr-check runs from the base branch, which has no Forge until migrate's or adopt's PR merges.
+    # forge-pr-check runs from the base branch, which gets Forge when adoption merges.
     try:
         if (not local_tests or checks.required(top, default, head) is not None) and not stacked_waiting:
             checks.wait(top, item, head, [name for name in cfg["checks"]
-                                         if not (migrating and name == "forge-pr-check")],
+                                         if not (adopting and name == "forge-pr-check")],
                         branch=branch, progress=getattr(args, "wait_for_progress", False),
                         slot=getattr(args, "check_slot", None))
     except BaseException:
@@ -508,7 +509,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if pr and pr.get("isDraft") and not stacked_waiting:  # a blocked review left it a draft
         if "/" in item:
             task.require_active(item, top)
-        _gh(top, "pr", "ready", str(pr["number"]))
+        _gh(top, "pr", "ready", str(pr["number"]), item=item)
     # Main can move during checks; DRAFT also hides an up-to-date requirement until ready.
     pr = _pull_request(top, branch) or pr
     _merge_default(top, item, branch, default, pr, cfg, publish=False)
@@ -679,8 +680,8 @@ def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False) 
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:
-    """"human" for migrate, adopt and the merge switch's fix, else the repo's merge setting."""
-    return "human" if state.get("kind") in ("migrate", "adopt") or state.get("why") == WHY else repo.merge_setting(top)
+    """"human" for adoption and the merge switch's fix, else the repo's merge setting."""
+    return "human" if state.get("kind") == "adopt" or state.get("why") == WHY else repo.merge_setting(top)
 
 
 def _worktree(item: str, *, tool: str | None = None) -> Path:
@@ -717,12 +718,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
             and state.get("kind") == "fix" and repo.ITEM.fullmatch(parent) and task._merged(target, parent, top))
             and repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode == 0):
         target = repo.git("rev-parse", target, cwd=top)
-        remote_ref = f"refs/heads/{branch}"
-        remote = repo.git("ls-remote", "--heads", "origin", remote_ref, cwd=top)
-        lease = remote.split()[0] if remote else ""
-        if lease and repo.run("git", "merge-base", "--is-ancestor", lease, original, cwd=top).returncode:
-            repo.refuse(REFUSALS["replay_remote"], branch=branch, item=item)
         baseline = replay_baseline(top, item, base, target, original)
+        lease = replay_lease(top, item, branch, original, REFUSALS["replay_remote"])
         merged = repo.run("git", "merge-tree", "--write-tree", "--name-only", "-z",
                           "--no-messages", baseline, original, cwd=top)
         if merged.returncode not in (0, 1):
@@ -732,6 +729,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                 top, tree=tree, files=files, ours=original, incoming=target)):
             repo.refuse(REFUSALS["replay_conflict"], default=default, files=", ".join(files),
                         item=item)
+        # The original commits need a ref even if close stops before making the remote tag.
+        repo.git("update-ref", replay_backup_ref(branch, original), original, cwd=top)
         # Pin the rebase against the developer's Git settings: no recreated merges, the engine that
         # keeps empty commits, no autostash and no moving of other branches.
         done = repo.run("git", "rebase", "--merge", "--no-rebase-merges", "--no-autostash",
@@ -913,27 +912,11 @@ def _save(top: Path, item: str, state: dict[str, Any], message: str, *paths: str
     repo.commit_state(message, repo.state_path(item), *paths, top=top)
 
 
-def _gh(top: Path, *args: str) -> str:
-    done = repo.run("gh", *args, cwd=top)
-    if done.returncode:
-        if args[:2] == ("pr", "edit") and "--body-file" in args:
-            problem = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()
-            action = ("wait for GitHub's rate limit to reset"
-                      if re.search(r"rate[ -]?limit|HTTP\s+429", problem, re.I)
-                      else "fix the GitHub problem")
-            repo.refuse(REFUSALS["publish"], problem=problem, action=action)
-        if done.stderr.strip() == repo.REFUSALS["no_github"][0]:
-            repo.refuse(repo.REFUSALS["no_github"])
-        raise subprocess.CalledProcessError(done.returncode, ["gh", *args], done.stdout,
-                                            done.stderr)
-    return done.stdout
-
-
-def _draft(top: Path, *args: str) -> str:
+def _draft(top: Path, *args: str, item: str) -> str:
     """A gh call that makes the pull request a draft. Where the repo allows no drafts (a private
     repo on GitHub's free plan) it says so and returns ""; any other refusal still fails."""
     try:
-        return _gh(top, *args)
+        return _gh(top, *args, item=item)
     except subprocess.CalledProcessError as error:
         if "draft pull requests are not supported" not in error.stderr.lower():
             raise
@@ -974,7 +957,7 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
     if body != (pr.get("body") or ""):
         path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
         path.write_bytes(body.encode("utf-8"))
-        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path))
+        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path), item=item)
     return body
 
 
@@ -1011,15 +994,15 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     body_file = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
     if pr is None:
         title, why, summary = _title(top, item, state)
-        notes = f"{state['notes']}\n\n" if state.get("notes") else ""  # migrate's plan
+        notes = f"{state['notes']}\n\n" if state.get("notes") else ""
         body_file.write_bytes(_bounded_body(f"Why: {why}\nDone when: {summary}\n\n{notes}{block}\n").encode("utf-8"))
         create = ("--base", default, "--head", branch, "--title", title, "--body-file",
                   str(body_file))
         if "/" in item:
             task.require_active(item, top)
-        url = _draft(top, "pr", "create", "--draft", *create) if draft else ""
+        url = _draft(top, "pr", "create", "--draft", *create, item=item) if draft else ""
         is_draft = bool(url)
-        url = url or _gh(top, "pr", "create", *create)
+        url = url or _gh(top, "pr", "create", *create, item=item)
         print(f"Opened the pull request: {url.strip()}")
         number = int(url.strip().rsplit("/", 1)[1])
         repo.record_event(top, item, "pull request published", number=number)
@@ -1031,9 +1014,9 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
                and event.get("number") == pr["number"] for event in time_records.read(top, "events")):
         repo.record_event(top, item, "pull request published", number=pr["number"])
     if draft and not pr.get("isDraft"):
-        _draft(top, "pr", "ready", str(pr["number"]), "--undo")
+        _draft(top, "pr", "ready", str(pr["number"]), "--undo", item=item)
     body = pr.get("body") or ""
-    marked = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
+    marked = re.compile(re.escape(pr_block.BEGIN) + ".*?" + re.escape(pr_block.END), re.S)
     new = (marked.sub(lambda _: block, body, count=1) if marked.search(body)
            else f"{body.rstrip()}\n\n{block}\n")
     _, _, summary = _title(top, item, state)
@@ -1041,7 +1024,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     new = _bounded_body(new)
     if new != body:
         body_file.write_bytes(new.encode("utf-8"))
-        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_file))
+        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_file), item=item)
         print("Updated the pull request's review block.")
     return {**pr, "body": new}
 
@@ -1080,8 +1063,8 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
     def outcome(match: re.Match[str]) -> str:
         try:
             data = json.loads(match[1])
-            return "Forge-story-done: " + json.dumps({"key": clip(data["key"], 512),
-                                                       "outcome": clip(data["outcome"], 2048)})
+            record = {"key": clip(data["key"], 512), "outcome": clip(data["outcome"], 2048)}
+            return "Forge-story-done: " + json.dumps(record | ({"queued_default": True} if data.get("queued_default") else {}))
         except (ValueError, KeyError, TypeError):
             return ""
 
@@ -1099,7 +1082,7 @@ def _bounded_body(body: str, *, suffix: str = "") -> str:
             if excess <= 0:
                 break
             line = lines[index]
-            if line.rstrip() in (BEGIN, END) or line.startswith(
+            if line.rstrip() in (pr_block.BEGIN, pr_block.END) or line.startswith(
                     ("<!-- forge:time-record ", "Forge-story-done:", "Human touches: ")):
                 continue
             keep = max(minimum, 64 if index in essential else 0)

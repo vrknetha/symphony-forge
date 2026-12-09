@@ -157,7 +157,7 @@ if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and ar
     failure = here / "gh-fail-pr-edit-once"
     if failure.exists():
         failure.unlink()
-        answer("", 1, "error connecting to api.github.com\\n")
+        answer("", 1, "HTTP 502: Bad Gateway\\n")
     for path in here.glob("pr-*.json"):
         data = json.loads(path.read_text("utf-8"))
         if data.get("number") == int(args[2]):
@@ -502,7 +502,9 @@ def test_7_runner_uses_independent_reviewer_or_reports_blocker(
     with monkeypatch.context() as start:
         start.delenv("FORGE_NO_RUNNER")
         assert land.repo.forge("lanes").returncode == 0
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+    # The lock file can exist before the runner acquires the lock.
+    _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path),
+              timeout=45, detail=lambda: _runner_log(land))
     engines = [args[args.index("--engine") + 1]
                for args in (call["args"] for call in land.review_calls())]
     merged = land.repo.bin / "merged-fix-tidy-readme"
@@ -680,9 +682,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert done.returncode == 0, done.stderr
         _wait_for(lambda: (land.repo.bin / "merged-fix-retry-fix").exists() and _runner_exited(tmp_path))
         log = _runner_log(land)
-        # Prove the first land run failed with GitHub unavailable and a second land run succeeded.
-        assert log.count("Building retry-fix.") >= 2 or log.count("Closing retry-fix.") >= 2, log
-        assert "GitHub did not answer" in log or "error connecting to" in log, log
+        # The first land run stops at the queue lookup before it can build.
+        assert "GitHub did not answer" in log and "Building retry-fix." in log, log
+        assert log.index("GitHub did not answer") < log.index("Building retry-fix."), log
         return
 
     if case == "failed_land_no_restart_loop":

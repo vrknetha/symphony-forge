@@ -130,8 +130,9 @@ any other file stops close for the worker to resolve. While waiting for checks, 
 if GitHub reports a conflicting pull request: GitHub runs no checks on it. Rerun close to bring
 in the default branch. Land retries close once itself, including a conflict during its merge check
 wait; if the merge needs a person, it stops with close's existing conflict next step.
-If GitHub refuses a pull request body update, close stops after one attempt, including during a
-history retry. Wait for a rate limit to reset, or fix the reported problem, then retry the command.
+If a network interruption hides the result of a pull request write, Forge reads GitHub before it
+retries. If GitHub accepted the write, Forge uses it. If the read fails, Forge shows the missing
+evidence and the command to resume. For other refusals, follow the action in the message.
 Close and CI rerun pytest files once only after a test-body timeout or loss of a test process.
 An assertion, setup, teardown or collection failure stops the run without a retry. After process loss,
 the retry includes unfinished tests. A second failure still stops the run. A failure without
@@ -190,8 +191,9 @@ Local mode has no scheduled job; after the last product merge for a release or s
 start `forge test --full` at once in the main checkout when full-run proof is required.
 Prepare notes while it runs and wait for that same command to finish. For the daily run outside
 a release or sign-off, run it when `forge next` says it is due and the machine is quiet.
-A green full run on the latest default-branch
-commit is required before pushing a release tag. Client sign-off can reuse a green full run
+A release tag must point to a commit in the default branch's first-parent history.
+That exact commit needs a passing full run. Later merges can continue while the run finishes.
+Client sign-off can reuse a green full run
 within the latest ten default-branch commits when only exact `forge sync` output or records
 under `.factory/`, `plans/` or `docs/decisions/` changed on the default branch.
 App, test or lock-file changes on the default branch need a fresh full run.
@@ -199,7 +201,7 @@ An app repair on the sign-off branch can use the default branch's green run.
 A failed latest full run still blocks.
 Earlier clients need no migration, and accepted sign-off records stay valid. Everyday merges do
 not wait for a full run.
-In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and merge freeze.
+In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and release notes check.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
 A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
 Done when. Merging the repair requests one new full run on the default branch.
@@ -391,6 +393,10 @@ When `forge land` stops after its one fix round or on a check it cannot fix, jud
 them the same way: dismiss with evidence, or `forge work <item>`, then `forge land <item>` again.
 A failed CI job gets one retry per pushed head only for runner loss, cancellation or timeout.
 An assertion failure needs a repair. Forge's review check follows review recovery, never this retry.
-When GitHub has not started that
-re-run in time, land stops; run `forge land <item>` again, which closes again and runs a fix
-round if the check is still red.
+Close retries the selected reviewer after temporary capacity or connection failures. Unreadable
+review replies still control fallback and `review_backup`. If the selected reviewer's retries
+run out, the review stays pending.
+If GitHub takes time to start the retry, Forge waits for the same attempt on resume. If the last
+attempt also ends in a confirmed interruption, Forge waits for fresh checks on the same revision.
+Run `forge land <item>` or `forge close <item>` as shown. Forge reuses saved review and test results
+for the same revision and starts a fix round only when the evidence calls for a repair.

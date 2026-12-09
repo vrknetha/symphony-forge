@@ -130,6 +130,8 @@ def test_5_release_push_lists_open_and_shipping_ideas_and_warns_on_unreadable_li
     assert "Warning: the open idea list could not be read" in warned.stdout + warned.stderr
     assert "The release goes ahead." in warned.stdout + warned.stderr
 
+    # The previous tag is on main, but its commit has no full-run proof.
+    _set_status(gh, repo.git("rev-parse", "v1.0.0"), None)
     refused = push("v1.0.0")
     assert refused.returncode != 0
-    assert "latest commit of main" in refused.stderr
+    assert "The release commit has no green full test run." in refused.stderr

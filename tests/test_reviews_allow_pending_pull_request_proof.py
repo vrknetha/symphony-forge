@@ -25,7 +25,8 @@ def test_1_review_defers_pending_pr_check_proof_but_keeps_failed_or_absent_proof
                              "The image scan pull request check proves the image is safe", "--kind", "mechanical")
     assert started.returncode == 0, started.stdout + started.stderr
     where = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
-    env.commit(where, "README.md", "# Scan the client image\n", "Describe the scan")
+    env.commit(where, "README.md", "# Scan the client image\n",
+               "Describe the scan\n\nProof list:\n- Done when: check: The README identifies the client image scan.")
     env.checks(GREEN + [run("image scan", None, "in_progress")])
     closed = env.close("scan-the-client-image")
     assert closed.returncode != 0

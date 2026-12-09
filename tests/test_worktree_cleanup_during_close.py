@@ -13,7 +13,7 @@ from test_train_land_all import _all, _ready, client, env, train  # noqa: F401
 
 @pytest.mark.platform
 @pytest.mark.timeout(360)
-def test_1_a_merge_train_keeps_the_worktree_until_close_finishes(train, monkeypatch):
+def test_1_land_keeps_the_worktree_until_close_finishes(train, monkeypatch):
     env = train
     _ready(env, monkeypatch, ("aa", "bb"))
     tree = worktree(env.repo, "fix/aa")
@@ -42,7 +42,6 @@ if os.environ.get("PAUSE_AA_CLOSE") and args[:4] == ["pr", "list", "--head", "fi
         assert (env.repo.bin / "close-paused").exists()
         done = _all(env)
         assert done.returncode == 0, done.stdout + done.stderr
-        assert "Train: the combined check passed. Forge merges 2 changes in order." in done.stdout
         assert "aa merged." in done.stdout
         assert tree.is_dir(), done.stdout + done.stderr
         assert "Forge kept its worktree while another command uses it." in done.stdout

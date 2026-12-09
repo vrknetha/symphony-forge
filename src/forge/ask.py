@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from forge import antigravity, claude_sdk, codex, doctor, machine, repo, roles, routing, story
+from forge import agent_tools, antigravity, claude_sdk, codex, doctor, machine, repo, roles, routing
 
 COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
     "help": "Ask Codex, Claude or Gemini a question in a read-only turn", "position": 25,
@@ -38,18 +38,15 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
     """Run one read-only turn and return the model's reply apart from queue output."""
     cfg = routing.routed(top, repo.config(top))
     family, model, level = _choose(cfg, requested, effort)
-    if family == "codex":
-        if problem := codex.sdk_problem(reuse=True):  # a Claude-only repo never installed it
-            if not install_missing:
-                raise repo.Refused(problem, "")
-            codex.install()
-    elif family == "claude":
-        if problem := claude_sdk.sdk_problem():
-            if not install_missing:
-                raise repo.Refused(problem, "")
-            claude_sdk.install()
-    else:
-        antigravity.ready(cfg, "ask", False)
+    driver = agent_tools.tool(family)
+    if problem := driver.health():
+        if driver.route == "cli":
+            repo.refuse((problem, antigravity.INSTALL))
+        if not install_missing:
+            raise repo.Refused(problem, "")
+        (codex if family == "codex" else claude_sdk).install()
+    if driver.route == "cli":
+        repo.worker_models(cfg, "ask", family)
         model = "default" if model is None else model
         level = "high" if level is None else level
 
@@ -62,8 +59,8 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
              else machine.agent_slot(top, "ask", None, model, level))
     with place:
         if family == "codex":
-            ran = codex.run(top, item, "Ask", "Ask", question, "read-only",
-                            model=model, effort=level, echo=False)
+            ran = driver.read_only(top, item, question, kind="Ask", name="Ask",
+                                   model=model, effort=level, echo=False)
             if ran["status"] != "completed":
                 ended = [line for line in repo.work_log(top, item).read_text("utf-8", errors="replace").splitlines()
                          if line.startswith("Codex ended the turn")]
@@ -72,13 +69,14 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
         elif family == "claude":
             flags = [*(["--model", model] if model else []), *(["--effort", level] if level else [])]
             with contextlib.redirect_stdout(io.StringIO()):
-                done = story._sdk_read(top, item, flags, question, question, None, "", 1, lambda _: None)
+                done = driver.read_only(top, item, question, models=flags, fresh_prompt=question,
+                                        resume=None, why="", round_number=1, on_thread=lambda _: None)
             if done.returncode:
                 raise repo.Refused(doctor._last(done), again)
             text = (done.stdout or "").strip()
         else:
-            done = antigravity.read(top, item, {"model": model, "effort": level}, question, question,
-                                    kind="ask", again=again, exact_effort=effort is not None)
+            done = driver.read_only(top, item, question, models={"model": model, "effort": level},
+                                    fresh=question, kind="ask", again=again, exact_effort=effort is not None)
             text = (done.stdout or "").strip()
     if family != "codex":
         log = repo.work_log(top, item)

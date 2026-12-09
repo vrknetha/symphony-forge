@@ -268,6 +268,7 @@ def now():
 
 def step_gates(env):
     """A held build edits land.py, then waits at its launch's own gate: release-<folder>-<n>."""
+    env.repo.enable_claude_sdk()
     sdk = env.repo.bin / "claude_agent_sdk" / "__init__.py"
     marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
     sdk.write_text(sdk.read_text("utf-8").replace(marker,

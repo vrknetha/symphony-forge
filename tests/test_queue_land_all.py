@@ -25,7 +25,7 @@ from test_story import worktree
 # GitHub would, and every other call answered by the stub's queued responses.
 GH = '''#!PYTHON
 import json, pathlib, subprocess, sys, tempfile, time, zlib
-from json_log import append_json
+from json_log import append_json, write_snapshot
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = REMOTE
@@ -39,7 +39,8 @@ def answer(out, code=0):
 
 
 if args[:2] == ["api", "rate_limit"]:
-    answer(json.dumps({"resources": {name: {"remaining": 50000, "reset": int(time.time()) + 3600}
+    answer(json.dumps({"resources": {name: {"remaining": 100000, "limit": 100000,
+                                            "reset": int(time.time()) + 3600}
                                      for name in ("core", "graphql")}}))
 
 
@@ -68,11 +69,18 @@ def pr(key):
 
 def save(found, **change):
     found = {**found, **change}
-    (here / ("pr-%d.json" % found["number"])).write_text(json.dumps(found))
+    write_snapshot(here / ("pr-%d.json" % found["number"]), json.dumps(found))
 
 
 def checks_file(key):
     return here / ("checks-" + key.replace("/", "-") + ".txt")
+
+
+def field(name):
+    for index, value in enumerate(args[:-1]):
+        if value in ("-f", "-F") and args[index + 1].startswith(name + "="):
+            return args[index + 1].split("=", 1)[1]
+    return None
 
 
 if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:  # a commit's own checks, if set
@@ -86,6 +94,36 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:  # a commit's own
             if head == sha and own.exists():
                 answer(own.read_text())
 if args[:2] == ["api", "graphql"]:
+    query = field("query") or ""
+    if "enqueuePullRequest" in query:
+        number = (field("id") or "").removeprefix("PR_")
+        head = field("head")
+        found = pr(number)
+        if (not (here / "merge-queue-enabled").exists() or not found
+                or found["state"] != "OPEN" or found["headRefOid"] != head):
+            answer(json.dumps({"errors": [{"message": "The queued pull request head changed."}]}), 1)
+        entry = {"id": "QUEUE_ENTRY_%s" % number, "head": head}
+        (here / ("queue-%s.json" % number)).write_text(json.dumps(entry))
+        append_json(here / "queue-admissions.jsonl", {"number": number, "head": head})
+        answer(json.dumps({"data": {"enqueuePullRequest": {"mergeQueueEntry": {"id": entry["id"]}}}}))
+    if "mergeQueue" in query and "pullRequest(number:" in query:
+        number = field("number")
+        found = pr(number)
+        if not found:
+            answer(json.dumps({"errors": [{"message": "Pull request not found."}]}), 1)
+        queue_path = here / ("queue-%s.json" % number)
+        entry = json.loads(queue_path.read_text()) if queue_path.exists() and found["state"] == "OPEN" else None
+        if entry and entry["head"] != found["headRefOid"]:
+            entry = None
+        removed_path = here / ("queue-removal-%s.json" % number)
+        removed = json.loads(removed_path.read_text()) if removed_path.exists() else []
+        answer(json.dumps({"data": {"repository": {
+            "mergeQueue": {"id": "QUEUE"} if (here / "merge-queue-enabled").exists() else None,
+            "pullRequest": {"id": "PR_%s" % number, "state": found["state"],
+                            "headRefOid": found["headRefOid"], "url": found["url"],
+                            "body": found.get("body", ""),
+                            "mergeQueueEntry": entry,
+                            "timelineItems": {"nodes": removed}}}}}))
     # The board's open pull requests.
     nodes = []
     for path in sorted(here.glob("pr-*.json")):
@@ -120,6 +158,14 @@ if args[:2] == ["pr", "create"]:
     save({"number": number, "headRefName": branch, "baseRefName": "main", "title": "Change " + branch,
           "isDraft": "--draft" in args, "body": "", "url": url})
     answer(url + "\\n")
+if args[:2] == ["pr", "edit"]:
+    found = pr(args[2])
+    if found is None:
+        answer("no pull requests found", 1)
+    body = pathlib.Path(args[args.index("--body-file") + 1]).read_text("utf-8")
+    save({key: found[key] for key in ("number", "headRefName", "baseRefName", "title", "url")},
+         body=body, isDraft=found.get("isDraft", False))
+    answer("")
 if args[:2] == ["pr", "ready"]:
     found = pr(args[2])
     save({key: found[key] for key in ("number", "headRefName", "baseRefName", "title", "body", "url")},
@@ -138,12 +184,15 @@ if args[:2] == ["pr", "merge"]:
     found = pr(args[2])
     if found is None or found["state"] == "MERGED" or found["headRefOid"] != head:
         answer("", 1)
+    body = sys.stdin.read()
     for attempt in range(5):  # two merges at once: the later push retries on the newer main
         checkout = tempfile.mkdtemp(dir=here)
         subprocess.run(["git", "clone", "-q", remote, checkout], check=True)
+        commit = ["commit", "-q", "-m", args[args.index("--subject") + 1]]
+        if body:
+            commit.extend(("-m", body))
         for step in (["fetch", "-q", "origin", found["headRefName"]],
-                     ["merge", "-q", "--squash", "FETCH_HEAD"],
-                     ["commit", "-q", "-m", args[args.index("--subject") + 1]]):
+                     ["merge", "-q", "--squash", "FETCH_HEAD"], commit):
             if subprocess.run(["git", *step], cwd=checkout, capture_output=True).returncode:
                 answer("Pull request is not mergeable: the merge commit cannot be cleanly created.", 1)
         if not subprocess.run(["git", "push", "-q", "origin", "main"], cwd=checkout,
@@ -296,6 +345,27 @@ def _first(env, *prefix: str, contains: str = "") -> int:
                 and (not contains or contains in call))
 
 
+def _queue_admissions(env) -> list[dict]:
+    path = env.repo.bin / "queue-admissions.jsonl"
+    return list(map(json.loads, path.read_text("utf-8").splitlines())) if path.exists() else []
+
+
+def _confirm_queue_removal(env, number: str, head: str) -> None:
+    (env.repo.bin / f"queue-{number}.json").unlink(missing_ok=True)
+    (env.repo.bin / f"queue-removal-{number}.json").write_text(json.dumps([{
+        "id": f"REMOVED_{number}_{head[:8]}", "reason": "failed_checks"}]), "utf-8")
+
+
+def _confirm_github_merge(env, number: str, head: str) -> None:
+    """Let GitHub merge before Forge handles its result."""
+    body = json.loads((env.repo.bin / f"pr-{number}.json").read_text("utf-8"))["body"]
+    command = [str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
+               "Merged on GitHub", "--body-file", "-", "--match-head-commit", head]
+    done = subprocess.run(command, cwd=env.repo.path, input=body, text=True, capture_output=True,
+                          env={**os.environ, "PATH": str(env.repo.bin) + os.pathsep + os.environ["PATH"]})
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypatch):
     env = client
     machine_cores(env.repo, 4)  # two agent places for three changes
@@ -365,7 +435,8 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
     assert env.repo.git("rev-parse", "HEAD", cwd=started) == untouched, out + err + refused
     assert len(env.gh_calls("pr", "merge")) == 3, out + err + refused
     assert not cherry.exists(), out + err + refused
-    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none", lines[-1]), out + err + refused
+    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none"
+                        r" · Left out \(3\): busy, draft, gone", lines[-1]), out + err + refused
     # The close waiting for CI was killed: the next run takes its change again.
     (env.repo.bin / "checks-fix-busy.txt").unlink()
     again = _all(env)
@@ -449,10 +520,11 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
     assert "flaky merged." in lines, done.stdout
     assert not env.gh_calls("pr", "merge", _number("fix/broken"))
     summary = next(n for n, line in enumerate(lines) if line.startswith("Merged ("))
-    # Previously the batch stopped before work. It now spends its one repair round,
-    # then gives work as the next step if CI still fails.
-    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (1): broken",
-                               "- broken: Checks failed on the pull request: tests.", "  Next: forge work broken"], done.stdout
+    # A second runner interruption leaves the item waiting for fresh checks.
+    assert "Fix round " not in done.stdout
+    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (0): none · Waiting (1): broken",
+                               "- broken: Evidence is pending: fresh GitHub checks for this revision are missing.",
+                               "  Next: forge land broken"], done.stdout
 
 
 def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
@@ -530,3 +602,100 @@ def test_5_a_human_merge_run_closes_all_and_lists_them_oldest_first(client, monk
     url = "https://github.com/acme/shop/pull/{}".format
     assert lines[-1] == (f"Merged (0): none · Ready to merge (2): aa {url(_number('fix/aa'))}, "
                          f"bb {url(_number('fix/bb'))} · Needs you (0): none"), done.stdout
+
+
+@pytest.mark.parametrize(("command", "target"), [
+    pytest.param("merge", "queued", id="merge"),
+    pytest.param("land", "queued", id="land_named"),
+    pytest.param("land", "--all", id="land_all"),
+])
+def test_6_github_queue_lifecycle(client, monkeypatch, command, target):
+    """GitHub owns queued checks; retries leave active or rejected heads open until a merge confirms."""
+    env = client
+    where = _fix(env, monkeypatch, "queued", 1, {"queued.py": "value = 'first'\n"})
+    closed = env.close("queued")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    number = _number("fix/queued")
+    first_head = env.repo.git("rev-parse", "HEAD", cwd=where)
+    (env.repo.bin / "merge-queue-enabled").touch()
+    (env.repo.bin / "checks-fix-queued.txt").write_text(
+        "".join(json.dumps(row) + "\n" for row in GREEN), "utf-8")
+
+    admitted = env.repo.forge(command, target)
+    queued_line = f"queued is queued on GitHub: https://github.com/acme/shop/pull/{number}"
+    assert admitted.returncode == 0, admitted.stdout + admitted.stderr
+    assert queued_line in admitted.stdout, admitted.stdout + admitted.stderr
+    assert _queue_admissions(env) == [{"number": number, "head": first_head}]
+    assert where.exists(), admitted.stdout + admitted.stderr
+    assert not env.gh_calls("pr", "merge")
+
+    pending = env.repo.forge(command, target)
+    assert pending.returncode == 0, pending.stdout + pending.stderr
+    assert queued_line in pending.stdout, pending.stdout + pending.stderr
+    assert _queue_admissions(env) == [{"number": number, "head": first_head}]
+    assert where.exists(), pending.stdout + pending.stderr
+    assert not env.gh_calls("pr", "merge")
+
+    _confirm_queue_removal(env, number, first_head)
+    stopped = env.repo.forge(command, target)
+    stopped_output = stopped.stdout + stopped.stderr
+    assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+    assert f"GitHub removed the pull request after its queue checks failed: https://github.com/acme/shop/pull/{number}." in stopped_output
+    assert "open the pull request timeline, fix the failure, then run forge close queued" in stopped_output
+    assert _queue_admissions(env) == [{"number": number, "head": first_head}]
+    assert where.exists(), stopped.stdout + stopped.stderr
+    assert not env.gh_calls("pr", "merge")
+
+    env.commit(where, "queued.py", "value = 'fixed'\n", "Fix the queued check")
+    (env.repo.bin / "checks-fix-queued.txt").write_text(
+        "".join(json.dumps(row) + "\n" for row in GREEN), "utf-8")
+    corrected = env.close("queued")
+    assert corrected.returncode == 0, corrected.stdout + corrected.stderr
+    second_head = env.repo.git("rev-parse", "HEAD", cwd=where)
+    requeued = env.repo.forge(command, target)
+    assert requeued.returncode == 0, requeued.stdout + requeued.stderr
+    assert queued_line in requeued.stdout, requeued.stdout + requeued.stderr
+    assert _queue_admissions(env) == [{"number": number, "head": first_head},
+                                      {"number": number, "head": second_head}]
+    assert where.exists(), requeued.stdout + requeued.stderr
+    assert not env.gh_calls("pr", "merge")
+
+    _confirm_github_merge(env, number, second_head)
+    merged = env.repo.forge(command, target)
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    assert not where.exists(), merged.stdout + merged.stderr
+    assert env.repo.git("show", "origin/main:queued.py", cwd=env.repo.path) == "value = 'fixed'"
+    assert "Forge-merged: queued" in env.repo.git("show", "-s", "--format=%B", "origin/main",
+                                                 cwd=env.repo.path)
+    assert len(env.gh_calls("pr", "merge")) == 1
+    assert len(_queue_admissions(env)) == 2
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("merger", ["agent", "human"])
+def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeypatch, merger):
+    """A batch skips a retained worktree after its pull request has been dealt with."""
+    env = client
+    if merger == "human":
+        _settings(env, merge="human")
+    where = _fix(env, monkeypatch, "kept", 1, {"kept.py": "value = 1\n"})
+    _fix(env, monkeypatch, "draft", 2, {"draft.py": "value = 2\n"}, status="started")
+    closed = env.close("kept")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    note = where / "local.txt"
+    note.write_text("Keep my work\n", encoding="utf-8")
+    if merger == "agent":
+        merged = env.repo.forge("merge", "kept")
+        assert merged.returncode == 0, merged.stdout + merged.stderr
+        assert "uncommitted local files" in merged.stdout
+    else:
+        head = env.repo.git("rev-parse", "HEAD", cwd=where)
+        _confirm_github_merge(env, _number("fix/kept"), head)
+
+    for selection in (("--all",), ("kept", "draft")):
+        done = env.repo.forge("land", *selection)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "Left out kept: its pull request already merged." in done.stdout.splitlines(), done.stdout
+        assert "Starting kept." not in done.stdout.splitlines(), done.stdout
+        assert "Merged (0): none" in done.stdout, done.stdout
+    assert note.read_text(encoding="utf-8") == "Keep my work\n"
