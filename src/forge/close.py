@@ -760,7 +760,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
     if (trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING"
             and (pr or {}).get("mergeStateStatus") != "BEHIND"):
         return
-    done = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top)
+    done = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
+                    env={**os.environ, "LC_ALL": "C"})
     if done.returncode == 0:
         return sync.refresh_merged_guides(top, original)
     files = repo.git("diff", "--name-only", "--diff-filter=U", cwd=top).splitlines()
