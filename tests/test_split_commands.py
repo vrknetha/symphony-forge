@@ -23,6 +23,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Sign-off review stops add owner choices to decision accept, keeping the exact help contract.
 # Root help used to show one list, including internal routes. The public
 # sections replace that list, and direct help remains in this same matrix.
+# Ask now describes same-family continuation and read-only turns.
 HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '\n'
                    'Forge takes a story from approval to a merged pull request.\n'
@@ -36,7 +37,8 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '  next      Say where things stand and give the exact next command\n'
                    '  board     Open the live board page on this computer\n'
                    "  lanes     Show this release's machine-wide runs\n"
-                   '  ask       Ask Codex, Claude or Gemini a question in a read-only turn\n'
+                   '  ask       Continue the last conversation in this checkout and model family.\n'
+                   '            Every turn is read-only.\n'
                    '  work      Run the configured worker on a task or fix\n'
                    '  test      Run tests in the machine test lane; --change selects related tests\n'
                    '            and checks\n'
