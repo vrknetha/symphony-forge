@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/antigravity.py",
     "src/forge/doctor.py",
@@ -18,13 +19,25 @@
     "tests/test_squashed_worktree_cleanup.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T06:55:09.385146+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T07:21:28.460885+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "f23ff4a0422732b263e0fe97494795b0243aebb0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge leaves Antigravity data on disk after work finishes, and folders from 147 merged items helped fill the owner\u2019s disk and stop all work."
+  "why": "Forge leaves Antigravity data on disk after work finishes, and folders from 147 merged items helped fill the owner\u2019s disk and stop all work.",
+  "worker": "codex"
 }
