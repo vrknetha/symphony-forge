@@ -39,8 +39,10 @@ def test_1_land_and_close_retry_a_failed_default_branch_fetch(land, fake_clock, 
 
 @pytest.mark.parametrize("failures", [2, 4])
 def test_2_close_retries_only_within_the_connection_window(env, fake_clock, failures):
-    # Bad-answer tests cover ambiguous write receipts. This DNS error precedes the write.
+    # The dial failure must reach the publication check before the next write.
     item, _ = env.start_fix()
+    lookup = ("pr", "list", "--head", f"fix/{item}", "--base", "main")
+    env.gh.respond(*lookup, stdout="[]")
     gh = env.repo.bin / "gh"
     source = gh.read_text("utf-8").replace('responses = here / "gh-responses.json"', f'''
 if args[:2] == ["pr", "create"]:
@@ -57,12 +59,17 @@ responses = here / "gh-responses.json"
 
     done = env.close(item)
     times = json.loads((env.repo.bin / "create-times.json").read_text("utf-8"))
+    calls = [call[:2] for call in env.gh_calls()
+             if call[:2] == ["pr", "create"] or call[:len(lookup)] == list(lookup)]
     if failures == 2:
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Opened the pull request" in done.stdout
         assert len(times) == 3
+        assert calls == [["pr", "create"], ["pr", "list"]] * 2 + [["pr", "create"]]
         assert 1 <= times[1] - times[0] < times[2] - times[1]
     else:
         assert done.returncode == 1, done.stdout + done.stderr
-        assert "no such host" in done.stderr
+        assert "Evidence is pending: confirmation of the pull request update is missing." in done.stderr
+        assert f"Next: forge close {item}" in done.stderr
         assert len(times) == 4
+        assert calls == [["pr", "create"], ["pr", "list"]] * 4
