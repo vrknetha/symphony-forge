@@ -128,7 +128,7 @@
     "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/antigravity.py",
     "src/forge/doctor.py",
@@ -155,13 +155,21 @@
     {
       "at": "2026-12-09T07:39:26.344419+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T07:41:46.922998+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "f23ff4a0422732b263e0fe97494795b0243aebb0",
-    "keys": {},
-    "round": null
+    "close": "bef4a967-1a38-4868-b111-29f6e505a0b5",
+    "head": "a5b82d5670bff84f003612e90d74d727b09bc4be",
+    "keys": {
+      "the open P0 not done: after merge or drop, forge removes the finished item\u2019s antigravity data, and upgrading clears old leftovers in src/forge/event_log.py": 1,
+      "the open P0 task worktree paths use <repo>-task-<key>-<task> instead of <repo>-<key>-<task> in src/forge/antigravity.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge leaves Antigravity data on disk after work finishes, and folders from 147 merged items helped fill the owner\u2019s disk and stop all work.",
