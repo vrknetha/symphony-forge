@@ -1,0 +1,30 @@
+{
+  "base": "fa558e7e44a3684838906c5442a38e09de08aad4",
+  "branch": "fix/forge-leaves-antigravity-data-on-disk-af",
+  "done_when": "After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers while preserving open items\u2019 data and shared profiles.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/antigravity.py",
+    "src/forge/doctor.py",
+    "src/forge/intake.py",
+    "src/forge/merge.py",
+    "src/forge/task.py",
+    "tests/test_drop_partly_merged_story.py",
+    "tests/test_fix_drop.py",
+    "tests/test_merge_command.py",
+    "tests/test_squashed_worktree_cleanup.py",
+    "tests/test_upgrade_to_installed_release.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T06:55:09.385146+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge leaves Antigravity data on disk after work finishes, and folders from 147 merged items helped fill the owner\u2019s disk and stop all work."
+}
