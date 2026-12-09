@@ -817,10 +817,12 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     polling.pop(key, None)
                 merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                # The land queue owns close work while it holds the repo lock.
                 merge_ready = {item for item, _, tree, _ in current_items
                                if item in merge_ready and (top, item) not in quiet
                                and (top, item) not in polling and (top, item) not in retries
-                               and not stops.stopped(top, item) and not stops.parked(top, item, tree)}
+                               and not stops.stopped(top, item) and not stops.parked(top, item, tree)
+                               and ((top, item) in running or _lock_free(top, "all"))}
                 for item, branch, tree, state in current_items:
                     key = (top, item)
                     disk_key = key
