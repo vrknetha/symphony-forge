@@ -27,14 +27,14 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/cli.py",
     "src/forge/repo.py",
     "src/forge/stops.py",
     "tests/test_land_starts_a_change_again_after_git_lock_collisions.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T15:16:09.971211+00:00",
@@ -48,13 +48,18 @@
     {
       "at": "2026-12-09T15:29:32.128138+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T16:02:52.075766+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "709c168aa2e3ceb84feaae54652842ddb481d684",
+    "close": "970bec09-b8a3-4f71-ab8d-bd01cc59ba84",
+    "head": "64e85f2a6366f0d043ac5e6c4e5061e45f1c402b",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "When two land runs fetch at the same time, a temporary lock on the remote branch reference can stop one run and send the owner to forge doctor.",
