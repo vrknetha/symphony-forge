@@ -1,6 +1,13 @@
 {
   "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
   "branch": "fix/forge-stores-a-story-s-ssh-plan-round-un",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25a86-c6b7-7013-ae16-812ee66cc1d1",
+    "head": null,
+    "start": "40c981cc5278756c7dd2d6e07080923d966e87e9"
+  },
   "done_when": "The first Next line gives a working forge read command that collects the finished plan from either the story path or the v1.2.58 fix path and continues to the cold read without rerunning the planner, and new rounds use the story path.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
