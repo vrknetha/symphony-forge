@@ -395,12 +395,20 @@ def test(args) -> int:
             if merges:
                 base = repo.git("merge-base", "--octopus", base,
                                 *(f"{commit}^1" for commit in merges), cwd=top)
-        command = review.close_test(top, base, closing=args.change)
+        shared_inputs = (closing and place == "ci" and os.environ.get("GITHUB_ACTIONS") == "true"
+                         and os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+                         and os.environ.get("FORGE_PR_SHARED_INPUTS") == "true")
+        if shared_inputs:
+            command = (cfg["test"] or cfg["fast_test"]).replace(
+                "{base}", repo.git("merge-base", base, "HEAD", cwd=top))
+        else:
+            command = review.close_test(top, base, closing=args.change)
         if not closing:
             command = skip_browser(top, command)
-        # CI groups reuse their own passes; explicit ungrouped commands always execute.
+        # Shared inputs bypass docs skipping and use the workflow's own reuse decision.
         status, report = review.test_run(top, command, base,
-                                        always=queue or not (closing and "FORGE_GROUPS" in os.environ),
+                                        always=queue or shared_inputs or not (
+                                            closing and "FORGE_GROUPS" in os.environ),
                                         closing=closing)
         print(report)
         return status
