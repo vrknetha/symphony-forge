@@ -7,7 +7,7 @@
 - In the same checkout, follow-up questions continue your last Forge conversation by default when you use the same model family. (Source: the owner's story request, 8 Dec 2026.)
 - Use `forge ask --new` to start fresh, or switch model families to start a new conversation in the selected family. (Source: the owner's story request, 8 Dec 2026.)
 
-Design: none (the existing command still takes a question and prints its answer, with no screen or separate flow).
+Design: none (the existing command still takes a question and prints its answer, with no screen or separate flow)
 
 ## Why
 
