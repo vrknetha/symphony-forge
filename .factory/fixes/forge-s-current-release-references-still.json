@@ -14,6 +14,48 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.59.md",
+      "file": "src/forge/release-notes/v1.2.59.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 1,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Gate: allowance reason does not match the diff (not every change is one version string)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5cbcc97763c023d8b945296eb04bea4de83f7e00b360bb7023445d863427327e",
+    "changed": "2328ff23a41d7b75cc2b1931c67496a5ba1945f9849aa60294b1ed90781b3148",
+    "commit": "c358ba03a5bf6dfea22587f2b5f46be7509f6429",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nRaise: Gate: an allowance that doesn't match.\nThe allowance in `.factory/fixes/forge-s-current-release-references-still.json:2` lets the fix go past the fix limit because \"each change is one version string\". The diff also adds content that is not a version string. `src/forge/release-notes/v1.2.59.md` is a new 47-line file with 30 change lines and 4 known-issue entries. Both guide copies, `.claude/skills/forge/SKILL.md:945-948` and `.codex/skills/forge/SKILL.md:945-948`, gain four known-issue paragraphs. The Done-when line asks for this content, so the content itself is fine. The problem is only that the reason recorded for the size allowance describes the change wrongly. A reader trusting it would skip reviewing the notes as prose. Fix: change the reason to say it covers the version bump plus the required v1.2.59 notes and the guide known issues that sync regenerates.\nCase: rare - a later reader relies on the allowance text to decide how much of the diff needs a content review.",
+        "file": "src/forge/release-notes/v1.2.59.md",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 1,
+        "priority": "P1",
+        "title": "Gate: allowance reason does not match the diff (not every change is one version string)",
+        "work": 1
+      }
+    ],
+    "id": "b1661e2b-d02c-450f-93f2-a5ae2d0eec38",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     ".claude-plugin/marketplace.json",
@@ -30,7 +72,7 @@
     "tests/test_split_ships.py",
     "tests/test_switch.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T12:18:52.956854+00:00",
@@ -40,6 +82,10 @@
       "at": "2026-12-09T12:20:29.568914+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:32:49.632969+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
