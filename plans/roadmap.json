@@ -978,6 +978,11 @@
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
       "order": 137
+    },
+    {
+      "key": "FORGE-NOMISS-1",
+      "title": "Every unfinished Forge item stays visible and keeps moving",
+      "order": 138
     }
   ],
   "epics": [

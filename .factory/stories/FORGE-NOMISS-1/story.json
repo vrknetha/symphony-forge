@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-NOMISS-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-09T17:29:46.147124+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Every unfinished Forge item stays visible and keeps moving",
+  "touch_tracking": true,
+  "touches": 0
+}
