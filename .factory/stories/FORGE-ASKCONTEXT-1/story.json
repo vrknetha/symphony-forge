@@ -17,6 +17,10 @@
     {
       "at": "2026-12-09T11:57:13.587750+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-09T12:05:34.809624+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep context across Forge questions",

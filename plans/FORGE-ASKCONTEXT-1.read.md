@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T11:57:13.261256+00:00
-seconds: 294.552
-read_hash: 97930c01ca87d5b02e9feb6d8cbe4595605d2e54
-round: 1
-passed: no
-doc_seen: 97930c01ca87d5b02e9feb6d8cbe4595605d2e54
+read_at: 2026-12-09T12:05:34.773960+00:00
+seconds: 132.828
+read_hash: 0ad9acbef98860ded8ce3e13a099eef5baba3cad
+round: 2
+passed: yes
+doc_seen: 0ad9acbef98860ded8ce3e13a099eef5baba3cad
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: d2d4c562dfd90c937343981adb3a5c5ba0563dd5
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -80,3 +80,27 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `plans/FORGE-ASKCONTEXT-1.md:31` places the per-worktree ask context record "in Forge's existing Git-local thread area" without naming the subfolder. `codex.tidy` (`src/forge/codex.py:886-891`) iterates `threads.rglob("*.*")` and unpacks `folder, item = base.relative_to(threads).as_posix().split("/", 1)`. Saving the record directly in `.git/forge/threads/` instead of under `.git/forge/threads/ask/` (via `codex._item_file(..., kind="Ask")` at `src/forge/codex.py:819-820`) causes `forge doctor` to crash with `ValueError`.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+8. Disputed keep 3: Splitting `src/forge/ask.py`'s `listing` edit (`CONTEXT`) from `docs/commands.md` and `src/forge/templates/skill.md` (`GUIDE`) breaks CI and review on `CONTEXT`, and leaves `GUIDE` unable to fix `tests/test_ask_effort.py:110`.
+   Raise: Plan gap
+   In `plans/FORGE-ASKCONTEXT-1.md:33, 41-42`, `CONTEXT` updates `src/forge/ask.py:15` (`--new` and its `listing` text) without `docs/commands.md` or `src/forge/templates/skill.md` in Scope, deferring both to `GUIDE` (`After: CONTEXT`). Three concrete failures follow at the current commit:
+   - `tests/test_split_page.py:20-27` (`test_4_sync_keeps_the_command_page_current`) runs `forge sync` and asserts `generated == (ROOT / "docs/commands.md")... "Command page is stale; run forge sync."` Updating `ask.py`'s `listing` without regenerating `docs/commands.md` in `CONTEXT` makes CI fail on `CONTEXT`'s pull request.
+   - `AGENTS.md`'s Review rule makes it a P1 if a changed command or option lacks a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md`, so `CONTEXT`'s pull request adding `--new` fails review without `skill.md`.
+   - `GUIDE`'s `Tests` cell (`plans/FORGE-ASKCONTEXT-1.md:42`) runs `tests/test_ask_effort.py::test_4_guide_and_listing_show_effort_and_old_settings_still_work`, whose line `tests/test_ask_effort.py:110` asserts the exact string `f"| `{usage}` |"` in `docs/commands.md` (`usage` omits `[--new]`). When `GUIDE` regenerates `docs/commands.md` with `[--new]`, that assertion fails while `tests/test_ask_effort.py` is outside `GUIDE`'s Scope.
+   Case: normal use - `CONTEXT` cannot pass `test_split_page.py` in CI or the `AGENTS.md` skill review gate, and `GUIDE` fails `test_ask_effort.py:110` without Scope to update it.
+   Gain 5, Work 1, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Disputed keep 5: Using `codex.hold(top, "<worktree key>-busy", "Ask")` emits a wrong `forge work <worktree key>-busy` refusal and Next command.
+   Raise: Plan gap
+   `plans/FORGE-ASKCONTEXT-1.md:34` pins `codex.hold(top, "<worktree key>-busy", "Ask")` to refuse a second concurrent Gemini ask. `codex.hold` (`src/forge/codex.py:870-873`) delegates to `round_notes.hold`, where `src/forge/round_notes.py:104` hardcodes `command = "read" if kind == "Grill" else "work"` and refuses with `codex.REFUSALS["busy"]` (`src/forge/codex.py:108-109`): `"forge work <worktree key>-busy is already running as process <pid>, and only one runs per item; wait for it to finish."` and `Next: forge work <worktree key>-busy`. `src/forge/round_notes.py` is outside `CONTEXT`'s Scope (`plans/FORGE-ASKCONTEXT-1.md:41`), so this lock tells the user the wrong command and leaks an internal worktree key instead of refusing with a plain-English ask-busy message and `again` (as `src/forge/antigravity.py:107-119` does with `codex._try_lock`).
+   Case: normal use - a second concurrent Gemini ask in the same checkout prints an invalid `forge work <worktree key>-busy` error and Next line.
+   Gain 4, Work 1, Harm 2
+   Disposition: keep - must prove all: add a test that proves it
+
+10. Advisory: `Notes` calls for editing a runner test that is not in `CONTEXT`'s Scope.
+    Raise: Plan gap
+    `plans/FORGE-ASKCONTEXT-1.md:49` states that the runner test suite is run without editing "except the one runner case that checks a builder-question answer leaves the saved ask record unchanged", but `tests/test_runner_answers_builder_questions.py` is listed only in `CONTEXT`'s `Tests` cell and not in `CONTEXT`'s `Scope` (`plans/FORGE-ASKCONTEXT-1.md:41`). Either add `tests/test_runner_answers_builder_questions.py` to `CONTEXT`'s Scope or place the runner-isolation check in `tests/test_ask_context.py`.
+    Gain 2, Work 1, Harm 1
