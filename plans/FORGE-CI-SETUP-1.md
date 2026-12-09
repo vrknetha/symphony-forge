@@ -1,15 +1,19 @@
 # Keep client CI setup through Forge upgrades
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: an upgrade can pause for a manual move · New moving parts: a CI setup file and a YAML parser
 
 ## What changes for you
 
-- New and adopted CI repos get a documented, client-owned place for setup steps that run before pull request and full-suite tests.
-- Existing CI repos get the same setup on upgrade, and Forge moves their hand-added steps there before regenerating the workflow.
+- New and adopted CI repos get a documented, client-owned `.forge/ci-setup.yml` file for steps that run before pull request and full-suite tests. (Source: the owner's CI setup request, 10 Dec 2026.)
+- Existing CI repos get the same setup on upgrade. Forge moves hand-added setup steps there before regenerating the workflow, or stops if it cannot move them safely. (Source: the owner's CI setup request, 10 Dec 2026.)
+
+Design: none (the change adds a CI setup file and uses the existing commands and test jobs).
 
 ## Why
 
 Upgrade runs sync, which regenerates the CI workflow from Forge settings and silently drops setup steps added directly to the workflow. In the reported upgrade, both test jobs lost the Terraform install step and failed.
+
+Today, teams have to save these steps before upgrading and reapply them to the generated workflow after sync.
 
 ## Done when
 
@@ -19,49 +23,54 @@ Upgrade runs sync, which regenerates the CI workflow from Forge settings and sil
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+An upgrade can pause if Forge cannot verify where a hand-added step belongs. Forge leaves the workflow and any saved setup intact so the maintainer can move the step and retry. A successful move is recorded in the upgrade commit and can be reverted with it.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Render `.forge/ci-setup.yml` through the same path used by init, adoption and sync. The optional file
+   accepts ordered GitHub Actions steps under `all`, `tests` and `full-suite`. Run `all` before any
+   job-specific steps. An absent file keeps the stock workflow. Insert the steps after Forge's runner
+   and tool setup and before the first test command in each enabled, Forge-managed test job. Honor
+   the pull request job's existing skip when it reuses test results, including in the merge queue,
+   and preserve each step's condition. Keep setup out of the review workflow and externally managed
+   full-suite jobs. Use the setup file from the candidate commit or index when Forge checks generated
+   files against a pull request or a staged change. Document one shared example and the job-specific
+   option. In one test with fresh and adopted CI repos, run a harmless setup step and the test
+   command from each emitted job, and have each test command require its own setup marker.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. Make the target release's `forge sync` inspect the existing generated test workflow before
+   writing it during an upgrade. Skip the comparison when there is no old workflow or when the
+   workflow already matches the expected generated result. If the current renderer cannot establish
+   the old stock output, use the previous pinned release's renderer with the pre-upgrade settings
+   and repo inputs, without writing files. Move only added standalone setup steps before the first
+   test command in `tests` or `full-suite` whose order and behavior can be preserved at the new
+   insertion point. Keep each job's step order, action inputs, environment and conditions. Check both
+   jobs before saving anything, then render from the saved setup. Run a real Forge upgrade from a
+   prior release workflow with Terraform steps in both jobs. Check the setup file and workflow on
+   the upgrade branch, then run sync again and check each step appears once before its test.
+
+3. Refuse before writing the workflow or setup file if Forge cannot verify the old stock workflow,
+   would lose a workflow behavior, or cannot reconcile the move with an existing setup file.
+   Examples include a modified built-in step, a step that depends on its old position, and an
+   unsupported job edit. Identify the job and step by name, ID or position where possible. If the
+   comparison cannot start, name the workflow and why. Tell the maintainer how to move the setup
+   and retry without printing step commands or values. Run a real upgrade with a movable step in
+   one job and a modified built-in step in the other. Verify the refusal names the modified step,
+   both files are byte-for-byte unchanged, and the upgrade does not commit or go to review.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| KEEP-SETUP | Keep test setup through sync and upgrade | One client-owned setup file for both test jobs, with a safe move on upgrade | 1, 2, 3 | `src/forge/ci_setup.py`, `src/forge/prcheck.py`, `src/forge/sync.py`, `pyproject.toml`, `uv.lock`, `src/forge/templates/brief.md`, `src/forge/templates/adopt-reference.md`, `.claude/skills/forge/adopt-reference.md`, `.codex/skills/forge/adopt-reference.md`, `tests/test_testplace_workflow.py`, `tests/test_ci_setup_upgrade.py` | `test_ci_setup_runs_before_both_test_jobs`, `test_upgrade_keeps_terraform_setup_after_sync`, `test_upgrade_refuses_unsafe_setup_without_writing` | FORGE-PRTEST-1/SHARED-INPUTS, FORGE-SLACK-1/PROVE | Yes | |
 
-New moving parts: none
+New moving parts: optional `.forge/ci-setup.yml` for items 1 and 2, and PyYAML for reading setup and comparing workflows as data for items 1–3.
 
 ## Notes
+
+- The Terraform incident is one example of the broader known issue recorded under “Upgrade drops hand edits in generated files.” This part covers setup in the two generated test jobs. [Forge v1.2.47 release notes](../src/forge/release-notes/v1.2.47.md)
+- Keep one task because the new setup and the upgrade use the same reader, render points and validation. Wait for the shared pull request inputs before changing `prcheck.py` and for the Slack work before changing the dependency manifest and lockfile. Put the usage and retry instructions in the adoption reference shipped to both hosts and the builder brief. Use the upgrade and adoption test helpers as they stand.
+- Reuse the existing branch and upgrade commit. The prior release comparison can use the isolated release invocation pattern in `close.py`. Keep the check out of the pure workflow renderer so pull request validation does not launch an old release. Parse workflow YAML as data and report ambiguous input before any write. The retry guide explains how to save the edits and restore a stock workflow if the old release is unavailable.
+- Keep the change within about 400 lines outside tests and docs. Run the three named workflow tests and the existing upgrade and CI workflow tests for the affected paths.
