@@ -77,5 +77,3 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 2, Work 1, Harm 1
 
 ## Round 2
-
-7. ⚠ NOT_FOUND (code 404): Requested entity was not found.
