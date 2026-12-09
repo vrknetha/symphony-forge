@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-PART-SIZING-SIZING",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T08:50:44.093687+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
