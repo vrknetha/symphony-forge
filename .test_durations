@@ -1692,7 +1692,7 @@
     "tests/test_mainonce_clash.py::test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it[LATE-BEHIND-new-repo]": 3.077044542000067,
     "tests/test_mainonce_clash.py::test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it[LATE-clean-new-repo]": 2.20307162600011,
     "tests/test_mainonce_clash.py::test_2_close_merges_main_once_when_a_local_or_github_clash_requires_it[trial-new-repo]": 2.186944168000082,
-    "tests/test_mainonce_clash.py::test_3_close_stops_after_github_refuses_one_pull_request_body_update[other-refusal-new-repo]": 1.4916085839995503,
+    "tests/test_mainonce_clash.py::test_3_close_stops_after_github_refuses_one_pull_request_body_update[permission-new-repo]": 1.4916085839995503,
     "tests/test_mainonce_spotted.py::test_4_changes_keep_spotted_records_and_closures_separate[new-client]": 7.181470462000107,
     "tests/test_mcp.py::test_1_a_new_starter_app_serves_its_mcp_server[plain]": 1.5089051669929177,
     "tests/test_mcp.py::test_1_a_new_starter_app_serves_its_mcp_server[python]": 2.102773000020534,

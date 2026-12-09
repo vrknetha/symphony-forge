@@ -237,7 +237,7 @@ def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
 
 def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         input: str | None = None, env: dict[str, str] | None = None,
-        timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        timeout: float | None = None, retry_github: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a program without a shell. It is looked up on PATH, so .cmd shims work on Windows."""
     exe = shutil.which(args[0])
     if exe is None:
@@ -305,7 +305,8 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return snapshots[args]
     if args[0] == "gh":
         from forge import github
-        done = github.request(args, lambda: github.run(args, execute, cwd))
+        done = (github.request(args, lambda: github.run(args, execute, cwd))
+                if retry_github else github.run(args, execute, cwd))
     elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
         for pause in (2, 4, 8, None):
             done = execute()
