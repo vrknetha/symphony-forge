@@ -204,7 +204,7 @@ def test_2_behind_recovery_finishes_close_under_the_upgraded_pin_before_retrying
     # as the parent. Only the selected future release gets a different version.
     _earlier_release(env)
     selected = env.tmp / "earlier-source"
-    for name in ("repo.py", "review.py", "__init__.py"):
+    for name in ("state/settings.py", "review.py", "__init__.py"):
         shutil.copy2(ROOT / "src/forge" / name, selected / "forge" / name)
     version = selected / "forge" / "__init__.py"
     version.write_text(version.read_text("utf-8").replace(
