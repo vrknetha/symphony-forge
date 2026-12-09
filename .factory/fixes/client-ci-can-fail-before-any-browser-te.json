@@ -105,7 +105,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "src/forge/templates/starter-python/scripts/test.mjs",
@@ -114,7 +114,7 @@
     "tests/test_affected_ts_starter.py",
     "tests/test_testplace_workflow.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T18:46:32.151070+00:00",
@@ -128,13 +128,18 @@
     {
       "at": "2026-12-09T19:25:05.674352+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T20:36:27.837150+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "834e9a42344bff92f4c95eab01f80768bbcc078e",
+    "close": "4c59f22b-1475-4ad1-be5a-dd4c7a1fff5f",
+    "head": "cf07ec7fb55710731c66de3569d091a79f7c0248",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Client CI can fail before any browser test runs when Playwright tries to install Ubuntu packages from a stale list.",
