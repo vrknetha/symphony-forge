@@ -188,6 +188,10 @@ def run(args, execute, cwd):
                     wake=lambda: failed_at + due - failed_time)
 
 
+DIAL_FAILURE = re.compile(
+    r'\b(?:Get|Post|Patch|Put|Delete) "[^"\r\n]+": (?:proxyconnect tcp: )?dial tcp[46]?:')
+
+
 def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
     """Retry reads, and writes only when the connection could not be opened."""
     from forge import repo
@@ -213,9 +217,7 @@ def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
     structured = (api and not job_log) or "--json" in args
     for pause in (1, 2, 4, None):
         done = execute()
-        could_not_connect = done.returncode and re.search(
-            r'\b(?:Get|Post|Patch|Put|Delete) "[^"\r\n]+": (?:proxyconnect tcp: )?dial tcp[46]?:',
-            done.stderr)
+        could_not_connect = done.returncode and DIAL_FAILURE.search(done.stderr)
         if not read:
             # An unreadable response could hide a successful write.
             if not could_not_connect or pause is None:

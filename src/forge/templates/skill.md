@@ -103,12 +103,13 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Bring our live app into Forge" | [Adopt a live app](adopt-reference.md) |
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Name this fix" or "Make it a fix" | [Fix recipes](settings-reference.md#choose-a-command-for-the-work), with `--kind <kind>` in a prototype repo |
-| "Close it" or "Land it" | See [Close and release checks](close-reference.md) and the [close and land recipes](settings-reference.md#choose-a-command-for-the-work) |
+| "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
-For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
-For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+See [command recipes](settings-reference.md#choose-a-command-for-the-work).
+`forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
+in the same checkout and model family. `--new` starts fresh.
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 
@@ -129,14 +130,15 @@ read cold, answers blocking notes, and repeats until the plan is ready or needs 
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
-If the chosen reviewer helped build any round, the runner uses the first available independent
-reviewer for this attempt. It keeps the saved choice. If it cannot find one, it stops with a next step.
-It retries a check that GitHub cancels twice. Close can switch reviewers after two unreadable replies.
-Set `review_backup = "claude"` at the top of `forge.toml`. Choose `codex`, `claude` or `antigravity`.
-Close tries the backup once, even with a named primary. The backup must be signed in, differ
-from the primary, have built no round and be allowed by `tools`. Antigravity needs `tools = "both"`.
-Close prints the path to each saved unreadable Antigravity reply. After two, it tries one eligible
-reviewer even without a named backup.
+If the reviewer helped build, the runner saves an independent choice or stops with a next step.
+Forge retries cancelled checks twice. After two unreadable replies, close can switch once,
+even with a named primary or no backup. Set `review_backup` in `forge.toml` to `codex`, `claude`
+or `antigravity`. The backup must differ from the primary, be independent of the build,
+be signed in and be allowed by `tools`.
+Antigravity needs `tools = "both"`. Close shows where it saved unreadable Antigravity replies.
+Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
+outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
+shown. Forge keeps evidence for the same revision.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished

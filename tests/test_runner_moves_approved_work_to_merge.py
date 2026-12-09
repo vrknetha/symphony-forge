@@ -157,7 +157,7 @@ if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and ar
     failure = here / "gh-fail-pr-edit-once"
     if failure.exists():
         failure.unlink()
-        answer("", 1, "error connecting to api.github.com\\n")
+        answer("", 1, "HTTP 502: Bad Gateway\\n")
     for path in here.glob("pr-*.json"):
         data = json.loads(path.read_text("utf-8"))
         if data.get("number") == int(args[2]):

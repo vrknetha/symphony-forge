@@ -980,6 +980,11 @@
       "order": 137
     },
     {
+      "key": "FORGE-ASKCONTEXT-1",
+      "title": "Keep context across Forge questions",
+      "order": 138
+    },
+    {
       "key": "FORGE-CHECK-EVIDENCE-1",
       "title": "Keep temporary failures from opening needless fix rounds",
       "order": 138
