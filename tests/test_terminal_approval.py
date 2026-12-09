@@ -1,5 +1,6 @@
 """Terminal approval at the Forge command boundary."""
 import errno
+import json
 import os
 import select
 import subprocess
@@ -12,6 +13,7 @@ import pytest
 from test_story import DOC, ready, setup
 
 STORY = "FORGE-SETUPAPPROVAL-1"
+OWNER_ONLY = "Only a person can approve, in their own terminal. Nothing changed."
 
 
 @contextmanager
@@ -110,3 +112,35 @@ def test_1_terminal_approval_binds_the_current_plan(repo, monkeypatch, handoff):
         read_until(b"No plan waits for approval")
         assert process.wait(timeout=20) != 0
     assert repo.git("rev-parse", "story/SHOP") == approved
+
+
+@pytest.mark.skipif(os.name == "nt", reason="This terminal walkthrough uses a POSIX pseudo-terminal")
+def test_2_agent_terminals_leave_approval_pending(repo, monkeypatch):
+    """Rule: Having a terminal does not let an agent, worker or runner approve."""
+    setup(repo)
+    ready(repo, "SHOP")
+    head = repo.git("rev-parse", "story/SHOP")
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    for marker in ("ANTIGRAVITY_CONVERSATION_ID", "CLAUDECODE", "CODEX_THREAD_ID",
+                   "FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as agent:
+            agent.setenv(marker, "1")
+            with terminal(repo) as (process, read_until, _):
+                read_until(OWNER_ONLY.encode())
+                assert process.wait(timeout=20) != 0, marker
+        assert repo.git("rev-parse", "story/SHOP") == head, marker
+
+
+def test_3_shell_hooks_block_agent_approval(repo, claude_payload, codex_payload):
+    """Rule: The host's shell hook refuses agent-issued terminal approval before the command runs."""
+    command = "forge story approve SHOP"
+    for build in (claude_payload, codex_payload):
+        payload = build("PreToolUse", "Bash", {"command": command})
+        result = repo.forge("hook", "deny", input=json.dumps(payload))
+        assert result.returncode == 2
+        assert OWNER_ONLY in result.stderr
+    payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
+    result = repo.forge("hook", "deny", input=json.dumps(payload))
+    response = json.loads(result.stdout)
+    assert response["decision"] == "deny"
+    assert OWNER_ONLY in response["reason"]

@@ -11,7 +11,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 
 OWNERS = {
     "ask": {"ask"},
-    "approval": {"hook approval"},
+    "approval": {"hook approval", "story approve"},
     "close": {"close"},
     "deny": {"hook deny"},
     "githooks": {"hook pre-commit", "hook pre-push"},
