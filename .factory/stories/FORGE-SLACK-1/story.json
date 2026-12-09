@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a25a62-4084-7880-97ec-59ec8b29e0cc",
+    "conversation": "01a25a99-a8cd-7d81-b921-c7040c44e36f",
     "head": null,
-    "start": "50a6e92cff4105b253a570d955e4ee75fd880c73"
+    "start": "d81ed686c23c547252daf63712b70ff864adea99"
   },
   "doc": "plans/FORGE-SLACK-1.md",
   "human_touches": 0,
