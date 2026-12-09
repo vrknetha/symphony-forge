@@ -97,7 +97,8 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
         elif error.entry is merge.REFUSALS["retest_failed"]:
             logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
         # Worker questions have their own record so answers on another machine can clear them.
-        if error.entry not in (checks.REFUSALS["wait_ended"], close.REFUSALS["question"],
+        if error.entry not in (checks.REFUSALS["wait_ended"], checks.REFUSALS["evidence_pending"],
+                               close.REFUSALS["question"],
                                worker.REFUSALS["question"]):
             named = []
             proof = []
@@ -314,11 +315,17 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
     return merged
 
 
-def _claim(top: Path, path: Path, *, outcomes: bool) -> tuple[int, list[tuple[str, str, str]], list[str]]:
+def _claim(top: Path, path: Path, *, outcomes: bool,
+           receipt: Path | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
-    with codex._one_at_a_time(path):
+    with codex._one_at_a_time(receipt or path):
         data = _read(path)
+        if receipt is not None:
+            saved = _read(receipt)
+            data["reported"] = {**data.get("reported", {}), **saved.get("reported", {})}
+            if saved.get("landed_commit"):
+                data["landed_commit"] = saved["landed_commit"]
         rows = open_list(top, data)
         old = data.get("reported", {})
         # A changed parking signature retries work. It does not itself clear a reason.
@@ -339,10 +346,23 @@ def _claim(top: Path, path: Path, *, outcomes: bool) -> tuple[int, list[tuple[st
         notices = []
         if outcomes:
             previous = data.get("landed_commit")
-            notices = _merges(top, data) + data.pop("failures", [])
+            failures = data.pop("failures", [])
+            notices = _merges(top, data)
+            if receipt is not None:
+                seen = saved.get("failures", [])
+                notices += [
+                    failure for failure in failures if failure not in seen
+                ]
+                changed = changed or failures != seen
+            else:
+                notices += failures
             changed = changed or bool(notices) or previous != data.get("landed_commit")
         if changed:
-            _write(path, data)
+            if receipt is None:
+                _write(path, data)
+            else:
+                _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
+                                 "failures": failures})
         return len(rows), fresh, notices
 
 
@@ -393,12 +413,23 @@ def wait_for_stop(top: Path) -> int:
     """Wait for a change in the local runner records without refreshing GitHub."""
     from forge import planrun, runner
 
-    path = _path(top)
+    path = repo._common_path(top) / "forge" / "runner.json"
+    receipt = None
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
     while True:
         # Other processes can change the worktrees and Git refs between polls.
         with repo.command_cache():
-            count, rows, notices = _claim(top, path, outcomes=True)
+            try:
+                if receipt is None:
+                    path.parent.mkdir(exist_ok=True)
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+            except PermissionError:
+                if receipt is not None:
+                    raise
+                directory = top / ".forge" / "wait"
+                directory.mkdir(parents=True, exist_ok=True)
+                receipt = directory / "runner.json"
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
             if rows or notices:
                 for item, reason, step in rows:
                     print(f"{item} needs you:\n{reason}\n{step}")
@@ -632,7 +663,19 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
         others = sum(other != item for other, _, _ in open_list(top))
         if others:
             body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
-    _notify(f"{top.name}: {title}", body)
+    title = f"{top.name}: {title}"
+    if os.name == "nt":
+        # The balloon can truncate its body, so lead with the step recorded for the chat.
+        step = next(line for line in reversed(chat.splitlines()) if line.startswith("Next: "))
+        body = "\n".join([step, *(line for line in body.splitlines() if line != step)])
+        helper = Path(__file__).resolve().with_name("windows_notice.py")
+        with contextlib.suppress(OSError):
+            subprocess.Popen([sys.executable, str(helper), title, body],
+                             creationflags=subprocess.CREATE_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    else:
+        _notify(title, body)
 
 
 def summary(top: Path, merged: list[str]) -> None:

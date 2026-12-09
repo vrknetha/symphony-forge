@@ -407,8 +407,8 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """Keep local settings and rendered screenshots out of git."""
-    missing = [line for line in (repo.LOCAL, ".forge/screens/") if line not in text.splitlines()]
+    """Keep local settings, rendered screenshots and wait receipts out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
     return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
@@ -814,6 +814,9 @@ def sync(args: argparse.Namespace) -> None:
         try:
             old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
             if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                from forge import antigravity
+
+                antigravity.clean_old_data(top)
                 print(MERGE_GUIDE_NOTICE)
         except (OSError, ValueError):
             pass

@@ -81,7 +81,7 @@ def test_1_handback_keeps_inherited_and_incoming_settings(client, monkeypatch, t
         client.git("add", "product.txt", cwd=child)
         client.git("commit", "-qm", "Finish product work", cwd=child)
         returned = host.forge("handback", "child-product", "--round", number,
-                              "--subagent", "builder", "--text", "Done.", cwd=child)
+                              "--subagent", "builder", "--text", "Report: Done.", cwd=child)
         assert returned.returncode == 0, returned.stdout + returned.stderr
         assert (child / "forge.toml").read_text("utf-8") == expected
         assert (child / "product.txt").read_text("utf-8") == "Product work\n"

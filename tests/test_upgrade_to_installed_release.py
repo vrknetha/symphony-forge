@@ -9,6 +9,7 @@ Use the real command and a GitHub edge fake, with no production seam.
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ import pytest
 from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
-from conftest import ROOT
+from conftest import ROOT, Repo
 from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
@@ -28,6 +29,10 @@ from test_lanes_agents import finish, hold_agents, start
 from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
+from test_board_server import (
+    assert_released_history, assert_released_http, capture_board, live,
+    released_story_and_fix,
+)
 from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
 
 STORY = "upgrade-no-install-no-refusal"
@@ -39,6 +44,18 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         upgrade, tmp_path, adopted, monkeypatch):
     history = History(upgrade, monkeypatch, adopted=False)
     published_item, started_at = prepare_rewritten_published_task(history)
+    release_clock = "2026-11-20T12:00:00+00:00"
+    with monkeypatch.context() as fixture_time:
+        fixture_time.setenv("FORGE_NOW", release_clock)
+        doc, tag = released_story_and_fix(
+            upgrade.repo, monkeypatch, key="ARCHIVE", tag="v9.0.0")
+        approved_plan = subprocess.check_output(
+            ["git", "show", f"{tag}:plans/ARCHIVE.md"], cwd=upgrade.repo.path)
+        assert approved_plan.decode("utf-8") == doc
+        full, trimmed = capture_board(upgrade.repo, tmp_path / "before-upgrade")
+        before = assert_released_history(full, "ARCHIVE", tag)
+        assert assert_released_history(trimmed, "ARCHIVE", tag) == before
+
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
@@ -136,6 +153,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     landed = upgrade.repo.git("rev-parse", f"fix/{name}")
     upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", landed)
     upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
+    installed = upgrade.tmp / "releases" / release / "forge"
+    assert installed.is_file()
+    installed_repo = Repo(upgrade.repo.path, installed.parent)
+    with monkeypatch.context() as fixture_time:
+        fixture_time.setenv("FORGE_NOW", release_clock)
+        full, trimmed = capture_board(installed_repo, tmp_path / "after-upgrade")
+        assert assert_released_history(full, "ARCHIVE", tag) == before
+        assert assert_released_history(trimmed, "ARCHIVE", tag) == before
+        with live(upgrade.repo, command=installed) as url:
+            assert assert_released_http(url, "ARCHIVE", tag, approved_plan) == before
     item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
     upgrade.env.open_pr("")
     upgrade.env.reviews(CLEAN)

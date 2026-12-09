@@ -30,6 +30,7 @@ PIN = "0.2.187"
 @pytest.mark.parametrize("regression", ["bundled-cli", "design-preflight", "read"])
 def test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree(
         repo, gh, monkeypatch, tmp_path, person, regression, history):
+    repo.enable_claude_sdk()
     version = repo.forge("--version").stdout.split()[-1]
     settings = (f'version = "{version}"\nrepo = "client"\n'
                 'tools = "both"\nworkers = "claude"\ntest = "git status --porcelain"\n'

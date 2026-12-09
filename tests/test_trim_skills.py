@@ -32,7 +32,7 @@ SOURCES = {
 PRE_TRIM_SHA256 = {
     ".codex/skills/forge/fde.md": "cfb93f3e1c9fb502f90d744ed7cc226ec761d43bac1a0470a6ec2aec7d3982aa",
     # The approved proof-choice wording and the old-code run sentence extend this skill; test_done_when_tests owns its text.
-    ".codex/skills/test-audit/SKILL.md": "578c79d45a637b69a64fa7943222b8f9249ca6a67be7c9ddbb9362ab1f114f5d",
+    ".codex/skills/test-audit/SKILL.md": "1cf3f716bca49d51700d5268cef671915f6c94adaf5f8e6536f4d6af5204a316",
     ".codex/skills/test-audit/NOTICE.md": "05713febd8aeaca480afdc78074c66544635517e1868d3a59d7fe1cb54d70149",
     ".claude/skills/remote-approval/SKILL.md": "f3d334b989b73b65f6255d874592c052db96089df476dd1f0c9efa1d95ce8e01",
 }
@@ -73,6 +73,7 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
                'checks = ["tests", "forge-pr-check"]\n')
     repo.write("apps/web/package.json", "{}")
     assert {f"{host}/skills/{name}/SKILL.md" for host in (".claude", ".codex") for name in WEB} <= expected.keys()
+    repo.enable_sdks()
     packages = (next(dist.glob("*.whl")), next(dist.glob("*.tar.gz")), ROOT)
     for kind, package in zip(("wheel", "sdist", "editable"), packages):
         env = tmp_path / kind
