@@ -7,7 +7,7 @@
 - When Forge merges a pull request directly and the default branch has moved, it runs a quick build or type check on the combined changes if they have no conflicts or overlapping files. If that check passes and GitHub allows the merge from the current pull request commit, Forge uses that commit’s last passing pull request test run.
 - Builders on older branches follow the default branch’s current rule on running tests locally.
 
-Design: none (builders and coordinators use the same commands and steps).
+Design: none (builders and coordinators use the same commands and steps)
 
 ## Why
 
