@@ -1,6 +1,13 @@
 {
   "base": "3898e7be19b63e73666e2f78e647e69e6d092b7c",
   "branch": "fix/when-staged-or-unstaged-edits-block-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b84-8833-74d2-a000-e939a43730f3",
+    "head": null,
+    "start": "6c84c21f54b15e16e5e8badbdd05fb4d49318d99"
+  },
   "done_when": "When local edits block the merge, both forge work and forge land leave the edits intact and print the item, the uncommitted files, and a Next line that says to commit the changes or hand back the round, then rerun the same command, with no traceback.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
