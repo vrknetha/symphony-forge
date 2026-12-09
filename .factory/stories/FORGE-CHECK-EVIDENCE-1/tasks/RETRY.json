@@ -89,8 +89,8 @@
     "last_finding_number": 5,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T08:59:31.414367+00:00",
@@ -134,6 +134,11 @@
     {
       "at": "2026-12-09T11:22:16.197690+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T11:44:26.124652+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -146,12 +151,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "73ec8ed4-12ed-46d0-a8ec-cbe5dc556b9e",
-    "head": "58482bf322f56012edaa667dae71d32f82ba661f",
-    "keys": {
-      "the open P0 round-two cancelled-ci fix breaks test_ci_retries_failed_test_jobs.py in tests/test_ci_retries_failed_test_jobs.py": 1
-    },
-    "round": 2
+    "close": "11d302c2-e982-4409-a00b-25a395b53bf5",
+    "head": "bc3740674f39c9bb0054b746b636e8faad6b5282",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "628f652df9b1650dc6ab81e3"
