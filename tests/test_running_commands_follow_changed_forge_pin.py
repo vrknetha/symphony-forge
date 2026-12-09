@@ -1,4 +1,5 @@
 """An in-flight command hands off before an old release parses upgraded settings."""
+
 STORY = "repin-mid-run"
 
 import json
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FORGE_SHIM, IDLE_MACHINE, REAL_UV, ROOT, _install
+from guide_text import client_guide
 from test_close import body, env, run  # noqa: F401
 from test_close_waits_for_review_loop_choice import stopped
 from test_land import ITEM, URL, _fix, _red_checks, _workers, land  # noqa: F401
@@ -198,9 +200,7 @@ def test_1_running_command_continues_under_the_pin_merged_from_upgraded_default(
                                   "hooks", cwd=where))
         assert not (hooks / "pre-commit").exists()
         assert not (hooks / "pre-push").exists()
-        template = (ROOT / "src" / "forge" / "templates" / "skill.md").read_text("utf-8").rstrip("\n")
-        committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text("utf-8")  # plus known issues
-        assert (where / guide).read_text("utf-8") == template + committed[len(template):]
+        assert (where / guide).read_text("utf-8") == client_guide()
     else:
         [dispatch] = dispatches
     assert dispatch["args"] == ["tool", "run", "--from",
