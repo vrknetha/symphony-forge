@@ -16,14 +16,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "db77d2821577880ca9338fda6e2cdff594776434a26b43c007e53ce13dddb273",
-    "changed": "b9ef272068cff6e3eb9a9db2d5d0b8b3bcca63d4827f74efd90ffabf6c9f15ce",
-    "commit": "32506db3462727ef2066876db15593b0c5053a80",
+    "branch_diff": "23ead449bf244531238998810f9d675d7e7edc5b88491d8e800b8866bffe585b",
+    "changed": "a1a99e8e784d18d1d3f25ae439f7536f2255689b8c1772b896cca06177d92499",
+    "commit": "318bd65d0435ef9a80eb1db045fbe0f2da9df92f",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "28d1a2f1-9001-4041-900b-a8894625558e",
+    "id": "f88cd3cc-5d81-47d5-a157-d8978e4318b6",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -33,7 +33,7 @@
     "src/forge/proof.py",
     "tests/test_done_when_ci_skips_tests.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T05:05:06.498150+00:00",
@@ -52,6 +52,10 @@
       "at": "2026-12-09T06:12:32.685311+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T06:24:10.474876+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
