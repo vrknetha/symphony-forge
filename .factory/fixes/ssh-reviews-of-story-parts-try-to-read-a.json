@@ -1,0 +1,22 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/ssh-reviews-of-story-parts-try-to-read-a",
+  "done_when": "Close records the SSH review for a Codex-built part against the freshly fetched default branch, even when the host has no local default branch or has a stale one.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/machine.py",
+    "tests/test_ssh_review_round.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T11:48:13.157423+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "SSH reviews of story parts try to read a local default branch from an isolated review checkout that contains only the prepared snapshot."
+}
