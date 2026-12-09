@@ -1023,6 +1023,11 @@
       "key": "FORGE-WORKQUEUE-1",
       "title": "One work queue with an order the owner can change",
       "order": 137
+    },
+    {
+      "key": "FORGE-PART-SIZING",
+      "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
     }
   ],
   "epics": [
