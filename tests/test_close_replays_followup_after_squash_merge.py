@@ -171,6 +171,8 @@ def test_6_replay_preserves_own_changes_committed_in_a_default_merge(env):
     repo.git("merge", "-q", "--no-commit", "origin/main", cwd=where)
     merge_head = env.commit(where, "src/resolution.py", "OWN_MERGE_WORK = True\n",
                             "Keep the follow-up's merge amendment")
+    # Replay can rewrite published commits. An unpublished change must stay in its checkout.
+    repo.git("push", "-q", "origin", f"fix/{fix}", cwd=where)
     land_on_default(repo, parent)
 
     closed = env.close(fix)

@@ -20,6 +20,43 @@ def save_replay(top: Path, branch: str, original: str, lease: str) -> None:
     temporary.replace(path)
 
 
+def replay_lease(top: Path, item: str, branch: str, baseline: str, original: str, *,
+                 fix: bool, remote_refusal: tuple[str, str]) -> str:
+    remote = repo.git("ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=top)
+    lease = remote.split()[0] if remote else ""
+    if lease and repo.run("git", "merge-base", "--is-ancestor", lease, original, cwd=top).returncode:
+        repo.refuse(remote_refusal, branch=branch, item=item)
+    if fix:
+        from forge.task import IDEAS
+
+        commits = repo.git("log", "--full-history", "--diff-merges=first-parent", "--format=%h %s",
+                           original, "--not", baseline, *([lease] if lease else []),
+                           "--", ".", ":!.factory", ":!plans/spotted", f":!{IDEAS}", cwd=top)
+        if commits:
+            raise repo.Refused("Forge kept the local commits that are missing from the remote fix branch.\n"
+                               + commits,
+                               f"merge the default branch into {branch} in {top}, then forge land {item}")
+    return lease
+
+
+def fix_change_sources(top: Path, state: dict, default: str, is_record) -> dict[str, str]:
+    """The last own commit for each product path, before any later merge resolution."""
+    refs = [default]
+    if base := state.get("base"):
+        if repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode == 0:
+            refs.append(base)
+    own = repo.git("rev-list", "--first-parent", "--no-merges", "HEAD", "--not", *refs,
+                   cwd=top).splitlines()
+    sources: dict[str, str] = {}
+    for commit in own:
+        paths = repo.git("diff-tree", "--no-commit-id", "--name-only", "--no-renames",
+                         "-r", "-z", commit, cwd=top)
+        for path in paths.split("\0"):
+            if path and not is_record(path):
+                sources.setdefault(path, commit)
+    return sources
+
+
 def replay_baseline(top: Path, item: str, base: str, target: str, original: str) -> str:
     """A commit with the default branch's tree that counts as already holding what is not the
     part's own work: its start, the default branch, and every commit that a merge on the part's

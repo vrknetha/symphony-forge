@@ -911,14 +911,17 @@ def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
-    default = repo.default_branch(top)
-    own = repo.git("log", "--no-merges", "--name-only", "--format=", f"origin/{default}..HEAD", cwd=top).split()
-    if any(not record(path) for path in own):
-        # The fix did commit work, so after the merge the default branch has it or replaced it.
-        raise repo.Refused("After merging the default branch, this fix has no change left: the default branch "
-                           "already has it or replaced it. If it replaced the change, run "
-                           f"forge work {item} and make the change again.{detail}",
-                           f'forge fix drop {item} --because "<why>"')
+    from forge.close_remote import fix_change_sources
+    default = f"origin/{repo.default_branch(top)}"
+    sources = fix_change_sources(top, state, default, record)
+    if sources:
+        if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
+                            "--", path, cwd=top).returncode for path, commit in sources.items()):
+            raise repo.Refused("After merging the default branch, this fix has no change left. "
+                               f"Forge verified its changes on the default branch.{detail}",
+                               f'forge fix drop {item} --because "<why>"')
+        raise repo.Refused("Forge could not verify the changes on the default branch." + detail,
+                           f"forge work {item}")
     raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
                        f"forge work {item}")
 
