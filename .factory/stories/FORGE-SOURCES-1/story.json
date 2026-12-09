@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "at": "2026-12-07T13:07:50.229388+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01B5zVmhdoCz9TRVjE8eWvXm",
+    "hash": "ece0c8e403c2fab9fdf4d3b550b310da4a4ebb58a6e63383a819c5c4d052a2d5",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24e35-0884-7ac0-be92-868a18e42ef0",
+    "head": null,
+    "start": "3af0c2d9b604a418bd9ce13dc2224d1adadfdc8a"
+  },
+  "doc": "plans/FORGE-SOURCES-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T01:01:40.683237+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:47:37.545552+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T02:04:09.702879+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T13:07:50.229625+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Maintain the Forge guide and release version in one place each",
+  "touch_tracking": true,
+  "touches": 1
+}

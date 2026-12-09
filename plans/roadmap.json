@@ -899,6 +899,11 @@
       "order": 78
     },
     {
+      "key": "FORGE-SOURCES-1",
+      "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
+    },
+    {
       "key": "FORGE-MERGEBASE-1",
       "title": "Test pull requests together before they merge",
       "order": 137
@@ -1027,6 +1032,11 @@
     {
       "key": "FORGE-PART-SIZING",
       "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
+    },
+    {
+      "key": "FORGE-ASKCONTEXT-1",
+      "title": "Keep context across Forge questions",
       "order": 138
     }
   ],
