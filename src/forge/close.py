@@ -20,7 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from forge.close_remote import gh as _gh, push_replay, reconcile, replay_baseline, save_replay, squash_replay
+from forge.close_remote import gh as _gh
+from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
@@ -717,12 +718,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
             and state.get("kind") == "fix" and repo.ITEM.fullmatch(parent) and task._merged(target, parent, top))
             and repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode == 0):
         target = repo.git("rev-parse", target, cwd=top)
-        remote_ref = f"refs/heads/{branch}"
-        remote = repo.git("ls-remote", "--heads", "origin", remote_ref, cwd=top)
-        lease = remote.split()[0] if remote else ""
-        if lease and repo.run("git", "merge-base", "--is-ancestor", lease, original, cwd=top).returncode:
-            repo.refuse(REFUSALS["replay_remote"], branch=branch, item=item)
         baseline = replay_baseline(top, item, base, target, original)
+        lease = replay_lease(top, item, branch, original, REFUSALS["replay_remote"])
         merged = repo.run("git", "merge-tree", "--write-tree", "--name-only", "-z",
                           "--no-messages", baseline, original, cwd=top)
         if merged.returncode not in (0, 1):
@@ -732,6 +729,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                 top, tree=tree, files=files, ours=original, incoming=target)):
             repo.refuse(REFUSALS["replay_conflict"], default=default, files=", ".join(files),
                         item=item)
+        # The original commits need a ref even if close stops before making the remote tag.
+        repo.git("update-ref", replay_backup_ref(branch, original), original, cwd=top)
         # Pin the rebase against the developer's Git settings: no recreated merges, the engine that
         # keeps empty commits, no autostash and no moving of other branches.
         done = repo.run("git", "rebase", "--merge", "--no-rebase-merges", "--no-autostash",
