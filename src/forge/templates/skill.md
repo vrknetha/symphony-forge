@@ -772,8 +772,9 @@ fix's folder:
    declared ranges; recursive `yarn up -R` starts in Yarn 3.
 2. Pull each Dockerfile's base image at its current tag, or move it to the newest patch of the
    same tag, and rebuild the image.
-3. Follow `test_place`. By default, any check besides the review-only `forge-pr-check` selects CI.
-   In local mode run related tests through `forge test`. In CI mode leave them to CI.
+3. Follow the repo's `test_place`. In local mode, run the related tests through
+   `forge test`. In CI mode, do not run them here.
+   By default, any check besides the review-only `forge-pr-check` selects CI.
    Use `test` for nightly runs and `fast_test` for change selection. GitHub pull requests that
    change shared templates, test or build settings, or ignore files run all `test` groups,
    or `fast_test` if `test` is unset. Setup and upgrade sync this rule.
