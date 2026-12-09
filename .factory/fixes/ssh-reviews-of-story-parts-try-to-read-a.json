@@ -1,6 +1,13 @@
 {
   "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
   "branch": "fix/ssh-reviews-of-story-parts-try-to-read-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25aa2-c861-7b60-983f-b4842b56221c",
+    "head": null,
+    "start": "a72da0fae13ab7ed0f4b6a38d5084e3ec52917bc"
+  },
   "done_when": "Close records the SSH review for a Codex-built part against the freshly fetched default branch, even when the host has no local default branch or has a stale one.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
