@@ -501,8 +501,9 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
             ran["model_kind"] = kind
-            if resume:
+            if kind == "grill" and resume:
                 codex._record(path, antigravity=None)
+            if resume:
                 ran.pop("chat", None)
                 print("Antigravity could not load the saved conversation. Starting a fresh read.", flush=True)
             result = turn(top, target, fresh + suffix, **kwargs)
