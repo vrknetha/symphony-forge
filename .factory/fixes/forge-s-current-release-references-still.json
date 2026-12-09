@@ -2,6 +2,13 @@
   "allow_large": "Version bump touches every file that pins the current release; each change is one version string.",
   "base": "3a8333a46432d21264da9420e9b2e2b0ebc39f30",
   "branch": "fix/forge-s-current-release-references-still",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25abf-8788-7821-b960-b888fcd2baeb",
+    "head": null,
+    "start": "6437530def46769d70ff1d9f4bba05a5d5f5470f"
+  },
   "done_when": "The release commit passes .github/release-notes-check.py v1.2.59 HEAD, every current release reference including forge.toml and uv.lock points to v1.2.59, older minimum-version references are preserved, and src/forge/release-notes/v1.2.59.md gives agents one actionable line per client-visible change in the first-parent history from v1.2.58 to origin/main and records the four reported known issues with bold titles, symptoms and their specified workarounds.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
