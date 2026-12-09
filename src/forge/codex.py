@@ -426,7 +426,10 @@ def recover(checkout: Path, item: str) -> None:
     last = json.loads(lines[-1]) if lines else {"status": None}
     path = _item_file(checkout, item, ".json", "Fix")
     saved = record(checkout, item)
-    pending = saved.get("pending")  # a turn about to start, until its "started" line is logged
+    pending = saved.get("pending") or {}
+    # Older releases could leave a native round handout here after Claude finished.
+    if "kind" not in pending:
+        pending = None
     if "status" in last and not pending:
         return
     conversation = saved["conversation"] if "status" in last else last["conversation"]
