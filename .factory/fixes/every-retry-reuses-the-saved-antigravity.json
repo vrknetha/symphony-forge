@@ -1,0 +1,23 @@
+{
+  "base": "a0f644af43be9ef879cd0864fe2a094b28425e54",
+  "branch": "fix/every-retry-reuses-the-saved-antigravity",
+  "done_when": "When Antigravity cannot load a saved reader conversation, Forge clears it, announces one fresh read, and any printed retry command no longer uses the discarded conversation.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/antigravity.py",
+    "tests/stubs/agy",
+    "tests/test_antigravity_review.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T13:38:17.582666+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Every retry reuses the saved Antigravity conversation that can no longer be loaded, leaving the amended plan unread."
+}
