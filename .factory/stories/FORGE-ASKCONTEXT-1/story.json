@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-ASKCONTEXT-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-08T07:17:23.078954+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:57:13.587750+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep context across Forge questions",
