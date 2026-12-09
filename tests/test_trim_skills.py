@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from guide_text import client_guide
 from test_design_skill_selection import BASE, WEB
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,10 +20,6 @@ SOURCES = {
     ".claude/skills/test-audit/NOTICE.md": ".codex/skills/test-audit/NOTICE.md",
     ".codex/skills/test-audit/NOTICE.md": ".codex/skills/test-audit/NOTICE.md",
     ".claude/skills/remote-approval/SKILL.md": ".claude/skills/remote-approval/SKILL.md",
-    # FORGE-READLOOP-1 adds the Forge skill, so a package missing its reader steps fails here.
-    # The guide is the template plus the release's open known issues; the committed copy has both.
-    ".claude/skills/forge/SKILL.md": ".claude/skills/forge/SKILL.md",
-    ".codex/skills/forge/SKILL.md": ".claude/skills/forge/SKILL.md",
 }
 # SHA-256 of the four package copies before the trim, with LF endings as sync writes.
 # The test-audit pin leaves CI-mode repair tests to the builder and wider checks to CI.
@@ -64,6 +61,8 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
     assert {source: hashlib.sha256(originals[source]).hexdigest()
             for source in PRE_TRIM_SHA256} == PRE_TRIM_SHA256
     expected = {target: originals[source] for target, source in SOURCES.items()}
+    expected.update({f"{host}/skills/forge/SKILL.md": client_guide().encode("utf-8")
+                     for host in (".claude", ".codex")})
     dist = tmp_path / "dist"
     subprocess.run(["uv", "build", "--wheel", "--sdist", "--out-dir", str(dist), str(ROOT)],
                    check=True, capture_output=True, text=True)
@@ -86,9 +85,9 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
         if kind == "editable":
             install.append("--editable")
         subprocess.run([*install, str(package)], check=True, capture_output=True, text=True)
-        for target in SOURCES:
+        for target in expected:
             (repo.path / target).unlink(missing_ok=True)
         synced = subprocess.run([str(forge), "sync"], cwd=repo.path,
                                 capture_output=True, text=True)
         assert synced.returncode == 0, synced.stderr
-        assert {target: (repo.path / target).read_bytes() for target in SOURCES} == expected
+        assert {target: (repo.path / target).read_bytes() for target in expected} == expected
