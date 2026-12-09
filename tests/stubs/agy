@@ -110,7 +110,8 @@ for line in sys.stdin:
         if os.environ.get("STUB_AGY_BROKEN"):
             send(id=identifier, error={"code": -32000, "message": "Unrecognized test failure"})
             continue
-        if os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full:
+        if (os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full
+                or (method == "session/new" and os.environ.get("STUB_AGY_NEW_SIGNED_OUT"))):
             send(id=identifier, error={"code": -32000, "message": "Authentication required"})
             continue
         if method == "session/resume" and (
