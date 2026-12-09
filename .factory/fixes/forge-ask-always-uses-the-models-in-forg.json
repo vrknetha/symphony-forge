@@ -10,8 +10,50 @@
   },
   "done_when": "forge ask accepts --model and --effort, falls back to [models.lite] without them, stays read-only, and runs as an ephemeral Codex conversation that is never saved to the Codex chat list; an end-to-end test through forge ask with a throwaway Codex home proves each",
   "kind": "fix",
+  "known": [
+    {
+      "area": "pinned_codex_binary() in tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "file": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5131ef2368e0736bf6bc9d3ea04ce89bfa351695684968e30bb830a2a717a2da",
+    "changed": "b08f3d01cb64bbf47ffd61620c3c85f635750ea394625d22895a51c032b8bac6",
+    "commit": "72351acd241f0c96125cc565cffc26e467a2c2ea",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the contributor test suite offline with FORGE_TEST_TOOLS_DIR after python3 scripts/prepare_test_tools.py <directory> as documented in README.md.\n\ntests/test_ask_lite_defaults_and_ephemeral_chat.py:67-75 introduces a session fixture pinned_codex_binary that runs `uv run --no-project --python <exe> --with openai-codex-cli-bin==0.171.0 ...` during the default pytest suite.\n\nWhen a contributor runs the documented offline test mode (README.md:135-156), tests/conftest.py:41-56 loads scripts/prepare_test_tools.py:prepared_environment(), which sets UV_CACHE_DIR to the prepared cache and UV_OFFLINE=1 (scripts/prepare_test_tools.py:109). However, scripts/prepare_test_tools.py:114-120 and 195-197 explicitly install openai-codex with --no-deps and exclude openai-codex-cli-bin (`and \"openai-codex-cli-bin\" not in line`), unlike the other `uv run --no-project --with ...` test dependencies cached at scripts/prepare_test_tools.py:185-194. As a result, test_2_a_completed_ask_is_absent_from_the_real_codex_chat_list fails offline because openai-codex-cli-bin==0.171.0 cannot be resolved from the prepared cache.\n\nCache `openai-codex-cli-bin=={sdk_pin('codex')}` in scripts/prepare_test_tools.py using the same `uv run --no-project --python 3.11 --with ...` pattern (and match `--python 3.11` or the prepared interpreter) so the full suite stays runnable offline.",
+        "file": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 71,
+        "priority": "P1",
+        "title": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+        "work": 1
+      }
+    ],
+    "id": "324e64db-b931-425d-8703-8090f0018f74",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 2,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-09-27T16:12:40+00:00",
@@ -21,6 +63,10 @@
       "at": "2026-12-09T16:44:56.477216+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:59:57.209611+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

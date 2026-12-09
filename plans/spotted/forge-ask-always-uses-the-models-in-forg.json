@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_ask_lite_defaults_and_ephemeral_chat.py\tReal Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "kind": "edge",
+      "path": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "line": 71,
+      "text": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "from": "review",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
