@@ -1,0 +1,23 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/setup-leaves-the-box-without-the-pinned",
+  "done_when": "Setup on a new box or a rerun after upgrading an existing box installs the pinned Autoreview helper and marks only Forge\u2019s clone as trusted in Claude Code while preserving existing settings.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/box_ssh.py",
+    "tests/ssh_host.py",
+    "tests/test_host_setup.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T11:48:26.130671+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Setup leaves the box without the pinned Autoreview helper, so reviews fall back to the laptop, and leaves Forge\u2019s clone untrusted in Claude Code, so Claude skips the repo\u2019s settings and hooks."
+}
