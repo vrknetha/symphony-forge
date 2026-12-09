@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-NOMISS-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-09T17:29:46.147124+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T19:45:30.793892+00:00",
+      "step": "read"
     }
   ],
   "title": "Every unfinished Forge item stays visible and keeps moving",
