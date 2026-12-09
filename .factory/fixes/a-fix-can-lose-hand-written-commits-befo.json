@@ -56,14 +56,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0d2d0520e7f40254ed565f7da3f6042a486c7b3a5aa8124652ff62d0298dfbb8",
-    "changed": "8a79c1939a1cbefc850784d18dfe91f1f8b60d5e159a08366cbbcd035b39dac6",
-    "commit": "21eb0f0f4fc533ed2328b3c03691036b441834f0",
+    "branch_diff": "1389c9f1005a004eeed4a1bbef7b8cffa72d848cf05f92b6a6beb5d636a17cc9",
+    "changed": "0232a9c85b8d4aec0c5a545417934fbb4fffb2320580d71b7f430f413b38075c",
+    "commit": "cd11277e2f25f0687477b562ee7ed7ff37295862",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "ea0048f1-ebaf-4baa-8a0e-1f66b18c5c87",
+    "id": "43523c03-bdf6-4579-ae0d-e52578817776",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -77,7 +77,7 @@
     "tests/test_close_reviews_only_product_changes.py",
     "tests/test_handback_message_retry.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T05:07:40.244711+00:00",
@@ -105,6 +105,10 @@
       "at": "2026-12-09T08:18:23.565699+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T08:26:21.904019+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
