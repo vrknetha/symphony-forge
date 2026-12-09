@@ -3049,7 +3049,7 @@
     "tests/test_worker_liveness_controls_next_step.py::test_2_unfinished_worker_waits_only_while_a_process_or_lock_is_live[new-other round process]": 4.8634686667937785,
     "tests/test_worker_liveness_controls_next_step.py::test_2_unfinished_worker_waits_only_while_a_process_or_lock_is_live[new-reused lock]": 5.191811541095376,
     "tests/test_worker_liveness_controls_next_step.py::test_2_unfinished_worker_waits_only_while_a_process_or_lock_is_live[new-reused process]": 4.692673957906663,
-    "tests/test_worker_nudge_names_related_tests.py::test_1_the_commit_nudge_and_continued_round_use_the_test_lane": 0.7980988740000612,
+    "tests/test_worker_nudge_names_related_tests.py::test_1_the_commit_nudge_and_continued_round_use_the_test_lane[local]": 0.7980988740000612,
     "tests/test_worker_nudge_names_related_tests.py::test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills[new-client]": 1.5767165009992823,
     "tests/test_worker_nudge_names_related_tests.py::test_3_the_commit_nudge_uses_the_lane_even_without_a_test_command[neither-command]": 0.5442825420004738,
     "tests/test_worker_nudge_names_related_tests.py::test_3_the_commit_nudge_uses_the_lane_even_without_a_test_command[test-absent]": 0.5871575010005472,
