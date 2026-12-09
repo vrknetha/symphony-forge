@@ -149,6 +149,7 @@ def land(args: argparse.Namespace) -> int:
         top = repo.root()
         main = story.landed_ref(top)
         trees = story.worktrees(top)
+        left_out = set()
         for name in args.item:
             if not repo.ITEM.fullmatch(name):
                 repo.refuse(repo.REFUSALS["bad_item"], item=name)
@@ -157,10 +158,11 @@ def land(args: argparse.Namespace) -> int:
                             else (f"fix/{name}", f"forge/{name}"))
                 if not any(branch in trees for branch in branches):
                     say(f"Left out {name}: its pull request already merged.")
+                    left_out.add(name)
                 continue
             with using_worktree(top, name):
                 close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
-        return _land_all(set(args.item))
+        return _land_all(set(args.item), left_out)
     queued = os.environ.pop(QUEUED, "") == "1"
     item = args.item[0]
     match = repo.ITEM.fullmatch(item)
@@ -241,16 +243,14 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
             return 0
         head = repo.git("rev-parse", "HEAD", cwd=top)
-        # A completed session round handed back at this HEAD made no commit; it goes to close.
-        handed = codex.record(top, item).get("native") or {}
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
-        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "migrate", "adopt") and (
+        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
                 step.note is not None or (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
                 repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
-                (handed.get("head"), handed.get("outcome")) != (head, "completed")))):
+                not _completed_handback(top, item, head)))):
             if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
@@ -369,6 +369,11 @@ def _handed_out(step: argparse.Namespace, top: Path, announcement: str) -> bool:
     _problems(top, step.item)
     say(f"Next: run the subagent, forge handback {step.item}, then forge land {step.item}")
     return True
+
+
+def _completed_handback(top: Path, item: str, head: str) -> bool:
+    handed = codex.record(top, item).get("native") or {}
+    return (handed.get("head"), handed.get("outcome")) == (head, "completed")
 
 
 def _pending(top: Path, item: str) -> bool:
@@ -600,7 +605,7 @@ def _check_slot(waiting: bool) -> None:
         raise SystemExit("The land queue ended before this close could resume.")
 
 
-def _land_all(only: set[str]) -> int:
+def _land_all(only: set[str], left_out: set[str]) -> int:
     """One run per repo, from the main checkout: a merge may remove the worktree it started in."""
     top = machine.main_checkout(Path.cwd())
     os.chdir(top)
@@ -609,7 +614,7 @@ def _land_all(only: set[str]) -> int:
         if not codex._try_lock(lock):
             repo.refuse(REFUSALS["one_run"])
         try:
-            return _queue(top, only)
+            return _queue(top, only, left_out)
         finally:
             codex._unlock(lock)
 
@@ -650,7 +655,7 @@ def ready_items(top: Path, current: str) -> set[str]:
     return found
 
 
-def _queue(top: Path, only: set[str]) -> int:
+def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
     Run up to the agent places at once. A change
     not yet ready waits for an older one in the run that shares a file with it, unless a human
@@ -688,11 +693,13 @@ def _queue(top: Path, only: set[str]) -> int:
                 continue
             state = repo.read_state(item, tree) or state
         status = state.get("status")
-        if status not in IN_CLOSE:
+        if status not in IN_CLOSE and not _completed_handback(tree, item, repo.git("rev-parse", "HEAD", cwd=tree)):
             say(f"Left out {item}: its builder is not done yet.")
+            left_out.add(item)
         elif item in live or any(run.get("process") and codex._alive(run["process"]) is not False
                                  for run in board.active_runs(tree, item)):  # a live CI wait
             say(f"Left out {item}: another command works on it.")
+            left_out.add(item)
         else:
             pr = close._pull_request(tree, branch)
             merged = bool(pr and pr.get("state") == "MERGED")
@@ -707,6 +714,7 @@ def _queue(top: Path, only: set[str]) -> int:
             if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"
                                and not ready.get("tidied") and close.merger(tree, state) == "agent"):
                 say(f"Left out {item}: its pull request already merged.")
+                left_out.add(item)
             else:
                 files = {path for path in repo.git("diff", "--name-only", "-z", "--no-renames",
                                                    f"origin/{default}...HEAD", cwd=tree).split("\0")
@@ -841,7 +849,8 @@ def _queue(top: Path, only: set[str]) -> int:
         summary += f" · Queued on GitHub ({len(queued_prs)}): " + ", ".join(
             line for _, line in sorted(queued_prs))
     say(summary + f" · Needs you ({len(stopped)}): {', '.join(stopped) or 'none'}"
-        + (f" · Waiting ({len(main_waits)}): {', '.join(main_waits)}" if main_waits else ""))
+        + (f" · Waiting ({len(main_waits)}): {', '.join(main_waits)}" if main_waits else "")
+        + (f" · Left out ({len(left_out)}): {', '.join(sorted(left_out))}" if left_out else ""))
     for item, fix in main_waits.items():
         say(f"- {item}: it waits for the fix {fix}.")
     for item in stopped:

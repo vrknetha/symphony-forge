@@ -109,6 +109,9 @@ else:
         _hide(repo, [program])
         name = "Claude Code" if tool == "claude" else "Codex"
     else:
+        if command == "read" and tool == "claude":
+            # The reader must see the incomplete SDK, with its ready marker removed.
+            repo.enable_claude_sdk()
         (claude / "forge-sdk-ready" if tool == "claude" else codex / "forge-sdk-ready").unlink(missing_ok=True)
         name = "Claude Agent SDK" if tool == "claude" else "Codex SDK"
     before, state = repo.git("rev-parse", "HEAD", cwd=folder), state_file.read_bytes()

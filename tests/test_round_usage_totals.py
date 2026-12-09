@@ -62,6 +62,7 @@ def test_1_round_records_total_input_cached_output_and_reasoning_tokens(
         env, monkeypatch, request, tmp_path, family, kind):
     # Existing receipt tests exercise only one response per provider run. This
     # command-boundary regression supplies provider facts, never Forge receipts.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     if kind == 'review':
         helper = HELPER.format(python=sys.executable, report=report())

@@ -350,12 +350,12 @@ def test(args) -> int:
         cfg = repo.config(top)
         place = repo.test_place(cfg)
         closing = args.change
+        worker = False
         if closing and place == "ci" and os.environ.get("GITHUB_ACTIONS") != "true":
             checkout = top.resolve().as_posix()
             worker = os.environ.get("FORGE_WORKER") == "1" or any(
                 run["kind"] == "work" and machine._admitted(run)
                 and run.get("checkout_root") == checkout for run in machine.entries())
-            closing = not worker
         if not (cfg["fast_test"] or cfg["test"]):
             sample = repo.sample_data(top, cfg)
             if not args.change or sample:
@@ -374,6 +374,20 @@ def test(args) -> int:
                                "Rerun the checks on a fresh queue entry.", "")
         if not queue and repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
             raise repo.Refused(f"Fetch {base} first: run git fetch origin, then forge test.", "")
+        if worker:
+            print("The pull request runs the tests.", flush=True)
+            command = quicktest.group_command(cfg)
+            kinds = {"python", "vitest", "jest", "browser"}
+            parts = quicktest.test_parts(top, command)
+            # Leave bundled suites and compound shell steps intact in CI.
+            if not any(kind in kinds for kind, _, _ in parts) or any(
+                    match["operator"] != "&&" for match in quicktest._operators(command)):
+                return 0
+            checks = " && ".join(part for kind, part, _ in parts if kind not in kinds)
+            if not checks:
+                return 0
+            checks = checks.replace("{base}", repo.git("merge-base", base, "HEAD", cwd=top))
+            return subprocess.run(repo.grouped(top, checks), shell=True, cwd=top).returncode
         if closing and place == "local" and not queue:
             # Include incoming changes merged into this PR, even under Actions'
             # synthetic merge. Main's current tip alone hides their test files.
@@ -381,7 +395,6 @@ def test(args) -> int:
             if merges:
                 base = repo.git("merge-base", "--octopus", base,
                                 *(f"{commit}^1" for commit in merges), cwd=top)
-        # An explicit change check still selects runner-specific tests in a worker round.
         command = review.close_test(top, base, closing=args.change)
         if not closing:
             command = skip_browser(top, command)
@@ -771,6 +784,9 @@ def test_output(process, *, lines=True):
             while "\n" in pending:
                 line, pending = pending.split("\n", 1)
                 yield line + "\n"
+            if len(pending) >= 65536:
+                yield pending
+                pending = ""
         pending += decoder.decode(b"", final=True)
         if pending:
             yield pending
@@ -821,23 +837,38 @@ def test_process(top, item, command, env, entry, ran, log):
             env.pop("FORGE_NOTE_JUNIT_DIR", None)
 
 
+TEST_LOG_LIMIT = 4 * 1024 * 1024
+
+
+def _write_test_tail(sink, text):
+    chunk = text.encode("utf-8")
+    if sink.tell() + len(chunk) > TEST_LOG_LIMIT:
+        # Leave room for more output so a noisy run does not copy the tail on every write.
+        sink.seek(max(0, sink.tell() - TEST_LOG_LIMIT // 2))
+        tail = sink.read()
+        sink.seek(0)
+        sink.write(tail)
+        sink.truncate()
+    sink.write(chunk)
+    sink.flush()
+
+
 def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
     from forge import codex
 
-    with log.open("a", encoding="utf-8") as sink, subprocess.Popen(
+    with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
             command, shell=True, cwd=top, env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
-            output, total, completed, finished = [], None, 0, set()
+            sink.seek(0, os.SEEK_END)
+            total, completed, finished = None, 0, set()
             for line in test_output(process):
                 if os.environ.get("GITHUB_ACTIONS") == "true" or line.startswith(("Test selection:", "Runner cores (nproc):")):
                     print(line, end="", flush=True)
-                sink.write(line)
-                sink.flush()
-                output.append(line)
+                _write_test_tail(sink, line)
                 found = re.search(r"collected (\d+) items?(.*)|\[(\d+) items?\]", line)
                 if found:
                     selected = re.search(r" / (\d+) selected", found[2] or "")
@@ -870,7 +901,9 @@ def _run_test_process(top, item, command, env, entry, ran, log):
                         for run in runs:
                             if run["id"] == entry["id"]:
                                 run["progress"] = {"done": completed, "total": total}
-            done = subprocess.CompletedProcess(command, process.wait(), "".join(output))
+            code = process.wait()
+            sink.seek(0)
+            done = subprocess.CompletedProcess(command, code, sink.read().decode("utf-8", "replace"))
         except BaseException:
             if process.poll() is None:
                 codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
@@ -937,15 +970,14 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
         return subprocess.run(command, shell=True, env=environment).returncode
     from forge import codex
 
-    with Path(entry["output_path"]).open("w", encoding="utf-8") as sink, subprocess.Popen(
+    with Path(entry["output_path"]).open("w+b") as sink, subprocess.Popen(
             command, shell=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
             for chunk in test_output(process, lines=False):
                 print(chunk, end="", flush=True)
-                sink.write(chunk)
-                sink.flush()
+                _write_test_tail(sink, chunk)
             return process.wait()
         except BaseException:
             codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)

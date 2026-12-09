@@ -48,7 +48,8 @@ OPEN = f"async (id) => {BOARD}.openDrawer(id)"
 UNREAD = 'The server could not read the work, so this page may be old. It said: \u201c'
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         context = browser.new_context(viewport={'width': 1440, 'height': 900}, color_scheme='dark')
         context.clock.install()  # time still runs; the test can also jump it past the page's 10 second wait

@@ -83,6 +83,7 @@ def _upgrade_default(env, upgraded):
 
 def _worker_merges_upgrade(env, upgraded):
     # The model edits and merges git; Forge decides whether and how its command continues.
+    env.repo.enable_claude_sdk()
     module = env.repo.bin / "claude_agent_sdk" / "__init__.py"
     worker = module.read_text("utf-8")
     upgrade = f'''import subprocess
