@@ -509,6 +509,8 @@ is missing or has the wrong version, Forge gives the host install steps and uses
 The laptop records the findings and checks whether the change can proceed. The owner still approves plans.
 After the owner approves `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`, each
 developer follows the [SSH setup, recovery and shutdown steps](run-reference.md#ssh-build-setup).
+If a story's SSH planner loses its connection, run `forge read <story>` to collect
+the finished plan and continue to the cold read.
 
 ## The Forge pane
 
