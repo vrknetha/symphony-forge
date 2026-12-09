@@ -64,14 +64,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c1815c5bc57206fe095a2d150e2f8cb3e9c5ae49c069a2137130915f6a9cac45",
-    "changed": "65ba0872e06f70a7751c079b570623cf62f678a9e2bbe385e112754ff856a3ee",
-    "commit": "0104af50729e9f29a60cf8e43246a554bf21f55e",
+    "branch_diff": "0610d10575ff7fa6cd2c4d0fcfb8fbfc5c8c6b0e59f11ee6afa31362225e6b3b",
+    "changed": "7cefa657b67b691c21624a2a49e7a85791f05686ac4599d98f5322cc93de6ca9",
+    "commit": "1e7a12631dd121fa714d8f49396ecb0ff8a42716",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "b05e396d-93bf-4119-9a32-e04ec36d8d64",
+    "id": "f93bb0c9-9275-41cf-9053-3f24ca9bed3e",
     "last_finding_number": 4,
     "status": "clean"
   },
@@ -117,6 +117,10 @@
     },
     {
       "at": "2026-12-09T16:03:04.076392+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:14:53.140881+00:00",
       "step": "review"
     }
   ],
