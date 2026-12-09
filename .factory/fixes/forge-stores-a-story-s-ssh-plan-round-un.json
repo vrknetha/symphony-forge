@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ad6dd7b57d2e7b9a53010f9de515fdf93eaf2d8342a591848de254ac0d2e8ae6",
-    "changed": "09522ac7604e3fa43a8e8068e23a1cee67efd79687475f6758c56aa7d3a0a391",
-    "commit": "10781f0af67661e1e17bff322e780bd24b069708",
+    "branch_diff": "4a547fbbe584943daa67f424c9a90a58de4c80c6a7e30f52abd742eecb6c7857",
+    "changed": "21cd10f664a44e53460761326e2be749ad675b8f3d6572ba06b1afe382577964",
+    "commit": "949a08a8790949251898f5a82c46509e6f0c93df",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Every pull request runs tests/test_prompt_template_byte_limits.py from .forge/always-tests.txt:5, and this branch fails that check.\nAdding two lines at src/forge/templates/skill.md:512-513 increases src/forge/templates/skill.md from 62,953 bytes (at base 4f60944fc20d22aa856d8d4b110f4ddacd78d071) to 63,085 bytes, which exceeds the 63,000-byte limit enforced by tests/test_prompt_template_byte_limits.py:7-14 (by 85 bytes). Trim at least 85 bytes from src/forge/templates/skill.md (or keep the short reminder under the limit and put the fuller SSH recovery detail in src/forge/templates/run-reference.md#ssh-build-setup) and re-sync .claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 512,
-        "priority": "P1",
-        "title": "Adding the SSH recovery note pushes skill.md over its 63,000-byte limit",
-        "work": 1
-      }
-    ],
-    "id": "473680dc-9778-4fd4-82bb-1263700ec2f5",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "09e4f75c-11b8-4357-b366-5f42528fe4e9",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -64,7 +50,7 @@
     "src/forge/story.py",
     "tests/test_ssh_plan_round.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T11:17:55.513428+00:00",
@@ -83,6 +69,10 @@
       "at": "2026-12-09T12:06:29.792323+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:12:48.985043+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
