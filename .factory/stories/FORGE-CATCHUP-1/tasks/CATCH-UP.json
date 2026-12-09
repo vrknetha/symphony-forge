@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-CATCHUP-1-CATCH-UP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T16:07:22.960986+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
