@@ -15,7 +15,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Git's list merger used a Python snippet; its PATH command now appears as merge-roadmap.
 # forge land joins the list after merge (FORGE-LAND-1), and forge roadmap retire after add.
 # Machine views deliberately add --json to next and board (FORGE-MOD-1).
-# forge upgrade joins after migrate (FORGE-UPGRADECMD-1).
+# forge upgrade joins the list (FORGE-UPGRADECMD-1).
 # Test adds the lane and picker; stop adds cancellation; FORGE-BOARD-3 adds assign.
 # Dropping and restoring a fix adds a fix subcommand, with no new top-level command.
 # Amend now offers --append alongside --done and describes the preview of both texts.
@@ -51,7 +51,6 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '            version\n'
                    '  doctor    Check tools, versions, hooks, adapter drift and the named CI\n'
                    '            checks\n'
-                   '  migrate   Move a client from the copied-in Forge to v1 in one pull request\n'
                    '  upgrade   Upgrade Forge in this repo to a release, or the newest, through\n'
                    '            one fix\n'
                    '  stop      Stop a running or waiting run (only a person)\n'
@@ -206,13 +205,6 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
            '  --fix       repair what doctor safely can: the pinned Forge, the agent SDKs,\n'
            '              the git hooks, the folders of finished work and the files forge\n'
            '              sync writes\n',
- 'migrate': 'usage: forge migrate [-h] [--dry-run]\n'
-            '\n'
-            'Move a client from the copied-in Forge to v1 in one pull request\n'
-            '\n'
-            'options:\n'
-            '  -h, --help  show this help message and exit\n'
-            '  --dry-run   print the full plan and change nothing\n',
  'upgrade': 'usage: forge upgrade [-h] [release]\n'
             '\n'
             'Upgrade Forge in this repo to a release, or the newest, through one fix\n'
@@ -222,14 +214,16 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
             '\n'
             'options:\n'
             '  -h, --help  show this help message and exit\n',
- 'next': 'usage: forge next [-h] [--wait] [--offline]\n'
+ 'next': 'usage: forge next [-h] [--wait] [--offline] [--queue] [--watch]\n'
          '\n'
          'Say where things stand and give the exact next command\n'
          '\n'
          'options:\n'
          '  -h, --help  show this help message and exit\n'
          '  --wait      Wait for new stops, merges, and failures\n'
-         '  --offline   Show local runner status and saved owner stops\n',
+         '  --offline   Show local runner status and saved owner stops\n'
+         '  --queue     Show all items in the work queue\n'
+         '  --watch     Show live runner progress in a terminal\n',
  'board': 'usage: forge board [-h] [--json] [--out PATH]\n'
           '\n'
           'Open the live board page on this computer\n'

@@ -212,7 +212,10 @@ def _settings(stage: str, test_place: str, test: str, checks: list[str], interfa
 
 def _starter_files(starter: str) -> dict[str, Path]:
     """The selected starter's source files, keyed by their client-relative paths."""
-    react = sync.TEMPLATES / "starter"
+    from forge import companion
+
+    templates = companion.load("starters").TEMPLATES
+    react = templates / "starter"
     if starter == "python":
         sources = {path.relative_to(react).as_posix(): path
                    for path in sorted((react / "apps/web").rglob("*")) if path.is_file()}
@@ -222,7 +225,7 @@ def _starter_files(starter: str) -> dict[str, Path]:
             sources.update({path.relative_to(react).as_posix(): path
                             for path in sorted(library.rglob("*")) if path.is_file()})
         sources.update({name: react / name for name in ("tsconfig.base.json", ".npmrc")})
-        root = sync.TEMPLATES / "starter-python"
+        root = templates / "starter-python"
     else:
         sources = {}
         root = react
@@ -234,13 +237,13 @@ def _starter_files(starter: str) -> dict[str, Path]:
 
 
 def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
-              starter: str | None = None) -> dict[str, str]:
+              starter: str | None = None, sources: dict[str, Path] | None = None) -> dict[str, str]:
     """forge.toml, the docs skeleton and an empty roadmap: repo-relative path -> text."""
     skeleton = sync.TEMPLATES / "skeleton"
     test = ("node scripts/test.mjs" if starter else
             next((command for marker, command in STACKS if (top / marker).is_file()), NODE_TEST))
-    fast_test = ("node scripts/test.mjs {base}"
-                 if starter and "scripts/affected.mjs" in _starter_files(starter) else "")
+    sources = sources or {}
+    fast_test = "node scripts/test.mjs {base}" if "scripts/affected.mjs" in sources else ""
     if starter == "react":
         test += " --group {group}/{groups}"
         fast_test += " --group {group}/{groups}"
@@ -252,9 +255,7 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
         **{path.relative_to(skeleton).as_posix(): path.read_text(encoding="utf-8")
            for path in sorted(skeleton.rglob("*")) if path.is_file()
            and (starter or test == NODE_TEST or path.name not in ("Dockerfile", ".dockerignore", "services.toml"))},
-        **({rel: path.read_bytes().decode("utf-8")
-            for rel, path in _starter_files(starter).items()}
-           if starter else {}),
+        **{rel: path.read_bytes().decode("utf-8") for rel, path in sources.items()},
         "plans/roadmap.json": ROADMAP,
     }
 
@@ -400,9 +401,6 @@ def init(args: argparse.Namespace) -> None:
         for marker in ("package.json", "pyproject.toml", "go.mod"):
             if (top / marker).exists():
                 repo.refuse(REFUSALS["starter_app"], path=marker)
-        for rel in _starter_files(args.starter):
-            if (top / rel).exists():
-                repo.refuse(REFUSALS["starter_app"], path=rel)
     if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode:
         repo.refuse(REFUSALS["no_origin"])
     if not shutil.which("gh"):
@@ -411,7 +409,11 @@ def init(args: argparse.Namespace) -> None:
         return _adopt(top, args)
     repo.check_pin(top)
     branch = repo.current_branch(top)
-    scaffold = _scaffold(top, args.actions, args.runner, args.starter)
+    sources = _starter_files(args.starter) if args.starter else {}
+    for rel in sources:
+        if (top / rel).exists():
+            repo.refuse(REFUSALS["starter_app"], path=rel)
+    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources)
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
     for rel, text in scaffold.items():
