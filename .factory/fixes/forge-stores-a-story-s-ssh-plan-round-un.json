@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/box_rounds.py",
     "src/forge/box_ssh_rounds.py",
@@ -14,13 +15,25 @@
     "src/forge/story.py",
     "tests/test_ssh_plan_round.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T11:17:55.513428+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:18:29.125273+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "6aaef0419d123b8b4a43c51076ffb5f9919cd822",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge stores a story\u2019s SSH plan round under the fix path, sends the owner to a work command that rejects planning stories, and discards the finished result when the planner retries."
+  "why": "Forge stores a story\u2019s SSH plan round under the fix path, sends the owner to a work command that rejects planning stories, and discards the finished result when the planner retries.",
+  "worker": "codex"
 }
