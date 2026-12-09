@@ -1,7 +1,7 @@
 """Antigravity's newline-delimited Agent Client Protocol."""
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 import hashlib
 import json
 import os
@@ -40,18 +40,140 @@ def _key(path: Path) -> str:
     return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()[:12]
 
 
-def home(top: Path) -> Path:
+def _data_folder(top: Path) -> Path:
     common = repo.forge_dir(top).parent
     main = common.parent if common.name == ".git" else top
     default = Path.home() / ".local/share"
     for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
         folder = (data / "forge" / "antigravity" / _key(main)).resolve()
         if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if os.name != "nt":
-                folder.chmod(0o700)  # Also protect copies made by earlier releases.
             return folder
     raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
+
+
+def home(top: Path) -> Path:
+    folder = _data_folder(top)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        folder.chmod(0o700)  # Also protect copies made by earlier releases.
+    return folder
+
+
+def _remove_readonly(remove, path, error):
+    if os.name != "nt" or not isinstance(error[1], PermissionError):
+        raise error[1]
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
+
+
+def _remove_data(root: Path, paths) -> None:
+    shared = os.environ.get("FORGE_BOX_AGY_PROFILE")
+    shared = Path(shared).resolve() if shared else None
+    for path in paths:
+        with suppress(OSError):
+            # Stay in this repo's data, even if a folder was replaced with a link.
+            if path.resolve() == path and path.is_relative_to(root) and (
+                    shared is None or not shared.is_relative_to(path) and not path.is_relative_to(shared)):
+                shutil.rmtree(path, onerror=_remove_readonly)
+
+
+def _item_branches(item: str) -> tuple[str, ...]:
+    if "/" in item:
+        return (f"task/{item.replace('/', '-')}",)
+    if item[0].isupper():
+        return (f"story/{item}",)
+    return f"fix/{item}", f"forge/{item}"
+
+
+def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
+    """Remove a finished item's copies, private worker profile and work log."""
+    from forge import story
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        branches = _item_branches(item)
+        trees = story.worktrees(top) if checkout is None else {}
+        folders = [checkout] if checkout is not None else [trees[b] for b in branches if b in trees]
+        main = repo.forge_dir(top).parent.parent
+        folders.extend(main.parent / f"{main.name}-{branch.replace('/', '-')}" for branch in branches)
+        paths = [root / "review" / item, root / "read" / item,
+                 *(root / "full" / _key(folder) for folder in folders if folder != main)]
+        if any(path.is_dir() for path in paths):
+            _remove_data(root, paths)
+            repo.work_log(top, item).unlink(missing_ok=True)
+
+
+def clean_old_data(top: Path) -> None:
+    """Clear old item data when a repo moves to a newer release."""
+    from forge import records, story, task
+
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        if not root.is_dir():
+            return
+        main = repo.forge_dir(top).parent.parent
+        landed = story.landed_ref(top)
+        refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin",
+                            cwd=top).splitlines())
+        branches = {ref.removeprefix("origin/") for ref in refs}
+        live = {run["item"] for run in machine.entries()
+                if run.get("repo_root") == main.as_posix() and run.get("item")}
+        candidates = set()
+        for kind in ("read", "review"):
+            folder = root / kind
+            if folder.resolve() == folder:
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*"))
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*/*")
+                                  if repo.ITEM.fullmatch(path.relative_to(folder).as_posix()))
+        entries = story.worktree_entries(top)
+        full = root / "full"
+        if full.resolve() == full:
+            for entry in entries:
+                folder = Path(entry["worktree"])
+                branch = entry.get("branch", "").removeprefix("refs/heads/")
+                if (full / _key(folder)).is_dir() and folder.is_dir():
+                    if owned := task.branch_item(branch, folder):
+                        candidates.add(owned[0])
+        finished = set()
+        for item in sorted(candidates - live, reverse=True):
+            if not repo.ITEM.fullmatch(item):
+                continue
+            names = _item_branches(item)
+            state = next((text
+                          for name in names for ref in (f"origin/{name}", name)
+                          if ref in refs and (text := repo.read_blob(top, f"{ref}:{repo.state_path(item)}"))),
+                         None)
+            record = story.json_of(state)
+            parent = {}
+            if "/" in item:
+                key = item.partition("/")[0]
+                parent = story.state_of(top, key, story.plan_ref(top, key))
+            if (record.get("drop") or {}).get("later") or (parent.get("drop") or {}).get("later"):
+                continue
+            is_story = story.KEY.fullmatch(item)
+            ended = (record.get("status") in ("dropped", "done")
+                     or (story.completed(top, item, landed).get("status") == "done" if is_story
+                         else task._merged(landed, item, top))
+                     or parent.get("status") == "dropped")
+            if not ended:
+                if "/" not in item and any(other.startswith(item + "/") for other in candidates):
+                    continue  # Keep the containing folder for the story's parts.
+                if branches.intersection(names) or is_story and story.show(top, landed, f"plans/{item}.md"):
+                    continue
+                with suppress(repo.Refused):
+                    records.read_path(top, item)  # A spec or decision can also have a read copy.
+                    continue
+            clean_item(top, item)
+            finished.update(names)
+        keep = {_key(Path(entry["worktree"])) for entry in entries
+                if entry.get("branch", "").removeprefix("refs/heads/") not in finished}
+        keep.update(_key(main.parent / f"{main.name}-{branch.replace('/', '-')}")
+                    for branch in branches - finished)
+        if full.resolve() == full:
+            _remove_data(root, (path for path in full.glob("*")
+                                if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
 
 
 def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
@@ -199,14 +321,8 @@ def clone_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]
                 and not {part.lower() for part in path.parts} &
                 {".git", ".agents", ".agent", "_agents", "_agent", ".gemini"})
 
-    def remove_readonly(remove, path, error):
-        if os.name != "nt" or not isinstance(error[1], PermissionError):
-            raise error[1]
-        os.chmod(path, stat.S_IWRITE)
-        remove(path)
-
     if dest.exists():
-        shutil.rmtree(dest, onerror=remove_readonly)
+        shutil.rmtree(dest, onerror=_remove_readonly)
     dest.mkdir(mode=0o700, parents=True)
     with TemporaryDirectory() as tmp, clean_git(Path(tmp), checkout=source):
         # Fill the index without materializing files that the overlay must exclude.

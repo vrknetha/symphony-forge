@@ -120,6 +120,9 @@ def append(top: Path, event: dict[str, Any]) -> None:
                     and (event["event"] == "item finished" or entry.get("round") == event.get("round"))):
                 machine.leave(entry)
     if event["event"] == "item finished":
+        from forge import antigravity
+
+        antigravity.clean_item(top, event["item"])
         clean_test_output(top, event["item"])
 
 
