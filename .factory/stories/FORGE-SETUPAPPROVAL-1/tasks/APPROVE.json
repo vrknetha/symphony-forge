@@ -7,7 +7,7 @@
     "head": null,
     "start": "d03bae17f77fde59ac365fcac33dfdcbbbe3aa15"
   },
-  "human_touches": 0,
+  "human_touches": 1,
   "round": 1,
   "status": "working",
   "steps": [
@@ -27,6 +27,10 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "b90c147ea84a11b8270b898b"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "codex"
 }
