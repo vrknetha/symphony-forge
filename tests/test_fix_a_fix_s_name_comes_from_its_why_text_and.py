@@ -33,7 +33,8 @@ def test_2_fix_amend_replaces_done_when_and_the_next_review_judges_it(env):
     old, new = "The readme opens with a greeting", "The readme opens with the install steps"
     because = "the greeting moved to the docs fix"
     _, where = _start(env, "--slug", "greet-readers")
-    env.commit(where, "README.md", "Install with uv.\n")
+    env.commit(where, "README.md", "Install with uv.\n",
+               "Document installation\n\nProof list:\n- Done when: check: I found the instruction to install with uv.")
     # Docs-only reviews now treat P1 as advisory; P0 still blocks until the contract changes.
     env.reviews(blocked(finding("P0", f"Not done: {old}", "README.md")), CLEAN)
     assert env.close("greet-readers").returncode == 1
