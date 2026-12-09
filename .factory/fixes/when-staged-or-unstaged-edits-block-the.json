@@ -1,0 +1,23 @@
+{
+  "base": "3898e7be19b63e73666e2f78e647e69e6d092b7c",
+  "branch": "fix/when-staged-or-unstaged-edits-block-the",
+  "done_when": "When local edits block the merge, both forge work and forge land leave the edits intact and print the item, the uncommitted files, and a Next line that says to commit the changes or hand back the round, then rerun the same command, with no traceback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/worker.py",
+    "tests/test_work_requires_a_finished_merge.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T15:54:49.552835+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "When staged or unstaged edits block the merge from the default branch, Forge lets the Git error escape without naming the item, listing the uncommitted files, or explaining how to resume."
+}
