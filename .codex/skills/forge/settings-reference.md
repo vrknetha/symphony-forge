@@ -90,8 +90,8 @@ passes, it continues the part to its normal merge step, or to the ready-to-merge
 person merges. It leaves a part in close to a running `forge land --all` until that run ends.
 Forge cannot stop a merge on GitHub.
 
-If the default branch moved after close, `forge merge` combines it with the reviewed branch
-before a direct merge. It uses the existing review and checks the resulting pull request head.
+If the default branch moved after close, `forge merge` keeps the existing review for a direct
+merge and decides whether the combined change needs fresh tests.
 For repos with laptop tests, it runs `fast_test`, or `test` when none is set, in the one test lane with `{base}` as the
 pull request's checked head. This selects tests for incoming default-branch changes instead of
 the pull request's own files, on the combined code. It merges only after those tests pass. A failure names the failed tests
@@ -103,9 +103,14 @@ With `test_select = "small"`, the pytest picker runs a smaller set for close and
 The full suite still follows the repo's `test_place`. Forge's own full run records a test map
 for each release. Client repos keep their test selection.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
-It publishes the combined change and waits for checks on that head.
-If the default branch moves again, Forge repeats this step before merging.
-This applies to every test runner and custom fast command.
+Forge can reuse passing checks on the original head for any runner when the changes combine
+cleanly and incoming files leave the item's files and shared inputs, such as manifests,
+lockfiles, test setup and CI workflows, alone. A single pytest command with no `fast_test`
+or with Forge's pytest picker also checks for changes to related tests and Python files
+those tests name.
+For other catch-ups, or when GitHub requires the branch to be up to date, Forge publishes the
+combined change and waits for checks on that head. If the default branch moves again,
+Forge checks the new tip before merging.
 The wait uses the combined branch's test setting and required check names.
 A retry waits for the same saved head's checks, with those same check names.
 In CI-test repos, `forge test --change` selects the pull request's own source changes

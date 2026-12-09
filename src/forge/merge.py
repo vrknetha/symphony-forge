@@ -4,10 +4,11 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import tomllib
-from contextlib import nullcontext
+from contextlib import chdir, nullcontext
 from pathlib import Path
-from forge import board_facts, checks, close, codex, github, githooks, prcheck, repo, review, story, task, time_records
+from forge import board_facts, checks, close, codex, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -118,6 +119,65 @@ def queue_status(top: Path, worktree: Path, item: str) -> bool:
     return False
 
 
+def _shared_test_input(name: str) -> bool:
+    path = Path(name)
+    return (
+        name.startswith((".github/workflows/", ".forge/"))
+        or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
+                         "pytest.ini", "tox.ini", "setup.cfg", "pnpm-workspace.yaml", "nx.json",
+                         "turbo.json", ".npmrc", ".nvmrc", ".node-version", ".python-version"}
+        or bool(re.fullmatch(r"requirements.*\.txt|tsconfig.*\.json", path.name))
+        or bool(re.search(r"(^|[.-])(lock|config)([.-]|$)", path.name))
+        or name.startswith("scripts/") and path.name.startswith(("test.", "affected."))
+        or bool({"tests", "test", "__tests__", "spec"}.intersection(path.parts[:-1]))
+        and (".setup." in path.name or bool(re.fullmatch(r"setup.*\..*", path.name)))
+    )
+
+
+def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dict) -> bool:
+    if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
+        return False
+    try:
+        with chdir(worktree):
+            if repo.git("rev-parse", "HEAD") != head or repo.run(
+                    "git", "merge-tree", "--write-tree", "--no-messages", head, target).returncode:
+                return False
+            diff = ("diff", "--name-only", "--no-renames", base)
+            own, incoming = (set(fasttest.git_files(*diff, tip)) for tip in (head, target))
+            if any(name in own or _shared_test_input(name) for name in incoming
+                   if not name.startswith(review.BOOKKEEPING)):
+                return False
+            fast = config.get("fast_test")
+            if fast and not re.search(r"\bforge test --pytest(?:\s|$)", fast):
+                return True
+            runners = [kind for kind, _, _ in quicktest.test_parts(worktree, config["test"])]
+            if runners != ["python"]:
+                return bool(runners)
+            selected, _, _, _ = fasttest.related(base)
+            if incoming.intersection(selected):
+                return False
+            # shortcut: direct pytest references only, the nightly suite checks indirect changes.
+            for name in incoming:
+                source = Path(name)
+                if source.suffix != ".py":
+                    continue
+                root = fasttest.source_root(source)
+                for test in map(Path, selected):
+                    folders = (Path("."), root, test.parent, *(folder for folder in source.parents
+                                if folder.name in {"test", "tests"}))
+                    for folder in set(folders):
+                        if not source.is_relative_to(folder):
+                            continue
+                        parts = fasttest.module_parts(source.relative_to(folder))
+                        if parts[-1] == "__init__":
+                            parts.pop()
+                        if parts and fasttest.mentions(test, ".".join(parts), source):
+                            return False
+            return True
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
+
+
 def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     github.wait_for_reset = True  # Merge intentionally skips the shared release-pin check.
     top, item = repo.root(), args.item
@@ -212,12 +272,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         moves = 0
         while True:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
+            base = repo.git("merge-base", head, checked_default, cwd=top)
             if not queued_pr and base != checked_default:
                 if not worktree.exists():
                     repo.run("git", "worktree", "remove", str(worktree), cwd=top)
                     repo.git("worktree", "add", "-q", str(worktree), branch, cwd=top)
-                print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
-                      flush=True)
                 status = repo.run("git", "status", "--porcelain", "-z", "--no-renames",
                                   "--untracked-files=all", cwd=worktree)
                 status.check_returncode()
@@ -225,31 +284,34 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if any(changes):
                     repo.refuse(REFUSALS["dirty_retest"], item=item,
                                 files="\n".join(f"- {entry[3:]}" for entry in changes if entry))
-                close._merge_default(worktree, item, branch, default,
-                                     {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree),
-                                     publish=False)
-                checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
-                config = repo.config(worktree)
-                if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
-                    command = (config["fast_test"] or config["test"]).replace("{base}", head)
-                    failed, tested = review.test_run(worktree, command, head, always=True)
-                    print(tested, flush=True)
-                    if failed:
-                        repo.refuse(REFUSALS["retest_failed"], item=item,
-                                    tests=tested.rsplit("Failed tests:\n", 1)[-1])
-                else:
-                    print(f"Pull request CI runs the combined change's tests. "
-                          f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                combined = repo.git("rev-parse", "HEAD", cwd=worktree)
-                state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
-                state["review"].update(
-                    changed=review.fingerprint(combined, item, worktree, state, checked_default),
-                    branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
-                close._save(worktree, item, state, "Keep the review on the combined change")
-                head = repo.git("rev-parse", "HEAD", cwd=worktree)
-                checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
-                receipt["commit"] = head
-                _save_ready(path, receipt)
+                if stacked_on or refreshed or not _reuse_checks(worktree, base, head, checked_default, config):
+                    print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
+                          flush=True)
+                    close._merge_default(worktree, item, branch, default,
+                                         {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree),
+                                         publish=False)
+                    checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
+                    config = repo.config(worktree)
+                    if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
+                        command = (config["fast_test"] or config["test"]).replace("{base}", head)
+                        failed, tested = review.test_run(worktree, command, head, always=True)
+                        print(tested, flush=True)
+                        if failed:
+                            repo.refuse(REFUSALS["retest_failed"], item=item,
+                                        tests=tested.rsplit("Failed tests:\n", 1)[-1])
+                    else:
+                        print(f"Pull request CI runs the combined change's tests. "
+                              f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
+                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
+                    state["review"].update(
+                        changed=review.fingerprint(combined, item, worktree, state, checked_default),
+                        branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
+                    close._save(worktree, item, state, "Keep the review on the combined change")
+                    head = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
+                    receipt["commit"] = head
+                    _save_ready(path, receipt)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
@@ -314,7 +376,6 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             moves += 1
             if moves >= 5:
                 repo.refuse(REFUSALS["base_moved"], item=item)
-            base = checked_default
         if queued_pr:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
