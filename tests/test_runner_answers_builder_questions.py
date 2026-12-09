@@ -136,6 +136,7 @@ def _run_question_case(land, tmp_path, monkeypatch, claude_payload, *, question_
     assert land.repo.forge("lanes").returncode == 0
     _wait_for(lambda: _runner_exited(tmp_path), timeout=45.0)
     if owner_ask is not None:
+        assert set(owner_ask.parent.glob("*.json")) == {owner_ask}
         assert owner_ask.read_bytes() == owner_ask_bytes
         calls = claude_calls(land.repo.bin / "claude-calls.jsonl")
         runner_call = next(call for call in calls if call["prompt"].startswith(ANSWER_PROMPT))

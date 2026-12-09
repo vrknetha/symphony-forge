@@ -238,6 +238,13 @@ def test_3_ask_routes_claude_and_gemini_and_records_answers(repo, monkeypatch, s
     assert agy_prompts() == 2
 
     monkeypatch.setenv("STUB_AGY_FORGET", "1")
+    with monkeypatch.context() as empty:
+        empty.setenv("STUB_AGY_REVIEW", " ")
+        missing_answer = repo.forge("ask", "Recover without an answer", "--model", "gemini-4-neon")
+    assert missing_answer.returncode == 1, missing_answer.stdout + missing_answer.stderr
+    assert "Antigravity finished without answer text." in missing_answer.stderr
+    assert _ask_record(repo) == gemini_first
+
     recovered = repo.forge("ask", "Recover a missing session", "--model", "gemini-4-neon")
     assert recovered.returncode == 0, recovered.stdout + recovered.stderr
     replacement = _ask_record(repo)["conversation"]
