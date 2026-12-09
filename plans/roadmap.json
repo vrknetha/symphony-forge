@@ -1043,6 +1043,11 @@
       "key": "FORGE-SOURCES-1",
       "title": "Maintain the Forge guide and release version in one place each",
       "order": 137
+    },
+    {
+      "key": "FORGE-SLACK-1",
+      "title": "Forge coordinators can reach each other through Slack",
+      "order": 138
     }
   ],
   "epics": [
