@@ -130,14 +130,14 @@ coordinator does not write these plans, start their cold reads, or answer their 
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
 If the reviewer helped build, the runner saves an independent choice or stops with a next step.
-Forge retries cancelled checks twice. Close can switch once after two unreadable replies, even
-with a named primary or no named backup. Set `review_backup` in `forge.toml` to `codex`, `claude` or `antigravity`.
-The backup must be signed in, allowed by `tools`, different from the primary and independent of
-the build. Antigravity needs `tools = "both"`. Close shows where it saved unreadable Antigravity
-replies. Close retries the selected reviewer on temporary capacity or network errors. After the
-last retry for a reviewer outage or confirmed CI interruption, missing evidence stays pending.
-Use the resume command shown.
-Forge keeps evidence for the same revision.
+Forge retries cancelled checks twice. After two unreadable replies, close can switch once,
+even with a named primary or no backup. Set `review_backup` in `forge.toml` to `codex`, `claude`
+or `antigravity`. The backup must differ from the primary, be independent of the build,
+be signed in and be allowed by `tools`.
+Antigravity needs `tools = "both"`. Close shows where it saved unreadable Antigravity replies.
+Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
+outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
+shown. Forge keeps evidence for the same revision.
 When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
 merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
 runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
