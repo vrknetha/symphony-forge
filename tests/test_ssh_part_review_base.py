@@ -20,9 +20,12 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     settings = (repo.path / "forge.toml").read_text("utf-8").replace('workers = "claude"', 'workers = "codex"')
     close.commit(repo.path, "forge.toml", settings + 'boxes = "ssh"\nreviews = "claude"\n')
     repo.git("push", "-q", "origin", "main")
+    item, part = close.start("SHOP/T1", "task/SHOP-T1", ".factory/stories/SHOP/tasks/T1.json",
+                             {"worker": "codex"}, {"app.py": "print('save basket')\n"})
     stale = repo.git("rev-parse", "main")
     host, clone = setup_machine(repo, monkeypatch, sdk_data, claude=True)
-    host.git("-C", str(clone), "update-ref", "refs/heads/main", stale)
+    host.git("-C", str(clone), "fetch", "-q", str(repo.path), "refs/heads/main")
+    host.git("-C", str(clone), "update-ref", "refs/heads/main", "FETCH_HEAD")
     skill = host.home / ".codex/skills/autoreview"
     helper = skill / "scripts/autoreview"
     helper.parent.mkdir(parents=True)
@@ -32,12 +35,11 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     (skill / ".upstream-sha").write_text(PIN, encoding="utf-8")
     (host.home / "reviews.json").write_text(json.dumps([CLEAN]), encoding="utf-8")
 
-    item, part = close.start("SHOP/T1", "task/SHOP-T1", ".factory/stories/SHOP/tasks/T1.json",
-                             {"worker": "codex"}, {"app.py": "print('save basket')\n"})
     other = tmp_path / "other"
-    repo.git("worktree", "add", "-q", "--detach", str(other), "origin/main")
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(other))
     advanced = close.commit(other, "default-only.txt", "Current default content\n")
-    repo.git("push", "-q", "origin", "HEAD:main", cwd=other)
+    repo.git("push", "-q", "origin", "main", cwd=other)
+    assert repo.git("rev-parse", "origin/main", cwd=part) == stale
 
     done = close.close(item)
     assert done.returncode == 0, done.stdout + done.stderr
