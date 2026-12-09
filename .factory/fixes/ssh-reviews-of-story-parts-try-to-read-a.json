@@ -13,12 +13,79 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_close_records_a_codex_part_review_against_the_fetched_default() in tests/test_ssh_part_review_base.py",
+      "file": "tests/test_ssh_part_review_base.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 25,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_1_close_records_a_codex_part_review_against_the_fetched_default fails in setup on empty SSH clone",
+      "work": 1
+    },
+    {
+      "area": "test_1_close_records_a_codex_part_review_against_the_fetched_default() in tests/test_ssh_part_review_base.py",
+      "file": "tests/test_ssh_part_review_base.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 40,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: test_1_close_records_a_codex_part_review_against_the_fetched_default updates origin/main before close",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "078c47bf89166cc20f252d24b100ca75bac381b76e2a320f6c486e9b09ae738e",
+    "changed": "9dd5d2d951b7e6d16d5d0d6612f8e0b6ca2963da88cf91038a3f20fbe6319bc7",
+    "commit": "01589ebc08e8b52c1900a8fa6b2d2618aed66659",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the Done-when proof test in pytest fails in setup before forge close runs.\nThe new test calls `host.git(\"-C\", str(clone), \"update-ref\", \"refs/heads/main\", stale)` at `tests/test_ssh_part_review_base.py:25` immediately after `setup_machine(repo, monkeypatch, sdk_data, claude=True)` (`tests/ssh_host.py:220-240`). `setup_machine` runs `forge lanes --box setup`, which initializes `clone` with `git init -q \"$C\"` (`src/forge/box_ssh.py:176-184`) and never transfers any Git objects into `clone`. Because commit `stale` does not exist in `clone`'s empty object store, `git update-ref` exits non-zero (nonexistent object) and `host.git` (`tests/ssh_host.py:200-203`) fails its `done.returncode == 0` assertion before `close.close(item)` is reached. Fetch or push `stale` into `clone` when creating the stale `refs/heads/main` ref (for example, `host.git(\"-C\", str(clone), \"fetch\", \"-q\", str(repo.path), f\"{stale}:refs/heads/main\")`).",
+        "file": "tests/test_ssh_part_review_base.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 25,
+        "priority": "P1",
+        "title": "Gate: test_1_close_records_a_codex_part_review_against_the_fetched_default fails in setup on empty SSH clone",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - close would pass this test even if it did not fetch the newly advanced origin/main before preparing the SSH review.\nLines 37-40 of `tests/test_ssh_part_review_base.py` create `other` as a linked worktree of `repo` (`repo.git(\"worktree\", \"add\", ...)`) and push `HEAD:main` to `origin` from `other` before calling `close.close(item)` on line 42. Because `other`, `repo.path`, and `part` share the same `.git` directory and `remote.origin.fetch` (`tests/conftest.py:630`), `git push origin HEAD:main` immediately advances the shared `refs/remotes/origin/main` to `advanced` before `close` starts. As a result, the assertions that `origin/main` equals `advanced` (line 46) and that the review base contains `default-only.txt` (line 53) would still pass even if `close` skipped fetching `origin/main`, leaving the \"freshly fetched default branch\" clause of the Done-when unproven. Push `advanced` from a separate clone of `origin` (as `tests/test_close.py:215-219` does), or reset `refs/remotes/origin/main` back to `stale` before `close.close(item)`, and assert `origin/main` was `stale` before close.",
+        "file": "tests/test_ssh_part_review_base.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 40,
+        "priority": "P1",
+        "title": "Test: test_1_close_records_a_codex_part_review_against_the_fetched_default updates origin/main before close",
+        "work": 1
+      }
+    ],
+    "id": "286d3aad-eaa1-4b1a-98a8-71a9520618b8",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/machine.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T11:48:13.157423+00:00",
@@ -28,6 +95,10 @@
       "at": "2026-12-09T11:49:04.106390+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:00:21.406067+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
