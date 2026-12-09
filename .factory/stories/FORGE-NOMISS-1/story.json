@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25c1f-559b-77b1-a187-672dc8040697",
+    "head": null,
+    "start": "7e0aa8817252114953208d2aad07672fadeda4c8"
+  },
   "doc": "plans/FORGE-NOMISS-1.md",
   "human_touches": 0,
   "status": "planning",
