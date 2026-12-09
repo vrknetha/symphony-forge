@@ -25,6 +25,7 @@ jobs:
       docs-only: ${{ steps.docs.outputs.docs-only }}
       docs-tests: ${{ steps.docs.outputs.docs-tests }}
       one-group: ${{ steps.docs.outputs.one-group }}
+      shared-inputs: ${{ steps.docs.outputs.shared-inputs }}
       reuse: ${{ steps.docs.outputs.reuse }}
       parent-conclusion: ${{ steps.docs.outputs.parent-conclusion }}
     steps:
@@ -54,17 +55,17 @@ jobs:
   tests:
     needs: docs-check
     if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
-    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.one-group == 'true' && 1 || 6 }}
+    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.shared-inputs == 'true' && 6 || needs.docs-check.outputs.one-group == 'true' && 1 || 6 }}
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(needs.docs-check.outputs.one-group == 'true' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        group: ${{ fromJSON(needs.docs-check.outputs.shared-inputs == 'true' && '[1, 2, 3, 4, 5, 6]' || needs.docs-check.outputs.one-group == 'true' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
     runs-on: "ubuntu-24.04"
     env:
       UV_FROZEN: '1'
       FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       FORGE_GROUP: ${{ matrix.group }}
-      FORGE_GROUPS: ${{ needs.docs-check.outputs.one-group == 'true' && '1' || '6' }}
+      FORGE_GROUPS: ${{ needs.docs-check.outputs.shared-inputs == 'true' && '6' || needs.docs-check.outputs.one-group == 'true' && '1' || '6' }}
       FORGE_CONTAINERS: '1'
       # Measure every test on CI hardware before choosing a performance repair.
       PYTEST_ADDOPTS: '--durations=0'
@@ -119,6 +120,8 @@ jobs:
           echo "FORGE_FUNCTION_MAP_PATH=$RUNNER_TEMP/forge-map/forge-function-map.json.gz" >> "$GITHUB_ENV"
           echo "FORGE_FUNCTION_MAP_TAG=$tag" >> "$GITHUB_ENV"
       - run: "forge test --change"
+        env:
+          FORGE_PR_SHARED_INPUTS: ${{ needs.docs-check.outputs.shared-inputs }}
         if: steps.parent-tests.outputs.reuse != 'true'
 
   tests-passed:
