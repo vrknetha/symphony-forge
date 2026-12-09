@@ -49,7 +49,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "status": "working",
   "steps": [
     {
@@ -95,6 +95,11 @@
     {
       "at": "2026-12-09T14:51:17.645192+00:00",
       "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T14:53:50.992404+00:00",
+      "round": 6,
       "step": "resume"
     }
   ],
