@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/land.py",
     "src/forge/worker.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T15:54:49.552835+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T15:55:39.882202+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "b09b8b7dbc6320cf86f0bd3735d955664cb6fc4b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "When staged or unstaged edits block the merge from the default branch, Forge lets the Git error escape without naming the item, listing the uncommitted files, or explaining how to resume."
+  "why": "When staged or unstaged edits block the merge from the default branch, Forge lets the Git error escape without naming the item, listing the uncommitted files, or explaining how to resume.",
+  "worker": "codex"
 }
