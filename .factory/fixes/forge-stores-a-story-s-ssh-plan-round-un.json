@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/box_rounds.py",
     "src/forge/box_ssh_rounds.py",
@@ -64,7 +64,7 @@
     "src/forge/story.py",
     "tests/test_ssh_plan_round.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T11:17:55.513428+00:00",
@@ -78,13 +78,18 @@
     {
       "at": "2026-12-09T11:33:56.068487+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T12:06:29.792323+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6aaef0419d123b8b4a43c51076ffb5f9919cd822",
+    "close": "888468b2-fbca-4652-8d70-cacec94ef376",
+    "head": "8df25bb72acc5def8e4c61a29da90d4c522ad47b",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge stores a story\u2019s SSH plan round under the fix path, sends the owner to a work command that rejects planning stories, and discards the finished result when the planner retries.",
