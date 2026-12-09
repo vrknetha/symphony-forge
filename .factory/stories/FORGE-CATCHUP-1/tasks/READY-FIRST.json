@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CATCHUP-1-READY-FIRST",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T16:17:50.196693+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:19:02.765107+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "8a55cd4c45bcb2d8947e3e5a674be9cae456e8ac",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
