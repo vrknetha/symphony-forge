@@ -37,15 +37,6 @@ def _records(log: Path) -> list[dict]:
     return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
 
 
-def _wait_for(condition, description: str) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if condition():
-            return
-        time.sleep(0.02)
-    pytest.fail(f"Timed out waiting for {description}")
-
-
 def test_2_new_and_family_switches_start_fresh(repo, monkeypatch, sdk_data):
     _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
     install_claude(repo, worker=True)
@@ -132,8 +123,10 @@ def test_5_gemini_ask_refuses_a_concurrent_turn_and_refills_its_stable_folder(
     agy_log = _install_agy_with_autoreview(repo, monkeypatch)
     monkeypatch.setenv("STUB_AGY_REVIEW", "The chosen color is blue.")
     monkeypatch.setenv("STUB_AGY_SNAPSHOT", "ask-context.txt,stale.txt")
+    version = repo.forge("--version").stdout.split()[-1]
+    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n')
     repo.write("ask-context.txt", "fresh checkout content\n")
-    repo.git("add", "ask-context.txt")
+    repo.git("add", "forge.toml", "ask-context.txt")
     repo.git("commit", "-qm", "Add ask context fixture")
 
     gate = tmp_path / "release-gemini-ask"
@@ -143,7 +136,13 @@ def test_5_gemini_ask_refuses_a_concurrent_turn_and_refills_its_stable_folder(
     model = "gemini-4-neon"
     process = _forge(repo, "ask", "Wait while the second ask is refused", "--model", model)
     try:
-        _wait_for(lambda: started.is_file(), "the first Gemini ask to hold its provider turn")
+        deadline = time.monotonic() + 30
+        while not started.is_file() and time.monotonic() < deadline:
+            if process.poll() is not None:
+                out, err = process.communicate()
+                pytest.fail(f"The first Gemini ask exited before its provider turn.\n{out}{err}")
+            time.sleep(0.02)
+        assert started.is_file(), "The first Gemini ask did not reach its provider turn."
         before = [row for row in _records(agy_log) if row.get("method") in (
             "session/new", "session/resume", "session/prompt",
         )]

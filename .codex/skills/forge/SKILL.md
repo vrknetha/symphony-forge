@@ -107,10 +107,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
-For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
-`forge ask` continues the last conversation in this checkout when you use the same model family.
-Use `--new` or switch model families to start a fresh conversation. See
-[what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+See [other command recipes](settings-reference.md#choose-a-command-for-the-work).
+`forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
+in the same checkout and model family. `--new` starts fresh.
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 
