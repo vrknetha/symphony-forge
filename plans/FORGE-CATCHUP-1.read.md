@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T15:26:11.425841+00:00
-seconds: 646.746
-read_hash: 5992f74ace102ee58186f3d69d74edd447f089f1
-round: 1
-passed: no
-doc_seen: 5992f74ace102ee58186f3d69d74edd447f089f1
+read_at: 2026-12-09T15:34:13.715770+00:00
+seconds: 76.583
+read_hash: 81c2cc73cf1783f7fa56ed3a67a2743fbc6d15b0
+round: 2
+passed: yes
+doc_seen: 81c2cc73cf1783f7fa56ed3a67a2743fbc6d15b0
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: b5d5120e65d0018ac242d7bdf45cbc80751be951
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -75,3 +75,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Not done
    `src/forge/templates/settings-reference.md:93-108` states that when the default branch moves after close and `test_place` is `ci` with an app-test check, `forge merge` always publishes the combined change and waits for CI checks on that head. `CATCH-UP`'s Scope updates `skill.md` and `slow-ci-reference.md` (and their `.claude`/`.codex` synced copies) but omits `src/forge/templates/settings-reference.md` and `.claude/skills/forge/settings-reference.md` / `.codex/skills/forge/settings-reference.md`, leaving shipped guide docs contradicting each other.
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+7. ⚠ NOT_FOUND (code 404): Requested entity was not found.
