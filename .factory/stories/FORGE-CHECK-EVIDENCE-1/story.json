@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-CHECK-EVIDENCE-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-08T16:30:12.739010+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:55:19.315038+00:00",
+      "step": "read"
     }
   ],
   "title": "Keep temporary failures from opening needless fix rounds",
