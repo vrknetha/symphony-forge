@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/machine.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T11:48:13.157423+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:49:04.106390+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "6a4a82805c5a702a49677e7915198f9bfce0e35a",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "SSH reviews of story parts try to read a local default branch from an isolated review checkout that contains only the prepared snapshot."
+  "why": "SSH reviews of story parts try to read a local default branch from an isolated review checkout that contains only the prepared snapshot.",
+  "worker": "codex"
 }
