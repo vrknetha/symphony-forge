@@ -771,18 +771,14 @@ fix's folder:
    declared ranges; recursive `yarn up -R` starts in Yarn 3.
 2. Pull each Dockerfile's base image at its current tag, or move it to the newest patch of the
    same tag, and rebuild the image.
-3. Without an explicit `test_place`, use CI only if `checks` names a check other than
-   `forge-pr-check`, which runs no app tests. Otherwise close runs tests locally.
-   An explicit choice keeps its value.
-   Keep `test` as the full suite for the nightly run and change selection in `fast_test`.
-   GitHub pull requests that change shared templates, test or build settings, or ignore files
-   run `test` in its full groups. If only `fast_test` is configured, they run that command.
-   Setup and upgrade install this rule through sync.
-   With the owner's agreement, use a settings fix to set `test_select = "small"` for a pytest
-   repo with a nightly full run. See [Slow CI](slow-ci-reference.md) for pytest selection rules.
-   Doctor warns about a `test` that looks like change selection, without failing the check.
-   Follow the repo's `test_place`: in local mode, run the related tests through
-   `forge test`; in CI mode, do not run them here. Commit, then `forge close <fix>`.
+3. Follow `test_place`. By default, any check besides the review-only `forge-pr-check` selects CI.
+   In local mode run related tests through `forge test`. In CI mode leave them to CI.
+   Use `test` for nightly runs and `fast_test` for change selection. GitHub pull requests that
+   change shared templates, test or build settings, or ignore files run all `test` groups,
+   or `fast_test` if `test` is unset. Setup and upgrade sync this rule.
+   With the owner's agreement, set `test_select = "small"` in a settings fix for pytest repos
+   with a nightly full run. See [Slow CI](slow-ci-reference.md).
+   Doctor warns if `test` looks like change selection. Commit, then `forge close <fix>`.
 
 ## Planning a story
 
