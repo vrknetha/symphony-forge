@@ -43,44 +43,60 @@ def test_2_new_and_family_switches_start_fresh(repo, monkeypatch, sdk_data):
     claude_log = repo.bin / "claude-calls.jsonl"
     codex_model, claude_model = "gpt-6.2-sol", "claude-haiku-5-5"
 
-    _ask(repo, "First Claude question", claude_model)
-    _ask(repo, "Start over with a new conversation", claude_model, "--new")
+    _ask(repo, "First Codex question", codex_model)
+    first = _ask_record(repo)
+    assert first["family"] == "codex"
+    starts_before_reset = len(_sent(stub, "thread/start"))
+
+    _ask(repo, "Start over with a new conversation", codex_model, "--new")
     reset = _ask_record(repo)
-    assert claude_calls(claude_log)[-1]["options"].get("resume") is None
+    assert reset["family"] == "codex"
+    assert len(_sent(stub, "thread/start")) == starts_before_reset + 1
+    assert len(_sent(stub, "thread/resume")) == 0
 
-    _ask(repo, "Continue the new conversation", claude_model)
-    assert claude_calls(claude_log)[-1]["options"]["resume"] == reset["conversation"]
+    _ask(repo, "Continue the new conversation", codex_model)
+    assert _sent(stub, "thread/resume")[-1]["threadId"] == reset["conversation"]
+    starts_before_switch = len(_sent(stub, "thread/start"))
 
-    _ask(repo, "Switch to Codex", codex_model)
-    assert _sent(stub, "thread/start")[-1]["ephemeral"] is True
-    _ask(repo, "Switch back to Claude", claude_model)
-    assert claude_calls(claude_log)[-1]["options"].get("resume") is None
+    _ask(repo, "Switch to Claude", claude_model)
+    claude_first = _ask_record(repo)
+    assert claude_first["family"] == "claude"
+    assert len(claude_calls(claude_log)) == 1
+    assert claude_calls(claude_log)[0]["options"].get("resume") is None
+
+    _ask(repo, "Switch back to Codex", codex_model)
+    switched_back = _ask_record(repo)
+    assert switched_back["family"] == "codex"
+    assert len(_sent(stub, "thread/start")) == starts_before_switch + 1
+    assert len(_sent(stub, "thread/resume")) == 1
+
+    _ask(repo, "Continue after switching back", codex_model)
+    assert _sent(stub, "thread/resume")[-1]["threadId"] == switched_back["conversation"]
 
 
-def test_3_a_failed_turn_keeps_the_saved_conversation_for_retry(repo, monkeypatch):
-    install_claude(repo, worker=True)
-    log = repo.bin / "claude-calls.jsonl"
-    model = "claude-haiku-5-5"
+def test_3_a_failed_turn_keeps_the_saved_conversation_for_retry(repo, monkeypatch, sdk_data):
+    _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
+    model = "gpt-6.2-sol"
     _ask(repo, "Save this conversation", model)
     record_path = _record_path(repo, repo.path)
     saved = record_path.read_bytes()
     conversation = json.loads(saved)["conversation"]
 
-    monkeypatch.setenv("STUB_CLAUDE_EXIT", "1")
+    monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
     failed = repo.forge("ask", "Try a failed follow-up", "--model", model)
     assert failed.returncode == 1
+    assert "Codex ended the turn: failed" in failed.stderr
     assert record_path.read_bytes() == saved
-    assert claude_calls(log)[-1]["options"]["resume"] == conversation
+    assert _sent(stub, "thread/resume")[-1]["threadId"] == conversation
 
-    monkeypatch.delenv("STUB_CLAUDE_EXIT")
+    monkeypatch.delenv("STUB_CODEX_STATUS")
     _ask(repo, "Retry the follow-up", model)
-    assert [call["options"]["resume"] for call in claude_calls(log)[1:]] == [conversation, conversation]
+    assert [call["threadId"] for call in _sent(stub, "thread/resume")] == [conversation, conversation]
 
 
-def test_4_each_worktree_starts_and_keeps_its_own_ask_conversation(repo, tmp_path):
-    install_claude(repo, worker=True)
-    log = repo.bin / "claude-calls.jsonl"
-    model = "claude-haiku-5-5"
+def test_4_each_worktree_starts_and_keeps_its_own_ask_conversation(repo, tmp_path, monkeypatch, sdk_data):
+    _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
+    model = "gpt-6.2-sol"
     _ask(repo, "Question in the main checkout", model)
     main_record = _record_path(repo, repo.path)
     main_bytes = main_record.read_bytes()
@@ -92,12 +108,13 @@ def test_4_each_worktree_starts_and_keeps_its_own_ask_conversation(repo, tmp_pat
     assert worktree_record != main_record
     assert worktree_record.is_file()
     assert main_record.read_bytes() == main_bytes
-    assert all(call["options"].get("resume") is None for call in claude_calls(log))
+    assert len(_sent(stub, "thread/start")) == 2
+    assert len(_sent(stub, "thread/resume")) == 0
 
     _ask(repo, "Follow-up in another worktree", model, cwd=worktree)
-    assert claude_calls(log)[-1]["options"]["resume"] == json.loads(worktree_record.read_text("utf-8"))["conversation"]
+    assert _sent(stub, "thread/resume")[-1]["threadId"] == json.loads(worktree_record.read_text("utf-8"))["conversation"]
     _ask(repo, "Follow-up in the main checkout", model)
-    assert claude_calls(log)[-1]["options"]["resume"] == json.loads(main_record.read_text("utf-8"))["conversation"]
+    assert _sent(stub, "thread/resume")[-1]["threadId"] == json.loads(main_record.read_text("utf-8"))["conversation"]
 
 
 def test_5_gemini_ask_refuses_a_concurrent_turn_and_refills_its_stable_folder(

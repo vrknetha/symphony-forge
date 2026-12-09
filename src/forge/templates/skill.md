@@ -110,7 +110,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 in the same checkout and model family for Claude and Gemini. `--new` starts fresh.
-Codex starts fresh and stays out of the chat list. Use `--model` and `--effort`
+Use `--model` and `--effort`
 for one question. Forge uses lite settings when it has no matching ask entry.
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.

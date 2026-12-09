@@ -9,12 +9,12 @@ from typing import Any
 from forge import agent_tools, antigravity, claude_sdk, codex, doctor, machine, repo, roles, routing
 
 COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
-    "help": "Ask a read-only question",
+    "help": "Continue the last conversation in this checkout and model family. Every turn is read-only.",
     "position": 25,
     "args": [(("question",), {}), (("--model",), {"metavar": "MODEL"}),
              (("--effort",), {"metavar": "LEVEL", "choices": ["low", "medium", "high", "xhigh", "max"]}),
              (("--new",), {"action": "store_true", "help": "Start a fresh conversation."})],
-    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Asks a read-only question. Claude and Gemini resume in the same checkout and model family. Use `--new` to start fresh. Codex always starts fresh and stays out of the chat list. The flags override ask settings, with lite settings as the fallback. |'}]
+    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, waits for an agent place and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |'}]
 
 
 def _choose(cfg: dict[str, Any], requested: str | None,
@@ -83,12 +83,14 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
         resume = saved.get("conversation") if saved.get("family") == family else None
         if family == "codex":
             ran = driver.read_only(top, item, question, kind="Ask", name="Ask",
-                                   model=model, effort=level, echo=False)
+                                   model=model, effort=level, echo=False, thread=resume,
+                                   ephemeral=not keep_context)
             if ran["status"] != "completed":
                 ended = [line for line in repo.work_log(top, item).read_text("utf-8", errors="replace").splitlines()
                          if line.startswith("Codex ended the turn")]
                 raise repo.Refused(ended[-1] if ended else "Codex reported no end to the turn.", again)
             text = (ran["text"] or "").strip()
+            conversation = ran["conversation"]
         elif family == "claude":
             flags = [*(["--model", model] if model else []), *(["--effort", level] if level else [])]
             with contextlib.redirect_stdout(io.StringIO()):
@@ -108,7 +110,7 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a", encoding="utf-8") as out:
                 out.write(text + "\n")
-        if path and text and (conversation or family == "codex"):
+        if path and text and conversation:
             with codex._one_at_a_time(path):
                 codex._record(path, family=family, conversation=conversation)
     return text

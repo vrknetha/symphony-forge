@@ -290,7 +290,7 @@ def main() -> int:
                         emit(fresh=f"Codex couldn't resume its conversation: {reason}")
         if request.get("same_thread") and resumed is None:
             return 1
-        ephemeral = request.get("kind") == "Ask"
+        ephemeral = request.get("ephemeral", False)
         thread = resumed or codex.thread_start(**settings, ephemeral=True if ephemeral else None)
         emit(thread=thread.id, continued=resumed is not None)
         RECORDED.acquire()

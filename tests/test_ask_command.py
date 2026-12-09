@@ -52,10 +52,13 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     assert starts[0]["config"] == {**QUIET, "model": "gpt-6.2-sol", "model_reasoning_effort": "high"}
     assert turns[0]["sandboxPolicy"]["type"] == "readOnly"
     assert "Why is the sky blue?" in turns[0]["input"][0]["text"]
-    # --model beats [models.ask], and the next Codex ask starts fresh.
+    first_conversation = _ask_record(repo)["conversation"]
+    # --model beats [models.ask], while the next Codex ask resumes the saved conversation.
     followup = repo.forge("ask", "What about the other model?", "--model", "gpt-6.2-astra")
     assert followup.returncode == 0, followup.stdout + followup.stderr
-    assert _sent(stub, "thread/start")[-1]["config"]["model"] == "gpt-6.2-astra"
+    resumed = _sent(stub, "thread/resume")[-1]
+    assert resumed["threadId"] == first_conversation
+    assert resumed["config"]["model"] == "gpt-6.2-astra"
     assert "Why is the sky blue?" not in _sent(stub, "turn/start")[-1]["input"][0]["text"]
 
     # A failed turn says why and gives a safe retry line (replacing the old raw-question echo).
@@ -63,6 +66,7 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     failed = repo.forge("ask", "Q", "--new")
     assert failed.returncode == 1 and failed.stderr.startswith("Codex ended the turn: failed")
     assert "Next: run forge ask again with the same question and --new\n" in failed.stderr
+    assert _ask_record(repo)["conversation"] == first_conversation
     monkeypatch.delenv("STUB_CODEX_STATUS")
 
     # With every place taken, a second ask waits its turn; both show in the lane views as asks.
@@ -96,9 +100,20 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     repo.write("forge.toml", default_config)
     asked = repo.forge("ask", "What changed?", "--model", "gpt-6.2-sol")
     assert asked.returncode == 0, asked.stdout + asked.stderr
-    # With no ask entry, a model-only override still uses the Codex lite effort.
-    assert _sent(stub, "thread/start")[-1]["config"]["model_reasoning_effort"] == "low"
+    resumed = _sent(stub, "thread/resume")[-1]
+    assert resumed["threadId"] == first_conversation
+    assert resumed["config"]["model_reasoning_effort"] == "low"
     assert _sent(stub, "turn/start")[-1]["effort"] == "low"
+
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    for options, expected_effort in [((), "low"), (("--effort", "high"), "high")]:
+        asked = repo.forge("ask", "What else changed?", *options)
+        assert asked.returncode == 0, asked.stdout + asked.stderr
+        resumed = _sent(stub, "thread/resume")[-1]
+        assert resumed["threadId"] == first_conversation
+        assert resumed["config"]["model"] == "gpt-6-sol"
+        assert _sent(stub, "turn/start")[-1]["effort"] == expected_effort
 
 
 @pytest.mark.platform
@@ -112,7 +127,7 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
     for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
         text = " ".join((client / rel).read_text("utf-8").split())
         assert "`forge ask` resumes the last [read-only chat]" in text, rel
-        assert "in the same checkout and model family for Claude and Gemini. `--new` starts fresh." in text, rel
+        assert "in the same checkout and model family. `--new` starts fresh." in text, rel
 
 
 def _ask_logs(repo) -> list[str]:

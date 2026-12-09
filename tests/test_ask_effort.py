@@ -33,10 +33,12 @@ def test_1_effort_overrides_the_setting_for_one_question(repo, monkeypatch, sdk_
     repo.write("forge.toml", base + '\n[models.ask]\nmodel = "gpt-6.2-sol"\neffort = "medium"\n')
     before = [path.read_bytes() for path in settings]
     _ask(repo, "--effort", "xhigh")
+    codex_first = _ask_record(repo)["conversation"]
     _ask(repo)
     starts, resumes = _sent(stub, "thread/start"), _sent(stub, "thread/resume")
-    assert len(starts) == 2 and not resumes
+    assert len(starts) == len(resumes) == 1
     assert starts[0]["config"]["model_reasoning_effort"] == "xhigh"
+    assert resumes[0]["threadId"] == codex_first
     turns = _sent(stub, "turn/start")
     assert turns[-1]["effort"] == "medium"
     assert [path.read_bytes() for path in settings] == before
