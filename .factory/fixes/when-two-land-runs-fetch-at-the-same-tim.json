@@ -1,0 +1,24 @@
+{
+  "base": "0e0bead5af16f6def0a795870f0aef8e4fcc6ffa",
+  "branch": "fix/when-two-land-runs-fetch-at-the-same-tim",
+  "done_when": "Land waits briefly and retries the failed fetch when the remote branch reference is locked, continues if the retry succeeds, and prints a Next line with the same land command if the retry fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/cli.py",
+    "src/forge/repo.py",
+    "src/forge/stops.py",
+    "tests/test_land_starts_a_change_again_after_git_lock_collisions.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T15:16:09.971211+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "When two land runs fetch at the same time, a temporary lock on the remote branch reference can stop one run and send the owner to forge doctor."
+}
