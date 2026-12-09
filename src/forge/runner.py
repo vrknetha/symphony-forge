@@ -816,6 +816,11 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     polling.pop(key, None)
+                merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                merge_ready = {item for item, _, tree, _ in current_items
+                               if item in merge_ready and (top, item) not in quiet
+                               and (top, item) not in polling and (top, item) not in retries
+                               and not stops.stopped(top, item) and not stops.parked(top, item, tree)}
                 for item, branch, tree, state in current_items:
                     key = (top, item)
                     disk_key = key
@@ -854,6 +859,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     # The queue reads the pushed state, which a teammate's close can move ahead of this checkout.
                     if not _lock_free(top, item) or (not _lock_free(top, "all") and nextstep.at_ref(
                             top, item, state).get("status") in land.IN_CLOSE):
+                        pending_repos.add(top)
+                        continue
+                    if merge_ready and item not in merge_ready:
                         pending_repos.add(top)
                         continue
                     retries.pop(key, None)

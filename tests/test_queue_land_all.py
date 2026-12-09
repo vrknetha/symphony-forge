@@ -699,3 +699,46 @@ def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeyp
         assert "Starting kept." not in done.stdout.splitlines(), done.stdout
         assert "Merged (0): none" in done.stdout, done.stdout
     assert note.read_text(encoding="utf-8") == "Keep my work\n"
+
+
+@pytest.mark.parametrize("merger", ["agent", "human"])
+def test_8_ready_changes_keep_their_place_in_land_all(client, monkeypatch, merger):
+    env = client
+    machine_cores(env.repo, 2)
+    if merger == "human":
+        _settings(env, merge="human")
+    _fix(env, monkeypatch, "older", 1, {"older.py": "value = 1\n"})
+    for day, slug in enumerate(("first", "second"), 2):
+        _fix(env, monkeypatch, slug, day, {f"{slug}.py": "value = 1\n"})
+        closed = env.close(slug)
+        assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+
+    done = _all(env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    if merger == "agent":
+        assert (lines.index("first merged.") < lines.index("second merged.")
+                < lines.index("Starting older.") < lines.index("older merged.")), done.stdout
+    else:
+        assert [line for line in lines if line.startswith("Starting ")] == [
+            "Starting older.", "Starting first.", "Starting second."], done.stdout
+        assert "Ready to merge (3)" in done.stdout, done.stdout
+
+
+def test_9_ready_stacked_fix_does_not_hold_its_unready_base(client, monkeypatch):
+    env = client
+    base = _fix(env, monkeypatch, "base", 1, {"base.py": "value = 1\n"})
+    main = env.repo.path
+    try:
+        env.repo.path = base
+        _fix(env, monkeypatch, "child", 2, {"child.py": "value = 2\n"}, parent="fix/base")
+    finally:
+        env.repo.path = main
+    closed = env.close("child")
+    assert closed.returncode == 0 and "Ready: child " in closed.stdout, closed.stdout + closed.stderr
+
+    done = env.repo.forge("land", "--all", timeout=90)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    assert (lines.index("Starting base.") < lines.index("base merged.")
+            < lines.index("Starting child.") < lines.index("child merged.")), done.stdout
