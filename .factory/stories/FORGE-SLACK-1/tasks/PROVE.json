@@ -8,8 +8,73 @@
     "start": "0529a0655270c224f2d64e7e2b5db627a2b81705"
   },
   "human_touches": 1,
+  "known": [
+    {
+      "area": "docs/slack-pilot.md",
+      "file": "docs/slack-pilot.md",
+      "gain": 5,
+      "harm": 3,
+      "line": 62,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected",
+      "work": 2
+    },
+    {
+      "area": "main() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 135,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge-slack listen requires a configured Git checkout in cwd and crashes outside a Git repo",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b66c0936bdc08ebb3374f21cbf7deb1479f4d0bd9a599ce342d9d1c3fdc6f3bb",
+    "changed": "aaa1c3b0a8314453da3992c1b72bbba4a04673f17e2a1e9aee8b97341586c5a1",
+    "commit": "3152f75dc0237869f3eacaf6792cb2a7f66c4135",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - merging PROVE before running the live two-person, two-app, two-laptop pilot proof required by Done-when item 1\n\nCovered Done-when item 1 (\"First, prove with two people, two Slack apps and two laptops that each laptop's single listener receives a project-channel message directly, and that one laptop disconnected leaves the other still delivering.\") is unmet. `docs/slack-pilot.md:62` defers execution (\"Run this script after the owner gives the go-ahead.\") and the proof list records `check: live proof missing`, so only the faked-transport test in `tests/test_slack_delivery.py` exists so far. Although the owner asked not to run the live test in round 2 while preparing the setup guide and script, this part still requires the recorded live proof (or an explicit owner choice to waive it) before merging.",
+        "file": "docs/slack-pilot.md",
+        "gain": 5,
+        "harm": 3,
+        "line": 62,
+        "priority": "P1",
+        "title": "Not done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a user runs forge-slack listen from a fresh terminal in their home directory (as forge-slack --help instructs) or from an unconfigured checkout, or runs wait/channel outside a Git repo\n\n`src/forge/slack.py:135-137` calls `machine.main_checkout(Path.cwd())` and refuses if the current directory is not in `[projects]` before branching on `args.command == \"listen\"` at `src/forge/slack.py:138`. However, `slack_transport.listen(directory, data)` (`src/forge/slack_transport.py:15-17`) listens for all projects in `slack.toml` and never uses `project` or `Path.cwd()`, matching `src/forge/slack.py:115` (\"Run forge-slack listen once on each laptop.\") and `src/forge/slack.py:125` (\"Receive Slack events for configured projects\"). Furthermore, `machine.main_checkout` (`src/forge/machine.py:119-122`) calls `repo.git(...)` (`src/forge/repo.py:372-378`), which raises `subprocess.CalledProcessError` outside a Git repository; `src/forge/slack.py:153` only catches `(ValueError, OSError, repo.Refused)`, so running `listen`, `wait`, or `channel` outside a Git checkout crashes with an unhandled traceback instead of running `listen` or printing a plain-English refusal. Move the `main_checkout` project lookup into the `wait`/`channel` branch and catch `subprocess.CalledProcessError` for a clean refusal.",
+        "file": "src/forge/slack.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 135,
+        "priority": "P1",
+        "title": "forge-slack listen requires a configured Git checkout in cwd and crashes outside a Git repo",
+        "work": 1
+      }
+    ],
+    "id": "f5780adc-7af5-4c28-89b0-67050e2e1fe1",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T13:49:54.511115+00:00",
@@ -24,6 +89,10 @@
       "at": "2026-12-09T15:32:06.894343+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:03:44.087757+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
