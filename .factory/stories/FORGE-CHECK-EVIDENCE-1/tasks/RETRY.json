@@ -54,7 +54,7 @@
       "gain": 4,
       "harm": 4,
       "line": 160,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -64,28 +64,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "32824c68aa6eec5ab9ee8aa94914cb25042aa6a087c537833bf42b427fc1ab25",
-    "changed": "9753d54c519be85f237601ff81edf37c1b5ec4add6f6c00625c19dffa30df05d",
-    "commit": "5e8ac51dd8ff3abe807da1aa2e5236f208661790",
+    "branch_diff": "398d17ce4564e041c0fe7d7dfaace6015e0a4bc18a303271308f78e1b14330fe",
+    "changed": "647cde4ca25eea21c47fc351627a6847dfc70c00a20013d1ce3099f729cdefa1",
+    "commit": "60de8f0efed604cf92267990b86d9cdadd2eb9d3",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 5,
-      "2": 4
+      "1": 4
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 4\nRaise: Functional\nCase: normal use - Running the test suite (tests/test_ci_retries_failed_test_jobs.py::test_1_failed_test_jobs_retry_once_and_wait) fails all three runner-loss-cancelled cases (close, merge, land) after the round-2 change to land._interruption.\n\nIn commit 5e8ac51dd, src/forge/land.py:576 changed land._interruption so that a cancelled job on an exhausted attempt (exhausted_attempt=3) returns True when _product_failure(text) is False. That makes src/forge/checks.py:691-693 and 709-711 raise checks.evidence_pending(\"fresh GitHub checks for this revision are missing\") instead of leaving the check RED.\n\nHowever, tests/test_ci_retries_failed_test_jobs.py (already modified on this branch) was not updated for its (failure=\"runner-loss\", second=\"cancelled\") cases (lines 34, 66-72, 128-138, 158-161). On attempt 3, land._interruption calls `gh run view 77 --json jobs --attempt 3`, which matches the prefix queue at tests/test_ci_retries_failed_test_jobs.py:67-69 (via tests/test_land.py:76) and returns the cancelled group job 701 with empty log (line 70). All three commands (close, merge, land) therefore exit 1 with \"Evidence is pending: fresh GitHub checks for this revision are missing.\" and `Next: forge close tidy-readme` (or `Next: forge land tidy-readme`), failing tests/test_ci_retries_failed_test_jobs.py:160-161 (`assert f\"forge work {ITEM}\" in done.stderr` and `assert \"Checks failed on the pull request\" in done.stderr`).",
-        "file": "tests/test_ci_retries_failed_test_jobs.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 160,
-        "priority": "P0",
-        "title": "Round-two cancelled-CI fix breaks test_ci_retries_failed_test_jobs.py",
-        "work": 1
-      },
-      {
-        "body": "Gain 1, Work 1, Harm 1\nCheck: After FORGE-CHECK-EVIDENCE-1/RETRY and FORGE-CHECK-EVIDENCE-1/LIVE both merge, cut the release later than v1.2.59 and verify in disposable repos that setup and adoption supply the updated guides and that upgrading from the prior supported release installs the retry behavior and guides.\nOwner: release owner\n\nThe Proof list entry for Done-when item 5 verifies the 1.2.58 candidate wheel in disposable new repos now, while shipping after v1.2.59 and verifying upgrade from the prior supported release can only be completed once both story parts merge and the release is cut.",
+        "body": "Gain 1, Work 1, Harm 1\nCheck: After FORGE-CHECK-EVIDENCE-1/RETRY merges (FORGE-CHECK-EVIDENCE-1/LIVE is already on main), cut the release later than v1.2.59 and verify in disposable repos that setup and adoption supply the updated guides and that upgrading from the prior supported release installs the retry behavior and guides.\nOwner: release owner\n\nThe Proof list entry for Done-when item 5 verifies the merged 1.2.58 candidate wheel in disposable new repos now, while shipping after v1.2.59 and verifying upgrade from the prior supported release can only be completed after this part merges and the release is cut.",
         "file": "src/forge/templates/skill.md",
         "follow_up": "Pending after merge",
         "gain": 1,
@@ -96,12 +85,12 @@
         "work": 1
       }
     ],
-    "id": "80ec51e5-1b3f-4626-9308-8b634da7992b",
+    "id": "59ce8a27-d42f-44a3-8fac-8466b44f1b8e",
     "last_finding_number": 5,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T08:59:31.414367+00:00",
@@ -141,6 +130,10 @@
       "at": "2026-12-09T11:10:54.754457+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T11:22:16.197690+00:00",
+      "step": "review"
     }
   ],
   "stop": {
