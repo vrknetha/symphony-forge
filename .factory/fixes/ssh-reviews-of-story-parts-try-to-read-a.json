@@ -43,14 +43,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a775650cce184a70fdece4c415323ad74270252cb09e21bb246cc4467f1ecfb5",
-    "changed": "c0e5e406a2c09a14caf4d31caa68474e842c0a66c281e17e41224ab5cd6f5108",
-    "commit": "b491efbd9c1f5c4c85990083b627af5220989128",
+    "branch_diff": "12507cd4d3198b34ee778548678d763ca15675e93876417010e7c7259b963598",
+    "changed": "3fa2230f8d347fc53bf9207f43b733535f2dd6175974215436bce9004883ca1c",
+    "commit": "ab4fca2a6e202ff95504cc8e0f654c04982e4cde",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "1ae7a627-fb96-49e8-8c1e-c1cbbb619025",
+    "id": "04fab1ee-6fe5-44a9-9e9b-fc548c5b389e",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -59,7 +59,7 @@
     "src/forge/machine.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T11:48:13.157423+00:00",
@@ -92,6 +92,10 @@
       "at": "2026-12-09T13:54:26.832029+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T13:59:28.312218+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
