@@ -13,12 +13,78 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 133,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "skill.md exceeds its 63,000-byte template limit and fails CI",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 133,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: update review_backup trigger wording in close and settings references",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c737c52872fe4056f63017e8886ab61e859f497b2bb4810bb6c04b05a5009ba2",
+    "changed": "4579d108f61c8e9b2cdf0d89762939d3ed5de8d533bc7d47bb4b4966aac527e4",
+    "commit": "9d21032dd220a1dd360fac7c6aaba9c91d3cd778",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. The wording update in `src/forge/templates/skill.md:133-135` adds 39 bytes, raising the file from 62,993 bytes at base `72599efb1` to 63,032 bytes. `tests/test_prompt_template_byte_limits.py:7-14` (`test_1_routine_prompt_templates_fit_their_byte_limits`) enforces a 63,000-byte limit on `src/forge/templates/skill.md` and is run on every pull request via `.forge/always-tests.txt:5`, so CI will fail by 32 bytes. Trim at least 32 bytes from `src/forge/templates/skill.md` and regenerate `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md` with `forge sync`.\nCase: normal use - Running pull-request CI or local `forge test` executes `tests/test_prompt_template_byte_limits.py`, which fails because `src/forge/templates/skill.md` is 63,032 bytes (limit 63,000).",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 133,
+        "priority": "P1",
+        "title": "skill.md exceeds its 63,000-byte template limit and fails CI",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`src/forge/templates/skill.md:133-134` now reflects `src/forge/review_retry.py:315-316` (a named `review_backup` runs after one review with no verdict, while automatic fallback without a backup still requires two unreadable replies). However, the linked reference guides still state the old rule: `src/forge/templates/close-reference.md:396-397` says \"Unreadable review replies still control fallback and `review_backup`\" and `src/forge/templates/settings-reference.md:221-222` says \"Unreadable replies still govern automatic fallback and `review_backup`\" (likewise in their synced `.claude/skills/forge/` and `.codex/skills/forge/` copies). Update both sentences and resync so the close and settings references match `skill.md` and `review_retry.py`.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 133,
+        "priority": "P2",
+        "title": "Follow-up: update review_backup trigger wording in close and settings references",
+        "work": 1
+      }
+    ],
+    "id": "14067d79-c3fc-4e7e-9caa-dd8259cfffb9",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 3,
   "scope": [
     "src/forge/review_retry.py",
     "tests/test_close_backup_reviewer.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-08T16:29:24.770994+00:00",
@@ -38,6 +104,10 @@
       "at": "2026-12-09T16:45:01.652556+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:55:45.819689+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
