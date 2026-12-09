@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/docskip.py\tFunctional: generated CI script now imports forge, so the pull-request test job fails on runners without Forge installed\tFORGE-LAYERS-1/STATE",
+      "kind": "bug",
+      "path": "src/forge/docskip.py",
+      "line": 8,
+      "text": "Functional: generated CI script now imports forge, so the pull-request test job fails on runners without Forge installed",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/STATE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
