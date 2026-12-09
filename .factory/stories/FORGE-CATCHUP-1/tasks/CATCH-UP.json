@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CATCHUP-1-CATCH-UP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T16:07:22.960986+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:07:53.185963+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c3d2010d6601c8f790e4b551aef630f6dab35a73",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
