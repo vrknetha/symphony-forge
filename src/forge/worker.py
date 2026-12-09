@@ -154,7 +154,18 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
+def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> None:
+    if "Your local changes to the following files would be overwritten by merge:" not in stderr:
+        return
+    files = "\n".join(f"  {line[3:]}" for line in _git_status(top, "-uno").splitlines())
+    raise repo.Refused(
+        f"Uncommitted files block the merge from the default branch for {item}:\n{files}",
+        f"Commit the changes or hand back the round, then run forge {command} {repo.quote(item)}",
+    )
+
+
+def prepare(item: str, tool: str | None = None, *,
+            command: str = "work") -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -169,9 +180,11 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
                 box_rounds.record(top, item, question=question, question_id=identity)
-            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top)
+            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
+                              env={**os.environ, "LC_ALL": "C"})
             if merged.returncode and not merge_timings.resolve(top):
                 if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
+                    refuse_blocked_merge(top, item, command, merged.stderr)
                     merged.check_returncode()
                 # Round records cannot commit during an unfinished merge. The full brief retries it.
                 git("merge", "--abort", cwd=top)
@@ -198,7 +211,7 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, merge_first, recovered = prepare(item, selected)
+    match, top, merge_first, recovered = prepare(item, selected, command=getattr(args, "words", "work"))
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
     if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
