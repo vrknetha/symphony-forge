@@ -32,6 +32,28 @@
       "item": "a-fix-can-lose-hand-written-commits-befo",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_land_releases_check_wait_slots.py\tThe check wait test passed one focused run and reached the 240-second command limit on the repeat.",
+      "kind": "edge",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 92,
+      "text": "The check wait test passed one focused run and reached the 240-second command limit on the repeat.",
+      "from": "worker",
+      "item": "a-fix-can-lose-hand-written-commits-befo",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_land_respects_stack_order.py\tThe stack order tests passed in a serial run on the fix branch, and two parallel timeouts also occurred on the default branch.",
+      "kind": "edge",
+      "path": "tests/test_land_respects_stack_order.py",
+      "line": 32,
+      "text": "The stack order tests passed in a serial run on the fix branch, and two parallel timeouts also occurred on the default branch.",
+      "from": "worker",
+      "item": "a-fix-can-lose-hand-written-commits-befo",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
