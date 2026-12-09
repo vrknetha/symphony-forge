@@ -19,7 +19,7 @@ def _check_lines(rows):
 # The merge command owns stale-head admission. A disjoint default-branch move
 # keeps its original head; a failed combined candidate must not merge.
 # Only GitHub is stubbed and no production seam is needed.
-@pytest.mark.parametrize("case", ["disjoint", "npm", "second-move", "overlap", "strict",
+@pytest.mark.parametrize("case", ["disjoint", "disjoint-pytest", "npm", "second-move", "overlap", "strict",
                                  "forge.toml", ".github/workflows/extra.yml", "uv.lock",
                                  "selected-test", "import", "pytest-no-picker",
                                  "package.json", "pnpm-lock.yaml", "scripts/test.mjs"])
@@ -31,14 +31,16 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     env.repo.git("clone", "-q", remote, str(other))
     env.commit(other, "app.py", app)
     npm = case in {"npm", "package.json", "pnpm-lock.yaml", "scripts/test.mjs"}
+    pytest_picker = case in {"disjoint-pytest", "selected-test", "import"}
+    reuse = case in {"disjoint", "disjoint-pytest", "npm"}
     npm_script = "import { accessSync } from 'node:fs';\naccessSync('app.py');\n"
     pytest_file = "import app\nimport helper\n\ndef test_app():\n    assert app.KEEP <= helper.VALUE\n"
-    if npm or case in {"selected-test", "import", "pytest-no-picker"}:
+    if npm or pytest_picker or case == "pytest-no-picker":
         settings = (other / "forge.toml").read_text("utf-8")
         settings = re.sub(r'^fast_test = .*\n', "", settings, flags=re.M)
         command = "node scripts/test.mjs" if npm else "uv run pytest"
         settings = re.sub(r'^test = .*$', f'test = "{command}"', settings, flags=re.M)
-        if case in {"selected-test", "import"}:
+        if pytest_picker:
             settings = 'fast_test = "forge test --pytest {base}"\n' + settings
         env.commit(other, "forge.toml", settings)
         if npm:
@@ -143,7 +145,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
 
     started = len(env.gh_calls("api"))
     old_checks = f"repos/{{owner}}/{{repo}}/commits/{original}/check-runs?per_page=100"
-    if case in {"disjoint", "npm", *blockers}:
+    if reuse or case in blockers:
         # Only the old head is green. A fresh head has no test result yet.
         env.checks([run("forge-pr-check")])
         env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", old_checks,
@@ -152,7 +154,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     merged = env.repo.forge("merge", item)
     assert not log.exists()
 
-    if case in {"disjoint", "npm"}:
+    if reuse:
         assert merged.returncode == 0, merged.stdout + merged.stderr
         attempt, = env.gh_calls("pr", "merge")
         assert attempt[attempt.index("--match-head-commit") + 1] == original
