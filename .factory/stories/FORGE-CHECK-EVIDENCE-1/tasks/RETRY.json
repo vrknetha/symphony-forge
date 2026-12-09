@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-CHECK-EVIDENCE-1-RETRY",
+  "chat": {
+    "approval": "4ace20772d9e5cbeacde611d9ddeb130913636b3d43c6a2ef056a3f17711ddec",
+    "claude": null,
+    "conversation": "01a25a08-f76d-7012-8c82-236235caefea",
+    "head": null,
+    "start": "8ced5fbce7f6c7d2bb5ddd70a688b51a2e40f780"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
