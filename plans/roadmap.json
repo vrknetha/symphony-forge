@@ -980,6 +980,11 @@
       "order": 137
     },
     {
+      "key": "FORGE-SLACK-1",
+      "title": "Forge coordinators can reach each other through Slack",
+      "order": 138
+    },
+    {
       "key": "FORGE-CHECK-EVIDENCE-1",
       "title": "Keep temporary failures from opening needless fix rounds",
       "order": 138
@@ -1028,6 +1033,16 @@
       "key": "FORGE-PART-SIZING",
       "title": "Size story parts by outcome and hand-edited files",
       "order": 138
+    },
+    {
+      "key": "FORGE-ASKCONTEXT-1",
+      "title": "Keep context across Forge questions",
+      "order": 138
+    },
+    {
+      "key": "FORGE-SOURCES-1",
+      "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
     }
   ],
   "epics": [

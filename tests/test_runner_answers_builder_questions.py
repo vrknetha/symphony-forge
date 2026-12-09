@@ -18,6 +18,7 @@ from test_runner_moves_approved_work_to_merge import (
     runner_cleanup,
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_worker import calls as claude_calls
 
 STORY = "FORGE-RUNNER-2"
 ONE_PART_PLAN = TWO_PART_PLAN.replace(
@@ -103,7 +104,8 @@ def _owner_notices(log, question: str) -> list[list[str]]:
 
 def _run_question_case(land, tmp_path, monkeypatch, claude_payload, *, question_limit=1,
                        answer: str | None = None, question: str = DEFAULT_QUESTION,
-                       remove_asker: bool = False) -> tuple[list[dict], object]:
+                       remove_asker: bool = False,
+                       preserve_owner_ask: bool = False) -> tuple[list[dict], object]:
     _install_multi_gh(land, tmp_path)
     _configure_ask(land)
     notice_log = _install_notifier(land)
@@ -118,9 +120,28 @@ def _run_question_case(land, tmp_path, monkeypatch, claude_payload, *, question_
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
 
     folder = _setup_two_part_story(land, plan=ONE_PART_PLAN)
+    owner_ask = None
+    owner_session = None
+    owner_ask_bytes = None
+    if preserve_owner_ask:
+        asked = land.repo.forge("ask", "Remember this owner conversation", cwd=folder)
+        assert asked.returncode == 0, asked.stdout + asked.stderr
+        owner_ask_dir = land.repo.path / ".git" / "forge" / "threads" / "ask"
+        owner_ask = next(owner_ask_dir.glob("*.json"))
+        saved = json.loads(owner_ask.read_text("utf-8"))
+        assert saved["family"] == "claude"
+        owner_session = saved["conversation"]
+        owner_ask_bytes = owner_ask.read_bytes()
     _approve(land, folder, ONE_PART_PLAN, claude_payload, monkeypatch)
     assert land.repo.forge("lanes").returncode == 0
     _wait_for(lambda: _runner_exited(tmp_path), timeout=45.0)
+    if owner_ask is not None:
+        assert set(owner_ask.parent.glob("*.json")) == {owner_ask}
+        assert owner_ask.read_bytes() == owner_ask_bytes
+        calls = claude_calls(land.repo.bin / "claude-calls.jsonl")
+        runner_call = next(call for call in calls if call["prompt"].startswith(ANSWER_PROMPT))
+        assert runner_call["options"].get("resume") is None
+        assert runner_call["session_id"] != owner_session
     return _events(land), notice_log
 
 
@@ -128,7 +149,8 @@ def _run_question_case(land, tmp_path, monkeypatch, claude_payload, *, question_
 def test_3_runner_answers_a_source_backed_builder_question_and_merges(
     land, tmp_path, monkeypatch, claude_payload
 ):
-    events, notice_log = _run_question_case(land, tmp_path, monkeypatch, claude_payload)
+    events, notice_log = _run_question_case(land, tmp_path, monkeypatch, claude_payload,
+                                            preserve_owner_ask=True)
 
     questions = [event for event in events if event.get("item") == "SHOP-1/ONE"
                  and event.get("event") == "worker question"]
