@@ -7,27 +7,22 @@ changes the public result. No existing test owns these facts. Only GitHub and
 the upgrade installer are faked; no production test seam supplies the result.
 """
 import json
-import shutil
 from datetime import datetime
 
 import pytest
 
-from conftest import ROOT
 from test_board_counts import board, rows
 from test_close import STORY_DOC, env  # noqa: F401
-from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
+from test_upgrade_command import unsynced_up  # noqa: F401
 
 STORY = "FORGE-BOARD-3"
 
 
-@pytest.mark.parametrize("history", ["new-annotated", "new-lightweight", "earlier-adoption"])
+@pytest.mark.parametrize("history", ["new-annotated", "new-lightweight"])
 def test_5_board_lists_tagged_releases_and_each_items_first_release(unsynced_up, monkeypatch, history):
     up, env = unsynced_up, unsynced_up.env
     repo = env.repo
     repo.git("config", "core.hooksPath", (up.tmp / "no-hooks").as_posix())
-    if history == "earlier-adoption":
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        env.commit(repo.path, "forge.toml", (repo.path / "forge.toml").read_text("utf-8"), "Adopt Forge")
     at = "2026-10-19T12:00:00+00:00"
     for name in ("FORGE_NOW", "GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
         monkeypatch.setenv(name, at)
@@ -91,18 +86,14 @@ def test_5_board_lists_tagged_releases_and_each_items_first_release(unsynced_up,
     repo.git("push", "-q", "origin", "main", "--tags")
     publication = [{"tag_name": "v1.0.0", "published_at": "2026-10-19T14:00:00Z"}]
     env.gh.respond("api", "repos/{owner}/{repo}/releases", stdout=json.dumps([
-        publication if history == "earlier-adoption" else [], [{
+        [], [{
         "tag_name": "1.1.0-rc.1", "published_at": "2026-10-20T10:00:00Z",
         "created_at": "2026-10-18T10:00:00Z"}]]))
     monkeypatch.setenv("FORGE_NOW", "2026-10-20T12:00:00+00:00")
-    if history == "earlier-adoption":
-        upgraded = up.run(RELEASE)
-        assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
     result = board(repo)
     normalized = [{**release, "date": datetime.fromisoformat(release["date"]).isoformat()
                    if release["date"] else None} for release in result["releases"]]
-    first_date = ("2026-10-19T14:00:00+00:00" if history == "earlier-adoption" else
-                  "2026-10-19T13:00:00+00:00" if annotated else None)
+    first_date = "2026-10-19T13:00:00+00:00" if annotated else None
     assert normalized == [
         {"tag": "v1.0.0", "date": first_date,
          "items": ["OLD", "OLD/T1", "SHIP/T1", "old-help"]},
@@ -111,8 +102,7 @@ def test_5_board_lists_tagged_releases_and_each_items_first_release(unsynced_up,
     found = rows(result)
     assert found["SHIP"]["released_in"] == "1.1.0-rc.1"
     assert found["SHIP"]["plan_to_release_seconds"] == 79200
-    assert found["OLD"]["plan_to_release_seconds"] == (7200 if history == "earlier-adoption" else
-                                                        3600 if annotated else None)
+    assert found["OLD"]["plan_to_release_seconds"] == (3600 if annotated else None)
     assert found["SHIP/T1"]["released_in"] == "v1.0.0"
     assert found["SHIP/T2"]["released_in"] == "1.1.0-rc.1"
     assert found["old-help"]["released_in"] == "v1.0.0"

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_doctor_fix_files.py\tNot done: repairs in an existing repo adopted on the previous release\tFORGE-DOCTORFIX-1/FILES",
+      "kind": "bug",
+      "path": "tests/test_doctor_fix_files.py",
+      "line": 79,
+      "text": "Not done: repairs in an existing repo adopted on the previous release",
+      "from": "blocking",
+      "item": "FORGE-DOCTORFIX-1/FILES",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-14"
+    }
+  ]
+}

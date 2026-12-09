@@ -84,7 +84,9 @@ def _find_or_start(main: Path, base: str, ids: list[str]) -> str | None:
     if not started.returncode:
         match = re.search(r"(?m)^Started fix ([a-z0-9-]+) on fix/", started.stdout)
         if match:
-            return match[1]
+            fix = match[1]
+            stops.failure(main, f"The default branch fails {joined}. Forge is waiting for {fix}.")
+            return fix
     return None
 
 

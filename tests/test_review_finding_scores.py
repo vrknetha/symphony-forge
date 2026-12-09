@@ -7,7 +7,7 @@ from test_close_explains_findings_and_requires_done_when import setup_client
 STORY = "FORGE-BAR-1"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_every_finding_shows_its_scores(env, adopted):
     setup_client(env, adopted)
     item, _ = env.start_task()

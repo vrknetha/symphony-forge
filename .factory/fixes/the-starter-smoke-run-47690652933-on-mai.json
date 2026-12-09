@@ -1,0 +1,70 @@
+{
+  "base": "6ce9ef532c0bca2b60e120dfaf56fcef725d0de3",
+  "branch": "fix/the-starter-smoke-run-47690652933-on-mai",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24cf0-f821-7cb0-ba1a-635e202419d9",
+    "head": null,
+    "start": "f701025a5c47317f1b0619ba1b741423420fba75"
+  },
+  "done_when": "tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react] passes in the starter-smoke job of the Starter smoke workflow, without weakening the test",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8fa505784a35d943fd90e71868cb1c09d164aca286afece71abc2ef3722a9d74",
+    "changed": "df988f235a4f57d56886c916595cf12315613c14689de84bc1b2d216c7c7f33a",
+    "commit": "ac3ff3b37c1ba300d579dccec92a3cca55ba212f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nLive proof that tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react] passes in the starter-smoke job of .github/workflows/starter-smoke.yml can only exist after merge, because starter-smoke.yml triggers only on schedule and workflow_dispatch (lines 3-6) and pull request CI (.github/workflows/forge.yml) does not set FORGE_STARTER_LIVE=1, so lines 45-50 of tests/test_database_money.py do not run on the pull request.\nCheck: Run or read the starter-smoke job of .github/workflows/starter-smoke.yml on main and confirm tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react] passes with FORGE_STARTER_LIVE=1.\nOwner: Repo maintainer",
+        "file": "tests/test_starter_tree.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 351,
+        "priority": "P2",
+        "title": "After merge: tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react] passes in starter-smoke",
+        "work": 1
+      }
+    ],
+    "id": "9404aea2-35c5-4ed5-85fd-b4116dafe620",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T19:59:07.073091+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T19:59:47.682970+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T20:06:38.934386+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "268a047c35f80b879333d53fa00e6c8baae7fb08",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The Starter smoke run 47690652933 on main 6ce9ef532 fails tests/test_database_money.py::test_4_money_is_an_exact_decimal_with_its_currency[react]: the app's test report no longer shows a passing case named \"formats exact decimal money with each currency's own fraction digits\" (the report lists calm-parts cases instead). It passed in run 47658748666 on e61d00cf5, so a merge since then (the feature test lint fix, the Python feature generator cleanup or the starter smoke matrix change) likely removed or renamed it. This blocks tagging v1.2.58.",
+  "worker": "codex"
+}

@@ -1,0 +1,54 @@
+{
+  "base": "30e6225159e9ae6c7c90f318d4df7fcab2ac9b20",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-17",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24a83-d303-7fb0-b4c8-ed4517857eaf",
+    "head": null,
+    "start": "fc6295581c6c257f1e2d37c28a8777f87a10fa6e"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_background_refresh_guidance.py::test_1_new_repo_gets_the_refresh_rule_from_init, tests/test_background_refresh_guidance.py::test_2_sync_replaces_stale_copies_in_a_new_repo, tests/test_cleanup_preserves_local_files.py::test_1_cleanup_keeps_and_names_local_files[merge-generated-hooks], tests/test_fix_app_baseline.py::test_1_installed_sync_ships_app_baseline_to_both_agents, tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[fix], tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[task]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ca4d536a7dbcb3bf9bcf4020f30b224627a68440a7916d1f810479b16267fcb1",
+    "changed": "9ff9fd6ad3ca6538e8d7567650955b21a53673412b3e3ded000fb3239026eb0d",
+    "commit": "c41cb07f1d707fa635e6de75b4eef6787912d04b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2898120e-6f62-415d-bfc7-31b2de842828",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T08:40:15.211828+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T08:41:19.522220+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T08:49:37.810965+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "66dba76a8ae5644f53ac52c05e1a123547282714",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_background_refresh_guidance.py::test_1_new_repo_gets_the_refresh_rule_from_init, tests/test_background_refresh_guidance.py::test_2_sync_replaces_stale_copies_in_a_new_repo, tests/test_cleanup_preserves_local_files.py::test_1_cleanup_keeps_and_names_local_files[merge-generated-hooks], tests/test_fix_app_baseline.py::test_1_installed_sync_ships_app_baseline_to_both_agents, tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[fix], tests/test_legacy_history_and_review_queue.py::test_17_item_elapsed_time_uses_real_creation_before_any_activity_logs[task]",
+  "worker": "codex"
+}

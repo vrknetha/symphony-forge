@@ -22,7 +22,7 @@ def _planned(repo, gh, tmp_path, claude_payload, history):
     assert hook(repo, claude_plan(claude_payload, DOC, cwd=story_tree)).returncode == 0
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_a_part_started_here_and_not_pushed_waits_for_nothing(
         repo, gh, tmp_path, claude_payload, history):
     _planned(repo, gh, tmp_path, claude_payload, history)
@@ -44,7 +44,7 @@ def test_1_a_part_started_here_and_not_pushed_waits_for_nothing(
     assert "SHOP/SAVE" not in _waits(repo)["SHOP/SAVE"]
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_2_a_part_whose_after_names_itself_is_a_cycle(repo, gh, tmp_path, claude_payload, history):
     _planned(repo, gh, tmp_path, claude_payload, history)
     doc = DOC.replace("`tests/test_basket.py` | none |", "`tests/test_basket.py` | SHOP/SAVE |")

@@ -902,6 +902,127 @@
       "key": "FORGE-SETUPAPPROVAL-1",
       "title": "Set up Forge and approve plans from any supported agent",
       "order": 137
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
+      "key": "FORGE-MERGEBASE-1",
+      "title": "Test pull requests together before they merge",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGY-READONLY-1",
+      "title": "Give Antigravity the same read-only access as Codex",
+      "order": 137
+    },
+    {
+      "key": "FORGE-ROUNDNOTE-1",
+      "title": "Send coordinator notes to the current builder round",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TOUCHES-1",
+      "title": "Measure how often work needs the owner",
+      "order": 137
+    },
+    {
+      "key": "FORGE-REVIEWBACKUP-1",
+      "title": "Let owners name a backup reviewer",
+      "order": 137
+    },
+    {
+      "key": "FORGE-DESIGNSKILLS-1",
+      "title": "Give client UI builders the design skills they need",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CHATWAKE-1",
+      "title": "Reduce unnecessary coordinator wake-ups",
+      "order": 137
+    },
+    {
+      "key": "FORGE-FUNCSEL-1",
+      "title": "Select Forge tests by the functions they run",
+      "status": "pending",
+      "order": 132
+    },
+    {
+      "key": "FORGE-PLUGIN-1",
+      "title": "Give Forge\u2019s Claude Code plugin a unique name",
+      "order": 136
+    },
+    {
+      "key": "REMOTE-2",
+      "title": "Run all three build tools on your own Linux machine",
+      "order": 137
+    },
+    {
+      "key": "FORGE-FIXBASE-1",
+      "title": "Start independent fixes from the default branch",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CALM-1",
+      "title": "Make client screens calm and focused on the task",
+      "order": 137
+    },
+    {
+      "key": "FORGE-GUIDECUT-2",
+      "title": "Agents read short, opinionated guides",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AUDIT-CLEANUP-1",
+      "title": "Simplify Forge\u2019s duplicated code",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CLI-OFFLINE-1",
+      "title": "Easier command help and fast offline status",
+      "order": 137
+    },
+    {
+      "key": "FORGE-MODULES-1",
+      "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
+      "order": 137
+    },
+    {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGENTEFF-1",
+      "title": "Simplify agent calls and speed up documentation reviews",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
+      "order": 137
+    },
+    {
+      "key": "FORGE-RETIREMIGRATE-1",
+      "title": "Retire the old Forge migration command",
+      "order": 138
+    },
+    {
+      "key": "FORGE-WORKQUEUE-1",
+      "title": "One work queue with an order the owner can change",
+      "order": 137
     }
   ],
   "epics": [

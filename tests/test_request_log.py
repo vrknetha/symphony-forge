@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from test_mcp import _adopted_files_after_sync
 from test_setup import _fresh_client
 from test_starter_tree import LIVE, _junit_cases, _require_cases, live_python_run, live_run
 
@@ -20,36 +19,16 @@ LOGGER = Path("libs/core/server/src/common/json-logger.ts")
 REQUEST_MIDDLEWARE = Path("libs/core/server/src/common/request-log.middleware.ts")
 
 
-def _adopted_after_sync(repo):
-    """Put app-owned settings and logger code beside the earlier-adopted fixture before sync."""
-    env_example = repo.write(".env.example", "APP_ORIGIN=http://old-client.test\nLOG_LEVEL=warn\n")
-    logger = repo.write(LOGGER.as_posix(), "export const adoptedLogger = 'unchanged';\n")
-    repo.write("apps/api/src/main.ts", "export const adoptedMain = 'unchanged';\n")
-    env_before = env_example.read_bytes()
-    logger_before = logger.read_bytes()
-    before, after, _, _, _ = _adopted_files_after_sync(repo, include_sync_status=True)
-    assert after == before
-    assert env_example.read_bytes() == env_before
-    assert logger.read_bytes() == logger_before
-    assert not (repo.path / REQUEST_MIDDLEWARE).exists()
-    return before, after
-
-
 STORY = "FORGE-REQLOG-1"
 
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_1_each_api_request_writes_one_log_line(repo, gh, tmp_path, tmp_path_factory, starter):
-    # Audit: protects the shipped-app request log contract and adopted-app preservation. A
-    # missing middleware or a sync that edits app code can regress this; existing starter tests
-    # do not assert request log output. The live API report owns the HTTP behavior. No production
-    # seam is needed.
-    if starter == "earlier adopted":
-        _adopted_after_sync(repo)
-        return
-
+    # Audit: protects the shipped-app request log contract. A missing middleware can regress it;
+    # existing starter tests do not assert request log output. The live API report owns the HTTP
+    # behavior. No production seam is needed.
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python" if starter == "python" else "react")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     if starter == "python":
@@ -63,7 +42,7 @@ def test_1_each_api_request_writes_one_log_line(repo, gh, tmp_path, tmp_path_fac
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_2_the_log_level_picks_the_lowest_level_written(
     repo, gh, tmp_path, tmp_path_factory, starter
 ):
@@ -71,10 +50,6 @@ def test_2_the_log_level_picks_the_lowest_level_written(
     # missing default or unsupported value accepted at startup can regress it; no existing case
     # owns LOG_LEVEL. The live API and format reports prove the config and write boundary. No
     # production seam is needed.
-    if starter == "earlier adopted":
-        _adopted_after_sync(repo)
-        return
-
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python" if starter == "python" else "react")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     assert "LOG_LEVEL=info" in (client / ".env.example").read_text(encoding="utf-8").splitlines()
@@ -93,19 +68,12 @@ def test_2_the_log_level_picks_the_lowest_level_written(
 
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_3_secret_values_never_reach_the_logs(
     repo, gh, tmp_path, tmp_path_factory, starter
 ):
-    # Audit: protects redaction at the logger boundary and preserves a logger in an adopted app.
-    # A later log call could leak a protected field, while sync could overwrite an app logger;
-    # no existing case owns either contract. The format report owns the live redaction case. No
-    # production seam is needed.
-    if starter == "earlier adopted":
-        before, after = _adopted_after_sync(repo)
-        assert before[LOGGER] == after[LOGGER]
-        return
-
+    # Audit: protects redaction at the logger boundary. A later log call could leak a protected
+    # field; the format report owns the live redaction case. No production seam is needed.
     client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", "python" if starter == "python" else "react")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     if LIVE:

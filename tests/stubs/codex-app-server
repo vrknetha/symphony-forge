@@ -47,7 +47,17 @@ def notify(method, **params):
     send(method=method, params=dict(params, stubUnknownField=True))
 
 
-def finish_turn(config, status, overloaded=False):
+def finish_turn(config, status, overloaded=False, cwd=".", test=None):
+    if test:
+        notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=test)
+        if gate := os.environ.get("STUB_CODEX_WAIT_FOR"):
+            if marker := os.environ.get("STUB_CODEX_WAITING"):
+                pathlib.Path(marker).touch()
+            deadline = time.monotonic() + 60
+            while not pathlib.Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not pathlib.Path(gate).exists():
+                status = "failed"
     item = {"type": "agentMessage", "id": "msg-1", "text": os.environ.get("STUB_CODEX_TEXT",
             "stub codex: built it with " + json.dumps(config, sort_keys=True) + os.environ.get("STUB_SAY", ""))}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=item)
@@ -160,6 +170,16 @@ def main():
                 if os.environ.get("STUB_CODEX_TOUCH"):
                     (pathlib.Path(cwd) / os.environ["STUB_CODEX_TOUCH"]).write_text(
                         "changed by the reader\n", encoding="utf-8")
+                test = None
+                if command := os.environ.get("STUB_CODEX_TEST_COMMAND"):
+                    import subprocess
+                    result = subprocess.run(command, cwd=cwd, shell=True, capture_output=True,
+                                            text=True, encoding="utf-8", timeout=60)
+                    test = {"type": "commandExecution", "id": "cmd-test", "command": command,
+                            "commandActions": [], "cwd": cwd,
+                            "status": "completed" if result.returncode == 0 else "failed",
+                            "exitCode": result.returncode,
+                            "aggregatedOutput": result.stdout + result.stderr}
                 ran = sum("turn_started" in line for line in LOG.read_text(encoding="utf-8").splitlines())
                 if os.environ.get("STUB_CODEX_COMMIT") or ran >= int(
                         os.environ.get("STUB_CODEX_COMMIT_FROM") or 0) > 0:  # a worker commits
@@ -171,7 +191,7 @@ def main():
                 if status == "vanish":
                     return
                 finish_turn(config, status,
-                            turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")))
+                            turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd, test)
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)

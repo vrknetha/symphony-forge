@@ -7,17 +7,26 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 STARTER = Path(__file__).parent / "templates/starter"
-MARKER = re.compile(r"(?P<indent>^[ \t]*)// forge:feature:(?P<name>[\w-]+):start\n.*?^[ \t]*// forge:feature:(?P=name):end\n?", re.M | re.S)
 
 
-def _replace(text: str, name: str, body: str) -> str:
-    matches = list(MARKER.finditer(text))
-    matches = [match for match in matches if match.group("name") == name]
+def _marker(name: str = r"[\w-]+") -> re.Pattern[str]:
+    return re.compile(
+        rf"(?P<indent>^[ \t]*)(?P<comment>//|#) forge:feature:(?P<name>{name}):start\n"
+        r".*?^[ \t]*(?P=comment) forge:feature:(?P=name):end\n?",
+        re.M | re.S,
+    )
+
+
+MARKER = _marker()
+
+
+def _replace(text: str, name: str, body: str, *, source: str = "projects starter") -> str:
+    matches = list(_marker(re.escape(name)).finditer(text))
     if len(matches) != 1:
-        raise ValueError(f"The projects starter needs one {name} feature marker.")
+        raise ValueError(f"The {source} needs one {name} feature marker.")
     match = matches[0]
     indent = match.group("indent")
-    body = "\n".join(indent + line if line else "" for line in body.rstrip().splitlines())
+    body = "\n".join(indent + line if line else "" for line in body.rstrip("\n").splitlines())
     return text[:match.start()] + body + "\n" + text[match.end():]
 
 
@@ -25,11 +34,8 @@ def _feature_mcp(text: str, include: bool) -> str:
     """Keep tools and retry keys only when the app has their shared core helpers."""
     matches = [match for match in MARKER.finditer(text) if match.group("name") in {"mcp", "mcp-cases", "retry-key"}]
     for match in reversed(matches):
-        if include:
-            lines = match.group(0).splitlines(keepends=True)
-            replacement = "".join(lines[1:-1])
-        else:
-            replacement = ""
+        lines = match.group(0).splitlines(keepends=True)
+        replacement = "".join(lines[1:-1]) if include else ""
         text = text[:match.start()] + replacement + text[match.end():]
     return text
 
@@ -60,8 +66,16 @@ def _camel(value: str) -> str:
     return name[:1].lower() + name[1:]
 
 
+def _words(value: str) -> str:
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("-", " ")
+
+
+def _snake(value: str) -> str:
+    return _words(value).replace(" ", "_").lower()
+
+
 def _label(value: str) -> str:
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("-", " ").title()
+    return _words(value).title()
 
 
 def _column(field: dict[str, Any]) -> str:
@@ -82,6 +96,18 @@ def _status_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _literal(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
+
+
+def _sample_values(
+    kind_name: str, options: list[str], kind: dict[str, Any]
+) -> tuple[Any, Any]:
+    if kind_name != "status":
+        return kind["sample"], kind["changed"]
+    sample = kind["sample"] if kind["sample"] in options else options[0]
+    changed = kind["changed"]
+    if changed not in options or changed == sample:
+        changed = next((option for option in options if option != sample), sample)
+    return sample, changed
 
 
 def _sample(field: dict[str, Any], kinds: dict[str, Any], changed: bool = False) -> Any:
@@ -240,9 +266,11 @@ function afterCursor(sortBy: SortBy, order: 'asc' | 'desc', cursor: {{ value: st
     return decode, after
 
 
-def _filters(fields: list[dict[str, Any]], one: str, kinds: dict[str, Any]) -> str:
+def _filter_fields(
+    fields: list[dict[str, Any]], one: str, kinds: dict[str, Any], *, include_examples: bool
+) -> str:
     search = next(field for field in fields if field["kind"] in ("text", "email"))
-    lines = [f"  search: z.string().trim().max(200).optional().meta({{ description: 'Text to find in the {_label(search['name']).lower()}, up to 200 characters.', example: 'example' }}),"]
+    lines = [f"search: z.string().trim().max(200).optional().meta({{ description: 'Text to find in the {_words(search['name']).lower()}, up to 200 characters.', example: 'example' }}),"]
     for field in fields:
         column, kind = _column(field), field["kind"]
         if kind == "status":
@@ -253,10 +281,19 @@ def _filters(fields: list[dict[str, Any]], one: str, kinds: dict[str, Any]) -> s
             expr = "z.enum(['yes', 'no']).optional()"
         else:
             continue
-        example = 'yes' if kind == 'yes-no' else _sample(field, kinds)
-        lines.append(f"  {column}: {expr}.meta({{ description: 'Filter by {_label(field['name']).lower()}.', example: {_literal(example)} }}),")
-    lines.append("  deleted: z.enum(['yes']).optional().meta({ description: 'Show deleted items too; only a caller with the restore permission gets them.', example: 'yes' }),")
-    return f"const {_camel(one)}Filters = {{\n" + "\n".join(lines) + "\n};"
+        description = _words(field["name"]).lower()
+        example = ""
+        if include_examples:
+            value = "yes" if kind == "yes-no" else _sample(field, kinds)
+            example = f", example: {_literal(value)}"
+        lines.append(f"{column}: {expr}.meta({{ description: 'Filter by {description}.'{example} }}),")
+    lines.append("deleted: z.enum(['yes']).optional().meta({ description: 'Show deleted items too; only a caller with the restore permission gets them.', example: 'yes' }),")
+    return "\n".join(lines)
+
+
+def _filters(fields: list[dict[str, Any]], one: str, kinds: dict[str, Any]) -> str:
+    lines = _filter_fields(fields, one, kinds, include_examples=True).splitlines()
+    return f"const {_camel(one)}Filters = {{\n" + "\n".join(f"  {line}" for line in lines) + "\n};"
 
 
 def _field_filter_where(fields: list[dict[str, Any]]) -> str:
@@ -480,7 +517,7 @@ def render_feature_api(
     decode, after = _cursor_blocks(sort_fields, one)
     name_field = next(field for field in fields if field["kind"] == "text" and not field.get("optional"))
     filter_where = _field_filter_where(fields)
-    from forge.feature_tests import render_api_tests, render_mcp_cases
+    from .feature_tests import render_api_tests, render_mcp_cases
 
     contract_imports = ", ".join([
         *(_status_name(one, field) for field in statuses),

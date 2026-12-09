@@ -1,0 +1,97 @@
+{
+  "branch": "task/FORGE-GUIDECUT-2-BRIEFTOPICS",
+  "chat": {
+    "approval": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "claude": null,
+    "conversation": "01a24549-b4d0-7e91-925c-e10f7d320f8f",
+    "head": null,
+    "start": "ec28275645fa58824354417816c8c2da09931392"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/brief.md",
+      "file": "src/forge/templates/brief.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 710,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_module_tables_review::test_3 now fails because the module-boundary rule moved into the database block",
+      "work": 1
+    },
+    {
+      "area": "_brief() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 856,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: `--kind backend` fixes with plain wording lose the database, module-boundary and notification rules",
+      "work": 2
+    },
+    {
+      "area": "tests/test_short_brief.py",
+      "file": "tests/test_short_brief.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 13,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: BRIEFOPEN - always-sent brief at most 4,500 words and a 3,000-word cut for a small non-screen fix",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d7e33e6ca40f9b2f5df08df49f84387b9f93e706f0a68d200b22affde168b1e4",
+    "changed": "4e8b6558a4611e90d65e20947164dc9b514fcebecba23f2dd89473290878e3d0",
+    "commit": "a8430572a7343c1f0e11ae883acafe93a7166923",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d8120ef8-f0f1-48fe-a516-29347c9530c2",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T08:14:52.323177+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T08:19:45.748445+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T08:49:47.034213+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T08:50:14.092213+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T08:53:14.506738+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "551e1b33-e590-4091-8505-977c882640c0",
+    "head": "ade57a73942a21df03c9517ac58cc85bfe44e514",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

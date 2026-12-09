@@ -1,0 +1,161 @@
+{
+  "branch": "task/FORGE-CHATWAKE-1-WAKE",
+  "chat": {
+    "approval": "2ae3ff3bdeaacb6f1350e87ce1254145dd7622b828ed8d2684c84f13d585a09d",
+    "claude": null,
+    "conversation": "01a239d1-34ea-74e1-b098-ef4337377514",
+    "head": null,
+    "start": "621bd246292313a871b2c84a2d1a3c6c26364869"
+  },
+  "known": [
+    {
+      "area": "_claim() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 226,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Resolved stops keep stale reported keys and stall forge next --wait",
+      "work": 2
+    },
+    {
+      "area": "_loop.schedule_repo_retry() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 505,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "db3d3cb8b5b7b77964ba080806598fd5e6429dba2db7baf5813254d067821cc2",
+    "changed": "88f72607241fa03ae27ddeeb9f7b58fe1026b6587d39ecfe0d538f3c49da37bc",
+    "commit": "090700c143520ea95bf36c1045b3f564f6cc9661",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "886c1244-0219-405f-bb4f-0e7bded51974",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 11,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T02:51:47.394322+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T02:52:17.672709+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T03:19:42.048557+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T03:20:07.514826+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T03:42:55.992763+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T04:29:11.909779+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T04:40:20.676444+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T04:57:54.781235+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T05:02:39.810966+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T05:17:36.450063+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T05:20:48.385531+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T05:41:24.210491+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T05:44:21.820203+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T06:01:38.918069+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T06:06:43.661045+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T07:09:10.411394+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:15:18.294669+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T07:28:38.354340+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:41:40.706378+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:59:56.901260+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T08:13:04.426279+00:00",
+      "round": 11,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T08:43:25.014991+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "34dce169-35fa-43ea-a347-c4b19fa678a1",
+    "head": "792894ca1b3c38c42633e330351177d9cb58d07f",
+    "keys": {},
+    "round": 10
+  },
+  "worker": "codex"
+}

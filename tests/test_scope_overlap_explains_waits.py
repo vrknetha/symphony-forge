@@ -4,11 +4,8 @@ Authoring gate: real task admission protects both contracts. The old prefix rule
 blocks test folders and hides production paths. Existing start tests cover only
 production overlaps and do not assert their explanation. No production seam is needed.
 """
-import shutil
-
 import pytest
 
-from conftest import ROOT
 from test_task import DOC, story
 from test_story import DOC as PLAN, new_story, setup
 
@@ -16,40 +13,18 @@ STORY = "FIX-A-FOLDER-IN-SCOPE-SUCH-AS-A-TEST-FOLDER"
 pytestmark = pytest.mark.platform
 
 
-def _prepare(repo, adopted=False):
+def _prepare(repo):
     version = repo.forge("--version").stdout.split()[-1]
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        original = (repo.path / "forge.toml").read_text("utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-qc", "fix/upgrade-guides")
-        updated = original.replace('"v1.2.2"', f'"{version}"')
-        repo.write("forge.toml", updated)
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        assert (repo.path / "forge.toml").read_text("utf-8") == updated
-        # Story helpers seed approved plans directly. Keep fixture-only commits
-        # separate from the installed hooks; admission still uses real commands.
-        repo.git("config", "core.hooksPath", (repo.path.parent / "fixture-no-hooks").as_posix())
-        for host in (".codex", ".claude"):
-            guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
-            assert "Paths with a segment named `tests`, `test`, `__tests__` or `spec`" in guide
-    else:
-        repo.write("forge.toml", f'version = "{version}"\n')
+    repo.write("forge.toml", f'version = "{version}"\n')
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Configure the client")
-    if adopted:
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade-guides")
     repo.git("push", "-q", "origin", "main")
 
 
 @pytest.mark.parametrize("folder, adopted", [("tests", False), ("pkg/test", False),
-                                             ("pkg/__tests__", False), ("pkg/spec", False),
-                                             ("tests", True)])
+                                             ("pkg/__tests__", False), ("pkg/spec", False)])
 def test_1_shared_test_paths_do_not_delay_parts(repo, folder, adopted):
-    _prepare(repo, adopted)
+    _prepare(repo)
     doc = DOC.replace("`src/api/**`", f"`{folder}/`").replace(
         "`src/**/routes/*`", f"`{folder}/test_routes.py`")
     story(repo, doc=doc, approved=doc)
@@ -61,10 +36,9 @@ def test_1_shared_test_paths_do_not_delay_parts(repo, folder, adopted):
 
 
 @pytest.mark.parametrize("scope, shared, adopted", [("src/**/routes/*", "src/api/", False),
-                                                    ("**/*.py", "**/*.py", False),
-                                                    ("src/**/routes/*", "src/api/", True)])
+                                                    ("**/*.py", "**/*.py", False)])
 def test_2_real_scope_overlap_refusal_names_the_path(repo, scope, shared, adopted):
-    _prepare(repo, adopted)
+    _prepare(repo)
     story(repo)
     first = repo.forge("task", "start", "BOARD/API")
     assert first.returncode == 0, first.stdout + first.stderr

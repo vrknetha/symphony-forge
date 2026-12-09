@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/release-notes/v1.2.56.md\tThe known issue \"AWS runner setup permissions need live verification\" has no Workaround, so tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on fails on main (0ffe33460) as well as on this branch.",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 1,
+      "text": "The known issue \"AWS runner setup permissions need live verification\" has no Workaround, so tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on fails on main (0ffe33460) as well as on this branch.",
+      "from": "worker",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tKeep legacy cleanup from removing a project\u2019s marketplace declaration\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 855,
+      "text": "Keep legacy cleanup from removing a project\u2019s marketplace declaration",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tVerify the installed plugin\u2019s manifest name before removing forge@forge\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 848,
+      "text": "Verify the installed plugin\u2019s manifest name before removing forge@forge",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tVerify the replacement marketplace\u2019s publisher before installing from it\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 835,
+      "text": "Verify the replacement marketplace\u2019s publisher before installing from it",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tVerify the replacement marketplace\u2019s source before installing at user scope\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 835,
+      "text": "Verify the replacement marketplace\u2019s source before installing at user scope",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_mod_install.py\tTest the real rename with the old user settings intact\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "tests/test_mod_install.py",
+      "line": 120,
+      "text": "Test the real rename with the old user settings intact",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_mod_install.py\tTest: Reload the replacement in a session with the old plugin enabled\tFORGE-PLUGIN-1/RENAME",
+      "kind": "bug",
+      "path": "tests/test_mod_install.py",
+      "line": 120,
+      "text": "Test: Reload the replacement in a session with the old plugin enabled",
+      "from": "blocking",
+      "item": "FORGE-PLUGIN-1/RENAME",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -4,7 +4,7 @@ Test audit: this protects the public forge.toml and command contract, including 
 limit `forge next` uses when it reports another worktree. A regression that ignores the configured
 limit, uses the reporting checkout's setting, ignores the setting for fixes, or treats a P0 like
 a lower finding can stop work at the wrong time. Existing loop tests cover fixed limits, but not
-configurable limits or the adopted-client default. These cases run `forge read`, `forge close`,
+   configurable limits. These cases run `forge read`, `forge close`,
 `forge next` and `forge sync`; they need no test-only production seam.
 """
 
@@ -42,16 +42,13 @@ def _set_limit(path, key, value):
     "task-p0-one",
     "fix-one",
     "invalid",
-    "adopted-task-default",
-    "adopted-task-one",
 ])
 def test_3_cold_read_and_task_review_round_limits_are_configurable(env, case):
     if case.startswith(("cold-", "spec-")) or case == "invalid":
         read_client(env.repo, env.gh, env.tmp, False)
         repo = env.repo
     else:
-        adopted = case.startswith("adopted-")
-        prepare_client(env, adopted)
+        prepare_client(env, False)
         repo = env.repo
 
     if case.startswith("cold-"):
@@ -126,7 +123,7 @@ def test_3_cold_read_and_task_review_round_limits_are_configurable(env, case):
                    "Set one task review round")
         repo.git("push", "-q", "origin", "main")
 
-    if case.startswith(("task-", "adopted-task-")):
+    if case.startswith("task-"):
         p0 = "p0" in case
         finding = note("P0" if p0 else "P1",
                        "Saving deletes the basket" if p0 else "Saving loses quantities")

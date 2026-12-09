@@ -1,0 +1,51 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/the-v1-2-56-release-notes-miss-the-story",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2355f-e4ad-7041-9526-22dc63d3e8e8",
+    "head": null,
+    "start": "0c34bd233a7e27be79aaae13d5f6f6ff2a743d18"
+  },
+  "done_when": "src/forge/release-notes/v1.2.56.md tells agents that forge story drop drops a partly merged story",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8f9a46a0ce9197d19132a6a26411f28b5f6c4989fc7b3de922b4e3a2cf0f1cbd",
+    "changed": "acf17fb13dd26d91784a1457cd07dd5682e04fd49ed512937ed857c0225b5926",
+    "commit": "41c13d339af0d6c0beaf701936ceaedc46f9d0dc",
+    "dismissals": [],
+    "findings": [],
+    "id": "6d7c00b4-3a1b-4cc3-a32f-277b9e5a19f6",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T06:02:34.086755+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:09:54.366462+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:33:33.558283+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b3a35056e717c66a14d48c80ed8e7cf1559a1710",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 release notes miss the story drop change: forge story drop now drops a partly merged story",
+  "worker": "codex"
+}

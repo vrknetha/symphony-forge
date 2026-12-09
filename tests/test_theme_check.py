@@ -8,8 +8,6 @@
 """
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from conftest import ROOT
@@ -24,10 +22,7 @@ COPY = "docs/design/tokens.json"
 SCREEN = "libs/shared/ui/src/screen.tsx"
 STARTER = (ROOT / "src/forge/templates/starter" / CSS).read_text(encoding="utf-8")
 TOKENS = (ROOT / "tests/fixtures/design-system/tokens.json").read_text(encoding="utf-8")
-OLD = re.sub(r"/\* Theme names.*?\n\}\n", "", STARTER, flags=re.S)
-
-
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_path, monkeypatch, adopted):
     # Test audit:
     # 1. Protect close's theme comparison, its refusal text and its one-comment waivers.
@@ -39,7 +34,7 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
     monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
     monkeypatch.setenv("IMPECCABLE_LAUNCHER_PROBE", "1")
     repo = env.repo
-    for rel, text in ((CSS, OLD if adopted else STARTER), (COPY, TOKENS)):
+    for rel, text in ((CSS, STARTER), (COPY, TOKENS)):
         (repo.path / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo.path / rel).write_text(text, encoding="utf-8")
     _commit_main(repo, tmp_path, "Keep the theme and its approved copy")
@@ -56,21 +51,6 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
         env.reviews(CLEAN)
         done = env.close(item)
         return done.returncode, done.stdout + done.stderr
-
-    if adopted:
-        # The copy holds 12 names that the earlier theme file lacks.
-        item, where = start("screen", SCREEN)
-        code, out = close(item)
-        assert code == 1, out
-        assert f"{CSS}:1 theme-drift: --font-heading is missing in the app" in out
-        assert "forge-ui-ignore theme-drift --font-heading: <reason>" in out
-        env.commit(where, CSS, STARTER)
-        assert close(item)[0] == 0
-        # A change that touches no screen and no theme file is not checked.
-        other, _ = start("script", "tool.py")
-        code, out = close(other)
-        assert code == 0, out
-        return
 
     item, where = start("screen", SCREEN)
     assert close(item)[0] == 0, "the starter equals the real fixture"

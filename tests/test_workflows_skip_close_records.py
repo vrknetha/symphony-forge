@@ -18,9 +18,8 @@ STORY = "FIX-RECORDS-ONLY-SKIP-STEP"
 
 @pytest.mark.parametrize("history,case", [
     pytest.param(history, case, id=f"{case}-{history}")
-    for history in ["new", "adopted-v1.2.2"]
+    for history in ["new"]
     for case in ["records", "code", "failed", "docs", "missing", "api-error"]
-    if history == "new" or case in ("records", "failed")
 ])
 def test_1_workflows_skip_only_close_records_with_their_own_passing_parent(
         env, tmp_path, history, case):

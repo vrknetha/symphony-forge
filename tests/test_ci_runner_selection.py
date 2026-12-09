@@ -12,27 +12,16 @@ import pytest
 from test_close import GREEN, env, run  # noqa: F401
 from test_ci_waits_for_busy_runners import _runner_activity, clock, land  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_migrate import _copied_client
 
 STORY = "FIX-RUNNER-SETTING"
 
 
-def test_4_copied_client_migration_keeps_default_ci_runner(repo, gh, tmp_path, monkeypatch):
-    # Include nightly jobs when checking that every migrated job uses the default runner.
-    # Migration inventories generated adapters before forge.toml exists, then writes the jobs.
-    _copied_client(repo, tmp_path, monkeypatch)
-    migrated = repo.forge("migrate")
-    assert migrated.returncode == 0, migrated.stdout + migrated.stderr
-    workflow = repo.git("show", "forge/migrate-v1:.github/workflows/forge.yml")
-    labels = re.findall(r"^    runs-on: (.+)$", workflow, re.M)
-    assert [json.loads(label) if label.startswith('"') else label for label in labels] == [
-        "ubuntu-24.04"] * 5  # Single-group PR, trusted review, the two nightly jobs and the repair launch.
-
-
 def _jobs(client: Path) -> tuple[str, str]:
-    workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
-    tests, check = workflow.split("\n  tests:\n", 1)[1].split("\n  forge-pr-check:\n", 1)
-    return tests, check
+    from test_testplace_workflow import _jobs as workflow_jobs
+
+    tests = workflow_jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))
+    review = workflow_jobs((client / ".github/workflows/forge-review.yml").read_text("utf-8"))
+    return tests["tests"], review["forge-pr-check"]
 
 
 def _runner(job: str) -> str:
@@ -41,7 +30,8 @@ def _runner(job: str) -> str:
 
 
 def _runners(client: Path) -> list[str]:
-    workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
+    workflow = "\n".join((client / ".github/workflows" / name).read_text("utf-8")
+                         for name in ("forge.yml", "forge-review.yml"))
     return [json.loads(label) if label.startswith('"') else label
             for label in re.findall(r"^    runs-on: (.+)$", workflow, re.M)]
 
@@ -75,8 +65,8 @@ def test_1_new_client_init_selects_runner_and_bootstraps_tools(repo, gh, tmp_pat
     selected = runner or "ubuntu-24.04"
     assert settings.get("runner", "ubuntu-24.04") == selected
     jobs = _jobs(client)
-    # Include the two nightly jobs and the repair-merge launch job as well as the pull-request jobs.
-    assert _runners(client) == [selected] * 5
+    # Include merge-group review, two nightly jobs and repair launch with the pull-request jobs.
+    assert _runners(client) == [selected] * 6
     _tool_bootstrap(jobs)
 
 

@@ -3,6 +3,8 @@
 new client (init) and one adopted on an earlier release, then upgraded and synced; the reader is
 the stub `claude`, which supplies only its reply.
 """
+from guide_text import guide_with_references
+
 import json
 import shutil
 import sys
@@ -94,6 +96,6 @@ def test_1_unchanged_text_gets_two_rounds_and_builders_edits_no_read(repo, gh, t
     assert "Harm 4 or 5" in prompt and "normal use" in prompt
     assert "passed: yes\n" in notes.read_text("utf-8")
     for host in (".codex", ".claude"):
-        skill = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        skill = " ".join(guide_with_references(repo.path / host / "skills/forge/SKILL.md").split())
         assert "round two" in skill and "Harm 4 or 5" in skill
         assert "`forge read` refuses to run one" in skill

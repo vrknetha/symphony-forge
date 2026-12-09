@@ -64,7 +64,8 @@ def warning(payload: dict[str, Any]) -> str | None:
     if not update_warning(session, used * 10 // window):
         return None
     return (f"This chat uses {_tokens(used)} of {_tokens(window)} tokens. "
-            "Hand over at the next quiet moment: see Handoff in the Forge guide.")
+            "Consider handing off at the next quiet moment. "
+            "The owner can continue in this chat. See Handoff in the Forge guide.")
 
 
 def update_warning(session: str, tenth: int | None) -> bool:

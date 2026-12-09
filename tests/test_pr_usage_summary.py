@@ -44,6 +44,7 @@ runpy.run_path(str(pathlib.Path(__file__).resolve().with_name("codex-app-server"
 
 def _configure_codex(env, tmp_path, monkeypatch):
     """Install external-edge Codex stub for both app-server (work/read) and exec (review)."""
+    env.repo.enable_codex_sdk()
     _install(env.repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
     _install(env.repo.bin, "codex", CODEX_EDGE_STUB.format(python=sys.executable))
     program = env.repo.bin / ("codex.cmd" if os.name == "nt" else "codex")

@@ -70,7 +70,7 @@ def test_11_dependency_graph(repo, gh, tmp_path, claude_payload, monkeypatch, hi
     start("T3")
     _, sorting = start("T2")
     stacked = repo.forge("fix", "start", "Sort ignores case", "--done", "Case is ignored",
-                         "--slug", "sort-case", cwd=sorting)
+                         "--slug", "sort-case", "--parent", "task/ALPHA-T2", cwd=sorting)
     assert stacked.returncode == 0, stacked.stderr
     running = repo.forge("fix", "start", "Readme greets new readers", "--done", "Readers see a greeting",
                          "--slug", "readme-greets")

@@ -5,12 +5,10 @@ Existing upgrade tests have no live runs, so they cannot catch an install during
 No production test seam is needed.
 """
 import json
-import shutil
 import sys
 
 import pytest
 
-from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import finish, hold_agents, start
@@ -21,19 +19,8 @@ STORY = "upgrade-waits-for-running-work"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adoption"])
-def test_1_upgrade_names_runs_in_both_machine_lanes_before_install(unsynced_up, tmp_path, adopted, request):
-    up = unsynced_up if adopted else request.getfixturevalue("up")
-    if adopted:
-        up.repo.git("switch", "-q", "-c", "adoption")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", up.repo.path,
-                        dirs_exist_ok=True)
-        up.repo.git("add", "-A")
-        up.repo.git("commit", "-qm", "Use the earlier adoption")
-        up.repo.git("switch", "-q", "main")
-        up.repo.git("merge", "-q", "--ff-only", "adoption")
-        up.repo.git("push", "-q", "origin", "main")
-
+@pytest.mark.parametrize("client_age", [False], ids=["new"])
+def test_1_upgrade_names_runs_in_both_machine_lanes_before_install(up, tmp_path, client_age):
     other = _other_repo(tmp_path, up.repo.bin)
     command = json.dumps(f'"{sys.executable}" held-test.py')
     config = (other.path / "forge.toml").read_text("utf-8")

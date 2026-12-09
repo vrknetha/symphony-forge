@@ -38,4 +38,6 @@ def test_1_read_recovers_neon_cold_read_after_shell_denial(repo, monkeypatch):
     assert "I will inspect the patch." not in notes
     initial, recovery = [row["params"] for row in calls(log) if row.get("method") == "session/prompt"]
     assert initial["sessionId"] == recovery["sessionId"]
-    assert "Shell commands are unavailable" in recovery["prompt"][0]["text"]
+    assert "Shell commands are unavailable" not in initial["prompt"][0]["text"]
+    assert recovery["prompt"][0]["text"].startswith("A tool was refused in read-only mode.")
+    assert "read-only commands and file tools in the repo copy" in recovery["prompt"][0]["text"]

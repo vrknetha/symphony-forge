@@ -133,6 +133,19 @@ def run_design_flow(env, monkeypatch, sdk_data, family, adopted, starter, none):
                          "theme tokens, type and colours", "app's theme file"):
                 assert text in prompt, text
             assert ("apps/web/src/index.css" in prompt) == starter
+            if not adopted and round_index == 0:
+                first = " ".join(prompt.split())
+                for trigger in (
+                    "Build motion with `animate`", "moving elements with `choreograph`",
+                    "gestures with `gestures`", "useful motion with `find-animation-opportunities`",
+                    "existing motion with `review-animations`", "motion fixes with `improve-animations`",
+                    "needless motion with `remove-animations`", "dropped frames with `animation-performance`",
+                    "content that jumps with `fix-layout-shift`", "phone browser behavior with `mobile-native`",
+                    "difficult data using `break-ui`", "UI library with `pick-ui-library`",
+                    "`animate-expo` for React Native and Expo motion", "`write-swift` for Swift code",
+                ):
+                    assert trigger in first, trigger
+                assert f".{family}/skills/forge/prototype-reference.md" in prompt
         else:
             assert "context only" in prompt.lower()
     if not none:

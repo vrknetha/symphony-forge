@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import shlex
+import subprocess
 from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
@@ -19,9 +20,75 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import board_trends, repo, story, time_records
+from forge import board_trends, releases, repo, story, task, time_records
 
 Item = dict[str, Any]
+
+FIX_PATH = ".factory/fixes/"
+STATE_PATHS = (".factory/stories", ".factory/fixes")
+
+
+def landed_fixes(top: Path, landed: str) -> set[str]:
+    return repo.command_fact(("landed fix paths", landed), top, lambda: set(repo.git(
+        "ls-tree", "-r", "--name-only", landed, "--", FIX_PATH, cwd=top).splitlines()))
+
+
+def merge_dates(top: Path, landed: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Keep the newest addition for the queue's age and the first for release membership."""
+    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                   "--format=%x00%H %cI%x00", "--name-only", landed, "--", *STATE_PATHS,
+                   cwd=top).split("\0")[1:]
+    newest, first = {}, {}
+    for header, paths in zip(log[::2], log[1::2]):
+        commit, date = header.split()
+        for path in paths.splitlines():
+            if path.endswith(".json"):
+                newest.setdefault(path, (commit, date))
+                first[path] = (commit, date)
+    return newest, first
+
+
+def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]],
+                       tagged: str | None = None, previous_tag: str | None = None) -> set[str]:
+    tags = [previous_tag] if previous_tag else []
+    if tagged is None:
+        tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
+                if releases.VERSION.fullmatch(tag)]
+    return (set(repo.git("rev-list", "--first-parent", landed,
+                         *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
+            if tags else {commit for commit, _ in merges.values()})
+
+
+def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Retain only outcome lines; older commits put them before the final Git trailer block."""
+    tasks = {path: commit for path, (commit, _) in newest.items() if "/tasks/" in path}
+    if not tasks:
+        return {}
+    outcomes: dict[str, list[str]] = {commit: [] for commit in tasks.values()}
+    command = [shutil.which("git") or "git", "log", "--first-parent", "--diff-filter=A",
+               "--no-renames", "--grep=^Forge-story-done: ", "--format=%x00%H%n%B",
+               landed, "--", STATE_PATHS[0]]
+    with subprocess.Popen(command, cwd=top, stdout=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace") as result:
+        assert result.stdout is not None
+        lines = None
+        for line in result.stdout:
+            if line.startswith("\0"):
+                lines = outcomes.get(line[1:].strip())
+            elif lines is not None and line.startswith("Forge-story-done: "):
+                lines.append(line)
+        if result.wait():
+            raise subprocess.CalledProcessError(result.returncode, command)
+    return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
+
+
+def queue_history(top: Path, landed: str, newest: dict[str, tuple[str, str]],
+                  first: dict[str, tuple[str, str]], cutoff: datetime) -> Item:
+    fixes = landed_fixes(top, landed)
+    unreleased = unreleased_commits(top, landed, first)
+    omitted = {path for path in fixes if path in first and first[path][0] not in unreleased
+               and (at := time_records.when(newest[path][1])) is not None and at < cutoff}
+    return {"landed_fixes": fixes, "omitted_fixes": omitted, "merges": first, "unreleased": unreleased}
 
 
 def machine_next(lines: list[str]) -> dict[str, str | None]:
@@ -64,6 +131,8 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
 # The explicit query retains GitHub's own occurrence ids; gh pr list's default rollup does not.
@@ -213,8 +282,24 @@ def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str
     return rows if isinstance(rows, list) and all(isinstance(r, dict) for r in rows) else None
 
 
-def prs(top: Path, *, fresh: bool = False, people: bool = False,
-        merged_fields: str = FIELDS, open_fields: str = FIELDS,
+def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Future[Item | None], Future[list[Item]]]:
+    open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
+    opened = pool.submit(_listing, top, "open", fields=open_fields)
+    github = pool.submit(prs, top, fresh=True, open_read=opened,
+                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+
+    def checks() -> list[Item]:
+        return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
+
+    return github, pool.submit(checks)
+
+
+def cached_prs(top: Path) -> Item | None:
+    """Read the board's inventory within its usual cache lifetime, without a GitHub request."""
+    return _cached(top, "prs-cache", lambda _: None)
+
+
+def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: str = FIELDS,
         open_read: Future[list[Item] | None] | None = None) -> Item | None:
     """Open pull requests, and the merged ones searched one week at a time for six full weeks and
     this one. Past weeks live a day; open and current-week lists live a minute.
@@ -310,7 +395,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=open_fields if fresh else FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -329,7 +414,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             weeks.append({"start": start.isoformat(), "prs": found or [],
                           "complete": found is not None and len(found) < 1000})
         return {"open": opened or [], "open_complete": opened is not None and len(opened) < 1000,
-                "weeks": weeks}
+                "weeks": weeks, **({"available": opened is not None and None not in lists} if fresh else {})}
     if fresh:
         return fetch(time_records.when(repo.now()) or datetime.now(timezone.utc))
     current = repo.command_fact("github prs", top, lambda: _cached(top, "prs-cache", fetch))  # one try a command
@@ -389,7 +474,7 @@ def details(top: Path) -> list[Item]:
     """The last 25 merged pull requests with their files and checks, for the success numbers,
     cached for a minute like the lists."""
     return _cached(top, "prs-details-cache", lambda now: _listing(
-        top, "merged", fields="headRefName,headRefOid,state,title,body,mergedAt,mergedBy,url,files,statusCheckRollup",
+        top, "merged", fields="headRefName,state,mergedAt,files,statusCheckRollup",
         limit="25")) or []
 
 
@@ -408,6 +493,28 @@ def _config(top: Path) -> Item:
 def full_workflow(cfg: Item) -> str | None:
     """The workflow whose scheduled and manual runs are Forge's full test run, if the repo has one."""
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
+
+
+def full_run_repaired(top: Path, run: Item, why: str) -> bool:
+    """Check for a repair that landed after this failure's run started."""
+    started = time_records.when(run["created_at"])
+    if not started:
+        return False
+    landed = story.landed_ref(top)
+    paths = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                     f"--since={started.isoformat()}", "--format=", "--name-only",
+                     landed, "--", FIX_PATH, cwd=top).splitlines()
+    url = run.get("url") or ""
+    number = re.search(r"/actions/runs/([0-9]+)$", url)
+    reference = rf"(?:\bGitHub run\s+|{re.escape(url.removesuffix(number[1]))}){number[1]}\b" if number else None
+    for path in set(filter(None, paths)):
+        fix = story.json_of(story.show(top, landed, path))
+        reason = fix.get("why") or ""
+        if fix.get("kind") == "fix" and (
+                reason == why or reason.startswith(why + ": ")
+                or reference and re.search(reference, f"{reason}\n{fix.get('done_when', '')}", re.IGNORECASE)):
+            return True
+    return False
 
 
 def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | None:
@@ -439,7 +546,7 @@ def failed_schedules(top: Path) -> list[Item]:
     ways = ("schedule", "workflow_dispatch")
 
     def file_of(run: Item) -> str:
-        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1]
+        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1].removesuffix("@" + branch)
 
     def fetch(now: datetime) -> list[Item] | None:
         # ponytail: the newest 100 scheduled runs of all workflows; a frequent schedule can crowd out a daily one.
@@ -518,10 +625,6 @@ def merged_prs(github: Item | None) -> list[Item]:
 def work_state(row: Item) -> str:
     return ("done" if row["stage"] in ("merged", "done") else "ready to merge" if row["stage"] == "ready"
             else "to do" if row["stage"] == "unstarted" else "in progress")
-
-
-def _branch(row: Item, state: Item) -> str:
-    return state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task" else f"fix/{row['id']}")
 
 
 def _entry(row: Item, reason: str, detail: str | None, since: Any, now: datetime) -> Item:
@@ -617,6 +720,31 @@ def blocked(top: Path, rows: list[Item], best: dict[str, Any], maps: list[Item],
     return sorted(found, key=lambda entry: (entry["seconds"] is None, -(entry["seconds"] or 0)))
 
 
+def _parts(text: str) -> dict[str, dict[str, str]]:
+    return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
+
+
+def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, history: Item
+                  ) -> tuple[str, str | None]:
+    parts = _parts(plan)
+    removed = tid not in parts
+    if removed:
+        path = f"plans/{key}.md"
+        state_path = repo.state_path(f"{key}/{tid}")
+        if state_path in history["dates"]:
+            commit = task._merge_commit(history["landed"], f"{key}/{tid}", top)
+            parts = _parts(story.show(top, commit, path) or "") if commit else {}
+        if tid not in parts and where != history["landed"]:
+            saved = where / path if isinstance(where, Path) else None
+            text = (saved.read_text(encoding="utf-8") if saved and saved.is_file()
+                    else history["docs"].get(f"{where}:{path}", ""))
+            parts = _parts(text)
+    if tid not in parts:
+        return "A part with no name yet", None
+    position = f"Part {list(parts).index(tid) + 1} of {len(parts)}"
+    return parts[tid].get("Name") or "A part with no name yet", position + (" · Removed from plan" if removed else "")
+
+
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
          person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
@@ -649,9 +777,24 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
             return "planning"
         return "no plan yet"
 
+    def merged_plan(key: str, children: dict[str, Item]) -> set[str]:
+        # A draft or an active plan read can change the next action while the approved work is merged.
+        for ref in dict.fromkeys((story.plan_ref(top, key, history), history["landed"])):
+            saved = story.state_of(top, key, ref, history)
+            text = history["docs"].get(f"{ref}:plans/{key}.md", "")
+            approval = saved.get("approval") or {}
+            digest = approval.get("hash")
+            approved_here = (digest == story.approval_hash(text) if digest
+                             else bool(approval) or saved.get("status") == "approved")
+            if approved_here:
+                ids = {f"{key}/{tid}" for tid in _parts(text)}
+                return ids if all(repo.state_path(item) in history["states"]
+                                  or children.get(item, {}).get("state") == "done" for item in ids) else set()
+        return set()
+
     counts: Item = {"stories": dict.fromkeys(STORY_STATES, 0), "parts": dict.fromkeys(WORK_STATES, 0),
                     "fixes": dict.fromkeys(WORK_STATES, 0), "finished_last_7_days": {"parts": 0, "fixes": 0}}
-    plans = {entry["id"]: entry["parts"] for entry in maps}
+    plans = {entry["id"]: entry for entry in maps}
     cutoff = (time_records.when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
 
     def recent(row: Item) -> bool:
@@ -660,18 +803,32 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     for key in dict.fromkeys([*plans, *(k for k, r in items.items() if r["kind"] == "story")]):
         row = items.get(key)
         state = story_state(key, row)
-        counts["stories"][state] += 1
         children = {child["id"]: child for child in (row or {}).get("children", [])}
         for child in children.values():
             child["state"] = work_state(child)
+        approved_merged = merged_plan(key, children) if row and state != "done" and key in approvals else set()
+        plan = plans.get(key, {})
+        if row and approved_merged:
+            state = "done"
+            row.update(stage="merged", status="All approved parts merged")
+            plan["stage"] = "merged"
         if row:
             row["state"] = state
+        counts["stories"][state] += 1
+        label = ("Story finished" if state == "done" else "Story in progress" if state == "building"
+                 else f"Story {state}")
+        for child in children.values():
+            if child["stage"] == "merged":
+                child["story_status"] = "All approved parts merged" if approved_merged else label
+        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
         if state not in ("done", "building", "approved, not started"):
             continue  # parts of a story not yet approved are not counted
-        for part in plans.get(key, []):
+        if approved_merged:
+            counts["parts"]["done"] += len(approved_merged)
+            continue
+        for part in plan.get("parts", []):
             child = children.get(part["id"])
             counts["parts"][child["state"] if child else "done" if part["status"] == "Merged" else "to do"] += 1
-        counts["finished_last_7_days"]["parts"] += sum(map(recent, children.values()))
     for rel, (state, _) in best.items():
         name = rel.removeprefix(".factory/fixes/").removesuffix(".json")
         if not rel.startswith(".factory/fixes/") or state.get("kind") == "story-done":

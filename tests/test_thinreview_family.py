@@ -95,11 +95,12 @@ def test_6_clients_get_the_rules_and_keep_old_choices(repo, gh, tmp_path, reques
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     settings = tomllib.loads((client / "forge.toml").read_text("utf-8"))
-    assert settings["models"]["review"]["codex"] == {"model": "gpt-6.1-terra", "effort": "max"}
+    assert settings["models"]["review"]["codex"] == {"model": "gpt-6.2-sol", "effort": "high"}
     for host in (".claude", ".codex"):
         guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
         assert "open story notes become checks the builders must prove" in guide
-        assert "A fix gets one full code review and a story part gets up to two." in guide
+        closing = (client / host / "skills/forge/close-reference.md").read_text("utf-8")
+        assert "A fix gets one full code review and a story part gets up to two." in closing
         assert "until Claude passes the recorded cases" in guide
 
 

@@ -64,7 +64,7 @@ def test_1_the_principles_reach_the_guide_and_the_worker(repo, gh, tmp_path, pre
     worked = repo.forge("work", item, cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     for host in (".claude", ".codex"):
-        guide = flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        guide = flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8"))
         for phrase in ("## Principles", "Add work only when F x H >= 2 x C. F, for the first 1,000 users",
                        "Copy `## Principles` into every app's constitution word for word",
                        "Do not add it to an approved constitution"):

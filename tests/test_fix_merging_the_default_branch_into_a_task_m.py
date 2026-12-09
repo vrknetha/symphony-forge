@@ -42,7 +42,7 @@ def test_3_close_carries_dismissal_to_same_file_and_title_in_later_review(env):
     title = "Saving loses the basket"
     reason = "app.py:1 the basket is saved here"
     env.reviews(blocked(finding("P1", title)),
-                blocked(finding("P2", "Simpler: remove the cache"),
+                blocked(finding("P2", "Simpler: remove the cache", line=2),
                         finding("P1", title, line=2)))
     first = env.close(item)
     assert first.returncode == 1
@@ -52,11 +52,12 @@ def test_3_close_carries_dismissal_to_same_file_and_title_in_later_review(env):
     assert dismissed.returncode == 0, dismissed.stderr
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
 
-    # The cited line stays unchanged, so the dismissal carries to the later review.
+    # The cited line stays unchanged and the finding keeps its public number.
     env.commit(where, "app.py", "print('saved')\nprint('still saved')\n")
     again = env.close(item)
 
     assert again.returncode == 0, again.stderr
     assert len(env.review_calls()) == 2
-    assert f"- Finding 2 (P1): {title} (app.py:2): dismissed because {reason}" in body(
-        env.gh_calls("pr", "edit")[-1])
+    published = body(env.gh_calls("pr", "edit")[-1])
+    assert f"- Finding 1 (P1): {title} (app.py:2): dismissed because {reason}" in published
+    assert "Simpler: remove the cache (app.py:2): dismissed" not in published

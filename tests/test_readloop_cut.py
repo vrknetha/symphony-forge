@@ -42,7 +42,7 @@ def test_8_the_one_time_amendment_goes(repo, claude_payload, gh, tmp_path):
     client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stderr
     for host in (".claude", ".codex"):
-        skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (client / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert "--amended" not in skill and "No second cold read" not in skill
         assert "runner amends the plan, writes a disposition for each blocking note" in skill
         assert "starts the next cold read" in skill

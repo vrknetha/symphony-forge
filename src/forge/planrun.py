@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import BinaryIO
 
-from forge import antigravity, approval, codex, design, machine, nextstep, repo, roles, routing, runner, story, worker
+from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
 
 QUESTION = "### Question for the owner"
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
@@ -34,21 +34,43 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
     template = (story.TEMPLATES / "plan-run.md").read_text(encoding="utf-8")
     write, answer = template.split("\n<!-- answer -->\n")
     prompt = (write if step == "write" else answer).replace("<KEY>", key)
+    if step == "write":
+        fetched = repo.run("git", "fetch", "-q", "--prune", "origin", cwd=folder)
+        owned = task._started(story.landed_ref(folder), folder)
+        paths = [f"- {item}: {', '.join(scope)}" for item, scope in sorted(owned.items())
+                 if scope and item.split("/", 1)[0] != key]
+        if fetched.returncode:
+            paths.insert(0, "The fetch failed. This list uses the refs already in this checkout.")
+        prompt = prompt.replace("<OWNED_PATHS>", "\n".join(paths) or "None.")
     if resumed:
         prompt += "\nA previous turn stopped. Finish the work in the checkout and keep any edits already there.\n"
-    kind = roles.ROLES["planner"][0]
-    chosen = (antigravity.ready(cfg, kind, True) if family == "antigravity"
-              else repo.design_models(cfg, family))
+    chosen = repo.design_models(cfg, family)
+    paths = (f"plans/{key}.md", f"plans/{key}.read.md")
+    result = box_rounds.prepared_turn(folder, key, cfg, family, chosen, "plan", prompt, paths)
+    if result is not None:
+        return result
+    driver = agent_tools.tool(family)
+    if problem := driver.health():
+        if driver.route == "cli":
+            repo.refuse((problem, antigravity.INSTALL))
+        refusal = "sdk" if family == "codex" else "claude_sdk"
+        repo.refuse(worker.REFUSALS[refusal], problem=problem, top=repo.quote(folder))
     with machine.agent_slot(folder, "work", key, **chosen):
-        if family == "claude":
-            models = ["--model", chosen["model"], "--effort", chosen["effort"]]
-            return worker._run(key, folder, prompt, models, repo.subagent_budget(cfg, kind))
-        if family == "antigravity":
-            return worker._agy_turn(key, folder, prompt, chosen, kind, None)
-        result = codex.run(folder, key, "Build", f"Plan · {key}", prompt, "full-access", **chosen)
-        if result["status"] != "completed":
-            raise ValueError(f"The planner's turn ended with status {result['status']}.")
-        return result["text"] or ""
+        return planner(key, folder, family, cfg, chosen, prompt)
+
+
+def planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt: str) -> str:
+    kind = roles.ROLES["planner"][0]
+    driver = agent_tools.tool(family)
+    if family == "claude":
+        models = ["--model", chosen["model"], "--effort", chosen["effort"]]
+        return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
+    if family == "antigravity":
+        return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
+    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}", **chosen)
+    if result["status"] != "completed":
+        raise ValueError(f"The planner's turn ended with status {result['status']}.")
+    return result["text"] or ""
 
 
 def _mark(lock: BinaryIO, value: str) -> None:
@@ -83,6 +105,13 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
     last, _, last_subject = history[0].partition("\t")
     previous = history[1].partition("\t")[0] if len(history) > 1 else ""
     own_turn = last_subject in (f"Write the plan for {key}", f"Answer the plan for {key}")
+    previous_text = story.show(folder, previous, plan) if previous else ""
+    if not own_turn and previous_text and _owner_replied(previous_text, text):
+        from forge import owner_touches
+
+        saved = repo.read_state(key, folder) or {}
+        owner_touches.capture(folder, key, saved, f"plan-answer:{last}")
+        repo.write_state(key, saved, folder)
     if resumed:
         step = resumed
     elif QUESTION in text.splitlines():
@@ -120,8 +149,8 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(result.stdout + result.stderr, end="")
+            stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        print(result.stderr, end="")
         if (folder / notes).is_file():
             repo.commit_state(f"Save the cold read of {key}", notes, state, top=folder)
         # The next pass reads the persisted stop and sends the question.
@@ -154,6 +183,22 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         print(f"The planner made no changes to {key}.")
         return 1
     return 0
+
+
+def _owner_replied(previous: str, current: str) -> bool:
+    """An owner edit answers a planner question when its section gains a reply."""
+    def section(text: str) -> str:
+        lines = text.splitlines()
+        try:
+            start = lines.index(QUESTION) + 1
+        except ValueError:
+            return ""
+        end = next((index for index in range(start, len(lines))
+                    if re.match(r"^#{1,3}[ \t]+", lines[index])), len(lines))
+        return "\n".join(lines[start:end]).strip()
+
+    old, new = section(previous), section(current)
+    return bool(old and new.startswith(old + "\n") and new[len(old):].strip())
 
 
 def main() -> int:

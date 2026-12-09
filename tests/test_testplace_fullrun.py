@@ -81,7 +81,7 @@ def _adopted_repo(repo, path: Path) -> Repo:
     remote = path.with_name(path.name + ".git")
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
-    adopted = Repo(path, repo.bin)
+    adopted = repo.at(path)
     adopted.write("README.md", "# Adopted client test repo\n")
     adopted.git("add", "README.md")
     adopted.git("commit", "-q", "-m", "Create client repo")
@@ -231,7 +231,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in full_job
     assert "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in full_job
     for name, body in _jobs(ci_workflow.split("\njobs:\n", 1)[1]).items():
-        if name not in {"full-suite", "full-suite-result", "launch-full-suite"}:
+        if name not in {"full-suite", "full-suite-result"}:
             condition = next(line for line in body.splitlines() if line.strip().startswith("if:"))
             assert "github.event_name" in condition and "pull_request" in condition
     local_tmp = tmp_path / "local-init"
@@ -239,8 +239,10 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     local_client, initialized = _fresh_client(repo, gh, local_tmp, "--actions", "no")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     local_workflow = (local_client / ".github/workflows/forge.yml").read_text("utf-8")
+    local_review = (local_client / ".github/workflows/forge-review.yml").read_text("utf-8")
     assert all(name not in local_workflow for name in
-               ("schedule:", "workflow_dispatch:", "full-suite:", "launch-full-suite:"))
+               ("schedule:", "workflow_dispatch:", "full-suite:"))
+    assert "launch-full-suite:" not in local_review
 
     adopted_repo = _adopted_repo(repo, tmp_path / "adopted-client")
     prepare_adopted_client(SimpleNamespace(repo=adopted_repo), [])
@@ -261,6 +263,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     adopted_config = (ci_tree / "forge.toml").read_text("utf-8")
     (ci_tree / "forge.toml").write_text(adopted_config.replace(
         "checks = []", 'checks = ["tests", "forge-pr-check"]'))
+    repo.enable_sdks()
     synced = adopted_repo.forge("sync", cwd=ci_tree)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     adopted_workflow = (ci_tree / ".github/workflows/forge.yml").read_text("utf-8")
@@ -370,7 +373,7 @@ def test_4_failed_full_run_opens_a_fix(repo, gh, tmp_path, monkeypatch):
     upgrade_tree = Path(worktrees[next(index for index, line in enumerate(worktrees)
                                        if line == "branch refs/heads/fix/upgrade-the-test-place") - 2]
                         .removeprefix("worktree "))
-    adopted_branch = Repo(upgrade_tree, repo.bin)
+    adopted_branch = repo.at(upgrade_tree)
     adopted_ids = _failure_suite(adopted_branch)
     adopted_config = (upgrade_tree / "forge.toml").read_text("utf-8")
     adopted_command = f'{json.dumps(Path(sys.executable).as_posix())} -m pytest tests -q'
@@ -500,13 +503,15 @@ def test_5_release_and_signoff_wait_for_a_green_full_run(repo, gh, tmp_path, mon
     _set_status(gh, main, "failure")
     failed = push_tag(tagged_repo, "v1.0.0")
     assert failed.returncode != 0
-    assert "full test run on the latest commit on main failed" in failed.stderr
+    assert "full test run on the release commit failed" in failed.stderr
 
     _set_status(gh, main, "success")
+    # An older mainline commit is allowed, but cannot use the tip's proof.
+    _set_status(gh, older, None)
     tagged_repo.git("tag", "-f", "-a", "v1.0.0", "-m", "Older release", older)
     stale = push_tag(tagged_repo, "v1.0.0")
     assert stale.returncode != 0
-    assert stale.stderr.splitlines()[0] == "Release tag v1.0.0 must point to the latest commit on main."
+    assert "The release commit has no green full test run." in stale.stderr
     tagged_repo.git("tag", "-f", "-a", "v1.0.0", "-m", "Release", main)
     accepted = push_tag(tagged_repo, "v1.0.0")
     assert accepted.returncode == 0, accepted.stderr

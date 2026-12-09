@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ def _read(path: Path) -> dict[str, Any]:
     stopped_list = [x for x in raw.get("stopped", []) if isinstance(x, str)]
     told_raw = raw.get("told", {})
     told_map = {k: v for k, v in told_raw.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(told_raw, dict) else {}
-    return {"stopped": stopped_list, "told": told_map}
+    return {**raw, "stopped": stopped_list, "told": told_map}
 
 
 def _write(path: Path, data: dict[str, Any]) -> None:
@@ -72,6 +73,64 @@ def _sig(top: Path, item: str, tree: Path | None = None) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def stop_reason(top: Path, item: str, tree: Path | None = None) -> str:
+    saved = _read(_path(top)).get("refusals", {}).get(item)
+    return saved[1] if saved and saved[0] == _sig(top, item, tree) else ""
+
+
+@contextlib.contextmanager
+def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
+    """Keep the reason from the current command for the owner and builder."""
+    from forge import checks, close, mainred, merge, worker
+
+    path = _path(top)
+    message = ""
+    try:
+        yield
+    except repo.Refused as error:
+        logs = []
+        if error.entry in (close.REFUSALS["tests_failed"], close.REFUSALS["stuck"],
+                           close.REFUSALS["hotspot"]):
+            logs = [(repo.read_state(item, tree) or {}).get("tests", "")]
+        elif error.entry is checks.REFUSALS["red"]:
+            logs = [log for _, log in worker._failing(repo.current_branch(tree))]
+        elif error.entry is merge.REFUSALS["retest_failed"]:
+            logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
+        # Worker questions have their own record so answers on another machine can clear them.
+        if error.entry not in (checks.REFUSALS["wait_ended"], close.REFUSALS["question"],
+                               worker.REFUSALS["question"]):
+            named = []
+            proof = []
+            for log in logs:
+                lines = mainred.clean_log(log).splitlines()
+                for line, following in zip(lines, lines[1:]):
+                    if line == "Failed tests:" and following.startswith("- "):
+                        named.append(following)
+                proof.extend(line for line in lines if line.startswith("Done-when proof:"))
+            message = str(error)
+            if evidence := named or proof:
+                _, separator, step = message.partition("\nNext: ")
+                message = evidence[0] + separator + step
+        raise
+    except subprocess.CalledProcessError as error:
+        from forge import cli
+
+        problem, step = cli.REFUSALS["failed"]
+        command = " ".join(map(str, error.cmd[:2]))
+        detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+        message = str(repo.Refused(problem.format(command=command, problem=detail), step))
+        raise
+    finally:
+        with contextlib.suppress(OSError), codex._one_at_a_time(path):
+            data = _read(path)
+            refusals = data.setdefault("refusals", {})
+            if message:
+                refusals[item] = [_sig(top, item, tree), message]
+                _write(path, data)
+            elif refusals.pop(item, None):
+                _write(path, data)
+
+
 def stopped(top: Path, item: str) -> bool:
     """Whether the owner has stopped this item."""
     return item in _read(_path(top))["stopped"]
@@ -83,20 +142,41 @@ def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | N
     return recorded is not None and recorded == _sig(top, item, tree)
 
 
-def lift(top: Path, item: str) -> None:
-    """Clear the owner's stop and parked state when a person runs forge land on this item."""
+def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = None) -> None:
+    """Clear the parked notice and its report history, optionally keeping a manual stop."""
     path = _path(top)
     with codex._one_at_a_time(path):
         data = _read(path)
+        if notice is not None and data["told"].get(item) != notice:
+            return
         changed = False
-        if item in data["stopped"]:
+        if item in data["stopped"] and not keep_stop:
             data["stopped"] = [x for x in data["stopped"] if x != item]
             changed = True
         if item in data["told"]:
             data["told"].pop(item, None)
             changed = True
+        if item not in data["stopped"] and data.get("reported", {}).pop(item, None):
+            changed = True
         if changed:
             _write(path, data)
+
+
+@contextlib.contextmanager
+def work_resumes(tree: Path, item: str) -> Iterator[None]:
+    """Clear the old notice if an explicit work command commits a new round."""
+    notice = _read(_path(tree))["told"].get(item)
+    if notice is None:
+        yield
+        return
+    path = repo.state_path(item)
+    previous = (story.json_of(story.show(tree, "HEAD", path)) or {}).get("round", 0)
+    try:
+        yield
+    finally:
+        current = (story.json_of(story.show(tree, "HEAD", path)) or {}).get("round", 0)
+        if current > previous:
+            lift(tree, item, keep_stop=True, notice=notice)
 
 
 def add(top: Path, item: str) -> None:
@@ -117,14 +197,23 @@ def _still_waiting(top: Path, item: str, landed: str) -> bool:
         return approval.waiting_digest(item, tree) is not None
     if task._merged(landed, item, top):
         return False
+    if "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
+        return False
     state = repo.read_state(item, tree)
-    return bool(state and state.get("status") != "dropped")
+    if state:
+        return state.get("status") != "dropped"
+    if "/" in item:
+        key, part = item.split("/", 1)
+        plan = story._plan(top, key)
+        return bool(plan and part in task.rows(task.sections(plan)))
+    return False
 
 
-def open_list(top: Path) -> list[tuple[str, str, str]]:
+def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
     """Read the runner's open owner stops and their next steps."""
     path = repo._common_path(top) / "forge" / "runner.json"
-    data = _read(path)
+    if data is None:
+        data = _read(path)
     stopped, told = data["stopped"], data["told"]
     if not (stopped or told):
         return []
@@ -137,15 +226,148 @@ def open_list(top: Path) -> list[tuple[str, str, str]]:
                 and _still_waiting(top, item, landed)):
             message = _stop_message(top, item, None if item in stopped else told[item], log)
             lines = message.splitlines()
-            reason = next((line.strip() for line in lines if line.strip() and not line.startswith("Next: ")),
-                          f"{item} needs you.")
+            reason = "\n".join(line for line in lines if not line.startswith("Next: ")).strip()
             step = next((line for line in reversed(lines) if line.startswith("Next: ")), "Next: forge next")
-            rows.append((item, reason, step))
+            rows.append((item, reason or f"{item} needs you.", step))
     return rows
 
 
-def hook_line(top: Path, session_id: object, *, at_start: bool = False) -> str | None:
-    """Show owner stops without making a hook depend on the runner's local files."""
+def offline_report(top: Path) -> int:
+    from forge import runner
+
+    live = runner.active()
+    status = "paused" if "paused" in live else "running" if live else "stopped"
+    lines = ["Offline status", f"Runner is {status}."]
+    if rows := open_list(top):
+        for item, reason, step in rows:
+            lines.extend([f"{item} needs you:", reason, step])
+    else:
+        lines.append("No open stops.")
+    print("\n".join(lines))
+    return 0
+
+
+def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
+    """Save a terminal result even if the runner exits before a chat reads it."""
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        if source:
+            seen = data.setdefault("last_failure", {})
+            if seen.get(source) == identity:
+                return
+            seen[source] = identity
+        data.setdefault("failures", []).append(message)
+        _write(path, data)
+
+
+def clear_failure(top: Path, source: str) -> None:
+    """Allow a new failure report after recovery, preserving unread notices."""
+    path = _path(top)
+    if source not in _read(path).get("last_failure", {}):
+        return
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        if data.get("last_failure", {}).pop(source, None) is not None:
+            _write(path, data)
+
+
+def full_report(top: Path, lines: list[str]) -> list[str]:
+    """Include runner stops that the regular item report does not already show."""
+    report = "\n".join(lines)
+    data = _read(_path(top))
+    rows = open_list(top, data)
+    parked_items = {item for item, _, _ in rows}
+    for item in data.get("refusals", {}).keys() - parked_items:
+        if message := stop_reason(top, item):
+            body, _, step = message.partition("\nNext: ")
+            rows.append((item, body, f"Next: {step}" if step else "Next: forge next"))
+    for item, reason, step in rows:
+        if reason not in report or step not in lines:
+            lines.extend([f"{item} needs you:", reason, step])
+    return lines
+
+
+def _merges(top: Path, data: dict[str, Any]) -> list[str]:
+    head = repo.run("git", "rev-parse", "--verify", story.landed_ref(top), cwd=top)
+    if head.returncode:
+        return []
+    commit = head.stdout.strip()
+    previous = data.get("landed_commit")
+    if previous == commit:
+        return []
+    merged = []
+    if previous:
+        diff = repo.run("git", "diff", "--name-only", "--no-renames", "--diff-filter=A",
+                        previous, commit, "--", ".factory", cwd=top)
+        if diff.returncode:
+            return []
+        for path in diff.stdout.splitlines():
+            match = re.fullmatch(r"\.factory/(?:fixes/([^/]+)|stories/([^/]+)/tasks/([^/]+))\.json", path)
+            if match:
+                fix, story_key, part = match.groups()
+                item = fix or f"{story_key}/{part}"
+                record = story.json_of(story.show(top, commit, path))
+                if record and record.get("status") != "dropped":
+                    merged.append(f"Merged {item}.")
+    data["landed_commit"] = commit
+    return merged
+
+
+def _claim(top: Path, path: Path, *, outcomes: bool,
+           receipt: Path | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
+    from forge import approval
+
+    with codex._one_at_a_time(receipt or path):
+        data = _read(path)
+        if receipt is not None:
+            saved = _read(receipt)
+            data["reported"] = {**data.get("reported", {}), **saved.get("reported", {})}
+            if saved.get("landed_commit"):
+                data["landed_commit"] = saved["landed_commit"]
+        rows = open_list(top, data)
+        old = data.get("reported", {})
+        # A changed parking signature retries work. It does not itself clear a reason.
+        reported = {item: keys for item, keys in old.items()
+                    if item in data["told"] and _still_waiting(top, item, story.landed_ref(top))}
+        fresh = []
+        for item, reason, step in rows:
+            digest = None
+            if reason == "The plan is ready for your approval." and story.KEY.fullmatch(item):
+                digest = approval.waiting_digest(item, _worktree(top, item))
+            key = hashlib.sha256(json.dumps([reason, digest]).encode("utf-8")).hexdigest()
+            if old.get(item, [])[-1:] != [key]:
+                fresh.append((item, reason, step))
+            reported[item] = [key]
+        changed = reported != old
+        if changed:
+            data["reported"] = reported
+        notices = []
+        if outcomes:
+            previous = data.get("landed_commit")
+            failures = data.pop("failures", [])
+            notices = _merges(top, data)
+            if receipt is not None:
+                seen = saved.get("failures", [])
+                notices += [
+                    failure for failure in failures if failure not in seen
+                ]
+                changed = changed or failures != seen
+            else:
+                notices += failures
+            changed = changed or bool(notices) or previous != data.get("landed_commit")
+        if changed:
+            if receipt is None:
+                _write(path, data)
+            else:
+                _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
+                                 "failures": failures})
+        return len(rows), fresh, notices
+
+
+def hook_line(top: Path, session_id: object, *, at_start: bool = False,
+              outcomes: bool = False) -> str | None:
+    """Show the open stop count, new reasons and supported outcomes."""
     if os.environ.get("FORGE_WORKER") == "1":
         return None
     try:
@@ -153,55 +375,71 @@ def hook_line(top: Path, session_id: object, *, at_start: bool = False) -> str |
         directory = common / "forge"
         if common == top.resolve() or not directory.is_dir():
             return None
-        rows = open_list(top)
-        line = " | ".join(f"{item}: {reason} ({step})" for item, reason, step in rows)
+        path = directory / "runner.json"
+        count, rows, notices = _claim(top, path, outcomes=outcomes) if path.is_file() or (
+            at_start and outcomes) else (0, [], [])
+        previous = 0
         if isinstance(session_id, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", session_id):
             shown = directory / f"shown-{session_id}.json"
-            previous = json.loads(shown.read_text(encoding="utf-8"))["list"] if shown.is_file() else ""
-            if not isinstance(previous, str) or (previous == line and not at_start):
-                return None
-            if previous != line:
-                _write(shown, {"list": line})
+            try:
+                previous = json.loads(shown.read_text(encoding="utf-8")).get("count", 0)
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, AttributeError):
+                previous = count
+            if previous != count:
+                _write(shown, {"count": count})
                 cutoff = time.time() - timedelta(days=7).total_seconds()
                 for old in directory.glob("shown-*.json"):
                     with contextlib.suppress(OSError):
                         if old.stat().st_mtime < cutoff:
                             old.unlink()
-        return f"Forge needs you: {line}. Next: forge next" if line else None
+        if rows or (count if at_start else count != previous):
+            label = f"Forge needs you: {count} open stop{'s' if count != 1 else ''}."
+            details = [f"{item}: {reason} ({step})" for item, reason, step in rows]
+            notices.insert(0, " ".join([label, *details, "Next: forge next"]))
+        return "\n".join(notices) or None
     except Exception:
         return None
+
+
+def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
+    session = payload.get("session_id") or payload.get("conversationId")
+    return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in the local runner records without refreshing GitHub."""
     from forge import planrun, runner
 
-    path = _path(top)
+    path = repo._common_path(top) / "forge" / "runner.json"
+    receipt = None
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    baseline: dict[str, str] | None = None
     while True:
         # Other processes can change the worktrees and Git refs between polls.
         with repo.command_cache():
-            data = _read(path)
+            try:
+                if receipt is None:
+                    path.parent.mkdir(exist_ok=True)
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+            except PermissionError:
+                if receipt is not None:
+                    raise
+                directory = top / ".forge" / "wait"
+                directory.mkdir(parents=True, exist_ok=True)
+                receipt = directory / "runner.json"
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+            if rows or notices:
+                for item, reason, step in rows:
+                    print(f"{item} needs you:\n{reason}\n{step}")
+                for notice in notices:
+                    print(notice)
+                return 0
             landed = story.landed_ref(top)
             cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
                 days=runner.CURRENT_DAYS)
             current, pending = runner._current_parts(top, cutoff)
-            visible = {item for item, _, _ in open_list(top)}
-            open_stops = {
-                item: data["told"].get(item, "") for item in dict.fromkeys([*data["told"], *data["stopped"]])
-                if item in visible or (item in pending and
-                    (item in data["stopped"] or parked(top, item, signature=data["told"][item])))
-            }
-            if baseline is None:
-                baseline = open_stops
-            else:
-                for item, signature in open_stops.items():
-                    if baseline.get(item) != signature:
-                        print(f"{item} needs you:")
-                        print(_stop_message(top, item, None if item in data["stopped"] else signature, _stop_log(path)))
-                        return 0
-            if not (open_stops or pending or any(
+            if not (count or pending or any(
                 not task._merged(landed, item, top)
                 and (item.split("/", 1)[0] in current if "/" in item else runner._current(cutoff, state))
                 for item, _, _, state in runner._local_started(top)
@@ -246,6 +484,8 @@ def _notice_step(top: Path, item: str, code: int, lines: list[str]) -> str:
 
 
 def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
+    if code and (message := stop_reason(top, item)):
+        return message
     if story.KEY.fullmatch(item):
         marker = f"The plan for {item} needs you."
         for index in range(len(lines) - 1, -1, -1):
@@ -262,7 +502,8 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
             return stop["question"].strip()
         from forge import review
 
-        return review.stop_question(tree, item, state).strip()
+        if reason := review.stop_question(tree, item, state).strip():
+            return reason
     if code == 0:
         for line in lines:
             if line.startswith(f"{item} is ready; a human merges"):
@@ -387,7 +628,8 @@ def _answer(top: Path, item: str) -> bool:
             return False
 
         repo.record_event(tree, item, "auto answer", question_id=question_id, source=source)
-        built = repo.run(*runner._child_cmd(["work", item, f"--note={answer}"]), cwd=tree, env=env)
+        built = repo.run(*runner._child_cmd(["work", item, f"--note={answer}"]), cwd=tree,
+                         env={**env, "FORGE_AUTO_ANSWER_ID": question_id})
         print(built.stdout + built.stderr, end="")
         return built.returncode == 0
     except Exception:
@@ -420,7 +662,19 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
         others = sum(other != item for other, _, _ in open_list(top))
         if others:
             body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
-    _notify(f"{top.name}: {title}", body)
+    title = f"{top.name}: {title}"
+    if os.name == "nt":
+        # The balloon can truncate its body, so lead with the step recorded for the chat.
+        step = next(line for line in reversed(chat.splitlines()) if line.startswith("Next: "))
+        body = "\n".join([step, *(line for line in body.splitlines() if line != step)])
+        helper = Path(__file__).resolve().with_name("windows_notice.py")
+        with contextlib.suppress(OSError):
+            subprocess.Popen([sys.executable, str(helper), title, body],
+                             creationflags=subprocess.CREATE_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    else:
+        _notify(title, body)
 
 
 def summary(top: Path, merged: list[str]) -> None:
@@ -437,6 +691,9 @@ def summary(top: Path, merged: list[str]) -> None:
         if kept_stopped != data["stopped"] or kept_told != data["told"]:
             data["stopped"] = kept_stopped
             data["told"] = kept_told
+            if "reported" in data:
+                data["reported"] = {item: keys for item, keys in data["reported"].items()
+                                    if item in kept_told or item in kept_stopped}
             _write(path, data)
     waiting = list(dict.fromkeys([*kept_told, *kept_stopped]))
     body = f"{len(merged)} merged."

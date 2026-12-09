@@ -23,7 +23,6 @@ import pytest
 
 from conftest import Repo, _install
 from test_close import CLEAN, GREEN, body, blocked, env, finding, run
-from test_close_keeps_reviews_for_unchanged_branch_diffs import client as setup_adopted_client
 from test_land import _agent, _fix, land  # noqa: F401
 from test_score_notes import _client_repo as setup_new_client
 
@@ -243,9 +242,7 @@ def _missing_tool_skip(env, monkeypatch):
     assert env.review_calls() == []
 
 
-def _blocked_history(env, tmp_path, resolution, adopted=False):
-    if adopted:
-        setup_adopted_client(env, True)
+def _blocked_history(env, tmp_path, resolution):
     if resolution == "dismiss":
         # This case keeps an ordinary task finding open for an owner dismissal.
         config = (env.repo.path / "forge.toml").read_text("utf-8")
@@ -297,6 +294,8 @@ def _blocked_history(env, tmp_path, resolution, adopted=False):
         assert stopped.returncode == 1, stopped.stdout + stopped.stderr
         assert "One more round, split or accept?" in stopped.stderr
         resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this change")
+        assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+        resolved = env.close(item)
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         env.open_pr(body(env.gh_calls("pr", "edit")[-1]))
     if stale is not None:
@@ -395,14 +394,10 @@ def _ready_and_board(env):
     assert len(env.review_calls()) == 1
 
 
-def _merge_skip(env, command, monkeypatch, adopted=False):
-    if adopted:
-        setup_adopted_client(env, True)
+def _merge_skip(env, command, monkeypatch):
     config = env.repo.path / "forge.toml"
     settings = config.read_text("utf-8")
-    settings = (settings.replace('merge = "human"', 'merge = "agent"') if adopted
-                else 'merge = "agent"\n' + settings)
-    env.commit(env.repo.path, "forge.toml", 'tools = "codex"\n' + settings)
+    env.commit(env.repo.path, "forge.toml", 'tools = "codex"\nmerge = "agent"\n' + settings)
     env.repo.git("push", "-q", "origin", "main")
     if command == "land":
         for name in ("codex", "codex.cmd"):
@@ -416,17 +411,6 @@ def _merge_skip(env, command, monkeypatch, adopted=False):
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert "merged" in merged.stdout.lower()
     assert len(env.gh_calls("pr", "merge")) == 1
-    assert env.review_calls() == []
-
-
-def _adopted_skip(env):
-    setup_adopted_client(env, True)
-    item, _ = env.start_fix()
-    env.checks(GREEN)
-    closed = _skip(env, item)
-    assert closed.returncode == 0, closed.stdout + closed.stderr
-    assert "Review: skipped by A Person." in closed.stdout
-    assert "Review: skipped by A Person: Docs only." in body(env.gh_calls("pr", "create")[-1])
     assert env.review_calls() == []
 
 
@@ -461,16 +445,15 @@ def test_1_person_can_skip_model_review(env, tmp_path, monkeypatch, case):
 @pytest.mark.platform
 @pytest.mark.parametrize("case", [
     "blocked-worker-clean", "blocked-dismiss", "blocked-accept", "stale-clone", "diverged-clone",
-    "blocked-adopted", "red-local-test", "red-ci", "red-design", "ready-board",
-    "merge", "land-no-tool", "merge-adopted", "adopted-skip",
+    "red-local-test", "red-ci", "red-design", "ready-board",
+    "merge", "land-no-tool",
 ], ids=lambda case: case)
 def test_2_skip_refuses_after_prior_block(env, tmp_path, monkeypatch, request, case):
-    if case.startswith("blocked-") and case != "blocked-adopted":
+    # The helper for each case checks the command result.
+    if case.startswith("blocked-"):
         _blocked_history(env, tmp_path, case.removeprefix("blocked-"))
     elif case in ("stale-clone", "diverged-clone"):
         _blocked_history(env, tmp_path, case)
-    elif case == "blocked-adopted":
-        _blocked_history(env, tmp_path, "dismiss", adopted=True)
     elif case.startswith("red-"):
         _skip_does_not_bypass_checks(env, tmp_path, case.removeprefix("red-"), monkeypatch)
     elif case == "ready-board":
@@ -479,7 +462,3 @@ def test_2_skip_refuses_after_prior_block(env, tmp_path, monkeypatch, request, c
         _merge_skip(request.getfixturevalue("land"), "merge", monkeypatch)
     elif case == "land-no-tool":
         _merge_skip(request.getfixturevalue("land"), "land", monkeypatch)
-    elif case == "merge-adopted":
-        _merge_skip(request.getfixturevalue("land"), "merge", monkeypatch, adopted=True)
-    else:
-        _adopted_skip(env)

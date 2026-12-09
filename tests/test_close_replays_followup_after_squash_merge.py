@@ -19,7 +19,7 @@ def stacked(env, previous=False):
     parent, parent_folder = started(repo, "Repair the underlying problem")
     parent_head = env.commit(parent_folder, "src/shared.py", "PARENT = True\n" + "# stable\n" * 20)
     env.commit(parent_folder, "src/parent_only.py", "PARENT_ONLY = True\n")
-    fix, where = started(repo, "Repair the follow-up", cwd=parent_folder)
+    fix, where = started(repo, "Repair the follow-up", cwd=parent_folder, parent="fix/" + parent)
     own = "FOLLOWUP = True\n" + "# stable\n" * 20
     env.commit(where, "src/shared.py", own,
                "Repair the follow-up\n\nProof list:\n"

@@ -83,6 +83,7 @@ def _upgrade_default(env, upgraded):
 
 def _worker_merges_upgrade(env, upgraded):
     # The model edits and merges git; Forge decides whether and how its command continues.
+    env.repo.enable_claude_sdk()
     module = env.repo.bin / "claude_agent_sdk" / "__init__.py"
     worker = module.read_text("utf-8")
     upgrade = f'''import subprocess
@@ -101,8 +102,8 @@ subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], check=True,
     upgrade = "".join("    " + line + "\n" for line in upgrade.splitlines())
     # Attach the model's edit to the SDK message boundary, independently of the
     # land fixture's separate commit behavior.
-    module.write_text(worker.replace('    yield AssistantMessage(',
-                      upgrade + '    yield AssistantMessage(', 1), "utf-8")
+    marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
+    module.write_text(worker.replace(marker, upgrade + marker, 1), "utf-8")
 
 
 @pytest.mark.parametrize("adoption", ["fresh", "earlier-adopted"])
@@ -243,7 +244,7 @@ def test_2_land_keeps_its_one_fix_round_limit_after_the_worker_changes_the_pin(
     assert Path(dispatch["cwd"]) == where
 
 
-def test_3_close_continues_the_current_human_accept_choice_under_changed_pin(
+def test_3_close_resumes_the_saved_human_accept_choice_under_changed_pin(
         land, monkeypatch):
     env = land
     current = env.repo.forge("--version").stdout.split()[-1]
@@ -262,7 +263,9 @@ def test_3_close_continues_the_current_human_accept_choice_under_changed_pin(
     env.gh.respond("pr", "list", "--head", stdout='[{"number":7,"state":"OPEN",'
                    '"body":"","isDraft":true,"mergeStateStatus":"BEHIND"}]')
     args = ["close", item, "--resolve", "accept", "--reason", reason]
-    done = env.repo.forge(*args, cwd=where)
+    saved = env.repo.forge(*args, cwd=where)
+    assert saved.returncode == 0, saved.stdout + saved.stderr
+    done = env.repo.forge("close", item, cwd=where)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "Ready:" in done.stdout
     notice = (f"Forge pin changed from v1.2.2 to {current}; "
@@ -275,7 +278,7 @@ def test_3_close_continues_the_current_human_accept_choice_under_changed_pin(
     [dispatch] = [json.loads(line) for line in
                   (env.repo.bin / "uv-calls.jsonl").read_text("utf-8").splitlines()]
     assert dispatch["args"] == ["tool", "run", "--from",
-        f"symphony-forge=={current.removeprefix('v')}", "forge", *args]
+        f"symphony-forge=={current.removeprefix('v')}", "forge", "close", item]
     assert Path(dispatch["cwd"]) == where
 
     _install(env.repo.bin, "forge", FORGE_SHIM.format(python=sys.executable,

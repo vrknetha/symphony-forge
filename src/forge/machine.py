@@ -36,7 +36,7 @@ COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
              (("--budget",), {"type": int, "metavar": "USD"}),
              (("--email",), {"metavar": "ADDRESS"}),
              (("--region",), {"metavar": "NAME"})],
-    "listing": "| `forge lanes --json` | Runs on this machine from every repo, and the items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for Codex rounds, `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |"},
+    "listing": "| `forge lanes --json` | Runs from every repo, with the host name for SSH runs, and items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for supported rounds (see SSH setup), `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |"},
     {"words": "stop", "run": "stop", "changes_state": False,
     "help": "Stop a running or waiting run (only a person)", "position": 61,
     "args": [(("item",), {"nargs": "?"}), (("--repo",), {"metavar": "ROOT"}),
@@ -240,7 +240,7 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -271,6 +271,9 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["processes"] = 0
         # A test run's output goes here once it starts; the pane's Open output reads it.
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
+    if remote:
+        entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
+        entry.update(free=True, admitted=True)
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -278,7 +281,11 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                 if (run["kind"] == "work" and _admitted(run)
                         and run.get("checkout_root") == entry["checkout_root"]):
                     run["suspended_by"] = entry["id"]
-    _lane_event(entry, "lane joined", at=entry["joined_at"])
+    _lane_event(entry, "lane joined", at=entry["joined_at"],
+                process={key: me[key] for key in ("pid", "started") if key in me})
+    if remote:
+        _lane_event(entry, "lane admitted", at=entry["joined_at"])
+        return entry
     return _wait(entry)
 
 
@@ -422,18 +429,19 @@ def _lane_event(entry: dict[str, Any], event: str, **fields: Any) -> None:
             pass  # A removed checkout must not prevent release of its machine place.
 
 
-def entries() -> list[dict[str, Any]]:
+def entries(*, read_only: bool = False) -> list[dict[str, Any]]:
     """Live running and waiting entries, in admission order, from both lanes."""
-    with _queue() as runs:
+    with _queue(read_only=read_only) as runs:
         return list(runs)
 
 
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
-               effort: str | None = None, read_round: int | None = None) -> Iterator[dict[str, Any]]:
+               effort: str | None = None, read_round: int | None = None, *,
+               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
     try:
         yield entry
     finally:
@@ -463,10 +471,10 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
         raise
 
 
-def view() -> dict[str, Any]:
+def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
     runs = [{key: value for key, value in run.items() if key not in ("forge", "agent", "repo", "legacy")}
-            for run in entries()]
+            for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()
                           if key in ("pid", "started")}
@@ -540,11 +548,55 @@ def _worktrees(root: Path) -> dict[str, Path]:
     return found
 
 
+def started_parts(top: Path, main: str, history: dict[str, Any] | None) -> dict[str, list[str] | None]:
+    """Started, unmerged parts and their branch scopes. Removed parts have no scope."""
+    from forge import task
+
+    if history is not None and "started parts" in history:
+        return history["started parts"]
+    found: dict[str, list[str] | None] = {}
+    refs = ([ref for ref in history["ref_states"] if ref.startswith(("refs/heads/task/", "refs/remotes/origin/task/"))]
+            if history is not None else repo.git("for-each-ref", "--format=%(refname)", "refs/heads/task/",
+                                                 "refs/remotes/origin/task/", cwd=top).splitlines())
+    for ref in refs:
+        branch = "task/" + ref.split("/task/", 1)[1]
+        paths = (history["ref_states"][ref] if history is not None else
+                 repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top).splitlines())
+        for rel in paths:
+            match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
+            if not match or f"task/{match[1]}-{match[2]}" != branch:
+                continue
+            key, part = match.groups()
+            item = f"{key}/{part}"
+            if (rel in history["states"] if history is not None else task._merged(main, item, top)):
+                continue
+            if task._dropped(key, top, history):
+                continue
+            if task.part_removed(top, item, history):
+                found[item] = None
+                continue
+            text = (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None else
+                    task.show(ref, f"plans/{key}.md", top) or "")
+            found[item] = task.cell_list(task.rows(task.sections(text)).get(part, {}).get("Scope", ""))
+    if history is not None:
+        history["started parts"] = found
+    return found
+
+
+def removed_part_lines(top: Path, history: dict[str, Any]) -> list[str]:
+    from forge import story
+
+    branches = {f"task/{item.replace('/', '-')}" for item, scope in
+                started_parts(top, story.landed_ref(top), history).items() if scope is None}
+    return [f"Delete the retained branch {branch}. The current story plan does not list its part."
+            for branch in sorted(branches)]
+
+
 def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     """Items on this laptop that wait for a person: a worker's open question, a stop that waits
     for the owner's choice, or a cold read stopped at its round limit. An item with a build round
     that runs or waits is left out. Only files on this laptop are read."""
-    from forge import codex, story
+    from forge import codex, story, task
 
     found: dict[tuple[str, str], dict[str, str]] = {}
     for root in remembered():
@@ -562,7 +614,8 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
                 else:
                     waits = bool(codex._json(root / ".git" / "forge" / "threads" / ("task" if "/" in item else "fix") / f"{item}.json").get("question")
                                  or stop and not stop.get("choice"))
-                if waits:
+                if waits and ("/" not in item or not (task._dropped(item.split("/", 1)[0], root, None)
+                                                      or task.part_removed(root, item))):
                     found[(root.as_posix(), item)] = {"title": _title(path, item, state, True) or item,
                                                       "repo_name": root.name, "repo_root": root.as_posix()}
         except (OSError, CalledProcessError, repo.Refused):
@@ -601,7 +654,30 @@ def lanes(args: Any) -> int:
     if args.runners:
         from forge import box
         return box.runners(repo.root(), args)
-    result = view()
+    result = lane_snapshot()
+    runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
+    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs
+                                       if run["kind"] == "work"}),
+                  busy=_pressed(result["agents"]["entries"]))
+    result.update(version=__version__, machine={**load(), "cores":
+                  getattr(os, "process_cpu_count", os.cpu_count)()})
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(f"Test lane: {result['tests']['size']} places.")
+        for name in ("agents", "tests"):
+            for run in result[name]["entries"]:
+                state = f"waiting #{run['place']}" if run["place"] else "running"
+                reason = f" {_WAIT_REASONS[bool(run.get('unblocks'))]}" if run["place"] and name == "agents" else ""
+                host = f" on {run['host']}" if run.get("host") else ""
+                print(f"{run['repo_name']}: {run['item']} ({run['kind']}, {state}){host}{reason}")
+        if not any(result[name]["entries"] for name in ("agents", "tests")):
+            print("Nothing running")
+    return 0
+
+
+def lane_snapshot(*, read_only: bool = False) -> dict[str, Any]:
+    result = view(read_only=read_only)
     now = datetime.fromisoformat(repo.now())
     live = _live_steps([run for lane in result.values() for run in lane["entries"]])
     for name, lane in result.items():
@@ -618,24 +694,7 @@ def lanes(args: Any) -> int:
             run["elapsed"] = max(0, (now - datetime.fromisoformat(at)).total_seconds())
             rows.append(run)
         lane["entries"] = rows
-    runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
-    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs
-                                       if run["kind"] == "work"}),
-                  busy=_pressed(result["agents"]["entries"]))
-    result.update(version=__version__, machine={**load(), "cores":
-                  getattr(os, "process_cpu_count", os.cpu_count)()})
-    if args.json:
-        print(json.dumps(result))
-    else:
-        print(f"Test lane: {result['tests']['size']} places.")
-        for name in ("agents", "tests"):
-            for run in result[name]["entries"]:
-                state = f"waiting #{run['place']}" if run["place"] else "running"
-                reason = f" {_WAIT_REASONS[bool(run.get('unblocks'))]}" if run["place"] and name == "agents" else ""
-                print(f"{run['repo_name']}: {run['item']} ({run['kind']}, {state}){reason}")
-        if not any(result[name]["entries"] for name in ("agents", "tests")):
-            print("Nothing running")
-    return 0
+    return result
 
 
 def memory() -> dict[str, int | None]:
@@ -677,16 +736,20 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, codex, native, stops
+    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, stops, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
         raise repo.Refused("Name an item with optional --repo, or use --id alone.", "")
     root = main_checkout(Path(args.repo).resolve() if args.repo else repo.root()) if args.item else None
     targets: list[tuple[Path, str]] = []
+    actions: dict[tuple[Path, str], set[str]] = {}
+    lock_ids: dict[str, str] = {}
     # Pre-validate live check waits outside _queue() because board.active_runs may read _queue().
     if root and args.item and repo.ITEM.fullmatch(args.item):
         for entry in board.active_runs(root, args.item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if process and codex._alive(process) is not False and ("started" not in process or codex._alive(process) is None):
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
@@ -695,7 +758,7 @@ def stop(args: Any) -> int:
                     (root and run["repo_root"] == root.as_posix() and run["item"] == args.item)]
         # Validate every target before signalling any. Unknown identity never grants permission.
         for run in selected:
-            if run.get("native"):
+            if run.get("native") or run.get("provider") == "ssh":
                 continue
             process = run["process"]
             if (run.get("agent") or run["started_at"]) and ("started" not in process or codex._alive(process) is None):
@@ -707,21 +770,39 @@ def stop(args: Any) -> int:
                     owner = codex._json(lock)
                     if "started" not in owner or codex._alive(owner) is None:
                         raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
+                    lock_ids[kind] = f"lock:{kind}:{owner.get('pid')}:{owner.get('started')}"
         for run in selected:
             if run.get("item"):
                 pair = (Path(run["repo_root"]), run["item"])
                 if pair not in targets:
                     targets.append(pair)
+                actions.setdefault(pair, set()).add(f"run:{run['id']}")
         if root and args.item and repo.ITEM.fullmatch(args.item):
             pair = (root, args.item)
             if pair not in targets:
                 targets.append(pair)
+        remote_stopped = False
+        for run in selected:
+            if run.get("provider") != "ssh":
+                continue
+            saved = box_rounds.pending(Path(run["repo_root"]), run["item"])
+            if not saved or any(saved.get(key) != run[key] for key in ("host", "round_id")):
+                raise repo.Refused(f"Forge cannot verify this run on {run['host']}; nothing was stopped.",
+                                   f"forge work {run['item']} to check the round")
+            box_ssh_rounds.stop(saved, run["item"])
+            remote_stopped = True
+        if not selected and root and args.item and repo.ITEM.fullmatch(args.item):
+            if saved := box_rounds.pending(root, args.item):
+                box_ssh_rounds.stop(saved, args.item)
+                remote_stopped = True
+                actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
         for target_root, target_item in targets:
             stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
                 continue
-            if (run.get("agent") or run["started_at"]) and codex._alive(run["process"]) is True:
+            if (run.get("provider") != "ssh" and (run.get("agent") or run["started_at"])
+                    and codex._alive(run["process"]) is True):
                 ended = codex._stop(run["process"], run["process"] != run.get("forge"))
                 # The tree is confirmed ended even if its leader still awaits reaping.
                 if not ended:
@@ -731,9 +812,11 @@ def stop(args: Any) -> int:
     for run in held:
         native.cancel(run)
     stopped_wait = False
-    for target_root, target_item in targets:
+    for target_root, target_item in targets if root else ():
         live_waits = []
         for entry in board.active_runs(target_root, target_item):
+            if entry.get("kind") != "ci":
+                continue
             process = entry.get("process")
             if not process:
                 continue
@@ -747,12 +830,31 @@ def stop(args: Any) -> int:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
             stopped_wait = True
+            actions.setdefault((target_root, target_item), set()).add(
+                f"check:{process.get('pid')}:{process.get('started')}")
     cleared = False
     if not selected and root and repo.ITEM.fullmatch(args.item):
         for kind in ("Build", "Grill"):
-            cleared = _clear_item_lock(root, args.item, kind) or cleared
+            did_clear = _clear_item_lock(root, args.item, kind)
+            cleared = did_clear or cleared
+            if did_clear and kind in lock_ids:
+                actions.setdefault((root, args.item), set()).add(lock_ids[kind])
+    for (target_root, target_item), identities in actions.items():
+        tree = stops._worktree(target_root, target_item)
+        if tree.resolve() == target_root.resolve():
+            current = repo.current_branch(tree)
+            found = task.branch_item(current, tree) if current else None
+            if found is None or found[0] != target_item:
+                continue  # A stale queue entry must never write a stop to the main checkout.
+        state = repo.read_state(target_item, tree)
+        if state is None:
+            continue
+        action = f"stop:{target_item}:{','.join(sorted(identities))}"
+        if owner_touches.capture(tree, target_item, state, action):
+            repo.commit_state(f"Record the owner's stop for {target_item}",
+                              repo.write_state(target_item, state, tree), top=tree)
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
-          "Stopped the run." if selected or stopped_wait or cleared else "There is nothing to stop.")
+          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped else "There is nothing to stop.")
     return 0
 
 
@@ -787,16 +889,22 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
 
 
 @contextlib.contextmanager
-def _queue() -> Iterator[list[dict[str, Any]]]:
+def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
     """The machine's line of agent runs, to read and change while holding its lock."""
     from forge import codex
 
     path = _repos_file().parent / "agent-runs.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with codex._one_at_a_time(path):  # pyright: ignore[reportPrivateUsage]
+    if not read_only:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    # Writers replace the queue atomically, so watch can read it without making a lock file.
+    with (contextlib.nullcontext() if read_only else codex._one_at_a_time(path)):
         try:
             runs = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            runs = []
         except (OSError, ValueError):
+            if read_only:
+                raise
             runs = []
         original = json.dumps(runs)
         # Runs launched by the previous release still hold their places during an upgrade.
@@ -842,6 +950,8 @@ def _queue() -> Iterator[list[dict[str, Any]]]:
             1 if run.get("near_end") else 2 if run.get("unblocks") else 3))
         runs[:] = [run if run["kind"] == "test" else next(agents) for run in runs]
         yield runs
+        if read_only:
+            return
         updated = json.dumps(runs)
         if updated != original:
             path.with_suffix(".new").write_text(updated, encoding="utf-8")

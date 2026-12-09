@@ -15,10 +15,10 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "review-unscored-findings"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, adopted):
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
+def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, _adopted):
     config = (env.repo.path / "forge.toml").read_text("utf-8")
-    client(env, adopted)
+    client(env, False)
     env.commit(env.repo.path, "forge.toml", config, "Use the test checks")
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_fix()

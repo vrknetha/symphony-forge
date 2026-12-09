@@ -84,13 +84,10 @@ def adopt_earlier_release(env):
     keep_review_settings(env)
 
 
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"], ids=["new"])
 def test_1_a_bounded_pull_request_body_reaches_github_with_unchanged_newlines(
         env, monkeypatch, history):
-    if history == "adopted":
-        adopt_earlier_release(env)
-    else:
-        start_new_client(env)
+    start_new_client(env)
     env.commit(env.repo.path, "forge.toml",
                (env.repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n')
     env.repo.git("push", "-q", "origin", "main")

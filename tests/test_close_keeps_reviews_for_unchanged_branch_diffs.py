@@ -28,13 +28,15 @@ def legacy_forge_source(tmp_path: Path) -> Path:
     fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
     for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
         shutil.copy(fixture / name, source / "forge" / name)
-    # The fixture's older close parser has no --reviewer option. Keep the copied current
+    # The fixture's older close parser has no --reviewer or --resolve. Keep the copied current
     # launcher compatible with that parser while retaining the actual older checker modules.
     cli = source / "forge/cli.py"
     current = cli.read_text(encoding="utf-8")
-    if "args.reviewer" in current:
-        cli.write_text(current.replace("args.reviewer", 'getattr(args, "reviewer", None)'),
-                       encoding="utf-8")
+    cli.write_text(
+        current.replace("args.reviewer", 'getattr(args, "reviewer", None)')
+        .replace("args.resolve", 'getattr(args, "resolve", None)'),
+        encoding="utf-8",
+    )
     return source
 
 

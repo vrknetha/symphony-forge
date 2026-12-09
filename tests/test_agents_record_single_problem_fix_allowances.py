@@ -26,7 +26,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
     if adoption == "new":
         client, made = _fresh_client(repo, env.gh, tmp_path)
         assert made.returncode == 0, made.stderr
-        repo = env.repo = conftest.Repo(client, repo.bin)
+        repo = env.repo = repo.at(client)
     else:
         shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)
@@ -40,7 +40,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
         synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         for rule in (
             "five-code-file limit",
             'run `forge fix allow-large "<reason>"` yourself, without asking the human',

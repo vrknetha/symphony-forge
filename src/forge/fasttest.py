@@ -348,6 +348,14 @@ def test(args) -> int:
         from forge import review
         top = repo.root()
         cfg = repo.config(top)
+        place = repo.test_place(cfg)
+        closing = args.change
+        worker = False
+        if closing and place == "ci" and os.environ.get("GITHUB_ACTIONS") != "true":
+            checkout = top.resolve().as_posix()
+            worker = os.environ.get("FORGE_WORKER") == "1" or any(
+                run["kind"] == "work" and machine._admitted(run)
+                and run.get("checkout_root") == checkout for run in machine.entries())
         if not (cfg["fast_test"] or cfg["test"]):
             sample = repo.sample_data(top, cfg)
             if not args.change or sample:
@@ -357,10 +365,30 @@ def test(args) -> int:
                 else:
                     print("forge.toml names no test command, so forge test ran none.")
                 return 0
-        base = f"origin/{repo.default_branch(top)}"
-        if repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
+        queue = closing and os.environ.get("GITHUB_EVENT_NAME") == "merge_group"
+        base = (os.environ.get("FORGE_MERGE_GROUP_BASE", "") if queue
+                else f"origin/{repo.default_branch(top)}")
+        if queue and (not re.fullmatch(r"[0-9a-f]{40}", base)
+                      or repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode):
+            raise repo.Refused("GitHub's merge queue base is missing or is not part of this checkout. "
+                               "Rerun the checks on a fresh queue entry.", "")
+        if not queue and repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
             raise repo.Refused(f"Fetch {base} first: run git fetch origin, then forge test.", "")
-        if args.change and repo.test_place(cfg) == "local":
+        if worker:
+            print("The pull request runs the tests.", flush=True)
+            command = quicktest.group_command(cfg)
+            kinds = {"python", "vitest", "jest", "browser"}
+            parts = quicktest.test_parts(top, command)
+            # Leave bundled suites and compound shell steps intact in CI.
+            if not any(kind in kinds for kind, _, _ in parts) or any(
+                    match["operator"] != "&&" for match in quicktest._operators(command)):
+                return 0
+            checks = " && ".join(part for kind, part, _ in parts if kind not in kinds)
+            if not checks:
+                return 0
+            checks = checks.replace("{base}", repo.git("merge-base", base, "HEAD", cwd=top))
+            return subprocess.run(repo.grouped(top, checks), shell=True, cwd=top).returncode
+        if closing and place == "local" and not queue:
             # Include incoming changes merged into this PR, even under Actions'
             # synthetic merge. Main's current tip alone hides their test files.
             merges = repo.git("rev-list", "--merges", f"{base}..HEAD", cwd=top).splitlines()
@@ -368,12 +396,12 @@ def test(args) -> int:
                 base = repo.git("merge-base", "--octopus", base,
                                 *(f"{commit}^1" for commit in merges), cwd=top)
         command = review.close_test(top, base, closing=args.change)
-        if not args.change:
+        if not closing:
             command = skip_browser(top, command)
         # CI groups reuse their own passes; explicit ungrouped commands always execute.
         status, report = review.test_run(top, command, base,
-                                        always=not (args.change and "FORGE_GROUPS" in os.environ),
-                                        closing=args.change)
+                                        always=queue or not (closing and "FORGE_GROUPS" in os.environ),
+                                        closing=closing)
         print(report)
         return status
     from forge import review
@@ -396,13 +424,15 @@ def test(args) -> int:
 def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bool, list[str]]:
     """The selected test files, all test files, whether shared inputs changed (all selected), and
     the changed sources no test file names."""
+    from forge.prcheck import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
+
     changed = git_files("diff", "--no-renames", "--name-only", base)
     changed += git_files("ls-files", "--others", "--exclude-standard")
     files = git_files("ls-files", "--cached", "--others", "--exclude-standard")
     tests = [Path(name) for name in files
              if (Path(name).name.startswith("test_") or Path(name).name.endswith("_test.py"))
              and name.endswith(".py") and Path(name).is_file()]
-    if (not os.environ.get("FORGE_PUSH_BASE")
+    if (os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
             and repo.test_place(tomllib.loads(Path("forge.toml").read_text("utf-8"))) == "ci"):
         # Main's tests can reach PR sources through unchanged adapters. Keep those
         # tests without treating main's source changes as part of this PR.
@@ -412,9 +442,24 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
                         if Path(name) in tests or Path(name).name == "conftest.py"
                         or any(part in {"tests", "test", "__tests__", "spec"}
                                for part in Path(name).parts)]
+    readers = tests + [Path(name) for name in files
+                       if Path(name).name == "conftest.py" and Path(name).is_file()]
+    workflows = {WORKFLOW_PATH, REVIEW_WORKFLOW_PATH}
+    workflow_readers = set()
+    if (workflows | {"src/forge/prcheck.py"}).intersection(changed):
+        # A job can move between the two workflows that the generator writes together.
+        for path in readers:
+            source = path.read_text("utf-8-sig")
+            # GitHub API fixtures also name workflows. Require a file path or directory read.
+            if (docskip.reads_file_relative(source, workflows)
+                    or re.search(r'''\b(?:Path|open)\(\s*f?["']\.github/workflows(?=[/"'])''', source)
+                    or re.search(r'''["']\.github["']\s*\)?\s*/\s*["']workflows["']''', source)):
+                workflow_readers.add(path)
+    everything = [path.as_posix() for path in tests]
     if small:
-        everything = [path.as_posix() for path in tests]
-        return [path for path in everything if path in changed], everything, False, []
+        workflow_readers = docskip.test_readers(readers, workflow_readers, source_root) if workflow_readers else set()
+        return [path.as_posix() for path in tests
+                if path.as_posix() in changed or path in workflow_readers], everything, False, []
     fixtures = [Path(name).parent for name in changed if Path(name).name == "conftest.py"]
     shared_names = [name for name in changed
               if name == "conftest.py"
@@ -467,7 +512,6 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
              if any(hits(path, module, source, root) for path in tests)}
     missed = list(dict.fromkeys(source.as_posix() for _, source, _ in modules
                                 if source not in found))
-    everything = [path.as_posix() for path in tests]
     if shared_changed:
         return everything, everything, True, missed
     picked = {path for path in tests
@@ -476,8 +520,7 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
                       or any(path.is_relative_to(source.parent) or mentions(path, "", source)
                              for source in shared)
                       or any(hits(path, module, source, root) for module, source, root in modules)}
-    readers = tests + [Path(name) for name in files
-                       if Path(name).name == "conftest.py" and Path(name).is_file()]
+    picked |= workflow_readers
     inputs = {name for name in changed if Path(name).suffix != ".py"}
     added = set(git_files("diff", "--no-renames", "--name-only", "--diff-filter=A", base)
                 + git_files("ls-files", "--others", "--exclude-standard"))
@@ -741,6 +784,9 @@ def test_output(process, *, lines=True):
             while "\n" in pending:
                 line, pending = pending.split("\n", 1)
                 yield line + "\n"
+            if len(pending) >= 65536:
+                yield pending
+                pending = ""
         pending += decoder.decode(b"", final=True)
         if pending:
             yield pending
@@ -791,23 +837,38 @@ def test_process(top, item, command, env, entry, ran, log):
             env.pop("FORGE_NOTE_JUNIT_DIR", None)
 
 
+TEST_LOG_LIMIT = 4 * 1024 * 1024
+
+
+def _write_test_tail(sink, text):
+    chunk = text.encode("utf-8")
+    if sink.tell() + len(chunk) > TEST_LOG_LIMIT:
+        # Leave room for more output so a noisy run does not copy the tail on every write.
+        sink.seek(max(0, sink.tell() - TEST_LOG_LIMIT // 2))
+        tail = sink.read()
+        sink.seek(0)
+        sink.write(tail)
+        sink.truncate()
+    sink.write(chunk)
+    sink.flush()
+
+
 def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
     from forge import codex
 
-    with log.open("a", encoding="utf-8") as sink, subprocess.Popen(
+    with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
             command, shell=True, cwd=top, env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
-            output, total, completed, finished = [], None, 0, set()
+            sink.seek(0, os.SEEK_END)
+            total, completed, finished = None, 0, set()
             for line in test_output(process):
                 if os.environ.get("GITHUB_ACTIONS") == "true" or line.startswith(("Test selection:", "Runner cores (nproc):")):
                     print(line, end="", flush=True)
-                sink.write(line)
-                sink.flush()
-                output.append(line)
+                _write_test_tail(sink, line)
                 found = re.search(r"collected (\d+) items?(.*)|\[(\d+) items?\]", line)
                 if found:
                     selected = re.search(r" / (\d+) selected", found[2] or "")
@@ -840,7 +901,9 @@ def _run_test_process(top, item, command, env, entry, ran, log):
                         for run in runs:
                             if run["id"] == entry["id"]:
                                 run["progress"] = {"done": completed, "total": total}
-            done = subprocess.CompletedProcess(command, process.wait(), "".join(output))
+            code = process.wait()
+            sink.seek(0)
+            done = subprocess.CompletedProcess(command, code, sink.read().decode("utf-8", "replace"))
         except BaseException:
             if process.poll() is None:
                 codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
@@ -907,15 +970,14 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
         return subprocess.run(command, shell=True, env=environment).returncode
     from forge import codex
 
-    with Path(entry["output_path"]).open("w", encoding="utf-8") as sink, subprocess.Popen(
+    with Path(entry["output_path"]).open("w+b") as sink, subprocess.Popen(
             command, shell=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", **codex.GROUP) as process:
         try:
             machine.started(entry, process.pid)
             for chunk in test_output(process, lines=False):
                 print(chunk, end="", flush=True)
-                sink.write(chunk)
-                sink.flush()
+                _write_test_tail(sink, chunk)
             return process.wait()
         except BaseException:
             codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
@@ -988,6 +1050,14 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
             changed += git_files("ls-files", "--others", "--exclude-standard")
             picked = [path for path in tests if path in changed]
         shared_changed = False
+    mapped = None
+    if (not worker and cfg.get("repo") == "forge-source"
+            and int(os.environ.get("FORGE_GROUPS", "1")) > 1):
+        from forge import function_selection
+
+        # Text of the ID filter, or "" when the full suite runs. One group keeps file selection.
+        mapped = function_selection.select(base)
+        shared_changed = True
     if not shared_changed:
         if not picked and not always and not named:
             print("No tests ran: no changed or module-related test files were selected.")
@@ -996,10 +1066,10 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         # Keep shell setup, test roots and pytest settings in the repo's full command.
         listed = {entry.split("::")[0] for entry in always + named}
         excluded = [path for path in tests if path not in picked and path not in listed]
-    if shared_changed:
+    if mapped is None and shared_changed:
         print("Shared test inputs changed; running " +
               ("all Python tests." if mixed else "the full test command."), flush=True)
-    else:
+    elif mapped is None:
         print("Related tests: " + ", ".join(picked + always + named), flush=True)
     # A temporary pytest hook supports pre-8.2 clients without filling cmd.exe's command line.
     with tempfile.TemporaryDirectory(prefix="forge-pytest-") as folder:
@@ -1007,8 +1077,13 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         selection = Path(folder) / "_forge_pytest_selection.py"
         files = list(dict.fromkeys((Path.cwd() / name.split("::", 1)[0]).as_posix() for name in named))
         selection.write_text(SELECTION.format(repr(excluded), repr(None if shared_changed else picked),
-                                              repr(always), repr(required), repr(named), repr(files)),
+                                              repr(always), repr(required), repr(named), repr(files))
+                             + (mapped + f"MAP_REASON = {(Path(folder) / 'map.txt').as_posix()!r}\n"
+                                if mapped else ""),
                              "utf-8")
         environment["PYTHONPATH"] = os.pathsep.join(
             [folder, environment.get("PYTHONPATH", "")])
-        return run_logged(narrow_command(command, excluded, workers, always), environment, entry)
+        status = run_logged(narrow_command(command, excluded, workers, always), environment, entry)
+        if (Path(folder) / "map.txt").is_file():
+            print("Running the full test suite: " + (Path(folder) / "map.txt").read_text("utf-8"))
+        return status

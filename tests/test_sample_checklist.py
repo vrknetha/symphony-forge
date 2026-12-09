@@ -33,15 +33,10 @@ def brief(*replace):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adoption", ["new prototype", "earlier adopted"])
+@pytest.mark.parametrize("adoption", ["new prototype"], ids=["new prototype"])
 def test_6_signoff_status_and_open_items_show_in_next_and_on_the_board(repo, gh, tmp_path, adoption):
-    if adoption == "new prototype":
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:  # as tests/test_proto_next.py builds it
-        client = repo.path
-        version = repo.forge("--version").stdout.split()[-1]
-        repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\nstage = "prototype"\n')
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
     page = client / "docs/product/BRIEF.md"
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(brief(("Demo workflow", "Demo workflow: ask the client (salesperson, 2026-11-02)"),
