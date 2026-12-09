@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-SLACK-1-PROVE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T13:49:54.511115+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
