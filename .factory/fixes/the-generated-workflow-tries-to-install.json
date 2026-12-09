@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pnpm_ready_in_ci.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T09:32:15.637016+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T09:32:43.261296+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "f183727530339e1e39004967b7f63b840b971f81",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The generated workflow tries to install pnpm 12 before setting up Node, so the upgrade pull request fails before tests start."
+  "why": "The generated workflow tries to install pnpm 12 before setting up Node, so the upgrade pull request fails before tests start.",
+  "worker": "codex"
 }
