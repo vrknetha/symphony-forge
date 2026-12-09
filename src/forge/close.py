@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from forge.close_remote import gh as _gh
 from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
@@ -508,7 +509,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if pr and pr.get("isDraft") and not stacked_waiting:  # a blocked review left it a draft
         if "/" in item:
             task.require_active(item, top)
-        _gh(top, "pr", "ready", str(pr["number"]))
+        _gh(top, "pr", "ready", str(pr["number"]), item=item)
     # Main can move during checks; DRAFT also hides an up-to-date requirement until ready.
     pr = _pull_request(top, branch) or pr
     _merge_default(top, item, branch, default, pr, cfg, publish=False)
@@ -911,27 +912,11 @@ def _save(top: Path, item: str, state: dict[str, Any], message: str, *paths: str
     repo.commit_state(message, repo.state_path(item), *paths, top=top)
 
 
-def _gh(top: Path, *args: str) -> str:
-    done = repo.run("gh", *args, cwd=top)
-    if done.returncode:
-        if args[:2] == ("pr", "edit") and "--body-file" in args:
-            problem = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()
-            action = ("wait for GitHub's rate limit to reset"
-                      if re.search(r"rate[ -]?limit|HTTP\s+429", problem, re.I)
-                      else "fix the GitHub problem")
-            repo.refuse(REFUSALS["publish"], problem=problem, action=action)
-        if done.stderr.strip() == repo.REFUSALS["no_github"][0]:
-            repo.refuse(repo.REFUSALS["no_github"])
-        raise subprocess.CalledProcessError(done.returncode, ["gh", *args], done.stdout,
-                                            done.stderr)
-    return done.stdout
-
-
-def _draft(top: Path, *args: str) -> str:
+def _draft(top: Path, *args: str, item: str) -> str:
     """A gh call that makes the pull request a draft. Where the repo allows no drafts (a private
     repo on GitHub's free plan) it says so and returns ""; any other refusal still fails."""
     try:
-        return _gh(top, *args)
+        return _gh(top, *args, item=item)
     except subprocess.CalledProcessError as error:
         if "draft pull requests are not supported" not in error.stderr.lower():
             raise
@@ -972,7 +957,7 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
     if body != (pr.get("body") or ""):
         path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
         path.write_bytes(body.encode("utf-8"))
-        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path))
+        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path), item=item)
     return body
 
 
@@ -1015,9 +1000,9 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
                   str(body_file))
         if "/" in item:
             task.require_active(item, top)
-        url = _draft(top, "pr", "create", "--draft", *create) if draft else ""
+        url = _draft(top, "pr", "create", "--draft", *create, item=item) if draft else ""
         is_draft = bool(url)
-        url = url or _gh(top, "pr", "create", *create)
+        url = url or _gh(top, "pr", "create", *create, item=item)
         print(f"Opened the pull request: {url.strip()}")
         number = int(url.strip().rsplit("/", 1)[1])
         repo.record_event(top, item, "pull request published", number=number)
@@ -1029,7 +1014,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
                and event.get("number") == pr["number"] for event in time_records.read(top, "events")):
         repo.record_event(top, item, "pull request published", number=pr["number"])
     if draft and not pr.get("isDraft"):
-        _draft(top, "pr", "ready", str(pr["number"]), "--undo")
+        _draft(top, "pr", "ready", str(pr["number"]), "--undo", item=item)
     body = pr.get("body") or ""
     marked = re.compile(re.escape(pr_block.BEGIN) + ".*?" + re.escape(pr_block.END), re.S)
     new = (marked.sub(lambda _: block, body, count=1) if marked.search(body)
@@ -1039,7 +1024,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     new = _bounded_body(new)
     if new != body:
         body_file.write_bytes(new.encode("utf-8"))
-        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_file))
+        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_file), item=item)
         print("Updated the pull request's review block.")
     return {**pr, "body": new}
 

@@ -4,8 +4,8 @@ Audit: protects close/merge recovery and the shared attempt limit. Existing
 cancelled-run tests never supply failed groups. Only GitHub and time are fake;
 the command must request the retry and wait for later check results. No seam.
 If GitHub cancels the runner-loss retry, the commands wait for the third
-attempt and stop if it too is cancelled. The plain cancellation cases do
-not exercise this transition from runner loss. No new test seam is needed.
+attempt and report pending evidence if it too is cancelled. The plain
+cancellation cases do not exercise this transition from runner loss.
 Early progress failures extend this same command boundary: a quiet pytest run
 can fail before a later hang prevents its traceback. The earlier complete
 tracebacks do not cover this interrupted-output contract.
@@ -70,6 +70,16 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
         clock.gh.respond("run", "view", "77", "--job", "701", "--log", stdout="")
         _queue(clock, ["run", "view", "77", "--json", "attempt"],
                '{"attempt": 2}', '{"attempt": 3}')
+    elif failure == "runner-loss" and second in ("failure", "timed_out"):
+        # A new attempt has new jobs and logs. Its failing assertion must win even
+        # when the previous attempt lost its runner.
+        final_jobs = [{**jobs[0], "conclusion": second, "databaseId": 703}, jobs[1]]
+        clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": jobs}))
+        clock.gh.respond("run", "view", "77", "--json", "jobs", "--attempt", "2",
+                         stdout=json.dumps({"jobs": final_jobs}))
+        clock.gh.respond("run", "view", "77", "--job", "703",
+                         "--log" if second == "timed_out" else "--log-failed",
+                         stdout="FAILED tests/test_app.py::test_total - AssertionError: assert 1 == 2")
     else:
         clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": jobs}))
     group_log = {
@@ -145,6 +155,13 @@ def test_1_failed_test_jobs_retry_once_and_wait(clock, monkeypatch, command, fai
             pushes = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
             [record] = [push for push in pushes if push[1] == parent]
             assert record[3] >= 4, "close pushed its record before the code's retry ended"
+    elif second == "cancelled":
+        assert done.returncode == 1, done.stdout + done.stderr
+        resume = "land" if command == "land" else "close"
+        assert "Evidence is pending: fresh GitHub checks for this revision are missing." in done.stderr
+        assert f"Next: forge {resume} {ITEM}" in done.stderr.splitlines()
+        assert f"forge work {ITEM}" not in done.stderr
+        assert "Fix round " not in done.stdout
     else:
         assert done.returncode == 1, done.stdout + done.stderr
         assert f"forge work {ITEM}" in done.stderr
