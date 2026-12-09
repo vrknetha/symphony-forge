@@ -64,8 +64,8 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 5,
-  "status": "waiting for checks",
+  "round": 6,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-09-27T16:12:40+00:00",
@@ -102,16 +102,18 @@
     {
       "at": "2026-12-09T19:23:12.548859+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T21:31:32.509129+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "691a4c1f-2a86-4382-9520-2c928306d45d",
-    "head": "26d527bf78cd3e3f06c04a99476ba6f74d5a3d32",
-    "keys": {
-      "the open P0 resumed codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips in tests/test_ask_command.py": 1,
-      "the open P0 skill.md still restricts forge ask resume to claude and gemini, breaking test_2_a_new_repos_guide_shows_ask in src/forge/templates/skill.md": 1
-    },
-    "round": 4
+    "close": "453b548a-2848-4d1e-816f-cbfc8890d9cb",
+    "head": "6e08a6c5d734a766f0e608d040ecb71aa9e96d9b",
+    "keys": {},
+    "round": 5
   },
   "touch_ids": [
     "42d145899a63e8e709c4e748"
