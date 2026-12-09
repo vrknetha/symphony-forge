@@ -7,7 +7,7 @@
     "head": null,
     "start": "8ced5fbce7f6c7d2bb5ddd70a688b51a2e40f780"
   },
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "request() in src/forge/github.py",
@@ -101,7 +101,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T08:59:31.414367+00:00",
@@ -129,12 +129,23 @@
       "at": "2026-12-09T10:29:05.181918+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-09T11:09:05.050990+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-09T10:29:05.181918+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_ci_retries_failed_test_jobs.py",
-    "wait_id": "21123ed4-b28e-422c-bff4-f70db996489f"
+    "reason": "Owner chose one more round: repair the three runner-loss cancelled cases (close, merge, land) broken by the round-2 change to land._interruption.",
+    "wait_id": "21123ed4-b28e-422c-bff4-f70db996489f",
+    "worker_round": 2
   },
   "stuck": {
     "close": "d5d9b252-f6c4-45f2-9a2c-c6e2e6739585",
@@ -144,6 +155,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "628f652df9b1650dc6ab81e3"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "codex"
 }
