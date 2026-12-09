@@ -587,9 +587,10 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             path.relative_to(top).as_posix() for path in top.rglob("pnpm-lock.yaml")]
         lockfile = next((name for name in listing if name.endswith("/pnpm-lock.yaml")), None)
     pnpm = (isinstance(manager, str) and manager.startswith("pnpm@")) or dev_manager or lockfile
-    node = ""
+    pnpm_setup = ""
     if pnpm:
-        node = "      - uses: pnpm/action-setup@v4\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
+        # v6 can bootstrap pnpm 12, which ships a native executable.
+        pnpm_setup = "      - uses: pnpm/action-setup@v6\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
         if not (isinstance(manager, str) and manager.startswith("pnpm@")):
             # The action reads packageManager itself; otherwise name a version: engines.pnpm, then
             # devEngines, then the lockfile's format (9.x is written by pnpm 9 and 10: take 10; 6 -> 8).
@@ -601,7 +602,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 head = sync.read(top / lockfile) if lockfile else ""
                 match = re.search(r"lockfileVersion: '?(\d+)", head or "")
                 version = {"5": "7", "6": "8", "9": "10"}.get(match.group(1) if match else "", "10")
-            node += f"        with:\n          version: {json.dumps(version)}\n"
+            pnpm_setup += f"        with:\n          version: {json.dumps(version)}\n"
+    node = ""
     if pnpm or (top / "package.json").is_file() or re.search(r"\b(?:npm|npx|pnpm|yarn|node)\b", cfg["test"]):
         node += ("      - uses: actions/setup-node@v7\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n")
@@ -661,6 +663,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                    script.replace("'", "''") + "'")
         windows_test = f"{attempt}\nexit $LASTEXITCODE"
         test = windows_test if windows else plain_test
+    node += pnpm_setup
     full_node = node.replace("        if: steps.parent-tests.outputs.reuse != 'true'\n", "")
     npm_cache = ("      - uses: actions/cache@v4\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n"
