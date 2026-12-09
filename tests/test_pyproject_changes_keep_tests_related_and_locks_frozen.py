@@ -16,6 +16,8 @@ import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-ANY-PYPROJECT-TOML-CHANGE-MAKES-FORGE-TE"
 UV = shutil.which("uv")
 MANIFEST = '[project]\nname = "shop"\nversion = "2.0"\ndependencies = []\n'
@@ -181,17 +183,18 @@ def test_2_uv_setup_and_test_runs_keep_an_older_worktrees_lock_unchanged(repo, m
 
 
 def check_generated_ci(repo, lock, *, launcher=None):
+    repo.enable_sdks()
     if repo.git("branch", "--show-current") == "main":
         repo.git("switch", "-qc", "fix/check-client-ci")
     synced = subprocess.run([sys.executable, str(launcher or repo.bin / "forge"), "sync"],
                             cwd=repo.path, capture_output=True, text=True, timeout=60)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         assert "every change triggers the full command unless all changed lines are known-harmless" in guide
         assert "`include`, `exclude` and `force-include`" in guide
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    tests_job = workflow.split("  tests:\n", 1)[1].split("  forge-pr-check:\n", 1)[0]
+    tests_job = _jobs(workflow)["tests"]
     frozen = re.search(r"^      UV_FROZEN: '([^']+)'$", tests_job, re.M)
     assert frozen, tests_job
     command = json.loads(re.search(r'^      - run: (".*")$', tests_job, re.M)[1])

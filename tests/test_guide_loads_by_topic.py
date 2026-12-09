@@ -32,7 +32,7 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "Forge commands remove finished work folders",
             "### Keep CI fast",
             "`forge land <item> <item> ...`",
-            "merge train",
+            "Forge checks each direct merge against the current default branch.",
             "`forge land --all`",
             "Queued checks keep their place",
             "conflict",

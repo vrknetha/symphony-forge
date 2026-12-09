@@ -136,12 +136,14 @@ def test_1_repair_checkout_keeps_rounds_settlements_and_owner_stop(
     assert "One more round, split or accept?" in second.stderr
 
     _signoff_app_edit(repo, fix)
+    parent_tip = repo.git("rev-parse", "HEAD", cwd=fix)
     repair_args = shlex.split(next(line.removeprefix("Next: ") for line in first.stderr.splitlines()
                                     if line.startswith("Next: forge fix start ")))
-    started = repo.forge(*repair_args[1:], cwd=fix)
+    started = repo.forge(*repair_args[1:], cwd=repo.path)
     assert started.returncode == 0, started.stdout + started.stderr
     repair = Path(started.stdout.split(" in ", 1)[1].splitlines()[0])
     repair_branch = repo.git("branch", "--show-current", cwd=repair)
+    assert repo.git("rev-parse", "HEAD^", cwd=repair) == parent_tip
     (repair / "docs/order-repair.md").write_text("The order remains available after submission.\n",
                                                   encoding="utf-8")
     repo.git("add", "docs/order-repair.md", cwd=repair)
@@ -168,7 +170,7 @@ def test_1_repair_checkout_keeps_rounds_settlements_and_owner_stop(
     prompt = "\n".join(calls[-1]["prompt_files"].values())
     assert "The optional label is unclear" in prompt
     assert "fixed: absent from a later review" in prompt
-    assert f"sign-off checkout: {fix}" in first.stderr
+    assert repair_args[-2:] == ["--parent", parent_branch]
 
 
 def test_2_adopted_client_with_one_legacy_review_reaches_the_round_two_stop(
@@ -220,4 +222,4 @@ def test_2_adopted_client_with_one_legacy_review_reaches_the_round_two_stop(
     assert len(_calls(queue)) == 3
     prompt = "\n".join(_calls(queue)[-1]["prompt_files"].values())
     assert "Order submission loses the order" in prompt
-    assert f"sign-off checkout: {fix}" in first.stderr
+    assert repair_args[-2:] == ["--parent", parent_branch]

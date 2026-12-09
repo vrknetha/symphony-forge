@@ -1,4 +1,6 @@
 """Earlier answers stay visible and settled findings cannot reopen a read or review."""
+from guide_text import guide_with_references
+
 import pytest
 
 from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401
@@ -95,7 +97,7 @@ def test_3_init_and_upgrade_sync_deliver_settled_guidance(unsynced_up, adopted):
 
     def check(top):
         for host in (".codex", ".claude"):
-            skill = (top / host / "skills/forge/SKILL.md").read_text("utf-8")
+            skill = guide_with_references(top / host / "skills/forge/SKILL.md")
             assert "Settled findings stay settled" in skill
             assert "Changed or different evidence can reopen the finding." in " ".join(skill.split())
             assert "they cannot block or start another round" in " ".join(skill.split())

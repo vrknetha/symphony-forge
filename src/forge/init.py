@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, antigravity, githooks, repo, story, sync
+from forge import __version__, antigravity, githooks, owner_touches, repo, story, sync
 
 COMMANDS = [{
     # False: init checks the pin itself, after adoption lists a forge.toml Forge didn't write.
@@ -122,23 +122,23 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.2-sol"
+effort = "high"
 
 [models.review.claude]
-model = "claude-sonnet-5-5"
+model = "claude-opus-5-5"
 effort = "high"
 
 [models.design.claude]
@@ -159,9 +159,9 @@ ADOPT_DONE = ("Forge runs this repo as a live app: forge.toml names its tests, a
               "folders, and AGENTS.md keeps the team's lines and its house rules.")
 
 
-def signed_in(tool: str, top: Path | None = None) -> bool | None:
+def signed_in(tool: str, top: Path | None = None, *, executable: str | None = None) -> bool | None:
     """Read the CLI's status; an unavailable check leaves sign-in unknown."""
-    binary = shutil.which(tool)
+    binary = shutil.which(executable or tool)
     if not binary:
         return False
     command = [binary, "auth", "status"] if tool == "claude" else [binary, "login", "status"]
@@ -212,7 +212,10 @@ def _settings(stage: str, test_place: str, test: str, checks: list[str], interfa
 
 def _starter_files(starter: str) -> dict[str, Path]:
     """The selected starter's source files, keyed by their client-relative paths."""
-    react = sync.TEMPLATES / "starter"
+    from forge import companion
+
+    templates = companion.load("starters").TEMPLATES
+    react = templates / "starter"
     if starter == "python":
         sources = {path.relative_to(react).as_posix(): path
                    for path in sorted((react / "apps/web").rglob("*")) if path.is_file()}
@@ -222,7 +225,7 @@ def _starter_files(starter: str) -> dict[str, Path]:
             sources.update({path.relative_to(react).as_posix(): path
                             for path in sorted(library.rglob("*")) if path.is_file()})
         sources.update({name: react / name for name in ("tsconfig.base.json", ".npmrc")})
-        root = sync.TEMPLATES / "starter-python"
+        root = templates / "starter-python"
     else:
         sources = {}
         root = react
@@ -234,13 +237,13 @@ def _starter_files(starter: str) -> dict[str, Path]:
 
 
 def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
-              starter: str | None = None) -> dict[str, str]:
+              starter: str | None = None, sources: dict[str, Path] | None = None) -> dict[str, str]:
     """forge.toml, the docs skeleton and an empty roadmap: repo-relative path -> text."""
     skeleton = sync.TEMPLATES / "skeleton"
     test = ("node scripts/test.mjs" if starter else
             next((command for marker, command in STACKS if (top / marker).is_file()), NODE_TEST))
-    fast_test = ("node scripts/test.mjs {base}"
-                 if starter and "scripts/affected.mjs" in _starter_files(starter) else "")
+    sources = sources or {}
+    fast_test = "node scripts/test.mjs {base}" if "scripts/affected.mjs" in sources else ""
     if starter == "react":
         test += " --group {group}/{groups}"
         fast_test += " --group {group}/{groups}"
@@ -252,9 +255,7 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
         **{path.relative_to(skeleton).as_posix(): path.read_text(encoding="utf-8")
            for path in sorted(skeleton.rglob("*")) if path.is_file()
            and (starter or test == NODE_TEST or path.name not in ("Dockerfile", ".dockerignore", "services.toml"))},
-        **({rel: path.read_bytes().decode("utf-8")
-            for rel, path in _starter_files(starter).items()}
-           if starter else {}),
+        **{rel: path.read_bytes().decode("utf-8") for rel, path in sources.items()},
         "plans/roadmap.json": ROADMAP,
     }
 
@@ -400,9 +401,6 @@ def init(args: argparse.Namespace) -> None:
         for marker in ("package.json", "pyproject.toml", "go.mod"):
             if (top / marker).exists():
                 repo.refuse(REFUSALS["starter_app"], path=marker)
-        for rel in _starter_files(args.starter):
-            if (top / rel).exists():
-                repo.refuse(REFUSALS["starter_app"], path=rel)
     if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode:
         repo.refuse(REFUSALS["no_origin"])
     if not shutil.which("gh"):
@@ -411,7 +409,11 @@ def init(args: argparse.Namespace) -> None:
         return _adopt(top, args)
     repo.check_pin(top)
     branch = repo.current_branch(top)
-    scaffold = _scaffold(top, args.actions, args.runner, args.starter)
+    sources = _starter_files(args.starter) if args.starter else {}
+    for rel in sources:
+        if (top / rel).exists():
+            repo.refuse(REFUSALS["starter_app"], path=rel)
+    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources)
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
     for rel, text in scaffold.items():
@@ -429,6 +431,7 @@ def init(args: argparse.Namespace) -> None:
           "skeleton, and the adapters for Claude Code and Codex.")
     print(f"Pushed {branch} to origin and installed the git hooks that check each commit and push.")
     protect(top, branch, cfg["checks"])
+    print(sync.MERGE_GUIDE_NOTICE)
     print("Tell the person the seven steps in the Forge guide's journey, then ask for the client notes or the idea.")
     print("Next: forge next")
 
@@ -488,6 +491,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
            "status": "started", "base": repo.git("rev-parse", ref, cwd=path), "touches": 0,
            "allow_large": f"Adopting Forge adds its settings, skills and hooks in one change; "
                           f"{who} allowed it by running forge init."}
+    owner_touches.begin(fix)
     touched.add(repo.write_state(ADOPT_ITEM, repo.add_step(fix, "start"), path))
     # Exactly these paths, even ones the team's .gitignore matches.
     repo.git("add", "-f", "--", *sorted(touched), cwd=path)
@@ -500,6 +504,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
           f"{default} is unchanged until its pull request merges.")
     print(f"After that pull request merges, forge close {ADOPT_ITEM} turns on branch protection "
           f"for {default}, keeping its existing rules.")
+    print(sync.MERGE_GUIDE_NOTICE)
     from forge import quicktest  # imported here because quicktest imports init
     quicktest.combined_note(path, repo.config(path))
     print(f"Next: your tests in {path}, then forge close {ADOPT_ITEM}")

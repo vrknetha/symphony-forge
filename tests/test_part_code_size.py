@@ -47,5 +47,5 @@ def test_1_close_counts_code_without_design_copies_or_markdown(unsynced_up, adop
     assert len(env.review_calls()) == reviews + 1
     assert len(env.gh_calls("pr", "create")) == publications + 1
     for host in (".codex", ".claude"):
-        guide = " ".join((up.repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((up.repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert "outside tests, Markdown files, docs/, plans/ and .factory/." in guide

@@ -58,7 +58,7 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
     server, calls, answers = github
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    path = client / ".github/workflows/forge.yml"
+    path = client / ".github/workflows/forge-review.yml"
     job = "launch-full-suite"
     assert job in _jobs(path.read_text("utf-8"))
     title = f"Nightly tests ({workflow})"
@@ -94,23 +94,23 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
     generated = path.read_text("utf-8")
     jobs = _jobs(generated)
     permissions, steps = read_job(jobs[job])
-    assert permissions == {"contents": "read", "actions": "write"}
+    assert permissions == {"contents": "read", "pull-requests": "read", "actions": "write"}
     assert generated.count("actions: write") == 1
-    assert "types: [opened, synchronize, reopened, closed]" in generated
-    assert "github.event.action == 'closed'" in generated.split("permissions:", 1)[0]
-    assert "github.event.action != 'closed'" in jobs["forge-pr-check"]
+    assert "  push:" in generated.split("permissions:", 1)[0]
+    assert "github.event_name == 'push'" in jobs[job]
     [step] = [step for step in steps if "run" in step]
     event_file = tmp_path / "event.json"
-    pr = {"merged": True, "merge_commit_sha": sha,
+    pr = {"merged_at": "2026-12-03T00:00:00Z", "merge_commit_sha": sha,
           "head": {"ref": branch, "repo": {"id": 7}},
           "base": {"ref": "main", "repo": {"id": 7}}}
-    event = {"action": "closed", "repository": {"id": 7, "default_branch": "main"},
-             "pull_request": pr}
+    event = {"ref": "refs/heads/main", "after": sha,
+             "repository": {"id": 7, "default_branch": "main"}}
     env = {**os.environ, **step["env"], "GH_TOKEN": "test-token", "GITHUB_API_URL": server,
            "FULL_WORKFLOW": json.loads(step["env"]["FULL_WORKFLOW"]),
            "GITHUB_REPOSITORY": "acme/shop", "GITHUB_EVENT_PATH": str(event_file)}
     record_path = "/repos/acme/shop/contents/.factory/fixes/repair.json"
     answers[record_path] = {"encoding": "base64", "content": base64.b64encode(record.encode()).decode()}
+    association = f"/repos/acme/shop/commits/{sha}/pulls"
 
     def launch(attempt, payload):
         event_file.write_text(json.dumps(payload), encoding="utf-8")
@@ -119,15 +119,21 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
                                 capture_output=True, text=True, timeout=30)
         assert result.returncode == 0, result.stdout + result.stderr
 
-    for rejected in ({"merged": False}, {"base": {**pr["base"], "ref": "other"}},
+    for rejected in ({"merged_at": None}, {"base": {**pr["base"], "ref": "other"}},
                      {"head": {**pr["head"], "repo": {"id": 8}}}):
-        launch("1", {**event, "pull_request": {**pr, **rejected}})
-    assert calls == []
+        answers[association] = [{**pr, **rejected}]
+        launch("1", event)
+    assert [(method, url) for method, url, _, _ in calls] == [("GET", association)] * 3
+    calls.clear()
 
+    answers[association] = [pr]
+    answers[f"/repos/acme/shop/actions/workflows/{workflow}/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
     launch("1", event)
     launch("2", event)
-    assert [url for method, url, _, _ in calls if method == "GET"] == [f"{record_path}?ref={sha}"]
+    assert [url for method, url, _, _ in calls if method == "GET"] == [
+        association, f"{record_path}?ref={sha}"]
     dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
     expected = (f"/repos/acme/shop/actions/workflows/{workflow}/dispatches",
-                "Bearer test-token", {"ref": "main"})
+                "Bearer test-token", {"ref": "main", "return_run_details": True})
     assert dispatched == ([] if kind == "unrelated" else [expected])

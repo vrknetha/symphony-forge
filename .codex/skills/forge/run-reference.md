@@ -2,6 +2,29 @@
 
 Open this file for machine queues, board JSON fields and the Claude Code pane.
 
+## SSH build setup
+
+To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
+in a settings fix whose `--done` names `forge.toml`.
+
+Each developer runs `forge lanes --box setup --host <name>` once; later setups omit `--host`.
+Setup checks ssh, git, the pinned Forge version and each tool's readiness. It installs the Codex
+kit after sign-in and the Claude kit when Claude Code is installed. It saves the machine when any
+tool is ready. The developer signs in on Linux with each tool's subscription, trusts the Forge
+clone in Codex and uses the saved Antigravity profile for its builds. Relay each unavailable
+tool's next step and run setup again after sign-in.
+
+The Linux worker runs `forge test`, streams build output to the laptop and sends back its commits.
+Use `forge stop` to stop a running build. If Linux cannot take the build, Forge gives the reason
+and uses the same tool on the laptop. If the connection drops after the build may have started,
+run `forge work <item>` to check the round and recover its commits before the next round, even
+after setting `boxes = "off"`.
+
+To turn builds off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, then
+each developer runs `forge lanes --box off`. The command lists uncommitted changes, ignored files,
+stashes and commits not yet back. Show the list and offer `forge work <item>` for missing commits.
+Run `forge lanes --box off --yes` only after the developer agrees; this deletes the folder.
+
 ## Machine views
 
 Forge gives agents half the available cores (at least one place), across all repos. Work rounds
@@ -44,6 +67,14 @@ Stopping an item also clears its abandoned item lock when no live run holds it, 
 round can start even when the coordinating session stays open.
 This applies to runs Forge launched. A handed-out native run has no process tree, so
 `forge stop` frees its hold and the coordinator stops the subagent in its session.
+
+`forge lanes` and the Claude Code pane show the SSH machine's name on the run's row.
+In `forge lanes --json`, the row has a `host` field and `free: true`. The build uses a
+place on the SSH machine. The laptop's build meter counts its local runs.
+The usual stop command and the pane's Stop run button check the process and its group
+on the SSH machine. Forge confirms the stop after the group and its workers end.
+If Forge cannot verify the stop, check the round on the SSH machine. Use `forge work <item>`
+to check the pending round and bring back its commits before starting another.
 
 Lanes record each item's title when it joins, so other repos' stories and tasks keep their
 plain names in rows and in the stop confirmation.
@@ -188,6 +219,10 @@ times. Values remain null where the producer has not recorded them.
 
 `time_breakdown` separates building, own tests, reviewing, fixing findings, waiting for CI,
 waiting in line and waiting for the owner. Time without a recorded activity stays unmeasured.
+When Forge reads local history and finds that a run's process has ended, it records one end for
+the interrupted run. It counts queue time through a recorded admission or departure. If Forge
+cannot verify when a run or wait ended, the unverified time stays unmeasured. New repos get this
+behavior at setup. Existing repos get it on upgrade.
 The legacy `nothing_running` field stays null for new observations. Overlapping steps count once:
 tests and recorded waits come out of the enclosing worker's time. `rounds` retains each round's
 plain `line`, its finding titles, priorities and files, and its new and repeated finding counts.
@@ -344,3 +379,319 @@ names, following Planning a story in [the guide](SKILL.md#planning-a-story). The
 checks are unchanged. Plan Mode remains the approval path in Claude Code, Codex,
 the VS Code chat panel and sessions without the mod; installing the mod changes
 no approval rule.
+
+## Steering a Codex worker
+
+When the owner narrows or splits a stopped story part, close writes the choice into that part's
+builder details and merges the plan into the task branch. The next worker round gets those details.
+This plan update keeps the code review when no other reviewed input changed.
+For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
+Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
+
+You can continue, close and merge published work on another machine with `forge work`, `forge close` and `forge merge`.
+Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
+When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
+If that merge conflicts, the worker gets its normal full brief with one added line to finish and commit the merge first.
+Close then reviews only conflict repairs and later edits when an earlier clean review still covers the task.
+`forge work` refuses a fix or task whose pull request is already merged. Start a new fix with `forge fix start` for follow-up work.
+
+Claude SDK workers get their helper roles and `general-purpose` through turn options only.
+Each worker kind uses its `subagents` and `subagent_effort` pair, or `claude-haiku-5-5` at
+high when it has no pair. With that stock pair, debugger, security and performance use
+`claude-sonnet-5-5` at high. Design turns use the build pair. Helper settings stay the same
+after a failed round and set no process-wide value or `settings.json` value.
+
+A recorded result or merge frees the builder place even with an open coordinator session.
+Pending hand-back still works and frees the
+lock on success. With no live process or lock, the board and `forge next` show stopped
+work and give `forge work <item>` for an unfinished round.
+
+Forge ignores a dropped fix whose checkout no longer exists.
+Forge refuses the discovery placeholder "Find the problem to solve" before it creates a fix
+branch. Use `forge start "<the idea>"` to explore the idea. Discovery asks a question and starts
+no fix.
+Only the human decides to drop a fix. Leave `forge fix drop <fix> --because "<reason>"`
+to the coordinator after a clear yes. `forge fix drop <fix> --undo` restores it; a restored
+fix needs `forge close` again before it is ready.
+Restore a dropped fix before you start another fix from its checkout.
+Merge and drop keep ignored non-cache files and untracked files, except unchanged Forge hook files.
+The output names the kept folder and up to three paths. Keep those files until the owner decides what to do with them.
+
+To merge only an owner decision, put the exact record path and the intended change in Done when.
+For `.factory/stories/<KEY>/story.json`, use the word `outcome`, `hold` or `drop` for that decision.
+For an idea list edit, name `plans/ideas.md` and describe the edit. Use the usual review and checks.
+
+Generated client CI on a `windows-*` runner wraps `forge test --change` in PowerShell.
+It runs the configured test command with the same shell as a local close on Windows.
+Use `pwsh -File "<path>"` to run a PowerShell script. Each platform runs the command once;
+Forge retries only infrastructure failures. The trusted PR gate keeps its command.
+
+See [worker models and routing](settings-reference.md#worker-models-and-routing) for builders, models and helpers.
+
+Before `forge work` can start a worker, resolve any unfinished merge in the item's checkout
+and commit the merge, then rerun `forge work <item>`. Work refuses before changing its start
+record or the index, so both conflicted and resolved but uncommitted merges stay intact.
+
+When `forge work` says Claude ended without running a turn, no worker ran: Claude is often
+waiting on a prompt, such as a review of changed hooks. Run `forge doctor --fix` in the item's
+checkout. Then run `forge work <item>` again. If no turn runs, inspect the saved log.
+
+Send `forge land <item> --note "<text>"` or `forge work <item> --note "<text>"` from any
+checkout of the same repo on the runner's machine. A queued receipt confirms the note belongs
+to the active round. A starting builder sees it under "From the coordinator" in its first
+brief. A running builder gets a follow-up in the same conversation. If handback prints a
+note, send it to the same subagent and hand back its reply. When a round no longer accepts
+notes, run `forge next` for the current step. When land is closing or waiting for checks,
+or an older build cannot receive notes, wait for the run to end before you run `forge next`.
+If the item is idle, use work for one round or land to continue through close. Each note
+applies to one round and keeps the approved Scope. One round with a note clears every answered
+question. `forge fix allow-large` or `forge fix amend` clears every question in a paragraph that
+names that command, even a second question there that it
+does not answer. Another machine sees a question cut to 300 characters: the command clears
+it only when its name comes before the cut. When it comes after the cut, you cannot see it, so ask
+the worker to repeat the question shorter. A question that asks for other commands clears only with
+a `--note` round. Read a close finding and the code it cites before deciding
+whether the worker needs a note or the finding should be dismissed with evidence.
+
+If a worker ends with a `Question:` paragraph, answer with `forge work <item> --note "<answer>"`. Until the answering
+round completes, another work round without a note and `forge close <item>` both refuse, and
+`forge next` shows the question with that answer step. The
+answer returns to the same conversation when it can resume; a fresh brief carries both the
+question and answer. Workers change files outside Scope that the change needs and name them in
+the handoff, so answer a Scope question only when the change isn't needed. If the answer needs a
+choice the item does not settle, get that choice made before sending the note.
+
+When a round ends with changes left uncommitted, `forge work` continues the same conversation
+once, repeating its test instructions and asking it to commit. In a local-test repo, the worker
+runs related tests through `forge test` once at the end of the turn, reruns only failures and commits any fixes. In a
+CI-test repo, pull request CI runs the tests. A worker's `forge test --change` runs
+separate lint and type checks without a test slot. Checks bundled with tests run in CI. Only
+if changes are still uncommitted after that does it warn, naming them: `forge close` reviews only
+what is committed, so look at them before closing.
+
+Continued worker rounds repeat the selected test-place instruction and its commit order,
+replacing any earlier full-suite instruction. Follow the repo's `test_place` choice when applying
+the test-audit skill. The nightly full run covers the rest.
+
+Forge trusts its own Codex hooks for each turn it starts, so the guard runs even after a hook
+changes. Codex runs no project hook in a project it doesn't trust, so Codex workers and readers
+all refuse there until the human trusts it. Forge needs an exact trusted `[projects]` entry in
+Codex's config for the project folder or its main checkout; a parent folder's entry does not
+count, and the refusal and `forge doctor` name the entry to set. A project hook that isn't Forge's and that Codex doesn't trust stops every Codex turn;
+ask the human to review it in Codex's /hooks, then run the command again.
+
+When the worker changes between rounds of one item, the next `forge work` starts a fresh session
+on the new worker with the whole brief and the latest review findings.
+
+Each task and fix keeps the same worker chat for each tool until merge. Later rounds resume it
+after model or effort changes, restarts, missing local records or a fresh worktree. Plan reads
+keep their reader chat across rounds too. Forge starts a new chat only when the tool reports
+the old chat gone or archived, another program keeps it held after one retry, or the item changes
+tools, and says why in one line. A work round starts the new chat with the whole brief, as a cold
+read does. Other resume errors stop the round and keep its chat.
+Upgrade's sync commits earlier-release chat bindings in their owning work branches, without
+accepting reader findings. It also recovers turn logs when local JSON is missing, moved spec
+worktrees and workers on `forge/` branches. A landed spec's binding travels in the upgrade fix's existing notes.
+Sync never waits for other items' runs: it leaves the chat of an item whose `forge work` or
+`forge read` is running to that run, says so in one line, and refreshes everything else.
+Sync writes every generated file first, then keeps chats. When it can't keep one (a run on an
+earlier release holds it, its record has uncommitted edits, several worktrees hold a moved spec,
+or Codex has no starting commit for a log-only spec read), it prints a warning that names the item,
+the reason and the next step. It leaves that chat on this machine only, so run `forge read <slug>`
+or `forge work <item>` on its own branch before you remove `.git/forge`.
+Keep `.git/forge` until the upgrade finishes.
+
+## Keeping work moving
+
+Use `forge land <item>` for build, close, fix rounds and merge where agent merges are allowed;
+otherwise it hands the ready pull request to the human. It replaces private landing and CI-wait
+loops, with check waits and bounded fix rounds. In the Forge source repo, a named local item runs
+with the Forge code in its own checkout, including before the release is published. Sync gives
+the source repo's approval and Git hooks the checkout's Forge code too.
+On new client repos, init and adoption set up approval and Git hooks to use the pinned
+Forge release when the installed version is older. Worktrees with older hook files keep using the installed Forge.
+Land waits for the pushed head's checks while
+GitHub shows progress or a check is in progress, retrying unreadable or failed answers. It stops
+waiting on green or failed checks, or after 30 minutes without progress when no check is queued or running.
+Queued or running checks keep the command alive until they finish. Progress prints at most once every five minutes.
+Any failed check ends the wait at once, even while other checks are queued or running.
+At the no-progress limit, no decision is needed.
+Run `forge land <item>` again to resume without restarting checks.
+Known limits: land leaves out a teammate's Ready item that was closed on another laptop, so run
+`git fetch origin` first and close both items on one laptop. The `forge land` line that close
+prints after Ready can also leave out such an item. If the main checkout pins an older
+Forge, land refuses each member after the combined test run: update the main checkout to the
+default branch before you run land.
+`FORGE_CHECKS_WAIT` keeps its explicit no-progress wait for running or missing checks.
+Close, merge and land poll CI checks every 60 seconds. `FORGE_CHECKS_POLL` sets another interval
+in seconds.
+If GitHub fails to start the review check, close stops at once and says so. It does not wait again.
+Push a new commit or reopen the pull request on GitHub, then run `forge close <item>`.
+If Git cannot commit the item record or push the branch, close stops and tells you to
+run `forge close <item>`. Close can commit a valid review saved by the earlier run
+without running the reviewer again.
+Land says which checks are still running, missing, or
+unreadable. Close and merge also wait until queued or running checks finish.
+With no running or queued checks, they wait at most ten minutes. When close or the runner
+stops on an item, follow its refusal and the
+[closing steps](close-reference.md), then run `forge land <item>` to continue it.
+Never wrap `forge work` or `forge land` in a shell timeout. A forced kill cannot report an unfinished round or clean up its lock.
+GitHub reads also retry unreadable answers and server errors three times, pausing for one,
+two and four seconds. If GitHub still does not answer, rerun the command. Not-found and
+permission refusals stop immediately; writes are never replayed by these read retries.
+If the branch already has commits after the item's start, land goes straight to close unless
+you give `--note "<text>"` while the item is idle to start a worker round with that guidance.
+The note applies only to that round. A fix whose commits only add a carried idea
+to `plans/ideas.md` (or are empty) is not built: land runs the build round and close refuses it
+until real changes exist. Close
+still stops for a pending question and gives open findings or failing tests a worker fix round.
+
+## Keep CI fast
+
+After approval (or `forge fix start`), the background runner starts ready parts and runs
+`forge land <item>` automatically. Run `forge task start <KEY>/<TASK>` or `forge land <item>` by
+hand only when a notice says the runner cannot, to continue a stopped item, or with `--note "<text>"`
+to guide a round. Forge admits each worker round by machine capacity. Do not write shell queues or private
+slot loops. `--note` takes one item and cannot be used with `--all`.
+`forge work` queues work rounds across the machine, while reads and close reviews skip
+that line. All runs wait for high load to fall and memory to recover. Busy local CI jobs reserve
+cores from the budget until they finish. Close and worker tests share the separate test lane, except picker runs of five or fewer
+test files, with one place per four available cores
+(at least one), so no private slot loop is needed.
+
+After close reports a merge conflict, `forge next` reports the conflict and points to
+`forge work <item>`. When close aborts a conflicted merge, follow these steps in the item's worktree:
+
+1. Rerun the merge command close printed. Resolve team-owned content and `forge.toml` first.
+   Keep the team's notes outside Forge's blocks in shared files such as `AGENTS.md`; never take
+   one side of a whole shared file blindly. Resolve the structure of shared Markdown, JSON and
+   TOML files so sync can read them.
+2. With the pinned Forge installed, run `forge sync` to regenerate Forge's own files and blocks.
+   For merge-driver setup or drift, use `forge sync` or `forge doctor --fix`.
+3. Reconcile story docs with their current approval and cold-read evidence, preserving the
+   approved user-facing contract and both parts' builder changes. If that contract must change,
+   use the story amendment and approval flow; do not invent or overwrite approval evidence.
+4. Check the diff and remaining conflicts, stage only resolved paths with `git add <paths>`,
+   and commit once every conflict is resolved. Then rerun `forge close <item>` or
+   `forge land <item>`.
+
+Starting is the claim: `forge story new`, `forge task start` and `forge fix start` push the
+new branch to GitHub after committing its start. The author of that start commit is the person
+who started the work; the board page and `forge board --json` show them next to the plan's
+approver, refreshing GitHub's branches so existing checkouts see new claims. Git is the one
+record. Git keeps a start tag pointing at the original commit, so its author survives squash
+merges and work-branch cleanup. A retained fix start tag reserves its name even after its
+branch is abandoned; another start says the name is taken and uses the next numbered name.
+Close also publishes retained start commits when an earlier
+start push failed. A second checkout's
+task start names the person who already started that part on GitHub. A failed push says so
+and leaves the work local: teammates cannot see that claim until its branch is pushed.
+
+Use `forge assign <KEY> <login>` to give a story to a developer by GitHub username.
+Use `forge assign <KEY/TASK> <login>` to give one part to a developer.
+The command writes the story's `Owner:` line or the part's Developer cell.
+It commits the plan on the story branch and pushes that branch.
+If the story has no plan, the command refuses and says to plan it first.
+
+After `git fetch origin`, `forge next` reads assignments from the remote story branch.
+For that developer, it offers assigned ready parts first, then unassigned parts.
+A part's Developer cell overrides the story's Owner.
+Someone else can start an assigned part. Task start names its assigned developer in a warning.
+The board JSON carries `owner` for each story and part, including parts not started yet.
+The lead can change assignments below For the builders without another approval.
+After fetching, teammates can discover the published story before its first part merges.
+If publishing its approval failed, the approved plan on the default branch after its first
+part merges takes precedence over the story's initial published draft.
+Next, start and both boards reconcile published assignments with local builder edits;
+a locally changed assignment takes precedence, and conflicting other edits need reconciliation.
+The plan's Owner line and Developer cells are the assignment records. There is no separate roster.
+
+When running `forge task start` by hand, serialize start commands. When it refuses for overlapping
+work or an unmet dependency, keep other ready work moving while that work finishes; the background
+runner starts unblocked parts automatically after each merge. Retry a hand-run start only after its
+dependency or overlap clears; follow other refusals' next actions instead of repeatedly retrying them.
+
+## Hotspots
+
+A worker or review notes problems outside its change as spotted items, which Forge keeps in
+spotted records and nobody edits by hand. A spotted item never widens the change in hand,
+except a bug that blocks it. Follow the first step from `forge next` before other ready fixes.
+When it names a file that keeps breaking, start its fix command without asking the owner.
+Problems noted before accepted client sign-off no longer count towards these lines.
+When `forge next` says the latest scheduled run of the default branch failed, it names the
+failed jobs and tests; start its fix command the same way, or follow the step it gives for the
+fix already started.
+For the full test run Forge knows (`full_suite_workflow`, or `forge.yml` in a CI-test repo), that first
+line starts with `Needs you:`, and the board lists the run under Needs you until a later scheduled or
+manual full run passes. The mark is for the owner; still start the fix without asking.
+
+After two reviews (two blocked reviews for a fix), close stops for an open P0 or unmet approved
+requirement unless the standing policy covers the lower required finding. Close, land and work show
+the same question until the owner records a choice.
+An older release's unanswered stop also waits for the owner.
+Land prints the owner's question, open findings and failing checks, then exits with status 3
+(needs a choice). It does not wait or send the worker back while the stop is unanswered.
+Record the choice with
+`forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+Close saves the choice and returns while checks run. The runner resumes the item from the saved
+choice. If you run Forge by hand, use the next command that close prints.
+Land also prints open findings and failing checks when it stops for another reason or hands a
+round to a session subagent.
+More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
+Split creates one follow-up fix with
+every open finding's title and file:line in its why and Done-when. Close records the fix on the
+item, prints its name, and lets this item continue without those findings.
+Accept puts every remaining finding of the latest review in Known issues as a follow-up with
+the owner's reason. The next close still requires green checks and reviews any later work.
+A stop that asks the owner needs a recorded choice with `forge close --resolve`.
+A merge of the default branch or a clean review does not clear it. Close repeats the question.
+Land runs at most one fix round, including across session handbacks. If findings, tests or checks
+still need a worker, land stops.
+
+For a user-facing change, before review round two, run the real flow once, without tests or stubs.
+Add `Live run: <what you ran> - <what you saw>` to the commit's `Functional check:` paragraph.
+Close copies that paragraph into the pull request and review. This request adds no check or refusal.
+
+The stop rule: the coordinator lists each round's findings and asks the owner, whatever the scores.
+The coordinator asks. The owner decides. The coordinator records the choice.
+When a cold read or review loop stops and you must ask, ask the human the question it printed, in
+its words, one item per question. It names the item and what it delivers, shows the open notes as one table ranked
+by score (number, the problem and who it hits, Gain, Work, Harm, and what is proposed), and says
+what each choice does; `forge next` prints it again for a stopped item. When a note
+has no scores, as one saved before scores, the question lists the notes as plain lines instead.
+
+Every update to the owner that lists notes or findings uses the same table, in the same order.
+The coordinator follows the bar's outcome and never re-scores a note: a fix round for a note at the
+bar, a disposition with the scores in its reason for one below it, and the stop rule above at a
+stop. Approval and merge steps stay the owner's.
+
+When two rounds in a row leave close's tests failing or the same P0 open, `forge work`
+stops the item. It prints a
+ready-to-ask question: what the item delivers, what is stuck, what the worker tried, and the
+choices. Ask the owner exactly that question. Record the choice with
+`forge close <item> --resolve <switch|same|narrow|split> --reason "<human's choice>"`, then
+`forge work <item>`. Use `--resolve switch --tool <family>` to choose Claude, Codex or Antigravity
+for the item's next rounds. Without `--tool`, Switch moves Claude to Codex, and Codex or Antigravity
+to Claude. Close saves the choice and returns while checks run. `forge next` shows the builder.
+Every choice buys one more round before Forge asks again.
+
+At the cold-read round limit, Forge gives a Harm 4 or 5 note one more round if the previous round
+had no such note. When the read ends, open story notes become must-prove checks and the plan
+goes to approval. Specs and decisions keep their open notes as accepted risks.
+An open high-harm stop from before the upgrade still waits for the owner's choice. Record it with
+`forge read <KEY or spec or decision> --resolve <accept|more|split> --reason "<human's choice>"`.
+More permits one more read round.
+Accept keeps the notes with the owner's reason and permits approval or confirmation. Split
+the plan as agreed before reading again.
+For a review loop stopped by `forge land`, record the choice with the same `forge close --resolve`
+command as a close stop.
+
+When GitHub reports a clash during the check wait or refuses a merge because the branch is
+behind or conflicting, `forge merge` retries close and merge once. A mergeable pull request
+keeps its current head when the default branch has not moved. When GitHub refuses a branch
+that fell behind during the merge, `forge merge` and `forge land` say so in one line,
+run close again to merge the default branch and run the tests,
+review and checks as close decides, then retry the merge. If that merge selects a different
+Forge release, close finishes under that release before the original command continues.
+A real conflict stops with close's existing resolution steps. Other GitHub refusals keep their
+next action.

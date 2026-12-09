@@ -24,13 +24,14 @@ pytestmark = pytest.mark.platform
 
 
 @pytest.mark.parametrize("adopted", [False], ids=["init"])
-def test_4_synced_guide_and_worker_brief_describe_person_requested_skip(env, adopted):
+def test_4_synced_close_reference_owns_review_skip_and_round_settings(env, adopted):
     client(env, adopted)
     for host in (".codex", ".claude"):
-        guide = " ".join((env.repo.path / host / "skills/forge/SKILL.md")
+        guide = " ".join((env.repo.path / host / "skills/forge/close-reference.md")
                          .read_text("utf-8").split())
         for text in ('--no-review --by "<name>" --reason "<why>"',
-                     "only when a person asks", "cold_read_rounds", "task_review_rounds"):
+                     "only when a person asks", "Close refuses if an earlier review blocked the item.",
+                     "cold_read_rounds", "task_review_rounds"):
             assert text in guide
 
     # Select the existing SDK capture so this checks the brief actually sent to a worker.
@@ -44,9 +45,8 @@ def test_4_synced_guide_and_worker_brief_describe_person_requested_skip(env, ado
     worked = env.repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = " ".join(calls(log)[-1]["brief"].split())
-    assert "Only use the model-review skip when a person asks" in brief
-    assert "no earlier review blocked the item" in brief
-    assert "task_review_rounds" in brief
+    assert "model-review skip" not in brief
+    assert "task_review_rounds" not in brief
 
 
 @pytest.mark.parametrize("adopted", [False], ids=["init"])

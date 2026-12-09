@@ -46,7 +46,6 @@ def test_2_direct_and_fixed_commands_keep_configured_groups(repo, gh, tmp_path, 
     excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)[1]
     matrix = re.search(r"^        group: (.+)$", _jobs(workflow)["tests"], re.M)[1]
     matrix = matrix.replace("needs.docs-check.outputs.one-group", "github.one_group")
-    matrix = matrix.replace("needs.docs-check.outputs.test-only", "github.test_only")
     group_output = re.search(r"^      one-group: (.+)$", _jobs(workflow)["docs-check"], re.M)[1]
     group_output = group_output.replace("steps.docs.outputs.one-group", "github.one_group")
     code = {f"src/file_{i}.py": "VALUE = 1\n" for i in range(6)}
@@ -76,5 +75,4 @@ def test_2_direct_and_fixed_commands_keep_configured_groups(repo, gh, tmp_path, 
         assert done.returncode == 0, done.stdout + done.stderr
         values = dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
         one_group = expression(group_output, one_group=values["one-group"])
-        assert expression(matrix, one_group=one_group,
-                          test_only=values["test-only"]) == expected, (files, values)
+        assert expression(matrix, one_group=one_group) == expected, (files, values)

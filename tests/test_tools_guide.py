@@ -21,10 +21,11 @@ def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
     for host in (".claude", ".codex"):
         skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
         assert skill == template
+        recipes = (repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
         for intent, setting in (("Run everything in Claude", 'tools = "claude"`, `workers = "claude"'),
                                     ("Run everything in Codex", 'tools = "codex"`, `workers = "codex"'),
                                     ("Use both", 'tools = "both"')):
-            row = next(line for line in skill.splitlines() if f'"{intent}"' in line)
+            row = next(line for line in recipes.splitlines() if f'"{intent}"' in line)
             # FORGE-RUNNER-1 replaces manual forge.toml edits + forge close <fix> with a settings fix
             # whose --done names forge.toml so the background runner builds, checks and merges it.
             assert "Ask, then start a settings fix with `--done` naming `forge.toml`" in row and setting in row

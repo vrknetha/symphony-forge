@@ -325,7 +325,6 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
             repo.refuse(REFUSALS["rolled_back" if status == "ROLLBACK_COMPLETE" else "stack_state"], stack=stack,
                         stack_id=found["Stacks"][0]["StackId"], status=status, region=region,
                         failed=_failed(top, region, stack))
-        _save_record(top, account, region, stack)
         print(f"The AWS stack {stack} is already in {account} ({region}), so setup made no second one.")
     elif not (args.budget and args.budget >= 1 and args.email and "@" in args.email):
         repo.refuse(REFUSALS["no_budget"])
@@ -344,8 +343,9 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
     changed = not found or params != current or aws_install.template_changed(top, region, stack, repo_id)
     if changed:
         _prechecks(top, region, account, repo_id, limit)
-    if not found:
-        params["ImageId"] = _image(top, region)
+    params["ImageId"] = _image(top, region, current.get("ImageId", "") if found else None)
+    if found:
+        _save_record(top, account, region, stack)
     price = aws_install.hourly(top, region)
     print(f"Estimate: up to {limit} machines at about ${price:.3f} an hour each: a 3-hour batch costs about "
           f"${limit * price * 3:.2f}, and a month with every place busy about ${limit * price * 730:.0f}. "
@@ -544,10 +544,12 @@ def _failed(top: Path, region: str, stack: str) -> str:
     return f"{first.get('LogicalResourceId')} failed: {first.get('ResourceStatusReason') or 'no reason given'}"
 
 
-def _image(top: Path, region: str) -> str:
-    """Canonical's current Ubuntu 24.04 image in the sponsor region, checked by its owner."""
-    found, error = _aws(top, region, "ssm", "get-parameter", "--name", UBUNTU)
-    image = found.get("Parameter", {}).get("Value") if isinstance(found, dict) else None
+def _image(top: Path, region: str, pinned: str | None) -> str:
+    """Verify ownership of the pinned image, or resolve Canonical's current image on first setup."""
+    image, error = pinned, ""
+    if pinned is None:
+        found, error = _aws(top, region, "ssm", "get-parameter", "--name", UBUNTU)
+        image = found.get("Parameter", {}).get("Value") if isinstance(found, dict) else None
     if not isinstance(image, str) or not image.startswith("ami-"):
         repo.refuse(REFUSALS["image"], region=region, detail=error or "no image id")
     found, error = _aws(top, region, "ec2", "describe-images", "--image-ids", image)

@@ -6,6 +6,8 @@ import pytest
 
 from conftest import ROOT
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-AFTER-THE-UPGRADE-FROM-V1-2-28-TO-V1-2-4"
 pytestmark = pytest.mark.platform
 
@@ -22,17 +24,18 @@ def _sync(repo, files):
     result = repo.forge("sync")
     assert result.returncode == 0, result.stdout + result.stderr
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    return (workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0],
+    return (_jobs(workflow)["tests"],
             workflow.split("\n  full-suite:\n")[1].split("\n  full-suite-result:\n")[0])
 
 
 def _assert_setup(job, version):
-    assert "pnpm/action-setup@v4" in job
-    assert job.index("pnpm/action-setup@v4") < job.index("forge test")
+    assert "pnpm/action-setup@v6" in job
+    assert job.index("pnpm/action-setup@v6") < job.index("forge test")
     assert "corepack" not in job
-    assert ("version:" in job.split("pnpm/action-setup@v4")[1].split("setup-node")[0]) == bool(version)
+    setup = job.split("pnpm/action-setup@v6", 1)[1].split("\n      - ", 1)[0]
+    assert ("version:" in setup) == bool(version)
     if version:
-        assert f"version: {json.dumps(version)}" in job
+        assert f"version: {json.dumps(version)}" in setup
 
 
 def test_1_package_manager_field_sets_up_pnpm_without_a_version(repo):

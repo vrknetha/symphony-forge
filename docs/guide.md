@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.56
+uv tool install symphony-forge==1.2.59
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -563,8 +563,9 @@ no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design d
 Ask your agent to change these settings in a fix.
 
 `forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.1-terra` at max effort.
-Claude design keeps Sonnet at xhigh. Claude grill and review use Sonnet at high in new repos.
+It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
+Claude design keeps Sonnet at xhigh. New repos use Sonnet at high for Claude plan reads
+and `claude-opus-5-5` at high for Claude reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -587,7 +588,7 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
-Claude implementation entries, and Sonnet at high in grill and review. A missing implementation entry
+Claude implementation entries. Set Sonnet at high in grill and Opus at high in review. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -601,8 +602,9 @@ keeps its Codex review until Claude passes the recorded cases. A missing reviewe
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
-New repos use Terra at max effort for Codex code reviews. Existing repos keep their review
-settings. Unset model or effort values use Autoreview's defaults.
+New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
+settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
@@ -631,10 +633,16 @@ New repos get this behavior at init. Existing repos get it on upgrade.
 
 ### Notes, worker questions and quick answers
 
-Use `forge work <item> --note "<text>"` when one sentence of guidance would help the worker in
-this round. Forge puts it under "From the coordinator" in the brief and records it in the turn
-log. An empty note is refused. Repeat the note if a later round needs it; the flag guides only
-the current round and never extends the task or fix's Scope.
+Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide the
+current round from any checkout of the same repo on the runner's machine. Forge confirms when it
+queues the note. A starting builder sees it under "From the coordinator" in its first brief.
+A running builder gets it in the same conversation before the round ends. If
+`forge handback` prints a note, send it to the same subagent and hand back its reply.
+If the round ends while you send the note, run `forge next` for the current step. If land
+is waiting for checks, wait for that run to end before you run `forge next`.
+With no active run, either command can start a round with the note. Use work for one round or
+land to continue through close. Each note applies to one round and keeps the approved Scope.
+Forge refuses empty notes.
 
 When a worker needs a decision it cannot make, its final message ends with a `Question:`
 paragraph. Forge prints the question and waits for `forge work <item> --note "<answer>"`.
@@ -651,6 +659,38 @@ New repos get explore on Claude with `claude-haiku-5-5` at high effort and on Co
 initial lite settings. Upgrading and syncing an existing repo preserves its settings: without
 explore, its read-only work keeps using lite. Add explore entries in a fix and sync to separate
 read-only work from implementation.
+
+### What a read-only turn gets
+
+| What Forge sends | Codex | Antigravity |
+| --- | --- | --- |
+| Files copied | Asks, idea sorts and cold reads use the current checkout and load `AGENTS.md`. Code reviews use a temporary review checkout. | A fresh Git clone keeps history and overlays the selected working files, including `AGENTS.md`. Asks, idea sorts and cold reads include tracked and non-ignored untracked files. Reviews include tracked files and prepared screenshots. |
+| Files dropped | The current checkout stays intact. Code review evidence filters sensitive paths. | The working-tree overlay skips sensitive paths, workspace hook and tool-server folders (`.agents`, `.agent`, `_agents`, `_agent` and `.gemini`), and links to files outside the selected set. The clone has its own Git metadata. |
+| Prompt and Review rules | The task prompt goes to the read-only Codex session without a Forge-added Review rules suffix. The separate code review path adds the default branch's Review rules when present. | Asks, idea sorts and cold reads get the task prompt and the default branch's Review rules suffix. Code reviews get the prepared review prompt, which includes those rules when present. |
+| Profile folder contents | Asks, idea sorts and cold reads use the regular Codex profile. Forge passes read-only sandbox, approval denial, and model and effort settings to the session. The review helper handles authentication for code reviews. | Forge rewrites the read profile's permission settings and shell guard hooks. The settings carry over `auth`, `gcp` and `modelProvider` when present. Forge adds no workspace skills entry. |
+
+Antigravity can read files anywhere and run shell commands such as `git log`, `git diff`,
+`git show` and `git status`. The shell can write outside the clone and reach the network.
+The clone's Git history can still contain a committed secret. On both families, repository
+instructions can steer the answer, and readable secrets can appear in it.
+
+- **File-writing tool.** Prevents direct writes through `write_file`.
+  Cost is that the turn must use the shell for any scratch writes.
+- **Web tools.** Prevents built-in web calls from sending data or fetching outside content.
+  Cost is that built-in web reads and requests are unavailable.
+- **Tool-server calls.** Prevents actions and data transfers through connected tool servers.
+  Cost is that those servers cannot supply evidence.
+- **Destructive commands.** Prevents commands covered by Forge's shell guard from damaging files or state.
+  Cost is that a blocked command can interrupt the turn. If it ends the turn, Forge tries one continuation in the same session and fails if the refusal remains unresolved.
+- **Sensitive files.** Prevents automatic inclusion of files on Forge's secret-file list in the working copy.
+  Cost is that the copied working tree lacks those files.
+- **Workspace hooks and tool servers.** Prevents a branch from starting its own code when the session opens.
+  Cost is that workspace instructions and tools stored in the excluded folders are also absent.
+- **Fresh clone.** Prevents ordinary workspace writes from changing your checkout or carrying into the next turn. Git preparation avoids the source repo's hooks and filters.
+  Cost is clone time and disk space on every turn, especially for large repositories.
+
+Init and adoption install the current guide templates. After an upgrade, `forge sync` updates
+the guide text and Forge rewrites the Antigravity read profile on the next read-only turn.
 
 ## The two lanes
 
@@ -725,8 +765,9 @@ required check keeps its `tests` name, so branch protection doesn't change.
 In CI mode, `forge.yml` also runs `forge test --full` once a day on the default branch and supports
 `workflow_dispatch`. Start a full run with `gh workflow run forge.yml --ref <default>`. In local
 mode, `forge next` says when the daily run is due; run `forge test --full` in the main checkout
-when the machine is quiet. A green full run on the latest default-branch commit gates release tags
-and client sign-off. Everyday merges do not wait for it.
+when the machine is quiet. A release tag needs a passing full run on the exact tagged commit in
+the default branch's first-parent history. Client sign-off checks full-run proof for the default
+branch. Everyday merges do not wait for it.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
 On a `windows-*` runner, the generated related-test job wraps `forge test --change` in PowerShell
 and retries it once after a failure. The command runs the configured test command with the same
@@ -891,19 +932,22 @@ Cut one release a day at 05:00 UTC from the newest main commit whose Linux full 
 Freeze the contents at the cut. Only a fix without which the
 release is unsafe or its checks cannot pass may join; later work waits for the next day.
 Publish within 30 minutes of the cut, without a separate owner yes.
-Skip the day when nothing merged since the last release or main is red.
-Hold merges from the cut until you push the tag and check the installed version.
+Skip the day when nothing merged since the last release or the cut commit has no passing Linux full run.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Merge it last: the cut commit is this fix's merge commit. A fix that must join the
+   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
+   the last nine complete UTC days. Review the results and include the README in the release fix.
+   Merge it last: the cut commit is this fix's merge commit. A fix that must join the
    release after it (a fix without which the release is unsafe) also updates that notes file.
 2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
    If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.
    The Linux full run must pass before the cut.
    At 05:00 UTC, select the bump's merge commit (or the last joining fix's), once its Linux full
    run passes. Record its full SHA (commit identifier) as the cut commit. It must contain the new version.
-   If current main is ahead of that commit, skip the day: the release gate requires current main.
+   The cut commit must be in main's first-parent history. Later merges can advance main while
+   the run finishes.
    Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
    If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
@@ -929,7 +973,7 @@ Hold merges from the cut until you push the tag and check the installed version.
    `git diff --quiet vX.Y.Z <full cut SHA>`.
    The tag push runs the plugin checks or reuses passed proof for the same tree.
    Confirm that run is green too.
-4. Install from the tag and check that `forge --version` prints `vX.Y.Z`. Then allow merges again.
+4. Install from the tag and check that `forge --version` prints `vX.Y.Z`.
    Publish the GitHub release from the cut commit's notes file, not the local one:
    `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz --notes-file -`.
 5. Score the release. Nothing else starts this, a pull request never does, and it never holds the

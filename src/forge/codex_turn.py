@@ -288,6 +288,8 @@ def main() -> int:
                                           f"thread not loaded: {request['thread']}"):
                             raise
                         emit(fresh=f"Codex couldn't resume its conversation: {reason}")
+        if request.get("same_thread") and resumed is None:
+            return 1
         thread = resumed or codex.thread_start(**settings)
         emit(thread=thread.id, continued=resumed is not None)
         RECORDED.acquire()

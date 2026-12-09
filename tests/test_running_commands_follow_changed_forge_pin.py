@@ -83,6 +83,7 @@ def _upgrade_default(env, upgraded):
 
 def _worker_merges_upgrade(env, upgraded):
     # The model edits and merges git; Forge decides whether and how its command continues.
+    env.repo.enable_claude_sdk()
     module = env.repo.bin / "claude_agent_sdk" / "__init__.py"
     worker = module.read_text("utf-8")
     upgrade = f'''import subprocess
@@ -101,8 +102,8 @@ subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], check=True,
     upgrade = "".join("    " + line + "\n" for line in upgrade.splitlines())
     # Attach the model's edit to the SDK message boundary, independently of the
     # land fixture's separate commit behavior.
-    module.write_text(worker.replace('    yield AssistantMessage(',
-                      upgrade + '    yield AssistantMessage(', 1), "utf-8")
+    marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
+    module.write_text(worker.replace(marker, upgrade + marker, 1), "utf-8")
 
 
 @pytest.mark.parametrize("adoption", ["fresh", "earlier-adopted"])

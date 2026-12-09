@@ -137,6 +137,7 @@ def approved_constitution(repo, where=None):
 def setup(repo, kind="forge-source", keys=("SHOP",)):
     """forge.toml pinned to this Forge with the grill kind's models, a roadmap with these keys, and
     a stub claude reader."""
+    repo.enable_claude_sdk()
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "{kind}"\n{GRILL}')
     repo.write("plans/roadmap.json", json.dumps({"items": [{"key": key} for key in keys]}))
@@ -363,16 +364,16 @@ def test_12_cold_read(repo, claude_payload, monkeypatch):
     assert "read_hash: " in (shop / "docs" / "specs" / "saved-baskets.read.md").read_text("utf-8")
 
 
-def test_22_promote(repo):
+def test_22_promote(repo, claude_payload):
     # The narrowed goal flow is for new stories; promotion keeps an existing roadmap entry.
     setup(repo, keys=("SHOP", "BASKET"))
-    fix = repo.path.parent / "repo-fix-keep-baskets"
-    # ponytail: WORK's `forge fix start` isn't in this branch; this builds the same fix by hand.
-    repo.git("worktree", "add", "-q", "-b", "fix/keep-baskets", str(fix), "main")
-    state = fix / ".factory" / "fixes" / "keep-baskets.json"
-    state.parent.mkdir(parents=True)
-    state.write_text(json.dumps({"why": "Shoppers lose their basket when they leave",
-                                 "done_when": "A basket survives signing out"}), encoding="utf-8")
+    started = repo.forge("fix", "start", "Shoppers lose their basket when they leave",
+                         "--done", "A basket survives signing out", "--slug", "keep-baskets")
+    assert started.returncode == 0, started.stdout + started.stderr
+    fix = worktree(repo, "fix/keep-baskets")
+    question = claude_payload("PostToolUse", "AskUserQuestion", {"questions": [{"question": "Keep it?"}]},
+                              {"answers": {"Keep it?": "Yes"}}, cwd=fix)
+    assert hook(repo, question).returncode == 0
     (fix / "basket.py").write_text("SAVED = True\n", encoding="utf-8")
     repo.git("add", "-A", cwd=fix)
     repo.git("commit", "-q", "-m", "Keep baskets", cwd=fix)
@@ -387,6 +388,11 @@ def test_22_promote(repo):
     assert subprocess.run(["git", "merge-base", "--is-ancestor", fixed, "task/BASKET-SPEC"],
                           cwd=repo.path).returncode == 0
     assert repo.git("branch", "--list", "fix/keep-baskets") == ""
+    # A replay after promotion still belongs to the same item history.
+    assert hook(repo, question).returncode == 0
+    state = fix / ".factory/stories/BASKET/tasks/SPEC.json"
+    assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
+    assert json.loads(repo.git("show", "story/BASKET:.factory/stories/BASKET/story.json"))["human_touches"] == 0
     doc = repo.git("show", "story/BASKET:plans/BASKET.md")
     assert "## Why\n\nShoppers lose their basket when they leave\n" in doc
     row = next(line for line in doc.splitlines() if line.startswith("| SPEC |"))

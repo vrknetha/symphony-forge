@@ -10,6 +10,7 @@ import pytest
 
 from test_node_test_worker_budget import client
 from test_fix_gate_on_split_checks import jobs
+from test_ci_limits_pull_requests_to_linux import expression
 
 STORY = "FIX-SIMPLER-CLIENT-CI"
 
@@ -28,8 +29,10 @@ def test_1_unsplittable_client_uses_one_tests_job(repo, gh, upgrade, count):
     found = jobs((repo.path / ".github/workflows/forge.yml").read_text("utf-8"))
     assert "docs-check" not in found and "tests-passed" not in found
     test = found["tests"]
-    # Pushes now publish the same tests result as pull requests, without a gate.
-    assert "'pull_request_target' && 'tests (other event)' || 'tests'" in test
+    name = re.search(r"^    name: (.+)$", test, re.M)[1]
+    for event in ("pull_request", "merge_group", "schedule", "workflow_dispatch"):
+        assert (expression(name, event_name=event) == "tests") == (
+            event in {"pull_request", "merge_group"})
     assert "strategy:" not in test and "needs:" not in test
     assert "run: python .forge/review-tests.py" in test
     assert "if: steps.parent-tests.outputs.reuse != 'true'" in test

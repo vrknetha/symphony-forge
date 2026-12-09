@@ -36,7 +36,9 @@ def test_1_generated_skill_copies_share_the_review_round_rule(repo, gh, tmp_path
         assert (client / host / "skills/forge/SKILL.md").read_bytes() == template
     assert local.read_bytes() == b"Team instructions\r\n"
     assert (client / ".agents/.gitignore").read_bytes() == b"*\n"
-    skill = " ".join(template.decode("utf-8").split())
-    assert "Ordinary open findings become named follow-ups at the round limit." in skill
-    assert ("After two reviews (two blocked reviews for a fix), an open P0 or unmet approved "
-            "requirement needs the owner's choice" in skill)
+    for host in HOSTS:
+        closing = client / host / "skills/forge/close-reference.md"
+        skill = " ".join(closing.read_text("utf-8").split())
+        assert "Ordinary open findings become named follow-ups at the round limit." in skill
+        assert ("After two reviews (two blocked reviews for a fix), an open P0 or unmet approved "
+                "requirement needs the owner's choice" in skill)

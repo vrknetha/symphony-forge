@@ -4,6 +4,8 @@ Command regressions own the squash-date, automatic merge and overlap contracts;
 client commands prove the coordinator guidance reaches new clients.
 """
 
+from guide_text import guide_with_references
+
 import pytest
 
 from test_close import env  # noqa: F401
@@ -73,7 +75,7 @@ def test_3_next_names_the_unmerged_glob_overlap_instead_of_offering_start(repo, 
 
 def _guidance(client):
     for host in (".codex", ".claude"):
-        text = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        text = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "content history, never commit dates" in text
         assert "only the story doc differs" in text
         assert "unmerged item" in text and "overlapping files" in text

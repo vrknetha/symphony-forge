@@ -1,7 +1,7 @@
 """Antigravity's newline-delimited Agent Client Protocol."""
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 import hashlib
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -28,6 +29,7 @@ SAFE_GIT_CONFIG_ARGS = (
     "core.fsmonitor=false", "core.pager=cat", "diff.external=", "diff.renames=false",
     "pager.diff=cat", "pager.log=cat", "pager.show=cat", "diff.suppressBlankEmpty=false",
 )
+_GIT_PREPARATION_ENV = "FORGE_AGY_GIT_PREPARATION_ENV"
 
 
 class NoSession(Exception):
@@ -38,25 +40,183 @@ def _key(path: Path) -> str:
     return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()[:12]
 
 
-def home(top: Path) -> Path:
+def _data_folder(top: Path) -> Path:
     common = repo.forge_dir(top).parent
     main = common.parent if common.name == ".git" else top
     default = Path.home() / ".local/share"
     for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
         folder = (data / "forge" / "antigravity" / _key(main)).resolve()
         if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if os.name != "nt":
-                folder.chmod(0o700)  # Also protect copies made by earlier releases.
             return folder
     raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
+
+
+def home(top: Path) -> Path:
+    folder = _data_folder(top)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        folder.chmod(0o700)  # Also protect copies made by earlier releases.
+    return folder
+
+
+def _remove_readonly(remove, path, error):
+    if os.name != "nt" or not isinstance(error[1], PermissionError):
+        raise error[1]
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
+
+
+def _remove_data(root: Path, paths) -> None:
+    shared = os.environ.get("FORGE_BOX_AGY_PROFILE")
+    shared = Path(shared).resolve() if shared else None
+    for path in paths:
+        with suppress(OSError):
+            # Stay in this repo's data, even if a folder was replaced with a link.
+            if path.resolve() == path and path.is_relative_to(root) and (
+                    shared is None or not shared.is_relative_to(path) and not path.is_relative_to(shared)):
+                shutil.rmtree(path, onerror=_remove_readonly)
+
+
+def _item_branches(item: str) -> tuple[str, ...]:
+    if "/" in item:
+        return (f"task/{item.replace('/', '-')}",)
+    if item[0].isupper():
+        return (f"story/{item}",)
+    return f"fix/{item}", f"forge/{item}"
+
+
+def _branch_folder(main: Path, branch: str) -> Path:
+    name = branch.removeprefix("task/").replace("/", "-")
+    return main.parent / f"{main.name}-{name}"
+
+
+def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
+    """Remove a finished item's copies, private worker profile and work log."""
+    from forge import story
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        branches = _item_branches(item)
+        trees = story.worktrees(top) if checkout is None else {}
+        folders = [checkout] if checkout is not None else [trees[b] for b in branches if b in trees]
+        main = repo.forge_dir(top).parent.parent
+        folders.extend(_branch_folder(main, branch) for branch in branches)
+        paths = [root / "review" / item, root / "read" / item,
+                 *(root / "full" / _key(folder) for folder in folders if folder != main)]
+        if any(path.is_dir() for path in paths):
+            _remove_data(root, paths)
+            repo.work_log(top, item).unlink(missing_ok=True)
+
+
+def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
+    """Clear item data at the same finish points as its test output."""
+    from forge import story, task
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        if not _data_folder(top).is_dir():
+            return
+        landed = story.landed_ref(top)
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                clean_item(top, item)
+            return
+        # The folder sweep calls before removal only for a confirmed merged PR.
+        # After removal, a closed PR alone is insufficient evidence.
+        if not (merged or task._merged(landed, item, top)
+                or story.worktrees(top).keys() & _item_branches(item)):
+            return
+        clean_item(top, item)
+        if "/" in item:
+            key, part = item.split("/")
+            # A direct merge can confirm the final part before origin/main is fetched again.
+            plan = story.show(top, story.plan_ref(top, key), f"plans/{key}.md") or ""
+            parts = {row["id"] for row in story.parse(plan)["tasks"]}
+            if (part in parts and all(task._merged(landed, f"{key}/{other}", top)
+                                      for other in parts - {part})):
+                clean_item(top, key)
+
+
+def clean_old_data(top: Path) -> None:
+    """Clear old item data when a repo moves to a newer release."""
+    from forge import records, story, task
+
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        if not root.is_dir():
+            return
+        main = repo.forge_dir(top).parent.parent
+        landed = story.landed_ref(top)
+        refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin",
+                            cwd=top).splitlines())
+        branches = {ref.removeprefix("origin/") for ref in refs}
+        live = {run["item"] for run in machine.entries()
+                if run.get("repo_root") == main.as_posix() and run.get("item")}
+        candidates = set()
+        for kind in ("read", "review"):
+            folder = root / kind
+            if folder.resolve() == folder:
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*"))
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*/*")
+                                  if repo.ITEM.fullmatch(path.relative_to(folder).as_posix()))
+        entries = story.worktree_entries(top)
+        full = root / "full"
+        if full.resolve() == full:
+            for entry in entries:
+                folder = Path(entry["worktree"])
+                branch = entry.get("branch", "").removeprefix("refs/heads/")
+                if (full / _key(folder)).is_dir() and folder.is_dir():
+                    if owned := task.branch_item(branch, folder):
+                        candidates.add(owned[0])
+        finished = set()
+        for item in sorted(candidates - live, reverse=True):
+            if not repo.ITEM.fullmatch(item):
+                continue
+            names = _item_branches(item)
+            state = next((text
+                          for name in names for ref in (f"origin/{name}", name)
+                          if ref in refs and (text := repo.read_blob(top, f"{ref}:{repo.state_path(item)}"))),
+                         None)
+            record = story.json_of(state)
+            parent = {}
+            if "/" in item:
+                key = item.partition("/")[0]
+                parent = story.state_of(top, key, story.plan_ref(top, key))
+            if (record.get("drop") or {}).get("later") or (parent.get("drop") or {}).get("later"):
+                continue
+            is_story = story.KEY.fullmatch(item)
+            ended = (record.get("status") in ("dropped", "done")
+                     or (story.completed(top, item, landed).get("status") == "done" if is_story
+                         else task._merged(landed, item, top))
+                     or parent.get("status") == "dropped")
+            if not ended:
+                if "/" not in item and any(other.startswith(item + "/") for other in candidates):
+                    continue  # Keep the containing folder for the story's parts.
+                if branches.intersection(names) or is_story and story.show(top, landed, f"plans/{item}.md"):
+                    continue
+                with suppress(repo.Refused):
+                    records.read_path(top, item)  # A spec or decision can also have a read copy.
+                    continue
+            clean_item(top, item)
+            finished.update(names)
+        keep = {_key(Path(entry["worktree"])) for entry in entries
+                if entry.get("branch", "").removeprefix("refs/heads/") not in finished}
+        keep.update(_key(_branch_folder(main, branch)) for branch in branches - finished)
+        if full.resolve() == full:
+            _remove_data(root, (path for path in full.glob("*")
+                                if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
 
 
 def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     checkout = (checkout or top).resolve()
     root = home(top)
     folder = root / ("full" if mode == "full" else "read-profile")
-    if mode == "full":
+    if shared := os.environ.get("FORGE_BOX_AGY_PROFILE"):
+        folder = Path(shared)
+    elif mode == "full":
         folder /= _key(checkout)
 
     def write(name: str, value: dict) -> None:
@@ -89,12 +249,30 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     if mode == "full":
         write("config/skills.json", {"entries": [{"path": str(checkout / ".codex/skills")}]})
     else:
+        if shared:
+            (folder / "config/skills.json").unlink(missing_ok=True)
         settings.update(toolPermission="strict", permissions={
-            "deny": ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
+            "deny": ["write_file(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
             "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
+
+
+@contextmanager
+def _profile_lock(again: str):
+    if not (shared := os.environ.get("FORGE_BOX_AGY_PROFILE")):
+        yield
+        return
+    folder = Path(shared)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / ".lock").open("ab") as handle:
+        if not codex._try_lock(handle):
+            repo.refuse(("Antigravity's profile is busy.", again))
+        try:
+            yield
+        finally:
+            codex._unlock(handle)
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -151,6 +329,10 @@ def clean_git(tmp: Path, *, checkout: Path | None = None):
         overrides.update({f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": value})
     overrides["GIT_CONFIG_COUNT"] = str(count + len(options))
     previous = {key: os.environ.get(key) for key in overrides}
+    inherited = os.environ.get(_GIT_PREPARATION_ENV)
+    # A review can launch agy from a separate Forge process.
+    overrides[_GIT_PREPARATION_ENV] = json.dumps(previous | json.loads(inherited or "{}"))
+    previous[_GIT_PREPARATION_ENV] = inherited
     os.environ.update(overrides)
     try:
         yield hooks
@@ -162,7 +344,7 @@ def clean_git(tmp: Path, *, checkout: Path | None = None):
                 os.environ[key] = value
 
 
-def copy_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]) -> None:
+def clone_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]) -> None:
     source = source.resolve()
     drop = {os.path.normcase(name) for name in drop}
     listed = {os.path.normcase(name) for name in paths}
@@ -171,12 +353,21 @@ def copy_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str])
         name = os.path.normcase(path.as_posix())
         return (name in listed and name not in drop
                 and not {part.lower() for part in path.parts} &
-                {".git", ".agents", ".agent", "_agents", "_agent", ".gemini"}
-                and path.name.lower() not in {"agents.md", "gemini.md", "claude.md"})
+                {".git", ".agents", ".agent", "_agents", "_agent", ".gemini"})
 
     if dest.exists():
-        shutil.rmtree(dest)
+        shutil.rmtree(dest, onerror=_remove_readonly)
     dest.mkdir(mode=0o700, parents=True)
+    with TemporaryDirectory() as tmp, clean_git(Path(tmp), checkout=source):
+        # Fill the index without materializing files that the overlay must exclude.
+        repo.run("git", "clone", "-q", "--no-local", "--no-hardlinks", "--no-checkout",
+                 str(source), str(dest)).check_returncode()
+        head = repo.run("git", "rev-parse", "--verify", "HEAD", cwd=source)
+        if head.returncode == 0:
+            if repo.run("git", "symbolic-ref", "-q", "HEAD", cwd=source).returncode == 1:
+                repo.run("git", "fetch", "-q", "origin", head.stdout.strip(), cwd=dest).check_returncode()
+                repo.run("git", "update-ref", "--no-deref", "HEAD", "FETCH_HEAD", cwd=dest).check_returncode()
+            repo.run("git", "read-tree", "HEAD", cwd=dest).check_returncode()
     for name in paths:
         path = Path(name)
         if path.anchor or ".." in path.parts or not allowed(path):
@@ -219,7 +410,8 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
                   sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
                   spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
     paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
-    copy_for_reading(checkout, copy, paths, sensitive(paths))
+    paths.extend(path.relative_to(checkout).as_posix() for path in (checkout / "forge-screens").glob("*.png"))
+    clone_for_reading(checkout, copy, paths, sensitive(paths))
     ran = {"model_kind": "review"}
     try:
         result = turn(top, item, prompt, cwd=copy, mode="read", model=model, effort=effort,
@@ -291,16 +483,20 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
     path = codex._item_file(top, target, ".json", "Grill")
     saved = codex.record(top, target, "Grill") if kind == "grill" else {}
     resume = (saved.get("antigravity") or {}).get("id")
-    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind == "explore" else nullcontext()) as scratch, \
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind in ("explore", "ask") else nullcontext()) as scratch, \
             repo.record_run(top, target, "read", family="antigravity", **models) as ran:
         cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
-        copy_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
+        clone_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
                       again=again or f"forge read {target}", ran=ran, exact_effort=exact_effort)
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
+            if resume:
+                codex._record(path, antigravity=None)
+                ran.pop("chat", None)
+                print("Antigravity could not load the saved conversation. Starting a fresh read.", flush=True)
             result = turn(top, target, fresh + suffix, **kwargs)
         finally:
             if kind == "grill" and ran.get("chat"):
@@ -330,24 +526,15 @@ def ready(cfg: dict, kind: str, design: bool) -> dict:
             else repo.worker_models(cfg, kind.lower(), "antigravity"))
 
 
-def _permission(params: dict, cwd: Path, mode: str, questions: list[str]) -> dict:
+def _permission(params: dict, mode: str, questions: list[str], tool_kinds: dict[str, str]) -> dict:
     tool = params["toolCall"]
     options = params["options"]
     if tool.get("toolCallId", "").startswith("interaction_"):
         names = ", ".join(option["name"] for option in options)
         questions.append(f"\n\nQuestion: {tool['title']} (options: {names})")
         return {"outcome": "cancelled"}
-    kind = tool.get("kind")
-    allow = mode == "full" or kind == "think"
-    if mode == "read" and kind in ("read", "search"):
-        locations = [location.get("path") for location in tool.get("locations", [])]
-        extra = [value for key, value in (tool.get("rawInput") or {}).items()
-                 if "path" in key.lower()]
-        try:
-            allow = bool(locations) and all(isinstance(path, str) and path
-                and (cwd / path).resolve().is_relative_to(cwd) for path in locations + extra)
-        except (OSError, RuntimeError, ValueError):
-            allow = False
+    kind = tool.get("kind") or tool_kinds.get(tool.get("toolCallId"))
+    allow = mode == "full" or kind in ("read", "search", "execute", "think")
     kinds = (("allow_always", "allow_once") if mode == "full" else ("allow_once",)) if allow else ("reject_once",)
     for option_kind in kinds:
         for option in options:
@@ -360,18 +547,29 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
          exact_effort: bool = False) -> dict:
+    with _profile_lock(again):
+        return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
+                     again=again, ran=ran, resume=resume, group=group, probe=probe,
+                     extract_json=extract_json, exact_effort=exact_effort)
+
+
+def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
+          effort: str, again: str, ran: dict, resume: str | None, group: bool,
+          probe: bool, extract_json: Callable[[str], dict] | None, exact_effort: bool) -> dict:
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
-    refused_tool, message_id = "", None
+    refused_tools: list[str] = []
+    message_id = None
     message_starts = [0]
     tool_names: dict[str, str] = {}
-    shell_calls: set[str] = set()
-    shell_refusal = "Shell commands are unavailable in read-only mode."
+    tool_kinds: dict[str, str] = {}
+    read_refusal = ("A tool was refused in read-only mode. File-writing tools, web tools, tool servers "
+                    "and destructive commands are blocked. Continue the original request using the "
+                    "supplied evidence and read-only commands and file tools in the repo copy.")
     unfinished = (("{detail}", "") if probe else
                   ("Antigravity ended its turn without finishing ({detail}); see {log}.", "{again}"))
     try:
-        cwd = cwd.resolve()
         folder = profile(top, mode, top if probe else cwd)
         program = shutil.which(PROGRAM)
         if not program:
@@ -379,8 +577,16 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
         command = [str(Path(program).absolute()), "acp", "--gemini-dir", str(folder)]
         if mode == "full":
             command.append("--dangerously-skip-permissions")
+        env = machine.worker_env()
+        if mode == "read":
+            # Git settings used to prepare evidence must not change the agent's shell.
+            for key, value in json.loads(env.pop(_GIT_PREPARATION_ENV, "{}")).items():
+                if value is None:
+                    env.pop(key, None)
+                else:
+                    env[key] = value
         with log.open("a", encoding="utf-8") as out, subprocess.Popen(
-            command, cwd=cwd, env=machine.worker_env(), stdin=subprocess.PIPE,
+            command, cwd=cwd, env=env, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=out, text=True, encoding="utf-8",
             **(codex.GROUP if group else {}),
         ) as process, machine.agent_process(process, log), _probe_deadline(process, probe):
@@ -392,7 +598,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 process.stdin.flush()
 
             def call(method: str, params: dict) -> dict:
-                nonlocal serial, refused_tool, message_id
+                nonlocal serial, message_id
                 serial += 1
                 send({"id": serial, "method": method, "params": params})
                 for line in process.stdout:
@@ -402,19 +608,20 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                     if name and "id" in message:
                         answer: dict[str, Any]
                         if name == "session/request_permission":
-                            outcome = _permission(data, cwd, mode, questions)
+                            outcome = _permission(data, mode, questions, tool_kinds)
                             tool = data["toolCall"]
                             tool_id = tool.get("toolCallId")
                             id_only = (mode == "read" and tool_id and not tool.get("kind")
                                        and not tool_id.startswith("interaction_"))
-                            if (kind == "review" or tool_id in shell_calls
+                            if (kind == "review" or kind == "ask" and not (tool_id or "").startswith("interaction_")
+                                    or tool_kinds.get(tool_id) == "execute"
                                     or id_only or mode == "read" and tool.get("kind") == "execute") and (
                                 outcome["outcome"] == "cancelled" or any(
                                 option["kind"] == "reject_once" and option["optionId"] == outcome.get("optionId")
                                 for option in data["options"]
                             )):
-                                refused_tool = (tool.get("title") or tool_names.get(tool_id) or tool_id
-                                                or tool.get("name") or tool.get("kind") or "unknown tool")
+                                refused_tools.append(tool.get("title") or tool_names.get(tool_id) or tool_id
+                                                     or tool.get("name") or tool.get("kind") or "unknown tool")
                                 message_starts.append(len(chunks))
                             answer = {"result": {"outcome": outcome}}
                         else:
@@ -430,18 +637,20 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                             chunks.append(update.get("content", {}).get("text", ""))
                         if mode == "read" and event in ("tool_call", "tool_call_update"):
                             tool_id = update.get("toolCallId")
-                            if tool_id and (update.get("kind") == "execute" or update.get("name") == "run_command"):
-                                shell_calls.add(tool_id)
+                            tool_kind = update.get("kind") or (
+                                "execute" if update.get("name") == "run_command" else None)
+                            if tool_id and tool_kind:
+                                tool_kinds[tool_id] = tool_kind
                             if event == "tool_call":
                                 message_starts.append(len(chunks))
                                 if tool_id and (title := update.get("title") or update.get("name")):
                                     tool_names[tool_id] = title
                             raw_output = update.get("rawOutput")
-                            if ((kind == "review" or tool_id in shell_calls)
+                            if ((kind in ("ask", "review") or tool_kinds.get(tool_id) == "execute")
                                     and update.get("status") == "failed" and isinstance(raw_output, str)
                                     and "permission check failed" in raw_output.lower()):
-                                refused_tool = (update.get("title") or tool_names.get(tool_id)
-                                                or update.get("name") or update.get("kind") or "unknown tool")
+                                refused_tools.append(update.get("title") or tool_names.get(tool_id)
+                                                     or update.get("name") or update.get("kind") or tool_id or "unknown tool")
                                 message_starts.append(len(chunks))
                         if event == "tool_call":
                             raw = update.get("rawInput") or {}
@@ -540,7 +749,7 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                 return result
 
             def review_report(result: dict) -> str:
-                if not (extract_json and refused_tool and result.get("stopReason") in ("end_turn", "cancelled")):
+                if not (extract_json and refused_tools and result.get("stopReason") in ("end_turn", "cancelled")):
                     return ""
                 # Tool calls can interrupt the text stream. Autoreview validates the report.
                 messages = ["".join(chunks[start:end]) for start, end in
@@ -554,33 +763,47 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
                         return text
                 return ""
 
-            if mode == "read":
-                prompt = shell_refusal + "\n\n" + prompt
             result = ask(prompt)
             report = review_report(result)
             # ACP permission requests can omit the tool kind.
             stop = result.get("stopReason")
-            retry = (not report if extract_json else stop == "cancelled"
+            retry = (not report if extract_json else kind == "ask" or stop == "cancelled"
                      or not "".join(chunks[message_starts[-1]:]).strip())
-            if refused_tool and stop in ("end_turn", "cancelled") and retry:
+            before_retry = len(refused_tools)
+            if refused_tools and stop in ("end_turn", "cancelled") and retry:
                 chunks.clear()
                 questions.clear()
                 message_starts[:] = [0]
                 message_id = None
-                result = ask(shell_refusal + " Continue the original request using the supplied evidence "
-                             "and the read-only file tools in the checkout copy."
+                result = ask(read_refusal
                              + (" Return the JSON review report specified in the original request." if extract_json else ""))
                 report = review_report(result)
+                if not extract_json and kind != "ask" and (
+                    len(refused_tools) > before_retry or not "".join(chunks).strip()
+                ):
+                    repo.refuse(unfinished, detail="a tool was refused", log=log, again=again)
             stop = result.get("stopReason")
-            if stop != "end_turn" and not (extract_json and refused_tool):
+            if kind == "ask" and stop == "end_turn":
+                if not "".join(chunks).strip():
+                    raise repo.Refused("Antigravity finished without answer text.", again)
+                if len(refused_tools) == before_retry:
+                    refused_tools.clear()
+                if refused_tools:
+                    raise repo.Refused("Antigravity could not finish the answer.", again)
+            if stop != "end_turn" and not (extract_json and refused_tools):
                 repo.refuse(unfinished, detail=stop or "no answer", log=log, again=again)
             process.stdin.close()
             response = {"session": chat, "text": "".join(chunks + questions), "stop": stop,
                         "model": current, "tokens": tokens}
-            if refused_tool:
-                response["refused_tool"] = " ".join(refused_tool.split()) or "unknown tool"
+            if refused_tools:
+                response["refused_tool"] = " ".join(refused_tools[-1].split()) or "unknown tool"
                 response["report"] = report
             return response
+    except repo.Refused as error:
+        if kind == "ask" and refused_tools:
+            names = dict.fromkeys(" ".join(name.split()) or "unknown tool" for name in refused_tools)
+            raise repo.Refused(f"Refused calls: {', '.join(names)}.\n{error}", "", error.code) from None
+        raise
     except (OSError, ValueError, KeyError, TypeError) as error:
         repo.refuse(unfinished, detail=str(error), log=log, again=again)
 

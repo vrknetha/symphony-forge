@@ -30,7 +30,7 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
         assert "resolve any unfinished merge in the item's checkout" in skill
     repo.git("add", "-A")
     # Seed an already landed upgrade, before a Forge item exists to own this setup.

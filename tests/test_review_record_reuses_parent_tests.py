@@ -27,7 +27,8 @@ def suite_runs(workflow, reuse):
 def merge_checkout(workflow):
     tests_job = workflow.split("\n  tests:\n", 1)[1].split("\n  net-lines:", 1)[0]
     checkout = tests_job.split("- uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
-    assert "ref:" not in checkout, "Full tests must keep GitHub's merge-result checkout"
+    assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in checkout
+    assert "persist-credentials: ${{ github.event_name == 'pull_request' }}" in checkout
     assert "HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}" in tests_job
     assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in tests_job
 

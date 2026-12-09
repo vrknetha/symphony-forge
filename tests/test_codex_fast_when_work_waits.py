@@ -174,6 +174,6 @@ def test_4_init_and_previous_release_upgrade_deliver_the_default_and_guidance(
     checked = repo.forge("doctor", cwd=client)
     assert "Codex Fast: off" in checked.stdout
     for host in (".codex", ".claude"):
-        skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (client / host / "skills/forge/settings-reference.md").read_text("utf-8")
         assert "codex_fast" in skill and '"off"' in skill and '"always"' in skill
         assert "every fix" in " ".join(skill.split())

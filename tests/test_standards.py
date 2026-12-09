@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from test_split_commands import callable_root_commands
 from test_task import story
 from test_worker import calls, install_claude
 
@@ -29,8 +30,8 @@ def _prose(text: str) -> list[str]:
 
 
 def test_36_client_apps_simple(repo, tmp_path):
-    # Forge's principles used to open every client's standards. They now stay in Forge's review
-    # rules, word for word from the spec; the shared page opens with the 11 client-app principles.
+    # Forge keeps a concise version of its principles in its own review rules.
+    # The shared page opens with the 11 client-app principles.
     assert len(PAGE.splitlines()) <= 320
     forge_principles = re.findall(r"^\d+\. (.+)$", SPEC.split("\n## Principles\n")[1].split("\n## ")[0],
                                   re.M)
@@ -41,7 +42,16 @@ def test_36_client_apps_simple(repo, tmp_path):
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     review_rules = agents.split("## Review rules\n")[1].split("\n## ")[0]
     forge_part = review_rules.split("### Forge's 13 principles\n")[1].split("\n### ")[0]
-    assert re.findall(r"^\d+\. (.+)$", forge_part, re.M) == forge_principles
+    summaries = re.findall(r"^\d+\. (.+)$", forge_part, re.M)
+    assert len(summaries) == len(forge_principles)
+    for summary, check in zip(summaries, (
+        "What changes for you", "`.factory` holds current state", "Name the problem and next action",
+        "Test each refusal message", "One behavior test per rule", "CI refactor ratchet",
+        "test each tool's boundary once", "three or fewer per story", "through both adapters",
+        "CI under five", "Review the board and pull request text", "revert to undo",
+        "task cycle time, owner touches per story and share of Forge-fix pull requests",
+    )):
+        assert check in summary
     assert "FORGE_LIVE_CODEX=1" in review_rules and "codex-smoke" in review_rules
     _, client_part, *_ = re.split(r"^## .*$", PAGE, flags=re.M)
     titles = re.findall(r"^\d+\. \*\*(.+?)\.\*\*", client_part, re.M)
@@ -96,9 +106,9 @@ def test_36_client_apps_simple(repo, tmp_path):
         brief = calls(log)[-1]["brief"]
         assert f"`{(ROOT / 'src/forge/standards.md').as_posix()}`" in brief, item
 
-    # The separate command page names every command exposed by help, and nothing else.
+    # The command page names every callable command, including internal routes.
     table: set[str] = set()
-    for name in re.search(r"\{([^}]+)\}", repo.forge("--help").stdout)[1].split(","):
+    for name in callable_root_commands(repo):
         # Only the commands section lists subcommands; option choices are not commands.
         subs = re.search(r"(?m)^commands:\n\s+\{([^}]+)\}", repo.forge(name, "--help").stdout)
         table |= {f"{name} {sub}" for sub in subs[1].split(",")} if subs else {name}

@@ -44,9 +44,10 @@ READ_NOTE = (
 )
 
 
-def _plan_stub(land) -> Path:
+def _plan_stub(land, *, bin_dir: Path | None = None) -> Path:
     """Make the installed Claude SDK stub act on the actual plan prompt and checkout."""
-    module = land.repo.bin / "claude_agent_sdk" / "__init__.py"
+    bin_dir = bin_dir or land.repo.bin
+    module = bin_dir / "claude_agent_sdk" / "__init__.py"
     original = module.read_text(encoding="utf-8")
     original = original.replace(
         'if options.permission_mode != "plan" and not int(os.environ.get("STUB_CLAUDE_EXIT", "0")):',
@@ -81,7 +82,7 @@ def _plan_stub(land) -> Path:
             before = plan.read_text("utf-8")
         title = before.splitlines()[0].removeprefix("# ").strip()
         person_line = next((line for line in before.splitlines() if line.startswith("Person added:")), "")
-        plan.write_text(
+        planned = (
             f"# {title}\n\n1 part · Risks: none · New moving parts: none\n\n"
             "## What changes for you\n\n"
             "- The basket screen spacing is clear. (Source: the owner's request)\n\n"
@@ -96,7 +97,16 @@ def _plan_stub(land) -> Path:
             f"| {key} | Adjust spacing | A readable basket screen | 1 | `basket.css` | `tests/test_runner_plans_a_story_to_approval.py` | | yes | |\n\n"
             "New moving parts: none\n\n## Notes\n\n"
             + (person_line + "\n\n" if person_line else "")
-            + "Writer choices: used one end-to-end task.\n", encoding="utf-8")
+            + "Writer choices: used one end-to-end task.\n")
+        if "### Question for the owner\n" in before:
+            owner_reply = before.partition("### Question for the owner\n")[2]
+            owner_reply = owner_reply.split("\n### ", 1)[0].strip()
+            planned += f"\n### Question for the owner\n\n{owner_reply}\n"
+        plan.write_text(planned, encoding="utf-8")
+        if os.environ.get("STUB_PLAN_QUESTION") and "### Question for the owner\n" not in before:
+            with plan.open("a", encoding="utf-8") as out:
+                out.write("\n### Question for the owner\n\nWhich parser should the plan use?\n")
+            result = "Question: Which parser should the plan use?"
     elif prompt.startswith("Answer the cold read for "):
         key = prompt.split()[5].rstrip(".")
         notes = Path("plans") / f"{key}.read.md"
@@ -128,7 +138,7 @@ def _plan_stub(land) -> Path:
     assert final in original
     original = original.replace(final, '    yield ResultMessage(session_id=session, result=result)')
     module.write_text(original.replace(marker, injected + marker), encoding="utf-8")
-    return land.repo.bin
+    return bin_dir
 
 
 def _reader_sequence(bin_dir: Path, folder: Path, outputs: list[str]) -> None:
@@ -151,6 +161,27 @@ def _runner_pids(tmp_path: Path) -> list[int]:
 
 
 def _process_running(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            error = ctypes.get_last_error()
+            if error == 87:  # ERROR_INVALID_PARAMETER: no process with that PID
+                return False
+            raise ctypes.WinError(error)
+        try:
+            result = kernel.WaitForSingleObject(handle, 0)
+            if result == 0xFFFFFFFF:  # WAIT_FAILED
+                raise ctypes.WinError(ctypes.get_last_error())
+            return result == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -188,10 +219,11 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
 """
     stub.write_text(stub.read_text("utf-8").replace(marker, marker + script), encoding="utf-8")
     reader = (Path(__file__).parent / "stubs/codex-app-server").read_text("utf-8")
-    marker = "def finish_turn(config, status, overloaded=False):\n"
-    reader = reader.replace(marker, marker + f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
+    marker = '    item = {"type": "agentMessage",'
+    assert marker in reader, "Codex stub no longer has the expected reply insertion point"
+    reader = reader.replace(marker, f'''    plan = pathlib.Path(os.environ["STUB_PLAN_PATH"])
     os.environ["STUB_CODEX_TEXT"] = "No findings.\\n" if "Kept the basket flow." in plan.read_text("utf-8") else {READ_NOTE!r}
-''')
+''' + marker, 1)
     _install(bin_dir, "codex-app-server", reader)
     monkeypatch.setenv("CODEX_BIN", str(bin_dir / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")))
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
@@ -217,7 +249,8 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
     assert "Disposition: keep Clarified the outcome." in notes and "No findings." in notes
 
 
-@pytest.mark.parametrize("source", ["dirty", "promoted", "renewed"])
+@pytest.mark.platform
+@pytest.mark.parametrize("source", ["dirty", "promoted", "renewed", "owner_answer"])
 def test_5_runner_resumes_planning_after_a_committed_change(
     source, land, tmp_path, monkeypatch, claude_payload,
 ):
@@ -237,6 +270,8 @@ def test_5_runner_resumes_planning_after_a_committed_change(
                     '{"why":"Baskets get lost","done_when":"A basket survives signing out"}\n')
         land.commit(fix, "basket.py", "SAVED = True\n")
         command = ["story", "new", "PLAN", "--from-fix", "keep-baskets"]
+    if source == "owner_answer":
+        monkeypatch.setenv("STUB_PLAN_QUESTION", "1")
     made = land.repo.forge(*command)
     assert made.returncode == 0, made.stdout + made.stderr
     folder = worktree(land.repo, "story/PLAN")
@@ -270,6 +305,21 @@ def test_5_runner_resumes_planning_after_a_committed_change(
     assert "<!--" not in doc.read_text("utf-8")
     if source == "dirty":
         assert "Person added: Keep this edit." in doc.read_text("utf-8")
+    if source == "owner_answer":
+        question = "Which parser should the plan use?"
+        content = doc.read_text("utf-8")
+        assert f"### Question for the owner\n\n{question}" in content
+        answer = content.replace(f"### Question for the owner\n\n{question}",
+                                 f"### Question for the owner\n\n{question}\n\nUse the existing parser.")
+        doc.write_text(answer, encoding="utf-8")
+        land.repo.git("add", "plans/PLAN.md", ".factory/stories/PLAN/story.json", cwd=folder)
+        land.repo.git("commit", "-q", "-m", "Answer the plan question", cwd=folder)
+        state_path = folder / ".factory/stories/PLAN/story.json"
+        wake(lambda: json.loads(state_path.read_text("utf-8"))["human_touches"] == 1)
+        assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
+        wake()
+        assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
+        assert "### Owner's answer" in doc.read_text("utf-8")
     if source == "renewed":
         monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         _approve(land, folder, doc.read_text("utf-8"), claude_payload, monkeypatch)
@@ -330,6 +380,30 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert "Choices made while answering notes:" in plan
     assert "Disposition: keep The plan now states the observable outcome." in notes
     assert "No findings." in notes and not state.get("approval")
+    # Check what each provider turn received. A revised plan uses a separate prompt.
+    turns = [json.loads(line) for line in (bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines()]
+    assert [turn["step"] for turn in turns] == [
+        "Write the plan for PLAN.", "Answer the cold read for PLAN.",
+    ]
+    sizing = (
+        "one demonstrable outcome", "1–3 short Done-when lines",
+        "4–8 hand-edited production files", "generated migrations, snapshots and Forge records",
+    )
+    for turn in turns:
+        prompt = " ".join(turn["prompt"].split())
+        for instruction in (*sizing, "250 new hand-written test lines", "can share setup",
+                            "already prove the same behaviour"):
+            assert instruction in prompt, (turn["step"], instruction)
+    reads = [json.loads(line)["prompt"] for line in
+             (bin_dir / "claude-calls.jsonl").read_text("utf-8").splitlines()]
+    assert len(reads) == 2
+    for read in reads:
+        prompt = " ".join(read.split())
+        assert "even when they fit in one Done-when line" in prompt
+        assert "name the separate outcomes and suggest a split" in prompt
+        assert "give advice when size alone is the concern" in prompt
+    for instruction in sizing:
+        assert instruction in " ".join(reads[0].split()), instruction
     first_read = land.repo.git(
         "log", "-1", "--format=%H", "--grep=^Save the cold read of PLAN$", cwd=folder
     )
@@ -341,13 +415,10 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert not task_folder.exists()
 
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1, notices
-        title = " ".join(notices[0])
-        assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
-        assert "ready" in title.lower(), title
+    assert len(notices) == 1, notices
+    title = " ".join(notices[0])
+    assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
+    assert "ready" in title.lower(), title
 
     # A fresh wake and a repeated idle pass do not rerun finished turns or notify again.
     turns_before = len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines())
@@ -437,11 +508,9 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     finished = doc.read_text("utf-8")
     assert "<!--" not in finished and "<Evidence," not in finished
     assert finished.count("| RESTART | Adjust spacing |") == 1
+    assert "Person added: Keep this edit." in land.repo.git("show", "HEAD:plans/RESTART.md", cwd=folder)
     assert _reader_count(bin_dir, folder) == 1
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
+    assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()

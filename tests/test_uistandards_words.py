@@ -47,11 +47,11 @@ def test_1_clients_receive_baseline_look_guards_and_operate(repo, gh, tmp_path, 
                      '2 to 4', 'partial data', 'industry', 'how often',
                      'work, read or persuade', 'brand words', 'brand files',
                      'DESIGN.md', 'document', '4.5 to 1', '3 to 1',
-                     '44', 'reduced motion', 'Operate mode', 'terracotta'):
+                     '44', 'reduced motion', 'terracotta'):
             assert rule in text, (host, rule)
-    for filename in ("brief.md", "review.md"):
-        text = " ".join((ROOT / "src/forge/templates" / filename).read_text(encoding="utf-8").split())
-        assert "App screens and prototypes use impeccable's Operate mode" in text
+    # Operate mode is now part of the common standards for builders and reviewers.
+    text = " ".join((ROOT / "src/forge/standards.md").read_text(encoding="utf-8").split())
+    assert "App screens and prototypes use impeccable's Operate mode" in text
     assert "Gate: UI standards" in (ROOT / "src/forge/templates/review.md").read_text(encoding="utf-8")
 
 

@@ -1,4 +1,6 @@
 """Reads bound new plans to six results; earlier approvals keep their contract."""
+from guide_text import guide_with_references
+
 import json
 import shutil
 import sys
@@ -27,7 +29,7 @@ def test_1_read_refuses_more_than_six_results_in_new_and_upgraded_clients(
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
-    initial_guides = [(client / host / "skills/forge/SKILL.md").read_text("utf-8")
+    initial_guides = [guide_with_references(client / host / "skills/forge/SKILL.md")
                       for host in (".codex", ".claude")]
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\nstage = "live"\n{GRILL}')
@@ -48,7 +50,7 @@ def test_1_read_refuses_more_than_six_results_in_new_and_upgraded_clients(
     assert not (repo.bin / "claude-calls.jsonl").exists()
     assert not (shop / "plans/SHOP.read.md").exists()
     for host in (".codex", ".claude"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = guide_with_references(repo.path / host / "skills/forge/SKILL.md")
         assert "at most six Done when items" in " ".join(guide.split())
     for guide in initial_guides:
         assert "at most six Done when items" in " ".join(guide.split())

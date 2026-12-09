@@ -11,29 +11,35 @@ import contextlib
 import json
 import os
 import re
-import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from forge import machine, repo, routing, sync
-
-if os.name == "nt":
-    import msvcrt
-else:
-    import fcntl
+from forge import sdk_env as sdk
+from forge.process_control import GROUP as GROUP
+from forge.process_control import _alive as _alive
+from forge.process_control import _dropped_if_dead as _dropped_if_dead
+from forge.process_control import _group_alive as _group_alive
+from forge.process_control import _legacy_identity as _legacy_identity
+from forge.process_control import _one_at_a_time as _one_at_a_time
+from forge.process_control import _stop as _stop
+from forge.process_control import _stop_tree as _stop_tree
+from forge.process_control import _try_lock as _try_lock
+from forge.process_control import _unlock as _unlock
+from forge.process_control import identity as identity
+from forge.process_control import kill_driver_group
+from forge.sdk_env import READY as READY
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
 SDK_PIN = "0.171.0"
 # Written last by the install, so a half-finished install never looks ready.
-READY = "forge-sdk-ready"
 # Loads the SDK and makes its client, which starts no server, to see it has the approval handler
 # Forge replaces. Then runs its bundled Codex program with --version (a missing program, a failing
 # one or a hang raises), and prints both package versions and what the program said.
@@ -53,8 +59,6 @@ GOOD = re.compile(re.escape(f"openai-codex {SDK_PIN}, openai-codex-cli-bin {SDK_
 # The driver the SDK's Python runs for one turn, in a process group of its own, so the driver, the
 # app-server it starts and whatever that starts can be stopped together.
 TURN = Path(__file__).with_name("codex_turn.py")
-GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
-         else {"start_new_session": True})
 # The Codex setting each key of a kind's [models] entry overrides. The app-server reads a dotted
 # key as a path, as `codex -c` does, so it sets one setting inside [agents] and keeps the rest.
 OVERRIDES = {"model": "model", "effort": "model_reasoning_effort",
@@ -123,13 +127,7 @@ TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 def sdk_env() -> Path:
     """The SDK's environment, with the user's other app data. XDG_DATA_HOME moves it."""
-    data = (os.environ.get("XDG_DATA_HOME") or os.environ.get("LOCALAPPDATA")
-            or Path.home() / ".local" / "share")
-    return Path(data) / "forge" / "codex-sdk" / f"openai-codex-{SDK_PIN}"
-
-
-def _python(env: Path) -> Path:
-    return env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return sdk.data_root() / "codex-sdk" / f"openai-codex-{SDK_PIN}"
 
 
 def sdk_problem(*, reuse: bool = False) -> str:
@@ -153,7 +151,7 @@ def sdk_problem(*, reuse: bool = False) -> str:
             problem = sdk_problem()
             _record(cache, marker=key, problem=problem)
             return problem
-    done = repo.run(str(_python(env)), "-c", PROBE)
+    done = repo.run(str(sdk.python(env)), "-c", PROBE)
     said = (done.stdout.strip() or done.stderr.strip()
             or f"it exited with status {done.returncode} without output").splitlines()[-1]
     if done.returncode or not GOOD.fullmatch(said):
@@ -165,16 +163,7 @@ def install() -> None:
     """Install the pinned SDK with uv into a fresh environment; the ready marker goes in last."""
     env = sdk_env()
     print(f"Installing the Codex SDK {SDK_PIN} into {env} with uv (about 300 MB).", flush=True)
-    (env / READY).unlink(missing_ok=True)
-    shutil.rmtree(env, ignore_errors=True)
-    env.parent.mkdir(parents=True, exist_ok=True)
-    for step in (["venv", "--python", "3.11", str(env)],
-                 ["pip", "install", "--python", str(_python(env)), f"openai-codex=={SDK_PIN}"]):
-        done = repo.run("uv", *step)
-        if done.returncode:
-            repo.refuse(REFUSALS["install"], step=step[0],
-                        said=(done.stderr or done.stdout or f"exit code {done.returncode}").strip())
-    (env / READY).write_text(SDK_PIN + "\n", encoding="utf-8")
+    sdk.install(env, "openai-codex", SDK_PIN, REFUSALS["install"])
     print(f"Installed the Codex SDK {SDK_PIN} in {env}.")
 
 
@@ -191,13 +180,13 @@ def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
 
 def installed() -> bool:
     """Whether the pinned SDK, which is how Forge runs Codex, is installed."""
-    return _python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
+    return sdk.python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
 
 
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     """The item's record: its Codex processes, conversation, checkout, approval, the commit its
     last turn started from, and HEAD when a turn last ended. A cold read's (Grill) is its own."""
-    saved = _json(_item_file(checkout, item, ".json", kind))
+    saved = _json(_item_file(checkout, item, ".json", kind, create=False))
     if kind == "Grill":
         from forge import story
         _, _, notes, _ = story._paths(item, checkout)
@@ -220,7 +209,7 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     if not (saved.get("native") or saved.get("pending")) and not (
             saved.get("conversation") or (saved.get("claude") or {}).get("id")) and not (
             chat.get("conversation") or (chat.get("claude") or {}).get("id")):
-        lines = sync.read(_item_file(checkout, item, ".log", kind)).splitlines()
+        lines = sync.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
         if lines:
             logged = json.loads(lines[-1])
             saved.update({key: logged[key] for key in ("conversation", "claude", "head")
@@ -437,7 +426,10 @@ def recover(checkout: Path, item: str) -> None:
     last = json.loads(lines[-1]) if lines else {"status": None}
     path = _item_file(checkout, item, ".json", "Fix")
     saved = record(checkout, item)
-    pending = saved.get("pending")  # a turn about to start, until its "started" line is logged
+    pending = saved.get("pending") or {}
+    # Older releases could leave a native round handout here after Claude finished.
+    if "kind" not in pending:
+        pending = None
     if "status" in last and not pending:
         return
     conversation = saved["conversation"] if "status" in last else last["conversation"]
@@ -540,7 +532,9 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         effort: str | None = None, fresh_prompt: str | None = None,
         design: bool = False, attach_request: dict[str, Any] | None = None,
         round_number: int | None = None,
-        on_thread: Callable[[str], None] | None = None) -> dict[str, Any]:
+        on_thread: Callable[[str], None] | None = None,
+        coordinator_notes: Callable[[], list[str]] | None = None,
+        same_thread: bool = False) -> dict[str, Any]:
     """Run the prompt as one turn in the checkout: on the conversation `thread` when Codex can
     resume it, else on a new one, and name the conversation `name`. A new one gets `fresh_prompt`
     when supplied. `fresh` says why it starts, and the conversation is recorded with the story's
@@ -580,6 +574,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         request["config"]["features.multi_agent"] = True
     if attach_request is not None:
         request.update(attach=True, **attach_request)
+    if same_thread:
+        request["same_thread"] = True
     if fresh_prompt is not None:
         request["fresh_prompt"] = fresh_prompt
     if model is not None:
@@ -607,7 +603,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                                      **({"round": round_number} if round_number is not None else {})))
     with activity as ran, \
             log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
-            [str(_python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
+            [str(sdk.python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace", env=(machine.worker_env() if command == "work" else
                                    {**os.environ, "FORGE_WORKER": "1"}), **GROUP) as driver:
@@ -639,6 +635,13 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                         break
                     _record(record, driver=started_by, app_server=None)
                     # One line, and stdin stays open: the driver ends its group once Forge's closes.
+                    if coordinator_notes:
+                        from forge import round_notes
+
+                        notes = coordinator_notes()
+                        for key in ("prompt", "fresh_prompt"):
+                            if key in request:
+                                request[key] = round_notes.append(request[key], notes)
                     driver.stdin.write(json.dumps(request) + "\n")
                     driver.stdin.flush()
                     text = ""
@@ -682,6 +685,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                                       **said["speed"])
                     text = ""
                 elif "thread" in said:
+                    if same_thread and (not said["continued"] or said["thread"] != thread):
+                        break
                     result["conversation"] = said["thread"]
                     continued = {"continued": said["continued"],
                                  "fresh_start": None if said["continued"] else fresh}
@@ -775,19 +780,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                 _stop_leftover(record)
                 driver.kill()  # not on record yet, it has started nothing
                 driver.wait()
-            if os.name != "nt":
-                # The group is Forge's own, and outlives its leader while anything runs in it, so
-                # this reaches an app-server the record can't name (a start time or command read
-                # wrong under load) after a driver that died without ending it.
-                stuck = False
-                with contextlib.suppress(OSError):
-                    os.killpg(driver.pid, signal.SIGKILL)
-                    for _ in range(300):  # SIGKILL only asks: wait until the group has no member
-                        os.killpg(driver.pid, 0)  # raises once none is left
-                        time.sleep(0.1)
-                    stuck = True  # thirty seconds on, a member still runs: don't claim it ended
-                if stuck:
-                    repo.refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
+            if os.name != "nt" and not kill_driver_group(driver.pid):
+                repo.refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
             ran["outcome"] = result.get("status") or "failed"
     if refused:
         repo.refuse(REFUSALS[refused], log=log, item=item, command=command,
@@ -820,14 +814,17 @@ def _append(path: Path, line: dict[str, Any]) -> None:
         out.write(json.dumps(line) + "\n")
 
 
-def _item_file(checkout: Path, item: str, suffix: str, kind: str) -> Path:
+def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
     """The item's record (.json), lock (.lock) or turn log (.log), in git's folder that every
-    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>."""
+    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>,
+    threads/story/<STORY>."""
     # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
     # a fix of one name never share a conversation.
-    folder = {"Grill": "read", "Ask": "ask"}.get(kind) or ("task" if "/" in item else "fix")
-    path = repo.forge_dir(checkout) / "threads" / folder / f"{item}{suffix}"
-    path.parent.mkdir(parents=True, exist_ok=True)
+    folder = {"Grill": "read", "Ask": "ask", "Plan": "story"}.get(kind) or ("task" if "/" in item else "fix")
+    forge_dir = repo.forge_dir(checkout) if create else repo._common_path(checkout) / "forge"
+    path = forge_dir / "threads" / folder / f"{item}{suffix}"
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -842,7 +839,7 @@ def _json(path: Path) -> dict[str, Any]:
 
 def _record(path: Path, **fields: Any) -> None:
     """Add fields to the item's record through a temporary file and a rename, so it stays whole."""
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(".lock.tmp" if path.suffix == ".lock" else ".tmp")
     tmp.write_text(json.dumps({**_json(path), **fields}, indent=2) + "\n", encoding="utf-8")
     for wait in (0.05,) * 40 + (0,):  # Windows refuses the rename while a reader has the file open
         try:
@@ -852,77 +849,6 @@ def _record(path: Path, **fields: Any) -> None:
                 tmp.unlink(missing_ok=True)
                 repo.refuse(REFUSALS["record"], record=path)
             time.sleep(wait)
-
-
-def identity(pid: int) -> dict[str, Any] | None:
-    """A running process by its id, start time and command, so a reused id never passes for it.
-
-    None when no process has the id. Only the id when Forge can't read the rest: that matches no
-    record, and its owner counts as running.
-    """
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE, *([ctypes.POINTER(wintypes.FILETIME)] * 4))
-        kernel32.GetProcessTimes.restype = wintypes.BOOL
-        kernel32.QueryFullProcessImageNameW.argtypes = (wintypes.HANDLE, wintypes.DWORD,
-                                                        wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
-        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
-        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
-        kernel32.CloseHandle.restype = wintypes.BOOL
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return None if ctypes.get_last_error() == 87 else {"pid": pid}  # invalid process id
-        try:
-            created, exited, kernel, user = (wintypes.FILETIME() for _ in range(4))
-            if not kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
-                                            ctypes.byref(kernel), ctypes.byref(user)):
-                return {"pid": pid}
-            if exited.dwLowDateTime or exited.dwHighDateTime:
-                return None
-            path = ctypes.create_unicode_buffer(32768)
-            size = wintypes.DWORD(len(path))
-            if not kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)) or not path.value:
-                return {"pid": pid}
-            started = str((created.dwHighDateTime << 32) | created.dwLowDateTime)
-            return {"pid": pid, "started": started, "command": path.value}
-        finally:
-            kernel32.CloseHandle(handle)
-    done = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-ww", "-o",
-                    "stat=,lstart=,command=", "-p", str(pid))  # -ww: whole command
-    gone = done.returncode == 1 and not (done.stdout + done.stderr).strip()
-    fields = done.stdout.split(None, 1)
-    if not done.returncode and fields and fields[0].startswith("Z"):
-        return None
-    *start, command = (fields[1] if len(fields) > 1 else "").split(None, 5) or [""]
-    started = " ".join(start)
-    if gone:
-        return None
-    if done.returncode or not started.strip() or not command.strip():
-        return {"pid": pid}
-    return {"pid": pid, "started": "UTC " + started.strip(), "command": command.strip()}
-
-
-def _legacy_identity(recorded: dict[str, Any]) -> bool:
-    # Older POSIX text has no timezone: it cannot prove a PID was reused or is safe to signal.
-    started = str(recorded.get("started", ""))
-    return os.name != "nt" and len(started.split()) == 5
-
-
-def _alive(recorded: dict[str, Any]) -> bool | None:
-    """Whether the recorded process still runs: False once its id is free or another process has
-    it, None when Forge can't tell, which counts as running. It goes by id and start time: a
-    program that starts itself again (`env`, a macOS framework Python) keeps both but changes its
-    command, so a record made right after it started must still match once it runs."""
-    pid = recorded.get("pid")
-    now = identity(pid) if isinstance(pid, int) else {}
-    if now is not None and ("command" not in now or _legacy_identity(recorded)):
-        return None
-    return now is not None and now["started"] == recorded.get("started")
 
 
 def _stop_leftover(record: Path) -> tuple[bool, int | None]:
@@ -947,226 +873,16 @@ def _stop_leftover(record: Path) -> tuple[bool, int | None]:
     return stopped, unknown
 
 
-def _group_alive(pid: int) -> bool | None:
-    """A group is ended only when every non-zombie member has ended, not just its leader."""
-    listed = repo.run("ps", "-axo", "pgid=,stat=")
-    if listed.returncode:
-        return None
-    return any(int(fields[0]) == pid and not fields[1].startswith("Z")
-               for line in listed.stdout.splitlines() if len(fields := line.split()) == 2)
+def hold(checkout: Path, item: str, kind: str, *, notes: bool = False) -> contextlib.AbstractContextManager[None]:
+    from forge import round_notes
+
+    return round_notes.hold(checkout, item, kind, notes=notes)
 
 
-def _stop_tree(recorded: dict[str, Any]) -> bool:
-    """Stop an ungrouped run without signalling the terminal's shared process group."""
-    targets = {recorded["pid"]: recorded}
-    frozen = []
-    try:
-        deadline = time.monotonic() + 5
-        while True:
-            for pid, process in targets.items():
-                if pid not in frozen:
-                    live = _alive(process)
-                    if live is None:
-                        return False
-                    if live:
-                        os.kill(pid, signal.SIGSTOP)
-                        frozen.append(pid)
-            listed = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-axo",
-                              "pid=,ppid=,lstart=,stat=")
-            if listed.returncode:
-                return False
-            rows = [parts for line in listed.stdout.splitlines()
-                    if len(parts := line.split()) == 8 and not parts[7].startswith("Z")]
-            parents = {int(parts[0]) for parts in rows if int(parts[0]) in targets
-                       and "UTC " + " ".join(parts[2:7]) == targets[int(parts[0])].get("started")}
-            children = [parts for parts in rows if int(parts[1]) in parents and int(parts[0]) not in targets]
-            if not children:
-                break
-            if time.monotonic() > deadline:
-                return False
-            for parts in children:
-                targets[int(parts[0])] = {"pid": int(parts[0]), "started": "UTC " + " ".join(parts[2:7])}
-        # Keep identities after parents exit and their descendants are reparented.
-        # Kill while frozen: a termination handler must not fork an untracked child.
-        for pid, process in reversed(list(targets.items())):
-            if _alive(process) is True:
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(pid, signal.SIGKILL)
-        for _ in range(50):
-            listed = repo.run("ps", "-axo", "pid=,stat=")
-            if listed.returncode:
-                return False
-            live = {int(parts[0]) for line in listed.stdout.splitlines()
-                    if len(parts := line.split()) == 2 and not parts[1].startswith("Z")}
-            if all(pid not in live or _alive(process) is False for pid, process in targets.items()):
-                return True
-            time.sleep(0.1)
-        return False
-    except OSError:
-        return False
-    finally:
-        for pid in frozen:
-            if _alive(targets[pid]) is True:
-                with contextlib.suppress(OSError):
-                    os.kill(pid, signal.SIGCONT)
+def _take(lock: Path, me: dict[str, Any], *, notes: bool = False) -> tuple[dict[str, Any], bool | None] | None:
+    from forge import round_notes
 
-
-def _stop(recorded: dict[str, Any], group: bool) -> bool:
-    """Stop a process, with its process group when `group`, and wait until it has gone: SIGTERM,
-    then SIGKILL five seconds on. On Windows taskkill ends it and everything it started."""
-    pid = recorded["pid"]
-    if os.name != "nt":
-        try:
-            group = group and os.getpgid(pid) == pid
-        except ProcessLookupError:
-            pass  # A dedicated group can outlive its leader.
-        except OSError:
-            return False
-        if not group:
-            return _stop_tree(recorded)
-    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
-        with contextlib.suppress(OSError):  # it may have ended on its own meanwhile
-            if os.name == "nt":
-                repo.run("taskkill", "/T", "/F", "/PID", str(pid))
-            elif group:
-                os.killpg(pid, sig)
-                os.killpg(pid, signal.SIGCONT)  # a stopped member acts on it too
-            else:
-                os.kill(pid, sig)
-        for _ in range(50):
-            if (_group_alive(pid) if group and os.name != "nt" else _alive(recorded)) is False:
-                return True
-            time.sleep(0.1)
-    return False
-
-
-@contextlib.contextmanager
-def hold(checkout: Path, item: str, kind: str) -> Iterator[None]:
-    """One forge work, or cold read, per item: take the item's lock, which holds this process's
-    identity, stop the Codex processes an earlier call left, and on the way out stop this call's
-    if any still run and give the lock back. A lock whose owner is gone is cleared; a live one
-    refuses."""
-    lock, record = (_item_file(checkout, item, suffix, kind) for suffix in (".lock", ".json"))
-    command = "read" if kind == "Grill" else "work"
-    # This release's runs commit their own chat to their branch, so sync can leave them be.
-    held = _take(lock, {**(identity(os.getpid()) or {"pid": os.getpid()}), "saves_chat": True})
-    if held:
-        owner, alive = held
-        repo.refuse(REFUSALS["busy" if alive else "unknown"], pid=owner.get("pid"), lock=lock,
-                    item=item, command=command)
-    try:
-        _, unknown = _stop_leftover(record)
-        if unknown:  # its record stays, so a later call can still stop it
-            repo.refuse(REFUSALS["leftover"], pid=unknown, item=item, command=command)
-        yield
-    finally:
-        _stop_leftover(record)
-        lock.unlink(missing_ok=True)
-
-
-def _take(lock: Path, me: dict[str, Any]) -> tuple[dict[str, Any], bool | None] | None:
-    """Take the lock for `me` by an exclusive create, clearing a stale one first. None once taken;
-    else the owner keeping it, and True, or None when Forge can't tell, which counts as running."""
-    from forge import native
-
-    with _one_at_a_time(lock):
-        if lock.exists():
-            owner = _json(lock)
-            alive = native.lock_alive(lock)
-            if alive is not False:
-                return owner, alive
-            lock.unlink(missing_ok=True)
-        if "command" not in me:  # a lock no one else could check would pass for a stale one
-            return me, None
-        with lock.open("x", encoding="utf-8") as out:  # created only if it isn't there
-            json.dump(me, out)
-        return None
-
-
-@contextlib.contextmanager
-def _one_at_a_time(lock: Path) -> Iterator[None]:
-    """Hold the lock's guard file while a call checks, clears or takes the lock, so two calls that
-    find one stale lock never both clear it, and one clears another's new lock. The system lets
-    go of the guard when its holder ends, however it ends, so it is never stale itself."""
-    with lock.with_suffix(".guard").open("ab") as guard:
-        if os.name != "nt":
-            fcntl.flock(guard, fcntl.LOCK_EX)
-            yield
-            return
-        guard.seek(0)
-        while True:  # LK_LOCK gives up after ten seconds
-            try:
-                msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
-                break
-            except OSError:
-                pass
-        try:
-            yield
-        finally:
-            guard.seek(0)
-            msvcrt.locking(guard.fileno(), msvcrt.LK_UNLCK, 1)
-
-
-@contextlib.contextmanager
-def in_line(folder: Path, waiting: Callable[[int], str]) -> Iterator[None]:
-    """Wait for this call's turn in `folder`'s line, first come, first served, then hold the turn
-    while the body runs. Each place is a numbered ticket file its holder keeps locked; the system
-    lets go of a dead holder's lock, and the next call that looks drops its ticket. Prints
-    `waiting(places ahead)` when the wait starts and each time that number changes."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with _one_at_a_time(folder / "line"):
-        tickets = sorted(folder.glob("*.ticket"))
-        mine = folder / f"{int(tickets[-1].stem) + 1 if tickets else 1:012d}.ticket"
-        handle = mine.open("ab")
-        _try_lock(handle)  # a new number, so no one else holds it
-    try:
-        said = 0
-        while True:
-            with _one_at_a_time(folder / "line"):
-                ahead = [ticket for ticket in sorted(folder.glob("*.ticket"))
-                         if ticket < mine and not _dropped_if_dead(ticket)]
-            if not ahead:
-                break
-            if len(ahead) != said:
-                said = len(ahead)
-                print(waiting(said), flush=True)
-            # ponytail: polls the line four times a second; fine for a few dozen closes
-            time.sleep(0.25)
-        yield
-    finally:  # under the guard, so no one drops this ticket and reuses its number meanwhile
-        with _one_at_a_time(folder / "line"):
-            _unlock(handle)
-            handle.close()
-            mine.unlink(missing_ok=True)
-
-
-def _dropped_if_dead(ticket: Path) -> bool:
-    """Delete a ticket whose holder has ended, which is when its lock is free. True if deleted."""
-    with ticket.open("ab") as handle:
-        if not _try_lock(handle):
-            return False
-        _unlock(handle)
-    ticket.unlink(missing_ok=True)
-    return True
-
-
-def _try_lock(handle: Any) -> bool:
-    try:
-        if os.name == "nt":
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except OSError:
-        return False
-
-
-def _unlock(handle: Any) -> None:
-    """Windows wants its lock let go before the file closes; elsewhere closing lets go."""
-    if os.name == "nt":
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    return round_notes.acquire(lock, me, notes=notes)
 
 
 def tidy(checkout: Path) -> list[str]:

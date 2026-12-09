@@ -367,7 +367,7 @@ def test_5_coordinator_guide_explains_chat_continuity(repo, gh, tmp_path, adopte
     folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".codex", ".claude"):
-        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (folder / host / "skills/forge/run-reference.md").read_text("utf-8")
         for sentence in (
                 "Each task and fix keeps the same worker chat for each tool until merge.",
                 "Later rounds resume it after model or effort changes, restarts, missing local records or a fresh worktree.",

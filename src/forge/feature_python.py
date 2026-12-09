@@ -4,20 +4,13 @@ from __future__ import annotations
 import ast
 import json
 import re
+import textwrap
 from pathlib import Path
 from typing import Any
 
+from .feature_api import _feature_mcp, _replace, _snake
+
 STARTER_PYTHON = Path(__file__).parent / "templates/starter-python"
-MARKER = re.compile(
-    r"(?P<indent>^[ \t]*)# forge:feature:(?P<name>[\w-]+):start\n"
-    r".*?^[ \t]*# forge:feature:(?P=name):end\n?",
-    re.M | re.S,
-)
-
-
-def _snake(value: str) -> str:
-    value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
-    return re.sub(r"-+", "_", value).lower()
 
 
 def _pascal(value: str) -> str:
@@ -39,51 +32,27 @@ def _literal(value: Any) -> str:
 
 
 def _replace_mark(text: str, name: str, body: str) -> str:
-    marker = re.compile(
-        rf"(?P<indent>^[ \t]*)# forge:feature:{re.escape(name)}:start\n"
-        rf".*?^[ \t]*# forge:feature:{re.escape(name)}:end\n?",
-        re.M | re.S,
-    )
-    matches = list(marker.finditer(text))
-    if len(matches) != 1:
-        raise ValueError(f"The Python projects starter needs one {name} feature marker.")
-    match = matches[0]
-    indent = match["indent"]
-    lines = [indent + line if line else "" for line in body.rstrip("\n").splitlines()]
-    return text[: match.start()] + "\n".join(lines) + "\n" + text[match.end() :]
+    return _replace(text, name, body, source="Python projects starter")
 
 
 def _remove_marks(text: str) -> str:
     return re.sub(r"^[ \t]*# forge:feature:[\w-]+:(?:start|end)\n", "", text, flags=re.M)
 
 
-def _feature_mcp(text: str, include: bool) -> str:
-    """Keep agent tools and retry keys when the app ships both helpers."""
-    matches = [match for match in MARKER.finditer(text) if match["name"] in {"mcp", "mcp-cases", "retry-key"}]
-    for match in reversed(matches):
-        lines = match.group(0).splitlines(keepends=True)
-        replacement = "".join(lines[1:-1]) if include else ""
-        text = text[: match.start()] + replacement + text[match.end() :]
-    return text
-
-
 def _python_rename(text: str, one: str, plural: str) -> str:
     module, singular = _snake(plural), _snake(one)
-    text = text.replace("PROJECT_PERMISSIONS", singular.upper() + "_PERMISSIONS")
-    text = text.replace("PROJECT_CSV_COLUMNS", module.upper() + "_CSV_COLUMNS")
-    for old, new in (
-        ("PROJECTS", module.upper()),
-        ("PROJECT", singular.upper()),
-        ("Projects", _pascal(plural)),
-        ("Project", _pascal(one)),
-        ("projects", module),
-        ("project", singular),
-    ):
-        text = text.replace(old, new)
-    text = text.replace("list_projects", f"list_{module}")
-    text = text.replace("export_projects", f"export_{module}")
-    text = text.replace("create_project", f"create_{singular}")
-    text = text.replace("project_id", f"{singular}_id")
+    names = {
+        "PROJECT_CSV_COLUMNS": module.upper() + "_CSV_COLUMNS",
+        "PROJECTS": module.upper(),
+        "PROJECT": singular.upper(),
+        "Projects": _pascal(plural),
+        "Project": _pascal(one),
+        "projects": module,
+        "project": singular,
+    }
+    text = re.sub(
+        r"PROJECT_CSV_COLUMNS|PROJECTS?|Projects?|projects?", lambda match: names[match[0]], text
+    )
     text = text.replace(f'"/api/v1/{module}', f'"/api/v1/{plural}')
     text = text.replace(f'"{module}.csv"', f'"{plural}.csv"')
     text = text.replace(
@@ -538,7 +507,7 @@ def _service_source(
     fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any], root: Path,
     *, include_mcp: bool,
 ) -> str:
-    model, module = _pascal(one), _snake(plural)
+    model = _pascal(one)
     definitions = kinds["kinds"]
     name_field = next(field for field in fields if field["kind"] == "text" and not field.get("optional"))
     search_field = next(field for field in fields if field["kind"] in ("text", "email"))
@@ -621,7 +590,7 @@ def _service_source(
             "            if linked.deleted_at_utc is not None:",
             f"                self._link_not_found({_literal(field['column'])})",
         ])
-    link_body = "\n".join(check_links) if check_links else "        return None"
+    link_body = "\n".join(check_links)
     data_fields = "\n".join(inputs_create)
     assigns = "\n".join(inputs_update)
     sort_attrs = "\n".join(f"    {_literal(key)}: {_literal(attr)}," for key, attr in sort_columns.items())
@@ -668,292 +637,19 @@ def _service_source(
             "                return text, UUID(cursor_id)",
         ])
     parsers = "\n".join(cursor_parsers)
-    search_import = "date" if any(field["kind"] == "date" for field in fields) else None
-    import_lines = [
-        "import base64",
-        "import binascii",
-        "import json",
-        "from collections.abc import Callable, Sequence" if include_mcp else "from collections.abc import Sequence",
-        "from datetime import UTC, datetime" + (", date" if search_import else ""),
-        "from decimal import Decimal, InvalidOperation" if "decimal" in sort_types.values() else "from decimal import Decimal",
-        "from typing import Any, NoReturn",
-        "from uuid import UUID, uuid7",
-        "",
-        "from sqlalchemy import and_, func, literal, or_, select",
-        "from sqlalchemy.orm import Session as DbSession",
-        "",
-        "from app.auth import account_emails",
-        "from app.core import AccountPrincipal, ApiError, has_permission"
-        + (", DEFAULT_CURRENCY" if money_fields else ""),
-        "from app.history import HistoryEntry, HistoryService, Subject",
-        *links,
-        f"from app.{module}.models import {model} as Model",
-        f"from app.{module}.permissions import {_snake(one).upper()}_PERMISSIONS",
-        f"from app.{module}.schema import (",
-        f"    {model},",
-        f"    {model}ExportQuery,",
-        f"    {model}Input,",
-        f"    {model}ListQuery,",
-        f"    {model}ListResponse,",
-        f"    {model}Paging,",
-        ")",
-        "",
-    ]
-    import_lines = [line for line in import_lines if line is not None]
-    source = '''{imports}
-# The changes route returns this many entries, newest first.
-RECENT_CHANGES = 5
-TOTAL_CAP = 10_000
-SORT_COLUMNS: dict[str, Any] = {{
-{sort_columns}
-}}
-SORT_ATTRIBUTES = {{
-{sort_attributes}
-}}
-NULLABLE_SORT_FIELDS = {nullable}
-FIELD_LABELS = {field_labels}
-DECIMAL_FIELDS = {decimal_fields}
-MONEY_FIELDS = {money_fields}
-NAME_ATTRIBUTE = {name_attr}
-STORED_FIELDS = tuple(
-    name
-    for name in {model}.model_fields
-    if name not in {{"created_by_email", "modified_by_email", "deleted_by_email"}}
-)
-
-
-def _encode_cursor(sort_by: str, item: Model) -> str:
-    value = getattr(item, SORT_ATTRIBUTES[sort_by])
-    text = value.isoformat() if hasattr(value, "isoformat") else str(value)
-    raw = json.dumps(
-        [sort_by, text if value is not None else None, str(item.id)], ensure_ascii=False
-    ).encode()
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-
-
-def _decode_cursor(sort_by: str, cursor: str, field: str) -> tuple[Any, UUID]:
-    try:
-        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
-        cursor_sort, text, cursor_id = json.loads(raw)
-        if (
-            cursor_sort == sort_by
-            and (text is None or isinstance(text, str))
-            and isinstance(cursor_id, str)
-        ):
-            if text is None:
-                if sort_by in NULLABLE_SORT_FIELDS:
-                    return None, UUID(cursor_id)
-                raise ValueError()
-{cursor_parsers}
-    except ({cursor_errors}):
-        pass
-    raise ApiError(
-        400,
-        "VALIDATION_ERROR",
-        "Check the fields and try again.",
-        {{
-            "fieldErrors": [
-                {{"field": field, "reason": "Open the first page of the list again."}}
-            ]
-        }},
-    )
-
-
-def _change_summary(item: Model, input_data: {model}Input) -> str:
-    changes: list[str] = []
-    for field, label in FIELD_LABELS.items():
-        before, after = getattr(item, field), getattr(input_data, field)
-        if field in DECIMAL_FIELDS and after is not None:
-            after = Decimal(after)
-        if before != after:
-            if field in MONEY_FIELDS:
-                currency = getattr(item, field + "_currency")
-                before = f"{{currency}} {{before}}" if before is not None else before
-                after = f"{{currency}} {{after}}" if after is not None else after
-            changes.append(f"{{label}} changed from {{before}} to {{after}}")
-    return "; ".join(changes)
-
-
-def _search_pattern(term: str) -> str:
-    escaped = term.replace("\\\\", "\\\\\\\\").replace("%", "\\\\%").replace("_", "\\\\_")
-    return f"%{{escaped}}%"
-
-
-def _sees_deleted(account: AccountPrincipal) -> bool:
-    return has_permission(account.role, {permission}.restore)
-
-
-def _filters(account: AccountPrincipal, query: {model}ExportQuery) -> list[Any]:
-    filters: list[Any] = [Model.organisation_id == account.organisation_id]
-    if not (query.deleted == "yes" and _sees_deleted(account)):
-        filters.append(Model.deleted_at_utc.is_(None))
-    if query.search:
-        filters.append({search_clause})
-{filter_body}
-    return filters
-
-
-class {model}Service:
-    def __init__(
-        self,
-        db: DbSession,
-        # forge:feature:mcp:start
-        after_create: Callable[[DbSession, UUID], None] | None = None,
-        # forge:feature:mcp:end
-    ) -> None:
-        self.db = db
-        self.history = HistoryService(db)
-        # forge:feature:mcp:start
-        self.after_create = after_create
-        # forge:feature:mcp:end
-
-    def _responses(self, items: Sequence[Model]) -> list[{model}]:
-        emails = account_emails(
-            self.db,
-            {{
-                account_id
-                for item in items
-                for account_id in (
-                    item.created_by_account_id,
-                    item.modified_by_account_id,
-                    item.deleted_by_account_id,
-                )
-                if account_id is not None
-            }},
-        )
-        return [
-            {model}.model_validate(
-                {{
-                    name: str(value)
-                    if name in DECIMAL_FIELDS and value is not None
-                    else value
-                    for name in STORED_FIELDS
-                    for value in (getattr(item, name),)
-                }}
-                | {{
-                    "created_by_email": emails[item.created_by_account_id],
-                    "modified_by_email": emails[item.modified_by_account_id],
-                    "deleted_by_email": emails[item.deleted_by_account_id]
-                    if item.deleted_by_account_id
-                    else None,
-                }}
-            )
-            for item in items
-        ]
-
-    def _response(self, item: Model) -> {model}:
-        return self._responses([item])[0]
-
-    def list(
-        self, account: AccountPrincipal, query: {model}ListQuery
-    ) -> {model}ListResponse:
-        filters = _filters(account, query)
-        column = SORT_COLUMNS[query.sort_by]
-        backward = query.before is not None
-        cursor = query.before if backward else query.after
-        ascending = (query.sort_order == "asc") != backward
-        statement = select(Model).where(*filters)
-        if cursor is not None:
-            value, cursor_id = _decode_cursor(
-                query.sort_by, cursor, "before" if backward else "after"
-            )
-            if value is None:
-                ties = and_(
-                    column.is_(None),
-                    Model.id > cursor_id if ascending else Model.id < cursor_id,
-                )
-                statement = statement.where(
-                    or_(column.is_not(None), ties) if backward else ties
-                )
-            else:
-                bound_value = literal(value, type_=column.type)
-                beyond = column > bound_value if ascending else column < bound_value
-                ties = and_(
-                    column == value,
-                    Model.id > cursor_id if ascending else Model.id < cursor_id,
-                )
-                choices = [beyond, ties]
-                if not backward and query.sort_by in NULLABLE_SORT_FIELDS:
-                    choices.append(column.is_(None))
-                statement = statement.where(or_(*choices))
-        order_column = column.asc() if ascending else column.desc()
-        order_column = (
-            order_column.nulls_first()
-            if backward and query.sort_by in NULLABLE_SORT_FIELDS
-            else order_column.nulls_last()
-        )
-        rows = list(
-            self.db.scalars(
-                statement.order_by(
-                    order_column, Model.id.asc() if ascending else Model.id.desc()
-                ).limit(query.limit + 1)
-            ).all()
-        )
-        total = (
-            self.db.scalar(
-                select(func.count()).select_from(
-                    select(Model.id).where(*filters).limit(TOTAL_CAP + 1).subquery()
-                )
-            )
-            or 0
-        )
-        more = len(rows) > query.limit
-        page = rows[: query.limit]
-        if backward:
-            page.reverse()
-        has_next = bool(page) and (backward or more)
-        has_previous = bool(page) and (more if backward else cursor is not None)
-        return {model}ListResponse(
-            items=self._responses(page),
-            paging={model}Paging(
-                limit=query.limit,
-                next_cursor=_encode_cursor(query.sort_by, page[-1]) if has_next else None,
-                previous_cursor=_encode_cursor(query.sort_by, page[0]) if has_previous else None,
-                total=min(total, TOTAL_CAP),
-                total_capped=total > TOTAL_CAP,
-            ),
-        )
-
-    def list_all(
-        self, account: AccountPrincipal, query: {model}ExportQuery
-    ) -> Sequence[{model}]:
-        items = self.db.scalars(
-            select(Model)
-            .where(*_filters(account, query))
-            .order_by(Model.created_at_utc.desc(), Model.id.asc())
-        ).all()
-        return self._responses(items)
-
-    def _find(self, account: AccountPrincipal, item_id: UUID, *conditions: Any) -> Model:
-        item = self.db.scalar(
-            select(Model).where(
-                Model.id == item_id,
-                Model.organisation_id == account.organisation_id,
-                *conditions,
-            )
-        )
-        if item is None:
-            raise self._not_found()
-        return item
-
-    def _live(self, account: AccountPrincipal, item_id: UUID) -> Model:
-        return self._find(account, item_id, Model.deleted_at_utc.is_(None))
-
-    def _readable(self, account: AccountPrincipal, item_id: UUID) -> Model:
-        if _sees_deleted(account):
-            return self._find(account, item_id)
-        return self._live(account, item_id)
-
-    def get(self, account: AccountPrincipal, item_id: UUID) -> {model}:
-        return self._response(self._readable(account, item_id))
-
-    def changes(
-        self, account: AccountPrincipal, item_id: UUID
-    ) -> Sequence[HistoryEntry]:
-        self._readable(account, item_id)
-        return self.history.list_for_subject(account, item_id, RECENT_CHANGES)
-
-    def _check_links(
+    type_imports = []
+    if any(field["kind"] == "date" for field in fields):
+        type_imports.append("from datetime import date")
+    cursor_errors = "binascii.Error, ValueError, TypeError"
+    if decimal_fields:
+        type_imports.append("from decimal import InvalidOperation")
+        cursor_errors += ", InvalidOperation"
+    if money_fields:
+        type_imports.append("from app.core import DEFAULT_CURRENCY")
+    link_methods = ""
+    if check_links:
+        type_imports.append("from typing import NoReturn")
+        link_methods = f'''    def _check_links(
         self,
         account: AccountPrincipal,
         input_data: {model}Input,
@@ -975,101 +671,113 @@ class {model}Service:
                 ]
             }},
         )
-
-    def create(self, account: AccountPrincipal, input_data: {model}Input) -> {model}:
-        self._check_links(account, input_data)
-        item = Model(
-            id=uuid7(),
-            organisation_id=account.organisation_id,
-{create_fields}
-            created_by_account_id=account.id,
-            modified_by_account_id=account.id,
-        )
-        self.db.add(item)
-        self.history.record(
-            account,
-            "{module}.created",
-            "Created the {one}",
-            Subject(item.id, getattr(item, NAME_ATTRIBUTE)),
-        )
-        # forge:feature:mcp:start
-        if self.after_create is not None:
-            self.after_create(self.db, item.id)
-        # forge:feature:mcp:end
-        self.db.commit()
-        self.db.refresh(item)
-        return self._response(item)
-
-    def update(
-        self, account: AccountPrincipal, item_id: UUID, input_data: {model}Input
-    ) -> {model}:
-        self._check_links(account, input_data)
-        item = self._live(account, item_id)
-        summary = _change_summary(item, input_data)
-        # forge:feature:mcp:start
-        if not summary:
-            return self._response(item)
-        # forge:feature:mcp:end
-{update_fields}
-        item.modified_by_account_id = account.id
-        if summary:
-            self.history.record(
-                account,
-                "{module}.changed",
-                summary,
-                Subject(item.id, getattr(item, NAME_ATTRIBUTE)),
-            )
-        self.db.commit()
-        self.db.refresh(item)
-        return self._response(item)
-
-    def delete(self, account: AccountPrincipal, item_id: UUID) -> None:
-        item = self._live(account, item_id)
-        item.deleted_at_utc = datetime.now(UTC)
-        item.deleted_by_account_id = account.id
-        item.modified_by_account_id = account.id
-        self.history.record(
-            account,
-            "{module}.deleted",
-            "Deleted the {one}",
-            Subject(item.id, getattr(item, NAME_ATTRIBUTE)),
-        )
-        self.db.commit()
-
-    def restore(self, account: AccountPrincipal, item_id: UUID) -> {model}:
-        item = self._find(account, item_id, Model.deleted_at_utc.is_not(None))
-        item.deleted_at_utc = None
-        item.deleted_by_account_id = None
-        item.modified_by_account_id = account.id
-        self.history.record(
-            account,
-            "{module}.restored",
-            "Restored the {one}",
-            Subject(item.id, getattr(item, NAME_ATTRIBUTE)),
-        )
-        self.db.commit()
-        self.db.refresh(item)
-        return self._response(item)
-
-    @staticmethod
-    def _not_found() -> ApiError:
-        return ApiError(404, "{error_code}_NOT_FOUND", "The {one} was not found.")
 '''
-    rendered = source.format(
-        imports="\n".join(import_lines), sort_columns=sort_map,
-        sort_attributes=sort_attrs, nullable=nullable_set,
-        field_labels=labels_source, name_attr=_literal(_field_attr(name_field)),
-        cursor_parsers=parsers, model=model,
-        cursor_errors="binascii.Error, ValueError, TypeError" + (
-            ", InvalidOperation" if "decimal" in sort_types.values() else ""
-        ),
-        search_clause=search_clause, filter_body="\n".join(filter_lines),
-        link_body=link_body, create_fields=data_fields, update_fields=assigns,
-        decimal_fields=_literal(decimal_fields), money_fields=_literal(money_fields),
-        module=module, one=one.replace("-", " "), permission=_snake(one).upper() + "_PERMISSIONS",
-        error_code=_snake(one).upper(),
+    template = (STARTER_PYTHON / "apps/api/app/projects/service.py").read_text(encoding="utf-8")
+    # Generated history uses the feature's plural key. Projects keeps its original key.
+    template = _python_rename(
+        template.replace('"project.', '"projects.')
+        .replace("project_id", "item_id")
+        .replace("        *,\n        after_create", "        after_create"),
+        one,
+        plural,
     )
-    return _feature_mcp(rendered, include_mcp)
+    label = one.replace("-", " ")
+    template = template.replace(f'the {_snake(one)}"', f'the {label}"')
+    template = template.replace(f"The {_snake(one)} was not found.", f"The {label} was not found.")
+    check_link_calls = "self._check_links(account, input_data)" if check_links else ""
+    for name, body in (
+        ("collections-imports", "from collections.abc import Callable, Sequence"
+         if include_mcp else "from collections.abc import Sequence"),
+        ("type-imports", "\n".join(type_imports)),
+        ("link-imports", "\n".join(links)),
+        ("field-metadata", f"""SORT_COLUMNS: dict[str, Any] = {{
+{sort_map}
+}}
+SORT_ATTRIBUTES = {{
+{sort_attrs}
+}}
+NULLABLE_SORT_FIELDS = {nullable_set}
+FIELD_LABELS = {labels_source}
+DECIMAL_FIELDS = {decimal_fields!r}
+MONEY_FIELDS = {money_fields!r}
+NAME_ATTRIBUTE = {_literal(_field_attr(name_field))}"""),
+        ("cursor-parsers", textwrap.dedent(parsers)),
+        ("cursor-errors", f"except {cursor_errors}:"),
+        ("search", f"filters.append({search_clause})"),
+        ("filters", textwrap.dedent("\n".join(filter_lines))),
+        ("link-methods", textwrap.dedent(link_methods)),
+        ("create-links", check_link_calls),
+        ("update-links", check_link_calls),
+        ("create-fields", textwrap.dedent(data_fields)),
+        ("update-fields", textwrap.dedent(assigns)),
+    ):
+        template = _replace_mark(template, name, body)
+    return _feature_mcp(template, include_mcp)
+
+
+def _tool_fields(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
+    concise = [
+        _field_attr(field)
+        for field in fields
+        if kinds["kinds"][field["kind"]].get("column")
+    ]
+    links = {
+        _field_attr(field): field["target"]
+        for field in fields
+        if field["kind"] == "link"
+    }
+    label = _field_attr(
+        next(field for field in fields if field["kind"] == "text" and not field.get("optional"))
+    )
+    lines = [
+        f"label={_literal(label)},",
+        f"concise={concise!r},",
+        f"links={links!r},",
+        "hide=(),",
+    ]
+    if links:
+        lines.append("resolve=_resolve_link,")
+    return "\n".join(lines)
+
+
+def _link_imports(fields: list[dict[str, Any]], root: Path) -> str:
+    targets = sorted({field["target"] for field in fields if field["kind"] == "link"})
+    if not targets:
+        return ""
+    services = {target: _public_service(root, target) for target in targets}
+    imports = [
+        "from sqlalchemy.orm import Session as DbSession",
+        *(f"from app.{_snake(target)} import {service}" for target, service in services.items()),
+    ]
+    resolver = ["", "", "def _resolve_link(db: DbSession, token: str) -> object:"]
+    for target, service in services.items():
+        resolver.extend(
+            [
+                f"    if token == {_literal(target)}:",
+                f"        return {service}(db)",
+            ]
+        )
+    resolver.append('    raise ValueError("Unknown linked feature.")')
+    return "\n".join([*imports, *resolver])
+
+
+def _tools_source(
+    fields: list[dict[str, Any]],
+    one: str,
+    plural: str,
+    kinds: dict[str, Any],
+    root: Path,
+) -> str:
+    template = (STARTER_PYTHON / "apps/api/app/projects/tools.py").read_text(
+        encoding="utf-8"
+    )
+    template = _python_rename(template, one, plural)
+    module = _snake(plural)
+    template = template.replace(f'feature="{module}"', f'feature="{plural}"')
+    template = template.replace(f'api="{module}"', f'api="{plural}"')
+    template = _replace_mark(template, "tool-imports", _link_imports(fields, root))
+    template = _replace_mark(template, "tool-fields", _tool_fields(fields, kinds))
+    return _remove_marks(template)
 
 
 def render_feature_python(
@@ -1080,9 +788,8 @@ def render_feature_python(
     root: Path,
     *, include_mcp: bool = True,
 ) -> dict[str, str]:
-    from forge.feature_python_contracts import _schema_source, render_python_contracts
-    from forge.feature_python_tests import render_python_tests
-    from forge.feature_python_tools import render_feature_tools
+    from .feature_python_contracts import _schema_source, render_python_contracts
+    from .feature_python_tests import render_python_tests
 
     module = _snake(plural)
     migration_name, migration = _migration_source(fields, one, plural, kinds, root)
@@ -1103,5 +810,5 @@ def render_feature_python(
         ),
     }
     if include_mcp:
-        files[f"{api}/tools.py"] = render_feature_tools(fields, one, plural, kinds, root)
+        files[f"{api}/tools.py"] = _tools_source(fields, one, plural, kinds, root)
     return files

@@ -28,7 +28,7 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
     server, calls, answers = github
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    path = client / ".github/workflows/forge.yml"
+    path = client / ".github/workflows/forge-review.yml"
     job = "launch-full-suite"
     assert job in _jobs(path.read_text("utf-8"))
     done = "The check passes again"
@@ -45,17 +45,18 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
     _, steps = read_job(_jobs(path.read_text("utf-8"))[job])
     [step] = [step for step in steps if "run" in step]
     event_file = tmp_path / "event.json"
-    pr = {"merged": True, "merge_commit_sha": sha,
+    pr = {"merged_at": "2026-12-03T00:00:00Z", "merge_commit_sha": sha,
           "head": {"ref": branch, "repo": {"id": 7}},
           "base": {"ref": "main", "repo": {"id": 7}}}
-    event = {"action": "closed", "repository": {"id": 7, "default_branch": "main"},
-             "pull_request": pr}
+    event = {"ref": "refs/heads/main", "after": sha,
+             "repository": {"id": 7, "default_branch": "main"}}
     env = {**os.environ, **step["env"], "GH_TOKEN": "test-token", "GITHUB_API_URL": server,
            "FULL_WORKFLOW": json.loads(step["env"]["FULL_WORKFLOW"]),
                "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "acme/shop",
                "GITHUB_EVENT_PATH": str(event_file)}
     record_path = f"/repos/acme/shop/contents/.factory/fixes/{slug}.json"
     answers[record_path] = {"encoding": "base64", "content": base64.b64encode(record.encode()).decode()}
+    answers[f"/repos/acme/shop/commits/{sha}/pulls"] = [pr]
 
     def launch(attempt, payload):
         event_file.write_text(json.dumps(payload), encoding="utf-8")
@@ -68,9 +69,11 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
            "path": ".github/workflows/forge.yml"}
     answers["/repos/acme/shop/actions/runs/123"] = run
     answers["/repos/acme/shop/actions/runs/456"] = {**run, "path": ".github/workflows/smoke.yml"}
+    answers["/repos/acme/shop/actions/workflows/forge.yml/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
     launch("1", event)
     launch("2", event)
     dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
     expected = ("/repos/acme/shop/actions/workflows/forge.yml/dispatches",
-                "Bearer test-token", {"ref": "main"})
+                "Bearer test-token", {"ref": "main", "return_run_details": True})
     assert dispatched == ([expected] if dispatch else [])

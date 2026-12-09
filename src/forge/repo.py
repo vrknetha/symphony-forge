@@ -6,7 +6,6 @@ templates and raises its entries with refuse(). The CLI prints the problem, then
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -17,7 +16,6 @@ import sys
 import tempfile
 import time
 import tomllib
-import uuid
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -87,6 +85,17 @@ def refuse(entry: tuple[str, str], code: int = 1, **values: Any) -> NoReturn:
     raise Refused(fill(problem), fill(next_step), code, entry)
 
 
+def __getattr__(name: str) -> Any:
+    # Keep the repo entry points without loading history or run logging in Git hooks.
+    if name in ("blob_hash", "commit_log"):
+        from forge import git_objects
+        return getattr(git_objects, name)
+    if name in ("work_log", "record_timing", "record_event", "record_progress", "record_run"):
+        from forge import event_log
+        return getattr(event_log, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 # --- git -------------------------------------------------------------------------------
 
 
@@ -145,12 +154,6 @@ def command_fact(kind: Any, cwd: str | os.PathLike[str] | None, read):
     if key not in _command_cache:
         _command_cache[key] = read()
     return _command_cache[key]
-
-
-def blob_hash(text: str) -> str:
-    """What `git hash-object --stdin` prints for text, without a git process."""
-    data = text.encode("utf-8")
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 def read_blob(top: Path, name: str) -> str | None:
@@ -222,7 +225,7 @@ def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
 
 def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         input: str | None = None, env: dict[str, str] | None = None,
-        timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        timeout: float | None = None, retry_github: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a program without a shell. It is looked up on PATH, so .cmd shims work on Windows."""
     exe = shutil.which(args[0])
     if exe is None:
@@ -290,7 +293,15 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return snapshots[args]
     if args[0] == "gh":
         from forge import github
-        done = github.read(args, lambda: github.run(args, execute, cwd))
+        done = (github.request(args, lambda: github.run(args, execute, cwd))
+                if retry_github else github.run(args, execute, cwd))
+    elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
+        for pause in (2, 4, 8, None):
+            done = execute()
+            if pause is None or not done.returncode or not any(
+                    marker in done.stderr for marker in NETWORK):
+                break
+            time.sleep(pause)
     else:
         done = execute()
     if args[:3] == ("gh", "pr", "merge") and not done.returncode:
@@ -348,7 +359,7 @@ def resolve_commit(top: Path, ref: str) -> str:
 
 # Short network outages, as git and gh print them; the queue (land.py) starts a change again on them too.
 NETWORK = ("Could not resolve host", "i/o timeout", "Connection timed out", "Connection reset",
-           "error connecting to")
+           "Failed to connect to", "error connecting to")
 
 
 def quote(argument: object) -> str:
@@ -396,32 +407,6 @@ def generated_files(top: Path, paths: list[str], head: str = "") -> set[str]:
     return {path for path, value in zip(values[::3], values[2::3]) if value in ("set", "true")}
 
 
-def commit_log(top: Path, base: str, head: str = "HEAD") -> list[tuple[str, str, list[str]]]:
-    """Snapshot worker history once; close's later bookkeeping commits add no worker evidence."""
-    def key(ref):
-        return ("commits", top.resolve(), base, ref)
-
-    def read():
-        tip = resolve_commit(top, head)
-        return command_fact(key(tip), top, lambda: select(tip))
-
-    def select(tip):
-        commits = git("rev-list", "--no-merges", f"{base}..{tip}", cwd=top).splitlines()
-        # Commit contents are immutable even when a fetch changes range membership.
-        records = command_fact(("commit records", top.resolve()), top, dict)
-        missing = [sha for sha in commits if sha not in records]
-        log = (git("log", "--no-walk", "--format=%x00%x00%H%x00m%B",
-                   "--name-only", "-z", *missing, cwd=top) if missing else "")
-        for record in log.split("\0\0"):
-            if not record:
-                continue
-            sha, message, *paths = record.lstrip("\0").split("\0", 2)
-            files = [p for p in (paths[0].removeprefix("\n").split("\0") if paths else []) if p]
-            records[sha] = (sha, message.removeprefix("m"), files)
-        return [records[sha] for sha in commits]
-    return command_fact(key(head), top, read)
-
-
 def root(cwd: str | os.PathLike[str] | None = None) -> Path:
     """The top of the current checkout (a worktree's own folder inside a worktree)."""
     done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
@@ -458,44 +443,6 @@ def forge_dir(cwd: str | os.PathLike[str] | None = None) -> Path:
     return path
 
 
-def work_log(top: Path, item: str) -> Path:
-    """The item's work log in `.git/forge/`, where its worker's progress goes."""
-    return forge_dir(top) / f"work-{item.replace('/', '-')}.log"
-
-
-def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
-    """Append a best-effort timing in the shared, uncommitted Git directory."""
-    if worker_round is None:
-        worker_round = (read_state(item, top) or {}).get("round", 0)
-    line = {"item": item, "round": worker_round, "step": step, "start": start,
-            "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
-    if model:
-        line.update({key: model[key] for key in ("model", "effort") if key in model})
-    try:
-        with (forge_dir(top) / "timings.jsonl").open("a", encoding="utf-8") as out:
-            out.write(json.dumps(line) + "\n")
-    except OSError:
-        pass  # Timing is diagnostic; a full or unwritable Git directory must not fail the command.
-
-
-def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
-    """Write an occurrence once; consumers use its random id, never its text or timestamp."""
-    identity = str(uuid.uuid4())
-    if "round" not in fields:
-        fields["round"] = (read_state(item, top) or {}).get("round", 0)
-    line = {"id": identity, "item": item, "event": event, "at": now(), **fields}
-    from forge import event_log
-    event_log.append(top, line)
-    return identity
-
-
-def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
-    """Coalesce a run's live updates into at most one record per ten seconds."""
-    from forge import event_log
-    event_log.progress(top, item, run_id, fields)
-
-
 def worker_step(name: str, inputs: dict[str, Any]) -> str:
     """Describe only the tool's action, never its output or message contents."""
     actions = {"webSearch": "searching the web", "imageGeneration": "generating an image",
@@ -514,6 +461,8 @@ def worker_step(name: str, inputs: dict[str, Any]) -> str:
 def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, Any]) -> str:
     """Read the same tool actions and result diagnostics for Claude workers and readers, and keep
     the model, effort, session and token use for the run's end."""
+    from forge.event_log import record_progress
+
     run_id = ran["run_id"]
     if event.get("type") == "system" and event.get("subtype") == "init":
         chosen = {key: event[key] for key in ("model", "effort") if key in event}
@@ -550,25 +499,11 @@ def claude_tokens(usage: dict[str, Any]) -> dict[str, Any]:
             "output_tokens": usage.get("output_tokens"), "reasoning_output_tokens": None}
 
 
-@contextmanager
-def record_run(top: Path, item: str, kind: str, **fields: Any):
-    """Keep starts and ends even for a run entirely between two board refreshes."""
-    identity = record_event(top, item, "run start", kind=kind, **fields)
-    result = {"outcome": "failed", "run_id": identity,
-              **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
-    if "round" in fields:
-        result["round"] = fields["round"]
-    try:
-        yield result
-    finally:
-        record_event(top, item, "run end", kind=kind, **result)
-
-
 # --- forge.toml, the pin and the roadmap -----------------------------------------------
 
 # ponytail: stop_default only loads settings from earlier releases; it no longer chooses a stop action.
 KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": str, "tools": str, "test": str, "fast_test": str,
-        "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
+        "review_backup": str, "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
         "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str, "release_branch": str,
         "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "runners": str, "aws_account": str, "aws_spend_stop": int}
@@ -580,7 +515,7 @@ DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "bot
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
-           "workers": (*FAMILIES, "split"), "reviews": FAMILIES,
+           "workers": (*FAMILIES, "split"), "reviews": FAMILIES, "review_backup": FAMILIES,
            "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
            "test_place": ("ci", "local"), "test_select": ("related", "small")}
@@ -917,9 +852,8 @@ def _config_problem(data: dict[str, Any]) -> str:
             return f"{key} must be a string"
         if kind is bool and type(value) is not bool:
             return f"{key} must be true or false"
-        if key in ("cold_read_rounds", "task_review_rounds"):
-            from forge import round_limits
-            if issue := round_limits.problem(key, value): return issue
+        if key in ("cold_read_rounds", "task_review_rounds") and (type(value) is not int or value not in (1, 2)):
+            return f"{key} must be 1 or 2"
         if kind is int and not (type(value) is int and value >= 1):
             return f"{key} must be a whole number of 1 or more"
         if kind is list and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
@@ -952,26 +886,25 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare
-        prepare(item, tool)  # Merge the default before even the release pin reads settings.
-    done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
-    top = Path(done.stdout.strip())
-    if done.returncode or not (top / "forge.toml").is_file():
+        _, top, _, _ = prepare(item, tool)
+        cwd = top  # Select the release in the refreshed item, even from another checkout.
+    else:
+        done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
+        if done.returncode:
+            return
+        top = Path(done.stdout.strip())
+    if not (top / "forge.toml").is_file():
         return
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
         from forge import land
         if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
             sys.exit(status)
-    pinned = ""
+    opening = ""
     if words == "handback" and ITEM.fullmatch(item):
-        from forge import codex
-        # A build round's hand-back runs on the release its checkout pinned when it was handed out,
-        # before reading a forge.toml the round may have broken, which the hand-back restores.
-        pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
-        if pending.get("head"):
-            handed = run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
-            pinned = _pin(handed.stdout)
+        from forge.native import opening_pin
+        opening = opening_pin(top, item)
     older, retired = _pin(text := (top / "forge.toml").read_text(encoding="utf-8")), re.search(r"^\s*aws_runners\s*=", text, re.M)
-    pinned = pinned or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
+    pinned = opening or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
     if pinned == __version__:
         return
     from forge import story
@@ -986,7 +919,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
             and landed_ref == f"origin/{default_branch(top)}" and _older(pinned, landed)):
         return
     branch = current_branch(top)
-    if branch == default_branch(top) and _older(pinned) and _older(landed):
+    if not opening and branch == default_branch(top) and _older(pinned) and _older(landed):
         upgrade = next((branch[4:] for branch, path in trees.items()
                         if branch.startswith("fix/") and here.get(path) == __version__), "")
         if upgrade and not retired:  # else the old pin reads it
@@ -995,7 +928,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
             return
     branches = (f"fix/{item}", f"forge/{item}", f"task/{item.replace('/', '-')}", f"story/{item}")
     folder = next((trees[branch] for branch in branches if item and branch in trees), None)
-    if folder is not None and folder != top and here.get(folder) == __version__:
+    if not opening and folder is not None and folder != top and here.get(folder) == __version__:
         refuse(REFUSALS["pin_elsewhere"], item=item, folder=folder, installed=f"v{__version__}",
                pinned=f"v{pinned}", words=words)
     # Run the pinned release through uv instead, unless this already is that run (no loop).
@@ -1022,25 +955,29 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
         os.environ["FORGE_LAND_ROUNDS"] = str(rounds)
     if accepted:
         os.environ["FORGE_CLOSE_ACCEPTED"] = "1"
-    # Release any held per-item land lock before the replacement release acquires it.
     from forge import land
-    land._release_lock()
     # The selected release can remove this checkout. A waiting parent must not
     # hold its current directory open on Windows; children still start in top.
     os.chdir(forge_dir(top).parent.parent)
+    land.release_for_handoff()
     if before and (status := run_release(release, before, top)):
         sys.exit(status)
     sys.exit(run_release(release, sys.argv[1:], top))
 
 
 def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
-    """Run `forge <args>` through uv, using the source project when available."""
+    """Run through uv. A pending handback uses the package for its opening release."""
     from forge import land
-    source = land.checkout_command(Path(cwd or ".").resolve())
+    handback = args[:1] == ["handback"]
+    land._release_lock()  # A note command may already hold the land lock before pin selection.
+    source = None if handback else land.checkout_command(Path(cwd or ".").resolve())
+    env = {**uv_env(), "FORGE_PINNED_RUN": release}
+    if handback:
+        env.pop("PYTHONPATH", None)  # Keep the invoking checkout out of the released package's imports.
     return subprocess.run(
         [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
                       f"symphony-forge=={release.removeprefix('v')}", "forge"]), *args],
-        cwd=cwd, env={**uv_env(), "FORGE_PINNED_RUN": release}).returncode
+        cwd=cwd, env=env).returncode
 
 
 def uv_env() -> dict[str, str]:

@@ -100,7 +100,7 @@ def test_5_upgrade_opens_a_recovery_pull_request_on_a_protected_branch(unsynced_
 
     # The restored CI check has its own tool environment and installs the upgraded base pin.
     _install(repo.bin, "uv", UV_STUB.format(python=sys.executable, release=_release_shim()))
-    steps = _review_job_steps(repo.git("show", f"main:{workflow}"))
+    steps = _review_job_steps(repo.git("show", "main:.github/workflows/forge-review.yml"))
     with monkeypatch.context() as runner:
         runner.setenv("PATH", os.environ["PATH"].removeprefix(str(up.tmp / "uvbin") + os.pathsep))
         checked = _run_pr_check_job(up.env, where, steps, branch=f"fix/{item}")

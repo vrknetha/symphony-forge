@@ -1,0 +1,89 @@
+{
+  "base": "948ac6d96afb9f21b584bd2813af6c46021ea3b3",
+  "branch": "fix/an-empty-answer-or-an-unresolved-tool-re",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24a29-5e9d-7fc1-8d29-9ce065371080",
+    "head": null,
+    "start": "e499e970bf414d6d06aefebe3da4422a539c81e9"
+  },
+  "done_when": "Forge ask exits nonzero when Antigravity finishes without answer text or leaves tool refusals unresolved, lists any refused calls, and prints a Next line, while a successful read-only retry still returns its answer.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_turn() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 594,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: an ask that already answered before a refusal is retried with only 'Continue', so the printed text can be a fragment",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "18ee22ef211ae11197fd58645d8a04440b47967c31227c73ab3935066205b668",
+    "changed": "361e15d4b57cad2d8d57a3c4e454581fa19f5951874365e8a5c6ea1fdc7ec9da",
+    "commit": "3f4cd1120be26bd3da10ad04c8a0ad7905262444",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nFor `kind == \"ask\"`, `retry` is now always true once a call is refused (src/forge/antigravity.py:594). Before this change, the explore path retried only when no text followed the last refusal. Now, when Gemini tries `run_command`, is refused, then reads files and gives a full answer, Forge drops that answer (`chunks.clear()`, line 598) and sends the retry prompt at lines 602-604: \"... Continue the original request using the supplied evidence and the read-only file tools\". Unlike the review path, the ask path adds no instruction to give the whole answer again. A model that has already answered may reply with a continuation or with \"see above\". That counts as clean answer text, so `forge ask` exits 0 and prints only the fragment. The coordinator's ruling settles that first-attempt text is not a successful answer. It does not cover what the retry is asked to return. Adding one sentence to the ask retry prompt, such as \"Give the complete answer to the original question.\", would close this. No test covers a first attempt that answers after a refusal.\nCase: normal use - a Gemini ask where the model tries a shell command first and then answers from file reads.",
+        "file": "src/forge/antigravity.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 594,
+        "priority": "P2",
+        "title": "Follow-up: an ask that already answered before a refusal is retried with only 'Continue', so the printed text can be a fragment",
+        "work": 1
+      }
+    ],
+    "id": "1167695b-7309-4350-a4d3-790dc0a2c3a6",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/antigravity.py",
+    "src/forge/ask.py",
+    "tests/stubs/agy",
+    "tests/test_ask_command.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T07:01:48.580352+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T07:02:33.061436+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T07:07:29.007143+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b0c30f240580d960094634c15fe6a35b37df70c0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "An empty answer or an unresolved tool refusal can leave the caller with exit code zero and no explanation.",
+  "worker": "codex"
+}

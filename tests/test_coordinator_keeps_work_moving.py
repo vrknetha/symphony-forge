@@ -38,9 +38,9 @@ def test_1_synced_skill_explains_keeping_work_moving_and_close_names_it(env, tmp
     assert repo.git("status", "--porcelain", cwd=where) == ""
 
     for host in (".claude", ".codex"):
-        skill = client / host / "skills/forge/SKILL.md"
-        section = skill.read_text(encoding="utf-8").split("## Keeping work moving\n", 1)[1]
-        flat = " ".join(section.split("\n## ", 1)[0].split())
+        run = client / host / "skills/forge/run-reference.md"
+        section = run.read_text(encoding="utf-8").split("## Keeping work moving\n", 1)[1]
+        flat = " ".join(section.split("\n## Hotspots\n", 1)[0].split())
         # FORGE-RUNNER-1 replaces manual background land loops and post-merge forge next polling
         # with the background runner; hand-run commands remain for notices and stopped items.
         for instruction in (

@@ -14,6 +14,11 @@ Test audit:
   native-session fallback that `test_tools_native_work.test_3_build_rounds_run_as_session_subagents`
   does not exercise.
 - No production seam is needed; tests use `forge work` and stub only SSH and the Codex app-server.
+
+The same command witnesses cover Claude SDK progress before its result, Antigravity profile
+reuse across worktrees, and fallback for a missing family even when another family is ready.
+The Codex-only cases could pass if the other drivers always ran locally. Only the driver edges
+are replaced.
 """
 from __future__ import annotations
 
@@ -81,7 +86,9 @@ def _stub(path: Path) -> list[dict]:
     ("hooks", "both"),
     ("terminal_codex", "codex"),
     ("advanced_base", "both"),
-], ids=("hooks", "terminal_codex", "advanced_base"))
+    ("claude", "both"),
+    ("antigravity", "both"),
+])
 def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
         repo, monkeypatch, sdk_data, case, tools):
     host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, tools)
@@ -97,12 +104,26 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
         host.pause_lanes()
         lanes_release = host.home / "lanes-release"
     command = [sys.executable, str(repo.bin / "forge"), "work", "BOARD/PAGE"]
+    if case == "claude":
+        host.install_claude()
+        monkeypatch.setenv("STUB_CLAUDE_BUILD_GATE", str(gate))
+        command += ["--tool", "claude"]
+    elif case == "antigravity":
+        host.install_antigravity()
+        monkeypatch.setenv("AGY_BIN", str(repo.bin / "unavailable-agy"))
+        monkeypatch.setenv("STUB_AGY_BUILD", "1")
+        monkeypatch.setenv("STUB_AGY_BUILD_GATE", str(gate))
+        command += ["--tool", "antigravity"]
     process = subprocess.Popen(command, cwd=repo.path, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                start_new_session=True)
     work_log = repo.path / ".git/forge/work-BOARD-PAGE.log"
     progress = "$ forge test (completed)"
     final = "Codex ended the turn: completed"
+    if case == "claude":
+        progress, final = "Claude ran Forge test", "stub claude: built it"
+    elif case == "antigravity":
+        progress, final = "Antigravity runs", "Built it."
     deadline = time.monotonic() + 60
     progress_received = still_running = final_before_release = False
     run_directory = None
@@ -142,12 +163,14 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
                 run_directory = clone.parent / "runs" / entry["round_id"]
                 marker = json.loads((run_directory / "process.json").read_text(encoding="utf-8"))
                 assert marker["pid"] > 0 and marker["pgid"] == marker["pid"]
-                proc_stat = Path(f"/proc/{marker['pid']}/stat")
-                if proc_stat.is_file():
-                    expected_started = proc_stat.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[19]
-                    assert marker["started"] == expected_started
+                started = host.run(f"LC_ALL=C TZ=UTC ps -o lstart= -p {marker['pid']}")
+                assert started.returncode == 0 and started.stdout.strip(), started.stderr
+                assert marker["started"] == "UTC " + " ".join(started.stdout.split())
+                if sys.platform == "linux":
+                    proc_stat = Path(f"/proc/{marker['pid']}/stat").read_text(encoding="utf-8")
+                    assert marker["ticks"] == proc_stat.rsplit(")", 1)[1].split()[19]
                 else:
-                    assert marker["started"] is None
+                    assert marker["ticks"] is None
                 assert not (run_directory / ".done").exists()
     finally:
         gate.touch()
@@ -162,7 +185,7 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
             except subprocess.TimeoutExpired:
                 process.kill()
                 output = process.communicate(timeout=5)[0]
-            pytest.fail("the SSH build did not finish after releasing the Codex stub: " + output)
+            pytest.fail("the SSH build did not finish after releasing the tool stub: " + output)
     built = subprocess.CompletedProcess(command, process.returncode, output, "")
 
     if case == "advanced_base":
@@ -174,8 +197,10 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
     assert not final_before_release, "the final result reached the laptop before progress was checked"
 
     assert run_directory is not None and (run_directory / ".done").read_text(encoding="utf-8") == "0"
-    assert "Building BOARD/PAGE with Codex" in built.stdout and "on devbox" in built.stdout
-    assert "Codex app-server: process" in built.stdout
+    family = {"claude": "Claude", "antigravity": "Antigravity"}.get(case, "Codex")
+    assert f"Building BOARD/PAGE with {family}" in built.stdout and "on devbox" in built.stdout
+    if family == "Codex":
+        assert "Codex app-server: process" in built.stdout
     log = work_log.read_text(encoding="utf-8")
     assert progress in built.stdout and progress in log
     assert final in built.stdout and final in log
@@ -201,7 +226,17 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
     assert any("uv tool dir" in call for call in host.calls())
     assert any("-I -m forge.box_rounds --version" in call for call in host.calls())
     assert any("nohup" in call and "request.json" in call for call in host.calls())
-    assert any("pid" in call for call in _stub(host.home / ".local/bin/codex-app-server.jsonl"))
+    if family == "Codex":
+        assert any("pid" in call for call in _stub(host.home / ".local/bin/codex-app-server.jsonl"))
+    if case == "antigravity":
+        again = repo.forge("work", "BOARD/PAGE", "--tool", "antigravity")
+        assert again.returncode == 0, again.stdout + again.stderr
+        proof = json.loads((task / "remote-proof.json").read_text("utf-8"))
+        assert Path(proof["cwd"]) != run_worktree and proof["worker"] == "1"
+        assert repo.git("rev-parse", "HEAD", cwd=task) == host.git("-C", proof["cwd"], "rev-parse", "HEAD")
+        calls = [call for call in _stub(host.home / ".local/bin/agy-calls.jsonl") if "argv" in call]
+        assert len({call["cwd"] for call in calls if "/runs/" in call["cwd"]}) == 2
+        assert {Path(call["argv"][2]) for call in calls} == {clone.parent / "antigravity"}
     assert not any("pid" in call for call in _stub(local_log))
     assert clone.exists()
 
@@ -229,6 +264,13 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert "Forge test ran in the Codex worktree" in busy.stdout
 
     host.forge(load=0)
+    (host.home / ".codex/auth.json").unlink()
+    signed_out = repo.forge("work", "BOARD/PAGE")
+    assert signed_out.returncode == 0, signed_out.stdout + signed_out.stderr
+    assert "Forge will build on this laptop because devbox has no signed-in Codex." in signed_out.stdout
+    assert "Forge test ran in the Codex worktree" in signed_out.stdout
+    host.sign_in()
+
     host.fail("input.bundle")
     transfer = repo.forge("work", "BOARD/PAGE")
     assert transfer.returncode == 0, transfer.stdout + transfer.stderr
@@ -237,7 +279,7 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert "Codex ended the turn: completed" in transfer.stdout
     assert "Forge test ran in the Codex worktree" in transfer.stdout
 
-    assert len([call for call in _stub(local_log) if "pid" in call]) == 3
+    assert len([call for call in _stub(local_log) if "pid" in call]) == 4
     assert not (host.home / ".local/bin/codex-app-server.jsonl").exists()
     assert not any("nohup" in call for call in host.calls())
 
@@ -260,3 +302,8 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
     assert Path(proof["cwd"]).resolve() == task.resolve()
     assert proof["worker"] == "1"
+
+    missing = repo.forge("work", "BOARD/PAGE", "--tool", "claude")
+    assert missing.returncode == 0, missing.stdout + missing.stderr
+    assert "Claude Code is missing" in missing.stdout
+    assert "stub claude: built it" in missing.stdout

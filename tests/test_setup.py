@@ -23,7 +23,8 @@ from test_codex_worker import PIN as SDK_PIN, sdk_data  # noqa: F401
 @pytest.fixture
 def doctor_sdks(repo, monkeypatch, sdk_data):
     """Healthy driver SDKs for doctor cases that exercise other machine settings."""
-    monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
+    repo.enable_sdks()
+    monkeypatch.setenv("XDG_DATA_HOME", str(repo.bin.parent / "data"))
     _install(repo.bin, "doctor-codex", f'#!{sys.executable}\nimport sys\n'
              f'print("codex-cli {SDK_PIN}" if sys.argv[1:] == ["--version"] else "Logged in using ChatGPT")\n')
     program = repo.bin / ("doctor-codex.cmd" if os.name == "nt" else "doctor-codex")
@@ -48,6 +49,7 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           ".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md",
           ".claude/skills/remote-approval/SKILL.md", ".codex/hooks.json", ".codex/config.toml", ".codex/skills/forge/SKILL.md",
           ".claude/skills/forge/fde.md", ".codex/skills/forge/fde.md", ".github/workflows/forge.yml",
+          ".github/workflows/forge-review.yml",
           ".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md",
           *(f"{host}/skills/test-audit/{name}" for host in (".claude", ".codex")
             for name in ("SKILL.md", "NOTICE.md")),
@@ -57,7 +59,7 @@ LISTED.add(".forge/design/support.js")
 LISTED.update((".agents/skills.json", ".agents/hooks.json"))
 LISTED.update((".forge/design/ui-checks.js", ".forge/design/render-check.mjs", ".forge/design/render-check.d.mts"))
 LISTED.update(f"{host}/skills/forge/{name}-reference.md" for host in (".claude", ".codex")
-              for name in ("run", "slow-ci", "prototype", "adopt"))
+              for name in ("run", "slow-ci", "prototype", "adopt", "settings", "close", "plan"))
 # Init and sync now also deliver the complete pinned design skills to client repos.
 LISTED.update(f"{host}/skills/{path.relative_to(source).as_posix()}"
               for source in (Path(__file__).resolve().parents[1] / "src/forge/templates/skills",)
@@ -130,6 +132,8 @@ def _stub_forge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str = 
 @pytest.mark.platform
 def test_28_sync(repo, tmp_path, monkeypatch):
     """Repos without Husky keep local shims and commit only the generated adapters."""
+    sdk_home = tmp_path / "data" / "forge"
+    assert not sdk_home.exists()
     _on_a_branch_with_forge_toml(repo)
     repo.write("AGENTS.md", "# Our agents\n\nOur own rules.\n")
     repo.write(".claude/settings.json", json.dumps({
@@ -148,6 +152,8 @@ def test_28_sync(repo, tmp_path, monkeypatch):
 
     first = repo.forge("sync")
     assert first.returncode == 0, first.stderr
+    assert (sdk_home / "codex-sdk").is_dir()
+    assert (sdk_home / "claude-sdk").is_dir()
     # Exactly the listed adapter files, for both hosts, and nothing else.
     changed = {line.split(None, 1)[1] for line in
                repo.git("status", "--porcelain", "-uall").splitlines()}
@@ -162,13 +168,18 @@ def test_28_sync(repo, tmp_path, monkeypatch):
     assert re.search(r'^cd <checkout> && exec claude remote-control --name "<name>"$', skill, re.M)
     assert "no IDs, hashes or branch names" in skill and "under about 30 characters" in skill
 
-    # The workflow selects change tests, plus forge-pr-check from the base branch.
+    # The test workflow handles pull_request safely. The trusted workflow resolves and
+    # reviews the exact completed pull request commit.
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    tests_job, check_job = workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")
+    tests_job = workflow.split("\n  tests:\n", 1)[1]
     assert '- run: "forge test --change"' in tests_job
-    assert "forge hook pr-check" in check_job
-    assert "pull_request_target" in workflow
-    assert "ref: ${{ github.event.pull_request.base.sha }}" in check_job
+    assert "forge hook pr-check" not in workflow
+    assert "pull_request_target" not in workflow
+    trusted = (repo.path / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    assert "workflow_run:" in trusted and "types: [completed]" in trusted
+    assert "forge hook pr-check" in trusted
+    assert "ref: ${{ github.sha }}" in trusted
+    assert "ref: ${{ steps.pull.outputs.head }}" not in trusted
 
     # A second run changes nothing.
     before = {rel: (repo.path / rel).read_bytes() for rel in LISTED}
@@ -387,6 +398,18 @@ def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
         assert "refs/heads/main" in repo.git("ls-remote", "origin", cwd=client)
         assert f'version = "{_version(repo)}"' in toml.read_text(encoding="utf-8")
         assert "Branch protection is on for main" in init.stdout
+        assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in init.stdout
+        for host in (".claude", ".codex"):
+            guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+            for setting in ("## GitHub merge protection", "Settings → Branches",
+                            "Require status checks to pass before merging", "Require merge queue",
+                            "Only merge non-failing pull requests",
+                            "Require branches to be up to date before merging", "merge_group",
+                            "Keep the protections that block bypass enabled",
+                            "Repos without Actions use their own required checks",
+                            "Enable the queue only after the updated workflows reach the default branch"):
+                assert setting in guide, (host, setting)
         # It reads the branch's protection first (a new repo has none), then sets Forge's rule.
         read, call = [args for args in gh.calls() if args[0] == "api"][:2]
         assert read == ["api", "repos/{owner}/{repo}/branches/main/protection"]

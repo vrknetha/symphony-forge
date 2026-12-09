@@ -22,6 +22,44 @@ STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
+def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
+        land, tmp_path, monkeypatch, fake_clock):
+    # The queue test cannot catch the background runner recording an owner stop.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    item = "greet-readers"
+    started = land.repo.forge("fix", "start", "Greet readers", "--done", "Greet readers",
+                              "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+
+    assert land.repo.forge("lanes").returncode == 0
+    def log():
+        return _runner_log(land)
+
+    def exhausted():
+        return log().count("Evidence is pending:") >= 3 and len(land.review_calls()) >= 12
+
+    _wait_for(exhausted, timeout=90, detail=log)
+
+    calls = land.review_calls()
+    assert "Evidence is pending: the review from Codex is missing." in log(), log()
+    assert len(calls) >= 12, calls
+    assert len({call["head"] for call in calls}) == 1, calls
+    assert f"[stop {item} " not in log()
+    assert "Fix round " not in log()
+
+    notice = land.repo.forge("next", "--wait", timeout=30)
+    assert notice.returncode == 0, notice.stdout + notice.stderr
+    assert "Evidence is pending: the review from Codex is missing." in notice.stdout, notice.stdout
+    assert f"Next: forge land {item}" in notice.stdout, notice.stdout
+
+
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)
@@ -110,11 +148,73 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
     assert legacy.read_text("utf-8") == stamp
 
 
+def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_payload):
+    # Test-audit: a continuing fetch outage must publish one terminal result, not wake each later wait.
+    # Closest coverage is test_2's runner lifecycle cases, which do not read terminal repo failures.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, 'merge = "human"\n')
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+
+    def log():
+        return _runner_log(land)
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+    item = f"{STORY}/ONE"
+    _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=90, detail=log)
+    initial = land.repo.forge("next", "--wait", timeout=30)
+    assert initial.returncode == 0, initial.stdout + initial.stderr
+    assert f"{item} needs you:" in initial.stdout
+    origin = land.repo.git("remote", "get-url", "origin")
+    unavailable = (tmp_path / "unavailable-remote.git").as_posix()
+    land.repo.git("remote", "set-url", "origin", unavailable)
+
+    first = land.repo.forge("next", "--wait", timeout=90)
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert first.stdout.count("Forge stopped retrying.") == 1, first.stdout
+    assert "Forge could not fetch changes from the remote repository." in first.stdout
+
+    output = tmp_path / "second-wait.log"
+    fetch_failures = "git fetch failed:"
+    with output.open("w+b") as stream, subprocess.Popen(
+        [sys.executable, str(land.repo.bin / "forge"), "next", "--wait"],
+        cwd=land.repo.path,
+        env={**os.environ, "FORGE_NO_RUNNER": "1"},
+        stdin=subprocess.DEVNULL,
+        stdout=stream,
+        stderr=subprocess.STDOUT,
+    ) as wait:
+        try:
+            _wait_for(lambda: log().count(fetch_failures) >= 9, timeout=30, detail=log)
+            assert wait.poll() is None, output.read_text(encoding="utf-8")
+        finally:
+            if wait.poll() is None:
+                wait.kill()
+            wait.wait(timeout=10)
+
+    fetch_head = land.repo.path / ".git" / "FETCH_HEAD"
+    previous_fetch = fetch_head.stat().st_mtime_ns if fetch_head.exists() else 0
+    land.repo.git("remote", "set-url", "origin", origin)
+    _wait_for(lambda: fetch_head.exists() and fetch_head.stat().st_mtime_ns > previous_fetch,
+              timeout=30, detail=log)
+    land.repo.git("remote", "set-url", "origin", unavailable)
+    repeated = land.repo.forge("next", "--wait", timeout=90)
+    assert repeated.returncode == 0, repeated.stdout + repeated.stderr
+    assert repeated.stdout.count("Forge stopped retrying.") == 1, repeated.stdout
+
+
 @pytest.mark.platform
 @pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
                                   "full_run_agent", "full_run_human", "full_run_merge", "full_run_behind",
-                                  "full_run_parked", "full_run_parked_all"])
+                                  "full_run_parked", "full_run_parked_all", "repo_retry"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
+    if wait == "repo_retry":
+        _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_payload)
+        return
     if wait == "reload":
         _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
         return
@@ -251,6 +351,12 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
     _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
     if merger == "agent":
         _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=log)
+        notice = land.repo.forge("next", "--wait", timeout=15)
+        assert notice.returncode == 0, notice.stderr
+        assert notice.stdout.count("The full run Main branch suite failed.") == 1
+        idle = land.repo.forge("next", "--wait", timeout=15)
+        assert idle.stdout.strip() == "No work is left."
     else:
         _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
     # One build in all: the runner's own (agent) or the person's land run (human), never a repeat.

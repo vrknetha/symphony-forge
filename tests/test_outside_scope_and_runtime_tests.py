@@ -112,7 +112,7 @@ NAMED_CHECK = re.compile(r"check (the item|it) names|test or check")
 def per_item_test_demands(name: str, text: str) -> list[str]:
     sentences = re.split(r"(?<=[.;:])\s+", flat(text))
     return [f"{name}: {s}" for s in sentences if PER_ITEM.search(s) and TEST.search(s)
-            and "runtime behaviour" not in s and not NAMED_CHECK.search(s)]
+            and not re.search(r"\bruntime (behaviour|tests?)\b", s) and not NAMED_CHECK.search(s)]
 
 
 def test_6_no_worker_guidance_demands_a_test_for_every_item_regardless_of_runtime_behaviour(repo):

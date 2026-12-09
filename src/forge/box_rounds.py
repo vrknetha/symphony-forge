@@ -1,17 +1,23 @@
 """Coordinate remote rounds and dispatch requests in an installed Forge guest."""
 from __future__ import annotations
 
+import base64
 import contextlib
+import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
+import tempfile
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from forge import box, codex, machine, repo
+
+TURN_NAMES = {"plan": "plan turn", "read": "cold read", "review": "review"}
 
 
 @dataclass
@@ -33,6 +39,9 @@ class Result:
     head: str
     uncommitted: str
     nudged: str = ""
+    receipt: str = ""
+    files: dict[str, str] | None = None
+    review: dict[str, Any] | None = None
 
 
 def record(top: Path, item: str, **fields: Any) -> None:
@@ -40,17 +49,33 @@ def record(top: Path, item: str, **fields: Any) -> None:
 
 
 def pending(top: Path, item: str) -> dict[str, Any] | None:
+    if plan := pending_plan(top, item):
+        return plan[1]
     return codex._json(codex._item_file(top, item, ".json", "Build")).get("box_round")
+
+
+def pending_plan(top: Path, item: str) -> tuple[Path, dict[str, Any]] | None:
+    for kind in ("Plan", "Build"):  # v1.2.58 saved planner rounds in threads/fix.
+        path = codex._item_file(top, item, ".json", kind, create=False)
+        saved = codex._json(path).get("box_round") or {}
+        if saved.get("operation") == "plan":
+            return path, saved
+    return None
 
 
 def require_recovered(top: Path, item: str) -> None:
     if found := pending(top, item):
+        if found.get("operation") == "plan":
+            raise repo.Refused(f"A plan turn on {found['host']} still needs to be collected.",
+                               f"forge read {item}")
         raise repo.Refused(f"A build on {found['host']} still needs to be checked before using this branch.",
                            f"forge work {item}")
 
 
-def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str) -> dict[str, Any] | None:
-    if config["boxes"] != "ssh" or family != "codex":
+def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str, *,
+              operation: str = "work", paths: tuple[str, ...] = (),
+              problems: list[str] | None = None) -> dict[str, Any] | None:
+    if config["boxes"] != "ssh":
         return None
     from forge import box_ssh_rounds
 
@@ -58,16 +83,21 @@ def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str) 
     try:
         if not saved:
             raise box.ProviderError("setup", "this clone has no Linux machine set up")
-        if merge_first or repo.git("status", "--porcelain", "-uall", cwd=top):
+        if merge_first or repo.git("status", "--porcelain", "-uall", "--no-renames", "--",
+                                   *(f":(exclude,literal){path}" for path in paths), cwd=top):
             raise box.ProviderError("checkout", "this checkout has local changes or needs a merge")
         if any(line.startswith("160000 ") for line in repo.git("ls-files", "--stage", cwd=top).splitlines()):
             raise box.ProviderError("checkout", "this repo has submodules")
-        box_ssh_rounds.ready(saved, config["version"])
+        box_ssh_rounds.ready(saved, config["version"], family, operation)
     except (box.ProviderError, OSError, repo.Refused) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
-        print(f"Forge will build on this laptop because {reason}.", flush=True)
+        action = "build" if operation == "work" else f"run this {TURN_NAMES[operation]}"
+        if problems is None:
+            print(f"Forge will {action} on this laptop because {reason}.", flush=True)
+        else:
+            problems.append(reason)
         return None
-    return {**saved, "round_id": uuid.uuid4().hex}
+    return {**saved, "round_id": uuid.uuid4().hex, "tool": family, "operation": operation}
 
 
 def prepare(top: Path, remote: dict[str, Any]) -> dict[str, Any] | None:
@@ -79,38 +109,230 @@ def prepare(top: Path, remote: dict[str, Any]) -> dict[str, Any] | None:
         saved["base"] = box_ssh_rounds.prepare(top, saved)
     except (box.ProviderError, OSError, subprocess.CalledProcessError) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
-        print(f"Forge will build on this laptop because it could not send the build to {saved['host']}: {reason}.",
+        operation = saved["operation"]
+        label = "build" if operation == "work" else TURN_NAMES[operation]
+        action = "build" if operation == "work" else f"run this {label}"
+        print(f"Forge will {action} on this laptop because it could not send the {label} to {saved['host']}: {reason}.",
               flush=True)
         return None
     return saved
 
 
 def run(top: Path, request: Request, saved: dict[str, Any], admission: dict[str, Any]) -> Result:
+    launch(top, request, saved, admission, f"forge work {request.item} to check the round and bring back its commits")
+    result = recover(top, request.item)
+    assert result is not None
+    return result
+
+
+def launch(top: Path, request: Request, saved: dict[str, Any], admission: dict[str, Any], retry: str,
+           *, log_path: Path | None = None) -> None:
     from forge import box_ssh_rounds
 
-    record(top, request.item, box_round=saved, round_location=saved["host"])
-    path = repo.work_log(top, request.item)
+    kind = "Plan" if request.operation == "plan" else "Build"
+    codex._record(codex._item_file(top, request.item, ".json", kind),
+                  box_round=saved, round_location=saved["host"])
+    path = log_path or repo.work_log(top, request.item)
     admission["output_path"] = path.as_posix()
     try:
-        with path.open("a", encoding="utf-8", buffering=1) as log:
+        with path.open("w" if log_path else "a", encoding="utf-8", buffering=1) as log:
             def emit(line: str) -> None:
                 log.write(line)
-                print(line, end="", flush=True)
+                print(line, end="", flush=True, file=sys.stderr if log_path else sys.stdout)
+                if log_path and line.strip():
+                    repo.record_progress(top, request.item, request.inputs["run_id"], step=" ".join(line.split()))
 
             box_ssh_rounds.launch(request, saved, lambda pid: machine.started(admission, pid), emit)
     except (box.ProviderError, OSError) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
-        raise repo.Refused(f"Forge lost contact with the build on {saved['host']}: {reason}.",
-                           f"forge work {request.item} to check the round and bring back its commits") from error
-    result = recover(top, request.item)
-    assert result is not None
-    return result
+        label = "build" if request.operation == "work" else TURN_NAMES[request.operation]
+        raise repo.Refused(f"Forge lost contact with the {label} on {saved['host']}: {reason}.", retry) from error
+
+
+def _file_bytes(top: Path, name: str) -> str | None:
+    path = top / name
+    if path.parent.resolve() != top.resolve() / Path(name).parent:
+        raise ValueError(f"Forge expected a regular directory at {path.parent}.")
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(mode):
+        raise ValueError(f"Forge expected a regular file at {path}.")
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def _replace(path: Path, data: bytes) -> None:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        staged = Path(temporary.name)
+    try:
+        staged.write_bytes(data)
+        staged.chmod(stat.S_IMODE(path.lstat().st_mode) if path.exists() else 0o644)
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def _receipt(request: Request) -> str:
+    return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def plan_turn(top: Path, item: str, config: dict[str, Any], family: str, chosen: dict[str, str],
+              prompt: str, paths: tuple[str, ...]) -> str | None:
+    require_recovered(top, item)
+    remote = candidate(top, config, family, "", operation="plan", paths=paths)
+    if remote is None or (saved := prepare(top, remote)) is None:
+        return None
+    return prepared_round(top, item, saved, chosen, prompt, paths, f"forge read {item}")
+
+
+def recover_plan(top: Path, item: str, path: Path, saved: dict[str, Any]) -> str:
+    from forge import box_ssh_rounds
+
+    retry = f"forge read {item}"
+    result = box_ssh_rounds.prepared_result(saved, retry)
+    request = box_ssh_rounds.plan_request(saved, retry)
+    if (request.operation != "plan" or request.item != item or request.source != saved["source"]
+            or request.base != saved["base"] or request.tool != saved["tool"]
+            or request.inputs.get("round_id") != saved["round_id"]
+            or not isinstance(request.inputs.get("files"), dict)
+            or request.inputs["files"].keys() != {f"plans/{item}.md", f"plans/{item}.read.md"}):
+        raise repo.Refused("Forge received an unexpected request for this plan turn.", retry)
+    return _finish_prepared(top, path, saved, request, result, retry)
+
+
+def clear_prepared(top: Path, item: str, operation: str, retry: str) -> None:
+    from forge import box_ssh_rounds
+
+    if previous := pending(top, item):
+        if previous.get("operation") != operation:
+            require_recovered(top, item)
+        # An interrupted caller no longer owns the result. Start with the current draft.
+        box_ssh_rounds.prepared_result(previous, retry, discard=True)
+        record(top, item, box_round=None)
+
+
+def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str, str], prompt: str,
+                   paths: tuple[str, ...], retry: str, *,
+                   read_inputs: tuple[int, bytes, str] | None = None) -> str:
+    from forge import box_ssh_rounds
+
+    operation, family = saved["operation"], saved["tool"]
+    files = {name: _file_bytes(top, name) for name in paths}
+    changed = "The plan, notes or story branch changed during the Linux turn. Forge kept the local version."
+    read_round = None
+    if read_inputs is not None:
+        read_round, plan, notes = read_inputs
+        saved_notes = base64.b64decode(files[paths[1]] or "").decode("utf-8")
+        if (files[paths[0]] != base64.b64encode(plan).decode("ascii")
+                or saved_notes.replace("\r\n", "\n").replace("\r", "\n") != notes):
+            raise repo.Refused(changed, retry)
+    request = Request(operation, item, family, chosen.get("model", ""), chosen.get("effort", ""),
+                      saved["source"], saved["base"],
+                      {"round_id": saved["round_id"], "prompt": prompt, "files": files,
+                       **({"read_round": read_round} if read_round is not None else {})})
+    with machine.agent_slot(top, "read" if read_round is not None else "work", item, **chosen,
+                            read_round=read_round, remote=saved) as admission:
+        launch(top, request, saved, admission, retry)
+        result = box_ssh_rounds.prepared_result(saved, retry)
+    path = codex._item_file(top, item, ".json", "Plan" if operation == "plan" else "Build")
+    return _finish_prepared(top, path, saved, request, result, retry)
+
+
+def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Request,
+                     result: Result | None, retry: str) -> str:
+    operation, files = request.operation, request.inputs["files"]
+    label = TURN_NAMES[operation]
+    codex._record(path, box_round=None)
+    if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
+            or result.head != request.source or not isinstance(result.output, str)
+            or not isinstance(result.files, dict) or not result.files.keys() <= files.keys()
+            or (operation == "read" and (result.files or result.uncommitted))):
+        raise repo.Refused(f"Forge received an unexpected result for this {label}.", retry)
+    try:
+        edits = {name: base64.b64decode(content, validate=True) for name, content in result.files.items()}
+        for data in edits.values():
+            data.decode("utf-8")
+    except (TypeError, ValueError) as error:
+        raise repo.Refused(f"Forge received an invalid file for this {label}.", retry) from error
+    if (repo.git("rev-parse", "HEAD", cwd=top) != request.source
+            or repo.current_branch(top) != saved["branch"]
+            or any(_file_bytes(top, name) != content for name, content in files.items())):
+        raise repo.Refused(
+            "The plan, notes or story branch changed during the Linux turn. Forge kept the local version.", retry)
+    for name, data in edits.items():
+        _replace(top / name, data)
+    return result.output
+
+
+def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, recorded: str,
+                   paths: tuple[str, ...], retry: str) -> dict[str, Any] | None:
+    from forge import roles
+
+    if pending(top, item):
+        with codex.hold(top, item, "Grill"):
+            clear_prepared(top, item, "read", retry)
+    if config["boxes"] != "ssh":
+        return None
+    problems: list[str] = []
+    remote = None
+
+    def available(family: str) -> bool:
+        nonlocal remote
+        remote = candidate(top, config, family, "", operation="read", paths=paths, problems=problems)
+        return remote is not None
+
+    roles.read_family(config, here, recorded, available)
+    if remote is not None:
+        return prepare(top, remote)
+    if problems:
+        print("Forge will run this cold read on this laptop because "
+              + "; ".join(dict.fromkeys(problems)) + ".", flush=True)
+    return None
+
+
+def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any],
+                   source: str, base: str, diff_base: str, model: dict[str, str],
+                   paths: tuple[str, ...], log: Path, run_id: str) -> dict[str, Any] | None:
+    from forge import box_ssh_rounds
+
+    saved = {**remote, "round_id": uuid.uuid4().hex}
+    retry = f"run forge close {item} to check the review and try again"
+    clear_prepared(top, item, "review", retry)
+    branch = repo.current_branch(top)
+    try:
+        start = repo.git("merge-base", diff_base, "HEAD", cwd=tree)
+        snapshot_base, snapshot = box_ssh_rounds.prepare_review(tree, saved, start)
+    except (box.ProviderError, OSError, subprocess.CalledProcessError) as error:
+        reason = error.message if isinstance(error, box.ProviderError) else str(error)
+        print(f"Forge will run this review on this laptop because it could not send the review "
+              f"to {saved['host']}: {reason}.", flush=True)
+        return None
+    request = Request("review", item, saved["tool"], model.get("model", ""), model.get("effort", ""),
+                      source, base, {"snapshot": snapshot, "snapshot_base": snapshot_base,
+                                     "run_id": run_id, "files": {name: _file_bytes(tree, name) for name in paths}})
+    with machine.agent_slot(top, "review", item, request.model, request.effort, remote=saved) as admission:
+        launch(top, request, saved, admission, retry, log_path=log)
+        result = box_ssh_rounds.prepared_result(saved, retry)
+    record(top, item, box_round=None)
+    if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
+            or result.head != snapshot or result.files or result.uncommitted
+            or not isinstance(result.review, dict)
+            or repo.current_branch(top) != branch
+            or repo.git("rev-parse", "HEAD", cwd=top) != source):
+        raise repo.Refused("Forge received a review for an unexpected snapshot or branch.", retry)
+    return result.review
 
 
 def recover(top: Path, item: str) -> Result | None:
     """Check and collect under the item lock, before merging the default branch."""
     saved = pending(top, item)
     if not saved:
+        return None
+    if saved.get("operation") == "plan":
+        require_recovered(top, item)
+    if saved.get("operation") == "review":
+        clear_prepared(top, item, "review", f"forge close {item}")
         return None
     from forge import box_ssh_rounds
 
@@ -127,12 +349,12 @@ def recover(top: Path, item: str) -> Result | None:
             or repo.run("git", "merge-base", "--is-ancestor", saved["source"], ref, cwd=top).returncode):
         raise repo.Refused(f"The build on {host} returned an unexpected commit. Forge kept it in {ref}.",
                            f"check {top} before running {retry}")
-    if head != result.head:
-        if (repo.current_branch(top) != saved["branch"]
-                or git("status", "--porcelain", "-uall", cwd=top)
-                or repo.run("git", "merge", "--ff-only", ref, cwd=top).returncode):
-            raise repo.Refused(f"Forge kept the build from {host} in {ref} because it could not update {top} safely.",
-                               f"resolve the changes there, then run {retry}")
+    if (repo.current_branch(top) != saved["branch"]
+            or repo.run("git", "merge-base", "--is-ancestor", ref, head, cwd=top).returncode
+            and (git("status", "--porcelain", "-uall", cwd=top)
+                 or repo.run("git", "merge", "--ff-only", "--no-overwrite-ignore", ref, cwd=top).returncode)):
+        raise repo.Refused(f"Forge kept the build from {host} in {ref} because it could not update {top} safely.",
+                           f"resolve the changes there, then run {retry}")
     if result.uncommitted:
         print(f"The build left uncommitted changes on {host} in {box_ssh_rounds.folder(saved)}/worktree:\n"
               f"{result.uncommitted}", flush=True)
@@ -144,12 +366,18 @@ def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
     from forge import worker
 
-    if (request.operation, request.tool) != ("work", "codex"):
+    if request.operation not in ("work", *TURN_NAMES) or request.tool not in repo.FAMILIES:
         raise ValueError("This Forge installation cannot run the requested operation and tool.")
+    if request.operation == "review":
+        return _review(request, top)
     git = repo.git
     if (git("rev-parse", "HEAD", cwd=top) != request.source
             or git("rev-parse", f"origin/{repo.default_branch(top)}", cwd=top) != request.base):
-        raise ValueError("The build checkout does not match its requested commits.")
+        raise ValueError("The checkout does not match its requested commits.")
+    if request.operation == "plan":
+        return _plan(request, top)
+    if request.operation == "read":
+        return _read(request, top)
     item, inputs = request.item, request.inputs
     brief = inputs["brief"].replace("{forge-checkout}", top.as_posix()).replace(
         "{forge-install}", Path(__file__).parent.as_posix())
@@ -159,26 +387,171 @@ def execute(request: Request, top: Path) -> Result:
         brief = brief.replace("{forge-related-tests}", path.as_posix())
     state = repo.read_state(item, top) or {}
     options = {"design": inputs["design"], "model": request.model, "effort": request.effort}
+    final = ""
     with machine.agent_slot(top, "work", item, request.model, request.effort):
         try:
-            first = codex.run(top, item, inputs["kind"], inputs["name"], brief, "full-access",
-                              approval=inputs["approval"], note=inputs["note"], **options)
+            if request.tool == "codex":
+                first = codex.run(top, item, inputs["kind"], inputs["name"], brief, "full-access",
+                                  approval=inputs["approval"], note=inputs["note"], **options)
+                outcome = "completed" if first["status"] == "completed" else "failed"
+                output = (first.get("text") or "") if outcome == "completed" else ""
+            else:
+                kind = inputs["kind"]
+                budget = repo.subagent_budget(repo.config(top), "build" if inputs["design"] else kind.lower())
+                models = ["--model", request.model, "--effort", request.effort]
+                chosen = {"model": request.model, "effort": request.effort}
+                output = worker._session_round(item, top, brief, None, models, None, None, None,
+                                               budget, None, family=request.tool, chosen=chosen, kind=kind)
+                outcome = "completed"
             worker._restore_settings(item, top, state)
-            final = ""
-            outcome = "completed" if first["status"] == "completed" else "failed"
             if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
                 print(worker.NUDGING, flush=True)
-                again = codex.run(top, item, inputs["kind"], inputs["name"], worker.commit_nudge(top),
-                                  "full-access", first["conversation"], "", inputs["approval"], **options)
-                if again["status"] == "completed":
-                    final = (again.get("text") or "").strip()
+                nudge = worker.commit_nudge(top)
+                if request.tool == "codex":
+                    again = codex.run(top, item, inputs["kind"], inputs["name"], nudge,
+                                      "full-access", first["conversation"], "", inputs["approval"], **options)
+                    if again["status"] == "completed":
+                        final = (again.get("text") or "").strip()
+                    else:
+                        outcome = "failed"
                 else:
-                    outcome = "failed"
+                    session = codex.record(top, item)[request.tool]["id"]
+                    final = (worker._agy_turn(item, top, nudge, chosen, kind, session)
+                             if request.tool == "antigravity"
+                             else worker._run(item, top, nudge, models, budget, resume=session))
+        except (repo.Refused, OSError) as error:
+            print(str(error), flush=True)
+            outcome, output = "failed", ""
         finally:
             worker._restore_settings(item, top, state)
-    return Result(outcome, (first.get("text") or "") if first["status"] == "completed" else "",
+    return Result(outcome, output,
                   git("rev-parse", "HEAD", cwd=top),
                   git("status", "--porcelain", "-uall", cwd=top), final)
+
+
+def _plan(request: Request, top: Path) -> Result:
+    from forge import planrun, story
+
+    item = request.item
+    paths = (f"plans/{item}.md", f"plans/{item}.read.md")
+    files = request.inputs["files"]
+    if not story.KEY.fullmatch(item) or files.keys() != set(paths) or files[paths[0]] is None:
+        raise ValueError("Forge received unexpected plan paths.")
+    _overlay(top, files)
+    with machine.agent_slot(top, "work", item, request.model, request.effort):
+        output = planrun.planner(item, top, request.tool, repo.config(top),
+                                 {"model": request.model, "effort": request.effort}, request.inputs["prompt"])
+    edits = {}
+    for name, content in files.items():
+        current = _file_bytes(top, name)
+        if current is None and content is not None:
+            raise ValueError(f"The planner removed {name}.")
+        if current != content:
+            edits[name] = current
+    return Result("completed", output, repo.git("rev-parse", "HEAD", cwd=top), "",
+                  receipt=_receipt(request), files=edits)
+
+
+def _review(request: Request, top: Path) -> Result:
+    from forge import antigravity, autoreview, review, review_retry
+
+    item, inputs = request.item, request.inputs
+    base, head, files = inputs["snapshot_base"], inputs["snapshot"], inputs["files"]
+    if (not repo.ITEM.fullmatch(item) or review.STANDARDS not in files
+            or any(name != review.STANDARDS and not (
+                Path(name).parent.as_posix() == "forge-screens" and Path(name).suffix == ".png"
+            ) for name in files)):
+        raise ValueError("Forge received unexpected review paths.")
+    git = repo.git
+    with tempfile.TemporaryDirectory(prefix="forge-review-") as folder:
+        tmp = Path(folder)
+        with antigravity.clean_git(tmp):
+            if (git("rev-parse", "--verify", f"{head}^", cwd=top) != base
+                    or git("rev-list", "--count", head, cwd=top) != "2"):
+                raise ValueError("The review snapshot does not match its requested commits.")
+            git("checkout", "-q", "--detach", head, cwd=top)
+            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", review.STANDARDS, cwd=top)
+            _overlay(top, files)
+        out = tmp / "review.json"
+        argv, env = review_retry.command(review.helper(), tmp, top, out, base, top, item,
+                                         request.tool, {"model": request.model, "effort": request.effort}, False)
+        selected: dict[str, str] = {}
+        with machine.agent_slot(top, "review", item, request.model, request.effort):
+            try:
+                code, last, raw = autoreview.capture(argv, top, out, selected, top, item,
+                                                     env={**os.environ, **env} if env else None)
+            except repo.Refused as error:
+                result = {"refused": str(error)}
+            else:
+                result = {"code": code, "last": last, "raw": raw, "selected": selected,
+                          "spent": autoreview.spent(tmp / review_retry.SPENT)}
+    return Result("completed", "", git("rev-parse", "HEAD", cwd=top), "", receipt=_receipt(request), review=result)
+
+
+def _overlay(top: Path, files: dict[str, str | None]) -> None:
+    for name, content in files.items():
+        if _file_bytes(top, name) != content:
+            if content is None:
+                (top / name).unlink()
+            else:
+                (top / name).parent.mkdir(parents=True, exist_ok=True)
+                _replace(top / name, base64.b64decode(content, validate=True))
+
+
+def _read(request: Request, top: Path) -> Result:
+    from forge import antigravity, records, review_process, story
+
+    item, files = request.item, request.inputs["files"]
+    doc = next((Path(name) for name in files if not name.endswith(".read.md")), Path())
+    decision = doc.name.split("-", 1)
+    allowed = (doc.as_posix() == f"plans/{item}.md" if story.KEY.fullmatch(item) else
+               records.SLUG.fullmatch(item) and (
+                   doc.as_posix() == f"docs/specs/{item}.md" or
+                   (doc.parent.as_posix() == "docs/decisions" and len(decision) == 2
+                    and len(decision[0]) == 4 and decision[0].isascii() and decision[0].isdigit()
+                    and doc.name in (f"{item}.md", f"{decision[0]}-{item}.md"))))
+    if not allowed or files.keys() != {doc.as_posix(), doc.with_suffix(".read.md").as_posix()} or (
+            files[doc.as_posix()] is None):
+        raise ValueError("Forge received unexpected cold-read paths.")
+    agy = request.tool == "antigravity"
+    with tempfile.TemporaryDirectory() as tmp, (
+            antigravity.clean_git(Path(tmp), checkout=top) if agy else contextlib.nullcontext()):
+        if agy:
+            antigravity.require_unfiltered(top, list(files))
+        _overlay(top, files)
+        before = review_process.snapshot(top, isolated=True)
+        with machine.agent_slot(top, "read", item, request.model, request.effort,
+                                read_round=request.inputs["read_round"]):
+            output = _reader_output(request, top)
+        if (review_process.snapshot(top, isolated=True) != before
+                or repo.git("rev-parse", story.landed_ref(top), cwd=top) != request.base
+                or any(_file_bytes(top, name) != content for name, content in files.items())):
+            raise ValueError("The Linux reader changed its input files.")
+    return Result("completed", output, repo.git("rev-parse", "HEAD", cwd=top), "",
+                  receipt=_receipt(request), files={})
+
+
+def _reader_output(request: Request, top: Path) -> str:
+    from forge import antigravity, story
+
+    item, prompt = request.item, request.inputs["prompt"]
+    chosen = {key: value for key, value in {"model": request.model, "effort": request.effort}.items() if value}
+    if request.tool == "codex":
+        ran = codex.run(top, item, "Grill", f"Read · {item}"[:60], prompt, "read-only",
+                        round_number=request.inputs["read_round"], **chosen)
+        if ran["status"] != "completed":
+            raise ValueError("Codex did not complete the cold read.")
+        said = ran["text"] or ""
+    else:
+        if request.tool == "antigravity":
+            done = antigravity.read(top, item, {"model": request.model, "effort": request.effort}, prompt, prompt)
+        else:
+            models = [value for key, choice in chosen.items() for value in (f"--{key}", choice)]
+            done = story._sdk_read(top, item, models, prompt, prompt, None, "",
+                                   request.inputs["read_round"], lambda _: None)
+        done.check_returncode()
+        said = done.stdout
+    return story._repo_root_paths(said, {str(top), str(top.resolve())})
 
 
 if __name__ == "__main__":

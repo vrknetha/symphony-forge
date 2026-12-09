@@ -193,12 +193,12 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
                   "tenancy,Value=Shared", "preInstalledSw,Value=NA", "capacitystatus,Value=Used"):
         assert f"Type=TERM_MATCH,Field={field}" in price, field
     # Both functions get Forge's packaged code after the stack is made, and each answers through
-    # index.handler. The public webhook remains inert until the intake part ships.
+    # index.handler. Signed intake now rejects unsigned URL events with 401.
     uploads = [call[call.index("--function-name") + 1] for call in calls if call[:2] == ["lambda", "update-function-code"]]
     assert sorted(uploads) == [f"{STACK}-timer", f"{STACK}-webhook"]
     assert kinds.index("lambda update-function-code") > kinds.index("cloudformation create-stack")
     assert NODE, "The packaged handlers need Node.js"
-    for function, answer in ((f"{STACK}-webhook", {"statusCode": 503, "body": "AWS runners are not ready yet."}),
+    for function, answer in ((f"{STACK}-webhook", {"statusCode": 401}),
                              (f"{STACK}-timer", {"started": 0})):
         unpacked = tmp_path / function
         with zipfile.ZipFile(repo.bin / f"{function}.zip") as packed:
@@ -318,6 +318,16 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         **first_params, "MachineLimit": "4", "BoxesEnabled": "true", "RunnersEnabled": "true"}
     assert len(updates()) == 1 and len(creates()) == 0
 
+    # A substituted image without the approved owner must stop setup before a stack update.
+    saved = aws_state(repo.bin)
+    changed_image = aws_state(repo.bin)
+    changed_image["stacks"][STACK]["params"]["ImageId"] = "ami-aaaaaaaaaaaaaaaaa"
+    set_aws_state(repo.bin, {**changed_image, "ami_owner": "123456789012"})
+    clear_aws_calls(repo.bin)
+    refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa belongs to 123456789012, not Canonical")
+    assert updates() == []
+    set_aws_state(repo.bin, saved)
+
     # A role that AWS shows with another boundary, or none, is not verified.
     saved = aws_state(repo.bin)
     set_aws_state(repo.bin, {**saved, "role_boundaries": {f"{STACK}-timer": None}})
@@ -379,7 +389,7 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
         assert aws_calls(repo.bin) == []
     # Only a clone that made or found the stack has that record, so the guide tells the owner to turn
     # runners off before changing aws_account: setup from a fresh clone cannot see the old stack.
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         assert ("Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account"
                 in (client / rel).read_text("utf-8")), rel
 

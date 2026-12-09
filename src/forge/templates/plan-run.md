@@ -5,6 +5,12 @@ and the code and tests needed to set task scope. If Notes contain a question
 and the owner's reply, use that answer to finish the plan. Keep existing
 edits and evidence.
 
+These paths are in the Scope of started, unmerged parts of other stories:
+<OWNED_PATHS>
+Before you write the task list, compare its paths with these scopes. Narrow
+the scope, give a shared edit one owner, or put independent work first.
+Tests and coordinator guides still follow the shared Scope rules.
+
 Keep the meaning of the owner's What changes for you, Why and Done when.
 You may make their wording plain and complete, and fill the parts count
 line. When a user-facing part adds no screen and changes no flow, finish
@@ -15,10 +21,19 @@ Do not make the design yourself.
 Fill the parts count line, Risks, Done-when details, Tasks table,
 New moving parts and Notes using the draft's comments. Use the fewest tasks
 that each prove their Done-when items end to end. Each task covers at most
-three Done-when items and about 400 changed lines. Give tasks separate Scope
-paths or an After link when they need the same paths. Name the paths in Scope
+three story Done-when items. Use about 400 changed lines as a sizing signal.
+Give tasks separate Scope paths or an After link when they need the same paths.
+Name the paths in Scope
 and the checks in Tests. Remove every template comment and placeholder when
 the draft is complete.
+
+Give each part one demonstrable outcome and 1–3 short Done-when lines that
+describe it. Estimate the number of distinct production files people will edit by
+hand. Use about 4–8 hand-edited production files as a sizing signal. Smaller
+parts are fine. Exclude generated migrations, snapshots and Forge records. When a part needs
+more than about 250 new hand-written test lines, ask which cases can share setup
+and which already prove the same behaviour. Prefer existing coverage or shared
+setup while keeping proof for each distinct behaviour.
 
 Make routine choices yourself. If a choice needs the owner, write the question
 under `### Question for the owner` in Notes and end your reply with the same
@@ -37,6 +52,14 @@ Defer any repair that adds a table, column, flow, sign-in or a question for a pe
 or ask the owner when the plan needs their choice. A keep gives the
 reason. Leave settled notes as they are. Change What changes for you or
 Done when only when a note requires it.
+
+Keep each part to one demonstrable outcome and 1–3 short Done-when lines that
+describe it. Estimate the number of distinct production files people will edit by
+hand. Use about 4–8 hand-edited production files as a sizing signal. Smaller
+parts are fine. Exclude generated migrations, snapshots and Forge records. When a part needs
+more than about 250 new hand-written test lines, ask which cases can share setup
+and which already prove the same behaviour. Prefer existing coverage or shared
+setup while keeping proof for each distinct behaviour.
 
 Under Notes in the plan, add a list titled “Choices made while answering
 notes”. For each choice of a behaviour, limit, refusal or scope cut, say what

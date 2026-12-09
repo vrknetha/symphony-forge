@@ -56,6 +56,7 @@ const page = {
   url: () => at,
   waitForLoadState: async () => {},
   evaluate: async (run) => (run.name === 'measure' ? { overflow: '', cutText: '' } : undefined),
+  screenshot: async () => {},
 };
 for (const run of tests) await run({ page });
 writeFileSync(process.argv[2], 'ran');
