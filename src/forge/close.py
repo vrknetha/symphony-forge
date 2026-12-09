@@ -369,7 +369,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     evidence = ("\n\n".join(part for part in (
                     review.before_coding(top, base, head),
                     review.commit_paragraph(top, review_ref, "Functional check:")) if part),
-                done_when_proof.proof_list(top, review_ref))
+                done_when_proof.for_close(top, item, state, review_ref, local_tests=local_tests))
     repo.record_event(top, item, "close result")  # a stuck worker counts failures once per close
     failed = 0
     if not fresh:

@@ -231,7 +231,7 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
 
 def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
           head: str | None = None, include_notes: bool = True,
-          sharded: bool = False) -> tuple[bool, list[str]]:
+          sharded: bool = False, docs_fix_only: bool = False) -> tuple[bool, list[str]]:
     """Check each covered proof name, then named test outcomes from this run."""
     commit = head or "HEAD"
     state = _state(top, item, commit)
@@ -287,6 +287,21 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
         return True, []
     if generated_only and not notes:
         return True, ["Done-when proof: Forge's own settings or generated files only; no Done-when test needed."]
+
+    if "/" not in item:
+        from forge import docskip, review
+
+        has_proof = any(
+            parsed and "Done when" in parsed[0] and parsed[2]
+            and (parsed[2][0] != "check:" or parsed[1][parsed[2][2]:].strip())
+            for parsed in map(_line, proof.splitlines())
+        )
+        if (not has_proof
+                and docskip.only_docs(top, base, review.DOC_EXCLUDES, head=commit, allow_required=True)):
+            return False, ['Done-when proof: Add "- Done when: check: <what you checked and found>" '
+                           'to the Proof list in a commit message.']
+    if docs_fix_only:
+        return True, []
 
     names: list[str] = []
     for key in covered:
@@ -468,6 +483,18 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
                 f"Done-when proof: {name} has passing and failing cases on the code before the fix. "
                 "Name the case that proves the fix.")
     return not refused, messages
+
+
+def for_close(top: Path, item: str, state: dict[str, Any], base: str, *, local_tests: bool) -> str:
+    """Check docs-only proof before CI close, then render the proof for review."""
+    if not local_tests and "/" not in item:
+        from forge import githooks
+
+        proof_base = githooks.fix_base(top, state, base, "HEAD")
+        valid, lines = check(top, item, proof_base, "", ran=False, docs_fix_only=True)
+        if not valid:
+            raise repo.Refused("\n".join(lines), f"forge work {item}")
+    return proof_list(top, base)
 
 
 def proof_list(top: Path, base: str, report: str | None = None) -> str:
