@@ -1,0 +1,119 @@
+{
+  "branch": "task/FORGE-PRTEST-1-SHARED-INPUTS",
+  "chat": {
+    "approval": "2bec5c7aa9771b7d33f5d9eda1eba4e5025d458fda6b24b347e83e7db2e96fed",
+    "claude": null,
+    "conversation": "01a24da3-4988-7933-9d00-75f73076eb81",
+    "head": null,
+    "start": "91ef27dd932ee745ca11fbd511fb544de5834255"
+  },
+  "known": [
+    {
+      "area": "src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 95,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "New shared-inputs matrix expression breaks six existing workflow tests",
+      "work": 1
+    },
+    {
+      "area": "ships() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 767,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keeping grouped jobs for split full commands breaks test_single_group_client_tests",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 775,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Shortened skill.md wording breaks test_worker_nudge_names_related_tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5de564ecb44f16d82bff13502b9da2ee9ca5e0bfe1ad4384d55a306b7a5ef1cb",
+    "changed": "b9b0c3d74595f197d685880a5bf7de256d86afb96d3b2ad98a7d59396cc2203d",
+    "commit": "b13c1b345e3d9779469fb2a615af4fe01f395983",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9220e108-09c7-47c2-8fe4-3ba489cb6619",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T23:13:57.131686+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T23:14:34.423266+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T23:30:12.498158+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T23:34:01.801647+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T23:46:11.684189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T17:04:21.231112+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:22:52.103301+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T18:47:00.430359+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T21:09:17.367224+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T21:13:38.113511+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d946d642-48e1-401d-8725-ba9c14dc5869",
+    "head": "d36a2f1da04ac63a2775d508a5486ca523c8422f",
+    "keys": {},
+    "round": 3
+  },
+  "worker": "codex"
+}
