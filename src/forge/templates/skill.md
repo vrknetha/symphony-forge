@@ -108,7 +108,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
 For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
-For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+`forge ask` continues the last conversation in this checkout when you use the same model family.
+Use `--new` or switch model families to start a fresh conversation. See
+[what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 
