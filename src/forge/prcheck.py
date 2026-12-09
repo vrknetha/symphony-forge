@@ -431,7 +431,7 @@ REPAIR_LAUNCH = """\
           FULL_WORKFLOW: "<dispatch-workflow>"
         run: |
           python -I - <<'PY'
-          import base64, json, os, re
+          import base64, json, os, re, shlex
           from pathlib import Path
           from urllib.error import HTTPError
           from urllib.parse import unquote
@@ -474,16 +474,14 @@ REPAIR_LAUNCH = """\
               return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
 
           branch_text = clean(branch)
-          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text),
-                             record.get("why", ""))
+          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text)
+                             + r"(?:: .+)?", record.get("why", ""))
           workflow = env["FULL_WORKFLOW"]
           file = f"({clean(unquote(workflow))})"
           if record.get("kind") != "fix":
               raise SystemExit(0)
           done = record.get("done_when", "")
-          suggested = (why and (why[2] == file or why[2].endswith(" " + file))
-                       and done.endswith(
-                           f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}"))
+          suggested = why and (why[2] == file or why[2].endswith(" " + file))
           if not suggested:
               # An author can cite the run directly. Check GitHub before starting another one.
               server = env.get("GITHUB_SERVER_URL", "https://github.com")
@@ -504,13 +502,19 @@ REPAIR_LAUNCH = """\
               if (run.get("event") not in ("schedule", "workflow_dispatch")
                       or run.get("conclusion") != "failure" or run.get("head_branch") != branch
                       or target not in (str(run.get("workflow_id")),
-                                        str(run.get("path", "")).rsplit("/", 1)[-1])):
+                                        str(run.get("path", "")).rsplit("/", 1)[-1].removesuffix("@" + branch))):
                   raise SystemExit(0)
 
-          # One POST only. A rejected or uncertain response fails this job.
-          with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
-                               data=json.dumps({"ref": branch}).encode(), headers=headers), timeout=30):
-              print("GitHub accepted the request to start the full test suite.")
+          try:
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
+                                   data=json.dumps({"ref": branch, "return_run_details": True}).encode(),
+                                   headers={**headers, "X-GitHub-Api-Version": "2022-11-28"}),
+                           timeout=30) as response:
+                  link = json.load(response)["html_url"]
+          except (OSError, ValueError, KeyError, TypeError) as error:
+              command = shlex.join(["gh", "workflow", "run", unquote(workflow), "--ref", branch])
+              raise SystemExit(f"Forge could not confirm the full test run. {error}\\nNext: {command}")
+          print(f"GitHub started the full test suite. {link}")
           PY
 """
 
@@ -583,9 +587,10 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             path.relative_to(top).as_posix() for path in top.rglob("pnpm-lock.yaml")]
         lockfile = next((name for name in listing if name.endswith("/pnpm-lock.yaml")), None)
     pnpm = (isinstance(manager, str) and manager.startswith("pnpm@")) or dev_manager or lockfile
-    node = ""
+    pnpm_setup = ""
     if pnpm:
-        node = "      - uses: pnpm/action-setup@v4\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
+        # v6 can bootstrap pnpm 12, which ships a native executable.
+        pnpm_setup = "      - uses: pnpm/action-setup@v6\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
         if not (isinstance(manager, str) and manager.startswith("pnpm@")):
             # The action reads packageManager itself; otherwise name a version: engines.pnpm, then
             # devEngines, then the lockfile's format (9.x is written by pnpm 9 and 10: take 10; 6 -> 8).
@@ -597,7 +602,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 head = sync.read(top / lockfile) if lockfile else ""
                 match = re.search(r"lockfileVersion: '?(\d+)", head or "")
                 version = {"5": "7", "6": "8", "9": "10"}.get(match.group(1) if match else "", "10")
-            node += f"        with:\n          version: {json.dumps(version)}\n"
+            pnpm_setup += f"        with:\n          version: {json.dumps(version)}\n"
+    node = ""
     if pnpm or (top / "package.json").is_file() or re.search(r"\b(?:npm|npx|pnpm|yarn|node)\b", cfg["test"]):
         node += ("      - uses: actions/setup-node@v7\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n")
@@ -657,6 +663,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                    script.replace("'", "''") + "'")
         windows_test = f"{attempt}\nexit $LASTEXITCODE"
         test = windows_test if windows else plain_test
+    node += pnpm_setup
     full_node = node.replace("        if: steps.parent-tests.outputs.reuse != 'true'\n", "")
     npm_cache = ("      - uses: actions/cache@v4\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n"

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from conftest import Repo, _install
+from conftest import _install
 from test_close import env  # noqa: F401
 from test_land import URL, land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
@@ -148,7 +148,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "--bare", "-b", "main", str(remote))
     repo.git("init", "-q", "-b", "main", str(client))
-    repo = Repo(client, repo.bin)
+    repo = repo.at(client)
     repo.git("remote", "add", "origin", str(remote))
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
@@ -156,9 +156,12 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     initialized = repo.forge("init", "--actions", "yes")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for family in ("claude", "codex"):
-        guide = (repo.path / f".{family}/skills/forge/SKILL.md").read_text(encoding="utf-8")
+        path = repo.path / f".{family}/skills/forge/SKILL.md"
+        guide = " ".join(path.read_text(encoding="utf-8").split())
         assert "forge next --wait" in guide and "new stops, merges, and failures" in guide
-        assert "Restart the wait in the same coordinator chat after handling the results." in " ".join(guide.split())
+        assert "In Codex, use a short yield and wait on the returned terminal session." in guide
+        assert "In Antigravity, use a short async yield in the sandbox and check the command until it exits." in guide
+        assert "Restart the wait in the same coordinator chat after handling the results." in guide
         assert "If it says `No work is left.`, wait for new work" in guide
         assert "recorded activity in the last seven days" in guide
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
