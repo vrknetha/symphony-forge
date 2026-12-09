@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2594a-094e-7a11-acd3-0a0874f684af",
+    "head": null,
+    "start": "66fd76e70b5cefd550cc2901ca244e50e20d1aab"
+  },
   "doc": "plans/FORGE-CATCHUP-1.md",
   "human_touches": 0,
   "status": "planning",
