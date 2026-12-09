@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-09T11:22:05.615636+00:00
-seconds: 545.073
-read_hash: 043166d7fb5a2e4ce310c57b2538a71a844ef6de
-round: 1
-passed: no
-doc_seen: 043166d7fb5a2e4ce310c57b2538a71a844ef6de
+read_at: 2026-12-09T12:36:35.784288+00:00
+seconds: 59.796
+read_hash: 93b6c01ab2387011aa6d691a3781ef174e1f88fa
+round: 2
+passed: yes
+doc_seen: 93b6c01ab2387011aa6d691a3781ef174e1f88fa
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 52e27f98b11a312b1878b71867ea4fb9fe020504
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -72,3 +72,13 @@ Only a genuine trade-off goes to the human, as a question with options.
    `plans/FORGE-SLACK-1.md:34,45` runs the listener separately from `forge-slack wait` and buffers arrivals during re-arm in memory per registered session, but neither specifies nor tests in `tests/test_slack_wake.py` what `forge-slack wait` does when the listener is not running (such as after a laptop reboot) or stops while `wait` is armed. Without a fail-loud refusal or non-zero exit naming how to start the listener, a Claude session can remain armed while every Slack message is missed.
    Because registered sessions stay buffered in memory during re-arm (`plans/FORGE-SLACK-1.md:34`), a closed Claude session that never re-arms `forge-slack wait` also leaves an unbounded queue in the long-running listener unless the plan sets a message cap or expiry.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+6. Blocking: The plan body still specifies the replaced shared-app and SSH-relay architecture and omits the shipped app manifest, contradicting the owner decision at `plans/FORGE-SLACK-1.md:77`.
+   Raise: Plan gap
+   `plans/FORGE-SLACK-1.md:77` replaces the single workspace app and laptop-to-laptop SSH relay with one Slack app per person, a Forge-shipped app manifest and setup steps, and direct Socket Mode delivery to each coordinator laptop with no SSH link. Every earlier section still builds the replaced design: summary and `What changes for you` (`plans/FORGE-SLACK-1.md:3,7`), `Done when` items 1, 2, and 4 (`plans/FORGE-SLACK-1.md:18,19,21`), `Risks` (`plans/FORGE-SLACK-1.md:27`), `Done-when details` 1–4 and 6 (`plans/FORGE-SLACK-1.md:33-39,41`), `Tasks` and `New moving parts` (`plans/FORGE-SLACK-1.md:47-51`), `Builder decisions` (`plans/FORGE-SLACK-1.md:63-64`), and `Choices made while answering notes` (`plans/FORGE-SLACK-1.md:70,72-73`).
+   Because of that mismatch, the plan still builds unneeded SSH relay machinery (`forge-slack receive`, `authorized_keys` forced commands, peer maps, and relay tests), omits the ready-made Slack app manifest required by `plans/FORGE-SLACK-1.md:77` from `Done when`, `Tasks`, `Scope`, and `Tests`, and keeps the single-app sender rule (`plans/FORGE-SLACK-1.md:35,38`: "the configured app", "Only the configured app may supply a sender line"). Under one app per person, a teammate's coordinator posts through that teammate's own Slack app, so accepting only the local laptop's configured app would silently drop every teammate coordinator's posts, whereas accepting arbitrary bots without a configured trust rule would let any channel bot spoof a coordinator sender line.
+   Case: normal use - builders following the plan would build the rejected shared-app SSH relay without the shipped app manifest, and per-person listeners would drop teammates' app-posted messages
+   Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
