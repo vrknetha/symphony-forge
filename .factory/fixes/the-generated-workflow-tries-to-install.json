@@ -13,12 +13,40 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5e80c751b06487f6c89a4c388fb8df27411945c791a2c950717273c346f2c77c",
+    "changed": "223a3ae4afb2ca16394e0877b6ac0461490ede59b5262b86eb91d2a018c5ca02",
+    "commit": "6866082d19cf92f29efff9184fc4204a2086e2f0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`tests/test_pnpm_bootstrap_order.py::test_1_init_and_pnpm_12_upgrade_set_up_node_before_pnpm` verifies that both `forge init --starter` and `forge upgrade` on a `pnpm@12.0.0` repo generate `actions/setup-node@v7` before `pnpm/action-setup@v6` in `tests` and `full-suite`, using a fake GitHub edge, and the worker verified `pnpm/action-setup@v6` locally. Running an actual pnpm 12 client's upgrade pull request through GitHub Actions test setup can only happen after this fix merges and ships in a Forge release.\nCheck: Cut a Forge release containing this fix, run `forge upgrade` in a pnpm 12 client repository, and confirm its upgrade pull request passes the Node and pnpm setup steps in CI.\nOwner: Release owner",
+        "file": "tests/test_pnpm_bootstrap_order.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 25,
+        "priority": "P2",
+        "title": "After merge: A pnpm 12 client's upgrade pull request passes test setup",
+        "work": 1
+      }
+    ],
+    "id": "aaa60350-218f-454a-8703-789bbeef4f41",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pnpm_ready_in_ci.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T09:32:15.637016+00:00",
@@ -28,6 +56,10 @@
       "at": "2026-12-09T09:32:43.261296+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T09:46:10.352426+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
