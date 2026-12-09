@@ -102,7 +102,7 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     assert asked.returncode == 0, asked.stdout + asked.stderr
     resumed = _sent(stub, "thread/resume")[-1]
     assert resumed["threadId"] == first_conversation
-    assert resumed["config"]["model_reasoning_effort"] == "low"
+    assert "model_reasoning_effort" not in resumed["config"]
     assert _sent(stub, "turn/start")[-1]["effort"] == "low"
 
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
