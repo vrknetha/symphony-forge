@@ -120,13 +120,15 @@ def append(top: Path, event: dict[str, Any]) -> None:
                     and (event["event"] == "item finished" or entry.get("round") == event.get("round"))):
                 machine.leave(entry)
     if event["event"] == "item finished":
-        clean_test_output(top, event["item"])
+        clean_test_output(top, event["item"], merged=True)
 
 
-def clean_test_output(top: Path, item: str | None = None) -> None:
-    """Remove test artifacts for a finished item, or for items without a worktree."""
-    from forge import machine, story
+def clean_test_output(top: Path, item: str | None = None, *, merged: bool = False) -> None:
+    """Remove finished work's test output and, for a named item, its Antigravity data."""
+    from forge import antigravity, machine, story
 
+    if item is not None:
+        antigravity.clean_finished_data(top, item, merged=merged)
     folder = repo.forge_dir(top)
     logs = {path.name for path in folder.glob("test-*.log")}
     results = {path.name: path.stem.removeprefix(prefix)

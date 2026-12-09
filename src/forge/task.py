@@ -1026,7 +1026,7 @@ def worktree_files(path: Path) -> list[str]:
 
 
 def fix_drop(args: argparse.Namespace) -> None:
-    from forge import close, codex, machine, story
+    from forge import antigravity, close, codex, machine, story
 
     item = args.item
     command = f'forge fix drop {item} --undo' if args.undo else f'forge fix drop {item} --because "<reason>"'
@@ -1120,6 +1120,7 @@ def fix_drop(args: argparse.Namespace) -> None:
             git("push", "-q", "origin", branch, cwd=path)
         if pr:
             close._gh(path, "pr", "close", str(pr["number"]), "--comment", state["drop"]["because"])
+        antigravity.clean_item(top, item, path)
         kept = worktree_files(path)
         print(f"Dropped fix {item}. Its remote branch keeps the work.")
         if kept:
