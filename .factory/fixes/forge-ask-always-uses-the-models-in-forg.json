@@ -80,6 +80,10 @@
     "keys": {},
     "round": 2
   },
+  "touch_ids": [
+    "42d145899a63e8e709c4e748"
+  ],
+  "touches": 1,
   "why": "forge ask always uses the models in forge.toml's [models.lite], so the coordinator can't run a read-only audit on a stronger model or effort, and each ask leaves a chat in the owner's Codex list",
   "worker": "codex"
 }
