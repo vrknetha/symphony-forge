@@ -27,13 +27,13 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "src/forge/proof.py",
     "tests/test_done_when_ci_skips_tests.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T05:05:06.498150+00:00",
@@ -47,13 +47,18 @@
     {
       "at": "2026-12-09T05:40:04.222485+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T06:12:32.685311+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "ec8b5ea24b8c352c0ee0c3db5cc58e2e5ca71410",
+    "close": "61f1b93c-c7e3-4d64-830f-86131b9c11ee",
+    "head": "453fb35d2544dc66065a634754323150804fdbf8",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A docs-only fix can pass close and then fail the pull request check with a request for a test even though its proof is a documentation check.",
