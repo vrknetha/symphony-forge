@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PART-SIZING-SHIP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T09:42:37.538353+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T09:45:41.499227+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "59ae1cbbe72076c04bad1a306520905c3fc3c90b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
