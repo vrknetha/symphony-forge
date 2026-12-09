@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tAdding the SSH recovery note pushes skill.md over its 63,000-byte limit",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 512,
+      "text": "Adding the SSH recovery note pushes skill.md over its 63,000-byte limit",
+      "from": "review",
+      "item": "forge-stores-a-story-s-ssh-plan-round-un",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
