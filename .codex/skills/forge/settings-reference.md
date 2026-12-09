@@ -90,8 +90,8 @@ passes, it continues the part to its normal merge step, or to the ready-to-merge
 person merges. It leaves a part in close to a running `forge land --all` until that run ends.
 Forge cannot stop a merge on GitHub.
 
-If the default branch moved after close, `forge merge` keeps the existing review for a direct
-merge and decides whether the combined change needs fresh tests.
+If the default branch moved after close, `forge merge` combines it with the reviewed branch
+when a direct merge needs fresh tests. It keeps the existing review.
 For repos with laptop tests, it runs `fast_test`, or `test` when none is set, in the one test lane with `{base}` as the
 pull request's checked head. This selects tests for incoming default-branch changes instead of
 the pull request's own files, on the combined code. It merges only after those tests pass. A failure names the failed tests

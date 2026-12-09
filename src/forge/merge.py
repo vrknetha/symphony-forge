@@ -274,7 +274,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
             base = repo.git("merge-base", head, checked_default, cwd=top)
             if not queued_pr and base != checked_default:
-                if not worktree.exists():
+                restore_worktree = not worktree.exists()
+                if restore_worktree:
                     repo.run("git", "worktree", "remove", str(worktree), cwd=top)
                     repo.git("worktree", "add", "-q", str(worktree), branch, cwd=top)
                 status = repo.run("git", "status", "--porcelain", "-z", "--no-renames",
@@ -284,7 +285,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if any(changes):
                     repo.refuse(REFUSALS["dirty_retest"], item=item,
                                 files="\n".join(f"- {entry[3:]}" for entry in changes if entry))
-                if stacked_on or refreshed or not _reuse_checks(worktree, base, head, checked_default, config):
+                if (restore_worktree or stacked_on or refreshed
+                        or not _reuse_checks(worktree, base, head, checked_default, config)):
                     print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
                           flush=True)
                     close._merge_default(worktree, item, branch, default,

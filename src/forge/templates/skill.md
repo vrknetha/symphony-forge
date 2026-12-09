@@ -202,11 +202,6 @@ or the agent runs `forge merge <item>` for `merge = "agent"`. Never run `gh pr m
 through `forge merge`. Ask one question at a time: a decision gets options with your recommendation
 first, a question of fact gets neutral choices.
 
-When the default branch moves, a direct merge can reuse the pull request's passing CI checks.
-Forge checks that the changes combine cleanly and that the incoming changes leave the item's
-files, shared test inputs and any related pytest tests alone. Other catch-ups get fresh checks.
-GitHub's merge queue still checks the combined change.
-
 ## The journey
 
 Every client repo moves through seven steps. `forge next` names the current step in its first line.
@@ -348,7 +343,7 @@ protection API gives no release proof.
 
 ## Merges and settings
 
-Open [Merges and settings](settings-reference.md#merges-and-settings) for merge holds, retests, and settings changes.
+Open [Merges and settings](settings-reference.md#merges-and-settings) for merge holds, check reuse, retests, and settings changes.
 See [CI runners](settings-reference.md#ci-runners) for runner setup and queued checks.
 
 The `merge` setting is the owner's, because it is a gate on your own work: never change it to
