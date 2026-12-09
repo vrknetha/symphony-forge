@@ -105,7 +105,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "src/forge/close_remote.py",
@@ -115,7 +115,7 @@
     "tests/test_close_reviews_only_product_changes.py",
     "tests/test_handback_message_retry.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-09T05:07:40.244711+00:00",
@@ -129,13 +129,18 @@
     {
       "at": "2026-12-09T05:44:48.354977+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T06:23:03.789656+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "81042ce2aa5e652a98750a46fc352a497953716e",
+    "close": "f44dac93-b7be-4945-bc01-d99994060910",
+    "head": "fa6560f1d01179cbbbe78501c4a9c6f3b81f3195",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A fix can lose hand-written commits before its first push, and close can suggest dropping it without proving the changes reached the default branch.",
