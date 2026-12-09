@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 30,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 3,
       "line": 61,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 3,
       "harm": 3,
       "line": 164,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -64,65 +64,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "58b340f769bd2434e2323e824371923d0b3687b13cb7c9a740a351bbeb933e13",
-    "changed": "d07cc6efab99655592d9c76e925f4443a5c010a630c800ae75676e5c3638dd9c",
-    "commit": "75bb72714fd366e91ef3879778ec7aadb583b9cf",
+    "branch_diff": "416dd972ec0279072a04cc64054a2050aac5e954600320be9a981071428cb3a3",
+    "changed": "1358fe7199888a9c15a30d194639fa71bdbcfbd72de61e8ac395cbb474d49e1d",
+    "commit": "07175f26bd428002485f6e1b3872c287085cd8be",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository's CLI contract tests after adding `forge story approve` fails.\nAdding `\"story approve\": \"approval\"` to `ROUTES` (`src/forge/cli.py:30`) and declaring `\"story approve\"` in `COMMANDS` (`src/forge/approval.py:490-495`) breaks existing CLI tests that were not updated:\n- `tests/test_split_commands_rest.py:14,39-43` asserts `approval.COMMANDS` declares only `{\"hook approval\"}`, which now fails because it declares `{\"story approve\", \"hook approval\"}`.\n- `tests/test_split_commands.py:146-158,570-574` (`HELP_GOLDEN[\"story\"]`) expects `forge story --help` to list only `{drop,new,done}` without `approve`, which fails both `tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help` and `tests/test_commands_load_only_their_owner.py::test_3_root_groups_and_commands_keep_their_help` (`tests/test_commands_load_only_their_owner.py:15,113-118`).",
-        "file": "src/forge/cli.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 30,
-        "priority": "P1",
-        "title": "Adding forge story approve breaks existing CLI help and command-ownership tests",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - an agent shell with a PTY (such as Codex's interactive terminal tool or a PTY-backed agent command) or a host `PreToolUse` hook invokes `forge story approve`.\nDone-when item 1 requires agent-issued approvals to leave the plan pending, and the branch adds two guards for that: the environment-variable check in `src/forge/approval.py:101-102` (`ANTIGRAVITY_CONVERSATION_ID`, `CLAUDECODE`, `CODEX_THREAD_ID`, `FORGE_WORKER`, `FORGE_RUNNER`) and the `PreToolUse` deny rule in `src/forge/deny.py:27-28,161-162`. Neither guard is exercised by any test:\n- `tests/test_antigravity_approval.py:61-64` runs `repo.forge(\"story\", \"approve\", \"SHOP\", input=\"y\\n\")` over non-TTY pipes, so `not sys.stdin.isatty()` at `src/forge/approval.py:100` already refuses before the environment-variable check at lines 101-102 runs.\n- `tests/test_terminal_approval.py:82-112` opens a PTY only after deleting `CODEX_THREAD_ID` and never tests a PTY invocation with any agent, worker or runner environment variable set.\n- No test in `tests/test_terminal_approval.py`, `tests/test_antigravity_approval.py`, or `tests/test_deny.py` runs `forge hook deny` against `forge story approve`.\nBoth proof-list tests would still pass if `src/forge/approval.py:101-102` and `src/forge/deny.py:161-162` were removed, letting a PTY agent shell approve a plan.",
-        "file": "tests/test_antigravity_approval.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 61,
-        "priority": "P1",
-        "title": "Test: 1. agent-issued approval guards in PTY shells and deny hook are untested",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an Antigravity coordinator opens `plan-reference.md` to prepare owner approval as `skill.md` directs and tells the owner to switch to Claude Code or Codex.\n`src/forge/templates/skill.md:164-168` updates plan approval to use `forge story approve <KEY>` from Antigravity, Claude Code and Codex, and `src/forge/templates/skill.md:788-789` tells coordinators to open `plan-reference.md#planning-a-story` to prepare owner approval. However, `src/forge/templates/plan-reference.md:80-81` (and its synced copies at `.claude/skills/forge/plan-reference.md:80-81` and `.codex/skills/forge/plan-reference.md:80-81`) still says: \"Forge cannot verify who submitted an approval in Antigravity. Open the same repo in Claude Code or Codex and run `forge next` there to approve the plan.\" Update `src/forge/templates/plan-reference.md` and run `forge sync` so the generated skill copies match.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 3,
-        "harm": 3,
-        "line": 164,
-        "priority": "P1",
-        "title": "Stale Antigravity approval instruction in plan-reference.md contradicts skill.md",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running `forge next` in Claude Code or Codex in a repo with `forge.toml` and a story waiting for approval separates `forge story approve <KEY>` from its story's approval block.\n`approval.guidance()` (`src/forge/approval.py:77-79`) now returns five lines outside Antigravity: the waiting line, the Claude Code `Next:` line, the two `codex_guidance()` lines, and the new `terminal` `Next:` line (`Ask the owner to type in their terminal: forge story approve <KEY>`). However, `owner_choices.first()` (`src/forge/owner_choices.py:199-206`), called by `nextstep.next_step()` (`src/forge/nextstep.py:189`), stops collecting a waiting-for-approval block immediately after `Next: in Codex,`. As a result, the new `Next: Show plans/<KEY>.md ... forge story approve <KEY>` line falls into `rest` and is printed below `Step ...`, notices, and any other pending owner choices instead of with its story.",
-        "file": "src/forge/approval.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 77,
-        "priority": "P1",
-        "title": "forge next detaches the terminal approval command from its story block in Claude Code and Codex",
-        "work": 1
-      }
-    ],
-    "id": "9c242e9f-9bf1-4db9-9868-e12dd6345201",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4ce15633-cf92-413d-87a3-1c483e0f772d",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T06:09:06.988591+00:00",
@@ -146,6 +100,10 @@
       "at": "2026-12-09T08:52:18.805564+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T08:59:09.918553+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
