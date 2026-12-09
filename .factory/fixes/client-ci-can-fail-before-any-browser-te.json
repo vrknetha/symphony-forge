@@ -1,0 +1,26 @@
+{
+  "base": "6049aecb74fe55bac2903f290749d2275267c933",
+  "branch": "fix/client-ci-can-fail-before-any-browser-te",
+  "done_when": "The testing convention and both starters refresh Ubuntu\u2019s package list immediately before installing Chromium, and Forge-generated browser CI gets the refresh at setup and on upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "src/forge/templates/starter-python/scripts/test.mjs",
+    "src/forge/templates/starter/scripts/test.mjs",
+    "tests/test_affected_py_starter.py",
+    "tests/test_affected_ts_starter.py",
+    "tests/test_testplace_workflow.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T18:46:32.151070+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Client CI can fail before any browser test runs when Playwright tries to install Ubuntu packages from a stale list."
+}
