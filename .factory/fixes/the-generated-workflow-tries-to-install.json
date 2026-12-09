@@ -16,9 +16,9 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5e80c751b06487f6c89a4c388fb8df27411945c791a2c950717273c346f2c77c",
-    "changed": "223a3ae4afb2ca16394e0877b6ac0461490ede59b5262b86eb91d2a018c5ca02",
-    "commit": "6866082d19cf92f29efff9184fc4204a2086e2f0",
+    "branch_diff": "2d344a5258ebc7af114a0438d6622d4389a591c3fd913562877396183d876ed1",
+    "changed": "2187cecf21c214989e04bd38b3223410d0415aef7fe0696e8641d1e5fca7aab0",
+    "commit": "efd3c851df370272478b4afb2d7f24150d174f84",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
@@ -26,18 +26,18 @@
     },
     "findings": [
       {
-        "body": "Gain 2, Work 1, Harm 1\n`tests/test_pnpm_bootstrap_order.py::test_1_init_and_pnpm_12_upgrade_set_up_node_before_pnpm` verifies that both `forge init --starter` and `forge upgrade` on a `pnpm@12.0.0` repo generate `actions/setup-node@v7` before `pnpm/action-setup@v6` in `tests` and `full-suite`, using a fake GitHub edge, and the worker verified `pnpm/action-setup@v6` locally. Running an actual pnpm 12 client's upgrade pull request through GitHub Actions test setup can only happen after this fix merges and ships in a Forge release.\nCheck: Cut a Forge release containing this fix, run `forge upgrade` in a pnpm 12 client repository, and confirm its upgrade pull request passes the Node and pnpm setup steps in CI.\nOwner: Release owner",
+        "body": "Gain 2, Work 1, Harm 1\n`tests/test_pnpm_bootstrap_order.py::test_1_init_and_pnpm_12_upgrade_set_up_node_before_pnpm` (now importing the required `env` fixture) verifies that both `forge init --starter` and `forge upgrade` on a `pnpm@12.0.0` repo generate `actions/setup-node@v7` before `pnpm/action-setup@v6` in `tests` and `full-suite`, using a fake GitHub edge, and the worker verified `pnpm/action-setup@v6` locally. Running an actual pnpm 12 client's upgrade pull request through GitHub Actions test setup can only happen after this fix merges and ships in a Forge release.\nCheck: Cut a Forge release containing this fix, run `forge upgrade` in a pnpm 12 client repository, and confirm its upgrade pull request passes the Node and pnpm setup steps in CI.\nOwner: Release owner",
         "file": "tests/test_pnpm_bootstrap_order.py",
         "follow_up": "Pending after merge",
         "gain": 2,
         "harm": 1,
-        "line": 25,
+        "line": 26,
         "priority": "P2",
         "title": "After merge: A pnpm 12 client's upgrade pull request passes test setup",
         "work": 1
       }
     ],
-    "id": "aaa60350-218f-454a-8703-789bbeef4f41",
+    "id": "fe80455f-0755-44ba-b237-d7d39791f9e0",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -46,7 +46,7 @@
     "src/forge/prcheck.py",
     "tests/test_pnpm_ready_in_ci.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T09:32:15.637016+00:00",
@@ -65,6 +65,10 @@
       "at": "2026-12-09T10:10:02.669921+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T10:14:03.490503+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
