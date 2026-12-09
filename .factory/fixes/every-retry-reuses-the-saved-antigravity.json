@@ -1,6 +1,13 @@
 {
   "base": "a0f644af43be9ef879cd0864fe2a094b28425e54",
   "branch": "fix/every-retry-reuses-the-saved-antigravity",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b07-91a8-7251-a266-b9290e20c1a9",
+    "head": null,
+    "start": "b3dea99a1cb8a6682edfd3abed391625b00bf5c7"
+  },
   "done_when": "When Antigravity cannot load a saved reader conversation, Forge clears it, announces one fresh read, and any printed retry command no longer uses the discarded conversation.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
