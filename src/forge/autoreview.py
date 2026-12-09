@@ -5,9 +5,8 @@ import contextlib
 import json
 import re
 import sys
-import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from forge import machine, read_notes, repo, score
 
@@ -138,22 +137,19 @@ def spent(folder: Path) -> dict[str, Any]:
         run[key] for run in runs if isinstance(run.get(key), int)]) else None for key in TOKENS}}
 
 
-def attempt(run: Callable[[], tuple[list[dict[str, Any]], str]], log: Path,
-            retry_capacity: bool) -> tuple[list[dict[str, Any]], str]:
-    """Retry temporary Codex capacity failures before counting an unfinished review."""
-    for retry in range(4):
-        findings, reason = run()
-        if not reason or not retry_capacity or retry == 3:
-            break
-        # A long failure trailer can truncate the capacity event from its last line.
-        detail = log.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"at capacity|overloaded", reason + "\n" + detail, re.I):
-            break
-        delay = 30 * 2 ** retry
-        print(f"Codex is at capacity. Waiting {delay} seconds before trying the review again.",
-              file=sys.stderr)
-        time.sleep(delay)
-    return findings, reason
+def interruption(reason: str, log: Path) -> str:
+    if reason.startswith(UNREADABLE_ANTIGRAVITY_REPLY) or re.search(
+            r"invalid body|unsupported model|sign.in|permission|configuration", reason, re.I):
+        return ""
+    detail = reason + ("\n" + log.read_text(encoding="utf-8", errors="replace") if log.is_file() else "")
+    if re.search(r"at capacity|overloaded", detail, re.I):
+        return "capacity"
+    if any(marker.casefold() in detail.casefold() for marker in repo.NETWORK) or re.search(
+        r"connection (?:failed|refused|error)|"
+        r"network (?:is )?unreachable|temporary failure in name resolution|fetch failed|request timed out|"
+        r"ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH", detail, re.I):
+        return "connection"
+    return ""
 
 
 def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top: Path,
