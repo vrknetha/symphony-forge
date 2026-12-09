@@ -109,7 +109,7 @@
     "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -124,13 +124,20 @@
     {
       "at": "2026-12-09T09:49:00.599095+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T09:51:02.266379+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "a992d9bfe5b020047eefe62b823728e4f345dfb4",
-    "keys": {},
-    "round": null
+    "close": "d5d9b252-f6c4-45f2-9a2c-c6e2e6739585",
+    "head": "62b8ad30d5492e0f22e40ffe3e6020102f0cfba4",
+    "keys": {
+      "the open P0 dns dial failures on github writes stop retrying and regress existing coverage in src/forge/github.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
