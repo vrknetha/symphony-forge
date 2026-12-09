@@ -13,6 +13,98 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_ubuntu_refreshes_packages_before_chromium_setup() in tests/test_chromium_package_refresh.py",
+      "file": "tests/test_chromium_package_refresh.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: test_1_ubuntu_refreshes_packages_before_chromium_setup runs forge sync on main and always fails",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/conventions/testing.md",
+      "file": "src/forge/templates/conventions/testing.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 26,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: testing.md edit removes \"the one `tests` check\" and breaks an existing convention test",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter/scripts/test.mjs",
+      "file": "src/forge/templates/starter/scripts/test.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 106,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "45c51e7e8f3b9b2255129c45c03181316a5ba5cbbdf5ae1d2bd8de7c318edac9",
+    "changed": "0dda34755927464e6842b858e58593c132df4dec60d708dc570d2ac45e3d5bc0",
+    "commit": "9df8428841fbb9a6c85feb6be3c22d3695e48d1e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the branch's Proof list test in CI or locally.\nThe new proof test modifies `.github/workflows/forge.yml` and runs `forge sync` while still checked out on `main`, which `forge sync` refuses on a born default branch, so the test fails unconditionally before verifying sync regeneration or either starter script.\nEvidence: `tests/test_chromium_package_refresh.py` line 28 initializes `client` with `_fresh_client(...)` (`tests/test_setup.py` lines 236-251), which commits on `main` and stays on `main`. Line 41 edits `.github/workflows/forge.yml` and line 43 runs `repo.forge(\"sync\", cwd=client)`. Because `.github/workflows/forge.yml` now differs, `sync.write()` (`src/forge/sync.py` lines 639-641) calls `repo._work_branch(top)` (`src/forge/repo.py` lines 1128-1134), which refuses when `HEAD` is on `main` and exits non-zero, failing line 44 (`assert synced.returncode == 0`). Switch `client` to a work branch (for example `repo.git(\"checkout\", \"-qb\", \"fix/refresh-workflow\", cwd=client)`) before running `repo.forge(\"sync\", cwd=client)`.",
+        "file": "tests/test_chromium_package_refresh.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 43,
+        "priority": "P1",
+        "title": "Test: test_1_ubuntu_refreshes_packages_before_chromium_setup runs forge sync on main and always fails",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running Forge's test suite on this branch or following testing.md to configure CI.\nRewriting lines 24-27 of `src/forge/templates/conventions/testing.md` removed the phrase `the one \\`tests\\` check`, dropping that convention rule and breaking an existing test.\nEvidence: the diff replaces `Run \\`forge sync\\` to write this into the one \\`tests\\` check.` with `Run \\`forge sync\\` to refresh the workflow at the current Forge version.`, and `the one \\`tests\\` check` appears nowhere else in `src/forge/templates/conventions/testing.md`. `tests/test_fix_forge_says_end_to_end_tests_come_first_b.py` lines 40-42 (`test_3_one_check_starts_app_and_runs_all_tests`) assert `\"the one \\`tests\\` check\" in testing`, which will fail. Keep `into the one \\`tests\\` check` in the `forge sync` sentence.",
+        "file": "src/forge/templates/conventions/testing.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 26,
+        "priority": "P1",
+        "title": "Functional: testing.md edit removes \"the one `tests` check\" and breaks an existing convention test",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running tests/test_starter_timed_groups.py on Ubuntu CI or an Ubuntu workstation.\nAdding `run('sudo', ['apt-get', 'update'])` to `src/forge/templates/starter/scripts/test.mjs` causes `tests/test_starter_timed_groups.py::test_1_vitest_files_split_by_recorded_time` to execute the real host `sudo apt-get update` on Ubuntu instead of staying isolated behind its tool stubs.\nEvidence: `tests/test_starter_timed_groups.py` lines 69-94 and 135-136 stub `corepack` (including `playwright install --with-deps chromium` at line 90) and `docker`, then lines 140-145 run `scripts/test.mjs --timings` (no `--list` and no `base`, so `!base && first` is true) with a 30-second timeout and no `sudo` stub on `PATH`. On Ubuntu machines without passwordless sudo this fails immediately, and on Ubuntu CI (`ubuntu-24.04` under `pytest -n auto`) it mutates host apt state over the network inside an offline stubbed test. Stub `sudo` in `tests/test_starter_timed_groups.py` alongside `corepack` and `docker`.",
+        "file": "src/forge/templates/starter/scripts/test.mjs",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 106,
+        "priority": "P1",
+        "title": "Functional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+        "work": 1
+      }
+    ],
+    "id": "8f3f8754-f1c9-496e-8e0b-4d09f41d715c",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/prcheck.py",
@@ -22,7 +114,7 @@
     "tests/test_affected_ts_starter.py",
     "tests/test_testplace_workflow.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T18:46:32.151070+00:00",
@@ -32,6 +124,10 @@
       "at": "2026-12-09T19:12:55.958223+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:25:05.674352+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
