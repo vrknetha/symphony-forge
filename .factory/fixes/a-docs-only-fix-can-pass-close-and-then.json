@@ -1,0 +1,23 @@
+{
+  "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
+  "branch": "fix/a-docs-only-fix-can-pass-close-and-then",
+  "done_when": "Close and the pull request check both accept `- Done when: check: <what you checked and found>` for a docs-only fix and point to that form when proof is missing, with the same example in the brief and skill for new and upgraded clients.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/proof.py",
+    "tests/test_done_when_ci_skips_tests.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T05:05:06.498150+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A docs-only fix can pass close and then fail the pull request check with a request for a test even though its proof is a documentation check."
+}
