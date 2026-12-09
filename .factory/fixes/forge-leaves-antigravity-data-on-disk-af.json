@@ -1,6 +1,13 @@
 {
   "base": "fa558e7e44a3684838906c5442a38e09de08aad4",
   "branch": "fix/forge-leaves-antigravity-data-on-disk-af",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a259ad-c8a1-7ea0-b1d0-60b27ab73c7e",
+    "head": null,
+    "start": "5cd3757bb2206e40eba4fb0e0329f63dd73606b2"
+  },
   "done_when": "After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers while preserving open items\u2019 data and shared profiles.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
