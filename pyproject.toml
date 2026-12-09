@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Forge: one small tool that takes a story from approval to a merged pull request."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pillow>=12.3.0"]
+dependencies = ["pillow>=12.3.0", "slack-sdk>=3.35.0"]
 
 [project.urls]
 Repository = "https://github.com/vrknetha/symphony-forge"
@@ -20,6 +20,7 @@ dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout"]
 
 [project.scripts]
 forge = "forge.cli:main"
+forge-slack = "forge.slack:main"
 
 [tool.hatch.version]
 path = "src/forge/__init__.py"
