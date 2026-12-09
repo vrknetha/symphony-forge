@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_ci_retries_failed_test_jobs.py\tRound-two cancelled-CI fix breaks test_ci_retries_failed_test_jobs.py\tFORGE-CHECK-EVIDENCE-1/RETRY",
+      "kind": "bug",
+      "path": "tests/test_ci_retries_failed_test_jobs.py",
+      "line": 160,
+      "text": "Round-two cancelled-CI fix breaks test_ci_retries_failed_test_jobs.py",
+      "from": "blocking",
+      "item": "FORGE-CHECK-EVIDENCE-1/RETRY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_keeps_work_moving.py\tGate: reviewer pending-evidence retry, recovery and backup resume are unproven\tFORGE-CHECK-EVIDENCE-1/RETRY",
       "kind": "bug",
       "path": "tests/test_runner_keeps_work_moving.py",
