@@ -1,6 +1,13 @@
 {
   "base": "3cd7744002bc421df6cbea27d4f7ea7f3bbe255f",
   "branch": "fix/the-generated-workflow-tries-to-install",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25a25-eead-7ed2-a3da-82a9e53731f9",
+    "head": null,
+    "start": "b076acfbc7dc0afa65489b553c6c09eb481606a8"
+  },
   "done_when": "Every generated job that uses pnpm sets up compatible Node first on init and upgrade, and a pnpm 12 client\u2019s upgrade pull request passes test setup.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
