@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CHECK-EVIDENCE-1-RETRY",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T08:59:31.414367+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T09:01:03.065490+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "a992d9bfe5b020047eefe62b823728e4f345dfb4",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
