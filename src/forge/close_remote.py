@@ -1,11 +1,92 @@
 """Reconcile remote branch work before close chooses its review head."""
 import json
 import os
+import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
-from forge import checks, repo, review
+from forge import checks, github, repo, review
+
+
+def write(top, args, observed, item, evidence, *, receipt=None):
+    """After an interrupted write, ask GitHub before sending it again."""
+    if receipt is not None and receipt.is_file():
+        return None
+    for delay in (1, 2, 4, None):
+        done = repo.run("gh", *args, cwd=top, retry_github=False)
+        if not done.returncode:
+            break
+        said = (done.stderr + done.stdout).casefold()
+        if not github.DIAL_FAILURE.search(done.stderr) and not any(
+                marker.casefold() in said for marker in repo.NETWORK):
+            return done
+        try:
+            accepted = observed()
+        except (ValueError, TypeError, AttributeError):
+            accepted = None
+        if accepted:
+            done = None
+            break
+        if accepted is None or delay is None:
+            checks.evidence_pending(item, f"confirmation of {evidence} is missing")
+        time.sleep(delay)
+    if receipt is not None:
+        receipt.parent.mkdir(exist_ok=True)
+        receipt.touch()
+    return done
+
+
+def gh(top: Path, *args: str, item: str = "") -> str:
+    from forge import close
+
+    action = args[:2]
+    accepted_url = ""
+
+    def observed():
+        nonlocal accepted_url
+        if action == ("pr", "create"):
+            def option(name):
+                return args[args.index(name) + 1]
+
+            result = repo.run("gh", "pr", "list", "--head", option("--head"), "--base",
+                              option("--base"), "--state", "open", "--json", "number,url", cwd=top)
+            if result.returncode:
+                return None
+            rows = json.loads(result.stdout)
+            if not isinstance(rows, list):
+                return None
+            if not rows:
+                return False
+            accepted_url = rows[0].get("url", "")
+            return True if accepted_url else None
+        field = "body" if action == ("pr", "edit") else "isDraft"
+        result = repo.run("gh", "pr", "view", args[2], "--json", field, cwd=top)
+        current = json.loads(result.stdout).get(field) if not result.returncode else None
+        if field == "body":
+            wanted = Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8")
+            return current.replace("\r\n", "\n") == wanted if isinstance(current, str) else None
+        return current == ("--undo" in args) if isinstance(current, bool) else None
+
+    done = (write(top, args, observed, item, "the pull request update")
+            if item else repo.run("gh", *args, cwd=top))
+    if done is None:
+        return accepted_url
+    if done.returncode:
+        problem = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()
+        if item and re.search(r"HTTP\s+(401|403)|permission|not accessible by integration", problem, re.I):
+            repo.refuse(close.REFUSALS["publish"], problem=problem,
+                        action="sign in with a GitHub account that can update this pull request")
+        if action == ("pr", "edit") and "--body-file" in args:
+            action_text = ("wait for GitHub's rate limit to reset"
+                           if re.search(r"rate[ -]?limit|HTTP\s+429", problem, re.I)
+                           else "fix the GitHub problem")
+            repo.refuse(close.REFUSALS["publish"], problem=problem, action=action_text)
+        if done.stderr.strip() == repo.REFUSALS["no_github"][0]:
+            repo.refuse(repo.REFUSALS["no_github"])
+        raise subprocess.CalledProcessError(done.returncode, ["gh", *args], done.stdout, done.stderr)
+    return done.stdout
 
 
 def replay_file(top: Path, branch: str) -> Path:
