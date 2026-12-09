@@ -423,6 +423,18 @@ Default: no "known failure" skips without an owner and a date.
 
 **Must.** Automated tests on every change; a live set against the real model on every prompt change and nightly; a multi-day persona run with an answer key before each release; people using the real web chat, and the real speech providers when the app has speech, for edge cases only.
 
+Collect three completed results for each live model case with the same inputs and candidate
+revision. Keep completed results and replace only interrupted runs. Start a new set when
+the candidate revision changes.
+
+With no breach of a rule that must hold on every run, a case passes with at least two passes
+out of three completed results. Two passes and one ordinary miss pass. One pass and two misses fail.
+Two passes with the third result missing stay pending.
+
+Keep evidence of breaches of rules that must hold on every run. A confirmed breach must
+block the change even if the other two runs pass and even if a baseline comparison clears
+a separate wording miss.
+
 Default: a harness that fakes the web chat endpoint and the speech providers.
 
 ### A prompt change starts with a case and keeps the size
@@ -434,6 +446,15 @@ Default: system prompt about 12 KB , tool definitions about 10 KB .
 ### A calibrated judge with a fallback
 
 **Must.** Score quality with a model judge checked against human labels, and keep a second judge for when the first is down or capped.
+
+Pin the pull request's comparison revision as the baseline. Compare a judge-only wording
+miss with that baseline before assigning a builder round. Use the same case, inputs, wording
+rule and judge rubric. Keep the raw results and baseline evidence.
+
+If the same wording miss is present in the baseline, discount the miss when applying the
+pass rule. The matching miss cannot by itself open a builder round. A different baseline
+miss leaves the candidate miss counted. If the baseline is unavailable, keep the decision
+pending until the comparison can run.
 
 Default: 80% agreement with human labels before the judge gates a release.
 
