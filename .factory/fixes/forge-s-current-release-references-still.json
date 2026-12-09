@@ -7,6 +7,7 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
+  "round": 1,
   "scope": [
     ".claude-plugin/marketplace.json",
     "forge.toml",
@@ -22,17 +23,29 @@
     "tests/test_split_ships.py",
     "tests/test_switch.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T12:18:52.956854+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T12:20:29.568914+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4dea995fe203fe03a38ae7e9a020c67e28e60dc1",
+    "keys": {},
+    "round": null
+  },
   "touch_ids": [
     "3752cf12de922884aa1aaebc"
   ],
   "touch_tracking": true,
   "touches": 1,
-  "why": "Forge\u2019s current release references still point to v1.2.58, and agents need upgrade instructions and workarounds for v1.2.59."
+  "why": "Forge\u2019s current release references still point to v1.2.58, and agents need upgrade instructions and workarounds for v1.2.59.",
+  "worker": "codex"
 }
