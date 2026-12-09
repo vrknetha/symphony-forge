@@ -249,7 +249,8 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
 
     me = codex.identity(os.getpid()) or {"pid": os.getpid()}
     root = main_checkout(repo)
-    unblocks = bool(kind != "test" and item and "/" in item and _unblocks(repo, item))
+    # Reviews bypass the agent queue and may run from an isolated snapshot.
+    unblocks = bool(kind not in ("test", "review") and item and "/" in item and _unblocks(repo, item))
     round_number = None
     near_end = False
     state: dict[str, Any] = {}
