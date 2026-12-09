@@ -980,8 +980,8 @@
       "order": 137
     },
     {
-      "key": "FORGE-PART-SIZING",
-      "title": "Size story parts by outcome and hand-edited files",
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
       "order": 138
     },
     {
@@ -1023,6 +1023,11 @@
       "key": "FORGE-WORKQUEUE-1",
       "title": "One work queue with an order the owner can change",
       "order": 137
+    },
+    {
+      "key": "FORGE-PART-SIZING",
+      "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
     }
   ],
   "epics": [
