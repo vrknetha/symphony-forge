@@ -167,13 +167,14 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import antigravity, routing
+    from forge import antigravity, planrun, routing
     top, doc, notes, is_story = _paths(args.target)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
-    config = repo.config(top)
     if not (args.resolve or args.reason):
+        if is_story and (status := planrun.collect(args.target, top)):
+            return status
         routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, config)
+    config = routing.routed_reviews(top, repo.config(top))
     if config.get("reviews") != "antigravity":
         return _read(args, top, doc, notes, is_story, config)
     with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=top):
@@ -314,14 +315,13 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         fill["answers_diff"] = ("(not available: treat the whole `## Answers` section as changed)"
                                 if saw_answers.returncode else
                                 _diff(saw_answers.stdout, answers, "docs/product/BRIEF.md"))
-        if any(done.returncode for done in seen.values()):
+        missing = any(done.returncode for done in seen.values())
+        if missing:
             diff = spec_diff = "(not available)"
         fill.update(round=round_number, diff=diff, spec_diff=spec_diff, next=max(blocks, default=0) + 1)
-        blocking = {n: block for n, block in blocks.items() if DISPOSITION.search(block)}
-        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()))
-        prompt = Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()) or "None.")
-        if any(done.returncode for done in seen.values()):
-            prompt = fresh_prompt
+        dispositions = "\n".join(block for block in blocks.values() if DISPOSITION.search(block))
+        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions)
+        prompt = fresh_prompt if missing else Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
     session = saved.get("claude")
     if record.get("reader") and record["reader"].split(" ")[0] != reader:
         prompt = fresh_prompt
