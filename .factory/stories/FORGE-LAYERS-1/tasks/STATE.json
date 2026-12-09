@@ -1,10 +1,23 @@
 {
   "branch": "task/FORGE-LAYERS-1-STATE",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T21:47:28.762681+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:44:57.930717+00:00",
+      "round": 1,
+      "step": "resume"
     }
-  ]
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0ca6c48fdc95643a1ed5e615c6090d34c15668b5",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
 }
