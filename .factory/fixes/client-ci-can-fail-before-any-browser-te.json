@@ -1,6 +1,13 @@
 {
   "base": "6049aecb74fe55bac2903f290749d2275267c933",
   "branch": "fix/client-ci-can-fail-before-any-browser-te",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25c39-2e3a-7901-9ef5-0819f9dac2d9",
+    "head": null,
+    "start": "f42993c9aaeb4d073d0aa7935fa7f3d65d807cd8"
+  },
   "done_when": "The testing convention and both starters refresh Ubuntu\u2019s package list immediately before installing Chromium, and Forge-generated browser CI gets the refresh at setup and on upgrade.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
