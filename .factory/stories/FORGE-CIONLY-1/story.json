@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a256c7-7cca-7b31-a240-4fd8cdc53311",
+    "conversation": "01a25975-b7ba-7942-88fa-74e77c64f522",
     "head": null,
-    "start": "9b63465125e7f95ec22ddab8cf32a390a56c900c"
+    "start": "8ac83ffc036a6f5366a6cb1acb354b0d4f8c4117"
   },
   "doc": "plans/FORGE-CIONLY-1.md",
   "human_touches": 0,
