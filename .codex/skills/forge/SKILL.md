@@ -161,11 +161,8 @@ Codex and Antigravity also show pending merges and failures on the hooks that ca
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
-The runner never approves a plan. Show the plan from its title to `## For the builders`.
-Give the owner the `forge story approve <KEY>` command from `forge next` to run in their
-own terminal. This works from Antigravity, Claude Code and Codex. The terminal shows the
-current plan and asks for confirmation. If the text changed, the owner reads it again before
-confirming. The owner gets one desktop notice when a plan is
+The runner never approves a plan. Owners can approve in their own terminal.
+The owner gets one desktop notice when a plan is
 ready for approval or needs a choice. A plan writer's question or a high-harm cold-read stop from before the upgrade stops
 that story while other stories continue. When a writer asks a question, add your answer under the
 existing `Question for the owner` heading in the plan's Notes, commit the plan and story record

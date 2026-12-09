@@ -12,6 +12,8 @@ import pytest
 
 from test_story import DOC, ready, setup
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-SETUPAPPROVAL-1"
 OWNER_ONLY = "Only a person can approve, in their own terminal. Nothing changed."
 
