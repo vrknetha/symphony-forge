@@ -10,6 +10,17 @@
       "item": "FORGE-TESTSETUP-1/CLEANUP",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/prepare_test_tools.py\tTest tool preparation can finish on Ubuntu when the hook tests still need GitHub CLI and the pinned browser cannot start with the machine's sandbox rules.",
+      "kind": "edge",
+      "path": "scripts/prepare_test_tools.py",
+      "line": 124,
+      "text": "Test tool preparation can finish on Ubuntu when the hook tests still need GitHub CLI and the pinned browser cannot start with the machine's sandbox rules.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/CLEANUP",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
