@@ -1,11 +1,13 @@
 # Forge coordinators can reach each other through Slack
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: private laptop connectivity and Slack app access · New moving parts: Slack app, laptop listener and private relay
 
 ## What changes for you
 
-- Coordinators can send any work message through Slack to a person, one of that person's sessions, or every coordinator, and reply in the same thread.
-- Forge refuses to start a part assigned to someone else, and the first successful branch push still decides who claims it.
+- Coordinators can send any work message through Slack to a person, one of that person's sessions, or every coordinator on the project, and reply in the same thread. One person sets up the app per workspace. Coordinators use `forge-slack` with local settings for the project channel, their Slack identity, their main and named Claude sessions, and the other laptops on the project. (Source: the owner's Slack coordination request and addressing decision, 9 Dec 2026)
+- Forge refuses to start a part assigned to someone else. The first successful branch push still decides who claims the part, and the project channel shows the claim. (Source: the owner's Slack coordination request, 9 Dec 2026)
+
+Design: none (uses the owner's addressing rules in Slack's existing channels and threads, open Claude sessions, and the current part-start command)
 
 ## Why
 
@@ -13,62 +15,48 @@ Coordinators on different laptops and Claude accounts relay messages by hand or 
 
 ## Done when
 
-1. **First, prove delivery across two laptops on different Claude accounts using one Slack app in Socket Mode. Slack can route each event to any connected listener, so the test must show that messages reach the intended laptop regardless of which connection receives them. [Slack Socket Mode documentation](https://docs.slack.dev/apis/events-api/using-socket-mode/#using-multiple-connections)**
+1. **First, prove that one Slack app in Socket Mode delivers messages to the intended laptop across two laptops on different Claude accounts, whichever connection receives the event.**
 2. **A person sets up one Slack app per workspace, and a background listener on each coordinator laptop wakes sessions as messages arrive, without polling, a public server, or model calls in the listener.**
-3. **A person tag wakes that person's coordinator, adding a session name followed by a colon wakes only that session, and forge-all wakes every coordinator. Unaddressed messages wake nobody.**
+3. **In a project channel, a person tag wakes that person's main coordinator, adding a session name followed by a colon wakes only that session, and forge-all wakes every coordinator on the project, while unaddressed messages wake nobody.**
 4. **Coordinators send updates and replies through the same app, with replies appearing in the original thread.**
-5. **Forge refuses to start a part assigned to someone else before creating a part branch. The first successful Git branch push claims the part, and Slack makes the claim visible.**
+5. **Forge refuses to create a part branch for someone else's assignment, and the first successful branch push claims the part and makes the claim visible in Slack.**
 6. **New clients receive the integration at setup, existing clients receive it on upgrade, and the coordinator guide explains how to set up the app and each laptop.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+The two-laptop proof depends on the laptops being reachable over private SSH and having open Claude sessions. Slack can deliver an event to either laptop, so a broken link between laptops can delay or prevent a wake. Each connected laptop holds Slack app credentials that can read events and post in the app's channels. Keep those credentials local and limit app membership to the chosen channels. A Slack outage can leave a Git claim without a channel notice.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Use a test project channel, one Slack app and two real Claude accounts on separate laptops. Leave both local session waits and the private link up. Connect only the non-target laptop to Slack, then reverse the setup and send back the other way. Repeat with both Slack connections up. Record the ingress laptop, addressed laptop, and actual Claude session wake for each direction, including one message posted by the app itself. Use harmless test messages and record the proof without credentials. A two-process test at the Slack boundary keeps both relay directions covered in CI. Require live proof before merging this part or starting the later parts. [Slack Socket Mode documentation](https://docs.slack.dev/apis/events-api/using-socket-mode/#using-multiple-connections)
+2. Use one outbound Socket Mode connection per laptop and workspace, with a channel filter for each configured project. Confirm a message wakes an already waiting Claude session through a blocking local command, and a message still arrives after a Slack reconnect. Keep one background `forge-slack wait` in each open Claude session and re-arm it after it reports a message. Keep arrivals during re-arm in memory for that registered session. The listener runs separately and calls neither Slack history nor a model. Use the same local inbox for a direct event and a peer event, acknowledge Slack envelopes promptly, and surface a failed peer delivery on the listener. Confirm local waits and routing through the real commands with the Slack boundary faked in CI.
+3. Match workspace and channel IDs before reading the address, use Slack user IDs for mentions and reuse the configured Claude session name. Take the explicit leading address in the message and use the one configured main session for a bare mention. Exercise one person with main and named sessions and a coordinator on the other laptop. Check a bare tag, `@Ravi ui:`, `forge-all`, and a plain message on the project channel, plus a wrong channel, unknown session and repeated event. The plain claim notice also wakes nobody. A Forge-wide news channel is a separate channel and has no project session subscription. Treat message content as coordination text using the existing approval flow.
+4. `forge-slack send` posts through the same app and uses the project channel from local configuration. It accepts a free-text message with the same addresses as the listener. Send a reply using the parent message timestamp from the received event, including when that event was itself a reply. Exercise a new addressed message and its reply through the send command, verifying the app, channel and root thread at the Slack API boundary. Show a clear error on a rejected post and report success only when Slack accepts it.
+5. Resolve the current published assignment using the existing effective-plan and GitHub-login rules, including the story owner fallback. Refuse a different or unavailable login for an assigned part before its local branch or worktree is made. Keep the existing atomic start push and its empty leases. Announce only a successful creation of the part branch, including the first successful Forge close push after a local-only start. Base the notice on the starter in the start record, and leave later pushes silent. Use the successful Git push's new-ref result for recovery and keep the notice after the push and outside its retry. If Slack rejects it, say that Git claimed the part and give the coordinator a way to share the claim manually. With two checkouts and a recording Slack boundary, prove assignment refusal, the winner, a failed initial push with later recovery, and the absence of notices for a losing or repeated push. Have the guide cover a claim pushed directly with Git as a manual notice.
+6. Use the existing wheel, setup and upgrade paths. On a fresh client and on an earlier client brought up to the installed release, follow the generated guide to the Slack setup instructions. Check that the installed `forge-slack` can open its help and that setup and upgrade still complete without Slack credentials. The guide covers one app per workspace, the project channel and membership, Socket Mode and message scopes, local credentials and private SSH setup, main and named sessions, and how to run the listener and arm each Claude session. Smoke-check the installed wheel through the normal `uv tool` path as part of the clean install check. Keep the guide current when sending and claim reporting land.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| PROVE | Prove two-laptop delivery | Connect one Slack app, relay an addressed message over private SSH and wake the pilot's open Claude session whichever laptop receives it. Record the live proof. | 1 | `pyproject.toml`, `uv.lock`, `src/forge/slack.py`, `src/forge/slack_transport.py`, `src/forge/slack_inbox.py`, `tests/test_slack_delivery.py` | `tests/test_slack_delivery.py` for both ingress directions at the Slack boundary, plus the live two-laptop proof in item 1 | | no | |
+| WAKE | Set up and wake coordinators | Set up the opt-in listener and Claude wait, deliver to the right project and sessions, and ship the setup guide through install and upgrade. | 2, 3, 6 | `src/forge/slack.py`, `src/forge/slack_transport.py`, `src/forge/slack_inbox.py`, `src/forge/templates/skill.md`, `src/forge/templates/run-reference.md`, `.claude/skills/forge/SKILL.md`, `.claude/skills/forge/run-reference.md`, `.codex/skills/forge/SKILL.md`, `.codex/skills/forge/run-reference.md`, `tests/test_slack_wake.py`, `tests/test_guide_loads_by_topic.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_slack_wake.py` for listener wake and reconnect (2) and the addressing cases (3). Extend `tests/test_guide_loads_by_topic.py` and `tests/test_upgrade_to_installed_release.py` for the setup path and guide on both hosts (6). Check `forge-slack --help` from a clean `uv tool` install. | PROVE, FORGE-CHECK-EVIDENCE-1/RETRY, FORGE-PRTEST-1/SHARED-INPUTS, FORGE-SETUPAPPROVAL-1/APPROVE, FORGE-SOURCES-1/GUIDE | yes | |
+| SEND-CLAIM | Send and show claims | Send project updates and threaded replies through the app. Refuse wrong-owner starts and show claims after the first successful Forge push. | 4, 5 | `src/forge/slack.py`, `src/forge/slack_post.py`, `src/forge/task.py`, `src/forge/close.py`, `src/forge/close_remote.py`, `src/forge/templates/skill.md`, `src/forge/templates/run-reference.md`, `.claude/skills/forge/SKILL.md`, `.claude/skills/forge/run-reference.md`, `.codex/skills/forge/SKILL.md`, `.codex/skills/forge/run-reference.md`, `tests/test_slack_post.py`, `tests/test_started_branches_claim_the_work.py` | `tests/test_slack_post.py` for send and reply (4) and Git claim notices (5). Update `tests/test_started_branches_claim_the_work.py::test_9_published_reassignment_reaches_teammate_commands_without_losing_local_builder_edits`. Run `tests/test_started_branches_claim_the_work.py`, `tests/test_close_merges_diverged_remote_branch.py`, and `tests/test_close_replays_followup_after_squash_merge.py` for regressions. Run `forge sync` to verify the guide copies. | WAKE | yes | |
 
-New moving parts: none
+New moving parts: One Slack app per workspace and the Slack Python SDK for incoming events and posts (1, 2, 4, 5). A locally configured listener and session inbox on each laptop, with direct private SSH between laptops to deliver events Slack gives to a peer (1–3).
 
 ## Notes
+
+### Owner's answer
 
 Owner addressing decision (9 Dec 2026): one person can run coordinators on several projects and several coordinators per project. Address each coordinator by three parts. The Slack channel is the project: one channel per project, and a listener watches only its project's channel. The tag is the person: `@Ravi` wakes only that person's coordinators in that channel. An optional short session name picks one coordinator when a person runs several in the same project (`@Ravi ui:`), reusing the existing session name. A tag without a name goes to the person's main coordinator for that project, which can pass it on locally. `forge-all` in a project channel wakes every coordinator on that project; a Forge-wide channel carries cross-project news such as releases. Each listener wakes its session only on a match of channel, owner and name, or on `forge-all`.
 
 Owner (9 Dec 2026): Astra also certifies this plan after the cold read, before owner approval.
+
+### Builder decisions
+
+- Use Slack's Socket Mode client directly. With one app Slack sends an event to any connected laptop, even one with no session on the event's project, so check the relay map before filtering local sessions. Relay eligible events once to the configured peers for that channel, over existing private SSH connectivity with known host keys and a command limited to receiving an event. Send the event as data on standard input. Validate workspace, channel and sender at ingress, accept ordinary messages from people and the configured app's own posts, and discard repeated Slack event IDs. A peer event only reaches local sessions. Log connection or relay failures without message text or secrets. The pilot must establish this connectivity and actual Claude wake behavior before the rest of the build. The initial scope is live sessions on reachable laptops. Use Slack to read messages missed while offline.
+- Use a separate installed `forge-slack` command to keep the Forge root command count unchanged and keep credentials and machine settings out of Git. Use the same listener, peer receive command and local wait in the pilot and in production. The pilot fixes the event identity and thread fields, local command shapes and the cross-laptop test before the later parts extend routing and add sending. Keep the normal Forge runner wait separate. Follow Slack's app connection limit by reusing the laptop's connection for its configured projects.
+- Keep shared edits in order. The proof touches none of the in-flight scopes. WAKE waits for the four parts that own the coordinator guides and existing upgrade check. SEND-CLAIM follows WAKE for the shared guide and command edits and inherits the wait for the close push files. Keep the Git-push call sites thin and put Slack-specific work in `slack_post.py`, since `close.py` and `task.py` are already at or near the module length limit. The state, part-sizing and test-setup scopes are outside this plan.
