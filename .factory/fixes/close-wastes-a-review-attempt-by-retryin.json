@@ -79,12 +79,12 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/review_retry.py",
     "tests/test_close_backup_reviewer.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-08T16:29:24.770994+00:00",
@@ -108,13 +108,18 @@
     {
       "at": "2026-12-09T16:55:45.819689+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:13:03.286839+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "7e2b348df6df76d686c0b32963940b3981c5bc99",
+    "close": "836c4393-2e15-4983-8236-00876e3509ef",
+    "head": "f6b56c9b4c4a731f192e37a214be323fd1c48307",
     "keys": {},
-    "round": null
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Close wastes a review attempt by retrying the primary reviewer after an unreadable or unfinished reply. Start after the unreadable Antigravity review fix merges and ship after v1.2.59.",
