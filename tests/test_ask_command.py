@@ -93,8 +93,9 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     repo.write("forge.toml", default_config)
     asked = repo.forge("ask", "What changed?", "--model", "gpt-6.2-sol")
     assert asked.returncode == 0, asked.stdout + asked.stderr
-    assert "model_reasoning_effort" not in _sent(stub, "thread/start")[-1]["config"]
-    assert "effort" not in _sent(stub, "turn/start")[-1]
+    # With no ask entry, a model-only override still uses the Codex lite effort.
+    assert _sent(stub, "thread/start")[-1]["config"]["model_reasoning_effort"] == "low"
+    assert _sent(stub, "turn/start")[-1]["effort"] == "low"
 
 
 @pytest.mark.platform

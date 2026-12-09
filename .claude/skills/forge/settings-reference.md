@@ -7,7 +7,7 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 
 | The human says | Run |
 |---|---|
-| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>]` runs one read-only turn in an agent place. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. Effort applies to this turn. Gemini defaults to high. |
+| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>]` runs one read-only turn in an agent place. The flags override `[models.ask]` for one question. Without a matching ask entry, Forge uses the selected family’s `[models.lite]` settings. Codex asks stay out of the chat list. |
 | "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
 | "I've amended a plan" | Commit the story plan and record for the runner. For a spec or decision, use `forge read <slug>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --kind <kind> --slug <name>` |
@@ -295,8 +295,10 @@ To ask Codex, Claude or Gemini (for example a stronger model or a second opinion
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
-Gemini asks use high when no effort is set. Forge keeps any configured ask effort.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
+Gemini asks use high when no effort is set by a flag or a matching entry.
 It runs one read-only turn in an agent place and prints the answer.
+Codex asks stay out of the owner's chat list.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,

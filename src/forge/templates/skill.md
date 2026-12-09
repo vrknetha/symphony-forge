@@ -109,6 +109,8 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 
 For other commands, see the [command recipes](settings-reference.md#choose-a-command-for-the-work).
 For `forge ask`, see [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+Use `--model` and `--effort` for one question. Forge uses the selected family's lite settings when it
+has no matching ask entry. Codex asks stay out of the owner's chat list.
 Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
 for branch choices and size allowances.
 

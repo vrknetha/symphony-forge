@@ -12,7 +12,7 @@ COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
     "help": "Ask Codex, Claude or Gemini a question in a read-only turn", "position": 25,
     "args": [(("question",), {}), (("--model",), {"metavar": "MODEL"}),
              (("--effort",), {"metavar": "LEVEL", "choices": ["low", "medium", "high", "xhigh", "max"]})],
-    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>]` | Asks Codex, Claude or Gemini one question in a read-only turn that waits for an agent place and prints the answer. The model name picks the family, `--model` wins over `[models.ask]`, and with no model Forge asks the other family of the session. `--effort` sets the thinking level for that question only. Gemini asks default to high. |'}]
+    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>]` | Asks Codex, Claude or Gemini one read-only question and prints the answer. The flags override `[models.ask]` for one question. Without a matching ask entry, Forge uses the selected family’s `[models.lite]` settings. Codex asks stay out of the chat list. |'}]
 
 
 def _choose(cfg: dict[str, Any], requested: str | None,
@@ -24,7 +24,7 @@ def _choose(cfg: dict[str, Any], requested: str | None,
         family = roles.model_family(ask_cfg["model"])
     else:
         family = "claude" if repo.coordinator() == "codex" else "codex"
-    chosen = repo.models(cfg, "ask", family)
+    chosen = repo.models(cfg, "ask", family) or repo.models(cfg, "lite", family)
     return family, requested or chosen.get("model"), effort or chosen.get("effort")
 
 

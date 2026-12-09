@@ -5,7 +5,7 @@
 | `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |
 | `forge init` | Sets up a new repo: `forge.toml`, the docs skeleton, the first commit, then `forge sync` |
 | `forge sync` | Writes the generated files for both hosts, the CI workflow and the git hooks |
-| `forge ask "<question>" [--model <model>] [--effort <level>]` | Asks Codex, Claude or Gemini one question in a read-only turn that waits for an agent place and prints the answer. The model name picks the family, `--model` wins over `[models.ask]`, and with no model Forge asks the other family of the session. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
+| `forge ask "<question>" [--model <model>] [--effort <level>]` | Asks Codex, Claude or Gemini one read-only question and prints the answer. The flags override `[models.ask]` for one question. Without a matching ask entry, Forge uses the selected family’s `[models.lite]` settings. Codex asks stay out of the chat list. |
 | `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |
 | `forge test` | Run fast_test (else test) in the machine test lane; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
 | `forge handback <target>` | Records a session subagent result and frees its held place |
