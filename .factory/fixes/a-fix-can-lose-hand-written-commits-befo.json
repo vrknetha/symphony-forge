@@ -1,6 +1,13 @@
 {
   "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
   "branch": "fix/a-fix-can-lose-hand-written-commits-befo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25934-e73f-77a0-a1d7-55ab1dff3379",
+    "head": null,
+    "start": "a64cf53f0988bf3cbe36c4ffa659f880167c9e3a"
+  },
   "done_when": "Reproduce the two unpushed docs commits in a command test and verify that handback names the open round, land preserves both commits or stops and names them, and Forge suggests dropping the fix only after verifying its changes reached the default branch.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
