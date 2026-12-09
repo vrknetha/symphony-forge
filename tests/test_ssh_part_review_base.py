@@ -28,7 +28,7 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     host.git("-C", str(clone), "update-ref", "refs/heads/main", "FETCH_HEAD")
     skill = host.home / ".codex/skills/autoreview"
     helper = skill / "scripts/autoreview"
-    helper.parent.mkdir(parents=True)
+    helper.parent.mkdir(parents=True, exist_ok=True)
     stub = (ROOT / "tests/stubs/autoreview").read_text("utf-8")
     helper.write_text(stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"'),
                       encoding="utf-8")
@@ -39,6 +39,9 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(other))
     advanced = close.commit(other, "default-only.txt", "Current default content\n")
     repo.git("push", "-q", "origin", "main", cwd=other)
+    # Base the part on the new commit without refreshing the ref that close uses.
+    repo.git("fetch", "-q", str(other), "main", cwd=part)
+    repo.git("rebase", "-q", "FETCH_HEAD", cwd=part)
     assert repo.git("rev-parse", "origin/main", cwd=part) == stale
 
     done = close.close(item)
