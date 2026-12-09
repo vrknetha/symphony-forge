@@ -15,7 +15,7 @@
       "gain": 3,
       "harm": 3,
       "line": 22,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,32 +25,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c36820301f849bfc8bcf5968dcf6a70575b05a02c1f6af507734a87b18f245fe",
-    "changed": "4822fccfd80eda12906b9b2c109c3e9cd0455298c248458c42e443d4b2445258",
-    "commit": "45bee0a28846c65004b31b7b9bdb3eb89e93786d",
+    "branch_diff": "7cc1596f682dd8ed3689b79de6a7013690a12809e50d158a6c9eb9f132e924cb",
+    "changed": "853c27ca3dbc2d45de7cbaad85e4550ad5e74cf249d59a287589b89bf8dc3b99",
+    "commit": "665a47d9dffe731d035b6843b1b1b6ebbb54209f",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a clean, disjoint catch-up merge in a single-step pytest repo (such as `test = \"uv run pytest\"` with `fast_test = \"forge test --pytest {base}\"` or unset `fast_test`)\n\nNo test on the branch proves that a pytest repository can actually take the check-reuse shortcut and merge on its original head when incoming commits leave selected tests and imported modules alone. In `tests/test_merge_skips_ci_without_overlap.py:22-50`, the two shortcut-taken cases never reach the pytest branch in `src/forge/merge.py:156-176`: `\"disjoint\"` uses `_client` (`tests/test_merge_refreshes_behind_base.py:45-48`), which sets `fast_test = \"python verify.py\"` and returns `True` early at `src/forge/merge.py:151-152`, while `\"npm\"` sets `test = \"node scripts/test.mjs\"` and returns `True` at `src/forge/merge.py:154-155`. Likewise, `tests/test_train_land_all.py:72-89` uses the `client` fixture whose `forge.toml` (`tests/test_close.py:302-305`) leaves `test` unset (`runners == [\"\"]`), returning `True` at `src/forge/merge.py:155`. The only three pytest cases (`\"selected-test\"`, `\"import\"`, `\"pytest-no-picker\"` at `tests/test_merge_skips_ci_without_overlap.py:24`) all assert fallback to fresh CI (`returncode != 0`). Because `_reuse_checks` catches `(OSError, ValueError, subprocess.CalledProcessError)` and returns `False` at `src/forge/merge.py:177-178`, breaking `src/forge/merge.py:156-176` so that pytest repos never reuse checks (or raise a caught error in `fasttest.related` / `fasttest.mentions`) leaves every test in the suite passing while failing Done-when 2 for pytest repositories. Add a disjoint pytest case in `tests/test_merge_skips_ci_without_overlap.py` (with `uv run pytest`, a selected test and imported helper, and an unrelated incoming `.py` file) that asserts the original checked head merges with no push and no fresh check lookup.",
-        "file": "tests/test_merge_skips_ci_without_overlap.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 22,
-        "priority": "P1",
-        "title": "Test: 2: tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups",
-        "work": 1
-      }
-    ],
-    "id": "c8825732-aa21-4839-ac8a-a595655ea649",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b9865e03-2a77-48bb-b022-8ca4322513be",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T16:07:22.960986+00:00",
@@ -69,6 +56,10 @@
       "at": "2026-12-09T16:25:17.244933+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:28:33.378195+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
