@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/close.py",
     "src/forge/close_remote.py",
@@ -15,13 +16,25 @@
     "tests/test_close_reviews_only_product_changes.py",
     "tests/test_handback_message_retry.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-09T05:07:40.244711+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:09:15.067713+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "81042ce2aa5e652a98750a46fc352a497953716e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A fix can lose hand-written commits before its first push, and close can suggest dropping it without proving the changes reached the default branch."
+  "why": "A fix can lose hand-written commits before its first push, and close can suggest dropping it without proving the changes reached the default branch.",
+  "worker": "codex"
 }
