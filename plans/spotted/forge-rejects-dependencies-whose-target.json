@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_pending_story_dependencies.py\tNot done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges\tforge-rejects-dependencies-whose-target",
+      "kind": "bug",
+      "path": "tests/test_pending_story_dependencies.py",
+      "line": 10,
+      "text": "Not done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges",
+      "from": "blocking",
+      "item": "forge-rejects-dependencies-whose-target",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pending_story_dependencies.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_pending_story_dependencies.py",
+      "line": 9,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "forge-rejects-dependencies-whose-target",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

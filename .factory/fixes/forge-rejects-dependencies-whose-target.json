@@ -13,6 +13,72 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_pending_dependencies_wait_for_the_requested_merges() in tests/test_pending_story_dependencies.py",
+      "file": "tests/test_pending_story_dependencies.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 10,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges",
+      "work": 3
+    },
+    {
+      "area": "tests/test_pending_story_dependencies.py",
+      "file": "tests/test_pending_story_dependencies.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "26a2f9c590baea1cbcf06b37fb0b9564424c299db1df0948f00aefcef4c7c039",
+    "changed": "3500c0e52607916fb618a05e67c149539ccf71df9be3e66f5eb5b16aca1d34f2",
+    "commit": "e4353901f082399d58cdb0743245eecc274bdbbb",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A planner writes After: TURN-1/T4 or After: TURN-1 in a story plan before TURN-1's plan is approved or on the default branch.\n\nThe fix does not implement its Done-when requirement: \"Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.\"\n\nEvidence:\n- The branch diff changes only `.factory/fixes/forge-rejects-dependencies-whose-target.json` and `tests/test_pending_story_dependencies.py` (no files under `src/forge/` are modified); commit `e4353901f082399d58cdb0743245eecc274bdbbb` only adds a failing regression test and defers the implementation.\n- `src/forge/plan_scope.py:82-83` still rejects any bare story key (`not slash and dep not in tasks`), raising `Tasks row <part>: After <dep> is not a task in this table`, and `_no_cycle` (`src/forge/plan_scope.py:110-111`) still assumes every entry without `/` is a local task key in `tasks`.\n- `src/forge/plan_scope.py:87-96` still loads `plans/<key>.md` and raises `After <dep> is not a task in the plan of <key>` when the target story has no plan yet.\n- `src/forge/task.py:528-529`, `596-597`, `686-689`, `694-696`, and `743`, `src/forge/nextstep.py:714-715`, and `src/forge/ideas.py:168-170` still treat every `After` entry without `/` as a local `{key}/{dep}` task and check merge state only as a single task state file rather than waiting for all parts of a named story to merge.\n- Consequently, both parametrized cases in `tests/test_pending_story_dependencies.py:9-14` (`TURN-1/T4` and `TURN-1`) fail at `ready(repo, \"SHOP\", shopper)`.",
+        "file": "tests/test_pending_story_dependencies.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 10,
+        "priority": "P1",
+        "title": "Not done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - Close and review verify every Done-when item against the branch's Proof list and its named test.\n\nThe Proof list is missing the Done-when test entry and contradicts the unfixed branch state.\n\nEvidence:\n- The Proof list in commit `e4353901f082399d58cdb0743245eecc274bdbbb` records `- Done when: missing` instead of naming `tests/test_pending_story_dependencies.py::test_1_pending_dependencies_wait_for_the_requested_merges` with its test-audit choice (`new; closest tests/test_after_another_story_task.py; proves ...`).\n- The Proof list claims `- forge test --change \u2014 passed.`, whereas `tests/test_pending_story_dependencies.py:9-14` calls `ready(repo, \"SHOP\", shopper)` (`forge read SHOP`), which fails against the unchanged `src/forge/plan_scope.py:82-96` for both `TURN-1/T4` and `TURN-1`.",
+        "file": "tests/test_pending_story_dependencies.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 9,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 1
+      }
+    ],
+    "id": "2a4b43ee-4d7b-4154-bcb0-425c067a3921",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/ideas.py",
@@ -23,7 +89,7 @@
     "tests/test_after_another_story_task.py",
     "tests/test_machine_views_recent_finished_items.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:50:31.959999+00:00",
@@ -33,6 +99,10 @@
       "at": "2026-12-10T10:51:21.847858+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:02:37.767847+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
