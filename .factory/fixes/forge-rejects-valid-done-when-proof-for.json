@@ -1,0 +1,22 @@
+{
+  "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
+  "branch": "fix/forge-rejects-valid-done-when-proof-for",
+  "done_when": "The branch check accepts a proof entry naming the printed title of an it.each or test.each case whose title template is in the named file.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/proof.py",
+    "tests/test_done_when_tests.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T12:37:19.177150+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge rejects valid Done-when proof for Vitest parameterised tests because the printed case title does not appear verbatim in the source."
+}
