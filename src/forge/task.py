@@ -466,7 +466,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, owner_touches, story  # story imports this module's helpers
+    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -556,7 +556,7 @@ def start(args: argparse.Namespace) -> None:
                 run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode):
             if published != story_branch:
                 git("merge", "-q", "--ff-only", published, cwd=folder)
-            merged = run("git", "merge", "-q", "--no-edit", main, cwd=folder)
+            merged = merge_records.update_story(folder, main)
             if not merged.returncode:
                 reason = "updated its Forge release" if old_pin else "only the story doc differs"
                 print(f"Merged {main} into {story_branch}; {reason}.")
