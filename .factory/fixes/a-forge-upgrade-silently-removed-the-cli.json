@@ -1,0 +1,24 @@
+{
+  "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
+  "branch": "fix/a-forge-upgrade-silently-removed-the-cli",
+  "done_when": "When the new workflow would drop either client step, the upgrade stops before rewriting the workflow or opening a pull request and names every client step it would remove.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "pyproject.toml",
+    "src/forge/prcheck.py",
+    "src/forge/sync.py",
+    "tests/test_upgrade_command.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T07:50:00.567055+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A Forge upgrade silently removed the client\u2019s Terraform check and Go toolchain setup with gcc, forcing the team to restore them in two more pull requests."
+}
