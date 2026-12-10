@@ -47,8 +47,8 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "874ac36679ed17529e06a340e9030e606b05f6766291c33317ead912e3f2f13f",
-    "changed": "14883975b46ab986c28988b0be9456257c687b74fdd0be9365a90bb995ed4e89",
+    "branch_diff": "46e230913321417f55fdeb3cb85b2ece07513b6d2d2d320fff1f46762f55bf90",
+    "changed": "d367f6a2a96d46ebb2ec83c583d811bf6449562f76f759d6f7f2100542d2be35",
     "commit": "3371b985c1fd33a012a5cec86e5e2069be45376a",
     "dismissals": [],
     "family": "antigravity",
@@ -66,7 +66,7 @@
     "tests/test_land.py",
     "tests/test_merge_refreshes_behind_base.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:00:12.097715+00:00",
