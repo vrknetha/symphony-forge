@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pull_request_review_pending.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T12:37:12.834150+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T12:38:06.288329+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "26dc0dedae4e37bfd01afbff92fe03991a465ad1",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The pull request check sends its error message to a file, so its own CI step shows only the exit code and coordinators may rerun the check locally to find the reason."
+  "why": "The pull request check sends its error message to a file, so its own CI step shows only the exit code and coordinators may rerun the check locally to find the reason.",
+  "worker": "codex"
 }
