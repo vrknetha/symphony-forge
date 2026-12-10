@@ -11,7 +11,7 @@
   "done_when": "At setup for new clients and on upgrade for existing clients, close reports a quota or usage limit switch in one line and continues with the next allowed reviewer that did not build any round, without spending a failed review attempt. A close test also confirms that \u201cfinding 0 has invalid body\u201d still triggers the existing unreadable review fallback.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -108,7 +108,11 @@
     "keys": {},
     "round": 2
   },
+  "touch_ids": [
+    "1d1363d193907c8dd2bc9176"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge counts Neon quota exhaustion as an unfinished review, so close stops after two tries and the coordinator has to rerun it by hand. The existing unreadable review fallback matches \u201cfinding 0 has invalid body\u201d when the review settings allow a switch.",
   "worker": "codex"
 }
