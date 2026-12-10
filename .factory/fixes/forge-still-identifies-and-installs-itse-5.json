@@ -12,7 +12,7 @@
   "done_when": "The release commit passes .github/release-notes-check.py for v1.2.60, all current release references agree, and src/forge/release-notes/v1.2.60.md gives agents an action for each client-visible change through origin/main, records known issues with bold titles, symptoms and workarounds, and repeats resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "round": 1,
   "scope": [
@@ -48,10 +48,11 @@
     "round": null
   },
   "touch_ids": [
-    "acbea2010a8916f36ce554bc"
+    "acbea2010a8916f36ce554bc",
+    "e9a25fbb42f90da67cd6761e"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge still identifies and installs itself as v1.2.59, and agents need upgrade guidance for the client-visible changes merged since that tag.",
   "worker": "codex"
 }
