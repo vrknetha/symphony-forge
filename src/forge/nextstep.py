@@ -212,9 +212,18 @@ def context_hook(args: Any, payload: dict[str, Any]) -> int:
     if line := stops.startup_line(top, payload):
         print(line)
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
-    print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
+    ref = story.landed_ref(top)
+    local = repo.default_branch(top)
+    if ref == local and repo.run("git", "rev-parse", "-q", "--verify",
+                                 f"refs/heads/{local}^{{commit}}", cwd=top).returncode:
+        print("No local or fetched copy of the default branch. "
+              "Skipped hotspot checks, the ideas summary and handover notes.")
+        if hint := contextsize.handoff_hint(top):
+            print(hint)
+        return 0
+    print("\n".join(spotted.hotspot_lines(top, ref, {}, 3) + ideas.session_lines(top)
                      + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
-    _, heading, notes = (story.show(top, story.landed_ref(top), "docs/handover.md") or "").partition("## Decisions and lessons\n")
+    _, heading, notes = (story.show(top, ref, "docs/handover.md") or "").partition("## Decisions and lessons\n")
     if heading:
         print(heading + notes.split("\n## ", 1)[0].rstrip())
     return 0
@@ -421,7 +430,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         report.insert(ready[0][0], "Next: forge land " + " ".join(item for _, item, _ in ready))
     from forge import workqueue
 
-    return report + machine.capacity_lines() + workqueue.runner_advice(report, (facts or {}).get("queue")) + _hotspots(top, trees)
+    return (report + machine.capacity_lines() + workqueue.runner_advice(report, (facts or {}).get("queue"))
+            + spotted.hotspot_lines(top, story.landed_ref(top), trees))
 
 
 def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
@@ -468,45 +478,6 @@ def _failed_schedules(top: Path, runs: list[dict[str, Any]]) -> dict[str, list[s
                        *([f"Failing tests: {', '.join(run['tests'])}."] if run["tests"] else []),
                        f'Next: forge fix start "{why}" --done "{done}" --kind mechanical']
     return alerts
-
-
-def _hotspots(top: Path, trees: dict[str, Path], cap: int | None = None) -> list[str]:
-    """Hotspots on the default branch, unless their fix already has a worktree. With a cap, the
-    session context names that many and points to forge next for the rest."""
-    ref = story.landed_ref(top)
-    try:
-        items = spotted.read(top, ref)
-        old = spotted.before_signoff(top, ref, offline=cap is not None) if items else set()
-        items = [entry for entry in items if entry["key"] not in old]
-    except spotted.Unreadable as problem:
-        return [f"{spotted.PATH} on the default branch can't be read, so no hotspots are "
-                f"listed: {problem}."]
-    if not items:
-        return []
-    files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
-    whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
-            for branch, path in trees.items()
-            if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
-    lines: list[list[str]] = []
-    for hotspot in spotted.hotspots(items, files):
-        path, count = hotspot["path"], hotspot["count"]
-        why, done = spotted.fix_text(path, hotspot["texts"])
-        if path not in files or why in whys:
-            continue
-        reason = (f"{count} noted problems are open there." if hotspot["reason"] == "open"
-                  else f"{count} changes had the same kind of serious review finding there.")
-        suffix = Path(path).suffix.lower()
-        kind = ("ui" if suffix in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
-                or suffix in {".ts", ".js"} and set(Path(path).parts) & {
-                    "web", "frontend", "components", "screens", "pages"}
-                else "backend" if suffix in {".py", ".ts", ".js", ".go", ".rs", ".java", ".rb",
-                                             ".sql", ".prisma"} else "mechanical")
-        lines.append([f"{path} keeps breaking: {reason}",
-                      f'Next: forge fix start "{why}" --done "{done}" --kind {kind}'])
-    if cap is None:
-        return [line for block in lines for line in block]
-    more = f"{len(lines) - cap} more files keep breaking. Run forge next for the list."
-    return [block[0] for block in lines[:cap]] + ([more] if len(lines) > cap else [])
 
 
 def _needs_demo_address(top: Path) -> bool:
