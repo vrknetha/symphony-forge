@@ -219,15 +219,14 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
-**The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
-On GitHub Actions, `forge test` streams the test output into the job log.
-In a repo that runs tests in CI, run `forge test --round <base>` before handing back work. Use
-the commit where the current round started as `<base>`. The checkout must be clean, and `<base>`
-must be an ancestor of `HEAD`. Forge selects tests from commits since that base by using the CI
-rules. It lists the selected Vitest or Jest tests before it runs them. An empty selection skips
-setup and test execution. Once admitted to the machine test lane, discovery, setup and execution
-have 120 seconds total. If selection or setup cannot run safely, or the run reaches the limit, the
-regular checks still need to run.
+**The CI checks.** GitHub checks the pull request on a clean machine. Close and merge wait.
+A failure goes back to the worker at once. Progress prints at most every five minutes.
+Test time excludes queue time. The workflow retries uv installation once and streams test output.
+
+If CI runs tests, run `forge test --round <base>` before handback. Use a clean checkout and the
+commit at the start of the round as the base. Forge uses CI selection and skips setup if no tests
+match. The 120-second limit starts at lane admission. The regular checks cover timeouts and any
+selection or setup Forge cannot run safely.
 
 ## GitHub merge protection
 
