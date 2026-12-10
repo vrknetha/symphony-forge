@@ -57,24 +57,39 @@ def generated_paths(tree: Path, start: str, head: str, paths: list[str]) -> set[
 
 
 def hide_generated(tree: Path, start: str, head: str, *, source: Path | None = None,
-                   source_head: str = "") -> tuple[str, str]:
+                   source_head: str = "",
+                   adoption: tuple[str, dict[str, Any]] | None = None) -> tuple[str, str]:
     """Summaries and a filtered base; omit exact paths from both review trees."""
     records = repo.git("diff", "--raw", "--numstat", "-z", "--no-renames",
                        start, head, cwd=tree).split("\0")
-    deleted, index = [], 0
+    deleted, modes, index = [], {}, 0
     while records[index].startswith(":"):
-        if records[index].split()[-1] == "D":
-            deleted.append(records[index + 1])
+        path = records[index + 1]
+        _, mode, _, _, status = records[index].split()
+        if status == "D":
+            deleted.append(path)
+        modes[path] = mode
         index += 2
     counts = {row[2]: row[:2] for record in records[index:]
               if len(row := record.split("\t", 2)) == 3}
-    active = [path for path in counts if path not in deleted]
+    installed: set[str] = set()
+    if adoption:
+        from forge import sync
+
+        before, cfg = adoption
+        # Pre-existing paths may contain team rules or settings even when sync writes them.
+        existing = set(repo.git("ls-tree", "-r", "-z", "--name-only", before, cwd=tree).split("\0"))
+        candidates = [path for path, mode in modes.items()
+                      if path not in existing and path not in {"forge.toml", "AGENTS.md"}
+                      and (mode == "100644" or mode == "100755" and path in sync.EXECUTABLE)]
+        installed = sync.synced(source or tree, cfg, before, source_head or head, candidates)
+    active = [path for path in counts if path not in deleted and path not in installed]
     # Ordinary reviews read original commits through the command's existing reader.
     # Sign-off's synthetic trees are available only inside the review clone.
     marked = generated_paths(source or tree, start, source_head or head,
                              [path for path in active if "-" not in counts[path]])
     generated = [path for path in active if path in marked or "-" in counts[path]]
-    omitted = deleted + generated
+    omitted = deleted + generated + sorted(installed)
     if not omitted:
         return "", ""
     sizes = {}
@@ -101,6 +116,8 @@ def hide_generated(tree: Path, start: str, head: str, *, source: Path | None = N
     summaries += [f"generated: {path} ({sizes[head][path]} bytes)\n"
                   f"  {path}: {counts[path][0]} added, {counts[path][1]} removed"
                   for path in generated]
+    if not summaries:
+        return "", base
     return ("\n\n## Generated files\n\nEach listed change is committed at the real branch head with the listed line counts. "
             "The review tree omits these paths from both sides to keep their contents out of "
             "the diff. A missing or untracked copy in the review tree is not a finding. "
