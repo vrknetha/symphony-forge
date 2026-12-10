@@ -43,40 +43,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "05e92d365e6b6ef7a131235cd9e3db1d8ad22e0ecf72bed06c431f97e0ff98de",
-    "changed": "5278427a7abb42cc27401f41335985e47132fe2b732670a7e7cd865abc24e5a9",
-    "commit": "7966d902e43917f9fa5cc0605f9353bf02c31770",
+    "branch_diff": "a48e844d5b95b5b3857a14e865f335dde302a194fba6de73799a3f0b4d0040bc",
+    "changed": "c3e30b3f167b7d66ad6fd64d073ac725230477f8ff57803d0fe0c1c17495def1",
+    "commit": "e29b3fc0cb120a17bf0be158ae24f29ef3d5f376",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the test suite or pull request CI executes tests/test_prompt_template_byte_limits.py::test_1_routine_prompt_templates_fit_their_byte_limits, which fails on this branch.\nAdding three lines to src/forge/templates/skill.md:885-887 increases its size from 62,984 bytes on base to 63,256 bytes, 256 bytes over the 63,000-byte budget enforced in tests/test_prompt_template_byte_limits.py:8-14. Put the detailed assignment and fallback explanation under ## Keep CI fast in src/forge/templates/run-reference.md:590-608 (which already holds the forge assign rules and is not in the routine byte-limit table) and keep src/forge/templates/skill.md at or under 63,000 bytes.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 885,
-        "priority": "P1",
-        "title": "skill.md exceeds its 63,000-byte limit and breaks test_prompt_template_byte_limits",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a story approved with a GitHub login recorded in story.json has a waiting part with a blank Developer cell, and the approver's runner needs to start it.\nIn tests/test_runner_starts_parts_for_the_approver.py:58-63, the new-approval case (legacy_approval=False) checks that Bob's runner skips SHOP-1/TWO and then assigns SHOP-1/TWO to Bob with forge assign before waking the runner; it never runs Alice's (the approver's) runner while the Developer cell is blank. Meanwhile, the old-approval case (legacy_approval=True) leaves gh api user unstubbed at approval so approval[\"login\"] is never written and only exercises the Git-email fallback in src/forge/approval.py:210-215, and no other runner test stubs gh api user before approval. If src/forge/approval.py:208-209 were broken to return False whenever approval.get(\"login\") is set, the approver's own runner would never start unassigned waiting parts in new approvals, yet this test and the entire suite would still pass. Prove in the new-approval path that the approver's runner starts an unassigned waiting part as well as that a teammate's runner starts it once assigned.",
-        "file": "tests/test_runner_starts_parts_for_the_approver.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 58,
-        "priority": "P1",
-        "title": "Test: new-approval case never proves the approver\u2019s runner starts a waiting unassigned part",
-        "work": 1
-      }
-    ],
-    "id": "9f3e6162-690d-4ad1-8256-27f973e8bd17",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c7111b9f-f180-4de6-8dc1-d7e2e7fa287a",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -89,7 +63,7 @@
     "tests/test_runner_moves_approved_work_to_merge.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T13:01:46.923330+00:00",
@@ -108,6 +82,10 @@
       "at": "2026-12-10T14:23:57.064130+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:31:43.591073+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
