@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -109,7 +110,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 # --- commands ------------------------------------------------------------------------------
 
 
-def new(args: Any) -> int:
+def new(args: Any, render: Callable[[str], str] = str) -> int:
     top, key, fix = repo.root(), args.key, args.from_fix
     if not KEY.fullmatch(key):
         repo.refuse(REFUSALS["bad_key"], key=key)
@@ -139,13 +140,16 @@ def new(args: Any) -> int:
     title = args.title or (why if fix else "")
     if not title:
         repo.refuse(REFUSALS["no_title"], key=key)
-    if not fix:
-        why = title
     repo.roadmap(top)  # Validate local input before starting from the default branch.
-    path = add_worktree(top, f"story/{key}", repo.default_branch(top))
+    base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
+            else repo.default_branch(top))
+    path = add_worktree(top, f"story/{key}", base)
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    _write(path / doc, text.safe_substitute(title=title, why=why, done=done, tasks=row, **design.handoff(path)))
+    from forge.intake import save_first_plan
+
+    save_first_plan(top, key, path, render(text.safe_substitute(
+        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
@@ -163,13 +167,14 @@ def new(args: Any) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import antigravity, routing
+    from forge import antigravity, planrun, routing
     top, doc, notes, is_story = _paths(args.target)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
-    config = repo.config(top)
     if not (args.resolve or args.reason):
+        if is_story and (status := planrun.collect(args.target, top)):
+            return status
         routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, config)
+    config = routing.routed_reviews(top, repo.config(top))
     if config.get("reviews") != "antigravity":
         return _read(args, top, doc, notes, is_story, config)
     with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=top):
@@ -237,15 +242,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         return 0
     later = bool(record.get("read_hash"))
     if is_story:
-        parsed = _parsed(_text(doc), rel)
-        approval = (repo.read_state(target, top) or {}).get("approval") or {}
-        if approval.get("hash") != approval_hash(_text(doc)):
-            plan_scope.check(parsed["tasks"])
-    if (later and is_story and doc_hash != record["read_hash"] and passed(record, findings)
-            and not changed_since_read(record["read_hash"], doc_hash, _text(doc), top)):
-        repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
-    if is_story:
         text = _text(doc)
+        parsed = _parsed(text, rel)
+        approval = (repo.read_state(target, top) or {}).get("approval") or {}
+        if approval.get("hash") != approval_hash(text):
+            plan_scope.check(parsed["tasks"])
+        if (later and doc_hash != record["read_hash"] and passed(record, findings)
+                and not changed_since_read(record["read_hash"], doc_hash, text, top)):
+            repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
         if len(parsed["done"]) > 6 and approval.get("hash") != approval_hash(text):
             repo.refuse(REFUSALS["too_many_results"])
         design.check(top, text)
@@ -257,8 +261,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     saved = codex.record(top, target, "Grill")
     recorded = ("codex" if record.get("conversation") else "claude" if record.get("session") else
                 record.get("reader", "").split(" ")[0])
-    if not recorded:
-        recorded = "codex" if saved.get("conversation") else "claude" if saved.get("claude") else ""
+    recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
@@ -312,14 +315,13 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         fill["answers_diff"] = ("(not available: treat the whole `## Answers` section as changed)"
                                 if saw_answers.returncode else
                                 _diff(saw_answers.stdout, answers, "docs/product/BRIEF.md"))
-        if any(done.returncode for done in seen.values()):
+        missing = any(done.returncode for done in seen.values())
+        if missing:
             diff = spec_diff = "(not available)"
         fill.update(round=round_number, diff=diff, spec_diff=spec_diff, next=max(blocks, default=0) + 1)
-        blocking = {n: block for n, block in blocks.items() if DISPOSITION.search(block)}
-        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()))
-        prompt = Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()) or "None.")
-        if any(done.returncode for done in seen.values()):
-            prompt = fresh_prompt
+        dispositions = "\n".join(block for block in blocks.values() if DISPOSITION.search(block))
+        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions)
+        prompt = fresh_prompt if missing else Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
     session = saved.get("claude")
     if record.get("reader") and record["reader"].split(" ")[0] != reader:
         prompt = fresh_prompt
@@ -343,6 +345,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
               "model": chosen.get("model", "its own default model"),
               "reason": f"{selector} is {reader}" if config.get("reviews") or config["tools"] != "both" else
                         "the reader is this session's tool"}
+    if is_story and later and changed_since_read(record["read_hash"], read_hash, fill["doc"], top):
+        print(f"{rel} changed. It needs another cold read.", file=sys.stderr if is_native else None, flush=True)
     if is_native:
         return native.offer(top, target, result, prompt, fresh_prompt, why,
                             repo.models(config, "grill", reader))
@@ -1025,19 +1029,17 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
-              on_thread: Callable[[str], None]) -> subprocess.CompletedProcess[str]:
+              on_thread: Callable[[str], None], *,
+              on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
     log = codex._item_file(top, target, ".sdk.log", "Grill")
 
     def run(text: str, **session: str) -> subprocess.CompletedProcess[str]:
-        request = {"prompt": text, "cwd": str(top),
-                   "model": models[models.index("--model") + 1] if "--model" in models else None,
-                   "effort": models[models.index("--effort") + 1] if "--effort" in models else None,
+        selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
+        request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, "read", family="claude", round=round_number,
-                             model=models[models.index("--model") + 1] if "--model" in models else None,
-                             effort=models[models.index("--effort") + 1] if "--effort" in models else None) as ran:
+        with repo.record_run(top, target, "read", family="claude", round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,
@@ -1066,6 +1068,8 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                 errors.seek(0)
                 out, err = final if final is not None else "".join(lines), errors.read()
             ran["outcome"] = "completed" if reader.returncode == 0 else "failed"
+        if reader.returncode == 0 and on_answer and ran.get("chat"):
+            on_answer(ran["chat"])
         return subprocess.CompletedProcess(reader.args, reader.returncode, out, err)
 
     if resume:

@@ -1,0 +1,70 @@
+{
+  "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
+  "branch": "fix/a-docs-only-fix-can-pass-close-and-then",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25933-24d5-7d31-9ce3-8af0f8674583",
+    "head": null,
+    "start": "1b1ebf60b9ba76c92413b2dc273fa934501bc829"
+  },
+  "done_when": "Close and the pull request check both accept `- Done when: check: <what you checked and found>` for a docs-only fix and point to that form when proof is missing, with the same example in the brief and skill for new and upgraded clients.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "23ead449bf244531238998810f9d675d7e7edc5b88491d8e800b8866bffe585b",
+    "changed": "a1a99e8e784d18d1d3f25ae439f7536f2255689b8c1772b896cca06177d92499",
+    "commit": "318bd65d0435ef9a80eb1db045fbe0f2da9df92f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f88cd3cc-5d81-47d5-a157-d8978e4318b6",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/proof.py",
+    "tests/test_done_when_ci_skips_tests.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T05:05:06.498150+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:07:15.308643+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T05:40:04.222485+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T06:12:32.685311+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T06:24:10.474876+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "61f1b93c-c7e3-4d64-830f-86131b9c11ee",
+    "head": "453fb35d2544dc66065a634754323150804fdbf8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "A docs-only fix can pass close and then fail the pull request check with a request for a test even though its proof is a documentation check.",
+  "worker": "codex"
+}

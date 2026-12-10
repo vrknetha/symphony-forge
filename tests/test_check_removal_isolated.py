@@ -19,7 +19,7 @@ STORY = "FIX-CHECK-REMOVAL"
 
 @pytest.mark.parametrize("adopted,case", [(False, case) for case in
     ("product", "setting", "addition", "workflow", "review-workflow", "review-workflow-edit",
-     "only", "test-place", "add-only",
+     "only", "test-place", "agent-rule-edit", "add-only",
      "npm-workflow", "pnpm-workflow", "behind", "main-check", "spotted", "planning-record", "conflict", "remote")]
     + [(True, "legacy-spotted")])
 def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted, case):
@@ -55,7 +55,7 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     changed = settings.replace('["tests", "forge-pr-check"]', names)
     if case == "setting":
         changed = changed.replace('echo ok', 'echo changed')
-    if case == "test-place":
+    if case in ("test-place", "agent-rule-edit"):
         changed = changed.replace('test_place = "ci"', 'test_place = "local"')
     item, where = env.start_fix({"app.py": "print('hello')\n"} if case == "main-check" else {"forge.toml": changed},
                                done_when="forge.toml removes a required check")
@@ -69,6 +69,9 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     if case == "review-workflow-edit":
         workflow = ".github/workflows/forge-review.yml"
         env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
+    if case == "agent-rule-edit":
+        agents = (where / "AGENTS.md").read_text("utf-8")
+        env.commit(where, "AGENTS.md", agents + "\n## House rules\n\nKeep the change small.\n")
     if case in ("behind", "main-check", "conflict"):
         owner = env.tmp / "owner"
         repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(owner))
@@ -107,10 +110,13 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     else:
         env.checks([run("forge-pr-check"), run("new-check")])
     closed = env.close(item)
-    if case in ("product", "setting", "addition", "workflow", "review-workflow-edit", "conflict", "remote"):
+    if case in ("product", "setting", "addition", "workflow", "review-workflow-edit",
+                "agent-rule-edit", "conflict", "remote"):
         assert closed.returncode != 0
         assert "Removed checks: tests." in closed.stderr
         assert "land the removal in its own fix" in closed.stderr
+        if case == "agent-rule-edit":
+            assert "keep only the changes from forge sync" in closed.stderr
         if case in ("product", "conflict", "remote"):
             assert repo.git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()[0] == remote_head
         assert not env.review_calls()
