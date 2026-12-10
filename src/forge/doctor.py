@@ -497,12 +497,12 @@ def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
             commit, _, subject = last.partition(" ")
             if not last or cfg["repo"] == "forge-source" or commit in free:
                 continue
-            problem = f"{rel} was changed by hand ({subject})"
+            problem = f"{rel} was changed by hand ({subject}), so doctor won't overwrite it."
             if rel in {".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md"}:
-                held[rel] = (f"{problem}. forge doctor --fix can install Git hooks and keep this edit. "
+                held[rel] = (f"{problem} forge doctor --fix can install Git hooks and keep this edit. "
                              "forge sync can overwrite it.", None)
             else:
-                held[rel] = (f"{problem}, so doctor won't overwrite it.", HAND)
+                held[rel] = (problem, HAND)
     return staged, held
 
 def _split(folder: Path, wanted: dict[str, str], staged: set[str],
