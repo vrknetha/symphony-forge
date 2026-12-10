@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T15:31:43.968542+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T15:32:50.537477+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "605fec3220a759112755e99dd60223caad1e4216",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item"
+  "why": "The default branch fails these tests: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item",
+  "worker": "codex"
 }
