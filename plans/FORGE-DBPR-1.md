@@ -64,3 +64,5 @@ queue, background job or abstraction layer, with the Done-when item that needs i
 New moving parts: none
 
 ## Notes
+
+Input from client teams (10 Dec 2026): two red full runs in one night were clashes that only database tests could see, and each held every merge for 40 minutes to 2 hours. Shared runners already ran out of memory twice (exit 137 during a type check), so keep pull request database tests limited to the touched modules, and say what runner size the extra job needs.
