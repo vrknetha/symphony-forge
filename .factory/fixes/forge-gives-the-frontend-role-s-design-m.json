@@ -1,0 +1,24 @@
+{
+  "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
+  "branch": "fix/forge-gives-the-frontend-role-s-design-m",
+  "done_when": "With Claude explicitly selected for a frontend item, Forge launches build and fix rounds with their respective configured Claude model and effort unless the item has its own model, and reports where the model came from.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/nextstep.py",
+    "src/forge/repo.py",
+    "src/forge/worker.py",
+    "tests/test_design_route.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T10:44:19.343614+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge gives the frontend role\u2019s design model precedence over the configured Claude build or fix model and makes the family choice sound like a model choice."
+}
