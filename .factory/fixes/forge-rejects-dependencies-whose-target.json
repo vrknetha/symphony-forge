@@ -1,0 +1,27 @@
+{
+  "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
+  "branch": "fix/forge-rejects-dependencies-whose-target",
+  "done_when": "Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/ideas.py",
+    "src/forge/nextstep.py",
+    "src/forge/plan_scope.py",
+    "src/forge/story.py",
+    "src/forge/task.py",
+    "tests/test_after_another_story_task.py",
+    "tests/test_machine_views_recent_finished_items.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T10:50:31.959999+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early."
+}
