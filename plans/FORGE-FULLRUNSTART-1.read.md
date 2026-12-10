@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-10T07:44:30.946032+00:00
-seconds: 939.734
-read_hash: 859e90797b7a35c2d20a58b5c1e8c35c2483ec39
-round: 1
-passed: no
-doc_seen: 859e90797b7a35c2d20a58b5c1e8c35c2483ec39
+read_at: 2026-12-10T09:04:36.348093+00:00
+seconds: 53.712
+read_hash: 7020bf84e6fe087ab48e9fa369935ca0b0941142
+round: 2
+passed: yes
+doc_seen: 7020bf84e6fe087ab48e9fa369935ca0b0941142
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 0c39376f54b54409f02941f4443661b2f7918058
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -61,3 +61,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Functional
    `src/forge/templates/settings-reference.md:244-252` states that `test_runner` applies to test jobs and all other generated jobs use `runner` (default `"ubuntu-24.04"`), which `src/forge/prcheck.py:418, 670, 887` follows for `launch-full-suite`. Hardcoding a GitHub-hosted runner label in `src/forge/templates/nightly-fallback.yml` leaves repos configured with `runner = "self-hosted"` (where GitHub-hosted runners may be disabled) queued indefinitely, and hardcoding `ubuntu-latest` fails `tests/test_rules.py:129-131` (`test_31_speed`). Render `runs-on` from `cfg.get("runner", repo.DEFAULTS["runner"])` so default repos get `"ubuntu-24.04"` and custom-runner repos keep working.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
