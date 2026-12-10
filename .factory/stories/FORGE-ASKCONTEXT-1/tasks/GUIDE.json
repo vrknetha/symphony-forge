@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-ASKCONTEXT-1-GUIDE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T02:14:59.333398+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
