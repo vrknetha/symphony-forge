@@ -441,17 +441,18 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
-    access_failure = re.search(
-        r"^[ \t]*(?:Read incomplete:|"
-        r"I (?:opened no files|(?:did not|didn['’]t) (?:open|read) any files|"
-        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to) (?:open|read|access) "
-        r"(?:(?:the|any) )?(?:plan\b|repository\b|repo\b|files\b))|"
+    access_failure = re.compile(
+        r"\b(?:Read incomplete\s*:|"
+        r"I (?:(?:opened|read) no files|(?:did not|didn['’]t) (?:open|read) any files|"
+        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to|was(?: not|n['’]t) able to) "
+        r"(?:open|read|access) (?:(?:the|any) )?(?:plan|repository|repo|files?)\b)|"
         r"No (?:repository |repo )?files (?:were )?(?:opened|read)|"
-        r"(?:(?:the|Codex['’]s) )?sandbox failed to start\b)[^\r\n]*",
-        said, flags=re.I | re.M,
+        r"sandbox failed to start\b)",
+        re.I,
     )
-    if access_failure:
-        repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=access_failure[0].strip())
+    for line in said.splitlines():
+        if access_failure.search(re.sub(r"[*_`]", "", line)):
+            repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=line.strip())
     if failed or not said:
         repo.refuse(REFUSALS["reader_failed"], doc=rel, target=target, problem=problem)
     if is_story:  # advice from this plan's own Scope cells, before any write; it cannot refuse the read

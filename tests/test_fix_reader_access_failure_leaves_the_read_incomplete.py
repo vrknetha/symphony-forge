@@ -8,10 +8,16 @@ STORY = "on-a-client-build-machine-codex-s-sandbo"
 
 
 @pytest.mark.parametrize("reason", [
-    "I could not open the plan because the sandbox failed to start.",
+    "Because the sandbox failed to start, I could not open the plan or repository files.",
     "I couldn't read the repository files.",
     "No files were opened.",
     "Read incomplete: The sandbox failed to start.",
+    "**Read incomplete:** File access was blocked.",
+    "`Read incomplete: File access was blocked.`",
+    "- I could not open the plan.",
+    "I couldn't open the file that contains the plan.",
+    "I wasn't able to open the plan.",
+    "Codex sandbox failed to start.",
 ])
 def test_1_reader_access_failure_leaves_the_read_incomplete(repo, reason):
     setup(repo)
