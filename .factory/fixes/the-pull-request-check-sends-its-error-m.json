@@ -13,12 +13,53 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_failed_pull_request_check_shows_reason_and_posts_failure() in tests/test_pull_request_check_failure_log.py",
+      "file": "tests/test_pull_request_check_failure_log.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 16,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "633dcd6d8fec9f5d956c8af68310372317425a7fca072e53c3d0e89d8a6557bd",
+    "changed": "c11c52edb5f2fcc8bf5ab133e1d3f7d87558ec0bc5d9d8aa2f59376464ddf64b",
+    "commit": "38862fb750b19180b818a7769aefd5d153446f88",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\ntests/test_pull_request_review_pending.py::test_1_generated_gate_reports_review_state (already listed in this fix's Scope) runs the same generated review and Report review status steps on a new client repo (`client(env, False)`) with real Forge refusals (`stale` and `blocked`) and checks the reporter's failure status and log output (lines 46-72). Asserting the refusal message on `checked.stdout + checked.stderr` there (with `-o pipefail` on bash) proves the Done-when item and fails on pre-fix code without adding a 47-line test file that duplicates client setup, workflow parsing, fake `gh` responses, and both bash invocations.",
+        "file": "tests/test_pull_request_check_failure_log.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 16,
+        "priority": "P2",
+        "title": "Simpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
+        "work": 1
+      }
+    ],
+    "id": "2c175bd7-af38-4e82-8764-f50399517e26",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pull_request_review_pending.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T12:37:12.834150+00:00",
@@ -28,6 +69,10 @@
       "at": "2026-12-10T12:38:06.288329+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:47:24.941571+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
