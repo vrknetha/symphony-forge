@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/proof.py\tBranch check rejects typed it.each<T> calls and escaped quotes in titles",
+      "kind": "edge",
+      "path": "src/forge/proof.py",
+      "line": 162,
+      "text": "Branch check rejects typed it.each<T> calls and escaped quotes in titles",
+      "from": "review",
+      "item": "forge-rejects-valid-done-when-proof-for",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/proof.py\tproof_list still marks parameterised Vitest proof as not run",
+      "kind": "edge",
+      "path": "src/forge/proof.py",
+      "line": 588,
+      "text": "proof_list still marks parameterised Vitest proof as not run",
+      "from": "review",
+      "item": "forge-rejects-valid-done-when-proof-for",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_parameterized_vitest_proof.py\tGate: tests/test_parameterized_vitest_proof.py",
+      "kind": "edge",
+      "path": "tests/test_parameterized_vitest_proof.py",
+      "line": 15,
+      "text": "Gate: tests/test_parameterized_vitest_proof.py",
+      "from": "review",
+      "item": "forge-rejects-valid-done-when-proof-for",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

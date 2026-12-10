@@ -1,0 +1,109 @@
+{
+  "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
+  "branch": "fix/forge-rejects-valid-done-when-proof-for",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ff6-1403-7b41-a7fd-fe2792efc021",
+    "head": null,
+    "start": "1c24a1856ccb6f4b06ba88a993d5da41cab9fbde"
+  },
+  "done_when": "The branch check accepts a proof entry naming the printed title of an it.each or test.each case whose title template is in the named file.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "proof_list.render() in src/forge/proof.py",
+      "file": "src/forge/proof.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 588,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "proof_list still marks parameterised Vitest proof as not run",
+      "work": 1
+    },
+    {
+      "area": "tests/test_parameterized_vitest_proof.py",
+      "file": "tests/test_parameterized_vitest_proof.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 15,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_parameterized_vitest_proof.py",
+      "work": 1
+    },
+    {
+      "area": "src/forge/proof.py",
+      "file": "src/forge/proof.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 162,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Branch check rejects typed it.each<T> calls and escaped quotes in titles",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d1f45de90db6101eb5162bfd6e8a24b827911e1bfcdb39133f717a4d8361a825",
+    "changed": "d10c71c903a7287e36a753a8d36538abf9bf4af74ec82c482b6a878ef77400c9",
+    "commit": "14cf10516c678884fd3bec215165855e3b278dcc",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4d32ddcd-5ef7-4631-9a29-ddc5670e9ac3",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/proof.py",
+    "tests/test_done_when_tests.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T12:37:19.177150+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T12:38:08.708507+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:50:17.311719+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:53:33.670879+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:56:46.592055+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "63a4a851-c79c-4a45-aba7-b702e6fb7b2a",
+    "head": "a07425288560605c42637be8675216c901977ffc",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge rejects valid Done-when proof for Vitest parameterised tests because the printed case title does not appear verbatim in the source.",
+  "worker": "codex"
+}
