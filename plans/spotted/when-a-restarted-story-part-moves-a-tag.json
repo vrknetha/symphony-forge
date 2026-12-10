@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe merge-order check omitted c-ready from the merges expected before the last one, after the same assertion omitted b-ready on the earlier Doctor pull request.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The merge-order check omitted c-ready from the merges expected before the last one, after the same assertion omitted b-ready on the earlier Doctor pull request.",
+      "from": "worker",
+      "item": "when-a-restarted-story-part-moves-a-tag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/repo.py\tfetch_tags turns non-tag branch fetch failures (exit 1) into success",
       "kind": "edge",
       "path": "src/forge/repo.py",

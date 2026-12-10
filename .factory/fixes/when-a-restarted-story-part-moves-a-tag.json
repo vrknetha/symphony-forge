@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5ebcb897c814993f5cb895571512010151ef947141934ecd846005a52bffcd94",
+    "branch_diff": "7671bb77b9743b354150990d6a45fdf9d02a21ec787eaf08707ac0cdd5f929a9",
     "changed": "1dd369c347d634ee364d97bc24756cad9af723f349ed0caeea994b9646de9f13",
-    "commit": "c3ff23fe10e64e3e93858f1ed8dbcf70c8af4d20",
+    "commit": "2446043fa74ec1f03a4dfa5171b8d1ec5efd3ce7",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a concurrent Forge fetch (such as board_server.keep_fetching, the runner, or another worktree command) holds a lock on refs/remotes/origin/main, or a branch ref update fails with exit code 1.\n\nIn src/forge/repo.py:375-380, fetch_tags treats any returncode == 1 from `git fetch -q [--prune] --tags origin` as a tag conflict and immediately returns the result of `git fetch -q --no-prune --tags origin +refs/tags/forge-start/*:refs/tags/forge-start/* +refs/tags/forge-plan/*:refs/tags/forge-plan/*`. Because that retry passes explicit tag refspecs on the command line, Git skips remote.origin.fetch and never fetches or prunes remote-tracking branches. If the first fetch exited 1 for a branch failure\u2014such as `cannot lock ref 'refs/remotes/origin/...'` (a known concurrent-fetch failure handled for land in src/forge/repo.py:278-285, src/forge/land.py:899, and src/forge/runner.py:298), a branch directory/file ref conflict, or a rolled-back `fetch.atomic=true` transaction\u2014the tag-only retry exits 0 and hides the failed branch fetch. All callers then proceed on stale remote branches: task.main_ref (src/forge/task.py:238) bases new tasks/fixes/assignments on a stale origin/main, board.board (src/forge/board.py:68) omits its refresh-failure warning, and backfill.run (src/forge/backfill.py:277-278) marks backfill complete without refreshed branches.\n\nFix: only run the `--no-prune` Forge-tag retry when the first fetch actually rejected a `forge-start/` or `forge-plan/` tag, and follow it with the normal `git fetch -q [--prune] --tags origin` (keeping `--no-prune` on the explicit tag-refspec call as ruled so local claims stay intact) so branch updates and any branch or unrelated-tag errors are never masked.",
-        "file": "src/forge/repo.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 376,
-        "priority": "P1",
-        "title": "fetch_tags turns non-tag branch fetch failures (exit 1) into success",
-        "work": 2
-      }
-    ],
-    "id": "b929415d-f177-4828-b83f-a35cb9030f08",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b200d8d4-8a76-4afc-9ba1-31b22a5ef7ec",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -64,7 +50,7 @@
     "src/forge/task.py",
     "tests/test_task.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T20:47:54.343182+00:00",
@@ -83,6 +69,10 @@
       "at": "2026-12-10T21:56:44.365194+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T22:02:56.435383+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
