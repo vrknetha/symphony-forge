@@ -283,8 +283,22 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 ran.update(selected, **spent)
             if not reason:
                 break
-            interruption = autoreview.interruption(reason, log)
-            if (not interruption and not switched and not unreadable
+            other = ""
+            if (not signoff and not switched and not unreadable and "invalid body" not in reason
+                    and not reason.startswith(antigravity.REVIEW_TOOL_REFUSED)
+                    and re.search(r"usage[ _]limit|resource[ _]exhausted|"
+                                  r"quota\b.*\b(?:exhaust\w*|exceed\w*|depleted)|"
+                                  r"exceed\w*\b.*\bquota", reason, re.I)):
+                if backup:
+                    other = _named_backup(top, cfg, built_by, item, engine, backup)
+                elif not cfg.get("reviews") or engine == "antigravity":
+                    excluded = {engine, built_by} | roles.earlier_builders(item)
+                    other = _signed_in_family(top, cfg, built_by, item, excluded)
+                if other:
+                    print(f"{roles.FAMILY_NAMES[engine]} reached a quota or usage limit. "
+                          f"Switching to {roles.FAMILY_NAMES[other]}.", file=sys.stderr)
+            interruption = "" if other else autoreview.interruption(reason, log)
+            if (not other and not interruption and not switched and not unreadable
                     and not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
                     and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
                 print(f"Review service rate limit. Waiting {delay} seconds before trying again.", file=sys.stderr)
@@ -307,28 +321,29 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 connection_retries += 1
                 connection_delay = min(connection_delay * 2, 120)
                 continue
-            if switched:
-                break
-            print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
-            if signoff:
-                break
-            if backup:
-                other = _named_backup(top, cfg, built_by, item, engine, backup)
-            else:
-                if attempt == 1:
-                    first_reason = reason
-                    attempt += 1
-                    continue
-                if engine == "antigravity":
-                    if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
+            if not other:
+                if switched:
+                    break
+                print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
+                if signoff:
+                    break
+                if backup:
+                    other = _named_backup(top, cfg, built_by, item, engine, backup)
+                else:
+                    if attempt == 1:
+                        first_reason = reason
+                        attempt += 1
+                        continue
+                    if engine == "antigravity":
+                        if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
+                            break
+                    elif "invalid body" not in reason:
                         break
-                elif "invalid body" not in reason:
-                    break
-                if cfg.get("reviews") and not unreadable:
-                    break
-                excluded = {engine, built_by} | roles.earlier_builders(item)
-                if not (other := _signed_in_family(top, cfg, built_by, item, excluded)):
-                    break
+                    if cfg.get("reviews") and not unreadable:
+                        break
+                    excluded = {engine, built_by} | roles.earlier_builders(item)
+                    if not (other := _signed_in_family(top, cfg, built_by, item, excluded)):
+                        break
             switched, engine = True, other
             connection_retries, connection_delay = 0, 30
             selected.clear()
