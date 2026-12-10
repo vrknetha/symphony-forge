@@ -10,6 +10,17 @@
       "item": "on-a-client-build-machine-codex-s-sandbo",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe Linux CI test found a saved stop notice after the runner merged the recovered fix.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 150,
+      "text": "The Linux CI test found a saved stop notice after the runner merged the recovered fix.",
+      "from": "worker",
+      "item": "on-a-client-build-machine-codex-s-sandbo",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
