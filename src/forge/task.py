@@ -491,7 +491,7 @@ def start(args: argparse.Namespace) -> None:
     if preview is None:
         text = story._plan(top, key)
     try:
-        story.parse(text, repo.root(), key=key)
+        parsed = story.parse(text, repo.root(), key=key)
     except ValueError as exc:
         refuse(story.REFUSALS["bad_doc"], doc=doc_rel, problem=exc)
     design_folder = design.check(top, text, source, required=False)
@@ -502,7 +502,7 @@ def start(args: argparse.Namespace) -> None:
             story.check_read(key, checkout)
         digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
         story.gate(key, doc_rel, notes or "", digest, text)
-    tasks = rows(sections(text))
+    tasks = {row["id"]: row for row in parsed["tasks"]}
     if task not in tasks:
         refuse(REFUSALS["no_task"], key=key, task=task)
     record = json.loads(show(source, repo.state_path(key)) or "{}")
@@ -525,16 +525,17 @@ def start(args: argparse.Namespace) -> None:
         command = "land" if item in started and state.get("status") == "started" else "work"
         refuse(REFUSALS["started"], item=item, branch=branch, command=command,
                person=f" by {name}" if name else "")
-    waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in cell_list(tasks[task].get("After", ""))]
+    spec = tasks[task]
+    waiting = waits_for(item, spec["after"])
     waiting = [dep for dep in waiting if not _merged(main, dep)]
-    scope = cell_list(tasks[task].get("Scope", ""))
+    scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
     if refusal:
         raise refusal
     blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
-        check_tool(top, item, tool, ref=stacked or start_base(main, key, tasks[task]), allow_native=False)
+        check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
 
     if (published != main and not git("branch", "--list", story_branch)
             and show(f"origin/{story_branch}", doc_rel) is not None):
@@ -575,7 +576,7 @@ def start(args: argparse.Namespace) -> None:
     assigned = developer(tasks[task]) or owner(text)
     if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
         print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
-    base = stacked or start_base(main, key, tasks[task])
+    base = stacked or start_base(main, key, spec)
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
@@ -678,12 +679,12 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
     return ref
 
 
-def start_base(main: str, key: str, row: dict[str, str], history: dict[str, Any] | None = None,
+def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
                top: Path | None = None) -> str:
     """Where forge task start branches a task, so the task takes that branch's forge.toml: the
     default branch once the story doc is there, or when the task comes after another story's
     task, whose merged code is only there; else the story branch."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+    if (any("/" in dep for dep in cell_list(row.get("After", "")) + row.get("after", []))
             or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
                 else show(main, f"plans/{key}.md") is not None)):
         return main

@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, machine, native, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, machine, native, plan_scope, repo, review_skip, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -762,7 +762,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for tid, spec in specs.items():
             tid = tid.strip("` ")
             item = f"{key}/{tid}"
-            waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
+            waits = task.waits_for(item, plan_scope.after_parts(top, key, spec, specs, history))
             current = active_parts.get(item, {})
             task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))

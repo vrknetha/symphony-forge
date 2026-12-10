@@ -482,7 +482,7 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         return True
     if "/" not in item:
         return False
-    from forge import nextstep, story, task
+    from forge import nextstep, plan_scope, story, task
 
     # Tier selection needs current plans and scopes, not board history or GitHub inventory.
     landed = story.landed_ref(top)
@@ -500,12 +500,12 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         ref = story.plan_ref(top, key)
         if story.json_of(story.show(top, ref, repo.state_path(key))).get("status") == "done":
             continue
-        for tid, spec in task.rows(task.sections(story._plan(top, key))).items():
+        parts = task.rows(task.sections(story._plan(top, key)))
+        for tid, spec in parts.items():
             other = f"{key}/{tid}"
             if other == item:
                 continue
-            after = [dep if "/" in dep else f"{key}/{dep}"
-                     for dep in task.cell_list(spec.get("After", ""))]
+            after = task.waits_for(other, plan_scope.after_parts(top, key, spec, parts))
             overlaps = any(task._overlap(a, b) for a in scope
                            for b in task.cell_list(spec.get("Scope", "")))
             if item in after or overlaps:
