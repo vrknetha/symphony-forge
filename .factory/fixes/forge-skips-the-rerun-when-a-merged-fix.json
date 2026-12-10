@@ -13,12 +13,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0dab11fb02eeaa7e77f887224655b89c945a9345e3d548bc85d01852711dc2dc",
+    "changed": "8b3e752958c6e587d7647154c28159d36f835e289a99294373b7152ddef5c73d",
+    "commit": "ae9542d6d293f2c258c56f5d8bca6192f8fb26a5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6ea7c47a-1dc4-4e5c-9e6a-7afc5e15adc7",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_full_suite_after_repair.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T20:18:36.772877+00:00",
@@ -28,6 +42,10 @@
       "at": "2026-12-10T20:19:56.590894+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T20:32:53.629908+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
