@@ -564,9 +564,11 @@ CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 
-def config(top: Path | None = None) -> dict[str, Any]:
+def config(top: Path | None = None, *, ref: str | None = None) -> dict[str, Any]:
     """Read and check forge.toml at the top of the checkout; missing keys get their defaults."""
     path = (top or root()) / "forge.toml"
+    if ref:
+        return _with_local(default_config(path.parent, ref), path.parent)
     if not path.is_file():
         refuse(REFUSALS["no_config"])
     try:
@@ -894,6 +896,19 @@ def _config_problem(data: dict[str, Any]) -> str:
     return ""
 
 
+def merge_open(top: Path) -> bool:
+    return run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
+
+
+def require_finished_merge(top: Path, item: str) -> None:
+    if merge_open(top):
+        files = git("diff", "--name-only", "--diff-filter=U", cwd=top).splitlines()
+        detail = (" Files with conflicts: " + ", ".join(files) + "." if files
+                  else " The merge still needs a commit.")
+        raise Refused(f"The merge is still open in {top}.{detail}",
+                      f"forge work {quote(item)}" if item else "Resolve and commit the merge in this checkout.")
+
+
 def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
               tool: str | None = None) -> None:
     """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse.
@@ -907,12 +922,25 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if words == "work":
         from forge.worker import prepare
         _, top, _, _ = prepare(item, tool)
+        if merge_open(top):
+            return  # The installed Forge must recover this merge before reading its pin.
         cwd = top  # Select the release in the refreshed item, even from another checkout.
     else:
         done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
         if done.returncode:
             return
         top = Path(done.stdout.strip())
+    if words == "land":
+        from forge import story
+
+        if ITEM.fullmatch(item):
+            branches = ((f"task/{item.replace('/', '-')}",) if "/" in item
+                        else (f"fix/{item}", f"forge/{item}"))
+            trees = story.worktrees(top)
+            for branch in branches:
+                if branch in trees:
+                    require_finished_merge(trees[branch], item)
+        require_finished_merge(top, item)
     if not (top / "forge.toml").is_file():
         return
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):

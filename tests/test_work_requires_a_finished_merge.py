@@ -1,4 +1,4 @@
-"""Work refuses unfinished merges without changing the index or launching a worker.
+"""Work hands a fully staged merge to the builder without changing the index.
 
 Real command/git proof owns this regression; existing worker tests start clean.
 Only Claude is faked at its external edge, with no production test seam.
@@ -31,7 +31,7 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
         skill = (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
-        assert "resolve any unfinished merge in the item's checkout" in skill
+        assert "Forge asks the same builder once" in skill
     repo.git("add", "-A")
     # Seed an already landed upgrade, before a Forge item exists to own this setup.
     no_hooks = f"core.hooksPath={tmp_path / 'no-hooks'}"
@@ -69,30 +69,21 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     assert merged.returncode == 1, merged.stdout + merged.stderr
     assert repo.git("diff", "--name-only", "--diff-filter=U", cwd=folder) == conflict
     head = repo.git("rev-parse", "HEAD", cwd=folder)
-    status = repo.git("status", "--porcelain", cwd=folder)
-    index = repo.git("ls-files", "--stage", cwd=folder)
-    expected = (f"Resolve the merge conflicts, if any, in {folder}, then commit the merge.\n"
-                f"Next: forge work {item}\n")
-    refused = repo.forge("work", item)
-    assert refused.returncode == 1
-    assert refused.stderr == expected
-    inside = repo.forge("work", item, cwd=folder)
-    assert inside.returncode == 1 and inside.stderr == expected
-    assert repo.git("rev-parse", "HEAD", cwd=folder) == head
-    assert repo.git("status", "--porcelain", cwd=folder) == status
-    assert repo.git("ls-files", "--stage", cwd=folder) == index
-    assert repo.git("rev-parse", "MERGE_HEAD", cwd=folder) == repo.git("rev-parse", "origin/main")
-    assert calls(log) == []
-    # Resolving the files alone still leaves a merge pending; no partial commit is safe yet.
-    (folder / conflict).write_text(settings if conflict == "forge.toml"
-                                  else "Both changes kept\n", "utf-8")
+    # Keeping the current content makes the index clean, although the merge still needs a commit.
+    (folder / conflict).write_text(branch_text, "utf-8")
     repo.git("add", conflict, cwd=folder)
     index = repo.git("ls-files", "--stage", cwd=folder)
+    assert repo.git("status", "--porcelain", cwd=folder) == ""
     pending = repo.forge("work", item, cwd=folder)
-    assert pending.returncode == 1 and pending.stderr == expected
+    assert pending.returncode == 1
+    assert "The merge still needs a commit." in pending.stderr
+    assert f"Next: forge work {item}" in pending.stderr
+    assert repo.git("rev-parse", "HEAD", cwd=folder) == head
+    assert repo.git("rev-parse", "MERGE_HEAD", cwd=folder) == repo.git("rev-parse", "origin/main")
     assert repo.git("ls-files", "--stage", cwd=folder) == index
-    assert calls(log) == []
+    recovery, = calls(log)
+    assert "Commit the merge" in recovery["brief"]
     repo.git("commit", "--allow-empty", "-qm", "Resolve the merge", cwd=folder)
     retried = repo.forge("work", item, cwd=folder)
     assert retried.returncode == 0, retried.stdout + retried.stderr
-    assert len(calls(log)) == 1
+    assert len(calls(log)) == 2
