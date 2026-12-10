@@ -1,0 +1,23 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/the-first-adoption-review-spent-57-minut",
+  "done_when": "The adoption review omits files that match Forge\u2019s generated or vendored output and still reviews the team\u2019s settings, house rules, and edits.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review.py",
+    "tests/test_live_adopt.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T16:31:03.057766+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The first adoption review spent 57 minutes reviewing Forge-installed files and blocked the merge on findings the team could only fix upstream."
+}
