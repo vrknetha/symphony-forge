@@ -25,6 +25,8 @@ def test_1_adoption_with_actions_enables_tests(repo, gh):
     workflow = repo.git("show", "fix/adopt-forge:.github/workflows/forge.yml")
     assert "  tests:\n" in workflow
     assert 'forge test --change' in workflow
+    agents = repo.git("show", "fix/adopt-forge:AGENTS.md")
+    assert "Leave the required change tests to pull request CI." in agents
 
 
 def test_2_doctor_explains_how_an_earlier_adoption_moves_tests_to_ci(env):
@@ -44,3 +46,39 @@ def test_2_doctor_explains_how_an_earlier_adoption_moves_tests_to_ci(env):
     checked = env.repo.forge("doctor")
     assert "doctor compared the synced files" in checked.stdout, checked.stdout + checked.stderr
     assert warning not in checked.stdout
+
+
+def test_3_adoption_warns_about_required_local_tests(repo, gh):
+    required = "Run `make verify` locally before handing back."
+    optional = "You can run pytest before committing to debug a failure."
+    repo.write("CLAUDE.md", f"@AGENTS.md\n\n{required}\n{optional}\n")
+    repo.write(".claude/CLAUDE.md", "Always run `forge test` before committing.\n")
+    repo.write("api/AGENTS.md", """<!-- forge:begin -->
+Run pytest before committing.
+<!-- forge:end -->
+<!--
+Run pytest before pushing.
+-->
+```md
+Run pytest before committing.
+```
+Run pytest in CI before pushing.
+
+## Examples
+
+Run pytest before pushing.
+""")
+    repo.write("api/CLAUDE.md", "You must run pytest locally before pushing.\n")
+    _live_app(repo)
+    adopted = repo.forge("init", "--actions", "yes", "--test", "make verify",
+                         "--checks", "forge-pr-check", "--interfaces", "api/routes/**",
+                         "--approver", "Priya", "--merger", "Sam")
+    assert adopted.returncode == 0, adopted.stdout + adopted.stderr
+    agents = repo.git("show", "fix/adopt-forge:AGENTS.md")
+    assert required in agents and optional in agents
+    assert "CLAUDE.md" not in repo.git("ls-tree", "--name-only", "fix/adopt-forge").splitlines()
+    expected = {"AGENTS.md:3", ".claude/CLAUDE.md:1", "api/CLAUDE.md:1",
+                f"AGENTS.md:{agents.splitlines().index(required) + 1}"}
+    warnings = [line for line in adopted.stdout.splitlines()
+                if "Leave the required run to pull request CI." in line]
+    assert {line.split()[1].rstrip(":") for line in warnings} == expected, adopted.stdout
