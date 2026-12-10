@@ -47,28 +47,14 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6d0b412164e32a954d27bad71fa257926b0f1de0a26869f8397322f099bd5417",
-    "changed": "eb7196e70d1a38daf572cde416d37a5eea5183ff3aa43d1c7ade62c51b67fea4",
-    "commit": "c0613b0908d732901140c502d7e184aeed77c943",
+    "branch_diff": "874ac36679ed17529e06a340e9030e606b05f6766291c33317ead912e3f2f13f",
+    "changed": "14883975b46ab986c28988b0be9456257c687b74fdd0be9365a90bb995ed4e89",
+    "commit": "3371b985c1fd33a012a5cec86e5e2069be45376a",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. Removing `_dirty_after_restore` from `src/forge/worker.py` (formerly between lines 644 and 646, inlined into `next_commit_nudge` at `src/forge/worker.py:231-232`) breaks `src/forge/box_rounds.py:406`, which still calls `worker._dirty_after_restore(top, item, state)` after every completed remote Codex, Claude, or Antigravity turn. Because `box_rounds.execute` only catches `(repo.Refused, OSError)` at `src/forge/box_rounds.py:422`, every completed remote build round crashes with an unhandled `AttributeError: module 'forge.worker' has no attribute '_dirty_after_restore'` (and breaks `tests/test_ssh_build_round.py::test_1_build_tests_logs_and_commits_follow_the_selected_tool`).\nCase: normal use - running `forge work` or `forge land` with `boxes = \"ssh\"` when a remote build turn completes.\nFix: update `src/forge/box_rounds.py:406` to call `worker._restore_settings(item, top, state)` and check `repo.merge_open(top) or bool(git(\"status\", \"--porcelain\", \"-uall\", cwd=top))` (or restore `_dirty_after_restore` in `src/forge/worker.py` while keeping the file within the 1,200-line limit).",
-        "file": "src/forge/worker.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 646,
-        "priority": "P1",
-        "title": "Deleting _dirty_after_restore crashes every completed remote build round in box_rounds.execute",
-        "work": 1
-      }
-    ],
-    "id": "cbe48249-08ed-4610-9f49-df5105a6d829",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "17cc2ea2-85c0-4512-9fb7-f82f8b576538",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -80,7 +66,7 @@
     "tests/test_land.py",
     "tests/test_merge_refreshes_behind_base.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-02T17:00:12.097715+00:00",
@@ -166,6 +152,10 @@
       "at": "2026-12-10T14:08:54.708792+00:00",
       "round": 13,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:16:16.753898+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
