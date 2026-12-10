@@ -833,6 +833,7 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
 
 
 def worktree_entries(top: Path) -> list[dict[str, str]]:
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
     listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
     return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
             for entry in listing.split("\0\0") if entry]
