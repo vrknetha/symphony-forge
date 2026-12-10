@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\t.github/workflows/forge-review.yml\tAll seven fetch attempts returned an older pull request revision, so the review step never ran.",
+      "kind": "edge",
+      "path": ".github/workflows/forge-review.yml",
+      "line": 84,
+      "text": "All seven fetch attempts returned an older pull request revision, so the review step never ran.",
+      "from": "worker",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/release-notes/v1.2.60.md\tFollow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
       "kind": "edge",
       "path": "src/forge/release-notes/v1.2.60.md",
