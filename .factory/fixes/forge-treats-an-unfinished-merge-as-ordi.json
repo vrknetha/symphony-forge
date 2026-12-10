@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 6,
+  "round": 7,
   "scope": [
     "src/forge/box_rounds.py",
     "src/forge/land.py",
@@ -85,7 +85,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "waiting for checks",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
@@ -136,13 +136,18 @@
     {
       "at": "2026-12-10T05:18:47.930159+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T05:50:04.627085+00:00",
+      "round": 7,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "b04f6c3c-b673-48b9-9e15-1646364dd59c",
-    "head": "aad0032368f95a6ff8ffeb20ab9ed09d595db9c4",
+    "close": "e1960164-392d-4ee2-b3cc-9d23b6b837e8",
+    "head": "71c879734d174bffda859cb09045eecea5b4c4ae",
     "keys": {},
-    "round": 3
+    "round": 6
   },
   "touch_ids": [
     "02de03ede243949a43c25b08"
