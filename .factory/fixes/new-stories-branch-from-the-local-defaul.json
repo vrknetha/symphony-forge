@@ -148,6 +148,10 @@
     "keys": {},
     "round": 6
   },
+  "touch_ids": [
+    "d3ae9469d1a44b2a12608839"
+  ],
+  "touches": 1,
   "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand.",
   "worker": "codex"
 }
