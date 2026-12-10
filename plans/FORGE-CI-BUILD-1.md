@@ -70,3 +70,6 @@ Owner answer (7 Dec 2026): Verify Forge's own merge queue only. Do not add suppo
 ### Question for the owner
 
 Should we start with a timing report and defer the shared build, or arrange a separate GitHub trial to verify savings and fork checks before changing CI?
+
+
+Owner answer (10 Dec 2026, main chat): Timing report first. Put off the shared build until the timing report shows where CI time goes.
