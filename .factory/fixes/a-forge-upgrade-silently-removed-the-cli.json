@@ -1,6 +1,13 @@
 {
   "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
   "branch": "fix/a-forge-upgrade-silently-removed-the-cli",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25eee-df8f-77e0-88f4-85ea50014bb2",
+    "head": null,
+    "start": "ffed334c76145e5d0b63e933b375f537a3eed96d"
+  },
   "done_when": "When the new workflow would drop either client step, the upgrade stops before rewriting the workflow or opening a pull request and names every client step it would remove.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
