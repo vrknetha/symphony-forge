@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/doctor.py",
     "tests/test_doctor_fix_files.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T16:33:16.932020+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T16:35:42.555330+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "aae229e140f313b261792e0e31439351fe85aada",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Doctor treats a committed edit to a shipped browser skill as a setup failure and tells the team to move the edit even when Forge provides no supported place for it."
+  "why": "Doctor treats a committed edit to a shipped browser skill as a setup failure and tells the team to move the edit even when Forge provides no supported place for it.",
+  "worker": "codex"
 }
