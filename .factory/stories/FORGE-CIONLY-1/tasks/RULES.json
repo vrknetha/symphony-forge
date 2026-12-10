@@ -25,17 +25,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "85c818e186ab99ea557aacf28a57d220eb53e23e851cce5a68ff9526238b0b41",
-    "changed": "b05609443bca784da72b41b4c4bd82099bc0fb216fc55839ddf36506f970679a",
-    "commit": "d79f73736009361b0522f55b4e80b3061c45051c",
-    "dismissals": [],
+    "branch_diff": "73e97eab94cda8463bc8e830c171e6651c9bba4ac329cd47127e7d7ae53e5722",
+    "changed": "b091171b85bc2f9a273ab3c28d9d20ea8e4bded798b6b0a886dcfcf238a9d402",
+    "commit": "62f55f7bfc0d55cc75a012c8e841853ac2258452",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 1
     },
     "findings": [
       {
-        "body": "Gain 2, Work 2, Harm 2\nThe new warning checks one line at a time. It needs a \"before commit/push/hand back\" phrase, a bare or `must` \"run\" and a test command all on the same line. That leaves out several common ways client AGENTS.md files state the same requirement:\n- Checklists split across lines, such as `## Before you push` followed by `- Run \\`npm test\\``. The checkpoint and the command sit on different lines, so `_LOCAL_TEST_CHECKPOINT` and `command` never match the same line (sync.py:311-314).\n- Directive wordings such as \"Make sure to run `npm test` before committing\", \"You should run pytest before pushing\" or \"Remember to run\u2026\". `_LOCAL_TEST_DIRECTIVE` (sync.py:267-269) accepts only a run at the start of the line or after a comma or colon, or `must`/`required to` run.\n- Lines that contain an incidental \"can\", \"don't\" or \"never\", such as \"Don't forget to run `npm test` before pushing\" or \"\u2026before committing so CI can stay green\". `_OPTIONAL_TEST` (sync.py:270-272) treats these as optional.\n- Nested list items indented four spaces, which sync.py:302 skips as code.\nIn each of these cases the client's instruction still makes builders repeat the required tests locally, and no warning is printed. The Done-when item does not name these formats, so this is a detection follow-up, not a blocker.\nAdds work: widen the detector to heading or lead-in checkpoints and a few more directive verbs; F 2 x H 2 = 4; 2 x C = 4",
+        "body": "Gain 2, Work 2, Harm 2\nThis is still not fixed. The repair commit leaves the detector in `_warn_local_tests` unchanged. It still checks one line at a time and needs a checkpoint phrase (`_LOCAL_TEST_CHECKPOINT`), a bare or `must` run (`_LOCAL_TEST_DIRECTIVE`) and a test command on the same line. Several common ways of writing the rule still produce no warning:\n- checklists such as `## Before you push` followed by `- Run \\`npm test\\``\n- \"Make sure to run \u2026\" or \"You should run \u2026\"\n- lines that contain an incidental \"can\", \"don't\" or \"never\", which `_OPTIONAL_TEST` treats as optional\n- nested list items indented four spaces, which the scan skips as code\nThe Done-when item does not name these formats, so this stays a follow-up. It was already recorded as lived with.\nAdds work: widen the detector to heading or lead-in checkpoints and a few more directive verbs; F 2 x H 2 = 4; 2 x C = 4",
         "file": "src/forge/sync.py",
         "gain": 2,
         "harm": 2,
@@ -45,12 +51,12 @@
         "work": 2
       }
     ],
-    "id": "53cdf2a2-eb43-426a-bf3a-49874f3b5a88",
+    "id": "b0f8d6f8-f17d-4c0a-8a43-fa0f13c57422",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T02:15:10.184978+00:00",
@@ -69,6 +75,10 @@
       "at": "2026-12-10T03:34:11.689320+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:40:59.300952+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
