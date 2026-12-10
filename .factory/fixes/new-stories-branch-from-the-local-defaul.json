@@ -55,14 +55,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "25a0909640dede1a8bc3113b454d3fd73ac5ac06b4dad685c495a354e816ed9e",
-    "changed": "c8159af9f9535ef6fb36d3a3aba086c574b9f2713820f84be0cc0d4e3d2a7fe5",
-    "commit": "5b56d2f9128ec45ee6885359d48c1f49cbb85315",
+    "branch_diff": "97c7f6b56d34609135a007357308e678edc1543ba34e63629dd0e26d40e91ce4",
+    "changed": "2ed9b5ad75bc9ecb8b600b11a13bd1227f95a0c79273f61a6783aef8caca28aa",
+    "commit": "e524f92bbb02a594ea1a4415a359b560532d8704",
     "dismissals": [],
-    "family": "antigravity",
+    "family": "claude",
     "finding_numbers": {},
     "findings": [],
-    "id": "b1e2746f-ba72-4800-a107-e6307cbf9bbe",
+    "id": "772c791a-4546-4906-a08f-281fbdf04600",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -76,7 +76,7 @@
     "tests/test_runner_plans_a_story_to_approval.py",
     "tests/test_start_sorts_ideas.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T13:08:37.643957+00:00",
@@ -145,6 +145,10 @@
       "at": "2026-12-10T04:52:50.011947+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T04:59:31.014200+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
