@@ -888,9 +888,8 @@ Use `forge assign <KEY/TASK> <login>` to assign a part.
 ## Hotspots
 
 Start the hotspot and full test fixes that `forge next` suggests without asking.
-If the latest full test result on the default branch is a failure, any Forge fix
-that merges starts a new full run. The review workflow log shows the run link
-or the command to start the tests.
+If the latest full test result is a failure, each fix merge starts a new run.
+See the review log for the run link or command.
 See [hotspots and owner decisions](run-reference.md#hotspots).
 
 ## Check-back
