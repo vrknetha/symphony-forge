@@ -30,33 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "68500c0e262ee28188315b0eabc438a94602e8999052567d9e309eb1f1f6e993",
-    "changed": "04483f387e02feac72f09526de1e9d54d2801b715a1fb4a142d703e0ccb88639",
-    "commit": "1c99647c686ad8e54410515eff30011444796bde",
-    "dismissals": [
-      {
-        "because": "known: Named follow-up at the round limit",
-        "carried": true,
-        "finding": 1
-      }
-    ],
+    "branch_diff": "0b84bccd3099616690d4bcc82214d93e37c6e5d38860e6271ebd32a2191cbadf",
+    "changed": "10a337c5e5ab6006d6cb0dcc737a6ddc912230c9aa18b3b2b1e2ef697c7838fd",
+    "commit": "d3372fd39fd9d504b72e6ba0371d6dc169315171",
+    "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional. Not fixed since the previous round, and already recorded as a known follow-up. Line 293 is unchanged: when `review_backup` is set, the quota branch calls `_named_backup(top, cfg, built_by, item, engine, backup)` outside the `try` around `capture()`. `_named_backup` (src/forge/review_retry.py:19-55) never returns an empty string. When the backup is the primary, is excluded by `tools`, built the current or an earlier round, is missing or is signed out, it calls `repo.refuse(...)`. Close then stops instead of reaching the rate-limit wait at lines 301-307. Before this branch, `usage limit` and `usage_limit_reached` always waited and retried there.\nCase: normal use - a repo sets `review_backup = \"claude\"`, Claude built the round, and the Codex or Antigravity reviewer hits its usage limit. Close used to wait and then finish, but now it refuses.\nFix: in the quota branch, catch `repo.Refused` from `_named_backup` and leave `other` empty, so the existing wait or failure handling runs.",
-        "file": "src/forge/review_retry.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 293,
-        "priority": "P1",
-        "title": "A usage limit now stops close when the named backup can't review, where close used to wait and retry",
-        "work": 1
-      }
-    ],
-    "id": "76bff2b1-a696-4c6c-ba67-bab5db0cff8a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "05654de1-46f9-4eb4-9956-3da189da9079",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -67,7 +48,7 @@
     "tests/test_close_waits_for_review_rate_limits.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T00:47:33.683957+00:00",
@@ -105,6 +86,10 @@
       "at": "2026-12-10T03:16:59.091271+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:22:03.837082+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
