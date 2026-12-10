@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0d7836c95e4b181837c22cbf156697c541bd775795065a9247a1ce6d691f53fd",
-    "changed": "45c35611591a34421d4b13ec605ed0288e3ddc50e66d222b75c3bc78edead605",
-    "commit": "4746cd22e59801488bdea5058c4bb26a2df64d29",
+    "branch_diff": "f4303552f8bfad812c3bba7e456300409b3aed3093b8202ded68b0e57a7d1efc",
+    "changed": "f5ac7e3a45bea2fa5192823b52e69e3effb4ba8ab7e059e46eee086a4e135d81",
+    "commit": "322716b817d3674a3c04b87f581bb5d102edaa7b",
     "dismissals": [],
-    "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. After this change, every clean close leaves the pull request without its shared Ready record and without the \"Size:\" line in \"How it went\". This breaks readiness for other checkouts and hosts.\nEvidence: the moved `_publish(...)` at src/forge/close.py:544 now runs before the Ready file is written at lines 549-553. `_publish` renders its history through `time_records.how_it_went` (close.py:987). That function reads the local Ready file to fill `data[\"ready\"]`, and only when the file's commit equals HEAD (time_records.py:646-654). The same data feeds the Size line through `_usage_lines(..., data.get(\"ready\"))` (time_records.py:714, 621-629). On a first clean close no Ready file exists yet for this head, so the last PR edit publishes `ready: null` and no Size line. No later `_publish` in close fixes this.\nWho reads it: `forge merge` uses the PR's `ready` record when the local receipt is missing or stale and refuses `not_ready` otherwise (merge.py:241-252). The board and next do the same (nextstep.py:888-889). Existing tests that assert the old behaviour should now fail in PR CI: tests/test_pr_usage_summary.py:254-304 (\"Size: S (100 lines in 3 files)\" etc. in the PR body) and tests/test_mainonce_clash.py:334-337 (`published[\"ready\"] == {commit, review: clean, size}`). The new test checks only the local Ready file, so it does not catch this. It also resets the PR body to empty before the rerun.\nFix: build the `ready` dict first and publish with it, then write the file after the edit succeeds. Either pass the pending Ready into `how_it_went`/`_publish`, or write the Ready file, publish, and remove the file if the publish raises. Then extend the new test to check that the resumed PR body carries `ready.commit == head`.\nCase: normal use - every clean `forge close`, and `forge merge` or the board read from another checkout or host that has no local Ready receipt.",
-        "file": "src/forge/close.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 544,
-        "priority": "P1",
-        "title": "Final PR update now runs before Ready is written, so the PR never carries the shared Ready record or Size line",
-        "work": 2
-      }
-    ],
-    "id": "17f1b2b9-e2aa-4c00-8144-fc65532d60fa",
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b9c12517-cf63-4bad-b29a-2cb056ed4159",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -60,7 +46,7 @@
     "src/forge/close.py",
     "tests/test_close.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T05:49:21.124332+00:00",
@@ -79,6 +65,10 @@
       "at": "2026-12-10T06:38:53.822095+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T06:58:55.107042+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
