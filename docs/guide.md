@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.59
+uv tool install symphony-forge==1.2.60
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -624,6 +624,9 @@ With one tool selected, Forge reports the failure without a Codex retry.
 Split routing also applies to User-facing story tasks in
 Forge's own repo. Other work keeps its usual worker and model settings. Set either design table's `model` and `effort` in `forge.toml`
 to change that choice.
+
+If you choose Claude for a frontend item with `--tool claude`, Forge uses the Claude build and
+fix settings for their respective rounds. Forge prints the source of the model.
 
 Forge names task conversations `Build · <story>/<task> · <task name>` and later turns
 `Fix · <story>/<task> · <task name>`. Quick fixes use `Lite · <fix name> · <why>` and cold reads

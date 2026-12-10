@@ -273,12 +273,12 @@ def _work(args: argparse.Namespace) -> bool:
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
                          or codex.record(top, item).get("question")):
         refuse(REFUSALS["question"], item=item, question=question)
-    # On Codex, any forge work after the item's first turn, here or on another machine, is a fix
-    # round: it continues the item's conversation.
-    later = not is_native and (on_codex or design) and bool(codex.record(top, item).get("start") or
-                                           state.get("status", "started") != "started")
-    native_kind = "Build" if match["task"] or state.get("fix_kind") == "backend" else "Lite"
-    kind = "Fix" if later and (match["task"] or not state.get("fix_kind")) else native_kind
+    claude_frontend = design and tool == "claude"
+    # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
+    later = (claude_frontend or (not is_native and (on_codex or design))) and bool(
+        codex.record(top, item).get("start") or state.get("status", "started") != "started")
+    native_kind = "Build" if claude_frontend or match["task"] or state.get("fix_kind") == "backend" else "Lite"
+    kind = "Fix" if later and (claude_frontend or match["task"] or not state.get("fix_kind")) else native_kind
     # Readiness checks run before the round's status commit.
     approval = _approval(match["key"], item, top) if match["task"] else None
     if remote:
@@ -301,7 +301,7 @@ def _work(args: argparse.Namespace) -> bool:
 
     chosen, building = build_choice(kind, is_native)
     if claude:
-        claude[claude.index("--effort") + 1] = chosen["effort"]
+        claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
     answered = note is not None and answer_id
     if answered:
         from forge import owner_touches, stops
@@ -352,6 +352,8 @@ def _work(args: argparse.Namespace) -> bool:
             session, (session_record, thread, fresh) = None, native.resumable(top, item, owner)
             if saved.get("round_location"):
                 thread, fresh = None, "its last round ran on another machine"
+            elif claude_frontend and thread and session_record.get("model") != chosen:
+                thread, fresh = None, "the model or effort changed"
         else:
             thread, fresh = (codex.conversation(top, item, approval) if on_codex
                              and last == family and not remote and not saved.get("round_location")
@@ -419,11 +421,12 @@ def _work(args: argparse.Namespace) -> bool:
             if not remote:
                 is_native = local_native()
                 if is_native:
-                    kind = native_kind
+                    if not claude_frontend:
+                        kind = native_kind
                     chosen, building = build_choice(kind, is_native)
                 claude = _ready(top, config, kind, family, design, is_native)
                 if claude:
-                    claude[claude.index("--effort") + 1] = chosen["effort"]
+                    claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
                 holding.close()
                 if is_native:
                     print(building, flush=True)
@@ -466,8 +469,6 @@ def _work(args: argparse.Namespace) -> bool:
                     nonlocal before
                     before = review_process.snapshot(top)
 
-                if design:
-                    claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
                 try:
                     notes = round_notes.take(top, item)
                     brief = round_notes.append(brief, notes)
@@ -1195,5 +1196,5 @@ COMMANDS = [{
              (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
                             "help": "build this item with this tool, now and in later rounds"})],
     "position": 130,
-    "listing": '| `forge work <item>` | Runs the first build or a fix round; `--tool <family>` chooses the builder and `--note "<text>"` guides the round |',
+    "listing": '| `forge work <item>` | Runs the first build or a fix round; `--tool <family>` chooses the builder family and `--note "<text>"` guides the round |',
 }]

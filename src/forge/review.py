@@ -952,9 +952,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         # Original commit IDs reuse the source checkout's immutable merge-base result.
         review_start = (repo.git("merge-base", review_base, "HEAD", cwd=tree) if signoff_prompt
                         else conflict_base or repo.git("merge-base", review_base, head, cwd=top))
+        # Match the branch's current default-branch changes even when adoption has no saved base.
+        adoption_base = (repo.git("merge-base", base, head, cwd=top)
+                         if not signoff_prompt and state.get("kind") == "adopt" else "")
         summary, filtered_base = autoreview.hide_generated(
             tree, review_start, "HEAD",
-            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head)
+            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head,
+            adoption=(adoption_base, cfg) if adoption_base else None)
         prompt += summary
         review_base = filtered_base or review_base
         # The worker brief's standards page, as rules; a prompt file keeps it out of argv.
