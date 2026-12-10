@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/read_notes.py",
     "src/forge/story.py",
@@ -75,13 +75,18 @@
     {
       "at": "2026-12-10T10:04:57.988671+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T10:05:32.910254+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "dc10ab8bac54b67b5e2e8bc1065372c36c4c0197",
+    "close": "c58d1229-4d9a-49fb-8bda-3c5e9f5b0f68",
+    "head": "170da8624d32ed26939bcb19c780a239ba9141de",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "On a client build machine, Codex\u2019s sandbox failed to start, yet Forge recorded a clean plan review.",
