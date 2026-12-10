@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/forge-next-still-crashes-while-building",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260cf-97f3-7391-a7e2-b0f5a0a66c92",
+    "head": null,
+    "start": "fa71296b3ec002d5a28b2a04cc8cde07674acca4"
+  },
   "done_when": "With an incomplete failed scheduled run beside a valid one, forge next skips the incomplete record, reports the valid failure, and exits successfully.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
