@@ -183,7 +183,8 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         pass
     _start_fix(repo, "next-fix")
     assert repo.forge("stop", "next-fix").returncode == 0
-    repo.git("update-ref", "refs/remotes/origin/main", "refs/heads/fix/saved-fix")
+    # Wait now refreshes origin, so publish the simulated merge to the remote.
+    repo.git("fetch", "-q", str(client), "refs/heads/fix/saved-fix:refs/heads/main", cwd=remote)
     repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-saved-fix")))
     batch = repo.forge("next", "--wait", timeout=15)
     assert batch.returncode == 0, batch.stderr
