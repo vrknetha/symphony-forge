@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/ideas.py",
     "src/forge/nextstep.py",
@@ -15,13 +16,25 @@
     "tests/test_after_another_story_task.py",
     "tests/test_machine_views_recent_finished_items.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T10:50:31.959999+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T10:51:21.847858+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a11b815fc156307885a1a379d753f2dfcec2389e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early."
+  "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early.",
+  "worker": "codex"
 }
