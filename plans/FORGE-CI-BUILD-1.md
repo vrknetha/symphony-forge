@@ -1,12 +1,12 @@
-# Build Forge once per CI run
+# Measure Forge setup time in pull request checks
 
-1 part · Risks: slower or blocked checks · New moving parts: a shared build file if it saves time
+1 part · Risks: incomplete timing samples · New moving parts: none
 
 ## What changes for you
 
-- You get a breakdown of what pull requests spend on Forge setup and checkout. Where a shared build proves a saving, pull requests use fewer runner minutes and keep the same required checks and fork-safe review. (Source: the owner's story request, 7 Dec 2026.)
+- You get a timing report showing where Forge pull request checks spend time on checkout and setup, and whether a shared build is worth testing. Any later change must save runner time, keep the required checks, and keep review safe for fork pull requests. (Source: the owner's story request, 7 Dec 2026, and answer, 10 Dec 2026.)
 
-Design: none (the work changes CI setup behind the existing checks and adds no screen or user step).
+Design: none (the timing report adds no screen or user step).
 
 ## Why
 
@@ -14,52 +14,40 @@ Two sampled pull requests each installed Forge seven times, and the docs check b
 
 ## Done when
 
-1. **Measure checkout and Forge setup across representative pull requests first, including runs with a cold cache, and compare the baseline with Neon's estimate.**
-2. **Use one Forge build per pull request run only if comparable GitHub Actions runs show a repeatable saving after build and transfer costs. Record the measurements either way.**
-3. **Before keeping a workflow change, verify that required check names and results match on same-repository and fork pull requests and in Forge’s merge queue, and that trusted review still runs only trusted code.**
+1. **A timing report shows what representative pull requests spend on checkout, Forge setup, and test selection, including cold-cache evidence where available.**
+2. **The report compares the measured time with Neon's estimate and states whether a shared build is worth a separate trial.**
+3. **The report records what a later workflow change must prove about required checks on same-repository and fork pull requests, Forge's merge queue, and trusted review.**
 
 ## Risks
 
-A shared build could cost more runner time or delay checks that now start in parallel. A missing build file on a retry could block a check. Keep the change only when the timed comparison shows repeatable savings and check results match. The workflow can be restored by reverting the task pull request.
+Missing logs or an uneven sample can make setup look cheaper or more expensive than it is. Report gaps and keep runner time separate from the time a person waits for checks. A future shared build could add transfer time, delay parallel jobs, or block a retry that cannot get its build file.
 
 ## For the builders
 
 ### Done-when details
 
-1. Use completed GitHub Actions runs of the merged shared-input workflow as the baseline. Record run and attempt links for code pull requests that use one group and several groups, and for docs-only and close-record updates that skip work. Include a fork code run if one is available. Confirm cold and warm cache cases from the logs and record any missing samples, including a missing fork run. Record checkout, Python and uv setup, Forge build and install, and test selection times by job. Count source builds and installs. Sum job durations for runner time and report the time until checks finish separately. Compare with Neon's 10 to 15 minute estimate and keep the two earlier samples as preliminary evidence.
+1. Use completed GitHub Actions pull request attempts from Forge's own repository that ran the merged shared-input workflow. Start with the latest 30 completed runs. Sample one-group and multi-group code runs, docs-only runs, and close-record runs that reuse a parent's result. Include a fork code run when available. Use job logs to identify cold and warm caches and skipped or reused work. Report missing cases and timings as unknown. Keep older samples separate when the workflow differs. [GitHub Actions jobs by run attempt](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
 
-2. Limit the candidate to a shared build in Forge's own pull request workflow (`repo = "forge-source"`). Require completed paired Actions runs for that candidate and the baseline with the same runner type, cache state, pull request changes, and test workload. Require repeat measurements when the timing difference is small. Count producer setup, build, upload, downloads, and installs. Compare total runner time and time until checks finish. The worker uses existing run evidence and hands back the commit for the usual `forge close` checks.
+   In `docs/ci-setup-timings.md`, link each pull request, run attempt, and measured job. Record runner type, cache result, job and step durations in seconds, and source build and install counts visible in logs. Break out checkout, Python and uv setup, source builds and installs, and test selection. Where a single step mixes build and selection, record the combined time unless the log separates them. Include `docs-check`, the test groups, the aggregate `tests` job, and the linked trusted review job when it can be matched to the attempt. Sum started job durations in runner minutes. Separately show elapsed minutes from the attempt's start to `tests` and to the matching `forge-pr-check` result where timestamps allow. Keep the two earlier samples as preliminary evidence.
 
-   - **Build once.** Build a Python wheel from the merge checkout already used by `docs-check`. Use it for selection and for pull request test groups that run tests. Preserve the conservative selection fallback and the docs-only and parent-result shortcuts. Make the wheel available when a group reuses a parent result on its first attempt and runs tests on retry. Keep downloads inside the producing workflow run and use the producer's artifact ID. Require hosted evidence that a full rerun uses the new producer's wheel and a failed-job rerun can use the earlier successful producer's wheel. If a group needs a wheel and cannot get it, fail the group with a message to rerun all jobs. Keep the tested checkout and test command on their current revisions. [GitHub Actions artifact downloads](https://github.com/actions/download-artifact#download-a-single-artifact-by-id) · [GitHub Actions reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+2. Compare Neon's 10 to 15 minute estimate with observed checkout and setup totals. Show the time spent on repeated Forge builds and installs in eligible test jobs as an upper bound before the cost to build, upload, download, and install a shared package. Keep checkout and the trusted review install outside that bound. Say whether the evidence warrants a trial, and cite the numbers or gaps behind the decision. A later trial would compare repeat runs with the same runner type, cache state, pull request changes, and test workload. It would keep a shared build only if the net runner-time saving repeats and the time until checks finish is acceptable.
 
-   Commit `docs/ci-setup-timings.md` with the baseline, available comparisons, and adoption decision. If the saving or the required hosted proof is missing, commit the report alone and close the task as a docs-only change. State which evidence led to that outcome.
-
-3. Before adopting the candidate, use completed hosted runs to compare the names, target commits, and conclusions of `tests` and `forge-pr-check` on same-repository and fork pull requests. Cover green and red tests, a failed or cancelled group, docs-only and close-record reuse, a requested rerun, and a missing review that stays pending. Confirm that the aggregate `tests` check reflects selection and all required groups. Run the existing `forge land --all` and merge retest cases to prove which result Forge consumes and when it retests against updated main.
-
-   Verify that the status-writing workflow installs and runs Forge only from its trusted default-branch checkout, reads the PR head as Git data, and publishes `forge-pr-check` to that head with the existing permissions. Keep the existing `merge_group` jobs on their current setup path. In the workflow generated by `forge sync`, prove that a pull request test group uses the wheel and tests the intended revision, a pull request group that needs an unavailable wheel fails with a message to rerun all jobs, and a `merge_group` test group skips the wheel download and installs from source with `docs-check` skipped and its outputs empty. Record hosted run links and focused test results in the task proof. [GitHub Actions workflow completion event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
+3. Record the current check names, results available from the sampled runs, and where each result is posted. Distinguish the aggregate `tests` result from the trusted `forge-pr-check` status on the pull request head. The future trial must compare both names, target commits, and results on same-repository and fork pull requests. Cover a pass, a failed or cancelled group, docs-only skipping, close-record reuse, reruns, and a missing review that stays pending. Verify that `tests` reflects selection and each required group's result. The trial must also show that Forge's own merge flow consumes the intended results and still checks combined changes when required. Existing proof starts with `tests/test_queue_land_all.py::test_1_one_run_starts_changes_oldest_first_and_merges_each` and `tests/test_merge_retests_combined_change.py`. The workflow that writes review status must still install and run only the default branch's Forge code and read the pull request head as Git data. [GitHub Actions workflow completion event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
 
 ## Tasks
 
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
-| CI | Measure CI setup | Record the baseline and adoption decision. Keep a shared build when the timed comparison and check results support it. Budget about 400 changed lines including the checked-in workflow. | 1, 2, 3 | `docs/ci-setup-timings.md`. If the shared build is adopted, also `src/forge/prcheck.py`, `.github/workflows/forge.yml` (regenerated by `forge sync`), and `tests/test_ci_build_workflow.py`. | For a report-only change, cite the timing report and its linked runs as the docs-only proof. If setup changes, use the paired hosted runs and reruns for items 2–3. In `tests/test_ci_build_workflow.py`, cover the three generated workflow behaviours in item 3. Run `tests/test_docs_only_runner_allocation.py`, `tests/test_review_record_reuses_parent_tests.py`, `tests/test_required_check_rejects_outside_branches.py`, `tests/test_testplace_fullrun.py::test_3_full_run_is_nightly_and_daily`, `tests/test_queue_land_all.py::test_1_one_run_starts_changes_oldest_first_and_merges_each`, and `tests/test_merge_retests_combined_change.py`. | FORGE-PRTEST-1/SHARED-INPUTS, FORGE-TESTSETUP-1/TOOLS | no | |
+| CI | Measure CI setup | A timing report with linked runs, a decision on whether to trial a shared build, and the checks a trial would need to pass | 1, 2, 3 | `docs/ci-setup-timings.md` | Check report totals and check results against the linked Actions jobs and attempts. Run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`. Hand off for the usual docs-only close. | | no | |
 
-New moving parts: If items 2 and 3 are met, one wheel shared through GitHub Actions for eligible pull request jobs. Reuse the existing selection job to build it.
+New moving parts: none
 
 ## Notes
 
-- Forge's source test workflow and its trusted review workflow run separately. Source test groups install from the tested checkout. Trusted review installs separately from the default-branch checkout.
-- New Forge clients at setup or adoption and existing clients at upgrade and sync keep their published Forge installs, runner settings, and check rules. The source-only change is generated by `forge sync`. The plugin, starter, and live Codex smoke workflows keep their current setup paths. There are no coordinator or builder command, setting, or guide changes.
-- Forge's repo settings list `tests` and `forge-pr-check`. On 7 Dec 2026, GitHub branch protection on `main` required `forge-pr-check`, and the applicable branch rulesets were empty. Preserve both sets of rules. The checked-in workflows already have a `merge_group` trigger and a queue review job for GitHub's separate merge queue. The owner's answer limits this story's queue proof to Forge's merge flow. [GitHub merge queue documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#triggering-merge-group-checks-with-github-actions)
-- `FORGE-PRTEST-1/SHARED-INPUTS` owns the overlapping renderer and generated workflow edits first. `FORGE-TESTSETUP-1/TOOLS` owns the overlapping test scope first. If adopted, the shared build touches only the named source workflow paths and its focused test after those parts merge. The other started scopes require no edits for this story.
-
-### Choices made while answering notes
-
-- Use completed Actions logs and the usual Forge close checks. A separate hosted trial would need a test repository, a fork, and someone to run it outside the worker's round. Defer that setup pending the owner's choice. Start with a timing report because the two samples showed only about a minute of setup and checkout. Record gaps in historical coverage so a missing fork run cannot count as fork proof.
-- Close with a timing report alone if the saving or hosted proof is missing. The measured result is useful even when Forge setup stays as it is, and the report gives close a real change to review.
-- Limit the shared build to pull request jobs. The scheduled and manual full-suite experiment would need a separate producer and its own hosted comparison.
-- Keep full checkout history and tags. Forge needs them to select tests from release maps, decide when to collect release traces, and archive old releases for upgrade tests.
-- Prove the unavailable-wheel refusal and the existing source install on `merge_group` in the generated workflow. A successful pull request run exercises neither path.
+- The report path has no overlap with the started parts. The shared-input change is already on the default branch and supplies the baseline. Read the workflows, settings, and tests as evidence. The task has one documentation file in scope. New clients at setup or adoption and existing clients at upgrade or sync receive the current checks.
+- Forge's source test workflow and trusted review workflow run separately. Source test groups install from the tested checkout. Trusted review installs from the default-branch checkout and uses its existing permissions to write the result to the pull request head. Forge's settings list `tests` and `forge-pr-check`. On 7 Dec 2026, GitHub branch protection on `main` required `forge-pr-check`, and the applicable rulesets were empty.
+- Deferred shared-build candidate for Forge's own pull request test workflow. Reuse the selection job to build a wheel, a built Python package, from its current checkout. Preserve the selection fallback, docs-only skipping, close-record reuse, test checkout, and full Git history and tags. Use the producing job's artifact ID within the same workflow run. Prove that a full rerun uses the new build and a failed-job rerun can use the earlier build, including when a group reused a parent result on its first attempt. A group that needs an unavailable wheel must fail with a message to rerun all jobs. The existing `merge_group` path must still install from source when `docs-check` is skipped. Scheduled and manual full-suite jobs are outside the candidate's scope. [GitHub Actions artifact downloads](https://github.com/actions/download-artifact#download-a-single-artifact-by-id) · [GitHub Actions reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+- Use existing Actions evidence and the usual Forge close checks for this part. A separate hosted trial would need its own setup for comparable runs and fork proof. The timing report is the deliverable even when evidence is too weak to justify that trial.
 
 ### Owner's answer
 
@@ -67,9 +55,6 @@ Should this story verify the existing Forge merge queue, or should it also add s
 
 Owner answer (7 Dec 2026): Verify Forge's own merge queue only. Do not add support for GitHub's separate merge queue in this story.
 
-### Question for the owner
-
 Should we start with a timing report and defer the shared build, or arrange a separate GitHub trial to verify savings and fork checks before changing CI?
-
 
 Owner answer (10 Dec 2026, main chat): Timing report first. Put off the shared build until the timing report shows where CI time goes.
