@@ -116,9 +116,8 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
     assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
     for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
         text = " ".join((client / rel).read_text("utf-8").split())
-        assert "`forge ask` resumes the last [read-only chat]" in text, rel
-        assert "in the same checkout and model family. `--new` starts fresh." in text, rel
-        assert "Switch families for a fresh chat." in text, rel
+        assert "`forge ask` resumes the last chat in the same checkout and model family." in text, rel
+        assert "Use `--new` or switch model families to start fresh." in text, rel
         assert "Each turn is read-only." in text, rel
 
     install_claude(repo)
