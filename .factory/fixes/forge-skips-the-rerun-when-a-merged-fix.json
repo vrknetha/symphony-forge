@@ -1,0 +1,22 @@
+{
+  "base": "61198827ef93ea822c6f76940e2be6a696416ab3",
+  "branch": "fix/forge-skips-the-rerun-when-a-merged-fix",
+  "done_when": "When any Forge fix merges while the latest full run on the default branch is red, Forge automatically starts a new full run on that branch.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_full_suite_after_repair.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T20:18:36.772877+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge skips the rerun when a merged fix uses its own wording and omits a link to the failed run, leaving story merges blocked until someone starts the suite."
+}
