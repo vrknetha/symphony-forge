@@ -1,0 +1,22 @@
+{
+  "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
+  "branch": "fix/the-pull-request-check-sends-its-error-m",
+  "done_when": "A failed pull request check shows the reason in its own CI step and still publishes the required failure status.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_pull_request_review_pending.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T12:37:12.834150+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The pull request check sends its error message to a file, so its own CI step shows only the exit code and coordinators may rerun the check locally to find the reason."
+}
