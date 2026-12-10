@@ -853,6 +853,10 @@ Teammates see the change after they fetch.
 Open [Close and release checks](close-reference.md) before closing or landing an item. It covers
 review rounds, proof, CI retries, and the full run for a release or sign-off.
 
+If a full run stops before tests start because the default branch advanced, `forge next`
+reports it as out of date and requests one replacement on the default branch.
+Ready story tasks can still merge while the replacement runs if the last test result permits it.
+
 Close leaves the branch as it is when the trial merge is clean and GitHub reports neither a
 conflict nor a behind branch.
 

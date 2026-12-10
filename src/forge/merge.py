@@ -651,6 +651,8 @@ def red(top: Path, *, item: str = "") -> str:
                         reason=f"GitHub did not answer: {str(error).rstrip('.')}")
         if run.get("conclusion") != "failure":
             return ""
+        if board_facts.run_failure(top, run, default, full=True)["outdated"]:
+            continue
         name = run.get("display_title") or run.get("name") or "Full test suite"
         return name + (f" ({run['html_url']})" if run.get("html_url") else "")
     return ""

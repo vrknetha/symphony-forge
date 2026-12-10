@@ -535,6 +535,47 @@ def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | N
     return None
 
 
+def run_failure(top: Path, run: Item, branch: str, *, full: bool) -> Item:
+    def read(_now: datetime) -> Item | None:
+        attempt = ["--attempt", str(run["run_attempt"])] if run.get("earlier") else []
+        log = repo.run("gh", "run", "view", str(run["id"]), *attempt, "--log-failed", cwd=top, timeout=60)
+        if log.returncode != 0:
+            return None
+        lines = log.stdout.splitlines()
+        steps: dict[tuple[str, str], list[str]] = {}
+        for line in lines:
+            fields = line.split("\t", 2)
+            if len(fields) == 3:
+                job, step, message = fields
+                steps.setdefault((job, step), []).append(message.partition(" ")[2])
+        # gh reports only failed steps. Every such step must contain the pre-test refusal.
+        refusal = (f"The full run must use the latest commit on {branch}. Next: "
+                   f"git switch {branch} && git pull, then forge test --full.")
+        tests = sorted({found[1] for line in lines if (found := re.search(
+            r"(?:FAILED|ERROR|-) (\S+?::[^\s\[]+(?:\[.*?\])?|\S+\.py)(?= - |$)", line))})
+        return {"jobs": sorted({job for job, _ in steps}), "tests": tests,
+                "outdated": bool(steps) and not tests and all(
+                    refusal in messages and not any(line.startswith("Full run command:") for line in messages)
+                    for messages in steps.values())}
+
+    if type(run.get("id")) is int and type(run.get("run_attempt")) is int and run["run_attempt"] > 0:
+        logged = _cached(top, f"run-{run['id']}-{run['run_attempt']}-failed-steps", read, seconds=math.inf)
+    else:
+        logged = read(datetime.now(timezone.utc)) if run.get("id") else None
+    detail = logged or {"jobs": [], "tests": [], "outdated": False}
+    return {**detail, "outdated": full and detail["outdated"]}
+
+
+def replace_outdated_run(top: Path, run: Item) -> bool:
+    """Remember a successful dispatch across calls, even before GitHub lists the replacement."""
+    def dispatch(_now: datetime) -> bool | None:
+        result = repo.run("gh", "workflow", "run", run["file"], "--ref", run["branch"],
+                          cwd=top, timeout=60, retry_github=False)
+        return True if result.returncode == 0 else None
+
+    return bool(_cached(top, f"run-{run['id']}-replacement", dispatch, seconds=math.inf))
+
+
 def failed_schedules(top: Path) -> list[Item]:
     """Failed scheduled workflows and manual full runs on the default branch.
     Read each run list once and one log per failed workflow, kept ten minutes.
@@ -580,41 +621,36 @@ def failed_schedules(top: Path) -> list[Item]:
         runs.sort(key=lambda run: run.get("created_at", ""), reverse=True)
 
         latest: dict[Any, Item] = {}
+        outdated: dict[Any, Item] = {}
         for run in runs:  # newest first
-            if run.get("workflow_id") in latest:  # a newer run decided it: read no attempts for this one
+            workflow_id = run.get("workflow_id")
+            if workflow_id in latest:  # a newer run decided it: read no attempts for this one
                 continue
             if full and file_of(run) == full and run.get("event", "schedule") not in ways:
                 continue
             if (run := finished_full_run(top, run)) is None:
                 continue
-            latest.setdefault(run.get("workflow_id"), run)
+            if full and file_of(run) == full and run["conclusion"] == "failure":
+                run = {**run, **run_failure(top, run, branch, full=True)}
+                if run["outdated"]:
+                    outdated.setdefault(workflow_id, run)
+                    continue
+            latest[workflow_id] = run
+
         def failure(run: Item) -> Item:
-            def read(_now: datetime) -> Item | None:
-                attempt = ["--attempt", str(run["run_attempt"])] if run.get("earlier") else []
-                log = repo.run("gh", "run", "view", str(run.get("id")), *attempt, "--log-failed", cwd=top)
-                if log.returncode != 0:
-                    return None
-                lines = log.stdout.splitlines()
-                return {"jobs": sorted({line.split("\t", 1)[0] for line in lines if "\t" in line}),
-                        "tests": sorted({found[1] for line in lines if (found := re.search(
-                            r"(?:FAILED|ERROR|-) (\S+?::[^\s\[]+(?:\[.*?\])?|\S+\.py)(?= - |$)", line))})}
-            # A completed attempt's log is immutable; reruns reuse the id with a new attempt.
-            if type(run.get("id")) is int and type(run.get("run_attempt")) is int and run["run_attempt"] > 0:
-                logged = _cached(top, f"run-{run['id']}-{run['run_attempt']}-failure-cache", read, seconds=math.inf)
-            else:  # Missing attempt information cannot establish an immutable answer.
-                logged = read(now)
-            # An unreadable log keeps the failure, without its jobs and tests, and is read again later.
+            detail = run if "outdated" in run else run_failure(top, run, branch, full=False)
             return {"workflow": str(run.get("name") or "workflow"), "branch": branch,
                     "event": run.get("event", "schedule"), "file": file_of(run),
-                    "jobs": (logged or {}).get("jobs", []), "tests": (logged or {}).get("tests", []),
-                    "url": run.get("html_url"), "created_at": run.get("created_at")}
+                    "id": run.get("id"), "jobs": detail["jobs"], "tests": detail["tests"],
+                    "outdated": detail["outdated"], "url": run.get("html_url"), "created_at": run.get("created_at")}
         with ThreadPoolExecutor(4) as pool:
-            failed = list(pool.map(failure, [run for run in latest.values() if run.get("conclusion") == "failure"]))
+            failed = list(pool.map(failure, [*outdated.values(),
+                                           *(run for run in latest.values() if run["conclusion"] == "failure")]))
         return sorted(failed, key=lambda run: (run["workflow"], run["file"]))
     # The full run is part of the name: a changed setting reads GitHub again, and an earlier release's list is not reused.
     named = hashlib.sha256(f"{workflow}\0{full or ''}".encode()).hexdigest()[:12]
     return [{**run, "full_run": bool(full) and run["file"] == full and run["event"] in ways}
-            for run in _cached(top, f"failed-runs-{named}-cache", fetch, seconds=600) or []]
+            for run in _cached(top, f"run-notices-{named}-cache", fetch, seconds=600) or []]
 
 
 def merged_prs(github: Item | None) -> list[Item]:
@@ -644,7 +680,7 @@ def failed_runs(top: Path, items: dict[str, Item], best: dict[str, Any], now: da
                        "title": f"The latest full test run on {run['branch']} failed"}, "failed run",
                       "; ".join(run["jobs"]) or None, run["created_at"], now),
              "url": run["url"], "fixing": any(f"({clean(run['file'])})" in why for why in fixes)}
-            for run in failed_schedules(top) if run["full_run"]]
+            for run in failed_schedules(top) if run["full_run"] and not run.get("outdated")]
 
 
 def busy(check: Item) -> bool:

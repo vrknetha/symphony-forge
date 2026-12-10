@@ -176,7 +176,7 @@ def next_step(args: Any) -> int:
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
-                                   any(run["full_run"] for run in facts["failed"]))
+                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]))
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0
@@ -462,6 +462,15 @@ def _failed_schedules(top: Path, runs: list[dict[str, Any]]) -> dict[str, list[s
     """By workflow file: each failed scheduled or manual full run, with one fix to start or continue."""
     clean, alerts = board_facts.clean, {}
     for run in runs:
+        if run.get("outdated"):
+            branch = run["branch"]
+            requested = board_facts.replace_outdated_run(top, run)
+            alerts["outdated full run"] = [
+                f"The full run on {branch} is out of date.",
+                f"Forge requested a replacement full run on {branch}." if requested else
+                "Forge could not request a replacement full run. Run forge next again to retry.",
+            ]
+            continue
         key = f"({clean(run['file'])})"
         run = {**run, "workflow": f"{run['workflow']} {key}"}
         workflow, branch = clean(run["workflow"]), clean(run["branch"])
