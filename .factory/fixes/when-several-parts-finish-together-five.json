@@ -1,6 +1,13 @@
 {
   "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
   "branch": "fix/when-several-parts-finish-together-five",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f5e-79e8-7812-9d42-bb0981cd89b4",
+    "head": null,
+    "start": "d4966f765df1f5bc8f24190fe91eb2be739dab28"
+  },
   "done_when": "An authorized merge completes in one invocation after more than five clean default-branch updates, reusing passing checks when they still apply and requiring fresh checks when they do not.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
