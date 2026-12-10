@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/nextstep.py",
     "src/forge/plan_scope.py",
@@ -13,13 +14,25 @@
     "tests/test_after_another_story_task.py",
     "tests/test_story.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T06:57:23.357223+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T06:58:05.183598+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "430deb53b92e4aaeddecb131590ad1835a5e6bb5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge reads the S in Start conditions as a part ID, then treats the malformed plan as if it contained none of the parts other plans refer to."
+  "why": "Forge reads the S in Start conditions as a part ID, then treats the malformed plan as if it contained none of the parts other plans refer to.",
+  "worker": "codex"
 }
