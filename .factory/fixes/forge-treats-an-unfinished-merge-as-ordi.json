@@ -43,9 +43,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "39b2fd0c254a77b304f151add502dd5911ed31b7db7434bcd8f0628754149cb7",
-    "changed": "569bc9d0a7dc6fc129d2e372d3b81101c43e85fb8ac0d8bf8e6a42672c3f54a8",
-    "commit": "3bcef00143f32106a4327b59256f5f8a04c4f7be",
+    "branch_diff": "86fe761ba65498c83e77a00098aaecba94000bc46f41e4b3fa3550245f06cb08",
+    "changed": "792f5a6c4996281e0e9c7e7905d340e3840c80ba4b743126de17f84efd524805",
+    "commit": "7f31c5def5eedffbbac06208fd57c0ef81b37199",
     "dismissals": [
       {
         "because": "known: below the bar (follow-up)",
@@ -59,7 +59,7 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Not fixed. This is a settled follow-up below the bar and is returned only because the repair-review rules say to list each finding that is still open.\n\nEvidence: worker.py:616 still calls `repo.worker(cfg, kind.lower(), False, selected or state.get(\"tool\"))`. The user-facing flag is still hard-coded to False, and `state[\"worker\"]` is still ignored. Under `workers = \"split\"`, recovery for a user-facing item can therefore start or resume Codex, not the Claude builder that built the item.\n\nCase: normal use - a repo with `workers = \"split\"` has a builder leave a merge open on a user-facing task, then runs `forge work`.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Not fixed. This finding is settled as a follow-up below the bar. It is listed again only because the repair-review rules require each still-open finding to be listed.\n\nEvidence: worker.py:616 is unchanged and still calls `repo.worker(cfg, kind.lower(), False, selected or state.get(\"tool\"))`. The user-facing flag is still hard-coded to False, and `state[\"worker\"]` is not consulted. Under `workers = \"split\"`, recovery for a user-facing item can therefore go to Codex instead of the Claude builder that built the item.\n\nCase: normal use - a repo with `workers = \"split\"` has a builder leave a merge open on a user-facing task, then runs `forge work`.",
         "file": "src/forge/worker.py",
         "gain": 3,
         "harm": 2,
@@ -69,7 +69,7 @@
         "work": 1
       }
     ],
-    "id": "dd85d9b9-c924-4190-8d31-1309cf8c5cda",
+    "id": "d6851c50-9073-4632-baa0-b5b5b2ce2ca3",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -85,7 +85,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
@@ -113,6 +113,10 @@
       "at": "2026-12-10T04:06:48.084153+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T04:10:36.249924+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
