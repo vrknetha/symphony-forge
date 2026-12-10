@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tThe Windows installed check found that the runner exited with a merged fix worktree still present.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 171,
+      "text": "The Windows installed check found that the runner exited with a merged fix worktree still present.",
+      "from": "worker",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/release-notes/v1.2.60.md\tFollow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
       "kind": "edge",
       "path": "src/forge/release-notes/v1.2.60.md",

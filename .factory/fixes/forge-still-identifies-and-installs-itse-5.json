@@ -31,28 +31,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "99c60e199889d2e25e80ae1de34b320c766115fa397adc92da7ab4674dccad98",
-    "changed": "3c4e0a2c1f565c5f4464cc8124befc55c984e08e38035206aae1035ce8bd48fe",
-    "commit": "9ef1e8e35420d581e9082e79e254574f0a07d521",
+    "branch_diff": "f3279a8d698a17b5d915a29e56bb3279bffed1aded7e6cae076ac7b06bd1a958",
+    "changed": "ae683a81fe605b8e53bda38ad23da4624236c6ac0a48c41048857b1d049eee6f",
+    "commit": "2d34a6585be77cf393093364e2b2069f0d75fec7",
     "dismissals": [],
-    "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 2, Work 1, Harm 1\nThe new release-note line says: \"Use `--model` or `--effort` to override the corresponding `[models.lite]` default.\" The code picks `[models.ask]` first and only falls back to `[models.lite]` (`src/forge/ask.py:29`: `repo.models(cfg, \"ask\", family) or repo.models(cfg, \"lite\", family)`). `settings-reference.md:300-303` and `docs/guide.md:661-662` say the same. Releases since v1.2.47 have told clients to set `[models.ask]` (v1.2.47 notes line 21; v1.2.51 notes line 5). So an agent that upgrades a repo which already sets `[models.ask]` gets the wrong default from this line. The fix is one wording change: say the flags override `[models.ask]`, falling back to `[models.lite]`.\nCase: rare - only repos that set a `[models.ask]` entry, and only when an agent relies on the note instead of the settings reference.",
-        "file": "src/forge/release-notes/v1.2.60.md",
-        "follow_up": "Rare case outside normal use",
-        "gain": 2,
-        "harm": 1,
-        "line": 16,
-        "priority": "P3",
-        "title": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
-        "work": 1
-      }
-    ],
-    "id": "60fb51f2-7a00-4931-80ee-8b3ef0a43c38",
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5dae1fae-fc2a-467e-93df-43c7ab5bf5da",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -71,7 +57,7 @@
     "tests/test_split_page.py",
     "tests/test_switch.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:22:41.091193+00:00",
@@ -95,6 +81,10 @@
       "at": "2026-12-10T11:21:42.594326+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:24:44.701003+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
