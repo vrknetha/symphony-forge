@@ -1,0 +1,18 @@
+{
+  "base": "0f087ba8c0935addfce3775a71e0caac4a0d643e",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-20",
+  "done_when": "These tests pass on the default branch: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T15:31:43.968542+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item"
+}
