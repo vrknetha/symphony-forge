@@ -1,4 +1,13 @@
 {
+  "approval": {
+    "at": "2026-12-10T00:20:24.289221+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01FUeabwdKsaDLBRLLd1CFaS",
+    "hash": "e18294e529f22dfffd794e3e68375cfbaeb3876dc2e64d4348245af7b98c9fe0",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,8 +16,8 @@
     "start": "a0b08d701831c4345635e95a3b81a888598991b4"
   },
   "doc": "plans/FORGE-NOMISS-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-09T17:29:46.147124+00:00",
@@ -21,9 +30,16 @@
     {
       "at": "2026-12-09T20:31:17.630252+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-10T00:20:26.797102+00:00",
+      "step": "approved"
     }
   ],
   "title": "Every unfinished Forge item stays visible and keeps moving",
+  "touch_ids": [
+    "9a4cf6fe69e952c6e2cffbbb"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
