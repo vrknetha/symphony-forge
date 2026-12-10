@@ -1,0 +1,22 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/the-wait-command-reads-local-runner-reco",
+  "done_when": "With no local checkout for the part, a running wait reports the part and why it needs attention when a teammate\u2019s stop appears on a pushed branch or pull request.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/stops.py",
+    "tests/test_runner_wait_for_stop.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T16:32:10.491609+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The wait command reads local runner records and can report that no work is left while a teammate\u2019s story part is blocked."
+}
