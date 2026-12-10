@@ -1,6 +1,13 @@
 {
   "base": "3557d947eb4218149f945395776f0c50152879b6",
   "branch": "fix/a-conflict-in-an-old-forge-part-drop-rec",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ea8-0b7a-7313-a043-55df45167409",
+    "head": null,
+    "start": "1ac1d3ea3429e16c75c916910d2bc1b8dc100dcd"
+  },
   "done_when": "When the only conflict in a story branch update is an old part drop record, Forge keeps the newer valid record and starts the next eligible part without asking the owner, while code conflicts still stop the update.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
