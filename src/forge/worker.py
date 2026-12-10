@@ -226,13 +226,10 @@ def _work(args: argparse.Namespace) -> bool:
     def next_commit_nudge(previous: str = "", *, completed: bool = True) -> str:
         if previous:
             repo.require_finished_merge(top, item)
-        if previous or conflict_base or not completed:
-            return ""
-        _restore_settings(item, top, state)
-        if not (repo.merge_open(top) or _git_status(top, "-uall")):
-            return ""
-        print(NUDGING, flush=True)
-        return commit_nudge(top)
+        elif not conflict_base and completed and _dirty_after_restore(top, item, state):
+            print(NUDGING, flush=True)
+            return commit_nudge(top)
+        return ""
 
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
@@ -641,6 +638,11 @@ def questions(*answers: str) -> str:
     """The trailing Question: blocks of a round's last messages, each once."""
     return "\n\n".join(dict.fromkeys(match[1] for answer in answers
         if (match := re.search(r"(?:\A|\n\s*\n)(Question:.*)\Z", answer.strip(), re.S))))
+
+
+def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
+    _restore_settings(item, top, state)
+    return repo.merge_open(top) or bool(_git_status(top, "-uall"))
 
 
 def _git_status(top: Path, *args: str) -> str:
