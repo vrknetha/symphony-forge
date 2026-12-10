@@ -1,0 +1,26 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/the-merge-gate-treats-an-out-of-date-ful",
+  "done_when": "A full run stopped solely because the default branch advanced is reported as out of date, triggers one replacement run on the latest default-branch commit, and leaves ready story tasks eligible to merge while the replacement runs.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/fullrun.py",
+    "src/forge/merge.py",
+    "src/forge/nextstep.py",
+    "tests/test_failed_full_run_needs_you.py",
+    "tests/test_manual_full_run_controls_merges.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T16:29:34.265109+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The merge gate treats an out-of-date full run as a test failure, holding ready story tasks even though no test failed and forge next offers no way to recover."
+}
