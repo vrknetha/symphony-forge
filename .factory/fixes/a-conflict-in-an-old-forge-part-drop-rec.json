@@ -1,0 +1,23 @@
+{
+  "base": "3557d947eb4218149f945395776f0c50152879b6",
+  "branch": "fix/a-conflict-in-an-old-forge-part-drop-rec",
+  "done_when": "When the only conflict in a story branch update is an old part drop record, Forge keeps the newer valid record and starts the next eligible part without asking the owner, while code conflicts still stop the update.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/merge_records.py",
+    "src/forge/task.py",
+    "tests/test_tasks_inherit_the_upgraded_forge_release.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T06:28:49.306296+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A conflict in an old Forge part drop record can stop eligible parts from starting until the owner picks a version."
+}
