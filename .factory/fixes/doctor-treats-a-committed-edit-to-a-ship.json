@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/doctor-treats-a-committed-edit-to-a-ship",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260cf-97f3-7b33-a3bc-a4c253b4e7be",
+    "head": null,
+    "start": "ffe12fb26f95ef02be41aadd24785fc8a39b63ef"
+  },
   "done_when": "When a committed browser skill edit is the only difference, doctor reports it as a warning, explains that doctor can install Git hooks while preserving the edit and that sync can overwrite it, and exits successfully.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
