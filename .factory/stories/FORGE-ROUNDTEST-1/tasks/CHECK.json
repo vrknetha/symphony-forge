@@ -25,17 +25,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "377537a95d01a1af0fffa98673791b488b29ad44df66274e3e026b561db29bd8",
-    "changed": "f0c55c93653e308f4c9d5b79f1b18609ad6249c9099162c2b691a7d81d3d9a6a",
-    "commit": "55f6193e17011704349ab98c3364ec323443ade5",
-    "dismissals": [],
+    "branch_diff": "635cf2776b397dbf6c6e6f195bd9624377676f3136a1c04a70cf464b80863fca",
+    "changed": "5a7d225d07b0cf0767e2ca73b702d579b7483824751a91a1163c2b0c3b5e956c",
+    "commit": "735fa017e8184e93cd4f73694c2342767adb668e",
+    "dismissals": [
+      {
+        "because": "known: below the bar (follow-up)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 1
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. `_run` refuses any command whose raw text has an operator other than `&&` (`src/forge/roundtest.py:165`). It checks the raw `command`, not the part that `test_parts` unwraps. When Forge adopts a Node repo with no pyproject.toml or go.mod, it writes `test = \"[ ! -f package.json ] || (npm ci && npm test)\"` (`src/forge/init.py:75`, `init.py:244`). `quicktest.test_parts` already treats this wrapper as Forge's own and unwraps it to `npm ci && npm test` (`src/forge/quicktest.py:147-148`). The fast_test that `quicktest.suggest` recommends for such repos keeps the same `[ ! -f package.json ] || (...)` wrapper (`quicktest.py:322-323`). Both commands contain `||`, so `forge test --round` prints \"Cannot select tests safely from this test command. The regular checks will cover these tests.\" and runs no Vitest or Jest tests. This happens even though the only step before the runner is `npm ci`, which `known_setup` accepts. The `[ ! -f package.json ]` guard is not unsafe setup. It is the generated layout itself, so the deferral is not the case the builder guidance describes as \"cannot be run safely\". The Forge starters defer for a separate reason the Notes allow: their setup starts Docker services. With that, the new JS selection path (`quicktest.round_js_commands`) is reachable only from hand-written test commands. Done-when 1 is met for pytest but goes unmet for the default adopted JS layout. The JS case in `test_1` uses a custom `python -c ... && cd app && vitest run` command, so it never exercises this path.\nCase: normal use - an existing Node client repo adopted with `test_place = \"ci\"` and Forge's generated `test` (or the suggested fast_test); every builder round's `forge test --round` defers to CI.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Not fixed in this round. Line 165 still checks every operator in the raw `command`, not just the part that `test_parts` unwraps. Forge's generated Node test command `[ ! -f package.json ] || (npm ci && npm test)` contains `||`. So does the suggested fast_test, so `forge test --round` prints \"Cannot select tests safely from this test command\" and defers to CI instead of running Vitest or Jest selection. This finding is already recorded as known and below the bar (follow-up). It is returned here only because the repair-review rules ask for every unfixed finding, and it adds no new evidence.\nCase: normal use - a Node client repo adopted with `test_place = \"ci\"` and Forge's generated test command; every builder round's `forge test --round` defers to CI.",
         "file": "src/forge/roundtest.py",
         "gain": 3,
         "harm": 2,
@@ -45,12 +51,12 @@
         "work": 1
       }
     ],
-    "id": "4c79e0cb-b2f2-4d0a-b923-973f6d643b0e",
+    "id": "eb068c33-1ba1-48d0-b467-ee87bf72fe23",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T00:29:23.074536+00:00",
@@ -69,6 +75,10 @@
       "at": "2026-12-10T02:00:56.895693+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T02:08:04.366315+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
