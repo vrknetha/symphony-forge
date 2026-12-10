@@ -1,0 +1,25 @@
+{
+  "base": "226b1922e3eff2d3f286a8513e8dceb1bffdd411",
+  "branch": "fix/forge-reads-the-s-in-start-conditions-as",
+  "done_when": "Forge rejects Start conditions with a message naming the plan, part and After cell, while each referring plan continues its cold read with a warning naming the dependency Forge could not read.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/nextstep.py",
+    "src/forge/plan_scope.py",
+    "src/forge/story.py",
+    "tests/test_after_another_story_task.py",
+    "tests/test_story.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T06:57:23.357223+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge reads the S in Start conditions as a part ID, then treats the malformed plan as if it contained none of the parts other plans refer to."
+}
