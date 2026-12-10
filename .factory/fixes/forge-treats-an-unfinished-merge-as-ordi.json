@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/box_rounds.py",
     "src/forge/land.py",
@@ -17,13 +18,25 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T01:21:54.030632+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "85cd0ff5a8b685afadb0f0cd526c94fad5335a4c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge treats an unfinished merge as ordinary uncommitted work, so land can load source files that still contain conflict markers and work can leave the merge for a person to finish."
+  "why": "Forge treats an unfinished merge as ordinary uncommitted work, so land can load source files that still contain conflict markers and work can leave the merge for a person to finish.",
+  "worker": "codex"
 }
