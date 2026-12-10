@@ -20,23 +20,49 @@
       "security": false,
       "title": "Functional: generated CI script now imports forge, so the pull-request test job fails on runners without Forge installed",
       "work": 2
+    },
+    {
+      "area": "src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 21,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Simpler: unused `datetime, timezone` import left in repo.py by the conflict repair \u2192 delete it",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "cdf9c3f747b1e778bf7f5455a3090a6d36d78a643241bfdd40911cfee64013b7",
-    "changed": "d27211bbb2c202c60738013c111a24cc1b27cc042f6c71df4a8aa80cb4ad3a1d",
-    "commit": "929b4e99dc1fd761b2661f5345564651a2eef724",
+    "branch_diff": "b8d2c2abde71f67a2cb94a09ba59ae038f212cfcf75924c4e2bb4afd52f003f3",
+    "changed": "cd7f019fd71165220d298b50b064591a9eaefb9c2882e18bf18a34c35bb0a962",
+    "commit": "369ca5fe2653e8531d4d7a3191ce399ab785f8a8",
     "dismissals": [],
-    "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "76c9f60e-2e3c-4670-a86d-611d517ba14a",
-    "last_finding_number": 1,
+    "family": "claude",
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe conflict repair kept both sides of the import hunk. `from contextvars import ContextVar` is needed by `_land_command` (src/forge/repo.py:68). Nothing in repo.py uses `from datetime import datetime, timezone` (src/forge/repo.py:21): a search of the file finds only the import line. The clock it used to serve, `now()`, now lives in `src/forge/state/item_records.py:68-70`, which imports datetime itself. The standards say to \"Remove what your own change left unused\". Delete line 21. Nothing breaks if it stays.",
+        "file": "src/forge/repo.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 21,
+        "priority": "P3",
+        "title": "Simpler: unused `datetime, timezone` import left in repo.py by the conflict repair \u2192 delete it",
+        "work": 1
+      }
+    ],
+    "id": "2f7ad9b1-9c61-4272-9876-f86df386bf11",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 4,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T21:47:28.762681+00:00",
@@ -73,6 +99,10 @@
       "at": "2026-12-10T00:23:48.554610+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:23:14.895132+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

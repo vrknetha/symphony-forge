@@ -10,6 +10,17 @@
       "item": "FORGE-LAYERS-1/STATE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/repo.py\tSimpler: unused `datetime, timezone` import left in repo.py by the conflict repair \u2192 delete it",
+      "kind": "simplify",
+      "path": "src/forge/repo.py",
+      "line": 21,
+      "text": "Simpler: unused `datetime, timezone` import left in repo.py by the conflict repair \u2192 delete it",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
