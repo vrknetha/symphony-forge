@@ -21,6 +21,17 @@
       "item": "the-wait-command-reads-local-runner-reco",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTrimming skill.md removes working-style phrases checked by test_short_guide.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 22,
+      "text": "Trimming skill.md removes working-style phrases checked by test_short_guide.py",
+      "from": "review",
+      "item": "the-wait-command-reads-local-runner-reco",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

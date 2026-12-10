@@ -39,45 +39,46 @@
       "security": false,
       "title": "Remote merge-conflict wait directs the owner to forge close instead of forge work",
       "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 22,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Trimming skill.md removes working-style phrases checked by test_short_guide.py",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3b2f1c5a4c17026362621506564b23c4ab19cca28a2b0ea0ee7ec4c90aee9850",
-    "changed": "79d6d4495398249eadc3c3303cb3629588a40da104e5f388eb56a774631db3e9",
-    "commit": "d4f27095cf1e9e49006e6207dc0033da922fe288",
+    "branch_diff": "282679fe5d63a4b34d9d5f7516077fd476f809280d3386fe8e9d217fc3dd1fe6",
+    "changed": "e092cd93fbe5ae00a79632dde1239e16bd8f8fdc6390322de8179c2348f31e4f",
+    "commit": "4db1fc05d560308dc06ddff13a35684ec6b000b0",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a sandboxed coordinator running `forge next --wait` with a read-only `.git/forge` directory reports a teammate stop into `.forge/wait/runner.json`, then receives any local stop, merge, or failure on a fast poll between 30-second remote refreshes; the receipt write drops `remote_reported` and the next refresh re-reports the same teammate stop.\nIn src/forge/stops.py:431-435, `_claim` loads `saved[\"reported\"]` and `saved[\"landed_commit\"]` from `receipt` into `data`, but never loads `saved[\"remote_reported\"]`. On ticks between `FORGE_RUNNER_PASS` refreshes where `remote is None` (src/forge/stops.py:577-580), any local change sets `changed = True` and line 484 writes `\"remote_reported\": data.get(\"remote_reported\", {})`, overwriting `receipt`'s saved remote stops with `{}` (or stale read-only `runner.json` state). On line 454, reading only `saved.get(\"remote_reported\", {})` when `receipt` has not yet recorded `remote_reported` also ignores remote stops already recorded in `.git/forge/runner.json` before entering a read-only sandbox.",
-        "file": "src/forge/stops.py",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository test suite (`tests/test_short_guide.py::test_5_delivered_working_style_and_mechanical_brief`) on a fresh client repo after `forge init` fails against the synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`.\nCommit `4db1fc05d` shortened `src/forge/templates/skill.md` to fit under the 63,000-byte limit (now 62,997 bytes), rewriting two lines inside `### Working style`:\n- `src/forge/templates/skill.md:22` changed `repo, the approved plan, or a recorded decision` to `repo, approved plan, or recorded decisions`.\n- `src/forge/templates/skill.md:31` changed `when every open item needs the owner or no work is left` to `when all work is done or needs the owner`.\n`tests/test_short_guide.py:118-128` explicitly asserts both exact substrings (`\"repo, the approved plan, or a recorded decision\"` at line 123 and `\"when every open item needs the owner or no work is left\"` at line 126) in the `### Working style` section of both delivered `SKILL.md` guides, so this repair edit breaks the test suite. Keep both phrases intact and recover the needed bytes elsewhere in `src/forge/templates/skill.md`.",
+        "file": "src/forge/templates/skill.md",
         "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
+        "gain": 4,
         "harm": 3,
-        "line": 484,
+        "line": 22,
         "priority": "P1",
-        "title": "Read-only wait receipt erases reported remote stops on local updates",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a teammate's story part stops in close on a merge conflict, recording an open `merge conflict` owner wait on its pull request (src/forge/close.py:233-238); a running `forge next --wait` prints `Next: forge close <item>`, which fails with the same conflict refusal instead of resolving the conflict.\nIn src/forge/stops.py:556-558, the `else` branch handles `person_waits`'s `conflict` wait with `step = \"forge close {item}\"`. Elsewhere in Forge, merge conflicts direct the user or agent to `forge work {item}` (src/forge/nextstep.py:60 and `close.REFUSALS[\"conflict\"][1]` at src/forge/close.py:34-35), because `close` refuses on merge conflicts while `work` opens and resolves them (src/forge/worker.py:983).",
-        "file": "src/forge/stops.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 557,
-        "priority": "P1",
-        "title": "Remote merge-conflict wait directs the owner to forge close instead of forge work",
+        "title": "Trimming skill.md removes working-style phrases checked by test_short_guide.py",
         "work": 1
       }
     ],
-    "id": "43f1a929-d35a-4044-8e14-87194f1657c3",
-    "last_finding_number": 2,
+    "id": "fbe5353b-e68d-4a78-8b01-b1569369517d",
+    "last_finding_number": 3,
     "status": "clean"
   },
   "round": 2,
@@ -85,7 +86,7 @@
     "src/forge/stops.py",
     "tests/test_runner_wait_for_stop.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T16:32:10.491609+00:00",
@@ -104,6 +105,10 @@
       "at": "2026-12-10T18:42:46.838609+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T18:49:09.893259+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
