@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-10T11:22:05.469765+00:00
-seconds: 426.722
-read_hash: 80b9b8e76a1c4d7c4d15ad50f0d2d9e1f1cdbb6e
-round: 1
-passed: no
-doc_seen: 80b9b8e76a1c4d7c4d15ad50f0d2d9e1f1cdbb6e
+read_at: 2026-12-10T11:24:04.704796+00:00
+seconds: 33.631
+read_hash: 1e7c2f417fea3313175df880cf5704bbc78aea8d
+round: 2
+passed: yes
+doc_seen: 1e7c2f417fea3313175df880cf5704bbc78aea8d
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 61cb3ada58e53fb9020eadbfe0371f40874075f2
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -79,3 +79,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Notes states that guarding parts other started parts depend on is unnecessary because "`After` waits for a merge, so such a part cannot be started through the normal flow." With default `stack = "on"` (`src/forge/repo.py:533`), `task.can_start` / `task.stack_base` (`src/forge/task.py:591-678`) lets a human start an `After`-dependent part on top of a reviewed, unmerged part, recording `stacked_on` (`src/forge/task.py:583`) and targeting its pull request at `task/<KEY>-<TASK>` (`src/forge/close.py:261`); withdrawing the base orphans that pull request and leaves the child carrying the withdrawn commits (the case `fix_drop` refuses at `src/forge/task.py:1063-1077`).
    Adds work: refuse withdrawing a part that another unmerged part has `stacked_on`; F 1 x H 2 = 2; 2 x C = 2
    Gain 2, Work 1, Harm 2
+
+## Round 2
+
+No findings.
