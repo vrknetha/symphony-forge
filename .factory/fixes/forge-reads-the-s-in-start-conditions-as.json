@@ -13,6 +13,20 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "952d580bc6898a68b1acff3128dc85ac361db84605117484f5179c2f4afbc3c5",
+    "changed": "7a36726d11d46dcb56006b867cbae8b0c5a12a9f370d57a332b590fff00021ae",
+    "commit": "64259cdf94d3f37213c06f70bf2f0fa08559bd5c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8139b460-5deb-4074-88c2-cf43ad80e741",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/nextstep.py",
@@ -21,7 +35,7 @@
     "tests/test_after_another_story_task.py",
     "tests/test_story.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T06:57:23.357223+00:00",
@@ -31,6 +45,10 @@
       "at": "2026-12-10T06:58:05.183598+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T07:06:13.260063+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
