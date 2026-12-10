@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/the-wait-command-reads-local-runner-reco",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260d1-907b-7571-8cb7-4d63956da99e",
+    "head": null,
+    "start": "e6dc942ad7a8790af8936f9b4fc482dafaaa36b5"
+  },
   "done_when": "With no local checkout for the part, a running wait reports the part and why it needs attention when a teammate\u2019s stop appears on a pushed branch or pull request.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
