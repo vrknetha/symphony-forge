@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/event_log.py\tNot done: Forge deletes the finished item\u2019s logs and result files when it confirms the merge or detects that the worktree was removed.\ttest-output-grows-without-a-size-limit-a",
+      "kind": "bug",
+      "path": "src/forge/event_log.py",
+      "line": 131,
+      "text": "Not done: Forge deletes the finished item\u2019s logs and result files when it confirms the merge or detects that the worktree was removed.",
+      "from": "blocking",
+      "item": "test-output-grows-without-a-size-limit-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/doctor.py\tScale: tidy_finished parses the full event log under events.lock on every routine command",
+      "kind": "edge",
+      "path": "src/forge/doctor.py",
+      "line": 287,
+      "text": "Scale: tidy_finished parses the full event log under events.lock on every routine command",
+      "from": "review",
+      "item": "test-output-grows-without-a-size-limit-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

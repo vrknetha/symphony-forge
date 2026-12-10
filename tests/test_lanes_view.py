@@ -40,6 +40,7 @@ def lanes(repo):
 
 @pytest.mark.parametrize("cores,agents,adopted", [(6, 3, False), (None, 1, True)])
 def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_path, cores, agents, adopted, person, lane_adapter):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, cores, system_count=64)
     version = repo.forge("--version").stdout.split()[-1]
@@ -216,6 +217,7 @@ def test_5_stop_ends_named_runs_and_preserves_unverified_processes(
 
 
 def check_stop_refuses_workers_and_unverified_processes(env, tmp_path, monkeypatch, older_queue, lane_adapter):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     item, name = make_work(repo, "First typo")

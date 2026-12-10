@@ -14,8 +14,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
@@ -32,6 +34,7 @@ CACHES = {".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"
 WORK_BRANCH_REFS = ("refs/heads/task/", "refs/heads/fix/", "refs/heads/story/", "refs/heads/forge/")
 
 REFUSALS = {
+    "land_fetch_failed": ("git fetch failed: {problem}", "{land_command}"),
     "tool_missing": ("forge.toml's tools is {tool}, so this runs on {name}, which isn't installed. Forge won't use the other tool instead.", "forge doctor --fix"),
     "no_repo": ("This folder is not inside a git repository.", "cd <your repo>"),
     "missing_tool": ("{tool} is not installed or not on PATH.", "forge doctor"),
@@ -100,6 +103,16 @@ def __getattr__(name: str) -> Any:
 
 _command_cache: dict[tuple, Any] | None = None
 _blob_lock = RLock()
+_land_command: ContextVar[str] = ContextVar("land_command", default="")
+
+
+@contextmanager
+def land_fetch_recovery(command: str):
+    token = _land_command.set(command)
+    try:
+        yield
+    finally:
+        _land_command.reset(token)
 
 
 @contextmanager
@@ -224,7 +237,7 @@ def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
 
 def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         input: str | None = None, env: dict[str, str] | None = None,
-        timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        timeout: float | None = None, retry_github: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a program without a shell. It is looked up on PATH, so .cmd shims work on Windows."""
     exe = shutil.which(args[0])
     if exe is None:
@@ -292,7 +305,23 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         return snapshots[args]
     if args[0] == "gh":
         from forge import github
-        done = github.read(args, lambda: github.run(args, execute, cwd))
+        done = (github.request(args, lambda: github.run(args, execute, cwd))
+                if retry_github else github.run(args, execute, cwd))
+    elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
+        for pause in (2, 4, 8, None):
+            done = execute()
+            if (done.returncode and args[1] == "fetch" and (land_command := _land_command.get())
+                    and "cannot lock ref 'refs/remotes/" in done.stderr):
+                time.sleep(1)
+                done = execute()
+                if done.returncode:
+                    refuse(REFUSALS["land_fetch_failed"], land_command=land_command,
+                           problem=(done.stderr or done.stdout or f"exit code {done.returncode}").strip())
+                break
+            if pause is None or not done.returncode or not any(
+                    marker in done.stderr for marker in NETWORK):
+                break
+            time.sleep(pause)
     else:
         done = execute()
     if args[:3] == ("gh", "pr", "merge") and not done.returncode:
@@ -350,7 +379,7 @@ def resolve_commit(top: Path, ref: str) -> str:
 
 # Short network outages, as git and gh print them; the queue (land.py) starts a change again on them too.
 NETWORK = ("Could not resolve host", "i/o timeout", "Connection timed out", "Connection reset",
-           "error connecting to")
+           "Failed to connect to", "error connecting to")
 
 
 def quote(argument: object) -> str:

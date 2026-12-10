@@ -54,6 +54,7 @@ sys.exit(3)
 
 
 def _client(repo, version: str = "", workers: str = "claude") -> None:
+    repo.enable_claude_sdk()
     repo.write("forge.toml", f'version = "{version or _version(repo)}"\nworkers = "{workers}"\n'
                              f'tools = "{"both" if workers == "split" else workers}"\n'
                              'test = "true"\nchecks = ["tests"]\n')
@@ -193,6 +194,7 @@ def _a_hook_with_its_pre_forge_copy_is_a_row_not_a_traceback(repo, gh, tmp_path,
 
 
 def _sdk(repo, tmp_path, monkeypatch, workers: str) -> Path:
+    repo.enable_codex_sdk()
     _client(repo, workers=workers)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real SDK environment
     (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()
@@ -222,6 +224,7 @@ def _the_codex_sdk_is_installed_only_where_codex_is_used(repo, gh, tmp_path, mon
 
 
 def _a_failing_sdk_install_is_a_row(repo, gh, tmp_path, monkeypatch, _):
+    repo.enable_codex_sdk()
     _client(repo, workers="codex")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()

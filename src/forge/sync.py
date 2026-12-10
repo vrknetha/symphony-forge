@@ -407,8 +407,8 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """Keep local settings and rendered screenshots out of git."""
-    missing = [line for line in (repo.LOCAL, ".forge/screens/") if line not in text.splitlines()]
+    """Keep local settings, rendered screenshots and wait receipts out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
     return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
@@ -776,7 +776,10 @@ def sync(args: argparse.Namespace) -> None:
         print("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
               "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
               "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
-    first = "`R-<n>:`" not in read(top / ".claude/skills/forge/SKILL.md")
+    guide = read(top / ".claude/skills/forge/SKILL.md")
+    if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
+        guide = read(top / release_notes.GUIDE)
+    first = "`R-<n>:`" not in guide
     changed = write(top, cfg)
     if cfg.get("repo") == "forge-source":
         page = command_page()
@@ -811,6 +814,9 @@ def sync(args: argparse.Namespace) -> None:
         try:
             old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
             if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                from forge import antigravity
+
+                antigravity.clean_old_data(top)
                 print(MERGE_GUIDE_NOTICE)
         except (OSError, ValueError):
             pass

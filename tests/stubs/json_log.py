@@ -4,6 +4,20 @@ import os
 import time
 
 
+def write_snapshot(path, text):
+    temp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    temp.write_text(text, encoding="utf-8", newline="\n")
+    # Windows readers can briefly hold the destination open.
+    for attempt in range(100):
+        try:
+            temp.replace(path)
+            return
+        except PermissionError:
+            if attempt == 99:
+                raise
+            time.sleep(0.05)
+
+
 def append_json(path, value):
     # Windows append mode seeks before each write; concurrent handles can overwrite
     # each other. Lock a separate file so readers see only complete old/new snapshots.
@@ -17,17 +31,7 @@ def append_json(path, value):
             fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             previous = path.read_text("utf-8") if path.exists() else ""
-            temp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
-            temp.write_text(previous + json.dumps(value) + "\n", encoding="utf-8", newline="\n")
-            # Windows readers can briefly hold the destination open.
-            for attempt in range(100):
-                try:
-                    temp.replace(path)
-                    break
-                except PermissionError:
-                    if attempt == 99:
-                        raise
-                    time.sleep(0.05)
+            write_snapshot(path, previous + json.dumps(value) + "\n")
         finally:
             if os.name == "nt":
                 lock.seek(0)

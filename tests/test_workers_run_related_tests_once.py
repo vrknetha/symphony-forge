@@ -56,9 +56,9 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
     continued = " ".join(calls(log)[-1]["brief"].split()).lower()
 
     if test_place == "ci":
-        guidance = "wider related tests, lint and type checks stay in pull request ci."
         for brief in (first, nudge, continued):
-            assert guidance in brief
+            assert "leave all automated tests to pull request ci." in brief
+            assert "`forge test --change` runs separate lint and type checks on this machine." in brief
             assert "previously failing tests" not in brief
             assert "rerun only what failed" not in brief
             assert "run the change's related tests through `forge test` in the foreground" not in brief

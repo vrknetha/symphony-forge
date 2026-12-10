@@ -231,7 +231,7 @@ def test_3_land_runs_at_most_one_fix_round(
                                  "Fix round 1 of 1: the worker fixes the failing checks."]
         land.commit(where, "round-1.txt", "Repaired tests\n", "Worker round")
         number = re.search(r"--round (\d+)", first.stdout)[1]
-        handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1", input="Fixed.")
+        handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1", input="Report: Fixed.")
         assert handed.returncode == 0, handed.stdout + handed.stderr
         stopped = host.forge("land", ITEM)
         assert stopped.returncode == 1, stopped.stdout + stopped.stderr

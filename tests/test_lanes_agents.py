@@ -59,6 +59,7 @@ def person(monkeypatch):
 
 def hold_agents(env):
     # Tool maintenance must finish while the session is held.
+    env.repo.enable_claude_sdk()
     _install(env.repo.bin, "claude", HOLDING_CLAUDE.format(python=sys.executable).replace(
         "sys.stdin.read()\n", 'if sys.argv[1:] in (["update"], ["--version"]):\n'
         '    print("2.1.291 (Claude Code)")\n    sys.exit(0)\n'
@@ -123,6 +124,7 @@ def finish(repo, processes):
 def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_line(env, tmp_path, person, lane_adapter, cancel_between):
     # Reads and reviews wait on the model's API, not this machine's cores. They used to take
     # agent places; now they start while one work round holds the only place.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     first, first_name = make_work(repo, "First typo")
