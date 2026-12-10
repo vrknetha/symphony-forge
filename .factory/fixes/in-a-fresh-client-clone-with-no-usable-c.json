@@ -13,12 +13,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7a9902dbce9fb6a77df9c84a9968a654206b4e855cf9cdb34e4ae7d28e78f7d4",
+    "changed": "c1a74e657b2454db25d404ac38b48c2257162fc62416df9175b0b198a2ff347d",
+    "commit": "3b297b514957cd09746a97c008fdc08e749395e6",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "09d9348c-e37f-4db4-8014-5ba3cee17716",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/nextstep.py",
     "tests/test_hook_context_stays_short.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T05:48:39.911169+00:00",
@@ -28,6 +42,10 @@
       "at": "2026-12-10T05:50:16.701343+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T05:54:18.256744+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
