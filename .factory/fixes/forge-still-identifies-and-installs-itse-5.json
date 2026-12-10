@@ -2,6 +2,13 @@
   "allow_large": "Owner allowed 10 Dec: release v1.2.60 updates the version line in 6 files",
   "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
   "branch": "fix/forge-still-identifies-and-installs-itse-5",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f91-23bd-7402-930c-6185dff0bcb5",
+    "head": null,
+    "start": "e1c9e59c6eafcc2c7694cbe53caa27263319f874"
+  },
   "done_when": "The release commit passes .github/release-notes-check.py for v1.2.60, all current release references agree, and src/forge/release-notes/v1.2.60.md gives agents an action for each client-visible change through origin/main, records known issues with bold titles, symptoms and workarounds, and repeats resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
