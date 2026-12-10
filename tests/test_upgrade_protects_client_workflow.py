@@ -27,6 +27,8 @@ def test_1_upgrade_moves_client_steps_into_the_setup_called_by_ci(up, steps):
     if (up.repo.path / setup).exists():
         up.on_main(setup, None)
     header, body = workflow.split("\n", 1)
+    if body.startswith("# Generated workflow digest: "):
+        body = body.split("\n", 1)[1]
     workflow = header.replace(";", "-legacy;", 1) + "\n" + body
     hook = "      - uses: ./.github/actions/forge-setup\n"
     workflow = workflow.replace(hook + "        if: steps.parent-tests.outputs.reuse != 'true'\n", "")

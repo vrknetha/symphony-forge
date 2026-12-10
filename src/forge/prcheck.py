@@ -6,6 +6,7 @@ read through git and never run, imported or checked out.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -40,7 +41,22 @@ CODE_LIMIT = 5
 WORKFLOW_PATH = ".github/workflows/forge.yml"
 CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
 CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
+CI_SETUP = """\
+name: Client CI setup
+description: Set up tools and run client checks
+runs:
+  using: composite
+  steps:
+  - run: ':'
+    shell: bash
+"""
+WORKFLOW_DIGEST = "# Generated workflow digest: "
 REVIEW_WORKFLOW_PATH = ".github/workflows/forge-review.yml"
+
+
+def workflow_digest(body: str) -> str:
+    return WORKFLOW_DIGEST + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
 WORKFLOW = """\
@@ -819,9 +835,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
-    if not source and ci_tests:
-        hook = CI_SETUP_STEP + "        if: steps.parent-tests.outputs.reuse != 'true'\n"
-        template = template.replace("      - run: <test>\n", hook + "      - run: <test>\n", 1)
+    setup = "" if source else CI_SETUP_STEP
+    test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
     template = template.replace("      - run: <test>\n",
         "      - run: <test>\n        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
@@ -837,9 +852,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 """ if not source else "")
                 .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
-                .replace("<browser-packages>", browser_packages.replace(
+                .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
-                .replace("<full-browser-packages>", browser_packages.replace("<reuse-condition>", ""))
+                .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -892,8 +907,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
     if not source:
-        workflow = workflow.replace("      - run: forge test --full\n",
-                                    CI_SETUP_STEP + "      - run: forge test --full\n")
+        header, _, body = workflow.partition("\n")
+        workflow = f"{header}\n{workflow_digest(body)}\n{body}"
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
                    "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
