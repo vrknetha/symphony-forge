@@ -53,6 +53,8 @@ REFUSALS = {
     "discarded": ("A file changed during the cold read of {doc}, so the read was discarded.",
                   "git status, then forge read {target}"),
     "reader_failed": ("The cold read of {doc} failed: {problem}", "forge read {target}"),
+    "reader_access": ("The cold read of {doc} is incomplete. {problem}",
+                      "select another reader family with reviews in forge.local.toml, then run forge read {target}"),
     "coordinator": ("Forge can't tell which app is coordinating, so it can't pick the other one "
                     "to read.", "run forge read {target} from Claude Code or Codex"),
     "no_read": ("{doc} has no cold read.", "forge read {target}"),
@@ -439,6 +441,17 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
+    access_failure = re.search(
+        r"^[ \t]*(?:Read incomplete:|"
+        r"I (?:opened no files|(?:did not|didn['’]t) (?:open|read) any files|"
+        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to) (?:open|read|access) "
+        r"(?:(?:the|any) )?(?:plan\b|repository\b|repo\b|files\b))|"
+        r"No (?:repository |repo )?files (?:were )?(?:opened|read)|"
+        r"(?:(?:the|Codex['’]s) )?sandbox failed to start\b)[^\r\n]*",
+        said, flags=re.I | re.M,
+    )
+    if access_failure:
+        repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=access_failure[0].strip())
     if failed or not said:
         repo.refuse(REFUSALS["reader_failed"], doc=rel, target=target, problem=problem)
     if is_story:  # advice from this plan's own Scope cells, before any write; it cannot refuse the read
