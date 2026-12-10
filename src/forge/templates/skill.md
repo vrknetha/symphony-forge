@@ -18,18 +18,18 @@ many files. Use the explorer for that read. Do small lookups and tool calls your
 
 When no one watches:
 
-1. Read `forge next` for open stops and next steps.
-2. Answer questions the repo, the approved plan, or a recorded decision settles.
-3. Start ready work the runner cannot. Leave builds and close checks to the runner.
+1. Read `forge next` for stops and next steps.
+2. Answer questions the repo, approved plan, or recorded decisions settle.
+3. Start ready work the runner cannot. Let it build and run close checks.
 4. Run `forge next --wait` for new stops, merges, and failures.
-   The wait also checks pushed story parts and their pull requests for new stops.
+   It checks pushed branches and pull requests.
    In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
    returned terminal session. In Antigravity, use a short async yield in the sandbox and
    check the command until it exits.
    Restart the wait in the same coordinator chat after handling the results.
 
-Report once when every open item needs the owner or no work is left.
-If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
+Report once when all work is done or needs the owner.
+If it says `No work is left.`, wait for new work. Check `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
