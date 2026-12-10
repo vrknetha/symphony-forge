@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/story.py\tNot done: When a reader reports it could not open the plan or repository files\u2026 Forge leaves the read incomplete\u2026 and records no clean round\ton-a-client-build-machine-codex-s-sandbo",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 445,
+      "text": "Not done: When a reader reports it could not open the plan or repository files\u2026 Forge leaves the read incomplete\u2026 and records no clean round",
+      "from": "blocking",
+      "item": "on-a-client-build-machine-codex-s-sandbo",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
