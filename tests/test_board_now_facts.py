@@ -14,11 +14,13 @@ from test_board_server import client, clone, live, pushed  # noqa: F401
 STORY = "FIX-BOARD-NOW-FACTS"
 
 BROWSER = r"""
+import os
 import sys
 from playwright.sync_api import expect, sync_playwright
 url, mode, expected = sys.argv[1:]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url)

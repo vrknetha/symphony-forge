@@ -10,7 +10,7 @@ import pytest
 
 from conftest import machine_cores
 from test_close import env  # noqa: F401
-from test_queue_land_all import _fix, _number, client  # noqa: F401
+from test_queue_land_all import _fix, _number, _settings, client  # noqa: F401
 
 STORY = "FORGE-MERGEBASE-1-FRESH"
 
@@ -67,6 +67,25 @@ def _ready(env, monkeypatch, slugs, first=1, files=None) -> dict[str, str]:
 
 def _merge_heads(env) -> list[tuple[str, str]]:
     return [(call[2], call[call.index("--match-head-commit") + 1]) for call in env.gh_calls("pr", "merge")]
+
+
+def test_1_two_ready_batch_members_merge_on_their_own_passing_checks(train, monkeypatch):
+    """Extend the batch contract to a second ready head after the first advances main."""
+    env = train
+    machine_cores(env.repo, 2)  # One place makes the first merge precede the second.
+    _settings(env, test_place="ci")
+    heads = _ready(env, monkeypatch, ("aa", "bb"))
+    started = len(env.gh_calls("api"))
+
+    done = env.repo.forge("land", "aa", "bb", timeout=600)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _merge_heads(env) == [(_number(f"fix/{slug}"), heads[slug]) for slug in ("aa", "bb")]
+    tested = {call[-1].split("/commits/", 1)[1].split("/", 1)[0]
+              for call in env.gh_calls("api")[started:] if "/check-runs?" in call[-1]}
+    assert tested == set(heads.values())
+    for slug in ("aa", "bb"):
+        assert env.repo.git("show", f"main:{slug}.py", cwd=env.remote) == f"print('{slug}')"
 
 
 def test_3_a_named_batch_never_merges_a_candidate_whose_checks_fail(train, monkeypatch):

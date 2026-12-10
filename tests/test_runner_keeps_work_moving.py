@@ -22,6 +22,44 @@ STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
+def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
+        land, tmp_path, monkeypatch, fake_clock):
+    # The queue test cannot catch the background runner recording an owner stop.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    item = "greet-readers"
+    started = land.repo.forge("fix", "start", "Greet readers", "--done", "Greet readers",
+                              "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+
+    assert land.repo.forge("lanes").returncode == 0
+    def log():
+        return _runner_log(land)
+
+    def exhausted():
+        return log().count("Evidence is pending:") >= 3 and len(land.review_calls()) >= 12
+
+    _wait_for(exhausted, timeout=90, detail=log)
+
+    calls = land.review_calls()
+    assert "Evidence is pending: the review from Codex is missing." in log(), log()
+    assert len(calls) >= 12, calls
+    assert len({call["head"] for call in calls}) == 1, calls
+    assert f"[stop {item} " not in log()
+    assert "Fix round " not in log()
+
+    notice = land.repo.forge("next", "--wait", timeout=30)
+    assert notice.returncode == 0, notice.stdout + notice.stderr
+    assert "Evidence is pending: the review from Codex is missing." in notice.stdout, notice.stdout
+    assert f"Next: forge land {item}" in notice.stdout, notice.stdout
+
+
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)

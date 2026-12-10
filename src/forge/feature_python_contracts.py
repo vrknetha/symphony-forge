@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from forge.feature_api import (
+from .feature_api import (
     _camel, _column, _filter_fields, _input_expr, _pascal, _replace, _status_name, _status_type,
 )
 
@@ -82,7 +82,7 @@ def render_python_contracts(
 def _schema_source(
     fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any]
 ) -> str:
-    from forge.feature_python import (
+    from .feature_python import (
         STARTER_PYTHON,
         _field_attr,
         _literal,

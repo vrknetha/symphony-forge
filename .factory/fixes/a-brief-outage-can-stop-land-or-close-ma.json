@@ -1,0 +1,116 @@
+{
+  "base": "9b20827e8e7ffb1253041869b755667a1001b428",
+  "branch": "fix/a-brief-outage-can-stop-land-or-close-ma",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a251e5-7720-7280-b013-c34fee0311de",
+    "head": null,
+    "start": "6d65e038c1fc21c6d0f5e74c9b55d16d36b7196d"
+  },
+  "done_when": "Land, close and review recover on their own when the connection returns within a bounded retry window with increasing delays, and review connection errors do not consume attempts reserved for genuine review failures.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "request() in src/forge/github.py",
+      "file": "src/forge/github.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 216,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "GitHub write retries miss gh's real DNS failure message",
+      "work": 1
+    },
+    {
+      "area": "src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 31,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Check-wait connection refusal breaks land, land --all, and runner outage recovery",
+      "work": 2
+    },
+    {
+      "area": "run() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 285,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Review connection retries inspect only the final output line, missing mid-review outages",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a66c407478ca8ddd5538c4e64e12538ecc2ad8add4fa5889d76f3e4792399bc7",
+    "changed": "27c6bd6e65d4395bb7a7f9bb1ba580c0ca7f4345bbf06312eea480f287858b0e",
+    "commit": "abbb2871f25c510f6f89790878928ed6a0b68454",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b52f7d7a-911d-4705-84ad-b32af5821094",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/github.py",
+    "src/forge/land.py",
+    "src/forge/repo.py",
+    "src/forge/review_retry.py",
+    "tests/test_fix_a_short_network_outage_stops_queued_merg.py",
+    "tests/test_github_reads_survive_bad_answers.py",
+    "tests/test_land_recovers_routine_stops.py",
+    "tests/test_land_waits_for_check_progress.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T17:01:13.650261+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:05:15.906936+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:56:40.398289+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T20:58:13.104459+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T21:10:53.449413+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5618eafd-516b-4c1e-acf3-7a8541bceabf",
+    "head": "1cfdd7a9a0b7c9b161dd16b7c6faa6818a85c125",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "A brief outage can stop land or close, make a GitHub check wait look stalled, or use up Autoreview\u2019s attempts for genuine review failures.",
+  "worker": "codex"
+}

@@ -16,12 +16,6 @@ SPENT = "spent"
 STANDARDS = "forge-standards.md"
 
 
-def fallback_family(top: Path, cfg: dict, built_by: str | None, item: str, engine: str) -> str:
-    if cfg.get("reviews"):
-        return ""
-    return _signed_in_family(top, cfg, built_by, item, {engine, built_by})
-
-
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
                   primary: str, family: str) -> str:
     from forge import antigravity, box_rounds, init
@@ -101,7 +95,7 @@ def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
         if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
             return family
         signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
-                     else init.signed_in(family, top))
+                     else init.signed_in(family, top, executable=os.environ.get(f"{family.upper()}_BIN")))
         if signed_in:
             return family
     return ""
@@ -202,13 +196,24 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
         remote: dict | None, source: str, base: str,
         paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
-    from forge import antigravity, box_rounds, review
+    from forge import antigravity, box_rounds, checks, review
 
     backup = None if signoff else cfg.get("review_backup")
     switched, workspace = False, tmp
+    pending = saved.with_suffix(".pending")
+    selection = f"{source} {base} {engine} {backup or ''} "
+    if not signoff and pending.is_file():
+        previous = pending.read_text(encoding="utf-8")
+        if previous.startswith(selection) and (other := previous.removeprefix(selection)) in roles.FAMILY_NAMES:
+            switched, engine = True, other
+            workspace = tmp / "fallback"
+            workspace.mkdir()
+            _, remote = placement(top, {**cfg, "reviews": engine}, built_by, item, False)
+        pending.unlink()
     first_reason = ""
     argv, env = None, None
     model = _model(cfg, engine, light, prototype)
+    connection_retries, connection_delay, capacity_batches = 0, 30, 1
     with contextlib.ExitStack() as local_lane:
         attempt, delay = 1, 30
         while True:
@@ -261,25 +266,49 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                               if switched and engine == "antigravity" else contextlib.nullcontext())
                 with git_config:
                     try:
-                        findings, reason = autoreview.attempt(
-                            capture, log, retry_capacity=engine == "codex" and not (backup and switched))
+                        findings, reason = capture()
                     except repo.Refused as error:
                         if not switched:
                             raise
                         findings, reason = [], str(error).partition("\n")[0]
-                if out.is_file():
+                unreadable = engine == "antigravity" and reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY)
+                if unreadable and out.is_file():
+                    reply = log.with_suffix(".reply.txt")
+                    shutil.copyfile(out, reply)
+                    print(f"Raw Antigravity reply: {reply}", file=sys.stderr)
+                elif out.is_file():
                     shutil.copyfile(out, saved)
                 ran["outcome"] = "failed" if reason else "completed"
                 add_usage(autoreview.spent(workspace / SPENT))
                 ran.update(selected, **spent)
-            if not reason or switched:
+            if not reason:
                 break
-            if (not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
+            interruption = autoreview.interruption(reason, log)
+            if (not interruption and not switched and not unreadable
+                    and not (engine == "antigravity" and reason.startswith(antigravity.REVIEW_TOOL_REFUSED))
                     and re.search(r"\b429\b|rate limit|too many requests|usage limit|usage_limit_reached", reason, re.I)):
                 print(f"Review service rate limit. Waiting {delay} seconds before trying again.", file=sys.stderr)
                 time.sleep(delay)
                 delay = min(delay * 2, 120)
                 continue
+            if interruption:
+                if connection_retries == 3:
+                    if interruption == "capacity" and engine == "codex" and not switched and not signoff and capacity_batches == 1:
+                        capacity_batches = 2
+                        connection_retries, connection_delay = 0, 30
+                        continue
+                    if switched:
+                        pending.write_text(selection + engine, encoding="utf-8")
+                    checks.evidence_pending(item, f"the review from {roles.FAMILY_NAMES[engine]} is missing")
+                problem = (f"{roles.FAMILY_NAMES[engine]} is at capacity"
+                           if interruption == "capacity" else "Review connection failed")
+                print(f"{problem}. Waiting {connection_delay} seconds before trying again.", file=sys.stderr)
+                time.sleep(connection_delay)
+                connection_retries += 1
+                connection_delay = min(connection_delay * 2, 120)
+                continue
+            if switched:
+                break
             print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
             if signoff:
                 break
@@ -287,15 +316,23 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 first_reason = reason
                 attempt += 1
                 continue
-            if "invalid body" not in reason:
+            if engine == "antigravity":
+                if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
+                    break
+            elif "invalid body" not in reason:
                 break
             if backup:
-                if "invalid body" not in first_reason:
+                if not unreadable and "invalid body" not in first_reason:
                     break
                 other = _named_backup(top, cfg, built_by, item, engine, backup)
-            elif not (other := fallback_family(top, cfg, built_by, item, engine)):
-                break
+            else:
+                if cfg.get("reviews") and not unreadable:
+                    break
+                excluded = {engine, built_by} | roles.earlier_builders(item)
+                if not (other := _signed_in_family(top, cfg, built_by, item, excluded)):
+                    break
             switched, engine = True, other
+            connection_retries, connection_delay = 0, 30
             selected.clear()
             workspace = tmp / "fallback"
             workspace.mkdir()

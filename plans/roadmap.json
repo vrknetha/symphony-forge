@@ -983,6 +983,81 @@
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
       "order": 137
+    },
+    {
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
+      "order": 138
+    },
+    {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LAYERS-1",
+      "title": "Give Forge four layers with one-way imports",
+      "order": 137
+    },
+    {
+      "key": "FORGE-COMPANIONS-1",
+      "title": "Install optional Forge features on demand",
+      "order": 137
+    },
+    {
+      "key": "FORGE-AGENTEFF-1",
+      "title": "Simplify agent calls and speed up documentation reviews",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRUNE-1",
+      "title": "Keep Forge fast as finished work grows",
+      "order": 137
+    },
+    {
+      "key": "FORGE-RETIREMIGRATE-1",
+      "title": "Retire the old Forge migration command",
+      "order": 138
+    },
+    {
+      "key": "FORGE-WORKQUEUE-1",
+      "title": "One work queue with an order the owner can change",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PART-SIZING",
+      "title": "Size story parts by outcome and hand-edited files",
+      "order": 138
+    },
+    {
+      "key": "FORGE-ASKCONTEXT-1",
+      "title": "Keep context across Forge questions",
+      "order": 138
+    },
+    {
+      "key": "FORGE-SOURCES-1",
+      "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
+    },
+    {
+      "key": "FORGE-SLACK-1",
+      "title": "Forge coordinators can reach each other through Slack",
+      "order": 138
+    },
+    {
+      "key": "FORGE-PRTEST-1",
+      "title": "Catch more test failures before they reach main",
+      "order": 137
     }
   ],
   "epics": [
