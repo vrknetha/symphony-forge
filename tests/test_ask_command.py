@@ -118,6 +118,13 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
         text = " ".join((client / rel).read_text("utf-8").split())
         assert "`forge ask` resumes the last [read-only chat]" in text, rel
         assert "in the same checkout and model family. `--new` starts fresh." in text, rel
+        assert "Switch families for a fresh chat." in text, rel
+        assert "Each turn is read-only." in text, rel
+
+    install_claude(repo)
+    asked = repo.forge("ask", "What is this repo for?", "--model", "claude-haiku-5-5", "--new", cwd=client)
+    assert asked.returncode == 0, asked.stdout + asked.stderr
+    assert claude_calls(repo.bin / "claude-calls.jsonl")[-1]["prompt"] == "What is this repo for?"
 
 
 def _ask_logs(repo) -> list[str]:
