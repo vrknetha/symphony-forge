@@ -327,13 +327,15 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
                 if signoff:
                     break
+                invalid_antigravity_body = (
+                    unreadable and re.search(r"\bfinding \d+ has invalid body$", reason))
+                if attempt == 1 and (not backup or invalid_antigravity_body):
+                    first_reason = reason
+                    attempt += 1
+                    continue
                 if backup:
                     other = _named_backup(top, cfg, built_by, item, engine, backup)
                 else:
-                    if attempt == 1:
-                        first_reason = reason
-                        attempt += 1
-                        continue
                     if engine == "antigravity":
                         if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
                             break
