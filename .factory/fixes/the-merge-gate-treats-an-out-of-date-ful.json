@@ -104,7 +104,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/board_facts.py",
     "src/forge/fullrun.py",
@@ -127,13 +127,20 @@
     {
       "at": "2026-12-10T16:50:02.622592+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T16:50:52.598133+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5cd5d2fbfc1e31f7b8efe075fea6a70b7187ca4a",
-    "keys": {},
-    "round": null
+    "close": "bd13cd1c-6fd5-49dc-adbe-9449460483fe",
+    "head": "04b95e3a7249f32e64651e8fa2e1789abc3da3c2",
+    "keys": {
+      "the open P0 not done: out-of-date full runs in forge.yml are misclassified because full-suite-result also fails in src/forge/board_facts.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The merge gate treats an out-of-date full run as a test failure, holding ready story tasks even though no test failed and forge next offers no way to recover.",
