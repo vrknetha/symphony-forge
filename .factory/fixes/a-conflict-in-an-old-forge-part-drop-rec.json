@@ -13,13 +13,27 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6dcb8655e4f96f87eb6402ff168f2ac5d1e93c3de14bce360317cca5359c22f9",
+    "changed": "2ed79f848110019afdd3174627364dbd7fe7e0af778eea38297100fd7a2132cc",
+    "commit": "d1f0d0d7e2f7e15560bc9f27acee93a25360fbf2",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "29a613b1-d87b-4779-8a6e-35e6dd2de150",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/merge_records.py",
     "src/forge/task.py",
     "tests/test_tasks_inherit_the_upgraded_forge_release.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T06:28:49.306296+00:00",
@@ -29,6 +43,10 @@
       "at": "2026-12-10T06:32:51.382421+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T06:56:50.574427+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
