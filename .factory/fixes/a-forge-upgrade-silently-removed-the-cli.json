@@ -37,14 +37,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2773b311849de52d080239a982650f66fa4c080608f11fd725d56d217f3a7104",
-    "changed": "182626f1977e36a3eb2d2b8170f24f0e2d1e010ae9fddd32277385e16adad6a2",
-    "commit": "ebdf299fe831fb56a8f1655e79cfae8203b4b60a",
+    "branch_diff": "f894b9b2777e4e488fdd5de2d1e8550babdb9687b5e50153f1d19dfa53a20853",
+    "changed": "4a9f471268121dbb6bd47fc9351d64f48f8285d94c4552ef1b8fab990584f18f",
+    "commit": "cb425ad4ae8a776da7f5491749331123fff7a8e4",
     "dismissals": [],
-    "family": "antigravity",
+    "family": "claude",
     "finding_numbers": {},
     "findings": [],
-    "id": "a465eb70-1575-4be7-b6b0-347a11d349a6",
+    "id": "48790139-0153-4c2c-a94e-0ff5a3d33501",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -55,7 +55,7 @@
     "src/forge/sync.py",
     "tests/test_upgrade_command.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T07:50:00.567055+00:00",
@@ -88,6 +88,10 @@
       "at": "2026-12-10T09:52:28.244940+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:13:18.665527+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
