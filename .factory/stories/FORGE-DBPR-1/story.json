@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-DBPR-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-10T05:09:52.885924+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T07:39:31.356873+00:00",
+      "step": "read"
     }
   ],
   "title": "Run related database tests before merging client pull requests",
