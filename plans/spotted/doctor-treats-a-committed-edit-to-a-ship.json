@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe pull request check saw one merge where the runner test expected two.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The pull request check saw one merge where the runner test expected two.",
+      "from": "worker",
+      "item": "doctor-treats-a-committed-edit-to-a-ship",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/templates/skill.md\tAdding the doctor note pushes skill.md over its 63,000-byte test limit",
       "kind": "edge",
       "path": "src/forge/templates/skill.md",
