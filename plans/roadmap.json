@@ -899,11 +899,6 @@
       "order": 78
     },
     {
-      "key": "FORGE-PRTEST-1",
-      "title": "Catch more test failures before they reach main",
-      "order": 137
-    },
-    {
       "key": "FORGE-MERGEBASE-1",
       "title": "Test pull requests together before they merge",
       "order": 137
@@ -985,6 +980,11 @@
       "order": 137
     },
     {
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
+      "order": 138
+    },
+    {
       "key": "FORGE-CHECK-EVIDENCE-1",
       "title": "Keep temporary failures from opening needless fix rounds",
       "order": 138
@@ -1048,6 +1048,11 @@
       "key": "FORGE-SLACK-1",
       "title": "Forge coordinators can reach each other through Slack",
       "order": 138
+    },
+    {
+      "key": "FORGE-PRTEST-1",
+      "title": "Catch more test failures before they reach main",
+      "order": 137
     }
   ],
   "epics": [
