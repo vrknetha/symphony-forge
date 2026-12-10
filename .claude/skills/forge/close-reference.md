@@ -361,6 +361,16 @@ Any change outside those records runs the suite on the pull request merged into 
 Cancelled runs, runs that failed to start and missing finished results also run the suite. Reuse
 requires each parent to include the current base; a parent pull request run must have tested that
 same base. A changed base or missing proof runs the suite again.
+
+For a new screen review in a CI-test client with the managed screenshot upload and required
+`tests` check, close publishes the review commit and waits for that workflow's tests before review.
+Each passing test group that writes render screenshots uploads `.forge/screens/*.png` as
+`forge-screens-<pr>-<head>-<base>-<attempt>-<group>`. The pull request event supplies the number,
+head and base. The workflow run supplies the attempt. A group that reuses previous test proof
+uploads nothing. Close uses screenshots from the successful test run and attempt for the pull
+request's current head and base. If those screenshots are missing or expired, review goes ahead.
+The final gate still requires all checks and review to pass.
+
 Other workflows can use the same rule. Init and `forge sync` ship `.forge/records-only`.
 After checkout, add this one step: `- {id: forge-records, uses: ./.forge/records-only}`.
 Give the job `contents: read` and `actions: read` permissions, and fetch the full history.

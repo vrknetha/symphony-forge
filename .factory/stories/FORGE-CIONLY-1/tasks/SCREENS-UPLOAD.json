@@ -1,0 +1,108 @@
+{
+  "branch": "task/FORGE-CIONLY-1-SCREENS-UPLOAD",
+  "chat": {
+    "approval": "62eb0fc109b2bcfe84f2e307d1888cfdb94ff167f7b62d06365c42d0e7d326a5",
+    "claude": null,
+    "conversation": "01a25d5c-5207-7c51-a6d9-e4abb5cace3a",
+    "head": null,
+    "start": "67cac6c502cb79a780997dca5c75288fcb00b08b"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "ships() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 823,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "test_1_ci_workflow_installs_the_pin_and_runs_change_tests() in tests/test_testplace_workflow.py",
+      "file": "tests/test_testplace_workflow.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 113,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Hosted screen proof",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/close-reference.md",
+      "file": "src/forge/templates/close-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 365,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: reviewer receives CI screenshots (SCREENS-REVIEW)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8c1f83425190842fef173e102f78387b6b3b4b4607b18048ea4a3d29e5726d8c",
+    "changed": "69e04e0d3179830db96e3e5397faaec05207930993014651a7d51680ed40e849",
+    "commit": "3ddc3a35e676ae516f786766950682a47692c23c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2bb58b7f-6369-45c9-9b31-6bdbd7fbcd07",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T00:29:11.085574+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T00:30:58.140284+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T00:50:25.502969+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T00:50:57.948898+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:54:36.423290+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T03:00:14.396299+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:05:39.875231+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9da0f6af-dfb6-45d3-b378-c1b6e68e2dae",
+    "head": "66f7129e0d170c322e1ae42ea769a72ac1ccdbce",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
