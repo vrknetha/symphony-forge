@@ -243,7 +243,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     later = bool(record.get("read_hash"))
     if is_story:
         text = _text(doc)
-        parsed = _parsed(text, rel)
+        parsed = _parsed(text, rel, warn=lambda problem: print(f"Warning: {rel}: {problem}.", file=sys.stderr))
         approval = (repo.read_state(target, top) or {}).get("approval") or {}
         if approval.get("hash") != approval_hash(text):
             plan_scope.check(parsed["tasks"])
@@ -552,10 +552,11 @@ def sections(text: str) -> dict[str, str]:
 
 
 def parse(text: str, top: Path | None = None, ref: str | None = None,
-          history: dict[str, Any] | None = None, key: str | None = None) -> dict[str, Any]:
+          history: dict[str, Any] | None = None, key: str | None = None,
+          *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     """A story doc's Done-when items, their details and its task rows, once its shape is sound.
     With the checkout `top`, an After entry KEY/TASK must name a task in story KEY's plan, read
-    first at the commit `ref` when given.
+    first at the commit `ref` when given. Cold reads can warn when a dependency plan is unreadable.
 
     Raises ValueError naming what is malformed, and the task row when a row is wrong.
     """
@@ -598,18 +599,8 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
         if not scope:
             raise ValueError(f"Tasks row {task}: Scope is empty")
         tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,
-                       # the story's own KEY/TASK is TASK, so a self or loop through it is a cycle
-                       "after": [after.split("/", 1)[1] if key and after.startswith(f"{key}/") else after
-                                 for after in re.findall(r"[A-Z0-9][A-Z0-9-]*(?:/[A-Z0-9][A-Z0-9-]*)?", row["After"])]}
-    for task in tasks.values():
-        unknown = [after for after in task["after"] if "/" not in after and after not in tasks]
-        if unknown:
-            raise ValueError(f"Tasks row {task['id']}: After {unknown[0]} is not a task in this table")
-        for other in (after for after in task["after"] if "/" in after and top):
-            key, _, name = other.partition("/")
-            if name not in _task_ids(_plan(top, key, ref, history)):
-                raise ValueError(f"Tasks row {task['id']}: After {other} is not a task in the plan of {key}")
-    plan_scope.no_cycle(tasks)
+                       "after": plan_scope.after_ids(task, row["After"], key)}
+    plan_scope.validate_after(tasks, (lambda other: _plan(top, other, ref, history)) if top else None, warn)
     return {"done": done, "details": notes, "tasks": list(tasks.values())}
 
 
@@ -708,13 +699,6 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
                                f"git diff story/{key} origin/story/{key} -- plans/{key}.md")
         return merged.stdout
     return repo.command_fact(("merged plan", key, base, local, published), top, merge)
-
-
-def _task_ids(text: str) -> set[str]:
-    try:
-        return {task["id"] for task in parse(text)["tasks"]}
-    except ValueError:
-        return set()
 
 
 def details(text: str) -> dict[int, str]:
@@ -1107,9 +1091,9 @@ def agents_section(top: Path, heading: str) -> str:
     return sections(text).get(heading, "").strip()
 
 
-def _parsed(text: str, rel: str) -> dict[str, Any]:
+def _parsed(text: str, rel: str, *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     try:
-        return parse(text, repo.root(), key=Path(rel).stem)  # checks After entries that name another story's task
+        return parse(text, repo.root(), key=Path(rel).stem, warn=warn)
     except ValueError as exc:
         repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
 
