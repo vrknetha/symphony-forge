@@ -630,6 +630,64 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     return "native" if tool == here and here != "antigravity" else "kit"
 
 
+def start_base(top: Path) -> str:
+    """Keep runtime selection and branch creation on the same fetched commit."""
+    def fetch() -> str:
+        if base := os.environ.pop("FORGE_START_BASE", ""):
+            return resolve_commit(top, base)
+        from forge import task
+
+        return resolve_commit(top, task.main_ref())
+
+    return command_fact("start base", top, fetch)
+
+
+def _starts_work(words: str, item: str, top: Path) -> bool:
+    if words == "fix start":
+        return not any(arg.partition("=")[0] == "--parent" for arg in sys.argv[3:])
+    if words == "handback" and re.fullmatch(r"intake-[0-9a-f]{64}", item):
+        from forge import codex
+
+        pending = codex._json(codex._item_file(top, item, ".json", "Grill")).get("pending") or {}  # pyright: ignore[reportPrivateUsage]
+        return "intake" in pending.get("result", {})
+    return words in ("story new", "start")
+
+
+def _start_pin(top: Path) -> bool:
+    from forge.state import Refused
+    from forge.state.settings import REFUSALS, VERSION, refuse
+
+    if run("git", "remote", "get-url", "origin", cwd=top).returncode:
+        return False
+    forwarded = "FORGE_START_BASE" in os.environ
+    base = start_base(top)
+    if (text := read_blob(top, f"{base}:forge.toml")) is None:
+        return False
+    pin = _pin(text)
+    if not forwarded and _older(pin) and pin == _pin((top / "forge.toml").read_text("utf-8")):
+        return False  # Keep the existing pending-upgrade rule when both pins agree.
+    if forwarded or not VERSION.fullmatch(pin):
+        _config_text(text)
+        return True
+    source = tomllib.loads(text).get("repo") == "forge-source" and all(
+        run("git", "cat-file", "-e", f"{base}:{name}", cwd=top).returncode == 0
+        for name in ("src/forge/cli.py", "uv.lock"))
+    if pin == __version__:
+        try:
+            _config_text(text)
+            return True
+        except Refused:
+            if not source:
+                raise
+    if not source:
+        if not shutil.which("uv"):
+            refuse(REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pin}", package_version=pin)
+        sys.exit(run_release(f"v{pin}", sys.argv[1:], top, start_base=base))
+    from forge import land
+
+    sys.exit(land.run_start_checkout(top, base, sys.argv[1:]))
+
+
 def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
               tool: str | None = None) -> None:
     """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse.
@@ -654,6 +712,14 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         top = Path(done.stdout.strip())
     if not (top / "forge.toml").is_file():
         return
+    try:
+        if _starts_work(words, item, top) and _start_pin(top):
+            return
+    except subprocess.CalledProcessError as exc:
+        from forge.cli import REFUSALS as CLI_REFUSALS
+
+        refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
+               problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
         from forge import land
         if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
@@ -726,14 +792,17 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
     sys.exit(run_release(release, sys.argv[1:], top))
 
 
-def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None) -> int:
+def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None,
+                *, start_base: str = "") -> int:
     """Run through uv. A pending handback uses the package for its opening release."""
     from forge import land
     handback = args[:1] == ["handback"]
     land._release_lock()  # A note command may already hold the land lock before pin selection.
-    source = None if handback else land.checkout_command(Path(cwd or ".").resolve())
+    source = None if handback or start_base else land.checkout_command(Path(cwd or ".").resolve())
     env = {**uv_env(), "FORGE_PINNED_RUN": release}
-    if handback:
+    if start_base:
+        env["FORGE_START_BASE"] = start_base
+    if handback or start_base:
         env.pop("PYTHONPATH", None)  # Keep the invoking checkout out of the released package's imports.
     return subprocess.run(
         [*(source or [shutil.which("uv") or "uv", "tool", "run", "--from",
