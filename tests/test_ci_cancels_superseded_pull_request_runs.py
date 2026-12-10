@@ -62,6 +62,7 @@ def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path
         (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
         _install(repo.bin, "old-forge", FORGE_SHIM.format(
             python=sys.executable, src=str(old / "src")))
+        repo.enable_sdks()
         previous = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "sync"],
                                   cwd=repo.path, capture_output=True, text=True, timeout=60)
         assert previous.returncode == 0, previous.stdout + previous.stderr

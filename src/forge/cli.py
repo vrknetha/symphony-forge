@@ -25,9 +25,9 @@ REFUSALS = {
 # descriptions and handlers still belong to their owners.
 ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
-    "migrate": "migrate", "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
+    "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
     "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
-    "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "story approve": "approval", "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
@@ -170,6 +170,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "next" and args.watch:
+        from forge import runner_view
+
+        return runner_view.watch(args, top)
+    if args.words == "next" and args.queue and (args.wait or args.offline):
+        repo.refuse(REFUSALS["usage"], prog="forge next",
+                    problem="Use --queue on its own. Remove --wait or --offline")
     if args.words == "next" and args.offline:
         if args.wait:
             repo.refuse(REFUSALS["usage"], prog="forge next",
@@ -232,7 +239,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             requested = (args.item,) if args.words in ("close", "merge") else ()
             if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
                 print(f"Removed {removed} finished folders.", file=sys.stderr)
-        if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
+        if result == 0 and args.words in ("init", "sync", "next"):
             from forge import machine
 
             machine.remember(Path.cwd())

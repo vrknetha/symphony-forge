@@ -1,0 +1,98 @@
+{
+  "branch": "task/FORGE-PRUNE-1-FAST-NEXT",
+  "chat": {
+    "approval": "372936d78240c8ee00438bed3efd15d7af5b9e9c8c88da1eb7b62ddc7608407c",
+    "claude": null,
+    "conversation": "01a25373-5996-7170-8eff-694f7895440f",
+    "head": null,
+    "start": "dac2e26a7d5d6b29dd946d9c97fc9cc08e52a37f"
+  },
+  "known": [
+    {
+      "area": "_numbers_prs() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1030,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Preserve valid cached numbers after a GitHub request fails",
+      "work": 2
+    },
+    {
+      "area": "measure() in scripts/bench_forge_next.py",
+      "file": "scripts/bench_forge_next.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 448,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Finished plans are retrievable by release, and the board shows the same history and metrics in fresh clones and upgraded repos",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "010f45e9eb85501620712efe8b8671e10c065a6cdabd24c7aba8ea9501f4aa85",
+    "changed": "ccd261495e8e68282b293dfa6efb3930ae09307c82941a9e8d936e7b416b6faa",
+    "commit": "111f3a18334a8cc3d657ba6cbdd5c3b966cef05e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate merges the last open, green task PR within a minute of a board and queue refresh, and a weekly GitHub search fails on the next run.\nThe fallback restores the cached inventory, which still contains that PR as open, but `queue_prs` skips the checks read when the fresh open list is empty (`src/forge/board_facts.py:291-294`). `_numbers_prs` then uses the empty checks list at `src/forge/board.py:1038-1041`. If the merged-PR details cache also predates the merge, the part loses its green-check time even though the valid checks cache contains it, so the cycle number changes or becomes unmeasured. The previous reader independently reused that checks cache.",
+        "file": "src/forge/board.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 1031,
+        "priority": "P1",
+        "title": "Functional: Preserve valid cached numbers after a GitHub request fails",
+        "work": 2
+      }
+    ],
+    "id": "1eb6026d-ed6a-40d2-8183-97b5240035bb",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T02:19:45.961372+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T02:19:56.185774+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T03:31:00.176550+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T03:31:17.442170+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T04:07:32.351808+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "15376cab-9523-4b15-b9bb-611adf53a247",
+    "head": "a698007d2adccba99b33afe5e6ebd10f575c843d",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}
