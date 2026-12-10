@@ -18,7 +18,7 @@ import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from forge.close_remote import gh as _gh
 from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
@@ -932,25 +932,31 @@ def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
 
     production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
-                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy"))
+                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
     return next((pr for state in ("OPEN", "MERGED") for pr in prs
                  if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 
-def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None) -> str:
+def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None,
+                    *, runner_stop: dict[str, Any] | None | Literal[False] = False) -> str:
     from forge import owner_touches
 
     pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
     if not pr:
         return ""
-    if (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
+    if runner_stop is False and (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
         return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
     ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
     if ended_at:
         state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
-    body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
-    if not ended_at:
+    if runner_stop is False:
+        body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
+    else:
+        from forge import runner_recovery
+
+        body = runner_recovery.stop_body(pr.get("body") or "", runner_stop)
+    if not ended_at and runner_stop is False:
         body = _bounded_body(body)
     elif len(body.encode("utf-8")) > 65536:
         repo.refuse(REFUSALS["publish"], problem="the pull request description is too long",

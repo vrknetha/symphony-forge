@@ -139,7 +139,10 @@ def stopped(top: Path, item: str) -> bool:
 
 def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | None = None) -> bool:
     """Whether this item was already told to the owner with the same signature."""
-    recorded = _read(_path(top))["told"].get(item) if signature is None else signature
+    data = _read(_path(top))
+    if data.get("runner_stops", {}).get(item, {}).get("kind") == "routine":
+        return False
+    recorded = data["told"].get(item) if signature is None else signature
     return recorded is not None and recorded == _sig(top, item, tree)
 
 
@@ -151,6 +154,8 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
         if notice is not None and data["told"].get(item) != notice:
             return
         changed = False
+        if data.get("runner_stops", {}).pop(item, None):
+            changed = True
         if item in data["stopped"] and not keep_stop:
             data["stopped"] = [x for x in data["stopped"] if x != item]
             changed = True
@@ -161,6 +166,107 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
             changed = True
         if changed:
             _write(path, data)
+
+
+def recovery(top: Path, item: str) -> dict[str, Any]:
+    return _read(_path(top)).get("runner_stops", {}).get(item, {})
+
+
+def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float | None,
+            *, reason: str = "") -> dict[str, Any]:
+    from forge import board_facts, time_records
+
+    key, _, part = item.partition("/")
+    plan = story._plan(top, key) if part else None
+    assigned = task.developer(task.rows(task.sections(plan)).get(part, {})) if plan else None
+    events = [event for event in time_records.read(top, "events") if event.get("item") == item]
+    default_reason, step = {
+        "manual": ("You stopped this item.", f"Run forge land {item} when ready."),
+        "dirty": ("The worktree has uncommitted changes.", f"Commit or hand back the changes, then run forge land {item}."),
+        "conflict": ("The default branch conflicts with this change.", f"Resolve the conflicts, then run forge land {item}."),
+        "routine": ("Forge needs to update this branch before it can continue.", "Wait for Forge to retry."),
+        "owner": ("Forge needs a decision or a check from you.", "Run forge next for the next step."),
+    }[kind]
+    return {"branch": branch, "head": repo.git("rev-parse", "HEAD", cwd=tree), "kind": kind,
+            "reason": reason or default_reason, "next_step": step, "retry_at": now,
+            "recipient_login": assigned or board_facts.person({"events": events}, field="started_by")["login"]}
+
+
+def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int) -> None:
+    record = _record(top, item, branch, tree, "routine", due, reason="Forge could not connect.")
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        if item not in data["stopped"]:
+            data.setdefault("runner_stops", {})[item] = {**record, "retry_count": count}
+            _write(path, data)
+
+
+def maintain(top: Path, now: float) -> float | None:
+    """Classify old parks in place and publish changed records through the repo retry."""
+    from forge import runner_recovery
+
+    path = _path(top)
+    if not path.is_file():
+        return None
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        records = data.setdefault("runner_stops", {})
+        original = records.copy()
+        log = _stop_log(path) if data["told"] else []
+        landed = story.landed_ref(top)
+        for item in dict.fromkeys([*records, *data["stopped"], *data["told"]]):
+            if not repo.ITEM.fullmatch(item) or not _still_waiting(top, item, landed):
+                records.pop(item, None)
+                continue
+            tree = _worktree(top, item)
+            branch = repo.current_branch(tree)
+            if branch == repo.default_branch(top):
+                continue
+            current = records.get(item)
+            signature = data["told"].get(item)
+            if item in data["stopped"]:
+                kind = "manual"
+            elif signature and signature == _sig(top, item, tree):
+                message = _stop_message(top, item, signature, log)
+                if message.startswith(f"{item} is ready; a human merges"):
+                    records.pop(item, None)
+                    continue
+                kind = runner_recovery.classify(message, tree)
+                if current and kind == "routine" and current["kind"] == "owner":
+                    kind = "owner"  # The runner has already used its retry budget.
+            elif current and current["kind"] == "routine" and current["head"] == repo.git(
+                    "rev-parse", "HEAD", cwd=tree):
+                continue
+            else:
+                records.pop(item, None)
+                continue
+            if current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree):
+                continue
+            records[item] = _record(top, item, branch, tree, kind, now if kind == "routine" else None)
+        if records != original:
+            _write(path, data)
+    shared = data.get("shared_stops", {})
+    for item in shared.keys() | records.keys():
+        previous, current = shared.get(item), records.get(item)
+        if previous == current:
+            continue
+        if current and runner_recovery.share(top, item, current):
+            published = current
+        else:
+            if previous:
+                runner_recovery.share(top, item, previous, clear=True)
+            published = None
+        if published != previous:
+            with codex._one_at_a_time(path):
+                latest = _read(path)
+                if published:
+                    latest.setdefault("shared_stops", {})[item] = published
+                else:
+                    latest.get("shared_stops", {}).pop(item, None)
+                _write(path, latest)
+    return min((record["retry_at"] for record in records.values()
+                if record["kind"] == "routine" and record["retry_at"] > now), default=None)
 
 
 @contextlib.contextmanager
@@ -638,7 +744,7 @@ def _answer(top: Path, item: str) -> bool:
         return False
 
 
-def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
+def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False) -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
     from forge import runner
 
@@ -647,7 +753,8 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
     path = _path(top)
     with codex._one_at_a_time(path):
         data = _read(path)
-        if data["told"].get(item) == sig:
+        if (data["told"].get(item) == sig and not exhausted
+                and data.get("runner_stops", {}).get(item, {}).get("kind") != "routine"):
             return
         body = _notice_body(top, item, code, lines)
         chat = body if any(line.startswith("Next: ") for line in body.splitlines()) else (
@@ -655,6 +762,9 @@ def ended(top: Path, item: str, code: int, lines: list[str]) -> None:
         # Publish the notice from this stop before the signature becomes visible to the chat.
         runner._log_append(top, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
+        if exhausted and (saved := data.get("runner_stops", {}).get(item)):
+            saved.update(kind="owner", reason="Forge could not connect after retrying.",
+                         next_step=f"Check the connection, then run forge land {item}.", retry_at=None)
         _write(path, data)
     title = item
     if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":

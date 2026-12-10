@@ -120,7 +120,25 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
         trees = story.worktrees(top)
         for branch in branches:
-            if (folder := trees.get(branch)) is not None and folder != top:
+            if (folder := trees.get(branch)) is not None:
+                if os.environ.get("FORGE_RUNNER") and folder != top and (folder / "forge.toml").is_file():
+                    from forge import runner_recovery
+
+                    saved = stops.recovery(top, item)
+                    pin = repo._pin((folder / "forge.toml").read_text(encoding="utf-8"))
+                    default_pin = repo._pin(story.show(top, story.landed_ref(top), "forge.toml") or "")
+                    if saved.get("kind") == "routine" or repo._older(pin, default_pin):
+                        lock = round_notes.land_lock(top, item)
+                        if lock is None:
+                            repo.refuse(REFUSALS["item_locked"], item=item)
+                        with lock, stops.track_refusal(top, item, folder):
+                            state = repo.read_state(item, folder) or {}
+                            close.check_stop(item, state, folder)
+                            if not stops.stopped(top, item) and not codex.record(top, item).get("question"):
+                                head = saved.get("head") or repo.git("rev-parse", "HEAD", cwd=folder)
+                                runner_recovery.update_branch(folder, item, branch, head)
+                if folder == top:
+                    break
                 if command := checkout_command(folder):
                     _release_lock()
                     return subprocess.run([*command, *args], cwd=folder, env=repo.uv_env()).returncode
