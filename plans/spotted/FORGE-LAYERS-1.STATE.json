@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_runner_recovers_by_itself.py\tThe Linux pull request run timed out after the repair stopped, and the test passed on its own.",
+      "kind": "edge",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 73,
+      "text": "The Linux pull request run timed out after the repair stopped, and the test passed on its own.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/STATE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\tsrc/forge/repo.py\tSimpler: unused `datetime, timezone` import left in repo.py by the conflict repair \u2192 delete it",
       "kind": "simplify",
       "path": "src/forge/repo.py",

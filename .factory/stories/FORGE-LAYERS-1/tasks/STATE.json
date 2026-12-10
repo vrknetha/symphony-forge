@@ -37,17 +37,23 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b8d2c2abde71f67a2cb94a09ba59ae038f212cfcf75924c4e2bb4afd52f003f3",
+    "branch_diff": "262fa97f7160b3b46ba2b6e9f780cf75040423e03f22629469c6c23fa3665d04",
     "changed": "cd7f019fd71165220d298b50b064591a9eaefb9c2882e18bf18a34c35bb0a962",
-    "commit": "369ca5fe2653e8531d4d7a3191ce399ab785f8a8",
-    "dismissals": [],
+    "commit": "7084555d186852285e9a6dd9d1a3f05ac0065908",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
     "family": "claude",
     "finding_numbers": {
       "1": 2
     },
     "findings": [
       {
-        "body": "Gain 1, Work 1, Harm 1\nThe conflict repair kept both sides of the import hunk. `from contextvars import ContextVar` is needed by `_land_command` (src/forge/repo.py:68). Nothing in repo.py uses `from datetime import datetime, timezone` (src/forge/repo.py:21): a search of the file finds only the import line. The clock it used to serve, `now()`, now lives in `src/forge/state/item_records.py:68-70`, which imports datetime itself. The standards say to \"Remove what your own change left unused\". Delete line 21. Nothing breaks if it stays.",
+        "body": "Gain 1, Work 1, Harm 1\nNot fixed. `src/forge/repo.py:21` still has `from datetime import datetime, timezone`. A search of repo.py finds the names only on that import line. The clock it served, `now()`, now lives in `src/forge/state/item_records.py:68-70`, which imports datetime itself. The standards say \"Remove what your own change left unused\". Delete line 21. Nothing breaks if it stays. It was already recorded as lived with.",
         "file": "src/forge/repo.py",
         "gain": 1,
         "harm": 1,
@@ -57,12 +63,12 @@
         "work": 1
       }
     ],
-    "id": "2f7ad9b1-9c61-4272-9876-f86df386bf11",
+    "id": "48b7fd48-7ee9-4640-9904-edfb79d67505",
     "last_finding_number": 2,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T21:47:28.762681+00:00",
@@ -108,6 +114,10 @@
       "at": "2026-12-10T03:27:25.187529+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:31:05.110031+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
