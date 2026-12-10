@@ -534,7 +534,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         round_number: int | None = None,
         on_thread: Callable[[str], None] | None = None,
         coordinator_notes: Callable[[], list[str]] | None = None,
-        same_thread: bool = False) -> dict[str, Any]:
+        same_thread: bool = False, ephemeral: bool = False) -> dict[str, Any]:
     """Run the prompt as one turn in the checkout: on the conversation `thread` when Codex can
     resume it, else on a new one, and name the conversation `name`. A new one gets `fresh_prompt`
     when supplied. `fresh` says why it starts, and the conversation is recorded with the story's
@@ -567,6 +567,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                            **{OVERRIDES[key]: value for key, value in chosen.items()}} if chosen else
                           settings(config, kind)),
                "thread": thread, "read": read, "archive": archive_thread, "kind": kind,
+               "ephemeral": ephemeral,
                "hooks": FORGE_HOOKS}
     if not (read or archive_thread or attach_request):
         request["fast"] = fast_needed(checkout, item, kind, config)

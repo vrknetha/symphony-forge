@@ -300,7 +300,9 @@ To ask Codex, Claude or Gemini (for example a stronger model or a second opinion
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
-Gemini asks use high when no effort is set. Forge keeps any configured ask effort.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
+Gemini asks use high when neither the flag nor the chosen entry sets effort.
+Follow-up questions resume in the same checkout and model family. Use `--new` to start fresh.
 It runs one read-only turn in an agent place and prints the answer.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
