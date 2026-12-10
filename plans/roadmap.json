@@ -1058,6 +1058,11 @@
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
       "order": 137
+    },
+    {
+      "key": "FORGE-FULLRUNSTART-1",
+      "title": "Start overdue nightly full tests automatically",
+      "order": 139
     }
   ],
   "epics": [

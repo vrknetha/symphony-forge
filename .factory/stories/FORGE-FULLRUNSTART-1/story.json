@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-FULLRUNSTART-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-10T05:48:48.050618+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Start overdue nightly full tests automatically",
+  "touch_tracking": true,
+  "touches": 0
+}
