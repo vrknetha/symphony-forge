@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_new_work_uses_published_default.py\tThe CI runner exited before it wrote the plan commit in the published settings test.",
+      "kind": "bug",
+      "path": "tests/test_new_work_uses_published_default.py",
+      "line": 129,
+      "text": "The CI runner exited before it wrote the plan commit in the published settings test.",
+      "from": "worker",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/merge.py\tGate: Shipped merge guide still says forge merge stops after five moves",
       "kind": "edge",
       "path": "src/forge/merge.py",
