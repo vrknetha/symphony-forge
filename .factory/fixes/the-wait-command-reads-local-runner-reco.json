@@ -81,12 +81,12 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/stops.py",
     "tests/test_runner_wait_for_stop.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T16:32:10.491609+00:00",
@@ -109,13 +109,18 @@
     {
       "at": "2026-12-10T18:49:09.893259+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T21:13:36.051475+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "322ab5c1-7b00-400b-99b2-3722543ddee1",
-    "head": "db2ecc269de9000fc3ff1ba277d88ba42a406503",
+    "close": "463e0066-e016-47d4-b176-d0577a372263",
+    "head": "3abdd9b7ae2815753b3e5485eb9d6ef603be0eed",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "The wait command reads local runner records and can report that no work is left while a teammate\u2019s story part is blocked.",
