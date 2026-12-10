@@ -954,7 +954,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         else conflict_base or repo.git("merge-base", review_base, head, cwd=top))
         summary, filtered_base = autoreview.hide_generated(
             tree, review_start, "HEAD",
-            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head)
+            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head,
+            adoption=(state["base"], cfg) if not signoff_prompt and state.get("kind") == "adopt" else None)
         prompt += summary
         review_base = filtered_base or review_base
         # The worker brief's standards page, as rules; a prompt file keeps it out of argv.
