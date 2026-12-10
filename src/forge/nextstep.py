@@ -199,8 +199,8 @@ def next_step(args: Any) -> int:
 
 
 def startable(top: Path) -> list[str]:
-    """Parts offered by the same report as the context hook."""
-    return [line.split()[4] for line in _report(top)
+    """Parts the background runner can start."""
+    return [line.split()[4] for line in _report(top, automatic=True)
             if line.startswith("Next: forge task start ")]
 
 
@@ -263,7 +263,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
             facts: dict[str, Any] | None = None,
             story_lines_by_key: dict[str, list[str]] | None = None,
-            offered: dict[str, str] | None = None) -> list[str]:
+            offered: dict[str, str] | None = None, *, automatic: bool = False) -> list[str]:
     """The lines `forge next` prints."""
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
@@ -315,7 +315,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             continue
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
-        found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals, history, readiness, offered)
+        found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals,
+                              history, readiness, offered, automatic=automatic)
         if story_lines_by_key is not None:
             story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
@@ -615,7 +616,8 @@ def _blocker(top: Path, key: str, ref: str, problem: str, readiness: dict[str, A
 def _story(top: Path, key: str, path: Path | None, text: str,
            title: str, trees: dict[str, Path], merged_prs: set[str], prs: dict[str, dict[str, Any]],
            refusals: dict[Path, str], history: dict[str, Any] | None = None,
-           readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None
+           readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None,
+           *, automatic: bool = False,
            ) -> tuple[list[str], list[dict[str, Any]]]:
     """A story's lines, and its tasks' states."""
     from forge import workqueue
@@ -723,9 +725,13 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     waiting = [line for _, error in admission.values() if error for line in str(error).splitlines()
                if not line.startswith("Next: forge task start ")]
     assignments = {row["id"]: developer(row) or owner(text) for row in doc["tasks"]}
-    if any(assignments[name] for name in ready) and (login := github_login(top)):
+    if automatic and any(not assignments[name] for name in ready):
+        if not approval.runner_is_approver(top, key, story.json_of(saved).get("approval") or {}):
+            ready = [name for name in ready if assignments[name]]
+    login = github_login(top) if any(assignments[name] for name in ready) else None
+    if login or automatic:
         ready = [name for name in ready
-                 if not assignments[name] or assignments[name].casefold() == login.casefold()]
+                 if not assignments[name] or assignments[name].casefold() == (login or "").casefold()]
         ready.sort(key=lambda name: not assignments[name])
     reread = _next_round(key, notes, doc_hash, title, required, text, path or top)
     if readiness is not None:
