@@ -1,6 +1,13 @@
 {
   "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
   "branch": "fix/the-pull-request-check-sends-its-error-m",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ff6-0a7c-7582-8ad5-9d5bba91c6a1",
+    "head": null,
+    "start": "f301c9d6ba7af8365e8168cdd9a349ba29046b39"
+  },
   "done_when": "A failed pull request check shows the reason in its own CI step and still publishes the required failure status.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
