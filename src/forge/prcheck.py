@@ -125,7 +125,7 @@ jobs:
         run: exit 1
 <npm-cache><node><test-install><browser-packages>      - run: <test>
         if: steps.parent-tests.outputs.reuse != 'true'
-
+<screens-upload>
   tests-passed:
     # Skipped jobs can satisfy a required check. Use its name only on events that run it.
     needs: [docs-check, tests]
@@ -820,7 +820,17 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     template = template.replace("      - run: <test>\n",
         "      - run: <test>\n        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
-    workflow = (template.replace("<full-triggers>", full_triggers)
+    workflow = (template.replace("<screens-upload>", """\
+      - name: Upload render screenshots
+        if: success() && github.event_name == 'pull_request' && steps.parent-tests.outputs.reuse != 'true' && hashFiles('.forge/screens/*.png') != ''
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: forge-screens-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}-${{ env.FORGE_GROUP }}
+          path: .forge/screens/*.png
+          include-hidden-files: true
+""" if not source else "")
+                .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
                 .replace("<browser-packages>", browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))

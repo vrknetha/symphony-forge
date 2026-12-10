@@ -132,6 +132,27 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     return None
 
 
+def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
+    """Run new work from published Forge source without changing the invoking checkout."""
+    from forge import runner
+
+    with tempfile.TemporaryDirectory(prefix="forge-start-") as folder:
+        repo.git("worktree", "add", "--detach", "-q", folder, base, cwd=top)
+        try:
+            command = checkout_command(Path(folder))
+            assert command is not None
+            env = {**repo.uv_env(), "FORGE_START_BASE": base, "FORGE_FROM_CHECKOUT": str(top / "src"),
+                   "FORGE_NO_RUNNER": "1"}
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(Path(folder) / "src"), env.get("PYTHONPATH"))))
+            status = subprocess.run([*command, *args], cwd=top, env=env).returncode
+        finally:
+            repo.git("worktree", "remove", "--force", folder, cwd=top)
+    # The background runner must outlive this temporary source checkout.
+    if status == 0:
+        runner.wake(top)
+    return status
+
+
 def land(args: argparse.Namespace) -> int:
     words = ["--all"] if getattr(args, "all", False) else list(args.item)
     for option in ("tool", "note"):
