@@ -822,7 +822,8 @@ def fix_start(args: argparse.Namespace) -> None:
     problem = re.sub(r"[^a-z0-9]+", "-", why.lower()).strip("-")
     if any(re.fullmatch(r"find-the-problem-to-solve(?:-\d+)?", value) for value in (problem, slug)):
         refuse(REFUSALS["fix_placeholder"])
-    main = main_ref()
+    top = repo.root()
+    main = main_ref() if getattr(args, "parent", None) else repo.start_base(top)
     taken = {ref.split("/fix/", 1)[1] for ref in git(
         "for-each-ref", "--format=%(refname)", "refs/heads/fix/", "refs/remotes/origin/fix/",
         "refs/tags/forge-start/fix/").splitlines()}
@@ -830,7 +831,6 @@ def fix_start(args: argparse.Namespace) -> None:
     while name in taken or _merged(main, name):
         n += 1
         name = f"{slug}-{n}"
-    top = repo.root()
     base, parent = main, None
     if branch := getattr(args, "parent", None):
         where = story.worktrees(top).get(branch)
