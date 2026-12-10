@@ -1,0 +1,22 @@
+{
+  "base": "3f43bde8d28a7f88c40bdf3f726eb2099e65e3f9",
+  "branch": "fix/a-dropped-connection-in-that-final-step",
+  "done_when": "After a connection drop during final GitHub updates, rerunning close for the same revision resumes from the saved result and reports Ready after the required checks are confirmed, without running another review.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "tests/test_close.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T05:49:21.124332+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A dropped connection in that final step can leave a reviewed and tested item without a Ready record."
+}
