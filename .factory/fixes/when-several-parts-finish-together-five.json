@@ -13,13 +13,80 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_merge_finishes_after_six_clean_default_updates() in tests/test_merge_finishes_after_many_default_updates.py",
+      "file": "tests/test_merge_finishes_after_many_default_updates.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when: tests/test_merge_finishes_after_many_default_updates.py::test_1_merge_finishes_after_six_clean_default_updates",
+      "work": 2
+    },
+    {
+      "area": "merge() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 374,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Shipped merge guide still says forge merge stops after five moves",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d2845216356c529a86a615cc94cb524916d68c1e68a5d4a6955a1743b876b0a0",
+    "changed": "50843b5644683114e5f4386fb8e97ab556182de4aacd00e2957a223a9e336239",
+    "commit": "d5995686904908abda4bc44fe7523c043a41a79f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - in a CI-test repo where several parts merge together, forge merge loops across more than five default-branch updates and must reuse passing checks when incoming changes still qualify while requiring fresh CI checks when a later update invalidates reuse.\nThe Done-when test at tests/test_merge_finishes_after_many_default_updates.py:9-10 only runs check_merge_during_default_updates(env, tmp_path, \"overlap\", 6), which replaces checks = [\"tests\", \"forge-pr-check\"] with checks = [\"forge-pr-check\"] (tests/test_merge_rechecks_new_default_commits.py:41-42). Because src/forge/merge.py:136 returns False from _reuse_checks() whenever no check other than forge-pr-check is configured, the test never enters check reuse or CI fresh-check waiting; it only runs local verify.py retests on every move and replies with GREEN for every commit (tests/test_merge_refreshes_behind_base.py:64). Meanwhile, the existing suite named in the unchecked Proof list note (tests/test_merge_skips_ci_without_overlap.py:22-163) advances main only once before forge merge for every reuse case (disjoint, disjoint-pytest, npm), and its only multi-move case (second-move, lines 80-86 and 103-137) makes two non-reusable moves (uv.lock then pytest.ini). All tests would therefore still pass if merge.py disabled check reuse after the first pass or after five moves, or failed to switch from reused checks to fresh CI checks on a later overlapping update. Extend test_1_merge_finishes_after_six_clean_default_updates (for example via parametrized CI-mode cases) to prove >5 clean default-branch updates both reusing passing checks when they still apply and requiring fresh CI checks when they do not.",
+        "file": "tests/test_merge_finishes_after_many_default_updates.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 9,
+        "priority": "P1",
+        "title": "Test: Done when: tests/test_merge_finishes_after_many_default_updates.py::test_1_merge_finishes_after_six_clean_default_updates",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - a coordinator reading the shipped merge reference expects forge merge to stop after five default-branch moves and prompt a rerun, contradicting the updated command behavior.\nThis change removes REFUSALS[\"base_moved\"] and the five-move loop cap at src/forge/merge.py:374 and checks stops.stopped(top, item) on each pass (src/forge/merge.py:364-366). Under this repository's review rules, changed command behavior or steps for coordinators require a matching update in the shipped coordinator skill templates. However, src/forge/templates/settings-reference.md:125-126 (linked from src/forge/templates/skill.md:347 and copied by forge sync to .claude/skills/forge/settings-reference.md:125-126 and .codex/skills/forge/settings-reference.md:125-126) still states: \"After five further moves, Forge stops and gives `forge merge <item>` as the next step.\" Update src/forge/templates/settings-reference.md:125-126 to match the removed five-move limit and per-pass stop check, and run forge sync to refresh both host copies.",
+        "file": "src/forge/merge.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 374,
+        "priority": "P1",
+        "title": "Gate: Shipped merge guide still says forge merge stops after five moves",
+        "work": 1
+      }
+    ],
+    "id": "4fe668a5-7271-4963-99ef-4a7334917684",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/merge.py",
     "tests/test_merge_rechecks_new_default_commits.py",
     "tests/test_merge_skips_ci_without_overlap.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T09:50:34.645281+00:00",
@@ -29,6 +96,10 @@
       "at": "2026-12-10T09:52:33.422867+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:03:53.291931+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
