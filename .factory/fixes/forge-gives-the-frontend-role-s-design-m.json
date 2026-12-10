@@ -26,33 +26,46 @@
       "security": false,
       "title": "Adding two lines to src/forge/templates/skill.md exceeds its 63,000-byte budget",
       "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 372,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Trimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6eda84b3f50ca32676a6f001b0fc7d63bab522760105d2663e9080dfaad7eb91",
-    "changed": "74b0f4438d9d131a92c310e65bcdfecb110295999231b4004fe1953ed6c6f5d5",
-    "commit": "0a8b58eef63573e5b9a8b6b1db514e207f8cbb63",
+    "branch_diff": "f04d3f3bce8b211bf8f595a5c9947666d2810d17cad18c73581bdaccaea8592e",
+    "changed": "13e18b401769b46be28260c392dcce14f57f99ed8c44b7a231fa164cb56693a7",
+    "commit": "e04b1327d5ff23b89998bd72159eaef2c54c3d56",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Scale\nCase: normal use - every routine coordinator session loads src/forge/templates/skill.md and the test suite enforces its byte cap.\nThe two lines added at src/forge/templates/skill.md:375-376 grow the file from 62,984 bytes (at commit f941fb333318193b7f875313ba34bb3c68c61e61) to 63,171 bytes, which is 171 bytes over the 63,000-byte limit checked by tests/test_prompt_template_byte_limits.py:7-14 (test_1_routine_prompt_templates_fit_their_byte_limits). Trim at least 171 bytes from src/forge/templates/skill.md (keeping the concise --tool claude frontend note while leaving details in settings-reference.md) so the byte-limit test passes.",
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the repository test suite or PR CI after editing src/forge/templates/skill.md.\nCommit e04b1327d5ff23b89998bd72159eaef2c54c3d56 fixed the 63,000-byte budget failure (src/forge/templates/skill.md is now 62,965 bytes), but shortened line 372 from `The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.` to `The coordinator runs in Claude Code, Codex or Antigravity.`. `tests/test_tools_guide.py:30-40` (`test_9_synced_guides_explain_tools_and_the_session_handoff`) asserts that `\"the app the developer opens\"` appears in the `## Tools` section of the synced guide (line 34), so that test now fails deterministically. Restoring `The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.` at `src/forge/templates/skill.md:372` adds 24 bytes (62,989 bytes total), keeping both `tests/test_tools_guide.py` and `tests/test_prompt_template_byte_limits.py` passing.",
         "file": "src/forge/templates/skill.md",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 2,
-        "line": 375,
+        "line": 372,
         "priority": "P1",
-        "title": "Adding two lines to src/forge/templates/skill.md exceeds its 63,000-byte budget",
+        "title": "Trimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
         "work": 1
       }
     ],
-    "id": "d7585495-19bc-48f6-8c64-0aae6b07e52e",
-    "last_finding_number": 1,
+    "id": "3b201015-572b-4350-95d1-65b8028fb2c9",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 2,
@@ -62,7 +75,7 @@
     "src/forge/worker.py",
     "tests/test_design_route.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:44:19.343614+00:00",
@@ -81,6 +94,10 @@
       "at": "2026-12-10T14:30:14.214417+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:37:12.406558+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

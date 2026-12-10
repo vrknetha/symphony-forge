@@ -10,6 +10,17 @@
       "item": "forge-gives-the-frontend-role-s-design-m",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTrimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 372,
+      "text": "Trimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
+      "from": "review",
+      "item": "forge-gives-the-frontend-role-s-design-m",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
