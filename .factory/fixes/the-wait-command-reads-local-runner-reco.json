@@ -56,28 +56,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "282679fe5d63a4b34d9d5f7516077fd476f809280d3386fe8e9d217fc3dd1fe6",
-    "changed": "e092cd93fbe5ae00a79632dde1239e16bd8f8fdc6390322de8179c2348f31e4f",
-    "commit": "4db1fc05d560308dc06ddff13a35684ec6b000b0",
+    "branch_diff": "18487ce13f4708200c3add6960382ffa2085d67ecaa200e110219585232fcb8f",
+    "changed": "93eefa3d0f63f51386ba571395330391fe10bac879a4f6104c687656d64b1bd5",
+    "commit": "660074442f9a1523279347f8704fa05932b25aef",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository test suite (`tests/test_short_guide.py::test_5_delivered_working_style_and_mechanical_brief`) on a fresh client repo after `forge init` fails against the synced `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`.\nCommit `4db1fc05d` shortened `src/forge/templates/skill.md` to fit under the 63,000-byte limit (now 62,997 bytes), rewriting two lines inside `### Working style`:\n- `src/forge/templates/skill.md:22` changed `repo, the approved plan, or a recorded decision` to `repo, approved plan, or recorded decisions`.\n- `src/forge/templates/skill.md:31` changed `when every open item needs the owner or no work is left` to `when all work is done or needs the owner`.\n`tests/test_short_guide.py:118-128` explicitly asserts both exact substrings (`\"repo, the approved plan, or a recorded decision\"` at line 123 and `\"when every open item needs the owner or no work is left\"` at line 126) in the `### Working style` section of both delivered `SKILL.md` guides, so this repair edit breaks the test suite. Keep both phrases intact and recover the needed bytes elsewhere in `src/forge/templates/skill.md`.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 22,
-        "priority": "P1",
-        "title": "Trimming skill.md removes working-style phrases checked by test_short_guide.py",
-        "work": 1
-      }
-    ],
-    "id": "fbe5353b-e68d-4a78-8b01-b1569369517d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ebb70d80-acba-4c47-a074-f89b100524f1",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -86,7 +72,7 @@
     "src/forge/stops.py",
     "tests/test_runner_wait_for_stop.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T16:32:10.491609+00:00",
@@ -114,6 +100,10 @@
       "at": "2026-12-10T21:13:36.051475+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T21:16:37.220671+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
