@@ -54,12 +54,12 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_pull_request_review_pending.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T12:37:12.834150+00:00",
@@ -73,13 +73,18 @@
     {
       "at": "2026-12-10T12:47:24.941571+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:28:56.900018+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "26dc0dedae4e37bfd01afbff92fe03991a465ad1",
+    "close": "9e3ce51e-4010-420d-8b7e-589716fbafe2",
+    "head": "2f97723dd54d146896a3762832577e007054c792",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The pull request check sends its error message to a file, so its own CI step shows only the exit code and coordinators may rerun the check locally to find the reason.",
