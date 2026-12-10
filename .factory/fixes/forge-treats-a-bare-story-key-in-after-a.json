@@ -2,6 +2,13 @@
   "allow_large": "Owner approved: every reader of the After list must share the new whole-story meaning, so the change spans 8 files",
   "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
   "branch": "fix/forge-treats-a-bare-story-key-in-after-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f52-6b0f-7e91-9a1b-f04e3068578f",
+    "head": null,
+    "start": "f0e777b074026f532d06e158baee842969c23269"
+  },
   "done_when": "A plan with a bare key for another story passes dependency validation and its part waits for every part of that story to merge, as documented in the plan format guide.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
