@@ -1,6 +1,13 @@
 {
   "base": "61198827ef93ea822c6f76940e2be6a696416ab3",
   "branch": "fix/forge-skips-the-rerun-when-a-merged-fix",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2619c-fa47-7c81-a4ee-9ddacf08e9f5",
+    "head": null,
+    "start": "89bae80a01335182ea1ed8cfd9250e8eefa7cda6"
+  },
   "done_when": "When any Forge fix merges while the latest full run on the default branch is red, Forge automatically starts a new full run on that branch.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
