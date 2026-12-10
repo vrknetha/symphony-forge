@@ -1,6 +1,13 @@
 {
   "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
   "branch": "fix/when-a-teammate-lands-unrelated-work-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2600d-0b39-7062-ad92-1299bb5fa92d",
+    "head": null,
+    "start": "00eda40b64b1a0b280c7119b03510bfb9cc18c95"
+  },
   "done_when": "In new and upgraded repos, only the story approver\u2019s runner starts a waiting part with a blank Developer cell unless forge assign gives it to someone else, even when landing unrelated work wakes another runner, and already-started parts keep running as before.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
