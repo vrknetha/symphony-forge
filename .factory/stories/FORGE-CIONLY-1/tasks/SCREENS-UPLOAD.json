@@ -8,8 +8,97 @@
     "start": "67cac6c502cb79a780997dca5c75288fcb00b08b"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "ships() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 823,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "test_1_ci_workflow_installs_the_pin_and_runs_change_tests() in tests/test_testplace_workflow.py",
+      "file": "tests/test_testplace_workflow.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 113,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Hosted screen proof",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/close-reference.md",
+      "file": "src/forge/templates/close-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 365,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: reviewer receives CI screenshots (SCREENS-REVIEW)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d0d454320ef043b68850f566c4756b92a4879e41ed8867bf99ca40f6a825b16c",
+    "changed": "9f0609237de433d31eb02ecca9c6c9c82b4207595540c071aa1118271f2994d6",
+    "commit": "803b294c952a59e3708762ffb556b4945f4a887c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate. The branch's last commit (803b294c9 'Update the generated close guides') has no Functional check: paragraph. Forge's own scan reports: 'None: the worker's last commit message has no Functional check: paragraph.' The functional-check text in the proof list says what happened: it rendered workflows for one-group, grouped, local-test and Forge-source clients. It also says that 'actual upload and PNG download still need the hosted pull request'. So the user-facing path for Done-when 3 (a passing CI test group uploads PNGs and they can be downloaded) was not exercised. The required paragraph is also missing from the last commit.\nCase: normal use - every close of this user-facing part needs a functional check in its last commit message that walks the upload the way a client's PR would.",
+        "file": "src/forge/prcheck.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 823,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate. The Tests cell for SCREENS-UPLOAD names 'Hosted screen proof', and the plan says to 'Prove the upload contract with a hosted pull request on a fresh client fixture whose configured required command already runs the screen check.' The proof list says this proof is missing: 'Worker stops at its local commit under the no-push rule.' The only automated proof is tests/test_testplace_workflow.py:113-118, which checks the rendered YAML for the artifact name string and the path/include-hidden-files lines. That test still passes if GitHub rejects the step, if hashFiles('.forge/screens/*.png') does not match files in the hidden folder, if the if: guards on src/forge/prcheck.py:825 are wrong, or if no artifact is ever produced. These are the behaviours the hosted proof exists to check: one artifact per producing group named with the event's PR number, head, base and attempt; downloadable PNGs; and no upload from an empty group or a group that reuses proof. Because the step has continue-on-error: true, a broken upload stays silent and green on every client PR.\nCase: normal use - a CI-test client with checkScreen in its PR command merges a screen change, and no screenshots are uploaded for SCREENS-REVIEW to consume.",
+        "file": "tests/test_testplace_workflow.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 113,
+        "priority": "P1",
+        "title": "Gate: Hosted screen proof",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nDone-when 3's main case ('the reviewer gets them without a laptop run') needs SCREENS-REVIEW, which the story assigns to download and match artifacts in close. That task's code is not on this branch or the default branch. Meanwhile src/forge/templates/close-reference.md:365-372 and src/forge/templates/brief.md:562-563 already describe close waiting for CI tests and using the CI screenshots, as the plan's Notes direct. Owner: SCREENS-REVIEW.",
+        "file": "src/forge/templates/close-reference.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 365,
+        "priority": "P2",
+        "title": "Later: reviewer receives CI screenshots (SCREENS-REVIEW)",
+        "work": 1
+      }
+    ],
+    "id": "0cc40f0b-f03a-4ca4-b7e7-228273d2ddf9",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T00:29:11.085574+00:00",
@@ -19,6 +108,10 @@
       "at": "2026-12-10T00:30:58.140284+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T00:50:25.502969+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

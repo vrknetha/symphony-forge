@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tGate: functional check\tFORGE-CIONLY-1/SCREENS-UPLOAD",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 823,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-CIONLY-1/SCREENS-UPLOAD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_testplace_workflow.py\tGate: Hosted screen proof\tFORGE-CIONLY-1/SCREENS-UPLOAD",
+      "kind": "bug",
+      "path": "tests/test_testplace_workflow.py",
+      "line": 113,
+      "text": "Gate: Hosted screen proof",
+      "from": "blocking",
+      "item": "FORGE-CIONLY-1/SCREENS-UPLOAD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
