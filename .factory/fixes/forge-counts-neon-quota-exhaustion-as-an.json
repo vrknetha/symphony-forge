@@ -1,0 +1,24 @@
+{
+  "base": "052658b09242048e775c5a8d7931335361c1f37f",
+  "branch": "fix/forge-counts-neon-quota-exhaustion-as-an",
+  "done_when": "At setup for new clients and on upgrade for existing clients, close reports a quota or usage limit switch in one line and continues with the next allowed reviewer that did not build any round, without spending a failed review attempt. A close test also confirms that \u201cfinding 0 has invalid body\u201d still triggers the existing unreadable review fallback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/review_retry.py",
+    "tests/test_close_backup_reviewer.py",
+    "tests/test_close_waits_for_review_rate_limits.py",
+    "tests/test_land_recovers_routine_stops.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T00:47:33.683957+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge counts Neon quota exhaustion as an unfinished review, so close stops after two tries and the coordinator has to rerun it by hand. The existing unreadable review fallback matches \u201cfinding 0 has invalid body\u201d when the review settings allow a switch."
+}
