@@ -369,7 +369,7 @@ next, and status, numbers and uncertainty kept exact.
 
 ## Tools
 
-**Who does what.** The coordinator runs in Claude Code, Codex or Antigravity.
+**Who does what.** The coordinator is the app the developer opens (Claude Code, Codex or Antigravity).
 One tool takes all work. With `tools = "both"` (default), `workers` chooses the builder.
 Use `--tool` to choose an item's [builder family](settings-reference.md#worker-models-and-routing).
 
