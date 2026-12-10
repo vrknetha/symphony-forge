@@ -226,6 +226,8 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
 
 def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> None:
     """Keep the worker's identity in its existing committed state, before it can start work."""
+    if repo.merge_open(checkout):
+        return  # The local chat record is already saved. Git cannot commit a path during a merge.
     saved = record(checkout, item) if saved is None else saved
     state = repo.read_state(item, checkout) or {}
     chat = state.get("chat", {})
@@ -601,7 +603,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         require_trust(checkout)
     root = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
                          cwd=checkout)).resolve().parent
-    config = routing.routed(checkout, repo.config(checkout))
+    config = routing.routed(checkout, repo.config(checkout, ref="HEAD" if repo.merge_open(checkout) else None))
     chosen = (repo.design_models(config, "codex") if design else None)
     request = {"cwd": str(checkout), "root": str(root), "name": name, "prompt": prompt, "sandbox": sandbox,
                "config": ({} if archive_thread or attach_request else

@@ -172,6 +172,9 @@ def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
 
 
 def land(args: argparse.Namespace) -> int:
+    if os.environ.get("FORGE_RUNNER"):
+        # The item checkout selects Forge's version. Keep it free for removal during land.
+        os.chdir(machine.main_checkout(Path.cwd()))
     words = ["--all"] if getattr(args, "all", False) else list(args.item)
     for option in ("tool", "note"):
         if (value := getattr(args, option, None)) is not None:
