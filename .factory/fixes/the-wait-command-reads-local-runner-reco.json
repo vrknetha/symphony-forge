@@ -13,12 +13,79 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_claim() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 484,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Read-only wait receipt erases reported remote stops on local updates",
+      "work": 1
+    },
+    {
+      "area": "_published_parts() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 557,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Remote merge-conflict wait directs the owner to forge close instead of forge work",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3b2f1c5a4c17026362621506564b23c4ab19cca28a2b0ea0ee7ec4c90aee9850",
+    "changed": "79d6d4495398249eadc3c3303cb3629588a40da104e5f388eb56a774631db3e9",
+    "commit": "d4f27095cf1e9e49006e6207dc0033da922fe288",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a sandboxed coordinator running `forge next --wait` with a read-only `.git/forge` directory reports a teammate stop into `.forge/wait/runner.json`, then receives any local stop, merge, or failure on a fast poll between 30-second remote refreshes; the receipt write drops `remote_reported` and the next refresh re-reports the same teammate stop.\nIn src/forge/stops.py:431-435, `_claim` loads `saved[\"reported\"]` and `saved[\"landed_commit\"]` from `receipt` into `data`, but never loads `saved[\"remote_reported\"]`. On ticks between `FORGE_RUNNER_PASS` refreshes where `remote is None` (src/forge/stops.py:577-580), any local change sets `changed = True` and line 484 writes `\"remote_reported\": data.get(\"remote_reported\", {})`, overwriting `receipt`'s saved remote stops with `{}` (or stale read-only `runner.json` state). On line 454, reading only `saved.get(\"remote_reported\", {})` when `receipt` has not yet recorded `remote_reported` also ignores remote stops already recorded in `.git/forge/runner.json` before entering a read-only sandbox.",
+        "file": "src/forge/stops.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 484,
+        "priority": "P1",
+        "title": "Read-only wait receipt erases reported remote stops on local updates",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a teammate's story part stops in close on a merge conflict, recording an open `merge conflict` owner wait on its pull request (src/forge/close.py:233-238); a running `forge next --wait` prints `Next: forge close <item>`, which fails with the same conflict refusal instead of resolving the conflict.\nIn src/forge/stops.py:556-558, the `else` branch handles `person_waits`'s `conflict` wait with `step = \"forge close {item}\"`. Elsewhere in Forge, merge conflicts direct the user or agent to `forge work {item}` (src/forge/nextstep.py:60 and `close.REFUSALS[\"conflict\"][1]` at src/forge/close.py:34-35), because `close` refuses on merge conflicts while `work` opens and resolves them (src/forge/worker.py:983).",
+        "file": "src/forge/stops.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 557,
+        "priority": "P1",
+        "title": "Remote merge-conflict wait directs the owner to forge close instead of forge work",
+        "work": 1
+      }
+    ],
+    "id": "43f1a929-d35a-4044-8e14-87194f1657c3",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/stops.py",
     "tests/test_runner_wait_for_stop.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T16:32:10.491609+00:00",
@@ -28,6 +95,10 @@
       "at": "2026-12-10T16:37:49.931600+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:53:29.757125+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

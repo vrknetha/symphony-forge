@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/stops.py\tRead-only wait receipt erases reported remote stops on local updates",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 484,
+      "text": "Read-only wait receipt erases reported remote stops on local updates",
+      "from": "review",
+      "item": "the-wait-command-reads-local-runner-reco",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tRemote merge-conflict wait directs the owner to forge close instead of forge work",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 557,
+      "text": "Remote merge-conflict wait directs the owner to forge close instead of forge work",
+      "from": "review",
+      "item": "the-wait-command-reads-local-runner-reco",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
