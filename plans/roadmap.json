@@ -980,8 +980,8 @@
       "order": 137
     },
     {
-      "key": "FORGE-SLACK-1",
-      "title": "Forge coordinators can reach each other through Slack",
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
       "order": 138
     },
     {
@@ -1042,6 +1042,16 @@
     {
       "key": "FORGE-SOURCES-1",
       "title": "Maintain the Forge guide and release version in one place each",
+      "order": 137
+    },
+    {
+      "key": "FORGE-SLACK-1",
+      "title": "Forge coordinators can reach each other through Slack",
+      "order": 138
+    },
+    {
+      "key": "FORGE-PRTEST-1",
+      "title": "Catch more test failures before they reach main",
       "order": 137
     }
   ],
