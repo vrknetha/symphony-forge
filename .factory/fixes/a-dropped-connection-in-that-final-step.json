@@ -1,6 +1,13 @@
 {
   "base": "3f43bde8d28a7f88c40bdf3f726eb2099e65e3f9",
   "branch": "fix/a-dropped-connection-in-that-final-step",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25e80-9fb4-7621-8076-ebec2955cff1",
+    "head": null,
+    "start": "6470df30c9f4b9e1e54baceea61a6cb8c3f9d265"
+  },
   "done_when": "After a connection drop during final GitHub updates, rerunning close for the same revision resumes from the saved result and reports Ready after the required checks are confirmed, without running another review.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
