@@ -11,7 +11,7 @@
   "done_when": "After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge, and forge work hands an already unfinished merge back to the builder before land can load conflicted code, with a plain message naming the remaining files if recovery fails.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -150,10 +150,11 @@
     "round": 6
   },
   "touch_ids": [
-    "02de03ede243949a43c25b08"
+    "02de03ede243949a43c25b08",
+    "6e575570d7310d55187a80ba"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge treats an unfinished merge as ordinary uncommitted work, so land can load source files that still contain conflict markers and work can leave the merge for a person to finish.",
   "worker": "codex"
 }
