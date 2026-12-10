@@ -55,14 +55,14 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/review_retry.py",
     "tests/test_close_backup_reviewer.py",
     "tests/test_close_waits_for_review_rate_limits.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T00:47:33.683957+00:00",
@@ -76,13 +76,18 @@
     {
       "at": "2026-12-10T00:59:39.128479+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T01:42:40.994608+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "971e3addec8ec0992a0e071badb3b36e593b773a",
+    "close": "51fcc45d-22b8-40d2-a257-7c7c005f47a0",
+    "head": "73f646343eab3c1add423617fcb3c0be01727122",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge counts Neon quota exhaustion as an unfinished review, so close stops after two tries and the coordinator has to rerun it by hand. The existing unreadable review fallback matches \u201cfinding 0 has invalid body\u201d when the review settings allow a switch.",
