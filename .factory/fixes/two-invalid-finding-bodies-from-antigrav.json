@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/two-invalid-finding-bodies-from-antigrav",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260ea-fbef-74e0-8c94-3451d6bc01e7",
+    "head": null,
+    "start": "fe89010749d08a7e8cfbd14820becd044d3120fa"
+  },
   "done_when": "Land keeps the raw finding text as the body when only that field is malformed and switches once to the configured backup or another eligible signed-in reviewer after two unrecoverable invalid-body failures from Antigravity.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
