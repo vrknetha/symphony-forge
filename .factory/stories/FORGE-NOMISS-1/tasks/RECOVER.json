@@ -8,8 +8,121 @@
     "start": "e434cce2ebe704fe85f99f7e02c1bf30f6030b2a"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "update_branch() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 28,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "checkout_pin() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 130,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: refreshes stale Forge pins (Done-when 1) has no proof",
+      "work": 2
+    },
+    {
+      "area": "update_branch() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 39,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: recovery refuses conflicts that close's default merge already resolves (.test_durations, stacked replay)",
+      "work": 1
+    },
+    {
+      "area": "maintain() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 258,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: stop sharing calls gh on every pass for stops it can't publish, and a share failure skips the repo's runner pass",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2291a2fe7c1a5297c63dddb832fe121a4970c573441e1b2d88df43a5d7f2187b",
+    "changed": "0f23449e98cfceafc7f91d2aad9a7d3d7ed7ff97d8675982c172f85d4f9337b3",
+    "commit": "7337293dc4543248c8a2e0d3e6ec58a2dca46dc1",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate: the functional check. It is hollow for Done-when 1, the only item this part covers.\nThe commit's `Functional check:` paragraph exercised only `runner_recovery.stop_body` on a sample pull request body, plus a message string. It says: \"The runner CLI cases and the real GitHub flow were not exercised locally.\" So nobody walked the user-facing path. That path is a parked item after upgrade being reclassified by `stops.maintain` (src/forge/stops.py:206), the clean default-branch merge in `land.checkout_pin`/`runner_recovery.update_branch` (src/forge/land.py:124-139), and the increasing retry delays in the runner (src/forge/runner.py:627-635). The check does not say what a user sees on the one likely failure, a conflicted or dirty checkout kept as a stop with its next step.\nCase: normal use - an existing client upgrades with a parked item and starts the runner.",
+        "file": "src/forge/runner_recovery.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 28,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Test: Done-when 1 says Forge \"refreshes stale Forge pins\".\nThe new trigger is `repo._older(pin, default_pin)` at src/forge/land.py:130. It runs `runner_recovery.update_branch` before dispatching on a stale release. Neither proof test exercises it:\n- test_14 (tests/test_runner_recovers_by_itself.py:107) only puts the pin wording into the fake legacy log line so `classify` returns \"routine\". The work branch and the default branch pin the same Forge, because the default-branch update only adds `default-update.txt`. No assertion checks that the work branch's `forge.toml` pin moved to the default branch's pin.\n- test_15 does not touch pins.\nIf the `_older` arguments were reversed, or the pin branch of the condition were deleted, both tests would still pass. The proof list entry for test_14 itself claims only a clean default-branch update, retries and the manual park, not a pin refresh.\nCase: normal use - the default branch upgrades Forge while a part is parked on the older pin.",
+        "file": "src/forge/land.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 130,
+        "priority": "P1",
+        "title": "Test: refreshes stale Forge pins (Done-when 1) has no proof",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\n`runner_recovery.update_branch` runs its own `git merge-tree` trial (src/forge/runner_recovery.py:38-41). It refuses with \"Resolve the merge conflicts\u2026\" whenever the trial reports a conflict, before calling `close._merge_default`. That refusal skips two automatic paths that `_merge_default` already has:\n- A replay or rebase for a fix whose parent merged, entered exactly when `trial.returncode` is non-zero (src/forge/close.py:717-759).\n- The `.test_durations`-only conflict resolver `merge_timings.resolve` and the sync-generated-file restore (src/forge/close.py:771-819).\nScenario: a part and the default branch both updated `.test_durations`, which the brief asks workers to keep current. Routine recovery now records a \"conflict\" stop for the owner (classify matches \"Resolve the merge conflicts\") instead of merging. `_merge_default` already aborts and refuses real conflicts itself, so dropping the pre-check keeps the same safety.",
+        "file": "src/forge/runner_recovery.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 39,
+        "priority": "P2",
+        "title": "Follow-up: recovery refuses conflicts that close's default merge already resolves (.test_durations, stacked replay)",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nIn `stops.maintain` (src/forge/stops.py:254-268), every record that differs from `shared_stops` is shared again on each pass. A stop that has no open Forge pull request never gets stored in `shared_stops`. Examples: a plan waiting for approval (story keys match `repo.ITEM`), a manual `forge stop` on an unbuilt part, or a conflict on an unpushed branch. So `close._pull_request` runs `gh pr list` for each such stop on every runner pass, which is every 30 s by default, with no end.\nAny gh error, such as \"GitHub did not answer\", a timeout or a rate limit, propagates out of `maintain`. The runner then calls `schedule_repo_retry` and `continue`s (src/forge/runner.py:726-730), which skips that repo's whole pass: no lands, no part starts, no item retries. After three tries it records the terminal failure \"Forge stopped retrying. Forge could not share a saved stop.\"\nThis happens in normal use: a network failure creates a routine \"Forge could not connect\" stop, and `maintain` immediately tries to publish it while GitHub is still unreachable.\nAdds work: remember an unshareable head and treat share errors as display-only; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "src/forge/stops.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 258,
+        "priority": "P2",
+        "title": "Follow-up: stop sharing calls gh on every pass for stops it can't publish, and a share failure skips the repo's runner pass",
+        "work": 2
+      }
+    ],
+    "id": "4c15090d-98f3-40aa-91f0-2bf1c46e8b71",
+    "last_finding_number": 4,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T01:17:04.642624+00:00",
@@ -19,6 +132,10 @@
       "at": "2026-12-10T01:17:44.485305+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:51:39.275456+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

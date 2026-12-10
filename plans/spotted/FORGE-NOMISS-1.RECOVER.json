@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_recovery.py\tGate: functional check\tFORGE-NOMISS-1/RECOVER",
+      "kind": "bug",
+      "path": "src/forge/runner_recovery.py",
+      "line": 28,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/RECOVER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_recovery.py\tFollow-up: recovery refuses conflicts that close's default merge already resolves (.test_durations, stacked replay)",
+      "kind": "edge",
+      "path": "src/forge/runner_recovery.py",
+      "line": 39,
+      "text": "Follow-up: recovery refuses conflicts that close's default merge already resolves (.test_durations, stacked replay)",
+      "from": "review",
+      "item": "FORGE-NOMISS-1/RECOVER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tFollow-up: stop sharing calls gh on every pass for stops it can't publish, and a share failure skips the repo's runner pass",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 258,
+      "text": "Follow-up: stop sharing calls gh on every pass for stops it can't publish, and a share failure skips the repo's runner pass",
+      "from": "review",
+      "item": "FORGE-NOMISS-1/RECOVER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
