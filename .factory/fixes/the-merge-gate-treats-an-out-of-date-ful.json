@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/the-merge-gate-treats-an-out-of-date-ful",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260cf-dcbb-75a0-b47e-a79c4df83a76",
+    "head": null,
+    "start": "42de73aaff068b63e64e8f2d17bd74bab26f7288"
+  },
   "done_when": "A full run stopped solely because the default branch advanced is reported as out of date, triggers one replacement run on the latest default-branch commit, and leaves ready story tasks eligible to merge while the replacement runs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
