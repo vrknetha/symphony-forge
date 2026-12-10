@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T08:46:25.320135+00:00
-seconds: 535.179
-read_hash: b0bcdb9edfab42f93961a303cf72b2c0d1edcab8
-round: 1
-passed: no
-doc_seen: b0bcdb9edfab42f93961a303cf72b2c0d1edcab8
+read_at: 2026-12-10T08:05:29.806883+00:00
+seconds: 251.336
+read_hash: 7450fab297480d14ce7ce53bb3cb0110c815f322
+round: 2
+passed: yes
+doc_seen: 7450fab297480d14ce7ce53bb3cb0110c815f322
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 4f57026a05ad8b6baad79d5b0777109782fc57c6
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -80,3 +80,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `RESUME` combines two distinct user-facing Done-when items (3: immediate builder-question desktop notices with question-identity deduplication and live recheck; 4: post-upgrade legacy stop reclassification, upgrade PR merge polling, old-checkout handoff, and human/agent merge boundaries) plus three guide copies across 11 files in Scope (plus `src/forge/upgrade.py` and `src/forge/doctor.py` from Findings 3 and 4), which suggests more than ~400 changed lines. Done-when 3 (`NOTICE`: `runner.py`, `stops.py`, `owner_choices.py`, `nextstep.py`, and the notice/answer tests) does not depend on `REPAIR` and shares no production files with it (`After: RESULT`), leaving `RESUME` (`After: REPAIR, NOTICE`) to deliver Done-when 4, the upgrade test, and the guide sync.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
