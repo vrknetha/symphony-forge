@@ -811,6 +811,11 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
     for rel in changed:
         if wanted[rel]:
             write_file(top, rel, wanted[rel])
+            if rel == prcheck.CI_SETUP_PATH and repo.run(
+                "git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top
+            ).returncode == 0:
+                # Commit the new client action with the workflow that calls it.
+                repo.git("add", "--", rel, cwd=top)
         else:
             (top / rel).unlink()
     shared = cfg.get("shared", cfg)
