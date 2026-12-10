@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/box_rounds.py",
     "src/forge/land.py",
@@ -85,7 +85,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "waiting for checks",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
@@ -117,13 +117,18 @@
     {
       "at": "2026-12-10T04:10:36.249924+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T05:08:33.167281+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "8d72b562-29b2-4f57-8ccc-c9d3e22afd86",
-    "head": "fb9564895e5dc69404b4b2f9b2b7acca7e4aa5f8",
+    "close": "b04f6c3c-b673-48b9-9e15-1646364dd59c",
+    "head": "aad0032368f95a6ff8ffeb20ab9ed09d595db9c4",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Forge treats an unfinished merge as ordinary uncommitted work, so land can load source files that still contain conflict markers and work can leave the merge for a person to finish.",
