@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tAdding the doctor note pushes skill.md over its 63,000-byte test limit",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 444,
+      "text": "Adding the doctor note pushes skill.md over its 63,000-byte test limit",
+      "from": "review",
+      "item": "doctor-treats-a-committed-edit-to-a-ship",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
