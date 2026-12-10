@@ -27,12 +27,12 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_full_suite_after_repair.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T20:18:36.772877+00:00",
@@ -46,13 +46,18 @@
     {
       "at": "2026-12-10T20:32:53.629908+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T21:38:37.508440+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "843b8d0b738ba2f5956a4e716e0e8118bc3dadb3",
+    "close": "8a024098-d7fa-4d90-bac4-a94396736bc2",
+    "head": "97d5574ceee453c881a43fa742ec2814c5dc3eba",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge skips the rerun when a merged fix uses its own wording and omits a link to the failed run, leaving story merges blocked until someone starts the suite.",
