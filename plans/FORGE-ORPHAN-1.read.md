@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T08:48:08.079578+00:00
-seconds: 639.685
-read_hash: 2ae9919e4b166053bd1d183415006b0d1c8bd438
-round: 1
-passed: no
-doc_seen: 2ae9919e4b166053bd1d183415006b0d1c8bd438
+read_at: 2026-12-10T08:08:47.184375+00:00
+seconds: 443.742
+read_hash: b04ed482b2cfd90178e827e08cb786b4f4280938
+round: 2
+passed: yes
+doc_seen: b04ed482b2cfd90178e827e08cb786b4f4280938
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: a8477d38d631ec87113ef2fb03b4903d314ad10f
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -94,3 +94,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Scale
    `task.publish_start()` (`src/forge/task.py:360-367`) and `story.new()` (`src/forge/story.py:155`) create permanent `refs/tags/forge-start/<branch>` tags that are never deleted; promoted fixes (`src/forge/story.py:1113-1121`) delete `.factory/fixes/<name>.json` so it never lands on `origin/<default>`, and closed-without-merge or dropped-and-deleted branches also lack landed `.factory` files. Because `runner._loop()` (`src/forge/runner.py:417, 531-533`) rescans all remembered repos every 30 seconds while any work is active and `nextstep._report()` is also called with `history=None, facts=None` from `nextstep.startable()` (`src/forge/nextstep.py:197`, called at `src/forge/runner.py:754`), `planrun._step()` (`src/forge/planrun.py:99`), and `handoff_hook()` (`src/forge/nextstep.py:220`), checking exact PR history for every unlanded `forge-start` tag without batching (as in `doctor._cleanup_prs` at `src/forge/doctor.py:75-112`) and caching immutable ended-tag proofs (plus checking `from_fix` from landed state locally) will repeat GitHub API calls on every pass in mature repos.
    Gain 3, Work 2, Harm 2
+
+## Round 2
+
+No findings.
