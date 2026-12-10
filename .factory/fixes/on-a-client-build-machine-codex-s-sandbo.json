@@ -1,6 +1,13 @@
 {
   "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
   "branch": "fix/on-a-client-build-machine-codex-s-sandbo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f5e-79e8-7bf0-b59a-9b1ebb7cd36e",
+    "head": null,
+    "start": "3a750a067fa725a7bed105dd92f61b8cf90d3d45"
+  },
   "done_when": "When a reader reports it could not open the plan or repository files, or that it opened no files, Forge leaves the read incomplete, explains why, tells the owner to select another reader family using reviews in forge.local.toml, and records no clean round.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
