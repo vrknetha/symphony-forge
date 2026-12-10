@@ -199,9 +199,16 @@ def subagent_budget(cfg: dict[str, Any], kind: str) -> dict[str, str]:
 def worker(cfg: dict[str, Any], kind: str, design: bool,
            tool: str | None = None) -> tuple[str, dict[str, str], str]:
     """One tool overrides workers; both keeps workers' tool or split's design routing, unless the
-    owner chose a tool for this item. Design work uses the family's design model. forge work and
-    forge next both ask this."""
+    owner chose a tool for this item. An explicit Claude choice uses the round's model for design
+    work. Other design work uses the family's design model. forge work and forge next both ask this."""
     family = tool or worker_family(cfg, design)
+    if design and tool == "claude":
+        source = model_source(cfg, kind, family)
+        entry = cfg.get("models", {}).get(kind, {})
+        table = f"models.{kind}" + (f".{family}" if family in entry else "")
+        origin = f"{source} [{table}]" if source != "built-in default" else "Forge's built-in default"
+        return family, worker_models(cfg, kind, family), (
+            f"Claude is the selected builder family; model from {origin}")
     chosen = design_models(cfg, family) if design else worker_models(cfg, kind, family)
     why = ("the owner chose it for this item" if tool else f"tools = {family}"
            + (", with the design model as it is user-facing" if design else "")

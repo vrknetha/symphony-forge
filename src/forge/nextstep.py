@@ -1145,23 +1145,29 @@ def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) ->
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """The worker beside a build step, chosen as forge work chooses it, with where its
-    settings came from, when a forge.local.toml sets any; "" otherwise."""
+    """Show the model source for an explicit Claude frontend choice or local settings."""
     cfg = _report_config(folder, refusals)
-    if "local" not in cfg:
+    tool = state.get("tool")
+    if "local" not in cfg and tool != "claude":
         return ""
     # Keep in step with forge work's choice of design and kind in worker.work.
     key, _, name = item.partition("/")
     design = (repo.user_facing(cfg, task.rows(task.sections((folder / "plans" / f"{key}.md").read_text(
         encoding="utf-8"))).get(name, {})) if name else
         state.get("fix_kind") == "ui")
-    later = (repo.worker(cfg, "build", design, state.get("tool"))[0] == "codex" or design) and bool(
+    claude_frontend = design and tool == "claude"
+    if not claude_frontend and "local" not in cfg:
+        return ""
+    later = (design or repo.worker(cfg, "build", design, tool)[0] == "codex") and bool(
         codex.record(folder, item).get("start") or state.get("status", "started") != "started")
+    if claude_frontend:
+        _, _, reason = repo.worker(cfg, "fix" if later else "build", design, tool)
+        return f"  # Claude builds it ({reason})"
     kind = "fix" if later else "build" if name else "lite"
     if not name and state.get("fix_kind"):
         kind = "build" if state["fix_kind"] == "backend" else "lite"
     sources = repo.setting_sources(cfg, kind, design)
-    return f"  # {repo.worker(cfg, kind, design, state.get('tool'))[0].title()} builds it ({sources})"
+    return f"  # {repo.worker(cfg, kind, design, tool)[0].title()} builds it ({sources})"
 
 
 def _prs(top: Path, state: str, fields: str) -> list[dict[str, Any]]:
