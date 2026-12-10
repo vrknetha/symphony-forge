@@ -6,10 +6,8 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
-import tempfile
 import time
 import uuid
 from collections.abc import Callable, Iterator
@@ -83,8 +81,6 @@ REFUSALS = {
     "merged": ("The pull request for {item} is already merged. Start a new fix for follow-up work.",
                'forge fix start "<why>" --done "<done when>"'),
     "no_checkout": ("{item} has no checkout here, so it hasn't been started.", "forge next"),
-    "merge": ("Resolve the merge conflicts, if any, in {top}, then commit the merge.",
-              "forge work {item}"),
     "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
     "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
                       "If the message contains an image, reduce the image size before you retry.",
@@ -105,7 +101,7 @@ REFUSALS = {
 
 
 def checkout(item: str, tool: str | None = None) -> tuple[re.Match[str], Path]:
-    """Find a work checkout and refuse its unfinished merge before parsing any settings."""
+    """Find a work checkout before reading its settings."""
     task.require_active(item)
     match = repo.ITEM.fullmatch(item)
     if not match or not (match["task"] or match["fix"]):
@@ -121,11 +117,9 @@ def checkout(item: str, tool: str | None = None) -> tuple[re.Match[str], Path]:
     if top is None:
         top = task.pick_up(item, branches, tool=tool)
     elif tool:
-        task.check_tool(top, item, tool)
+        task.check_tool(top, item, tool, ref="HEAD^{commit}" if repo.merge_open(top) else "HEAD")
     if top is None:
         refuse(REFUSALS["no_checkout"], item=item)
-    if not repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
-        refuse(REFUSALS["merge"], item=item, top=top)
     return match, top
 
 
@@ -176,6 +170,9 @@ def prepare(item: str, tool: str | None = None, *,
         default = repo.default_branch(top)
         first = ""
         with codex.hold(top, item, "Build"):
+            if repo.merge_open(top):
+                pending[item] = match, top, "", None
+                return pending[item]
             recovered = box_rounds.recover(top, item)
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
@@ -183,7 +180,7 @@ def prepare(item: str, tool: str | None = None, *,
             merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
                               env={**os.environ, "LC_ALL": "C"})
             if merged.returncode and not merge_timings.resolve(top):
-                if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
+                if not repo.merge_open(top):
                     refuse_blocked_merge(top, item, command, merged.stderr)
                     merged.check_returncode()
                 # Round records cannot commit during an unfinished merge. The full brief retries it.
@@ -217,11 +214,26 @@ def _work(args: argparse.Namespace) -> bool:
     conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
+    if repo.merge_open(top):
+        _recover_merge(top, item, selected, note)
+        return False
     if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
             and not merge_first and note is None and not codex.record(top, item).get("question")):
         return False  # Land can close the completed build without spending another repair round.
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
+
+    def next_commit_nudge(previous: str = "", *, completed: bool = True) -> str:
+        if previous:
+            repo.require_finished_merge(top, item)
+        if previous or conflict_base or not completed:
+            return ""
+        _restore_settings(item, top, state)
+        if not (repo.merge_open(top) or _git_status(top, "-uall")):
+            return ""
+        print(NUDGING, flush=True)
+        return commit_nudge(top)
+
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
     asking = note is not None or codex.record(top, item).get("question") or time_records.pending_merge_wait(top, item)
@@ -359,8 +371,6 @@ def _work(args: argparse.Namespace) -> bool:
         stop = state.get("stop") or {}
         if note is None and stop.get("by") == "owner" and stop.get("worker_round") == state.get("round"):
             note = f"The owner chose {stop['choice']}: {stop['reason']}. Follow the owner's choice."
-        from forge import close  # close imports story, which imports this module
-
         close.stuck_round(top, item, state, config)
         if owner_choices.policy_pending(state):
             note = ((note + "\n") if note else "") + (
@@ -446,7 +456,6 @@ def _work(args: argparse.Namespace) -> bool:
                 driver.start(top, item, brief, **options)
             return False
         start, clock = repo.now(), time.monotonic()
-        nudge = commit_nudge(top)
         outcome = "failed"
         final = None
         asked = ""
@@ -512,9 +521,7 @@ def _work(args: argparse.Namespace) -> bool:
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
-                    follow = nudge if not conflict_base and _dirty_after_restore(top, item, state) else ""
-                    if follow:
-                        print(NUDGING, flush=True)
+                    follow = next_commit_nudge()
                     driver = agent_tools.tool(family)
                     options = (dict(chosen=chosen, kind=kind) if on_agy
                                else dict(models=claude, budget=budget))
@@ -526,12 +533,7 @@ def _work(args: argparse.Namespace) -> bool:
                         finally:
                             codex._record(codex._item_file(top, item, ".json", kind),
                                 **{family: {**saved, "head": git("rev-parse", "HEAD", cwd=top)}})
-                        if follow:
-                            follow = ""
-                        else:
-                            if not conflict_base and _dirty_after_restore(top, item, state):
-                                print(NUDGING, flush=True)
-                                follow = nudge
+                        follow = next_commit_nudge(follow)
                     outcome = "completed"
                     return False
             name = f"{match['key']} · {subject}" if match["task"] else f"Fix · {subject}"
@@ -571,9 +573,7 @@ def _work(args: argparse.Namespace) -> bool:
                           else driver.start(top, item, brief, **options))
                 outcome = "completed" if result["status"] == "completed" else "failed"
                 final = (result.get("text") or "") if outcome == "completed" else None
-                follow = nudge if not conflict_base and outcome == "completed" and _dirty_after_restore(top, item, state) else ""
-                if follow:
-                    print(NUDGING, flush=True)
+                follow = next_commit_nudge(completed=outcome == "completed")
                 while outcome == "completed" and (follow or (notes := round_notes.take(top, item, finish=True))):
                     again = driver.resume(top, item, follow or round_notes.text(notes),
                                           result["conversation"], kind=kind, name=name, fresh="",
@@ -583,15 +583,10 @@ def _work(args: argparse.Namespace) -> bool:
                         result, outcome = again, "failed"
                     else:
                         replies.append(again.get("text") or "")
-                    if follow:
-                        follow = ""
-                    elif not conflict_base and outcome == "completed":
-                        if _dirty_after_restore(top, item, state):
-                            print(NUDGING, flush=True)
-                            follow = nudge
+                    follow = next_commit_nudge(follow, completed=outcome == "completed")
         finally:
             round_notes.seal(top, item)
-            if not remote:
+            if not remote and not repo.merge_open(top):
                 _restore_settings(item, top, state)
             if final is not None:
                 asked = questions(final, *replies)
@@ -601,6 +596,7 @@ def _work(args: argparse.Namespace) -> bool:
                 if asked:
                     print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
+            repo.require_finished_merge(top, item)
             if asked:
                 close.share_wait(top, item, state)
             elif pr and (note is not None or pending_merge):
@@ -616,15 +612,35 @@ def _work(args: argparse.Namespace) -> bool:
     return False
 
 
+def _recover_merge(top: Path, item: str, selected: str | None, note: str | None) -> None:
+    cfg = routing.routed(top, repo.config(top, ref="HEAD"))
+    state, saved = repo.read_state(item, top) or {}, codex.record(top, item)
+    kind = "Build" if "/" in item or state.get("fix_kind") == "backend" else "Lite"
+    family, chosen, _ = repo.worker(cfg, kind.lower(), False, selected or state.get("tool"))
+    prompt = commit_nudge(top) + (f"\nCoordinator note: {note}\n" if note else "")
+    if repo.route(cfg, family, command="work", item=item) == "native" and (
+            family != "codex" or cfg["codex_fast"] != "off"):
+        with native.hold(top, item, kind, chosen) as (owner, entry):
+            _, thread, why = native.resumable(top, item, owner)
+            native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, "worker",
+                            prompt, prompt, thread, why, chosen, family)
+        return
+    models = _ready(top, cfg, kind, family, False, False)
+    with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
+        if family == "codex":
+            codex.run(top, item, kind, item, prompt, "full-access", saved.get("conversation"),
+                      model=chosen["model"], effort=chosen["effort"])
+        else:
+            session = saved.get(family)
+            _session_round(item, top, prompt, None, models, session, session["id"] if session else None,
+                           None, repo.subagent_budget(cfg, kind.lower()), None, family=family, chosen=chosen, kind=kind)
+        repo.require_finished_merge(top, item)
+
+
 def questions(*answers: str) -> str:
     """The trailing Question: blocks of a round's last messages, each once."""
     return "\n\n".join(dict.fromkeys(match[1] for answer in answers
         if (match := re.search(r"(?:\A|\n\s*\n)(Question:.*)\Z", answer.strip(), re.S))))
-
-
-def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
-    _restore_settings(item, top, state)
-    return bool(_git_status(top, "-uall"))
 
 
 def _git_status(top: Path, *args: str) -> str:
@@ -634,7 +650,7 @@ def _git_status(top: Path, *args: str) -> str:
 
 def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
     if _git_status(top, "--", "forge.toml") and not task.settings_allowed(item, top, state):
-        merging = repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
+        merging = repo.merge_open(top)
         source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
         git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
         print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
@@ -709,16 +725,7 @@ def _changes(top: Path, start: str) -> str:
         commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
-    with tempfile.TemporaryDirectory() as folder:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
-        shutil.copy(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=top),
-                    env["GIT_INDEX_FILE"])
-
-        def cached(*args: str) -> str:
-            return subprocess.run(["git", *args], cwd=top, env=env, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", check=True).stdout
-        cached("add", "-A")
-        files = cached("diff", "--cached", "--name-status", start)
+    files = repo.checkout_changes(top, start)
     return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
             f"```text\n{files}```\n")
@@ -970,8 +977,14 @@ def sample_proof() -> str:
 
 def commit_nudge(top: Path) -> str:
     """Ask the worker to finish the round using its repo's selected test place."""
-    sample = repo.sample_data(top, repo.config(top))
-    prompt = Template(COMMIT_NUDGE).safe_substitute(
+    merging = repo.merge_open(top)
+    cfg = repo.config(top, ref="HEAD" if merging else None)
+    sample = repo.sample_data(top, cfg)
+    lead = ("Git has a merge open. Resolve the merge conflicts and stage the files. "
+            "Keep the incoming forge.toml unless this change allows settings edits. "
+            "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"
+            if merging else COMMIT_NUDGE)
+    prompt = Template(lead).safe_substitute(
         test_step=TEST_STEPS["sample" if sample else _test_place(top)])
     return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
