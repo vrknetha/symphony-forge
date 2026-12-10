@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a24f96-2a17-7de1-9334-ecf1172fad9f",
+    "conversation": "01a25daa-2126-7af0-bf91-7caa655de3b2",
     "head": null,
-    "start": "887a3e44dff2df3ed8c70aa33c38a97919ddc806"
+    "start": "5cbaadf524a2e94eadbb959346a053aba7eaa750"
   },
   "doc": "plans/FORGE-ORPHAN-1.md",
   "status": "read",
