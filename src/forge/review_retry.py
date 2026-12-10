@@ -327,20 +327,18 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 print(f"Autoreview run {attempt} did not finish: {reason}.", file=sys.stderr)
                 if signoff:
                     break
-                if attempt == 1:
-                    first_reason = reason
-                    attempt += 1
-                    continue
-                if engine == "antigravity":
-                    if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
-                        break
-                elif "invalid body" not in reason:
-                    break
                 if backup:
-                    if not unreadable and "invalid body" not in first_reason:
-                        break
                     other = _named_backup(top, cfg, built_by, item, engine, backup)
                 else:
+                    if attempt == 1:
+                        first_reason = reason
+                        attempt += 1
+                        continue
+                    if engine == "antigravity":
+                        if not unreadable or not first_reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY):
+                            break
+                    elif "invalid body" not in reason:
+                        break
                     if cfg.get("reviews") and not unreadable:
                         break
                     excluded = {engine, built_by} | roles.earlier_builders(item)
