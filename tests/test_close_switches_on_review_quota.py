@@ -15,6 +15,7 @@ from test_close import CLEAN, CODEX_STUB, env  # noqa: F401
 from test_close_backup_reviewer import _claude, _config, _settings
 
 STORY = "forge-counts-neon-quota-exhaustion-as-an"
+pytestmark = pytest.mark.platform
 
 
 @pytest.mark.parametrize(("limit", "backup"), [
