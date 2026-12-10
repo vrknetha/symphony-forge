@@ -1,6 +1,13 @@
 {
   "base": "388f73faed9d166e2f5b9f649178fd3983a40be2",
   "branch": "fix/a-half-made-temporary-checkout-with-an-u",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25fc4-1706-7792-b723-7300921bc1f2",
+    "head": null,
+    "start": "3dd1ae9b4f66c84428da96b8e59eda9cda49a960"
+  },
   "done_when": "After Forge is interrupted while creating a temporary chat checkout, all three entry points continue processing healthy work, and Forge clears the abandoned checkout without manual cleanup.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
