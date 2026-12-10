@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-ASKCONTEXT-1-GUIDE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T02:14:59.333398+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T02:16:23.861792+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "d47418e87daa1bdd61d0f8c01093edbdc22dbeee",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
