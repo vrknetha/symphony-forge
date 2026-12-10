@@ -55,14 +55,14 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "pyproject.toml",
     "src/forge/prcheck.py",
     "src/forge/sync.py",
     "tests/test_upgrade_command.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T07:50:00.567055+00:00",
@@ -76,13 +76,18 @@
     {
       "at": "2026-12-10T08:10:25.307363+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T08:54:45.195470+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "7be75d9fef0087bdd9bc88d445242f403b3cba94",
+    "close": "4726649a-0a37-4f57-a277-d9f926ad61f7",
+    "head": "5a0662abbece0d5146c5b198f4ac3d5aca55b64f",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A Forge upgrade silently removed the client\u2019s Terraform check and Go toolchain setup with gcc, forcing the team to restore them in two more pull requests.",
