@@ -1,6 +1,13 @@
 {
   "base": "3f43bde8d28a7f88c40bdf3f726eb2099e65e3f9",
   "branch": "fix/in-a-fresh-client-clone-with-no-usable-c",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25e80-a468-7f93-b9f3-91057f70a16a",
+    "head": null,
+    "start": "cda5198de60255af053acd6b1037a3aed75c273c"
+  },
   "done_when": "SessionStart succeeds offline with no local default branch, using the fetched copy when available and explaining which startup checks it skipped when neither copy exists.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
