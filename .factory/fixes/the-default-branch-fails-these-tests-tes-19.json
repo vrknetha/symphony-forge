@@ -1,0 +1,18 @@
+{
+  "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-19",
+  "done_when": "These tests pass on the default branch: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T12:53:44.134183+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]"
+}
