@@ -18,7 +18,7 @@ CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:end -->)|\Z)", re.S)
+    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
