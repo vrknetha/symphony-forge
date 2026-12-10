@@ -27,6 +27,11 @@
       "work": 1
     }
   ],
+  "land": {
+    "conflict": "8549f218ee4473773e44f3fa1033fbea36aa023c",
+    "rounds": 0,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "8afb5b61e20e14e9a6d95b170ebbbdce16ec3204b269d6fe4d080877cd362128",
@@ -40,7 +45,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 11,
+  "round": 12,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -48,7 +53,7 @@
     "tests/test_land.py",
     "tests/test_merge_refreshes_behind_base.py"
   ],
-  "status": "waiting for checks",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-02T17:00:12.097715+00:00",
@@ -120,13 +125,18 @@
     {
       "at": "2026-12-10T12:41:19.359275+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:11:31.952036+00:00",
+      "round": 12,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "e05f2e4b-800b-4798-a9b1-30c58e1e9b9d",
-    "head": "3389bb0bc1013f2a2f9730952636a5219d4a4ce4",
+    "close": "8ec3b343-f543-4230-b35b-b13250730d48",
+    "head": "d7cbe1b9a60ef42408aeb2533adaa450ab56b56c",
     "keys": {},
-    "round": 10
+    "round": 11
   },
   "why": "Forge stops for the owner even when the worker could resolve an ordinary merge conflict, and the audit recorded waits of 46 minutes to 11 hours.",
   "worker": "codex"
