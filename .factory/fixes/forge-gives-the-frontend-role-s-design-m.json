@@ -68,14 +68,14 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/nextstep.py",
     "src/forge/repo.py",
     "src/forge/worker.py",
     "tests/test_design_route.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:44:19.343614+00:00",
@@ -98,13 +98,18 @@
     {
       "at": "2026-12-10T14:37:12.406558+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:33:34.408460+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "e118f1f7-0392-49db-9136-b685db0e0554",
-    "head": "e4ede8daf9b03043c3eeb40837ed9237086453e1",
+    "close": "b83d4b0e-707a-4593-9ee5-9dd9963e60eb",
+    "head": "186863f86b91c33e30c7b88cd88cccd318a8396b",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Forge gives the frontend role\u2019s design model precedence over the configured Claude build or fix model and makes the family choice sound like a model choice.",
