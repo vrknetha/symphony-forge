@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a25230-9614-72d0-ba69-09dafe395d87",
+    "conversation": "01a25d7b-9204-7e72-b8e4-b26bb87586e1",
     "head": null,
-    "start": "576ba133cd30b4e645e41c86b049e6a3dd91c9c2"
+    "start": "77467cfa3142b19f9fad2617c74348aed70945e6"
   },
   "doc": "plans/FORGE-FILEQUEUE-1.md",
   "status": "read",
