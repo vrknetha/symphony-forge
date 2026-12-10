@@ -785,6 +785,16 @@ def _failing(branch: str) -> list[tuple[str, str]]:
     return failing
 
 
+def _test_place(top: Path) -> str:
+    default = repo.default_branch(top)
+    try:
+        return repo.default_config(top, at=f"origin/{default}")["test_place"]
+    except repo.Refused as exc:
+        if exc.entry != repo.REFUSALS["no_config"]:
+            raise
+        return repo.config(top)["test_place"]
+
+
 def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
            findings: list[dict[str, Any]], failing: list[tuple[str, str]],
            note: str | None = None, question: str | None = None,
@@ -797,7 +807,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     settings_text = SETTINGS_ALLOWED if task.settings_allowed(match[0], top, state) else SETTINGS
     values: dict[str, str] = {
         "settings": settings_text,
-        "test_step": TEST_STEPS[repo.config(top)["test_place"]],
+        "test_step": TEST_STEPS[_test_place(top)],
         "checkout": top.resolve().as_posix(),
         "start_here": START_HERE,
         "file_ownership": FILE_OWNERSHIP,
@@ -986,7 +996,7 @@ def commit_nudge(top: Path) -> str:
             "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"
             if merging else COMMIT_NUDGE)
     prompt = Template(lead).safe_substitute(
-        test_step=TEST_STEPS["sample" if sample else cfg["test_place"]])
+        test_step=TEST_STEPS["sample" if sample else _test_place(top)])
     return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
 
