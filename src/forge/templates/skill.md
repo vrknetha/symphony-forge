@@ -344,7 +344,7 @@ protection API gives no release proof.
 
 ## Merges and settings
 
-Open [Merges and settings](settings-reference.md#merges-and-settings) for merge holds, retests, and settings changes.
+Open [Merges and settings](settings-reference.md#merges-and-settings) for merge holds, check reuse, retests, and settings changes.
 See [CI runners](settings-reference.md#ci-runners) for runner setup and queued checks.
 
 The `merge` setting is the owner's, because it is a gate on your own work: never change it to
