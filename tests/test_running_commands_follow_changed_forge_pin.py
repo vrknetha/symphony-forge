@@ -33,7 +33,7 @@ def _earlier_release(env, *, real_uv=False):
     version = source / "forge" / "__init__.py"
     version.write_text(re.sub(r'__version__ = "[^"]+"', '__version__ = "1.2.2"',
                              version.read_text("utf-8")), "utf-8")
-    config = source / "forge" / "repo.py"
+    config = source / "forge" / "state" / "settings.py"
     config.write_text(config.read_text("utf-8").replace(', "fast_test": str', ''), "utf-8")
     # The earlier release also ran its full test command locally during close.
     review = source / "forge" / "review.py"
