@@ -105,12 +105,12 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/proof.py",
     "tests/test_done_when_tests.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T12:37:19.177150+00:00",
@@ -124,13 +124,18 @@
     {
       "at": "2026-12-10T12:50:17.311719+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:53:33.670879+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "23e566d72eb973223e0530f7eb2ecf1e2e904464",
+    "close": "63a4a851-c79c-4a45-aba7-b702e6fb7b2a",
+    "head": "a07425288560605c42637be8675216c901977ffc",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge rejects valid Done-when proof for Vitest parameterised tests because the printed case title does not appear verbatim in the source.",
