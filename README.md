@@ -118,7 +118,7 @@ Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-onl
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.59 release notes](src/forge/release-notes/v1.2.59.md) for the latest changes.
+See the [v1.2.60 release notes](src/forge/release-notes/v1.2.60.md) for the latest changes.
 
 ## Inspect a real change
 
