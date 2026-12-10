@@ -1,0 +1,23 @@
+{
+  "base": "388f73faed9d166e2f5b9f649178fd3983a40be2",
+  "branch": "fix/forge-merges-the-fix-on-windows-but-leav",
+  "done_when": "The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, with the merged fix\u2019s worktree gone when the runner exits.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/merge.py",
+    "src/forge/runner.py",
+    "tests/test_runner_stops_one_item_and_tells_the_owner.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T12:01:29.170806+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge merges the fix on Windows but leaves its worktree folder behind after the runner exits."
+}
