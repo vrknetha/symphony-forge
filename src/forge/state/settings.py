@@ -8,6 +8,7 @@ from forge.state import Refused, refuse
 
 
 REFUSALS = {
+    "land_fetch_failed": ("git fetch failed: {problem}", "{land_command}"),
     "tool_missing": ("forge.toml's tools is {tool}, so this runs on {name}, which isn't installed. Forge won't use the other tool instead.", "forge doctor --fix"),
     "no_repo": ("This folder is not inside a git repository.", "cd <your repo>"),
     "missing_tool": ("{tool} is not installed or not on PATH.", "forge doctor"),

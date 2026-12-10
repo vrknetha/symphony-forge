@@ -17,6 +17,8 @@ import tempfile
 import time
 import tomllib
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any
@@ -63,6 +65,16 @@ def __getattr__(name: str) -> Any:
 
 _command_cache: dict[tuple, Any] | None = None
 _blob_lock = RLock()
+_land_command: ContextVar[str] = ContextVar("land_command", default="")
+
+
+@contextmanager
+def land_fetch_recovery(command: str):
+    token = _land_command.set(command)
+    try:
+        yield
+    finally:
+        _land_command.reset(token)
 
 
 @contextmanager
@@ -262,6 +274,15 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
     elif args[0] == "git" and args[1] in ("fetch", "ls-remote"):
         for pause in (2, 4, 8, None):
             done = execute()
+            if (done.returncode and args[1] == "fetch" and (land_command := _land_command.get())
+                    and "cannot lock ref 'refs/remotes/" in done.stderr):
+                time.sleep(1)
+                done = execute()
+                if done.returncode:
+                    from forge.state.settings import REFUSALS, refuse
+                    refuse(REFUSALS["land_fetch_failed"], land_command=land_command,
+                           problem=(done.stderr or done.stdout or f"exit code {done.returncode}").strip())
+                break
             if pause is None or not done.returncode or not any(
                     marker in done.stderr for marker in NETWORK):
                 break
