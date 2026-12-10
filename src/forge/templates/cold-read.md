@@ -172,8 +172,16 @@ Check:
      neither, write `Simpler: <part> → <lower rung>`.
    - When a smaller shape would deliver the same "Done when", name it: fewer tasks, one path
      instead of variants, removing a step instead of adding one.
-   - A task that covers more than three "Done when" items, or whose Scope suggests more than
-     about 400 changed lines, gets `Split: <task> → <two tasks>`.
+   - Check that each part has one demonstrable outcome and 1–3 short Done-when lines
+     that describe it. If a part bundles outcomes, name the separate outcomes and suggest a split
+     as `Split: <task> → <two tasks>`, even when they fit in one Done-when line. For example, card
+     timing and approval replay can each be shown working on their own. Score the finding as usual.
+   - Estimate distinct files people will edit. Use about 4–8 hand-edited production files
+     and about 400 changed lines as sizing signals. Exclude generated migrations, snapshots and
+     Forge records from the file estimate. Smaller parts are fine. For a part with one outcome,
+     weigh the work and give advice when size alone is the concern.
+   - A task that covers more than three story "Done when" items gets
+     `Split: <task> → <two tasks>`.
    - Flag any one-way step (deleting data, a destructive migration, a new vendor) that isn't
      listed under Risks.
    - Never propose dropping validation, security, data-loss protection or accessibility.
@@ -292,6 +300,9 @@ Check:
    - Never raise again a finding whose disposition cites a `Decided:` line. The human settled it.
 2. Block on anything new only at Harm 4 or 5. At the round limit Forge assigns open story
    notes to the builders as checks. Specs and decisions keep them as accepted risks.
+3. For story parts, name the separate outcomes and suggest a split when a part bundles outcomes,
+   even when they fit in one Done-when line. Use the scoring and later-round rules above.
+   For a part with one outcome, weigh the work and give advice when size alone is the concern.
 
 This includes the diff, the spec and Answers diffs, and known traps: $traps
 

@@ -7,7 +7,7 @@ import os
 import shutil
 import subprocess
 
-from conftest import ROOT, patient
+from conftest import ROOT, patient, prepared_npm_environment
 
 
 def run_native_plugin_checks(tmp_path):
@@ -17,6 +17,7 @@ def run_native_plugin_checks(tmp_path):
     environment.update(HOME=str(home), USERPROFILE=str(home),
                        CLAUDE_CONFIG_DIR=str(home / ".claude"),
                        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
+    environment.update(prepared_npm_environment(tmp_path))
     environment.pop("CLAUDE_CODE_PLUGIN_DIRS", None)
     npm = shutil.which("npm")
     assert npm, "Node and npm are required for the pinned Claude plugin checks."

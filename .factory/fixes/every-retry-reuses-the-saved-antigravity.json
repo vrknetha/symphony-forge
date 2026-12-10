@@ -1,0 +1,88 @@
+{
+  "base": "a0f644af43be9ef879cd0864fe2a094b28425e54",
+  "branch": "fix/every-retry-reuses-the-saved-antigravity",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b07-91a8-7251-a266-b9290e20c1a9",
+    "head": null,
+    "start": "b3dea99a1cb8a6682edfd3abed391625b00bf5c7"
+  },
+  "done_when": "When Antigravity cannot load a saved reader conversation, Forge clears it, announces one fresh read, and any printed retry command no longer uses the discarded conversation.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "read() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 496,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Clear discarded Antigravity worker session before starting a fresh build turn",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "99dd00b962a8f065392c3a743adcbf677118453b3c1c26c58978e5d35424e734",
+    "changed": "9cf2cf8bc7c8b437d6546ae6174405ab6d4f5d5b45cf4414036299b6c3e735db",
+    "commit": "3b8af4c2b3b5984d4f8f913f3f5be050f2feba3c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nThe sibling Antigravity caller in `src/forge/worker.py:1051-1084` keeps and re-records a lost Antigravity worker session if the fresh build turn fails before creating a new session, so the next `forge work` retry attempts to resume the discarded conversation again. In `worker._session_round`, catching `antigravity.NoSession` at `src/forge/worker.py:1051-1052` skips clearing `session` and `path` (unlike Claude at `src/forge/worker.py:1067-1069`), so when `driver.start` at `src/forge/worker.py:1076` raises before `fresh_session` receives an `\"id\"`, the `finally` block at `src/forge/worker.py:1082-1084` writes back the old lost `session` with `rounds + 1`. Clearing `session = None` and calling `codex._record(path, antigravity=None)` before the fresh `driver.start` mirrors this fix in `src/forge/antigravity.py:496-499`; this is outside the fix's reader-conversation Done-when line and can be handled in a follow-up.",
+        "file": "src/forge/antigravity.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 496,
+        "priority": "P2",
+        "title": "Follow-up: Clear discarded Antigravity worker session before starting a fresh build turn",
+        "work": 1
+      }
+    ],
+    "id": "a7b0d096-b748-4988-bd98-273c9a36e846",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/antigravity.py",
+    "tests/stubs/agy",
+    "tests/test_antigravity_review.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T13:38:17.582666+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T13:39:10.477460+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T13:51:27.085710+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "e4908d9be91454f064acaa45a34ed4e4c9d7e593",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Every retry reuses the saved Antigravity conversation that can no longer be loaded, leaving the amended plan unread.",
+  "worker": "codex"
+}

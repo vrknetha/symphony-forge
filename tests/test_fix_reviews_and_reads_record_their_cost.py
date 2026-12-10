@@ -65,6 +65,7 @@ def run_end(repo, kind):
 
 
 def read_usage(repo):
+    repo.enable_claude_sdk()
     edge = repo.bin / 'claude_agent_sdk/__init__.py'
     edge.write_text(edge.read_text('utf-8').replace(
         '"input_tokens": 10, "output_tokens": 5',

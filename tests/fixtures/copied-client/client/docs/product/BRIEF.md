@@ -1,3 +1,0 @@
-# Shop
-
-A small shop.

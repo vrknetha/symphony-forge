@@ -17,7 +17,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
 from forge import round_notes
 from forge.repo import git, refuse
 
@@ -57,7 +57,9 @@ TEST_STEPS = {
               "run of five or fewer related test files skips the lane's wait unless the test "
               "command or pytest config has a doctest option. It always runs, including uncommitted "
               "changes. Then commit any fixes. The nightly full run covers the rest."),
-    "ci": "wider related tests, lint and type checks stay in pull request CI.",
+    "ci": ("leave all automated tests to pull request CI. "
+           "`forge test --change` runs separate lint and type checks on this machine. "
+           "Checks that share a script with tests run in CI."),
 }
 START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
               "everything a worker needs. Start from the files and tests this brief names, and "
@@ -84,6 +86,9 @@ REFUSALS = {
     "merge": ("Resolve the merge conflicts, if any, in {top}, then commit the merge.",
               "forge work {item}"),
     "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
+    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
+                      "If the message contains an image, reduce the image size before you retry.",
+                      "forge work {item}"),
     "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
                 "prompt such as a hooks review. Its log is {log}.",
                 "forge doctor --fix, then forge work {item}"),
@@ -149,7 +154,18 @@ def work(args: argparse.Namespace) -> None:
             _work(argparse.Namespace(**{**vars(args), "fallback": "codex"}))
 
 
-def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
+def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> None:
+    if "Your local changes to the following files would be overwritten by merge:" not in stderr:
+        return
+    files = "\n".join(f"  {line[3:]}" for line in _git_status(top, "-uno").splitlines())
+    raise repo.Refused(
+        f"Uncommitted files block the merge from the default branch for {item}:\n{files}",
+        f"Commit the changes or hand back the round, then run forge {command} {repo.quote(item)}",
+    )
+
+
+def prepare(item: str, tool: str | None = None, *,
+            command: str = "work") -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -164,9 +180,11 @@ def prepare(item: str, tool: str | None = None) -> tuple[re.Match[str], Path, st
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
                 box_rounds.record(top, item, question=question, question_id=identity)
-            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top)
+            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
+                              env={**os.environ, "LC_ALL": "C"})
             if merged.returncode and not merge_timings.resolve(top):
                 if repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode:
+                    refuse_blocked_merge(top, item, command, merged.stderr)
                     merged.check_returncode()
                 # Round records cannot commit during an unfinished merge. The full brief retries it.
                 git("merge", "--abort", cwd=top)
@@ -193,7 +211,7 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, merge_first, recovered = prepare(item, selected)
+    match, top, merge_first, recovered = prepare(item, selected, command=getattr(args, "words", "work"))
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
     if (recovered and recovered.outcome == "completed" and getattr(args, "land_rounds", None) is not None
@@ -253,12 +271,8 @@ def _work(args: argparse.Namespace) -> bool:
     approval = _approval(match["key"], item, top) if match["task"] else None
     if remote:
         claude = []
-    elif on_agy:
-        from forge import antigravity
-        antigravity.ready(config, kind, design)
-        claude = []
     else:
-        claude = ready(top, config, kind, on_codex, design=design, native=is_native)
+        claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
     findings, failing = _fix_round(state)
     failed = not design and bool(findings or state.get("tests") or
@@ -391,13 +405,9 @@ def _work(args: argparse.Namespace) -> bool:
                 if is_native:
                     kind = native_kind
                     chosen, building = build_choice(kind, is_native)
-                if on_agy:
-                    from forge import antigravity
-                    antigravity.ready(config, kind, design)
-                else:
-                    claude = ready(top, config, kind, on_codex, design=design, native=is_native)
-                    if claude:
-                        claude[claude.index("--effort") + 1] = chosen["effort"]
+                claude = _ready(top, config, kind, family, design, is_native)
+                if claude:
+                    claude[claude.index("--effort") + 1] = chosen["effort"]
                 holding.close()
                 if is_native:
                     print(building, flush=True)
@@ -418,8 +428,13 @@ def _work(args: argparse.Namespace) -> bool:
         if not remote and saved.get("round_location"):
             box_rounds.record(top, item, round_location=None)
         if is_native:
-            native.hand_out(top, item, owner, admission, round_number, role, brief,
-                            fresh_brief or brief, thread, fresh, chosen, family)
+            driver = agent_tools.tool(family, native=True)
+            options = dict(owner=owner, entry=admission, round_number=round_number, role=role,
+                           fresh_brief=fresh_brief or brief, why=fresh, chosen=chosen)
+            if thread:
+                driver.resume(top, item, brief, thread, **options)
+            else:
+                driver.start(top, item, brief, **options)
             return False
         start, clock = repo.now(), time.monotonic()
         nudge = commit_nudge(top)
@@ -491,11 +506,13 @@ def _work(args: argparse.Namespace) -> bool:
                     follow = nudge if _dirty_after_restore(top, item, state) else ""
                     if follow:
                         print(NUDGING, flush=True)
+                    driver = agent_tools.tool(family)
+                    options = (dict(chosen=chosen, kind=kind) if on_agy
+                               else dict(models=claude, budget=budget))
                     while follow or (notes := round_notes.take(top, item, finish=True)):
                         prompt = follow or round_notes.text(notes)
                         try:
-                            reply = (_agy_turn(item, top, prompt, chosen, kind, saved["id"])
-                                     if on_agy else _run(item, top, prompt, claude, budget, resume=saved["id"]))
+                            reply = driver.resume(top, item, prompt, saved["id"], **options)
                             replies.append(reply)
                         finally:
                             codex._record(codex._item_file(top, item, ".json", kind),
@@ -536,20 +553,23 @@ def _work(args: argparse.Namespace) -> bool:
                 final = remote_result.output
                 replies.append(remote_result.nudged)
             else:
-                result = codex.run(top, item, kind, name, brief, "full-access",
-                                   thread, fresh, approval, note=note, fresh_prompt=fresh_brief,
-                                   design=design, effort=chosen["effort"],
-                                   coordinator_notes=lambda: round_notes.take(top, item),
-                                   on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
+                driver = agent_tools.tool("codex")
+                options = dict(kind=kind, name=name, fresh=fresh, approval=approval,
+                               note=note, fresh_prompt=fresh_brief, design=design, effort=chosen["effort"],
+                               coordinator_notes=lambda: round_notes.take(top, item),
+                               on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
+                result = (driver.resume(top, item, brief, thread, **options) if thread
+                          else driver.start(top, item, brief, **options))
                 outcome = "completed" if result["status"] == "completed" else "failed"
                 final = (result.get("text") or "") if outcome == "completed" else None
                 follow = nudge if outcome == "completed" and _dirty_after_restore(top, item, state) else ""
                 if follow:
                     print(NUDGING, flush=True)
                 while outcome == "completed" and (follow or (notes := round_notes.take(top, item, finish=True))):
-                    again = codex.run(top, item, kind, name, follow or round_notes.text(notes), "full-access",
-                                      result["conversation"], "", approval, design=design,
-                                      effort=chosen["effort"], same_thread=not follow)
+                    again = driver.resume(top, item, follow or round_notes.text(notes),
+                                          result["conversation"], kind=kind, name=name, fresh="",
+                                          approval=approval, design=design, effort=chosen["effort"],
+                                          same_thread=not follow)
                     if again["status"] != "completed":
                         result, outcome = again, "failed"
                     else:
@@ -614,24 +634,30 @@ def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
 
 def ready(top: Path, config: dict[str, Any], kind: str, on_codex: bool,
           design: bool = False, native: bool = False) -> list[str]:
-    """Refuse unless this kind of work can start in the checkout: its [models] entry and, on Codex,
-    the SDK with the declining handler's place and the project's trust. Returns
-    claude's --model and --effort, or [] on Codex. The cold read (Grill) runs these checks too."""
-    if not on_codex:
-        if not native and (problem := claude_sdk.sdk_problem()):
-            if config["tools"] != "both":
-                refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name="Claude Agent SDK")
-            refuse(REFUSALS["claude_sdk"], problem=problem, top=repo.quote(top))
+    """Readiness and model flags for the existing cold-read and intake callers."""
+    return _ready(top, config, kind, "codex" if on_codex else "claude", design, native)
+
+
+def _ready(top: Path, config: dict[str, Any], kind: str, family: str,
+           design: bool, native: bool) -> list[str]:
+    driver = agent_tools.tool(family, native=native)
+    if problem := driver.health():
+        if driver.route == "cli":
+            refuse((problem, antigravity.INSTALL))
+        if config["tools"] != "both":
+            refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name=driver.private_sdk)
+        refusal = "sdk" if family == "codex" else "claude_sdk"
+        refuse(REFUSALS[refusal], problem=problem, top=repo.quote(top))
+    if family == "antigravity":
+        if not design:
+            repo.worker_models(config, kind.lower(), family)
+        return []
+    if family == "claude":
         # A worker always names its models; a cold read with no entry runs on Claude's own.
         chosen = (repo.design_models(config, "claude") if design else
                   (repo.models if kind == "Grill" else repo.worker_models)(config, kind.lower(),
                                                                           "claude"))
         return ["--model", chosen["model"], "--effort", chosen["effort"]] if chosen else []
-    problem = None if native else codex.sdk_problem(reuse=True)  # native sessions need no driver SDK
-    if problem:
-        if config["tools"] != "both":
-            refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name="Codex SDK")
-        refuse(REFUSALS["sdk"], problem=problem)
     if not design:  # a design round's Codex models are design_models', which never refuse
         codex.settings(config, kind)
     codex.require_trust(top)  # before the status commit, so a refusal changes nothing
@@ -998,7 +1024,6 @@ def _existing_tests(top: Path, item: str, scope: list[str]) -> str:
 
 def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str],
               kind: str, resume: str | None, session: dict[str, Any] | None = None) -> str:
-    from forge import antigravity
     with repo.record_run(top, item, "worker", family="antigravity", **chosen) as ran:
         ran["model_kind"] = kind.lower()
         try:
@@ -1026,7 +1051,8 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
     log = repo.work_log(top, item)
     rounds = session["rounds"] if session else 0
     on_agy = family == "antigravity"
-    from forge.antigravity import NoSession
+    driver = agent_tools.tool(family)
+    options = (dict(chosen=chosen, kind=kind) if on_agy else dict(models=models, budget=budget))
     try:
         if resume:
             codex.remember(top, item)
@@ -1034,10 +1060,8 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
                 before_turn()
             size = log.stat().st_size if log.exists() else 0
             try:
-                if on_agy:
-                    return _agy_turn(item, top, brief, chosen, kind, resume)
-                return _run(item, top, brief, models, budget, resume=resume)
-            except NoSession:
+                return driver.resume(top, item, brief, resume, **options)
+            except antigravity.NoSession:
                 pass
             except repo.Refused:
                 # Claude refuses a session it doesn't have before the turn starts, with this line.
@@ -1062,11 +1086,11 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
             before_turn()
         if on_agy:
             try:
-                return _agy_turn(item, top, fresh_brief or brief, chosen, kind, None, fresh_session)
+                return driver.start(top, item, fresh_brief or brief, session=fresh_session, **options)
             finally:
                 if "id" in fresh_session:
                     session = fresh_session
-        return _run(item, top, fresh_brief or brief, models, budget, session_id=session["id"])
+        return driver.start(top, item, fresh_brief or brief, session_id=session["id"], **options)
     finally:
         if session:
             codex._record(path, **{family: {**session, "rounds": rounds + 1,
@@ -1077,7 +1101,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
          *, resume: str | None = None, session_id: str | None = None) -> str:
     """Drive the isolated Claude SDK; stream its messages to the terminal and the log."""
     log = repo.work_log(top, item)
-    if problem := claude_sdk.sdk_problem():
+    if problem := agent_tools.tool("claude").health():
         refuse(REFUSALS["claude_sdk"], problem=problem, top=repo.quote(top))
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
     # Init writes the stock helper pair explicitly, so compare values here.
@@ -1092,6 +1116,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
                           for name, (kind, description, instructions) in
                           {**roles.ROLES, "general-purpose": roles.ROLES["worker"]}.items()}}
     final_result = None
+    buffer_limit = None
     with repo.record_run(top, item, "worker", family="claude",
                          model=models[models.index("--model") + 1],
                          effort=models[models.index("--effort") + 1]) as ran, \
@@ -1109,6 +1134,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
             except ValueError:
                 event = None
             if isinstance(event, dict):
+                if event.get("type") == "buffer_limit":
+                    buffer_limit = event["mib"]
                 line = repo.claude_output(top, item, ran, event)
                 # A result after no model turn (the prompt used up before the model ran) is no round.
                 if (event.get("type") == "result" and event.get("num_turns") != 0
@@ -1120,6 +1147,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
         worker.wait()
         ran["outcome"] = "completed" if worker.returncode == 0 and final_result is not None else "failed"
     if worker.returncode:
+        if buffer_limit is not None:
+            refuse(REFUSALS["claude_buffer"], limit=buffer_limit, item=item)
         refuse(REFUSALS["failed"], status=worker.returncode, log=log, item=item)
     if final_result is None:  # every Claude turn ends with a result event
         refuse(REFUSALS["no_turn"], log=log, top=top, item=item)
