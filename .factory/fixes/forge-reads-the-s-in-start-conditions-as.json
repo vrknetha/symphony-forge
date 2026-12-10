@@ -1,6 +1,13 @@
 {
   "base": "226b1922e3eff2d3f286a8513e8dceb1bffdd411",
   "branch": "fix/forge-reads-the-s-in-start-conditions-as",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ebe-b8ec-7d43-9aa6-fb9f72f7988c",
+    "head": null,
+    "start": "79bb6a121bedd596f03db888b9810438c37d6cfb"
+  },
   "done_when": "Forge rejects Start conditions with a message naming the plan, part and After cell, while each referring plan continues its cold read with a warning naming the dependency Forge could not read.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
