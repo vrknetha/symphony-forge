@@ -1,6 +1,13 @@
 {
   "base": "052658b09242048e775c5a8d7931335361c1f37f",
   "branch": "fix/forge-counts-neon-quota-exhaustion-as-an",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25d6b-bf1b-7db1-9236-ce3d1d5c7a8d",
+    "head": null,
+    "start": "9aff4cb61ebadac60057e1acc4a32516d1b2cfdc"
+  },
   "done_when": "At setup for new clients and on upgrade for existing clients, close reports a quota or usage limit switch in one line and continues with the next allowed reviewer that did not build any round, without spending a failed review attempt. A close test also confirms that \u201cfinding 0 has invalid body\u201d still triggers the existing unreadable review fallback.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
