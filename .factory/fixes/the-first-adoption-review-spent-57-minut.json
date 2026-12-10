@@ -105,13 +105,13 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review.py",
     "tests/test_live_adopt.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T16:31:03.057766+00:00",
@@ -125,13 +125,18 @@
     {
       "at": "2026-12-10T16:48:23.608167+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T17:55:21.645707+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "9c449a1278834a9d84f4af66ef9adea87fc1e862",
+    "close": "70ed34a6-5fb2-43e4-a76b-285e96141a1e",
+    "head": "c1bf538d91d059d66327ac4327cf30b988ebf624",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The first adoption review spent 57 minutes reviewing Forge-installed files and blocked the merge on findings the team could only fix upstream.",
