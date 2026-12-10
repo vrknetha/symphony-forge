@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-NOMISS-1-RECOVER",
+  "chat": {
+    "approval": "e18294e529f22dfffd794e3e68375cfbaeb3876dc2e64d4348245af7b98c9fe0",
+    "claude": null,
+    "conversation": "01a25d87-2424-7313-95b2-1940efaaef32",
+    "head": null,
+    "start": "e434cce2ebe704fe85f99f7e02c1bf30f6030b2a"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
