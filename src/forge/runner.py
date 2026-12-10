@@ -422,6 +422,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     resource_waits: dict[tuple[Path, str], tuple[str, float, float]] = {}
     disk_since: float | None = None
     repo_retries: dict[Path, float] = {}
+    stop_retries: dict[Path, float] = {}
     repo_attempts: dict[Path, int] = {}
     polling: dict[tuple[Path, str], dict[str, Any]] = {}
     seen_repos: set[Path] = set()
@@ -431,6 +432,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     tidy_needed: set[Path] = set()
     pending_repos: set[Path] = set()
     pass_interval = float(os.environ.get("FORGE_RUNNER_PASS", "30"))
+    epoch = time.time() - time.monotonic()
     next_pass = time.monotonic() + pass_interval
     source_mtime = _source_mtime()
     last_wake = _wake_mtime(wake_path)
@@ -543,6 +545,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     def run_pass() -> int | bool | None:
         nonlocal disk_top, disk_key, info_written, last_wake, next_pass
         now = time.monotonic()
+        utc_now = epoch + now
         disk_key = None
         merge_happened = False
         if not info_written:
@@ -608,6 +611,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     polling[key] = {"repair": repair, "deadline": float("inf")}
                 elif ready_line:
                     clear_item_retry(key)
+                    if stops.recovery(top, item).get("kind") == "routine":
+                        stops.lift(top, item, keep_stop=True)
                     polling[key] = {"branch": branch, "delay": _POLL_INITIAL,
                                     "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE}
                     stops.ended(top, item, 0, lines)
@@ -635,11 +640,19 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     clear_item_retry(key)
                     pending_repos.add(top)
                 elif net:
-                    schedule_item_retry(key, proc.returncode, lines, now)
+                    saved = stops.recovery(top, item)
+                    count = saved.get("retry_count", 0)
+                    if count < 2:
+                        stops.retry(top, item, branch, stops._worktree(top, item),
+                                    utc_now + _retry_wait(count), count + 1)
+                    else:
+                        stops.ended(top, item, proc.returncode, lines, exhausted=True)
+                        quiet.add(key)
                 elif _safe_merged(top, branch) is True:
                     record_merge(top, item)
                     merge_happened = True
-                elif not needs_you:
+                elif not needs_you and not any(line.startswith((
+                        "Uncommitted files block the merge", "Resolve the merge conflicts")) for line in lines):
                     schedule_item_retry(key, proc.returncode, lines, now)
                 else:
                     clear_item_retry(key)
@@ -699,6 +712,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             if now >= due:
                 repo_retries.pop(top, None)
                 pass_needed.add(top)
+        for top, due in list(stop_retries.items()):
+            if utc_now >= due:
+                stop_retries.pop(top)
+                pass_needed.add(top)
 
         if pass_needed:
             if not running and _source_mtime() != source_mtime:
@@ -721,6 +738,15 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if exc.errno == errno.ENOSPC:
                         raise
                     continue
+                try:
+                    due = stops.maintain(top, utc_now)
+                except (repo.Refused, subprocess.CalledProcessError):
+                    schedule_repo_retry(top, now, "Forge could not share a saved stop.")
+                    continue
+                if due is None:
+                    stop_retries.pop(top, None)
+                else:
+                    stop_retries[top] = due
                 try:
                     ideas.daily_notice(top)
                 except Exception as exc:
@@ -824,6 +850,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 # The recency window picks new work; a full-run wait already accepted outlives it.
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in local_items
                                  if (top, item) in resumed or polling.get((top, item), {}).get("full_run")
+                                 or stops.recovery(top, item).get("kind") == "routine"
                                  or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
                 active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                 for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
@@ -849,6 +876,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if key in running or key in quiet or key in polling:
                         continue
                     if key in retries and now < retries[key]:
+                        continue
+                    recovery = stops.recovery(top, item)
+                    if recovery.get("kind") == "routine" and recovery["retry_at"] > utc_now:
                         continue
                     if stops.stopped(top, item):
                         continue
@@ -899,7 +929,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         disk_key = None
         if merge_happened:
             return True
-        if not (running or polling or retries or repo_retries or pass_needed or pending_repos):
+        if not (running or polling or retries or repo_retries or stop_retries or pass_needed or pending_repos):
             if _wake_mtime(wake_path) != last_wake:
                 return True
             for top in sorted(worked_repos):
