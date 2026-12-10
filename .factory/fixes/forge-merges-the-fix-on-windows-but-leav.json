@@ -13,13 +13,55 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "land() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 175,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, merged fix's worktree gone",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c8387951445034991dd37962abd79d7a023aca625bf7e9b59e5f88c42e221acf",
+    "changed": "45d2289a7ac5c3b81540c6cd0f528a18917ad44bc965832f0f191f21f34d81d2",
+    "commit": "53688f06ef6d62f6299805305fd38613bf40193d",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nFull title: Not done: The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, with the merged fix\u2019s worktree gone when the runner exits. It is cut to fit the 140-character limit.\nRaise: Not done. Nothing on this pull request runs the Windows proof this Done-when names, so close cannot see it pass before merge.\nEvidence: the branch changes only `src/forge/land.py` and a `.factory` record. The only windows-latest job is `installed-forge` in `.github/workflows/forge-next.yml:51-75`, and on `pull_request` that workflow runs only for the paths at lines 7-14: `src/forge/mod/**`, `runner_view.py`, the plugin marketplace file, the workflow itself and three named tests. `src/forge/land.py` is not one of them. `forge.yml` uses only `ubuntu-24.04` runners (lines 23, 63, 132, 154, 207). Linux already passes the assertion at tests/test_runner_stops_one_item_and_tells_the_owner.py:171 without this fix, so a green close run does not show the fix works on Windows.\nThe code looks right: `land()` now moves to the main checkout after version selection, which undoes the chdir into the worktree by `runner._child_cmd(tree=...)` at src/forge/runner.py:124. The Done-when, though, is a result in the windows-latest installed-forge job, and nothing on this branch produces it.\nCase: normal use - this PR merges after a green Linux-only close run. If the item folder is still held on Windows, the next nightly installed-forge run fails with `repo-fix-ok-fix` still present.\nTo close it: run the `forge-next` workflow on this branch (it has a `workflow_dispatch` trigger) and link the passing windows-latest `installed-forge` job, or have this pull request trigger that job.",
+        "file": "src/forge/land.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 175,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, merged fix's worktree gone",
+        "work": 1
+      }
+    ],
+    "id": "d2432faf-ba9e-4d59-b9d2-b65e7d9207ca",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/merge.py",
     "src/forge/runner.py",
     "tests/test_runner_stops_one_item_and_tells_the_owner.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T12:01:29.170806+00:00",
@@ -29,6 +71,10 @@
       "at": "2026-12-10T12:03:34.942926+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:23:19.080822+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
