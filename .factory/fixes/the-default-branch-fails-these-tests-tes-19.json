@@ -27,8 +27,8 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T12:53:44.134183+00:00",
@@ -60,13 +60,18 @@
     {
       "at": "2026-12-10T17:27:33.956126+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T18:40:23.272549+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "5d450a45-92b2-45ab-80c3-bba03bfd4cb3",
-    "head": "e6c8db3936e7ed1ccdd10cf903f9c45a6023dd84",
+    "close": "84992f95-70ff-425e-9cf2-a02db5a6cda3",
+    "head": "934b75930944e7f806ce8e9fbbc6c4c8bb9257d9",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
