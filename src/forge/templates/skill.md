@@ -441,6 +441,9 @@ gh issue create --repo vrknetha/symphony-forge --title "<short plain title>" --b
 
 See the [setup and repair recipes](settings-reference.md#set-up-or-repair-forge).
 
+Doctor reports a committed edit to the shipped Playwright test skill as a warning.
+`forge doctor --fix` can install Git hooks and keep that edit. `forge sync` can overwrite it.
+
 Before `forge init` writes any files in a new or existing repo, it checks Git's author identity. If Git refuses it, set `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then run init again.
 
 When `forge init` writes settings, it checks `claude auth status` and `codex login status`.
