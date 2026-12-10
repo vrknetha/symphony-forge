@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/worker.py\tDeleting _dirty_after_restore crashes every completed remote build round in box_rounds.execute",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 646,
+      "text": "Deleting _dirty_after_restore crashes every completed remote build round in box_rounds.execute",
+      "from": "review",
+      "item": "forge-stops-for-the-owner-even-when-the",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
