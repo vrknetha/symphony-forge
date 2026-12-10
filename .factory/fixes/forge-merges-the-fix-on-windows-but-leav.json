@@ -1,6 +1,13 @@
 {
   "base": "388f73faed9d166e2f5b9f649178fd3983a40be2",
   "branch": "fix/forge-merges-the-fix-on-windows-but-leav",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25fd6-8d9b-7fa2-894d-1f9df3c82e9f",
+    "head": null,
+    "start": "8fada7d3eb31358d5c0feea08571b6077192f8b6"
+  },
   "done_when": "The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, with the merged fix\u2019s worktree gone when the runner exits.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
