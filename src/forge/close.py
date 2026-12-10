@@ -84,7 +84,7 @@ def close(args: argparse.Namespace) -> int:
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
-    from forge import backfill, nextstep, records, review_retry, routing
+    from forge import backfill, land, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
     item = args.item
@@ -231,7 +231,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         _merge_default(top, item, branch, default, pr, cfg, refreshed=refreshed, publish=False)
     except repo.Refused as error:
         worker_can_repair = (error.entry is REFUSALS["conflict"] and getattr(args, "words", None) == "land"
-                             and conflict_base(top, item, default) is not None)
+                             and land.conflict_base(top, item, default) is not None)
         if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]) and not worker_can_repair:
             if not time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
                 repo.record_event(top, item, "owner wait start", reason="merge conflict")
@@ -693,13 +693,6 @@ def _worktree(item: str, *, tool: str | None = None) -> Path:
     if tree := task.pick_up(item, branches, tool=tool):
         return tree
     repo.refuse(REFUSALS["not_started"], item=item)
-
-
-def conflict_base(top: Path, item: str, default: str) -> str | None:
-    """Give land one repair round against each published default commit."""
-    base = repo.git("rev-parse", f"origin/{default}", cwd=top)
-    attempted = ((repo.read_state(item, top) or {}).get("land") or {}).get("conflict")
-    return base if base != attempted else None
 
 
 def _merge_default(top: Path, item: str, branch: str, default: str,

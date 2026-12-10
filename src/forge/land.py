@@ -427,11 +427,18 @@ def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
         repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
 
 
+def conflict_base(top: Path, item: str, default: str) -> str | None:
+    """Give land one repair round against each published default commit."""
+    base = repo.git("rev-parse", f"origin/{default}", cwd=top)
+    attempted = ((repo.read_state(item, top) or {}).get("land") or {}).get("conflict")
+    return base if base != attempted else None
+
+
 def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused) -> bool:
     if error.entry is not close.REFUSALS["conflict"]:
         raise error
     close.check_stop(step.item, repo.read_state(step.item, top) or {}, top)
-    base = close.conflict_base(top, step.item, repo.default_branch(top))
+    base = conflict_base(top, step.item, repo.default_branch(top))
     if base is None:
         raise error
     repair = argparse.Namespace(**vars(step))
