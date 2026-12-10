@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/proof.py",
     "tests/test_done_when_tests.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T12:37:19.177150+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T12:38:08.708507+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "23e566d72eb973223e0530f7eb2ecf1e2e904464",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge rejects valid Done-when proof for Vitest parameterised tests because the printed case title does not appear verbatim in the source."
+  "why": "Forge rejects valid Done-when proof for Vitest parameterised tests because the printed case title does not appear verbatim in the source.",
+  "worker": "codex"
 }
