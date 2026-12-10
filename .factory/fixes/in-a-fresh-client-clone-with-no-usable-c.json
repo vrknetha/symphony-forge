@@ -1,0 +1,22 @@
+{
+  "base": "3f43bde8d28a7f88c40bdf3f726eb2099e65e3f9",
+  "branch": "fix/in-a-fresh-client-clone-with-no-usable-c",
+  "done_when": "SessionStart succeeds offline with no local default branch, using the fetched copy when available and explaining which startup checks it skipped when neither copy exists.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/nextstep.py",
+    "tests/test_hook_context_stays_short.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T05:48:39.911169+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "In a fresh client clone with no usable copy of the default branch, the SessionStart hook passes a nonexistent branch to Git and fails."
+}
