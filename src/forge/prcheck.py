@@ -903,6 +903,33 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
 
 
+def workflow_entries(text: str) -> dict:
+    # GitHub Actions uses YAML 1.2. Keep scalars as text instead of reading "on" as a boolean.
+    from yaml import BaseLoader, YAMLError, load
+
+    try:
+        return (load(text, Loader=BaseLoader) or {}).get("jobs", {})
+    except YAMLError as problem:
+        # The parser's error can include workflow contents.
+        raise ValueError("invalid workflow YAML") from problem
+
+
+def removed_entries(current: dict, replacement: dict, generated: dict) -> list[str]:
+    removed = []
+    for job_id, job in current.items():
+        if job_id not in replacement and job_id not in generated:
+            removed.append(job.get("name") or job_id)
+        old_steps = generated.get(job_id, {}).get("steps", [])
+        new_steps = replacement.get(job_id, {}).get("steps", [])
+        steps = job.get("steps", [])
+        for index, step in enumerate(steps, 1):
+            # Use the full step, so a client edit to a generated step also counts.
+            if steps[:index].count(step) > max(old_steps.count(step), new_steps.count(step)):
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                removed.append(f"{job_id} / {name}")
+    return removed
+
+
 def pr_check(args: argparse.Namespace) -> int:
     # The workflow runs: forge hook pr-check --base <sha> --head <sha> --branch <head branch>
     given = dict(zip(args.args[::2], args.args[1::2]))

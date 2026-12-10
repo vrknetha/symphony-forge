@@ -653,6 +653,9 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 
 An upgrade is one fix. Its pull request carries the new version and every file Forge keeps in the
 repo, rewritten by that version. One command does all of it.
+If an upgrade will remove client jobs or steps, Forge lists them and stops before it rewrites the
+workflows or opens the pull request. Move these entries to a separate workflow on the default branch.
+Merge the default branch into the upgrade fix before you run the upgrade again.
 The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
 It keeps configured models. Repos on `gpt-6.1-sol` or Forge's default Codex models get the
 `gpt-6.2-sol` notice. Use this Forge release or newer for that model: older SDKs reject it.
