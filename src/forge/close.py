@@ -541,11 +541,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         pending = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
         if not pending:
             repo.record_event(top, item, "owner wait start", reason="merge", commit=head)
-    _publish(top, item, state, branch, default, pr, result, evidence)
     ready = {"commit": head, "review": "clean", "size": {"lines": size_lines, "files": size_files},
              **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
         ready["base"] = base
+    _publish(top, item, state, branch, default, pr, result, evidence, ready=ready)
     temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False)
     try:
         with temp:
@@ -964,7 +964,7 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
 
 def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: str,
              pr: dict[str, Any] | None, result: dict[str, Any],
-             evidence: tuple[str, str]) -> dict[str, Any]:
+             evidence: tuple[str, str], *, ready: dict[str, Any] | None = None) -> dict[str, Any]:
     """Open the pull request, or refresh its contract and Forge's block. While the review is
     blocked or the local tests failed, the pull request is a draft."""
     check, proof = evidence
@@ -984,7 +984,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         rebuilt = repo.command_fact(("first publish history", branch, head), top, reconstruct)
         if rebuilt:
             published = backfill.seed(published, rebuilt)
-    history = time_records.how_it_went(top, item, state, published)
+    history = time_records.how_it_went(top, item, state, published, ready=ready)
     if rebuilding and rebuilt is None:
         # Keep rendered local observations, but no record that would retire the missing-history retry.
         history = re.sub(r"\n<!-- forge:time-record \{.*?\} -->", "", history, flags=re.S)
@@ -1010,7 +1010,8 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         # Share the publication event, which did not exist when the initial body was rendered.
         return _publish(top, item, state, branch, default,
                         {"number": number, "state": "OPEN",
-                         "body": body_file.read_text(encoding="utf-8"), "isDraft": is_draft}, result, evidence)
+                         "body": body_file.read_text(encoding="utf-8"), "isDraft": is_draft},
+                        result, evidence, ready=ready)
     if not any(event.get("item") == item and event.get("event") == "pull request published"
                and event.get("number") == pr["number"] for event in time_records.read(top, "events")):
         repo.record_event(top, item, "pull request published", number=pr["number"])

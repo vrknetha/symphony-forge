@@ -634,7 +634,8 @@ def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, sho
 
 
 def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "", *,
-               preserve_ready: bool = False, ended_at: str | None = None) -> str:
+               preserve_ready: bool = False, ended_at: str | None = None,
+               ready: dict[str, Any] | None = None) -> str:
     records = {name: _observations(top, key, state, name)
                for name in ("events", "timings")}
     data = _combined(top, key, state, published, ended_at=ended_at, **records)
@@ -644,10 +645,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
                                               and e.get("outcome") == "clean"]]}.values())
     # Only close publishes readiness; a history refresh may come from an older checkout.
     if not preserve_ready:
-        try:
-            ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            ready = {}
+        if ready is None:
+            try:
+                ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                ready = {}
         head = repo.git("rev-parse", "HEAD", cwd=top)
         data["ready"] = None
         if ready.get("commit") == head and ready.get("review") == "clean":
