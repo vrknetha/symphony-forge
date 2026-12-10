@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review.py",
     "tests/test_live_adopt.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T16:31:03.057766+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T16:36:00.209929+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "9c449a1278834a9d84f4af66ef9adea87fc1e862",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The first adoption review spent 57 minutes reviewing Forge-installed files and blocked the merge on findings the team could only fix upstream."
+  "why": "The first adoption review spent 57 minutes reviewing Forge-installed files and blocked the merge on findings the team could only fix upstream.",
+  "worker": "codex"
 }
