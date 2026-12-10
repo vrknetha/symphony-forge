@@ -6,10 +6,8 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
-import tempfile
 import time
 import uuid
 from collections.abc import Callable, Iterator
@@ -727,16 +725,7 @@ def _changes(top: Path, start: str) -> str:
         commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
-    with tempfile.TemporaryDirectory() as folder:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
-        shutil.copy(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=top),
-                    env["GIT_INDEX_FILE"])
-
-        def cached(*args: str) -> str:
-            return subprocess.run(["git", *args], cwd=top, env=env, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", check=True).stdout
-        cached("add", "-A")
-        files = cached("diff", "--cached", "--name-status", start)
+    files = repo.checkout_changes(top, start)
     return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
             f"```text\n{files}```\n")
