@@ -1,6 +1,13 @@
 {
   "base": "b37ba1f8252bc3c5f40c39bf8674eb4ee681dfb5",
   "branch": "fix/forge-treats-an-unfinished-merge-as-ordi",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25d8b-05c9-7281-9275-c8f2e2de3e82",
+    "head": null,
+    "start": "ce2e5ed21524380fd4ca2e94fb7d07e3b17f461a"
+  },
   "done_when": "After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge, and forge work hands an already unfinished merge back to the builder before land can load conflicted code, with a plain message naming the remaining files if recovery fails.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
