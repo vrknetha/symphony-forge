@@ -119,10 +119,30 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(land, tmp_path, mo
     land.repo.git("push", "origin", "main")
 
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "10")
-    _runner(land, tmp_path, monkeypatch, _fail_land(land, "error connecting to api.github.com", 2), clock=True)
+    # Let land run normally. Only the first fetch in each of its first two runs gets a server error.
+    _runner(land, tmp_path, monkeypatch, f"""
+if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
+    from pathlib import Path
+    import subprocess
+    run = subprocess.run
+    attempted = False
+    def fetch(command, *args, **kwargs):
+        global attempted
+        if not attempted and Path(command[0]).stem == 'git' and command[1:] == ['fetch', '-q', 'origin', 'main']:
+            attempted = True
+            path = Path({(land.repo.bin / "fault-attempts").as_posix()!r})
+            previous = path.read_text('utf-8').splitlines() if path.exists() else []
+            with path.open('a', encoding='utf-8') as log:
+                log.write(str(_t.monotonic()) + '\\n')
+            if len(previous) < 2:
+                return subprocess.CompletedProcess(command, 128, b'', b'The requested URL returned error: 503')
+        return run(command, *args, **kwargs)
+    subprocess.run = fetch
+""", clock=True)
     merged = land.repo.bin / f"merged-fix-{item}"
     _wait_for(lambda: merged.exists() and _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
     attempts = list(map(float, (land.repo.bin / "fault-attempts").read_text("utf-8").splitlines()))
+    assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
     assert attempts[1] - attempts[0] >= 10
     assert attempts[2] - attempts[1] >= 30
     assert base in land.repo.git("rev-list", merged.read_text("utf-8")).splitlines()
