@@ -1,0 +1,23 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/two-invalid-finding-bodies-from-antigrav",
+  "done_when": "Land keeps the raw finding text as the body when only that field is malformed and switches once to the configured backup or another eligible signed-in reviewer after two unrecoverable invalid-body failures from Antigravity.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "tests/test_close_recovers_unreadable_antigravity_reviews.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T17:05:07.009013+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Two invalid finding bodies from Antigravity can stop land before Forge tries another reviewer, even when the finding text can be recovered."
+}
