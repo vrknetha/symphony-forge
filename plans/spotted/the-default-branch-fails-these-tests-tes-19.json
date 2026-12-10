@@ -54,6 +54,17 @@
       "item": "when-two-land-runs-fetch-at-the-same-tim",
       "status": "done",
       "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    },
+    {
+      "key": "edge\ttests/test_runner_recovers_by_itself.py\tThe test timed out after the runner parked the repair and before the waiting branch returned to its builder.",
+      "kind": "edge",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 78,
+      "text": "The test timed out after the runner parked the repair and before the waiting branch returned to its builder.",
+      "from": "worker",
+      "item": "the-default-branch-fails-these-tests-tes-19",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
