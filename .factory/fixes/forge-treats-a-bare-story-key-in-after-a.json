@@ -1,10 +1,11 @@
 {
+  "allow_large": "Owner approved: every reader of the After list must share the new whole-story meaning, so the change spans 8 files",
   "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
   "branch": "fix/forge-treats-a-bare-story-key-in-after-a",
   "done_when": "A plan with a bare key for another story passes dependency validation and its part waits for every part of that story to merge, as documented in the plan format guide.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "scope": [
     "src/forge/board.py",
@@ -24,21 +25,10 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-12-10T08:18:28.175570+00:00",
-    "predicted_files": [
-      "src/forge/board.py",
-      "src/forge/codex.py",
-      "src/forge/ideas.py",
-      "src/forge/machine.py",
-      "src/forge/runner.py",
-      "src/forge/story.py",
-      "src/forge/task.py",
-      "src/forge/workqueue.py"
-    ],
-    "question": "Allow this fix to change 8 code files: src/forge/board.py, src/forge/codex.py, src/forge/ideas.py, src/forge/machine.py, src/forge/runner.py, src/forge/story.py, src/forge/task.py, src/forge/workqueue.py?",
-    "wait_id": "4b3cec0f-b9e2-4440-85d8-74364165804b"
-  },
+  "touch_ids": [
+    "262f12f6d33764611ba91bb2"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge treats a bare story key in After as a local part ID, so the plan fails to parse and cold reads of plans that depend on it can fail too."
 }
