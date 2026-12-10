@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/stops.py",
     "tests/test_runner_wait_for_stop.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T16:32:10.491609+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T16:37:49.931600+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d4a9159389042f9de991d40c3b9b02b00fbad19d",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The wait command reads local runner records and can report that no work is left while a teammate\u2019s story part is blocked."
+  "why": "The wait command reads local runner records and can report that no work is left while a teammate\u2019s story part is blocked.",
+  "worker": "codex"
 }
