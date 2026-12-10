@@ -79,6 +79,8 @@ New moving parts: one shared queue check for items 1, 2 and 4, one wait event in
 
 I recommend shipping automatic combination with one-command undo first because the design already shows both steps.
 
+Owner answer (10 Dec 2026, main chat): Ship automatic combining and undo for two fixes first. The optional confirmation follows later.
+
 Should Forge ship automatic combination and undo for two fixes first, or wait to ship combination until optional confirmation is ready?
 
 ### Owner's answer
