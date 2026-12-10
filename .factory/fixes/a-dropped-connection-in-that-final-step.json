@@ -55,12 +55,12 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/close.py",
     "tests/test_close.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T05:49:21.124332+00:00",
@@ -74,13 +74,18 @@
     {
       "at": "2026-12-10T05:55:24.888484+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T06:38:53.822095+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0a1f3208820929c61109f9898d14f05a25fe620a",
+    "close": "d5f778fb-b2dc-4367-9f91-941c48b5b9e1",
+    "head": "7802958a15950a09ab5d25d7f5430291053d7263",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A dropped connection in that final step can leave a reviewed and tested item without a Ready record.",
