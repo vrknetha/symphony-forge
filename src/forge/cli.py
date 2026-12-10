@@ -259,10 +259,6 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                         stops.lift(Path.cwd(), item, keep_stop=True)
                 runner.wake(Path.cwd())
         raise
-    except subprocess.CalledProcessError as exc:
-        # A git (or gh) failure the command didn't expect: show what the tool said.
-        repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
-                    problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -273,7 +269,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with repo.command_cache(), contextlib.ExitStack() as holding:
             return _run(argv, holding)
-    except repo.Refused as refusal:
+    except (repo.Refused, subprocess.CalledProcessError) as error:
+        if isinstance(error, repo.Refused):
+            refusal = error
+        else:
+            # Keep the Git or GitHub diagnostic even when pin selection fails before dispatch.
+            problem, step = REFUSALS["failed"]
+            command = " ".join(map(str, error.cmd[:2]))
+            detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+            refusal = repo.Refused(problem.format(command=command, problem=detail), step)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback
