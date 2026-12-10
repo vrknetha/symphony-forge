@@ -30,27 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "633dcd6d8fec9f5d956c8af68310372317425a7fca072e53c3d0e89d8a6557bd",
-    "changed": "c11c52edb5f2fcc8bf5ab133e1d3f7d87558ec0bc5d9d8aa2f59376464ddf64b",
-    "commit": "38862fb750b19180b818a7769aefd5d153446f88",
+    "branch_diff": "9367e395903813974e3be3bcb56696e25e86da0da2b9f0e1d63b3cade6dd899d",
+    "changed": "308a6e14f508170836e73061ff3604597b82d4d8bc4b6575b1e19417b923d2a1",
+    "commit": "5e4ac043f6d253f72a46af4fa78a8b1782ff19a5",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 2, Work 1, Harm 1\n\ntests/test_pull_request_review_pending.py::test_1_generated_gate_reports_review_state (already listed in this fix's Scope) runs the same generated review and Report review status steps on a new client repo (`client(env, False)`) with real Forge refusals (`stale` and `blocked`) and checks the reporter's failure status and log output (lines 46-72). Asserting the refusal message on `checked.stdout + checked.stderr` there (with `-o pipefail` on bash) proves the Done-when item and fails on pre-fix code without adding a 47-line test file that duplicates client setup, workflow parsing, fake `gh` responses, and both bash invocations.",
-        "file": "tests/test_pull_request_check_failure_log.py",
-        "gain": 2,
-        "harm": 1,
-        "line": 16,
-        "priority": "P2",
-        "title": "Simpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
-        "work": 1
-      }
-    ],
-    "id": "2c175bd7-af38-4e82-8764-f50399517e26",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b413d4ec-d4f6-4988-b47a-3d6cf0f05029",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -59,7 +46,7 @@
     "src/forge/prcheck.py",
     "tests/test_pull_request_review_pending.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T12:37:12.834150+00:00",
@@ -78,6 +65,10 @@
       "at": "2026-12-10T13:28:56.900018+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:32:23.578972+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
