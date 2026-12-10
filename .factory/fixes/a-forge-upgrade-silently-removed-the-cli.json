@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-10T09:50:26.437823+00:00",
+      "because": "Owner decision 10 Dec: upgrades must need no CI rework, so client steps move to a file Forge never rewrites",
+      "done_when": "When the new workflow would drop either client step, the upgrade stops before rewriting the workflow or opening a pull request and names every client step it would remove."
+    }
+  ],
   "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
   "branch": "fix/a-forge-upgrade-silently-removed-the-cli",
   "chat": {
@@ -8,7 +15,7 @@
     "head": null,
     "start": "ffed334c76145e5d0b63e933b375f537a3eed96d"
   },
-  "done_when": "When the new workflow would drop either client step, the upgrade stops before rewriting the workflow or opening a pull request and names every client step it would remove.",
+  "done_when": "forge init gives a new repo an empty client-owned CI setup file that the generated forge.yml calls and that sync never rewrites; on upgrade or sync, steps in forge.yml that the generator did not write move into that file once, so after the upgrade the client's Terraform and Go steps still run and need no hand rework.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
