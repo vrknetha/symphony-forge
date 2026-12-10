@@ -554,16 +554,14 @@ skips the shared curve and speeds.
 <!-- end -->
 
 <!-- if browser -->
-When you build or change a screen in an app that has Playwright browser tests, add it to the render list
-beside the app's browser tests: one `checkScreen(page, { name, path })` call from
-`.forge/design/render-check.mjs` for each screen, with the address the screen ends on. A hash counts as
-part of that address only when the listed address has one. Set `phone: true` when the brief's
-`## Answers` has `Phone view: desktop and phone` (or `yes`); with `desktop only`, no answer or any
-other answer, leave it out. When the browser tests run, the check opens each listed screen in light and
-dark and fails on sideways overflow, cut text, low contrast or a page that is not the listed screen.
-To set one kind of problem aside for a screen, add `waive: { '<kind>': '<the reason>' }` to its entry.
-In a client app with browser tests, run them after your last commit so the reviewer gets
-screenshots for this commit.
+Add one `checkScreen(page, { name, path })` call from `.forge/design/render-check.mjs` for each
+new or changed screen in the existing Playwright tests. Use the final address. A hash counts only
+if `path` includes it. Set `phone: true` only for `Phone view: desktop and phone` or `yes` in
+`## Answers`. The light and dark checks fail on overflow, cut text, low contrast or a wrong
+address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
+Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
+Review can use screenshots from that run for the reviewed commit. In local-test repos, run
+browser tests after your last commit for the review screenshots.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
 A step that reaches Playwright through another file still runs. Pull request checks and close
 keep their configured browser steps.
@@ -573,7 +571,6 @@ Keep all browser projects in the nightly full command and outside `fast_test`.
 Pull request CI runs the desktop Playwright project. Nightly runs all projects.
 When splitting an adopted app's combined test script, keep its existing browser steps in the
 quick command for the pull request check.
-Pull request CI runs the desktop Playwright project. Nightly runs all projects.
 When you add a sample-data prototype's first
 tests, list every screen the prototype has. A new app asks the phone-view question before its build
 starts; an existing app asks at the next change to one of its screens.
