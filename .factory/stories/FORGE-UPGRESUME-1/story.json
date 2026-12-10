@@ -1,4 +1,13 @@
 {
+  "approval": {
+    "at": "2026-12-10T10:37:29.186943+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_0121Ho9jRKrYea27medc8JRw",
+    "hash": "3f3fa932468f2acf575a95ccbe21d8ca5a18b9b2ac609e49dfd89a8a865dbfe2",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,7 +16,7 @@
     "start": "d6022ae0af9f4301d351ac2bd931aae0927b41c5"
   },
   "doc": "plans/FORGE-UPGRESUME-1.md",
-  "status": "read",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-07T08:10:21.946594+00:00",
@@ -20,8 +29,15 @@
     {
       "at": "2026-12-10T08:08:30.578890+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-10T10:37:33.840738+00:00",
+      "step": "approved"
     }
   ],
   "title": "Keep open work moving after a Forge upgrade",
-  "touches": 0
+  "touch_ids": [
+    "39256474cf02b1de7fc85c10"
+  ],
+  "touches": 1
 }
