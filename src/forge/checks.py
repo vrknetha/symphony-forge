@@ -22,8 +22,9 @@ from forge import github, repo
 
 REFUSALS = {
     "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
-                      "land the removal in its own fix that changes only the checks list, "
-                      "test_place and the generated workflow from forge sync, then close this change"),
+                      "land the removal in its own fix. Change only the checks list and test_place, "
+                      "and keep only the changes from forge sync in the workflows and AGENTS.md. "
+                      "Then close this change."),
     "red": ("Checks failed on the pull request: {names}.", "forge work {item}"),
     "timeout": ("On the pull request, the tests ran out of time{duration}.",
                 "rerun the tests job, or split the suite, then forge close {item}"),
@@ -111,8 +112,8 @@ def _notice(message: str) -> None:
 
 
 def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
-    """A check removal travels alone, apart from its records and synced workflows."""
-    from forge import prcheck, review, story
+    """A check removal travels alone, apart from its records and synced check guidance."""
+    from forge import prcheck, review, story, sync
 
     after = story.show(top, head, "forge.toml")
     landed = story.show(top, f"origin/{default}", "forge.toml")
@@ -131,11 +132,16 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
     others = [path for path in files if path and path not in ("forge.toml", *workflows)
               and not path.startswith(review.BOOKKEEPING)]
     affected_workflows = [workflow for workflow in workflows if workflow in files]
-    if affected_workflows:
-        shipped = prcheck.ships(top, repo._config_text(after or ""))
-        for workflow in affected_workflows:
-            if story.show(top, head, workflow) != shipped.get(workflow):
-                others.append(workflow)
+    sync_agents = others == ["AGENTS.md"] and repo.test_place(old) != repo.test_place(new)
+    if affected_workflows or sync_agents:
+        cfg = repo._config_text(after or "")
+        if sync_agents and sync.synced(top, cfg, base, head, ["AGENTS.md"]):
+            others.remove("AGENTS.md")
+        if affected_workflows:
+            shipped = prcheck.ships(top, cfg)
+            for workflow in affected_workflows:
+                if story.show(top, head, workflow) != shipped.get(workflow):
+                    others.append(workflow)
     for config in (old, new):
         for key in ("checks", "test_place"):
             config.pop(key, None)
