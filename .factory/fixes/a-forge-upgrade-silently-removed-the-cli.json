@@ -48,14 +48,14 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "scope": [
     "pyproject.toml",
     "src/forge/prcheck.py",
     "src/forge/sync.py",
     "tests/test_upgrade_command.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T07:50:00.567055+00:00",
@@ -101,13 +101,18 @@
     {
       "at": "2026-12-10T11:38:39.793746+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T12:29:27.691225+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "b0153dbb-5791-4d24-bf91-c7b0d9bddfab",
-    "head": "e4476817a556a4a8957b1b723444f27fe6b1a418",
+    "close": "828b89a7-4531-4829-ad86-2813ad9e1c22",
+    "head": "81d8fed797464d0c9a1e1583a4e54b6fa65bed9d",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "c33b874f5e2388ffa6536b28"
