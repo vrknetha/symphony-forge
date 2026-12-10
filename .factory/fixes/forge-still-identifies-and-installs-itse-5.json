@@ -14,6 +14,48 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.60.md",
+      "file": "src/forge/release-notes/v1.2.60.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 16,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "99c60e199889d2e25e80ae1de34b320c766115fa397adc92da7ab4674dccad98",
+    "changed": "3c4e0a2c1f565c5f4464cc8124befc55c984e08e38035206aae1035ce8bd48fe",
+    "commit": "9ef1e8e35420d581e9082e79e254574f0a07d521",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe new release-note line says: \"Use `--model` or `--effort` to override the corresponding `[models.lite]` default.\" The code picks `[models.ask]` first and only falls back to `[models.lite]` (`src/forge/ask.py:29`: `repo.models(cfg, \"ask\", family) or repo.models(cfg, \"lite\", family)`). `settings-reference.md:300-303` and `docs/guide.md:661-662` say the same. Releases since v1.2.47 have told clients to set `[models.ask]` (v1.2.47 notes line 21; v1.2.51 notes line 5). So an agent that upgrades a repo which already sets `[models.ask]` gets the wrong default from this line. The fix is one wording change: say the flags override `[models.ask]`, falling back to `[models.lite]`.\nCase: rare - only repos that set a `[models.ask]` entry, and only when an agent relies on the note instead of the settings reference.",
+        "file": "src/forge/release-notes/v1.2.60.md",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 16,
+        "priority": "P3",
+        "title": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+        "work": 1
+      }
+    ],
+    "id": "60fb51f2-7a00-4931-80ee-8b3ef0a43c38",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 2,
   "scope": [
     ".claude-plugin/marketplace.json",
@@ -29,7 +71,7 @@
     "tests/test_split_page.py",
     "tests/test_switch.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:22:41.091193+00:00",
@@ -44,6 +86,10 @@
       "at": "2026-12-10T10:50:07.896006+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:06:21.829063+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

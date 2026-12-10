@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.60.md\tFollow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.60.md",
+      "line": 16,
+      "text": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "from": "review",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
