@@ -13,6 +13,72 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_recover_merge() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 627,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge\u2026",
+      "work": 1
+    },
+    {
+      "area": "_recover_merge() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 616,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Merge recovery ignores the recorded builder and the user-facing route, so split-mode UI items go to a different builder",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d2bc2e53f4d8590058e5d61355f6d663af21db4554ce51e3acae49661c61a311",
+    "changed": "21c3c34ecaa5bd76e5455c4caf45b3cc2d6e3829c1d5b143ccf8b987e864da7f",
+    "commit": "ec3fabb77e1283e283e89cc35419a53038351ac9",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done (full item: 'After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge, and forge work hands an already unfinished merge back to the builder before land can load conflicted code, with a plain message naming the remaining files if recovery fails.'). On a setup repo, merge recovery outside the coordinating session crashes with a Python TypeError.\n\nThe defect: `_recover_merge` passes the whole model entry as keyword arguments at `machine.agent_slot(top, \"work\", item, **chosen)` (worker.py:627) and `codex.run(..., **chosen)` (worker.py:629). `forge init` writes `subagents`/`subagent_effort` into `[models.build.claude]`, `[models.lite.claude]` and `[models.lite.codex]` (init.py:82-108). Neither `agent_slot` (machine.py:440) nor `codex.run` accepts those keys. `_work` passes only model and effort (worker.py:321-322).\n\nThe impact: `forge work <item>` on an open merge raises an unhandled TypeError. The merge stays open, the builder gets no follow-up, and no plain message names the files with conflicts.\n\nWhy the test misses it: tests/test_work_requires_a_finished_merge.py:27-29 replaces the setup's forge.toml with models that have no helper models. The new test file covers only the native handback route. No test covers the follow-up when the builder runs through the SDK route (worker.py:507-526, 566-583).\n\nFix: pass only `model` and `effort`, and let the test keep the setup's models.\n\nCase: normal use - a new repo set up with `workers = \"claude\"` (init.py:191, the default when both tools are installed) runs `forge work <item>` from a terminal or a Codex session after a builder left a merge open. Non-backend fixes on Codex with `codex_fast = \"off\"` fail the same way.",
+        "file": "src/forge/worker.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 627,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge\u2026",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Under `workers = \"split\"`, an open merge on a user-facing item is handed to Codex, not to the Claude builder that built the item.\n\nEvidence: worker.py:616 calls `repo.worker(cfg, kind.lower(), False, selected or state.get(\"tool\"))`. The user-facing flag is always False, and `state[\"worker\"]` is ignored. `_work` sets `state[\"worker\"]` at worker.py:391 to record which family last ran. With split, `worker_family(cfg, False)` returns codex (repo.py:775-776), while `_work` routed the user-facing task or UI fix to Claude. The recovery prompt then starts or resumes a Codex conversation, so the 'same builder' clause is missed for this documented setting.\n\nFix: fall back to `state.get(\"worker\")` and keep the user-facing flag for these items.\n\nCase: normal use - a repo using the documented `workers = \"split\"` setting has a builder leave a merge open on a user-facing task, then runs `forge work`.",
+        "file": "src/forge/worker.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 616,
+        "priority": "P2",
+        "title": "Merge recovery ignores the recorded builder and the user-facing route, so split-mode UI items go to a different builder",
+        "work": 1
+      }
+    ],
+    "id": "0217e9d9-9bb4-4b8b-8deb-18bfaf174efb",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/box_rounds.py",
@@ -25,7 +91,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
@@ -35,6 +101,10 @@
       "at": "2026-12-10T01:21:54.030632+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:54:04.363920+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
