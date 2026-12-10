@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CIONLY-1-RULES",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T02:15:10.184978+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T02:16:22.193939+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "4c9a2c424a4e27a4e710acae5b5d24eb74114ffc",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
