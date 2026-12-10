@@ -61,7 +61,8 @@ def test_1_workers_and_reviews_receive_real_repair_rules(
 
     # This contract distributes full-review guidance. A readme repair reaches it without
     # requesting a working prototype, whose narrow demo review has its own prompt contract.
-    env.commit(where, "README.md", "Hello, readers.\n", "Repair the greeting")
+    env.commit(where, "README.md", "Hello, readers.\n",
+               "Repair the greeting\n\nProof list:\n- Done when: check: I found the greeting in the README.")
     env.checks(GREEN)  # Init configures protection through the same external GitHub stub.
     closed = repo.forge("close", "repair-the-greeting", cwd=where)
     assert closed.returncode == 0, closed.stdout + closed.stderr

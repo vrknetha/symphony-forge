@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_runner_moves_approved_work_to_merge.py\tThe wait can report that the runner exited after its lock file appears and before the runner acquires the lock.",
+      "kind": "edge",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 372,
+      "text": "The wait can report that the runner exited after its lock file appears and before the runner acquires the lock.",
+      "from": "worker",
+      "item": "when-two-land-runs-fetch-at-the-same-tim",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

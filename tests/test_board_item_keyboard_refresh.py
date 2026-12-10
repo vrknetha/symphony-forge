@@ -23,6 +23,7 @@ pytestmark = pytest.mark.platform
 STORY = "FIX-ITEM-FACTS"
 
 SCRIPT = r"""
+import os
 import re, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -58,7 +59,8 @@ def update(page, container, control):
     page.keyboard.press('Enter')
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         # Outside links stay on the board: Enter on one is proven by its request.

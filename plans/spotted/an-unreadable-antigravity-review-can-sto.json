@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tOther runner tests can mistake a new lock file for an exited runner when they wait on this helper alone.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 372,
+      "text": "Other runner tests can mistake a new lock file for an exited runner when they wait on this helper alone.",
+      "from": "worker",
+      "item": "an-unreadable-antigravity-review-can-sto",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
