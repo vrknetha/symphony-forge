@@ -7,6 +7,7 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/board.py",
     "src/forge/codex.py",
@@ -18,17 +19,29 @@
     "src/forge/workqueue.py",
     "tests/test_after_another_story_task.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T08:18:28.963365+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T09:39:14.050544+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "6c7d53dbf0db94ecaf6ebf05cee73cb406521e9d",
+    "keys": {},
+    "round": null
+  },
   "touch_ids": [
     "262f12f6d33764611ba91bb2"
   ],
   "touch_tracking": true,
   "touches": 1,
-  "why": "Forge treats a bare story key in After as a local part ID, so the plan fails to parse and cold reads of plans that depend on it can fail too."
+  "why": "Forge treats a bare story key in After as a local part ID, so the plan fails to parse and cold reads of plans that depend on it can fail too.",
+  "worker": "codex"
 }
