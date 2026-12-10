@@ -1,0 +1,22 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/forge-next-still-crashes-while-building",
+  "done_when": "With an incomplete failed scheduled run beside a valid one, forge next skips the incomplete record, reports the valid failure, and exits successfully.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/board_facts.py",
+    "tests/test_next_names_a_failed_scheduled_run.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T16:34:47.948403+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "forge next still crashes while building its report if a cached failed scheduled run has no workflow field."
+}
