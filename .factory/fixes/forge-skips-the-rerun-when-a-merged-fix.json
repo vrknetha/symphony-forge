@@ -16,14 +16,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0dab11fb02eeaa7e77f887224655b89c945a9345e3d548bc85d01852711dc2dc",
-    "changed": "8b3e752958c6e587d7647154c28159d36f835e289a99294373b7152ddef5c73d",
-    "commit": "ae9542d6d293f2c258c56f5d8bca6192f8fb26a5",
+    "branch_diff": "b443c88715b887f4e4989db72381f28ff82913fa948d20abbca048ebc8d6c7c0",
+    "changed": "b0022df6988603bf786ec618c12e51f3d8489c0e725cb465b1f4beea47a866fb",
+    "commit": "6264f74e038a5308d0a9817cc37e8e4a6cf54389",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "6ea7c47a-1dc4-4e5c-9e6a-7afc5e15adc7",
+    "id": "4bbf6b39-1045-4fb4-89fb-df81d8e681eb",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -32,7 +32,7 @@
     "src/forge/prcheck.py",
     "tests/test_full_suite_after_repair.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T20:18:36.772877+00:00",
@@ -51,6 +51,10 @@
       "at": "2026-12-10T21:38:37.508440+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T21:43:20.340357+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
