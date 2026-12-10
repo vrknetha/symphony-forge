@@ -77,6 +77,35 @@ def test_1_new_and_existing_repos_get_the_agents_skill(client):
         assert sum(rule.splitlines()[2].startswith("**Must.**") for rule in rules) == 55
         assert sum(rule.splitlines()[2].startswith("**Should.**") for rule in rules) == 5
         assert all("\nDefault: " in rule for rule in rules)
+        testing = text.split("\n## Testing and prompt changes\n", 1)[1].split("\n## ", 1)[0]
+        for heading, required in (
+            ("One job per test layer", (
+                "three completed results for each live model case with the same inputs and candidate revision",
+                "Keep completed results", "replace only interrupted runs",
+                "Start a new set when the candidate revision changes",
+                "at least two passes out of three completed results",
+                "Two passes and one ordinary miss pass", "One pass and two misses fail",
+                "Two passes with the third result missing stay pending",
+                "Keep evidence of breaches of rules that must hold on every run",
+                "A confirmed breach must block the change even if the other two runs pass",
+                "even if a baseline comparison clears a separate wording miss",
+            )),
+            ("A calibrated judge with a fallback", (
+                "Pin the pull request's comparison revision as the baseline",
+                "judge-only wording miss", "before assigning a builder round",
+                "same case, inputs, wording rule and judge rubric",
+                "Keep the raw results and baseline evidence",
+                "If the same wording miss is present in the baseline",
+                "discount the miss when applying the pass rule",
+                "cannot by itself open a builder round",
+                "A different baseline miss leaves the candidate miss counted",
+                "baseline is unavailable, keep the decision pending",
+            )),
+        ):
+            rule = testing.split(f"\n### {heading}\n", 1)[1].split("\n### ", 1)[0]
+            guidance = " ".join(rule.split())
+            for clause in required:
+                assert clause in guidance, f"{host}: {heading} is missing {clause!r}"
         for term in ("WhatsApp and phone calls are not covered", "MAINLINE_AI_KEY", "Can use list",
                      "interrupt()", "recursion_limit",
                      "Check the current docs before relying on exact APIs."):

@@ -127,11 +127,13 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
     calls.clear()
 
     answers[association] = [pr]
+    answers[f"/repos/acme/shop/actions/workflows/{workflow}/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
     launch("1", event)
     launch("2", event)
     assert [url for method, url, _, _ in calls if method == "GET"] == [
         association, f"{record_path}?ref={sha}"]
     dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
     expected = (f"/repos/acme/shop/actions/workflows/{workflow}/dispatches",
-                "Bearer test-token", {"ref": "main"})
+                "Bearer test-token", {"ref": "main", "return_run_details": True})
     assert dispatched == ([] if kind == "unrelated" else [expected])
