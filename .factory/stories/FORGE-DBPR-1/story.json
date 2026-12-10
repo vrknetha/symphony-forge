@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a25ea5-3239-7ed3-8dcb-6ea851e93317",
+    "conversation": "01a25ef4-7721-7d22-8235-ec7faaa433d9",
     "head": null,
-    "start": "14265b4bbb07c31b971d7c675c411e8d26754dd1"
+    "start": "c50aaa515d4d6105811911d0599322a4522dbc5d"
   },
   "doc": "plans/FORGE-DBPR-1.md",
   "human_touches": 0,
