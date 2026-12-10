@@ -1,6 +1,13 @@
 {
   "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
   "branch": "fix/forge-rejects-dependencies-whose-target",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f94-5ba6-7a43-9a82-f9169aecf8c5",
+    "head": null,
+    "start": "5f371e42bafa1c00ae0a8d58a6fd59047917b2e6"
+  },
   "done_when": "Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
