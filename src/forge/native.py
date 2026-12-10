@@ -553,6 +553,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                   native={"session": owner["id"], "subagent": subagent,
                           "native_run": pending["entry"]["process"].get("native_run"),
                           "head": repo.git("rev-parse", "HEAD", cwd=top),
+                          "model": pending["model"],
                           "rounds": pending["result"]["round"], "outcome": outcome})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                       run_id=pending["run_id"], outcome=outcome)

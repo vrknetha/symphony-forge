@@ -372,6 +372,8 @@ next, and status, numbers and uncertainty kept exact.
 **Who does what.** The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.
 `tools` in `forge.toml` can be `"claude"`, `"codex"`, or `"both"` (the default).
 One tool takes all work, including design with its own model. With both, `workers` chooses who builds.
+Use `--tool claude` to choose the builder family for one item. For frontend work, Forge uses
+the Claude model and effort for the build or fix round. Forge prints the source of the model.
 
 Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
