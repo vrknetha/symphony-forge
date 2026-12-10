@@ -257,7 +257,7 @@ jobs:
           BASE_SHA: ${{ steps.pull.outputs.base }}
           HEAD_SHA: ${{ steps.pull.outputs.head }}
           HEAD_REF: ${{ steps.pull.outputs.branch }}
-        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log"
+        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log" || { result=$?; cat "$RUNNER_TEMP/forge-pr-check.log" >&2; exit "$result"; }
       - name: Report review status
         if: always() && steps.pull.outputs.number != ''
         env:
