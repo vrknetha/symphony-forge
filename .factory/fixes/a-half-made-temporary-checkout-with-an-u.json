@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/codex.py",
     "src/forge/story.py",
     "tests/test_next_skips_deleted_worktrees.py",
     "tests/test_sync_reader_chats_in_symlinked_temp.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T11:42:58.817135+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T11:43:33.367622+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "18dfe9087d70a86600111a6507e42bc91de1d8e1",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A half-made temporary checkout with an unreadable HEAD can block `forge next`, the runner and the PreCompact hook until someone removes it."
+  "why": "A half-made temporary checkout with an unreadable HEAD can block `forge next`, the runner and the PreCompact hook until someone removes it.",
+  "worker": "codex"
 }
