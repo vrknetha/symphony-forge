@@ -1,0 +1,29 @@
+{
+  "base": "b37ba1f8252bc3c5f40c39bf8674eb4ee681dfb5",
+  "branch": "fix/forge-treats-an-unfinished-merge-as-ordi",
+  "done_when": "After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge, and forge work hands an already unfinished merge back to the builder before land can load conflicted code, with a plain message naming the remaining files if recovery fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/box_rounds.py",
+    "src/forge/land.py",
+    "src/forge/native.py",
+    "src/forge/repo.py",
+    "src/forge/worker.py",
+    "tests/test_fix_worker_asked_once_to_commit_left_changes.py",
+    "tests/test_ssh_build_round.py",
+    "tests/test_tools_native_work.py",
+    "tests/test_work_requires_a_finished_merge.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T01:20:47.306652+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge treats an unfinished merge as ordinary uncommitted work, so land can load source files that still contain conflict markers and work can leave the merge for a person to finish."
+}
