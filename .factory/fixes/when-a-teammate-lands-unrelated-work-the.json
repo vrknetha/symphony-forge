@@ -80,7 +80,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/approval.py",
     "src/forge/nextstep.py",
@@ -89,7 +89,7 @@
     "tests/test_runner_moves_approved_work_to_merge.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T13:01:46.923330+00:00",
@@ -103,13 +103,18 @@
     {
       "at": "2026-12-10T13:23:40.608789+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T14:23:57.064130+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "c8aaf9dfca6aa3fe76f452ee523c5e050666be4c",
+    "close": "235ad619-3106-4dab-9158-068fd0bb921a",
+    "head": "5184375c28f318dabc446b9796da445cb181a424",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "When a teammate lands unrelated work, their runner can start an unassigned part from a story someone else approved.",
