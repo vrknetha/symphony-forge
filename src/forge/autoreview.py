@@ -5,7 +5,6 @@ import contextlib
 import json
 import re
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +13,7 @@ from forge import machine, read_notes, repo, score
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 REPAIR_FOLLOWUP = "Follow-up: new finding below P0 in a repair review"
+UNREADABLE_ANTIGRAVITY_REPLY = "Unreadable Antigravity reply: "
 
 
 def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
@@ -137,37 +137,33 @@ def spent(folder: Path) -> dict[str, Any]:
         run[key] for run in runs if isinstance(run.get(key), int)]) else None for key in TOKENS}}
 
 
-def attempt(argv: list[str], cwd: Path, out: Path,
-            selected: dict[str, str], top: Path, item: str, run_id: str,
-            strict: bool = False, *, env: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], str]:
-    """Retry temporary Codex capacity failures before counting an unfinished review."""
-    for retry in range(4):
-        findings, reason = _attempt(argv, cwd, out, selected, top, item, run_id, strict, env=env)
-        if not reason or retry == 3 or "codex" not in argv:
-            break
-        # A long failure trailer can truncate the capacity event from its last line.
-        detail = (repo.forge_dir(top) / f"review-{run_id}.log").read_text(
-            encoding="utf-8", errors="replace")
-        if not re.search(r"at capacity|overloaded", reason + "\n" + detail, re.I):
-            break
-        delay = 30 * 2 ** retry
-        print(f"Codex is at capacity. Waiting {delay} seconds before trying the review again.",
-              file=sys.stderr)
-        time.sleep(delay)
-    return findings, reason
+def interruption(reason: str, log: Path) -> str:
+    if reason.startswith(UNREADABLE_ANTIGRAVITY_REPLY) or re.search(
+            r"invalid body|unsupported model|sign.in|permission|configuration", reason, re.I):
+        return ""
+    detail = reason + ("\n" + log.read_text(encoding="utf-8", errors="replace") if log.is_file() else "")
+    if re.search(r"at capacity|overloaded", detail, re.I):
+        return "capacity"
+    if any(marker.casefold() in detail.casefold() for marker in repo.NETWORK) or re.search(
+        r"connection (?:failed|refused|error)|"
+        r"network (?:is )?unreachable|temporary failure in name resolution|fetch failed|request timed out|"
+        r"ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH", detail, re.I):
+        return "connection"
+    return ""
 
 
-def _attempt(argv: list[str], cwd: Path, out: Path,
-             selected: dict[str, str], top: Path, item: str, run_id: str,
-             strict: bool = False, *, env: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], str]:
-    """Run Autoreview once: its findings, or the reason the run doesn't count."""
+def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top: Path,
+            item: str, run_id: str | None = None, *,
+            env: dict[str, str] | None = None) -> tuple[int, str, str | None]:
+    """Run Autoreview once and collect its original report for the coordinator."""
     from forge import review_process  # importing it here avoids sync's hook-import cycle
     out.unlink(missing_ok=True)
     # The run's output file: what a person sees when they open the run from the pane.
-    log = repo.forge_dir(top) / f"review-{run_id}.log"
+    log = repo.forge_dir(top) / f"review-{run_id}.log" if run_id else None
     antigravity = env is not None and env.get("FORGE_REVIEW_ENGINE") == "antigravity"
     engine_started = not antigravity
-    with (review_process.owned(argv, cwd, env=env) as proc, log.open("wb") as saved,
+    with (review_process.owned(argv, cwd, env=env) as proc,
+          log.open("wb") if log else contextlib.nullcontext() as saved,
           machine.agent_process(proc, log)):
         last = ""
         pending = b""
@@ -187,15 +183,16 @@ def _attempt(argv: list[str], cwd: Path, out: Path,
                 engine_started = line.startswith(b"Antigravity runs ")
             sys.stderr.buffer.write(line)
             sys.stderr.flush()
-            saved.write(line)
-            saved.flush()
+            if saved:
+                saved.write(line)
+                saved.flush()
             last = line.decode("utf-8", "replace").strip() or last
             if match := re.fullmatch(r"(model|thinking): (.*)", last):
                 selected[{"model": "model", "thinking": "effort"}[match[1]]] = match[2]
             elif match := re.fullmatch(
                     r"codex model \S+ is unavailable for this account; retrying with (\S+)", last):
                 selected["model"] = match[1]
-            if line.strip():
+            if run_id and line.strip():
                 repo.record_progress(top, item, run_id, step=" ".join(last.split()), **selected)
         code = proc.wait()
     trailer = pending.decode("utf-8", "replace")
@@ -212,8 +209,18 @@ def _attempt(argv: list[str], cwd: Path, out: Path,
         sys.stderr.buffer.write(pending)
         sys.stderr.flush()
     try:
+        raw = out.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        raw = None
+    return code, last, raw
+
+
+def findings(code: int, last: str, raw: str | None, strict: bool) -> tuple[list[dict[str, Any]], str]:
+    if code == 1 and last.startswith(UNREADABLE_ANTIGRAVITY_REPLY):
+        return [], last
+    try:
         # Decode first: JSON represents null characters as escaped text.
-        report = json.loads(out.read_text(encoding="utf-8"), object_hook=lambda fields: {
+        report = json.loads(raw or "", object_hook=lambda fields: {
             key: value.replace("\0", "") if isinstance(value, str) else value
             for key, value in fields.items()})
     except (OSError, ValueError):

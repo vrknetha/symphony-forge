@@ -69,7 +69,8 @@ def test_1_repo_workflow_replaces_only_the_optional_full_suite(repo, gh, adopted
     refused = repo.forge("hook", "pre-push", input=tag_input)
     assert refused.returncode != 0
     expected = "forge.yml" if adopted else "nightly.yml"
-    assert f'FULL_WORKFLOW: "{expected}"' in jobs["launch-full-suite"]
+    review = (repo.path / ".github/workflows/forge-review.yml").read_text("utf-8")
+    assert f'FULL_WORKFLOW: "{expected}"' in _jobs(review)["launch-full-suite"]
     assert f"gh workflow run {expected} --ref main" in refused.stderr
     _set_status(gh, sha, "success")
     accepted = repo.forge("hook", "pre-push", input=tag_input)

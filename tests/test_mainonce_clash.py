@@ -37,7 +37,8 @@ def _open_pr(env, content, *, mergeable="MERGEABLE", merge_state="CLEAN"):
     }]))
 
 
-def _draft_pull_request(env, content, require_current, *, is_draft=True, advance_on_checks=None):
+def _draft_pull_request(env, content, require_current, *, is_draft=True, advance_on_checks=None,
+                        lost_edit=False):
     remote = env.repo.git("remote", "get-url", "origin")
     state = env.repo.bin / "draft-pr.json"
     state.write_text(json.dumps({"body": content, "isDraft": is_draft}), encoding="utf-8")
@@ -76,9 +77,13 @@ if args[:2] in (["pr", "list"], ["pr", "view"], ["pr", "ready"], ["pr", "edit"])
         print(json.dumps([pr]))
     elif args[:2] == ["pr", "view"]:
         print(json.dumps(pr))
+    if LOST_EDIT and args[:2] == ["pr", "edit"]:
+        print("connection reset by peer", file=sys.stderr)
+        sys.exit(1)
     sys.exit(0)
 '''.replace("REMOTE", json.dumps(remote)).replace("REQUIRE_CURRENT", repr(require_current)).replace(
-    "ADVANCE_ON_CHECKS", json.dumps(advance_on_checks.as_posix()) if advance_on_checks else "None")
+    "ADVANCE_ON_CHECKS", json.dumps(advance_on_checks.as_posix()) if advance_on_checks else "None").replace(
+    "LOST_EDIT", repr(lost_edit))
     fallback = GH_STUB.format(python=sys.executable).split("\n", 1)[1]
     _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code + fallback)
 
@@ -151,6 +156,8 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep the greeting for this version")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "Ready:" in accepted.stdout
     content = body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1])
     assert "Greeting needs the final text" in content
@@ -179,8 +186,10 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
 
 @pytest.mark.parametrize("previous", [False], ids=["new-repo"])
 @pytest.mark.parametrize("problem,next_action", [
-    ("GraphQL: Resource not accessible by integration", "fix the GitHub problem"),
-], ids=["other-refusal"])
+    ("GraphQL: Resource not accessible by integration",
+     "sign in with a GitHub account that can update this pull request"),
+    ("HTTP 502: Bad Gateway", "fix the GitHub problem"),
+], ids=["permission", "http-502"])
 def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, previous, problem, next_action):
     client(env, previous)
     _green_pull_request(env)
@@ -202,6 +211,30 @@ def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, pr
         "GitHub refused to update this pull request, so this command stopped.\n"
         f"{problem}\nNext: {next_action}, then retry this command\n"
     )
+
+
+def test_5_close_reuses_body_accepted_before_the_connection_failed(env):
+    # A lost response can hide a successful edit. Extend the existing refusal coverage
+    # with the remote body as evidence, using the same command and GitHub boundary.
+    client(env, False)
+    _green_pull_request(env)
+    item, where = env.start_fix({"app.py": "print('draft greeting')\n"})
+    initial = env.close(item)
+    assert initial.returncode == 0, initial.stdout + initial.stderr
+    _draft_pull_request(env, body(env.gh_calls("pr", "create")[-1]), False,
+                        is_draft=False, lost_edit=True)
+    env.commit(where, "app.py", "print('hello')\n", "Finish the greeting")
+    before = len(env.gh_calls())
+
+    resumed = env.close(item)
+
+    assert resumed.returncode == 0 and "Ready:" in resumed.stdout, resumed.stdout + resumed.stderr
+    read = ["pr", "view", "7", "--json", "body"]
+    writes_and_reads = [call for call in env.gh_calls()[before:]
+                        if call[:2] == ["pr", "edit"] or call == read]
+    assert writes_and_reads and len(writes_and_reads) % 2 == 0
+    assert all(write[:2] == ["pr", "edit"] and observed == read
+               for write, observed in zip(writes_and_reads[::2], writes_and_reads[1::2]))
 
 
 @pytest.mark.parametrize("previous", [False], ids=["new-repo"])

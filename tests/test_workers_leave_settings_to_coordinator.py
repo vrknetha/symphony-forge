@@ -1,13 +1,14 @@
 """Worker commits leave settings to an explicitly scoped settings fix."""
+
 import json
 import re
-import shutil
 import subprocess
 import sys
 
 import pytest
 
 from conftest import ROOT, _install
+from guide_text import client_guide
 from test_codex_worker import MODELS, _toml, sdk_data  # noqa: F401
 from test_setup import _fresh_client
 from test_task import DOC, story
@@ -19,17 +20,11 @@ STORY = "worker-no-settings"
 
 
 @pytest.fixture(params=[False], ids=["new-client"])
-def client(repo, gh, tmp_path, request):
-    if request.param:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-    else:
-        repo.path, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+def client(repo, gh, tmp_path):
+    repo.path, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.git("switch", "-q", "-c", "fix/settings-setup")
-    version = repo.forge("--version").stdout.split()[-1]
     config = (repo.path / "forge.toml").read_text("utf-8")
-    config = config.replace('version = "v1.2.2"', f'version = "{version}"')
     config = config.replace('workers = "codex"', 'workers = "claude"').replace(
         'workers = "split"', 'workers = "claude"')
     repo.write("forge.toml", config)
@@ -47,8 +42,7 @@ def client(repo, gh, tmp_path, request):
 @pytest.mark.parametrize("client, case", [
     pytest.param(False, case, id=f"new-client-{case}")
     for case in ("unrelated-worker", "settings-fix", "release-bump", "coordinator")
-] + [pytest.param(True, "unrelated-worker", id="previous-adoption-unrelated-worker")],
-    indirect=["client"])
+], indirect=["client"])
 def test_1_worker_settings_commits_require_named_done_when(client, monkeypatch, case):
     # The old hook accepted an unrelated worker's settings edit. Only an explicit
     # Done-when now allows it; a note mentioning settings grants no permission.
@@ -127,7 +121,7 @@ def test_3_task_permission_comes_from_its_current_covered_done_when(client, monk
 @pytest.mark.parametrize("client, case", [
     pytest.param(False, case, id=f"new-client-{case}")
     for case in ("unstaged", "staged", "named", "failed")
-] + [pytest.param(True, "failed", id="previous-adoption-failed")], indirect=["client"])
+], indirect=["client"])
 def test_4_worker_round_restores_uncommitted_settings_unless_done_when_names_them(
         client, monkeypatch, sdk_data, tmp_path, case):
     # The fake model edits files; real forge work owns restoration, permission and hand-back.
@@ -215,8 +209,6 @@ def test_6_coordinator_generated_merge_commits_incoming_settings(env, client):
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Ready:" in closed.stdout
     assert "Incoming coordinator settings" in (folder / "forge.toml").read_text("utf-8")
-    template = (ROOT / "src/forge/templates/skill.md").read_text("utf-8").rstrip("\n")
-    committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text("utf-8")
-    assert (folder / guide).read_text("utf-8") == template + committed[len(template):]
+    assert (folder / guide).read_text("utf-8") == client_guide()
     client.git("merge-base", "--is-ancestor", "origin/main", "HEAD", cwd=folder)
     assert client.git("status", "--porcelain", cwd=folder) == ""

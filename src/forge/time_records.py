@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import owner_touches, repo
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
@@ -263,20 +263,24 @@ def item(top: Path, key: str, state: dict[str, Any], *,
     def work_category(number: int | None) -> str:
         return phases.get(number, "unknown")
 
+    from forge import codex
+
     run_ends = {e.get("run_id"): e for e in events if e.get("event") == "run end"}
-    for index, e in enumerate(events):
+    last_progress = {e.get("run_id"): e.get("at") for e in events if e.get("event") == "progress"}
+    for e in events:
         if e.get("event") != "run start":
             continue
         finish = run_ends.get(e.get("id"))
-        a, b = when(e.get("at")), when(finish.get("at")) if finish else end
+        a = when(e.get("at"))
+        if finish and finish.get("end_known", True):
+            b = when(finish.get("at"))
+        elif not finish and not merged and e.get("process") and codex._alive(e["process"]) is True:
+            b = end
+        else:
+            b = when(last_progress.get(e.get("id")))
         category = {"work": work_category(e.get("round")),
                     "worker": work_category(e.get("round")),
                     "test": "own_tests", "review": "reviewing", "ci": "waiting_for_ci"}.get(e.get("kind"))
-        if not finish and any(f.get("event") == "lane left" and f.get("end_known") is False
-                              and f.get("round") == e.get("round") and
-                              f.get("kind") == ("work" if e.get("kind") == "worker" else e.get("kind"))
-                              for f in events[index + 1:]):
-            category = "unknown"
         if a and b and category:
             spans.append((a, b, category, e.get("round")))
     for t in timings:
@@ -297,9 +301,8 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                            and f.get("event") in ("lane admitted", "lane left")), None)
             a = when(e.get("at"))
             b = when(finish.get("at")) if finish and finish.get("end_known", True) else None
-            if finish is None:
-                # An abandoned wait cannot span later item activity.
-                b = when(events[index + 1].get("at")) if index + 1 < len(events) else end
+            if finish is None and not merged and e.get("process") and codex._alive(e["process"]) is True:
+                b = end
             if a and b:
                 spans.append((a, b, "waiting_in_line", e.get("round")))
             elif a and end:
@@ -382,6 +385,8 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                     choices[0][0] if choices else None)
 
     totals: dict[str, float | None] = dict.fromkeys(CATEGORIES)
+    if state.get("touch_tracking") is True and (complete_since or merged):
+        totals["waiting_for_owner"] = 0
     per_attempt: dict[int, dict[str, float]] = {}
     owner_done: dict[int, float] = {}
     owner_open: set[int] = set()
@@ -700,9 +705,15 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     if (older := data.get("summary")) and older["total_seconds"] is not None:
         starts.append(when(older["until"]) - timedelta(seconds=older["total_seconds"]))
     start_steps = [{"step": "start", "at": min(starts).isoformat()}] if starts else []
+    tracked, touches = owner_touches.evidence(top, key, data["state"], events=records["events"])
+    merge = data["state"].get("touch_merge")
+    if merge and merge != "automated":
+        touches.add(merge)
+    count = len(touches) if tracked and (data["state"].get("status") != "merged" or merge) else "unknown"
     base = {**_capped({**{name: data.get(name) for name in ("ready", "rebuilt", "start_checked", "truncated", "ended_at")},
                        "state": {"status": data["state"].get("status"),
-                                 "steps": start_steps}}),
+                                 "steps": start_steps, "touch_tracking": tracked,
+                                 "touch_ids": sorted(touches), "touch_merge": merge}}),
             "legacy_text": legacy[:7999] + "…" if legacy and len(legacy) > 8000 else legacy}
     clean = [{k: r[k] for k in ("id", "commit", "at", "round", "outcome") if k in r} for r in data["clean_reviews"]]
     # Close's saved review snapshot has no round or time: keep only the newest one.
@@ -756,6 +767,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
         current = "Rebuilt from history.\n\n" + current
     if data.get("truncated"):
         current = "Older time detail was shortened to fit GitHub; missing time is unknown.\n\n" + current
+    current = f"Human touches: {count}\n\n" + re.sub(r"(?m)^Human touches: [^\n]*\n\n", "", current)
     saved = {name: checkpoint(found) for name, found in records.items()}
     shared = {**base, "clean_reviews": clean, **rows, "summary": summary}
     return "## How it went\n\n" + current.rstrip() + "\n<!-- forge:history " + json.dumps(saved) + " -->" + \
@@ -915,7 +927,7 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
     # Progress is live-only: the board reads it locally, and a long round records it every ten
     # seconds. Stage events stay.
-    rows = {"events": [_capped(e) for e in data["events"] if e.get("event") != "progress"],
+    rows = {"events": [_capped(e) for e in data["events"] if e.get("event") not in ("progress", "owner touch")],
             "timings": [_capped(t) for t in data["timings"]]}
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
@@ -934,6 +946,9 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
                                              + (when(span["end"]) - when(span["start"])).total_seconds(), 3)
             summary["folded"] = {**folded, "end": dropped[-1]["end"]}
         else:
+            if summary and not rows["timings"] and all(r.get("at") == summary["until"] and
+                    r.get("reason") == "merge" for r in rows["events"]):
+                break
             times = sorted(at for name in rows for r in rows[name] if (at := when(r.get("at") or r.get("start"))))
             ends = sorted(at for r in rows["events"] if r.get("event") == "review result" and (at := when(r.get("at"))))
             # Fold the whole review rounds before the newest, each with the CI wait after its
@@ -980,8 +995,17 @@ def _summarised(data: dict[str, Any], summary: dict[str, Any] | None, rows: dict
     people = {field: (summary or {}).get(field) or next(
         (event.get("by") for event in past["events"] if event.get("event") == name), None)
         for field, name in (("started_by", "item started"), ("approved_by", "plan approved"))}
+    remaining = {name: [r for r in rows[name] if not _settled(r, number, until)] for name in rows}
+    closed = {r.get("wait_id") for r in past["events"] if r.get("event") == "owner wait end"}
+    merged_at = when(data.get("ended_at"))
+    for wait in rows["events"]:
+        if (wait.get("event") == "owner wait start" and wait.get("reason") == "merge"
+                and _settled(wait, number, until) and wait.get("id") not in closed
+                and (merged_at is None or until < merged_at)):
+            # Keep the unfinished part of the wait after folding its earlier interval.
+            remaining["events"].append({**wait, "round": number, "at": until.isoformat()})
     return ({**kept, **people, "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
-            {name: [r for r in rows[name] if not _settled(r, number, until)] for name in rows})
+            remaining)
 
 
 def combined(top: Path, key: str, state: dict[str, Any], published: str, *,
@@ -1047,7 +1071,18 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
         for number, result in enumerate(reviews, 1):
             if isinstance(result.get("findings"), list):
                 result["review_round"] = number
-    state = {**published.get("state", {}), **local.get("state", {})}
+    earlier, latest = published.get("state", {}), local.get("state", {})
+    state = {**earlier, **latest}
+    if local.get("ended_at") or published.get("ended_at"):
+        state["status"] = "merged"
+    state["touch_tracking"] = earlier.get("touch_tracking") is True or latest.get("touch_tracking") is True
+    state["touch_ids"] = sorted(owner_touches.identities(earlier.get("touch_ids")) |
+                                owner_touches.identities(latest.get("touch_ids")))
+    state["touch_merge"] = latest.get("touch_merge")
+    if not state["touch_merge"] and local.get("ended_at") in (None, published.get("ended_at")):
+        saved = earlier.get("touch_merge")
+        if saved == "automated" or (isinstance(saved, str) and saved in state["touch_ids"]):
+            state["touch_merge"] = saved
     starts = [step for data in (local, published) for step in data.get("state", {}).get("steps", [])
               if step.get("step") == "start" and when(step.get("at"))]
     if starts:
@@ -1086,7 +1121,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
 def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
     history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
     def replace(block: re.Match[str]) -> str:
-        text, count = HISTORY_SECTION.subn(lambda _: history + "\n", block[0], count=1)
+        text, count = HISTORY_SECTION.subn(
+            lambda old: history + old[0][len(old[0].rstrip("\n")):], block[0], count=1)
         return text if count else text.replace("<!-- forge:end -->", history + "\n<!-- forge:end -->", 1)
     return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", replace, body, count=1, flags=re.S)
 

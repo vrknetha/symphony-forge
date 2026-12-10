@@ -21,7 +21,7 @@ def test_1_worker_brief_requires_named_tests_and_keeps_flaky_failures_unresolved
     assert worked.returncode == 0, worked.stderr
     brief = calls(log)[-1]["brief"]
     tests_first = brief.split("## Tests first\n", 1)[1].split("\n## ", 1)[0]
-    assert "Add every test your task's Tests column names, even when the change is documentation only." in tests_first
+    assert "Add every test in the task's Tests column, even for docs changes." in tests_first
     # An isolated pass used to excuse a suite failure as machine load. It now establishes
     # intermittency only; the worker reports both results and leaves the failure unresolved.
     assert ("A test that fails in the suite but passes alone is flaky; its failure stays unresolved.\n"

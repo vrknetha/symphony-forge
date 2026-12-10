@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/box_rounds.py\tHost review result is refused whenever origin/<default> moves during the review\tREMOTE-2/REVIEW",
+      "kind": "bug",
+      "path": "src/forge/box_rounds.py",
+      "line": 285,
+      "text": "Host review result is refused whenever origin/<default> moves during the review",
+      "from": "blocking",
+      "item": "REMOTE-2/REVIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

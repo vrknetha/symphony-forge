@@ -92,9 +92,18 @@ def test_1_busy_views_finish_within_five_seconds(repo, gh, monkeypatch, history,
         gh.respond("api", "repos/{owner}/{repo}/actions/workflows/forge.yml/runs",
                    stdout='{"workflow_runs": []}')
     args = ["next"] if command == "next" else [command.removesuffix("-json"), "--json"]
-    start = time.monotonic()
-    first = repo.forge(*args, timeout=120)
-    first_elapsed = time.monotonic() - start
+
+    def timed_read():
+        with monkeypatch.context() as env:
+            if command == "next":
+                # Measure next without profiler overhead. The release map keeps tests
+                # with missing child traces in every selection.
+                env.delenv("_FORGE_MAP_TRACE", raising=False)
+            start = time.monotonic()
+            result = repo.forge(*args, timeout=120)
+            return result, time.monotonic() - start
+
+    first, first_elapsed = timed_read()
     assert first.returncode == 0, first.stderr
     initial_body_reads = body_reads()
     changed = {**files[".factory/fixes/saved-0.json"], "why": "Current local title"}
@@ -104,12 +113,13 @@ def test_1_busy_views_finish_within_five_seconds(repo, gh, monkeypatch, history,
             datetime.fromisoformat(NOW) - timedelta(seconds=20)).isoformat()}]
     repo.write(".factory/fixes/saved-0.json", json.dumps(changed))
     monkeypatch.setenv("FORGE_NOW", (datetime.fromisoformat(NOW) + timedelta(seconds=601)).isoformat())
-    start = time.monotonic()
-    result = repo.forge(*args, timeout=120)
-    elapsed = time.monotonic() - start
+    result, elapsed = timed_read()
     assert result.returncode == 0, result.stderr
     if command == "next":
-        assert result.stdout == first.stdout
+        queue_row = next(line for line in first.stdout.splitlines() if "[saved-0]" in line)
+        refreshed_row = queue_row.replace("Finished fix saved-0", "Current local title")
+        assert refreshed_row != queue_row
+        assert result.stdout == first.stdout.replace(queue_row, refreshed_row)
         assert "Next: forge close saved-0" in result.stdout
         assert "tests/test_example.py::test_old" in result.stdout
         assert sum(call[:3] == ["run", "view", "7"] for call in gh.calls()) == 1

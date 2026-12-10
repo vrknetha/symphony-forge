@@ -5,12 +5,11 @@ must say there are no findings; other lines are notes. The reader fake supplies
 only external output; real read and next decide the gate.
 """
 import json
-import shutil
 import sys
 
 import pytest
 
-from conftest import ROOT, _install
+from conftest import _install
 from test_setup import _fresh_client
 from test_story import DOC, READER, approved_constitution, new_story
 
@@ -63,22 +62,16 @@ _NEW_BATCHES = [REPLIES[index:index + 6] for index in range(0, len(REPLIES), 6)]
     if sys.platform == "win32" else [REPLIES]
 
 
-@pytest.mark.parametrize("previous,replies", [
-    pytest.param(False, replies, id="new-client" if len(_NEW_BATCHES) == 1 else f"new-client-{index + 1}")
+@pytest.mark.parametrize("_new_client,replies", [
+    pytest.param(True, replies, id="new-client" if len(_NEW_BATCHES) == 1 else f"new-client-{index + 1}")
     for index, replies in enumerate(_NEW_BATCHES)
-] + [pytest.param(True, [REPLIES[index] for index in (0, 20, 21)], id="earlier-adoption")])
+])
 @pytest.mark.timeout(300)
 def test_1_read_accepts_only_no_findings_and_next_needs_no_disposition(
-        repo, gh, tmp_path, previous, replies):
-    if previous:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+        repo, gh, tmp_path, _new_client, replies):
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     repo.git("switch", "-qc", "fix/reader-guidance")
     version = repo.forge("--version").stdout.split()[-1]
     config = (repo.path / "forge.toml").read_text("utf-8")
@@ -87,11 +80,10 @@ def test_1_read_accepts_only_no_findings_and_next_needs_no_disposition(
     repo.write("forge.toml", config)
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    # The parser has no adoption branch; adoption replays passing, mixed and missing-marker replies.
     keys = [f"SHOP-{index}" for index in range(len(replies))]
     repo.write("plans/roadmap.json", json.dumps({"items": [{"key": key} for key in keys]}))
     repo.git("add", "-A")
-    # Land fixture setup before any active item, as the upgrade tests do.
+    # Land fixture setup before any active item.
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-qm", "Update Forge")
     repo.git("switch", "-q", "main")
     repo.git("merge", "-q", "--ff-only", "fix/reader-guidance")

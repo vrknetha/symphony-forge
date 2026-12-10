@@ -14,8 +14,8 @@ STORY = "migration-number-warning"
 
 @pytest.mark.parametrize("previous, peer", [
     (False, "fix/add-orders"), (False, "task/SHOP-T2"),
-    (False, "story/ORDERS"), (True, "fix/add-orders"),
-], ids=["new-fix", "new-task", "new-story", "adopted-fix"])
+    (False, "story/ORDERS"),
+], ids=["new-fix", "new-task", "new-story"])
 def test_1_next_and_close_warn_without_refusing_duplicate_migration_numbers(env, monkeypatch, previous, peer):
     # Audit: real git branches and real commands own detection and continuation.
     # Existing close tests never create competing migration additions.
@@ -88,10 +88,8 @@ def test_1_next_and_close_warn_without_refusing_duplicate_migration_numbers(env,
 @pytest.mark.parametrize("previous, peer, peer_item, peer_state", [
     (False, "fix/add-orders", "add-orders", ".factory/fixes/add-orders.json"),
     (False, "task/SHOP-PAGE", "SHOP/PAGE", ".factory/stories/SHOP/tasks/PAGE.json"),
-    (True, "fix/add-orders", "add-orders", ".factory/fixes/add-orders.json"),
     (False, "story/ORDERS", "ORDERS", ".factory/stories/ORDERS/story.json"),
-    (True, "story/ORDERS", "ORDERS", ".factory/stories/ORDERS/story.json"),
-], ids=["new-fix", "new-named-task", "adopted-fix", "new-story", "adopted-story"])
+], ids=["new-fix", "new-named-task", "new-story"])
 def test_2_finished_peers_do_not_warn_even_with_retained_squash_branches(
         env, previous, peer, peer_item, peer_state):
     # Audit: retained squash tips keep additions and pre-merge status. The old

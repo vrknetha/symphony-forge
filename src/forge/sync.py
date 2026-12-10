@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import forge
-from forge import githooks, prcheck, repo, roles
+from forge import design_skills, githooks, prcheck, repo, roles
 
 COMMANDS = [{
     "words": "sync", "run": "sync", "changes_state": True,
@@ -37,6 +37,8 @@ COMMANDS = [{
 }]
 
 MERGE_DRIVER = "forge hook merge-roadmap %O %A %B"
+MERGE_GUIDE_NOTICE = ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                      'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.')
 
 REFUSALS = {
     "outside": ("{path} leads outside this repo, so Forge won't write through it; remove that link.",
@@ -405,8 +407,9 @@ def merge_attributes(text: str) -> str:
 
 
 def ignore_local(text: str) -> str:
-    """.gitignore with each developer's own forge.local.toml in it."""
-    return text if repo.LOCAL in text.splitlines() else (f"{text.rstrip()}\n" if text.strip() else "") + f"{repo.LOCAL}\n"
+    """Keep local settings, rendered screenshots and wait receipts out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
+    return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
@@ -514,12 +517,15 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
                       for name in ("pre-commit", "pre-push"))
-    # A nested pnpm lockfile decides the workflow's pnpm step, so the snapshot needs it too.
+    # Workflow rendering needs nested lockfiles, and design skills need app stack inputs.
+    swift_paths = set()
     for name in subprocess.run(
             ["git", "ls-tree", "-rz", "--name-only", base], cwd=top, capture_output=True, check=True,
     ).stdout.decode("utf-8").split("\0"):
         if name.endswith("/pnpm-lock.yaml"):
             inputs.update((name, name.removesuffix("pnpm-lock.yaml") + "package.json"))
+        if cfg.get("repo") == "client" and design_skills.stack_input(name):
+            (swift_paths if name.endswith(".swift") else inputs).add(name)
     # Read the root tree and the renderer inputs through one Git process. A tree
     # entry is mode/name, NUL, then a binary object ID (20 or 32 bytes).
     with subprocess.Popen(["git", "cat-file", "--batch", "--follow-symlinks"], cwd=top,
@@ -545,6 +551,10 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
             raise subprocess.CalledProcessError(batch.returncode, batch.args, stderr=errors)
     with tempfile.TemporaryDirectory() as folder:
         snapshot = Path(folder)
+        for path in swift_paths:
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
         offset = 0
         for path in selected:
             end = blobs.index(b"\n", offset)
@@ -766,7 +776,10 @@ def sync(args: argparse.Namespace) -> None:
         print("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
               "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
               "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
-    first = "`R-<n>:`" not in read(top / ".claude/skills/forge/SKILL.md")
+    guide = read(top / ".claude/skills/forge/SKILL.md")
+    if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
+        guide = read(top / release_notes.GUIDE)
+    first = "`R-<n>:`" not in guide
     changed = write(top, cfg)
     if cfg.get("repo") == "forge-source":
         page = command_page()
@@ -797,10 +810,32 @@ def sync(args: argparse.Namespace) -> None:
             missing = 'app test check' if cfg['checks'] else 'checks'
             print(f'Forge runs change tests on this machine because forge.toml names no {missing}. To '
                   'run them in CI, write test_place = "ci".')
+    if cfg.get("repo") == "client":
+        try:
+            old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
+            if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                from forge import antigravity
+
+                antigravity.clean_old_data(top)
+                print(MERGE_GUIDE_NOTICE)
+        except (OSError, ValueError):
+            pass
     release_notes.upgrade_notice(top, cfg)
     quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
     quicktest.faster_checks(top)
     codex.preserve_chats(top)  # after every file is written, so a chat problem only warns
+
+
+_MOD = "symphony-forge@symphony-forge"
+_FORGE_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+
+
+def _from_forge(market: dict) -> bool:
+    """A marketplace row from Claude Code that comes from Forge's own GitHub repository."""
+    if market.get("source") == "github":
+        return market.get("repo") in _FORGE_REPOS
+    return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") in {
+        f"https://github.com/{name}" for name in _FORGE_REPOS}
 
 
 def install_mod(top: Path) -> None:
@@ -822,18 +857,46 @@ def install_mod(top: Path) -> None:
         installed = json.loads(run("list", "--json"))
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
-        market = next((row for row in markets if isinstance(row, dict) and row.get("name") == "forge"), None)
-        moved = market is not None and market.get("repo") == "knacklabs/symphony-forge"
-        if moved:
-            run("marketplace", "remove", "forge", "--scope", "user")
-        if market is None or moved:
-            run("marketplace", "add", "vrknetha/symphony-forge")
-        run("marketplace", "update", "forge")
-        if not moved and any(isinstance(row, dict) and row.get("id") == "forge@forge"
-               and row.get("scope") == "user" for row in installed):
-            run("update", "forge@forge", "--scope", "user")
+        rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
+        old = rows.get("forge") or {}
+        # Only Forge's own old marketplace moves; another publisher's forge stays.
+        ours = _from_forge(old)
+        if "symphony-forge" in rows and not _from_forge(rows["symphony-forge"]):
+            print("- Warning: Forge did not install its pane plugin, because Claude Code already has a "
+                  "symphony-forge marketplace from another source. Remove that marketplace in Claude Code, "
+                  "then run forge sync.", file=sys.stderr)
+            return
+        if "symphony-forge" not in rows:
+            # Claude Code keeps the old name when the same GitHub shorthand is added again.
+            same = old.get("source") == "github" and old.get("repo") == "vrknetha/symphony-forge"
+            run("marketplace", "add", "https://github.com/vrknetha/symphony-forge.git" if same
+                else "vrknetha/symphony-forge")
+        run("marketplace", "update", "symphony-forge")
+        mine = [row for row in installed if isinstance(row, dict)]
+        if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
+            run("update", _MOD, "--scope", "user")
         else:
-            run("install", "forge@forge", "--scope", "user")
+            run("install", _MOD, "--scope", "user")
+        if ours:
+            mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
+            new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
+            if not new:
+                raise ValueError(f"Claude Code does not list {_MOD} after its install")
+            # Until the next release tag, the catalog can still deliver the previous release, whose
+            # files name the plugin forge; Claude Code would still load it as forge.
+            path = new.get("installPath")
+            manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
+            named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
+            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
+                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+                                 "release, so the old plugin stays")
+            old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
+            if old_user:
+                run("uninstall", "forge@forge", "--scope", "user")
+                # Removing a marketplace also removes every install from it. Remove only the user
+                # declaration: a project's own declaration of it stays in the project's settings.
+                if not any(str(row.get("id", "")).endswith("@forge") for row in mine if row not in old_user):
+                    run("marketplace", "remove", "forge", "--scope", "user")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

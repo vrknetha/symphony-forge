@@ -26,7 +26,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
     if adoption == "new":
         client, made = _fresh_client(repo, env.gh, tmp_path)
         assert made.returncode == 0, made.stderr
-        repo = env.repo = conftest.Repo(client, repo.bin)
+        repo = env.repo = repo.at(client)
     else:
         shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)
@@ -40,7 +40,7 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
         synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         for rule in (
             "five-code-file limit",
             'run `forge fix allow-large "<reason>"` yourself, without asking the human',
@@ -67,7 +67,8 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
     reason = "Repair missing labels in every place they appear without changing an interface"
     allowed = repo.forge("fix", "allow-large", reason, cwd=folder)
     assert allowed.returncode == 0, allowed.stderr
-    env.commit(folder, "README.md", "# Labels are present\n")
+    env.commit(folder, "README.md", "# Labels are present\n",
+               "Add the labels\n\nProof list:\n- Done when: check: I read the README and found the labels.")
     env.checks(GREEN)
     closed = env.close("repair-missing-labels")
     assert closed.returncode == 0, closed.stdout + closed.stderr

@@ -1,0 +1,94 @@
+{
+  "base": "da64326f1f33226f7b524932408a25eb49cd68cc",
+  "branch": "fix/main-s-full-run-47303690444-fails-the-al",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2406b-b700-7682-9db2-4b9b6a90d0b5",
+    "head": null,
+    "start": "44661899d2c64586b9be1320beacf5be95495587"
+  },
+  "done_when": "Both tests pass on the next full run of the forge (forge.yml) workflow on main, and the guide stays at least 1,000 characters under its limit",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 662,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Guide trim deletes board text that two existing guide tests still check for, so the full forge run stays red",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e82dcf17a5635c53ab96703fdf11aead90d51f48f318bee6e7384400d99cb541",
+    "changed": "5032d2540c397fef369d7c42367faf8ad672031eb4ebf2aca083a3ce507e3337",
+    "commit": "c44c48d8274acf144cdd73b9d5825c19d12d4ed0",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional. Case: normal use - the next full forge.yml run on main (and the PR's related tests for a skill.md change) syncs a client guide and checks it.\nThe change replaces the board paragraph in src/forge/templates/skill.md (and the synced .claude/.codex SKILL.md copies) with one line: `Use forge board for the live board or forge board --json for its JSON view.` The deleted sentences are still checked in the synced SKILL.md by two tests the diff leaves unchanged:\n- tests/test_board_guide.py:38 `assert \"It adds `team` for the team's summary.\" in skill`. That sentence is now in no file under src/forge.\n- tests/test_guides_describe_the_live_board.py:13 needs \"127.0.0.1\", \"refreshes by itself\" and \"`--out <path>` writes\" in the synced guide. A grep of templates/skill.md finds none of them, because they now live only in run-reference.md.\nSynced SKILL.md is built from templates/skill.md, and these tests read the synced copy (`_synced_guides` reads `<host>/skills/forge/SKILL.md`). So both tests fail. The fix swaps the two failing tests named in its Why for two new ones, and main's full run stays red. Either keep the checked sentences in skill.md, still under the size limit, or move these assertions to run-reference.md in the same change.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 662,
+        "priority": "P1",
+        "title": "Guide trim deletes board text that two existing guide tests still check for, so the full forge run stays red",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe Done-when item reads: \"Both tests pass on the next full run of the forge (forge.yml) workflow on main, and the guide stays at least 1,000 characters under its limit\". Its proof is the next full forge.yml run on main, which can only happen after the merge. The two named tests are on the branch and close's run reports their result. The guide-size margin (1,763 under, per the proof list) was not checked here.\nCheck: read the next forge.yml full run on main. It should show tests/test_guide_loads_by_topic.py::test_1 and tests/test_merge_refreshes_behind_base.py::test_2 passing, and a guide body at least 1,000 characters under 193,740.\nOwner: the fix's worker / coordinator.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 662,
+        "priority": "P2",
+        "title": "After merge: Both tests pass on the next full run of the forge (forge.yml) workflow on main, and the guide stays 1,000+ under its limit",
+        "work": 1
+      }
+    ],
+    "id": "3d879b87-58e8-4044-a9ae-81916508523e",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T09:38:21.551184+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T09:38:48.819896+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T09:48:23.809388+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "73ee81eaa9adca2563f52384a93b881eb90e6b9f",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main's full run 47303690444 fails: the always-loaded guide is 193,958 characters, over its 193,740 limit (tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references), and tests/test_merge_refreshes_behind_base.py test_2 (behind recovery) leaves files such as .gitignore in the item folder",
+  "worker": "codex"
+}

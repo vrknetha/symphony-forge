@@ -10,6 +10,7 @@ from conftest import ROOT
 from test_close import env, run  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_ci_limits_pull_requests_to_linux import expression
+from test_testplace_workflow import _jobs
 
 STORY = "FIX-TEST-RUNNER-SETTING"
 
@@ -51,13 +52,15 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
-    jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)", workflow.split("\njobs:\n", 1)[1], re.M | re.S))
-    # launch-full-suite starts the full run after a repair fix merges.
-    expected_jobs = {"tests", "forge-pr-check", "full-suite", "full-suite-result", "launch-full-suite"}
+    review = (client / ".github/workflows/forge-review.yml").read_text("utf-8")
+    trusted_jobs = _jobs(review.split("\njobs:\n", 1)[1])
+    assert set(trusted_jobs) == {"forge-pr-check", "launch-full-suite", "review-merge-group"}
+    jobs = _jobs(workflow.split("\njobs:\n", 1)[1])
+    expected_jobs = {"tests", "full-suite", "full-suite-result"}
     if history == "new" and (groups > 1 or runner != test_runner):
         expected_jobs |= {"docs-check", "tests-passed"}
     assert set(jobs) == expected_jobs
-    for name, job in jobs.items():
+    for name, job in (jobs | trusted_jobs).items():
         label = re.search(r"^    runs-on: (.+)$", job, re.M)[1]
         selected = (expression(label.replace("needs.docs-check.outputs.docs-tests", "'false'"))
                     if label.startswith("${{") else json.loads(label))
@@ -67,12 +70,12 @@ def test_1_test_jobs_use_the_optional_machine(repo, gh, tmp_path, history, group
     condition = condition.replace("needs.docs-check.outputs.docs-only", "'false'")
     # Related tests run only on pull requests. Trusted review and full runs
     # retain their separate jobs and selected machines.
-    for event in ("pull_request", "pull_request_target", "push", "schedule", "workflow_dispatch"):
+    for event in ("pull_request", "workflow_run", "push", "schedule", "workflow_dispatch"):
         expected = event == "pull_request"
         assert bool(expression("${{ " + condition + " }}", event_name=event)) == expected
     if test_runner is None:
-        assert re.findall(r"^    runs-on: (.+)$", workflow, re.M) == re.findall(
-            r"^    runs-on: (.+)$", before, re.M) + ['"ubuntu-24.04"']  # Sync adds launch-full-suite.
+        assert re.findall(r"^    runs-on: (.+)$", workflow + "\n" + review, re.M) == re.findall(
+            r"^    runs-on: (.+)$", before, re.M) + ['"ubuntu-24.04"'] * 2  # Sync adds both review jobs.
 
 
 @pytest.mark.parametrize("check_name,queued_label,started_label,missing", [

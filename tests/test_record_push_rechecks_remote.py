@@ -12,8 +12,8 @@ STORY = "FIX-RECORDS-CANCEL-CI"
 
 @pytest.mark.parametrize("fake_clock", [150], indirect=True)
 @pytest.mark.parametrize("defaulted", [False, True])
-def test_4_rejected_record_push_waits_for_the_new_remote_run(env, tmp_path, monkeypatch, fake_clock,
-                                                          defaulted):
+def test_4_rejected_record_push_defers_to_the_new_remote_run(env, tmp_path, monkeypatch, fake_clock,
+                                                            defaulted):
     # Audit: another machine can publish between the check read and the real push.
     # The pre-receive hook observes the retry; only GitHub triggers the other Git writer.
     # Ordinary close waits cannot observe this new remote-head lifecycle.
@@ -71,5 +71,5 @@ def test_4_rejected_record_push_waits_for_the_new_remote_run(env, tmp_path, monk
     assert "Recorded the human's choice" in closed.stdout
     assert trigger.exists(), "The choice was pushed without waiting for the published code"
     pushes = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
-    [retry] = [push for push in pushes if push[1] == incoming]
-    assert retry[3] >= 5, "The reconciled record push cancelled the new queued run"
+    assert all(push[1] != incoming for push in pushes), "The record push cancelled the new queued run"
+    assert env.repo.git("ls-remote", "origin", "refs/heads/fix/tidy-readme", cwd=where).split()[0] == incoming

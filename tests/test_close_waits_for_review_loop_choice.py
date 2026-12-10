@@ -199,6 +199,8 @@ def test_6_live_story_changes_allow_owner_accept_and_keep_earlier_acceptance(env
         # The owner's current choice now applies after scope changes; later work still expires it.
         accepted = env.close(item, "--resolve", "accept", "--reason", reason)
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+        accepted = env.close(item)
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         assert "Ready:" in accepted.stdout
         assert len(env.review_calls()) == before
     else:
@@ -229,6 +231,6 @@ def test_4_clients_receive_the_human_choice_instructions(repo, gh, tmp_path, pre
         client, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
     for host in (".codex", ".claude"):
-        text = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        text = (client / host / "skills/forge/run-reference.md").read_text(encoding="utf-8")
         assert GUIDANCE in " ".join(text.split())
         assert '--resolve <more|split|accept> --reason "<human\'s choice>"' in text

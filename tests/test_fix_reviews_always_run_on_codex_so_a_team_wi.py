@@ -65,7 +65,8 @@ def test_1_close_without_codex_reviews_with_claude_on_autoreviews_defaults(
     [call] = env.review_calls()  # the helper found under ~/.claude/skills ran
     options = dict(zip(call["args"][::2], call["args"][1::2]))
     assert options["--engine"] == "claude"
-    assert "--model" not in options and "--thinking" not in options
+    assert options["--model"] == "claude=claude-opus-5-5"
+    assert options["--thinking"] == "claude=high"
     assert "--codex-bin" not in call["args"]
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, _install, patient
+from conftest import ROOT, _install, patient, prepared_npm_environment
 from test_close import GREEN, env, run  # noqa: F401
 from test_machine_views import github, pull
 from test_setup import _fresh_client
@@ -99,7 +99,7 @@ def test_2_new_and_previously_adopted_clients_receive_local_selection_and_relate
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for host in (".claude", ".codex"):
         skills = client / host / "skills/forge"
-        guide = " ".join((skills / "SKILL.md").read_text("utf-8").split())
+        guide = " ".join((skills / "close-reference.md").read_text("utf-8").split())
         for rule in ("pytest", "Vitest", "Jest", "--changed", "--changedSince"):
             assert rule in guide, rule
         reference = " ".join((skills / "slow-ci-reference.md").read_text("utf-8").split())
@@ -127,6 +127,8 @@ def test_2_new_and_previously_adopted_clients_receive_local_selection_and_relate
     for name in list(os.environ):
         if name.lower().startswith("npm_config_"):
             monkeypatch.delenv(name)
+    for name, value in prepared_npm_environment(tmp_path).items():
+        monkeypatch.setenv(name, value)
     for kind in ("user", "global"):
         config = repo.write(f"npm-{kind}.rc", "")
         monkeypatch.setenv(f"NPM_CONFIG_{kind.upper()}CONFIG", config.as_posix())
@@ -181,6 +183,8 @@ def test_3_close_keeps_the_full_command_for_other_runners(env, tmp_path, monkeyp
         for name in list(os.environ):
             if name.lower().startswith("npm_config_"):
                 monkeypatch.delenv(name)
+        for name, value in prepared_npm_environment(tmp_path).items():
+            monkeypatch.setenv(name, value)
         for kind in ("user", "global"):
             config = env.repo.write(f"npm-{kind}.rc", "")
             monkeypatch.setenv(f"NPM_CONFIG_{kind.upper()}CONFIG", config.as_posix())
@@ -224,6 +228,8 @@ def test_4_close_uses_native_node_changed_files_including_jest_tests_directories
     for name in list(os.environ):
         if name.lower().startswith("npm_config_"):
             monkeypatch.delenv(name)
+    for name, value in prepared_npm_environment(tmp_path).items():
+        monkeypatch.setenv(name, value)
     for kind in ("user", "global"):
         config = env.repo.write(f"npm-{kind}.rc", "")
         monkeypatch.setenv(f"NPM_CONFIG_{kind.upper()}CONFIG", config.as_posix())

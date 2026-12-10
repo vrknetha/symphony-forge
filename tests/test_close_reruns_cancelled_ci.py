@@ -1,6 +1,8 @@
 """Close retries only failed jobs of a cancelled run, or waits for a newer run."""
 import json
 
+import pytest
+
 from test_close import GREEN, env, run  # noqa: F401
 from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, land  # noqa: F401
 from test_land_waits_for_check_progress import clock  # noqa: F401
@@ -66,15 +68,25 @@ def test_2_a_newer_run_of_the_same_event_is_waited_for_without_a_rerun(clock, mo
     assert len(clock.gh_calls(*RUNS)) >= 2  # Close read the checks again before it passed.
 
 
-def test_3_checks_cancelled_again_after_the_rerun_go_to_the_worker(clock, monkeypatch):
+def test_3_checks_cancelled_on_every_attempt_wait_for_fresh_evidence(clock, monkeypatch):
     _queue(clock, ["run", "view", "77", "--json", "attempt"], '{"attempt": 2}', '{"attempt": 3}')
     done = _close(clock, monkeypatch, CANCELLED, CANCELLED, CANCELLED,
                   workflows=(_workflow(5, 77), _workflow(5, 77, attempt=2),
                              _workflow(5, 77, attempt=3)))
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert "Checks failed on the pull request: tests, lint." in done.stderr
-    assert f"Next: forge work {ITEM}" in done.stderr
+    assert "Evidence is pending: fresh GitHub checks for this revision are missing." in done.stderr
+    assert f"Next: forge close {ITEM}" in done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * 2
+    reviews = clock.review_calls()
+    assert reviews
+
+    (clock.repo.bin / "gh-queues.json").unlink()
+    _queue(clock, RUNS, *_runs(GREEN))
+    resumed = clock.repo.forge("close", ITEM)
+
+    assert resumed.returncode == 0, resumed.stdout + resumed.stderr
+    assert clock.review_calls() == reviews
     assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]] * 2
 
 
@@ -108,3 +120,31 @@ def test_6_land_reads_fresh_checks_after_the_rerun_so_a_passed_retry_counts(cloc
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]]
+
+
+@pytest.mark.parametrize("lost_response", [False, True])
+def test_7_close_retries_a_single_tests_job_after_a_workerd_pool_crash(clock, monkeypatch, lost_response):
+    clock.gh.respond("run", "view", "77", "--job", "701", "--log-failed", stdout=(
+        "src/app.py running\n"
+        "Error running the Workers pool: workerd WebSocket closed with code 1009\n"))
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
+    _agent(clock)
+    _fix(clock, "working", worked=True, changes={"src/app.py": "print('hello')\n"})
+    if lost_response:
+        clock.gh.respond("run", "rerun", exit=1, stderr="connection reset by peer")
+        clock.gh.respond("run", "view", "77", "--json", "attempt,status",
+                         stdout='{"attempt": 2, "status": "in_progress"}')
+    else:
+        clock.gh.respond("run", "rerun")
+    clock.gh.respond("run", "view", "77", "--json", "jobs", stdout=json.dumps({"jobs": [
+        {"name": "tests", "conclusion": "failure", "databaseId": 701}]}))
+    clock.gh.respond("run", "view", "77", "--json", "attempt", stdout='{"attempt": 2}')
+    _queue(clock, RUNS, *_runs([_check("tests", "failure"), OTHER], GREEN))
+    _queue(clock, RUN_LIST, _workflow(5, 77, "failure"))
+
+    done = clock.repo.forge("close", ITEM)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]]
+    if lost_response:
+        assert clock.gh_calls("run", "view", "77", "--json", "attempt,status")

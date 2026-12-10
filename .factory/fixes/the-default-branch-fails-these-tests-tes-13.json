@@ -1,0 +1,54 @@
+{
+  "base": "8e5a496a1dde82e6d6697d4f58306b9011016d7c",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-13",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24984-516c-7561-90ac-2a68579a80d8",
+    "head": null,
+    "start": "b3f8713f4477755068992f931b319c46ff7e18bc"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_gencommit_guide.py::test_4_an_earlier_python_app_keeps_its_committed_files, tests/test_python_starter.py::test_1_a_python_backend_app_starts_from_the_fastapi_starter[new], tests/test_python_starter.py::test_1_a_python_backend_app_starts_from_the_fastapi_starter[wheel], tests/test_release_version.py::test_2_release_checkout_generated_files_match_sync, tests/test_starter_app.py::test_3_init_writes_the_starter_and_the_nx_pages[new]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fe757f36db0fe0478925551bb462647688a95f906bb2ea9855a3e0eb683ac2a2",
+    "changed": "34e24039d6c4ed986f1f2d12e7ac57ff77b385bf2c3052c05a5a03dc03b1d1e0",
+    "commit": "392dbd5a23d075ee02679b2cf1d4075184777a48",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1d51559a-133a-4147-a660-16e701f39c25",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T04:01:52.552866+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T04:02:16.050942+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T04:07:05.611734+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "6865cafdb4ca27fc9694cf213ff12ee6fea5f09d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_gencommit_guide.py::test_4_an_earlier_python_app_keeps_its_committed_files, tests/test_python_starter.py::test_1_a_python_backend_app_starts_from_the_fastapi_starter[new], tests/test_python_starter.py::test_1_a_python_backend_app_starts_from_the_fastapi_starter[wheel], tests/test_release_version.py::test_2_release_checkout_generated_files_match_sync, tests/test_starter_app.py::test_3_init_writes_the_starter_and_the_nx_pages[new]",
+  "worker": "codex"
+}

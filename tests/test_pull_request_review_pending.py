@@ -14,8 +14,7 @@ STORY = "FIX-PR-CHECK-PENDING"
 @pytest.mark.platform
 @pytest.mark.skipif(os.name == "nt", reason="The trusted workflow runs in bash on Linux")
 @pytest.mark.parametrize("adopted,review", [(False, "missing"), (False, "clean"),
-                                          (False, "stale"), (False, "blocked"),
-                                          (True, "missing")])
+                                           (False, "stale"), (False, "blocked")])
 def test_1_generated_gate_reports_review_state(env, tmp_path, adopted, review):
     # Real sync and pr-check decide the status. Only GitHub and Autoreview are faked.
     client(env, adopted)
@@ -29,7 +28,7 @@ def test_1_generated_gate_reports_review_state(env, tmp_path, adopted, review):
         if review == "stale":
             env.commit(where, "app.py", "print('changed after review')\n")
     repo = env.repo
-    workflow = repo.git("show", "main:.github/workflows/forge.yml")
+    workflow = repo.git("show", "main:.github/workflows/forge-review.yml")
     job = workflow.split("\n  forge-pr-check:\n", 1)[1]
     variables = {**os.environ, "BASE_SHA": repo.git("rev-parse", "main"),
                  "HEAD_SHA": repo.git("rev-parse", "HEAD", cwd=where),

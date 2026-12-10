@@ -500,7 +500,7 @@ No live AWS or GitHub setup was tested.
     Raise: Cost  
     Case: normal use - The stop triggers at $50. The owner raises it to $100 and runs setup. [The plan](/plans/FORGE-PROVIDER-1.md:65) detaches the deny policy and updates the threshold, but does not reset the completed budget action or test a second crossing. AWS says an action reversed during the same budget period must be [reset for evaluation again](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-review.html), and the threshold change is an [in-place update](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-budgets-budgetsaction-actionthreshold.html). The plan does not establish that its direct detach and update return the action to standby, so machines may keep starting past the new amount.  
     Gain 5, Work 2, Harm 4
-   Disposition: keep - must prove INSTALL: setup with a raised or removed stop reverses and resets the Budgets action and checks it is `STANDBY`; the setup test crosses the new amount a second time and proves the block applies again.
+   Disposition: keep - must prove INSTALL-FOLLOWUP: setup with a raised or removed stop reverses and resets the Budgets action and checks it is `STANDBY`; the setup test crosses the new amount a second time and proves the block applies again.
 
 76. **Advisory: Not fixed 72: emptying the setting does not regenerate the workflow.**  
     Raise: Not done  

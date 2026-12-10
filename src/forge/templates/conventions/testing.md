@@ -19,10 +19,12 @@ The browser tests use Playwright against the running web app.
 
 Run `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm test` for lint, type checks and the API, hook
 and browser tests. Set forge.toml's `test` to `node scripts/test.mjs --group {group}/{groups}`. This script installs
-dependencies and builds the apps. It runs
+dependencies and builds the apps. On Ubuntu, run `sudo apt-get update` immediately before
 `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec playwright install --with-deps chromium`.
-It starts a fresh test database and app, then runs the root test script. Run `forge sync` to write
-this into the one `tests` check. Set a separate change command that excludes browser steps:
+The script starts a fresh test database and app, then runs the root test script.
+Forge setup and upgrade write the package refresh into the one `tests` check and the nightly
+workflow for Playwright. Run `forge sync` to refresh the workflow at the current Forge version.
+Set a separate change command that excludes browser steps:
 
 ```toml
 test = "node scripts/test.mjs --group {group}/{groups}"
@@ -91,6 +93,8 @@ a sample-data prototype.
 Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
 Close runs this check only when its test command runs the browser tests.
+`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder, and review
+shows only screenshots made after the reviewed commit.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
 run, outside `fast_test`, even when shared settings select all other tests. This is the default

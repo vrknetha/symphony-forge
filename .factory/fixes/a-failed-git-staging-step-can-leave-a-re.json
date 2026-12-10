@@ -1,0 +1,111 @@
+{
+  "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
+  "branch": "fix/a-failed-git-staging-step-can-leave-a-re",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23bfe-3f2e-73c0-a5d7-cb555776734d",
+    "head": null,
+    "start": "4b6ecf5428915483769e3683bd5b12382a2ddce5"
+  },
+  "done_when": "In new client repos and existing repos after upgrade, forge land commits and pushes a valid saved review before waiting for checks, or stops and names forge close <item> as the next step.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "publish_on_exit() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 60,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "publish_on_exit still pushes an unreviewed commit when git add or git commit fails",
+      "work": 1
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 467,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Retry after a failed git staging step leaves plans/spotted/<item>.json uncommitted",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "730d71744093ba07815468a5c5b691cfaeba6391d233b653c84bcc4fad9ac8ea",
+    "changed": "6e4a39ec607033f67f543181edfebddec9b9fe7d7d2cb4f1a3ab45d031692c15",
+    "commit": "d03712c0745d3daa46bba6a566f7dcb9c20ecbdc",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Functional\nCase: normal use - git add or git commit fails while saving a review after close merged origin/main or saved an earlier record commit, or a recursive close fails to push.\n\nIn src/forge/checks.py:60-64, `flush = command != [\"git\", \"push\"]` leaves `flush = True` when `git add` or `git commit` fails. When `HEAD` already advanced during the same close run with any `.factory/` or `plans/` path in `before..HEAD`\u2014which happens whenever `_merge_default` (src/forge/close.py:238,772) merges a moved `origin/main` containing another merged Forge item, or when `_save` ran earlier at src/forge/close.py:287,291,444\u2014the `finally:` block (src/forge/checks.py:69-75) still calls `close._push_ready(top, branch, reviewed=True)`. That pushes `HEAD` without the uncommitted review to `origin/<branch>`, reproducing the unreviewed pushed commit described in Why; and if that flush push fails, its `CalledProcessError` replaces the `repo.Refused` so `cli._run` (src/forge/cli.py:196-199) prints `Next: forge doctor` instead of `Next: forge close <item>`. The same `Next: forge doctor` replacement happens when a recursive `close(again)` (src/forge/close.py:522-531) refuses a `git push` failure: the outer `publish_on_exit` only catches `CalledProcessError`, leaves outer `flush = True`, and retries `close._push_ready` in `finally:`.",
+        "file": "src/forge/checks.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 60,
+        "priority": "P1",
+        "title": "publish_on_exit still pushes an unreviewed commit when git add or git commit fails",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - git add or git commit fails during a review that recorded a P2/P3 advice finding or worker Spotted: line, and forge land/close is retried.\n\nIn src/forge/close.py:455-464, `spotted.record` writes `plans/spotted/<item>.json` to disk before `_save` stages both `repo.state_path(item)` and `noted`. If `git add` or `git commit` fails, both files remain uncommitted on disk. On retry, `fresh` is True and `spotted.record` (src/forge/spotted.py:237-256,289-291) calls `spotted.read(top)`, which reads the uncommitted `plans/spotted/<item>.json` from the working tree, finds every entry already in `known`, and returns `False`, making `noted = ()`. Line 467 then detects only the uncommitted `repo.state_path(item)` and commits it without `plans/spotted/<item>.json`. The spotted file is omitted from the pushed commit, causes `forge merge` (`src/forge/merge.py:160-166`) to refuse with `dirty_retest` if `origin/main` moved, and otherwise leaves the merged worktree dirty (`src/forge/merge.py:392-394`).",
+        "file": "src/forge/close.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 467,
+        "priority": "P1",
+        "title": "Retry after a failed git staging step leaves plans/spotted/<item>.json uncommitted",
+        "work": 1
+      }
+    ],
+    "id": "3f45b837-cff3-4f2f-8ac4-cd323f06354b",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_land_refreshes_stale_review.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T12:56:46.106300+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:00:42.992691+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T13:14:34.843419+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "1e2ddd6d41111115a7a091cf6599fecd247a59e1",
+    "keys": {},
+    "round": null
+  },
+  "why": "A failed Git staging step can leave a review saved locally but absent from the pushed commit, so GitHub keeps forge-pr-check pending and forge land waits indefinitely.",
+  "worker": "codex"
+}

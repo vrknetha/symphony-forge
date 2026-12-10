@@ -61,6 +61,6 @@ def test_5_both_synced_skills_require_handoff_before_close(repo):
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
     for host in (".claude", ".codex"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        skill = (repo.path / host / "skills/forge/close-reference.md").read_text(encoding="utf-8")
         assert "Read the worker's final handoff" in skill
         assert "resolve its stated blockers before `forge close`" in skill

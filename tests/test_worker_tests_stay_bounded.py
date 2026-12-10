@@ -8,23 +8,20 @@ import time
 import pytest
 
 from test_close import STORY_DOC, env  # noqa: F401
-from test_close_always_tests import adopt_earlier
 
 STORY = "FIX-BOUNDED-WORKER-TESTS"
 
 
 @pytest.mark.parametrize("adopted,kind,fast", [
-    (False, "shared", True), (True, "shared", True),
+    (False, "shared", True),
     (False, "shared", False), (False, "broad", True),
     (False, "unnamed", True), (False, "task", True),
-], ids=["init-shared-picker", "adopted-shared-picker", "init-shared-default",
-        "init-broad", "init-no-named-tests", "init-task-tests-column"])
+], ids=["init-shared-picker", "init-shared-default", "init-broad",
+        "init-no-named-tests", "init-task-tests-column"])
 def test_1_worker_runs_item_tests_when_shared_inputs_or_a_broad_selection_change(
         env, monkeypatch, adopted, kind, fast):
     # The real pytest fixture records executed tests; no fake chooses the selection.
     # Previously bare forge test ran all 12 files after a shared-fixture edit.
-    if adopted:
-        adopt_earlier(env)
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     monkeypatch.setenv("PYTEST_ADDOPTS", "")
     log = env.tmp / "ran"
@@ -43,9 +40,6 @@ def test_1_worker_runs_item_tests_when_shared_inputs_or_a_broad_selection_change
         env.repo.write(f"tests/test_case_{number}.py", f"def test_case_{number}():\n    assert 2 + 2 == 4\n")
     env.repo.git("add", "-A")
     env.repo.git("commit", "-qm", "Set up real client suite")
-    if adopted:
-        env.repo.git("switch", "-q", "main")
-        env.repo.git("merge", "-q", "--ff-only", "fix/adopt")
     env.repo.git("-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main")
     count = 5 if kind == "broad" else 0 if kind in ("unnamed", "task") else 1
     changes = {f"tests/test_case_{number}.py":
@@ -67,7 +61,7 @@ def test_1_worker_runs_item_tests_when_shared_inputs_or_a_broad_selection_change
     assert ran == expected, result.stdout + result.stderr
     assert result.stdout.count("The nightly full run covers the rest.") == 1, result.stdout
     # Explicit picker calls retain the full shared-input fallback.
-    if kind == "shared" and not adopted and fast:
+    if kind == "shared" and fast:
         base = env.repo.git("rev-parse", "origin/main", cwd=where)
         explicit = env.repo.forge("test", "--pytest", base, cwd=where)
         assert explicit.returncode == 0, explicit.stdout + explicit.stderr

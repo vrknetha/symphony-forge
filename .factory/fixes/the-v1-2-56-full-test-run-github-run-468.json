@@ -1,0 +1,108 @@
+{
+  "base": "0ffe33460c946f853ea5348a497d0ac0239944b1",
+  "branch": "fix/the-v1-2-56-full-test-run-github-run-468",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23548-c3e2-75b1-99fd-8a9693917488",
+    "head": null,
+    "start": "38604e7e40ce711f0e7642497412c11c8a5a5a2b"
+  },
+  "done_when": "tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on passes on the v1.2.56 notes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 17,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Duplicate, contradictory, and inaccurate Workaround in v1.2.56 known issue",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 17,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Generated Forge skill guides are out of sync with v1.2.56 release notes",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 4,
+      "harm": 1,
+      "line": 17,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.56.md",
+      "file": "src/forge/release-notes/v1.2.56.md",
+      "gain": 1,
+      "harm": 1,
+      "line": 17,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Approach before code lines \u2192 record the three-line approach commit before edits",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b0e091cdd992d0c80001f198500669a7ff1fb6066b5f65d3fb0583d2cbbdf9ad",
+    "changed": "11995a3530e1f8fba291671618925b520f27c389cb3572b16f01498f460ffc8c",
+    "commit": "1398c947c66a80412a612ce8fca487e858586fc7",
+    "dismissals": [],
+    "findings": [],
+    "id": "d818d1fc-3af2-4d77-b1ed-10e1ec03a7d7",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T05:13:35.694739+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T05:36:59.651781+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T05:44:43.498537+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T05:50:16.822033+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a7ad6e4d-4a4a-44b5-a584-b4be11139638",
+    "head": "d0458b1cc4d08eaa524256f75f05206c8a98390f",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 full test run (GitHub run 46812017416 on 0ffe33460) fails: the AWS runner setup known issue in the v1.2.56 notes has no Workaround",
+  "worker": "codex"
+}

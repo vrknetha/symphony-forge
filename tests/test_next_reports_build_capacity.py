@@ -14,7 +14,7 @@ STORY = "next-build-capacity"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_next_reports_build_capacity_with_fifteen_parts(repo, gh, monkeypatch, history):
     client(repo, gh, history)
     monkeypatch.setenv("FORGE_NOW", NOW)

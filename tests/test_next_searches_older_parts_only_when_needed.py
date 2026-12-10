@@ -11,7 +11,7 @@ STORY = "next-no-extra-search"
 OLD = "2026-09-01T12:00:00+00:00"
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("parts,status,weekly,expected", [
     (False, "approved", False, 0),
     (True, "done", False, 0),

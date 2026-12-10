@@ -2,16 +2,9 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
-
-def _column(field: dict[str, Any]) -> str:
-    return field.get("column", field["name"] + ("Id" if field["kind"] == "link" else ""))
-
-
-def _label(value: str) -> str:
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("-", " ").title()
+from .feature_api import _column, _label, _sample_values, _snake
 
 
 def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
@@ -19,14 +12,9 @@ def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
     for field in fields:
         definition = kinds["kinds"][field["kind"]]
         options = field.get("options", [])
-        sample = definition["sample"]
-        changed = definition["changed"]
+        sample, changed = _sample_values(field["kind"], options, definition)
         bad = definition["bad"]
         if field["kind"] == "status":
-            sample = sample if sample in options else options[0]
-            changed = changed if changed in options and changed != sample else next(
-                (option for option in options if option != sample), sample
-            )
             while bad in options:
                 bad = f"{bad}_invalid"
         values = {
@@ -41,10 +29,6 @@ def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:
             values["target"] = field["target"]
         cases.append(f"  {json.dumps(_column(field))}: {json.dumps(values, ensure_ascii=False)},")
     return "\n".join(cases)
-
-
-def _snake(value: str) -> str:
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value).replace("-", "_").lower()
 
 
 def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any]) -> str:
@@ -93,32 +77,29 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
         arg = _snake(column)
         if field["kind"] == "status":
             change_filter = (
-                f"excludedInput[{json.dumps(column)}] = FIELD_CASES[{json.dumps(column)}].options"
-                f".find((option) => option !== matchingInput[{json.dumps(column)}])!;"
+                f"FIELD_CASES.{column}.options.find((option) => option !== matchingInput.{column})!"
             )
-            filter_value = f"matchingInput[{json.dumps(column)}]"
+            filter_value = f"matchingInput.{column}"
         elif field["kind"] == "yes-no":
-            change_filter = f"excludedInput[{json.dumps(column)}] = !(matchingInput[{json.dumps(column)}] as boolean);"
-            filter_value = f"matchingInput[{json.dumps(column)}] ? 'yes' : 'no'"
+            change_filter = f"!(matchingInput.{column} as boolean)"
+            filter_value = f"matchingInput.{column} ? 'yes' : 'no'"
         else:
             change_filter = (
-                f"excludedInput[{json.dumps(column)}] = await linkedItem(client, csrf, "
-                f"FIELD_CASES[{json.dumps(column)}].target as string, `${{mark}}-other-{arg}`);"
+                f"await linkedItem(client, csrf, FIELD_CASES.{column}.target!, `${{mark}}-other-{arg}`)"
             )
-            filter_value = f"matchingInput[{json.dumps(column)}]"
+            filter_value = f"matchingInput.{column}"
         filter_cases.append(f'''      {{
         const mark = randomUUID();
         const matchingInput = await featureInput(client, csrf, mark, 'sample');
-        const excludedInput = {{ ...matchingInput }};
-        {change_filter}
+        const excludedInput = {{ ...matchingInput, {column}: {change_filter} }};
         const matchingItem = resultData(await mcp.callTool({{ name: '@@FEATURE@@_create', arguments: featureArguments(matchingInput) }}));
         const excludedItem = resultData(await mcp.callTool({{ name: '@@FEATURE@@_create', arguments: featureArguments(excludedInput) }}));
         const filtered = resultData(await mcp.callTool({{ name: '@@FEATURE@@_search', arguments: {{
           query: mark, {json.dumps(arg)}: {filter_value},
         }} }}));
-        const filteredIds = (filtered.items as Record<string, unknown>[]).map((item) => item['@@ITEM_ID@@']);
-        expect(filteredIds).toContain(matchingItem['@@ITEM_ID@@']);
-        expect(filteredIds).not.toContain(excludedItem['@@ITEM_ID@@']);
+        const filteredIds = (filtered.items as Record<string, unknown>[]).map((item) => item.@@ITEM_ID@@);
+        expect(filteredIds).toContain(matchingItem.@@ITEM_ID@@);
+        expect(filteredIds).not.toContain(excludedItem.@@ITEM_ID@@);
       }}''')
     filter_cases_text = "\n".join(filter_cases)
     optional_case = ""
@@ -128,7 +109,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
     // Omission is accepted by the API but returns null from storage; REST tests cannot catch MCP output parsing, and no test-only production seam is used.
     const FEATURE_OPTIONAL_INPUT_FIELDS: string[] = @@OPTIONAL_INPUT@@;
     const FEATURE_OPTIONAL_FIELDS: string[] = @@OPTIONAL@@;
-    const FEATURE_OPTIONAL_NULL_FIELDS: string[] = @@OPTIONAL_NULL@@;
+    const FEATURE_OPTIONAL_NULL_FIELDS = new Set<string>(@@OPTIONAL_NULL@@);
     const FEATURE_OPTIONAL_CONCISE_FIELDS: string[] = @@OPTIONAL_CONCISE@@;
     const { client, csrf } = await signedIn();
     const memberPermissions = await featurePermissions(client, 'member');
@@ -140,14 +121,14 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
     try {
       expect((await mcp.listTools()).tools.filter((tool) => tool.name.startsWith('@@FEATURE@@_')).map((tool) => tool.name))
         .toEqual(featureToolNames(permissions));
-      const optionalInput = await featureInput(client, csrf, mark, 'sample');
-      for (const field of FEATURE_OPTIONAL_INPUT_FIELDS) delete optionalInput[field];
-      const input = featureArguments(optionalInput);
+      const fullInput = await featureInput(client, csrf, mark, 'sample');
+      const optionalInput = Object.entries(fullInput).filter(([field]) => !FEATURE_OPTIONAL_INPUT_FIELDS.includes(field));
+      const input = featureArguments(Object.fromEntries(optionalInput));
 
       const createdResult = await mcp.callTool({ name: '@@FEATURE@@_create', arguments: input });
       expect(('isError' in createdResult) ? createdResult.isError : false).toBe(false);
       const created = resultData(createdResult);
-      const id = String(created['@@ITEM_ID@@']);
+      const id = String(created.@@ITEM_ID@@);
       const fetchedResult = await mcp.callTool({ name: '@@FEATURE@@_get', arguments: { '@@ITEM_ID@@': id } });
       expect(('isError' in fetchedResult) ? fetchedResult.isError : false).toBe(false);
       const fetched = resultData(fetchedResult);
@@ -155,7 +136,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
       expect(('isError' in searchedResult) ? searchedResult.isError : false).toBe(false);
       const searched = resultData(searchedResult);
       const conciseSearchItem = (searched.items as Record<string, unknown>[])
-        .find((item) => item['@@ITEM_ID@@'] === id);
+        .find((item) => item.@@ITEM_ID@@ === id);
       expect(conciseSearchItem).toBeDefined();
       const detailedGetResult = await mcp.callTool({ name: '@@FEATURE@@_get', arguments: {
         '@@ITEM_ID@@': id, response_format: 'detailed',
@@ -168,24 +149,24 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
       expect(('isError' in detailedSearchResult) ? detailedSearchResult.isError : false).toBe(false);
       const detailedSearch = resultData(detailedSearchResult);
       const detailedSearchItem = (detailedSearch.items as Record<string, unknown>[])
-        .find((item) => item['@@ITEM_ID@@'] === id);
+        .find((item) => item.@@ITEM_ID@@ === id);
       expect(detailedSearchItem).toBeDefined();
 
       for (const row of [created, fetched, conciseSearchItem ?? {}]) {
         for (const field of FEATURE_OPTIONAL_CONCISE_FIELDS) {
-          expect(row).toHaveProperty(field, FEATURE_OPTIONAL_NULL_FIELDS.includes(field) ? null : false);
+          expect(row).toHaveProperty(field, FEATURE_OPTIONAL_NULL_FIELDS.has(field) ? null : false);
         }
         for (const field of FEATURE_DETAIL_ONLY_FIELDS) expect(row).not.toHaveProperty(field);
       }
       for (const row of [detailedGet, detailedSearchItem ?? {}]) {
         for (const field of FEATURE_OPTIONAL_FIELDS) {
-          expect(row).toHaveProperty(field, FEATURE_OPTIONAL_NULL_FIELDS.includes(field) ? null : false);
+          expect(row).toHaveProperty(field, FEATURE_OPTIONAL_NULL_FIELDS.has(field) ? null : false);
         }
         for (const field of FEATURE_DETAIL_ONLY_FIELDS) expect(row).toHaveProperty(field);
       }
       const nullableInputField = FEATURE_OPTIONAL_INPUT_FIELDS
         .map((field) => field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`))
-        .find((field) => FEATURE_OPTIONAL_NULL_FIELDS.includes(field));
+        .find((field) => FEATURE_OPTIONAL_NULL_FIELDS.has(field));
       if (nullableInputField) {
         const invalid = await mcp.callTool({ name: '@@FEATURE@@_create', arguments: { ...input, [nullableInputField]: null } });
         expect(resultError(invalid)).toMatchObject({ kind: 'invalid_input', retryable: false });
@@ -212,7 +193,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
         const mark = randomUUID();
         const targetId = await linkedItem(client, csrf, {json.dumps(target)}, `${{mark}}-{arg}`);
         const input = await featureInput(client, csrf, mark, 'sample');
-        input[{json.dumps(column)}] = targetId;
+        input.{column} = targetId;
         const parent = await client.post('@@ROOT@@').set('x-csrf-token', csrf).send(input).expect(201);
         const parentId = parent.body.data.id as string;
         await client.delete(`/api/v1/{target}/${{targetId}}`).set('x-csrf-token', csrf).expect(200);
@@ -300,7 +281,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
 
   function expectFeatureFields(actual: Record<string, unknown>, input: Record<string, unknown>, detailed = false): void {
     for (const field of FEATURE_CONCISE_FIELDS) {
-      if (FEATURE_NUMBER_FIELDS.includes(field)) expect(Number(actual[field])).toBe(Number(input[field]));
+      if (FEATURE_NUMBER_FIELDS.has(field)) expect(Number(actual[field])).toBe(Number(input[field]));
       else expect(actual[field]).toEqual(input[field]);
     }
     for (const field of FEATURE_STATUS_FIELDS) {
@@ -324,7 +305,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
   }
 
   const FEATURE_CONCISE_FIELDS: string[] = @@CONCISE@@;
-  const FEATURE_NUMBER_FIELDS: string[] = @@NUMBERS@@;
+  const FEATURE_NUMBER_FIELDS = new Set<string>(@@NUMBERS@@);
   const FEATURE_STATUS_FIELDS: string[] = @@STATUSES@@;
   const FEATURE_LINK_FIELDS: string[] = @@LINKS@@;
   const FEATURE_DETAIL_ONLY_FIELDS: string[] = @@DETAIL_ONLY@@;
@@ -369,9 +350,9 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
       const mark = randomUUID();
       const input = featureArguments(await featureInput(client, csrf, mark, 'sample'));
       const created = await mcp.callTool({ name: '@@FEATURE@@_create', arguments: input });
-      expect(created.content).toEqual([{ type: 'text', text: `Created the @@ONE@@ ${String(input['@@LABEL@@'])}.` }]);
+      expect(created.content).toEqual([{ type: 'text', text: `Created the @@ONE@@ ${String(input.@@LABEL@@)}.` }]);
       const createdData = resultData(created);
-      const id = String(createdData['@@ITEM_ID@@']);
+      const id = String(createdData.@@ITEM_ID@@);
       expect(id).toMatch(/^[0-9a-f-]{36}$/i);
       expectFeatureFields(createdData, input);
       expect(createdData).not.toHaveProperty('created_by_email');
@@ -396,7 +377,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
       expect(searched.items).not.toEqual(expect.arrayContaining([
         expect.objectContaining({ created_by_email: expect.any(String) }),
       ]));
-      const found = (searched.items as Record<string, unknown>[]).find((item) => item['@@ITEM_ID@@'] === id);
+      const found = (searched.items as Record<string, unknown>[]).find((item) => item.@@ITEM_ID@@ === id);
       expect(found).toBeDefined();
       if (found) {
         expectFeatureFields(found, input);
@@ -406,7 +387,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
         query: mark, response_format: 'detailed',
       } }));
       const detailedFound = (detailedSearch.items as Record<string, unknown>[])
-        .find((item) => item['@@ITEM_ID@@'] === id);
+        .find((item) => item.@@ITEM_ID@@ === id);
       expect(detailedFound).toBeDefined();
       if (detailedFound) expectFeatureFields(detailedFound, input, true);
 
@@ -504,7 +485,7 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
           .toBe(true);
       }
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        expect(resultData(await mcp.callTool({ name: '@@FEATURE@@_restore', arguments: { '@@ITEM_ID@@': id } }))['@@ITEM_ID@@'])
+        expect(resultData(await mcp.callTool({ name: '@@FEATURE@@_restore', arguments: { '@@ITEM_ID@@': id } })).@@ITEM_ID@@)
           .toBe(id);
       }
       const changes = (await client.get(`@@ROOT@@/${id}/changes`).expect(200)).body.data as
@@ -537,12 +518,12 @@ def render_mcp_cases(fields: list[dict[str, Any]], one: str, plural: str, kinds:
         "@@FEATURE@@": feature,
         "@@ITEM_ID@@": item_id,
         "@@CONCISE@@": json.dumps(concise),
-        "@@NUMBERS@@": json.dumps(numbers),
+        "@@NUMBERS@@": json.dumps(numbers) if numbers else "",
         "@@STATUSES@@": json.dumps(statuses),
         "@@LINKS@@": json.dumps(links),
         "@@OPTIONAL_INPUT@@": json.dumps(optional_input_fields),
         "@@OPTIONAL@@": json.dumps(optional_fields),
-        "@@OPTIONAL_NULL@@": json.dumps(nullable_optional_fields),
+        "@@OPTIONAL_NULL@@": json.dumps(nullable_optional_fields) if nullable_optional_fields else "",
         "@@OPTIONAL_CONCISE@@": json.dumps(optional_concise_fields),
         "@@DETAIL_ONLY@@": json.dumps(detail_only),
         "@@LABEL@@": label,
@@ -580,7 +561,7 @@ async function linkedItem(
     if (linkedTarget) {
       value = await linkedItem(client, csrf, linkedTarget, `${mark}-${name}`);
     } else if (Array.isArray(values) && values.length > 0) value = values[0];
-    else if (typeof value === 'undefined') {
+    else if (value === undefined) {
       value = property.format === 'email' ? `${mark}@example.test`
         : property.type === 'boolean' ? false
           : property.type === 'number' || property.type === 'integer' ? 1
@@ -622,12 +603,12 @@ def render_api_tests(
       const deleted{column[0].upper() + column[1:]} = await linkedItem(client, csrf, {json.dumps(target)}, `deleted-${{mark}}-{column}`);
       await client.delete(`/api/v1/{target}/${{deleted{column[0].upper() + column[1:]}}}`).set('x-csrf-token', csrf).expect(200);
       const linkedInput = await featureInput(client, csrf, mark, 'sample');
-      linkedInput[{json.dumps(column)}] = {column};
+      linkedInput.{column} = {column};
       await client.post('{root}').set('x-csrf-token', csrf).send(linkedInput).expect(201);
-      const crossOrganisation = {{ ...linkedInput, [{json.dumps(column)}]: other{column[0].upper() + column[1:]} }};
+      const crossOrganisation = {{ ...linkedInput, {column}: other{column[0].upper() + column[1:]} }};
       const crossRefused = await client.post('{root}').set('x-csrf-token', csrf).send(crossOrganisation).expect(400);
       expect(crossRefused.body.error.details.fieldErrors).toEqual(expect.arrayContaining([expect.objectContaining({{ field: {json.dumps(column)} }})]));
-      const deletedLink = {{ ...linkedInput, [{json.dumps(column)}]: deleted{column[0].upper() + column[1:]} }};
+      const deletedLink = {{ ...linkedInput, {column}: deleted{column[0].upper() + column[1:]} }};
       const deletedRefused = await client.post('{root}').set('x-csrf-token', csrf).send(deletedLink).expect(400);
       expect(deletedRefused.body.error.details.fieldErrors).toEqual(expect.arrayContaining([expect.objectContaining({{ field: {json.dumps(column)} }})]));
     }}''')
@@ -652,25 +633,22 @@ def render_api_tests(
             if len(options) < 2:
                 continue
             alternate = (
-                f"other[{json.dumps(column)}] = FIELD_CASES[{json.dumps(column)}].options"
-                f".find((option) => option !== matching[{json.dumps(column)}])!;"
+                f"FIELD_CASES.{column}.options.find((option) => option !== matching.{column})!"
             )
         elif kind == "yes-no":
-            alternate = f"other[{json.dumps(column)}] = !(matching[{json.dumps(column)}] as boolean);"
+            alternate = f"!(matching.{column} as boolean)"
         else:
             alternate = (
-                f"other[{json.dumps(column)}] = await linkedItem(client, csrf, "
-                f"FIELD_CASES[{json.dumps(column)}].target as string, `${{mark}}-other-{column}`);"
+                f"await linkedItem(client, csrf, FIELD_CASES.{column}.target!, `${{mark}}-other-{column}`)"
             )
         query_value = (
-            f"String(matching[{json.dumps(column)}])" if kind != "yes-no"
-            else "matching[" + json.dumps(column) + "] ? 'yes' : 'no'"
+            f"String(matching.{column})" if kind != "yes-no"
+            else f"matching.{column} ? 'yes' : 'no'"
         )
         filter_check_lines.append(f'''    {{
       const mark = randomUUID();
       const matching = await featureInput(client, csrf, mark, 'sample');
-      const other = {{ ...matching }};
-      {alternate}
+      const other = {{ ...matching, {column}: {alternate} }};
       const id = await createFeature(client, csrf, matching);
       await createFeature(client, csrf, other);
       const response = await client.get(`{root}?search=${{mark}}&{column}=${{encodeURIComponent({query_value})}}`).expect(200);
@@ -687,7 +665,7 @@ def render_api_tests(
     bad_cases = "\n".join(
         f'''    {{
       const body = await featureInput(client, csrf, randomUUID(), 'sample');
-      body[{json.dumps(_column(field))}] = FIELD_CASES[{json.dumps(_column(field))}].bad;
+      body.{_column(field)} = FIELD_CASES.{_column(field)}.bad;
       const refused = await client.post('{root}').set('x-csrf-token', csrf).send(body).expect(400);
       expect(refused.body.error.details.fieldErrors).toEqual(expect.arrayContaining([expect.objectContaining({{ field: {json.dumps(_column(field))} }})]));
     }}'''
@@ -783,7 +761,7 @@ function featureItems(response: request.Response): FeatureItem[] {
 }
 
 function compareValues(left: unknown, right: unknown, order: 'asc' | 'desc', kind = 'text'): number {
-  let result = 0;
+  let result: number;
   if (left === null || left === undefined) result = right === null || right === undefined ? 0 : 1;
   else if (right === null || right === undefined) result = -1;
   else if (kind === 'number' || kind === 'money') result = Number(left) - Number(right);
@@ -864,7 +842,7 @@ describe('@@PLURAL@@ API', () => {
         expect(first.body.data.paging.previousCursor).toBeNull();
         expect(first.body.data.paging.nextCursor).toEqual(expect.any(String));
         const second = await client.get(`${query}&after=${encodeURIComponent(first.body.data.paging.nextCursor)}`).expect(200);
-        const actual = featureItems(first).concat(featureItems(second));
+        const actual = [...featureItems(first), ...featureItems(second)];
         expect(new Set(actual.map((item) => item.id)).size).toBe(expected.length);
         expect(actual.map((item) => item.id)).toEqual(expected.map((item) => item.id));
         expect(second.body.data.paging.nextCursor).toBeNull();
@@ -887,8 +865,8 @@ describe('@@PLURAL@@ API', () => {
     expect(featureItems(searched).map((item) => item.id)).toEqual([id]);
     expect(searched.body.data.paging.total).toBe(1);
     const exported = await client.get(`@@ROOT@@/export?search=${mark}`).expect(200);
-    expect(exported.text).toContain(String(matching['@@PRIMARY@@']));
-    expect(exported.text).not.toContain(String(unrelated['@@PRIMARY@@']));
+    expect(exported.text).toContain(String(matching.@@PRIMARY@@));
+    expect(exported.text).not.toContain(String(unrelated.@@PRIMARY@@));
 @@FILTER_CASES@@
   });
 
@@ -898,7 +876,7 @@ describe('@@PLURAL@@ API', () => {
     const formulas = [`=${mark}+1`, `+${mark}+1`, `-${mark}+1`, `@${mark}+1`];
     for (const formula of formulas) {
       const input = await featureInput(client, csrf, mark, 'sample');
-      input['@@PRIMARY@@'] = formula;
+      input.@@PRIMARY@@ = formula;
       await createFeature(client, csrf, input);
     }
     const exported = await client.get(`@@ROOT@@/export?search=${mark}`).expect(200);
@@ -913,12 +891,12 @@ describe('@@PLURAL@@ API', () => {
     const original = await featureInput(client, csrf, mark, 'sample');
     const created = await client.post('@@ROOT@@').set('x-csrf-token', csrf).send(original).expect(201);
     const id = created.body.data.id as string;
-    const originalName = String(created.body.data['@@PRIMARY@@']);
-    const originalRecordName = String(created.body.data['@@PRIMARY@@']);
+    const originalName = String(created.body.data.@@PRIMARY@@);
+    const originalRecordName = String(created.body.data.@@PRIMARY@@);
     const changedName = `Changed ${mark}`;
-    const changed = { ...original, ['@@PRIMARY@@']: changedName };
+    const changed = { ...original, @@PRIMARY@@: changedName };
     const updated = await client.put(`@@ROOT@@/${id}`).set('x-csrf-token', csrf).send(changed).expect(200);
-    const changedRecordName = String(updated.body.data['@@PRIMARY@@']);
+    const changedRecordName = String(updated.body.data.@@PRIMARY@@);
     await client.put(`@@ROOT@@/${id}`).set('x-csrf-token', csrf).send(changed).expect(200);
     const changesPath = `@@ROOT@@/${id}/changes`;
     const beforeDelete = (await client.get(changesPath).expect(200)).body.data as { summary: string }[];
@@ -934,7 +912,7 @@ describe('@@PLURAL@@ API', () => {
       '@@PRIMARY_LABEL@@ changed from ' + originalName + ' to ' + changedName,
       'Created the @@ONE@@',
     ]);
-    expect(changes.map((change) => change.actorEmail)).toEqual(Array(4).fill(actorEmail));
+    expect(changes.map((change) => change.actorEmail)).toEqual([actorEmail, actorEmail, actorEmail, actorEmail]);
     const history = (await client.get('/api/v1/history').expect(200)).body.data as { summary: string }[];
     expect(history.map((entry) => entry.summary)).toEqual(expect.arrayContaining([
       `${changedRecordName}: Restored the @@ONE@@`, `${changedRecordName}: Deleted the @@ONE@@`,
@@ -966,7 +944,7 @@ describe('@@PLURAL@@ API', () => {
     const other = await signedIn();
     expect(featureItems(await other.client.get(`@@ROOT@@?search=${mark}`).expect(200))).toEqual([]);
     expect((await other.client.get(`@@ROOT@@/export?search=${mark}`).expect(200)).text)
-      .not.toContain(String(input['@@PRIMARY@@']));
+      .not.toContain(String(input.@@PRIMARY@@));
     await other.client.get(`@@ROOT@@/${id}`).expect(404);
     await other.client.get(`@@ROOT@@/${id}/changes`).expect(404);
     const replacement = await featureInput(other.client, other.csrf, randomUUID(), 'sample');
@@ -1042,7 +1020,7 @@ describe('@@PLURAL@@ API', () => {
 });
 '''
 
-    link_input = "value = await linkedItem(client, csrf, field.target as string, `${mark}-${variant}-${column}`);"
+    link_input = "value = await linkedItem(client, csrf, field.target!, `${mark}-${variant}-${column}`);"
     replacements = {
         "@@FIELD_CASES@@": field_cases,
         "@@PLURAL@@": plural,
@@ -1052,7 +1030,7 @@ describe('@@PLURAL@@ API', () => {
         "@@PRIMARY_LABEL@@": primary_label,
         "@@SORT_FIELDS@@": sort_fields,
         "@@FILTER_CASES@@": filter_cases,
-        "@@LINK_CASE@@": link_case.rstrip(),
+        "@@LINK_CASE@@": link_case,
         "@@TARGET_HELPER@@": target_helper,
         "@@LINK_INPUT@@": link_input if has_link else "value = field.sample;",
         "@@BAD_CASES@@": bad_cases,

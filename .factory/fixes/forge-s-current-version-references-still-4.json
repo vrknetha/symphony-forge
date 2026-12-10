@@ -1,0 +1,130 @@
+{
+  "allow_large": "Release v1.2.58 version bump: the owner chose to cut v1.2.58 on 6 Dec; release bumps touch every version reference and uv.lock, as in earlier releases",
+  "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
+  "branch": "fix/forge-s-current-version-references-still-4",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bad-01d7-79a3-95cb-0b5eaf08f374",
+    "head": null,
+    "start": "cdeb8f20b332fd6b5386b8d90e03143cdfaa71c3"
+  },
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.58, older minimum-version references are preserved, and src/forge/release-notes/v1.2.58.md gives agents one actionable line per merged change since v1.2.57, with known issues in the required form and Fixed known issues for any v1.2.57 known issue this release fixes. The release notes check, release version tests and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/__init__.py",
+      "file": "src/forge/__init__.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 6,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.58.md",
+      "file": "src/forge/release-notes/v1.2.58.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 18,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)",
+      "work": 1
+    },
+    {
+      "area": "tests/test_release_version.py",
+      "file": "tests/test_release_version.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 1,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when uses check: instead of naming tests/test_release_version.py and tests/test_release_notes.py as pytest proof",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4dc9f7d15be6180c59b75b8be4325fac3c65e65e41c7a49e6b6481db3f03906f",
+    "changed": "590d52bdf0c0aac262cd0439e2666ae5be3596cd4fd36861b4fba33bdc9e029c",
+    "commit": "d826f5f0563f0648eb733fd55a45a34b56add234",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4b22b979-4e4c-41d6-9d15-3297cc4a0cd0",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T14:05:35.998752+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T14:05:57.133768+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:06:54.187280+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:09:58.822700+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:19:11.314404+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T14:19:35.454712+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:25:00.700967+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T15:18:54.905592+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T15:26:34.057655+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "dd5460ba-e553-480d-a151-22f119c98ddd",
+    "head": "afcc02c71dd0fcf7c9b12ffe924c8c7af3313da1",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "706ff6a863d134e655d81347",
+    "84ade06bf5e73ed96126f7dc"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge's current version references still point to v1.2.57, and agents need release notes explaining what merged since v1.2.57: Antigravity read-only turns get a full shell, Git history, reads anywhere and AGENTS.md in a throwaway clone, and the guide lists what each family is sent per turn; forge ask on Antigravity fails with a Next line instead of printing nothing and exiting 0 (issue 311); review findings that name files by absolute path are kept instead of discarding the review; coordinator notes reach the current repair round; a named backup reviewer takes over after unreadable replies; cross-story file overlaps are found at planning; fixes start from the default branch; removed parts no longer block other work; handback after an upgrade uses the right release; calm client screens (no dashboard-and-table baseline, shared parts with good defaults, review looks at a screenshot of each changed screen); client UI builders get the bundled design skills for their stack; shorter coordinator guide and builder brief with reference files; fewer coordinator wake-ups; owner touches and waits shown in pull requests and the README median; Linux machine runs reviews and all three build tools; Forge picks tests by the functions a change runs; the TypeScript starter's loading hook passes lint",
+  "worker": "codex"
+}

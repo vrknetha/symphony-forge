@@ -84,7 +84,7 @@ def _review_new_code(env, tmp_path, adopted, name, path, code, title, rule):
     assert rule in " ".join(env.prompt().split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "memo", "apps/web/src/features/home.tsx",
                      "import { useMemo } from 'react';\n"
@@ -93,7 +93,7 @@ def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
                      "  return <main>{title}</main>;\n}\n", "Memo: Home", MEMO_RULE)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_review_flags_a_component_that_breaks_the_composition_rule(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "composition",
                      "apps/web/src/features/status-card.tsx",

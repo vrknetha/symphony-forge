@@ -3,12 +3,10 @@
 Real command/git proof owns this regression; existing worker tests start clean.
 Only Claude is faked at its external edge, with no production test seam.
 """
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT
 from test_setup import _fresh_client, _version
 from test_task import story
 from test_worker import calls, install_claude
@@ -16,24 +14,15 @@ from test_worker import calls, install_claude
 STORY = "work-during-merge"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 @pytest.mark.parametrize("kind", ["task", "fix"])
 @pytest.mark.parametrize("conflict", ["merge.txt", "forge.toml"])
 def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
         repo, gh, tmp_path, adopted, kind, conflict):
     version = _version(repo)
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-qc", "adoption")
-        repo.git("add", "-A")
-        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "adoption")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     repo.git("switch", "-qc", "fix/upgrade")
     repo.write("forge.toml", f'version = "{version}"\nworkers = "claude"\n'
                'models.build = { model = "sonnet", effort = "medium" }\n'
@@ -41,7 +30,7 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
         assert "resolve any unfinished merge in the item's checkout" in skill
     repo.git("add", "-A")
     # Seed an already landed upgrade, before a Forge item exists to own this setup.

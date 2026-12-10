@@ -50,9 +50,9 @@ def _sync_keeps_the_mod_current_at_user_scope(repo, monkeypatch, marketplace, in
     assert done.returncode == 0, done.stderr
     writes = [args for args in _calls(repo) if args[:1] == ['plugin'] and 'list' not in args]
     assert writes == ([['plugin', 'marketplace', 'add', 'vrknetha/symphony-forge']] if not marketplace else []) + [
-        ['plugin', 'marketplace', 'update', 'forge'],
-        ['plugin', 'update', 'forge@forge', '--scope', 'user'] if installed else
-        ['plugin', 'install', 'forge@forge', '--scope', 'user'],
+        ['plugin', 'marketplace', 'update', 'symphony-forge'],
+        ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user'] if installed else
+        ['plugin', 'install', 'symphony-forge@symphony-forge', '--scope', 'user'],
     ]
     assert _snapshot(repo.path) == before  # Codex bytes unchanged; no repo-local mod files
 
@@ -66,8 +66,8 @@ def _sync_reports_plugin_failure_once_and_still_succeeds(repo):
     assert len(warnings) == 1, done.stdout + done.stderr
     assert 'Network unavailable' in warnings[0]
     assert 'retry later' not in done.stdout + done.stderr
-    assert ['plugin', 'marketplace', 'update', 'forge'] in _calls(repo)
-    assert ['plugin', 'update', 'forge@forge', '--scope', 'user'] not in _calls(repo)
+    assert ['plugin', 'marketplace', 'update', 'symphony-forge'] in _calls(repo)
+    assert ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user'] not in _calls(repo)
 
 
 def _sync_succeeds_without_claude_and_writes_no_mod_files(repo, monkeypatch):
@@ -114,9 +114,9 @@ def _marketplace_tracks_the_package_release():
     version = re.search(r'__version__\s*=\s*"([^"]+)"',
                         (ROOT / 'src/forge/__init__.py').read_text('utf-8')).group(1)
     manifest = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text('utf-8'))
-    assert manifest['name'] == 'forge'
+    assert manifest['name'] == 'symphony-forge'
     [plugin] = manifest['plugins']
-    assert plugin['name'] == 'forge'
+    assert plugin['name'] == 'symphony-forge'
     assert plugin['version'] == version
     assert json.loads((ROOT / 'src/forge/mod/.claude-plugin/plugin.json').read_text('utf-8'))['version'] == version
     assert plugin['source'] == {
@@ -151,8 +151,8 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     assert done.returncode == 0, done.stdout + done.stderr
     writes = [args for args in _calls(repo) if args[:1] == ['plugin'] and 'list' not in args]
     assert writes == [['plugin', 'marketplace', 'add', 'vrknetha/symphony-forge'],
-                      ['plugin', 'marketplace', 'update', 'forge'],
-                      ['plugin', 'install', 'forge@forge', '--scope', 'user']]
+                      ['plugin', 'marketplace', 'update', 'symphony-forge'],
+                      ['plugin', 'install', 'symphony-forge@symphony-forge', '--scope', 'user']]
     assert not (repo.path / '.claude-plugin').exists()
     assert not (repo.path / '.claude' / 'plugins').exists()
     assert 'hooks = true' in (repo.path / '.codex/config.toml').read_text('utf-8')
@@ -164,8 +164,8 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     done = repo.forge('sync')
     assert done.returncode == 0, done.stdout + done.stderr
     writes = [args for args in _calls(repo)[before:] if 'list' not in args]
-    assert writes == [['plugin', 'marketplace', 'update', 'forge'],
-                      ['plugin', 'update', 'forge@forge', '--scope', 'user']]
+    assert writes == [['plugin', 'marketplace', 'update', 'symphony-forge'],
+                      ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user']]
     assert cfg.read_bytes() == pinned
 
 

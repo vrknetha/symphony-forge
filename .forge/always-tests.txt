@@ -2,6 +2,7 @@ tests/test_platform_sensitive_selection.py
 tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff
 tests/test_rules.py::test_4_one_test_per_rule
 tests/test_rules.py::test_5_forge_stays_small
+tests/test_prompt_template_byte_limits.py
 tests/test_split_keeps_review_findings.py
 tests/test_since_7_nov_review_noise.py
 tests/test_close.py::test_18_close
