@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI runner left the legacy stop notice after the recovered fix merged.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 150,
+      "text": "The CI runner left the legacy stop notice after the recovered fix merged.",
+      "from": "worker",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/merge.py\tGate: Shipped merge guide still says forge merge stops after five moves",
       "kind": "edge",
       "path": "src/forge/merge.py",
