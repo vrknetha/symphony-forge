@@ -24,8 +24,11 @@ IGNORE_CACHE = shutil.ignore_patterns("__pycache__")
 def _old_reader(tmp_path):
     old = tmp_path / "old-install"
     shutil.copytree(SOURCE / "src" / "forge", old / "forge", ignore=IGNORE_CACHE)
-    parser = old / "forge" / "repo.py"
-    parser.write_text(parser.read_text("utf-8").replace('"cold_read_rounds": int, ', ""), "utf-8")
+    parser = old / "forge" / "state" / "settings.py"
+    source = parser.read_text("utf-8")
+    setting = '"cold_read_rounds": int, '
+    assert setting in source, "The old reader fixture must omit the published setting"
+    parser.write_text(source.replace(setting, "", 1), "utf-8")
     return old
 
 
