@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_land_main_red.py\tThe two-branch repair test timed out at 60 seconds in the pull request suite and passed in a focused run.",
+      "kind": "bug",
+      "path": "tests/test_land_main_red.py",
+      "line": 66,
+      "text": "The two-branch repair test timed out at 60 seconds in the pull request suite and passed in a focused run.",
+      "from": "worker",
+      "item": "forge-treats-a-bare-story-key-in-after-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
