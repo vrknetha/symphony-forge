@@ -364,6 +364,21 @@ def git(*args: str, cwd: str | os.PathLike[str] | None = None,
     return done.stdout.strip()
 
 
+def checkout_changes(top: Path, start: str) -> str:
+    """List file changes including untracked files without changing the real index."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
+        shutil.copy(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=top),
+                    env["GIT_INDEX_FILE"])
+
+        def cached(*args: str) -> str:
+            return subprocess.run(["git", *args], cwd=top, env=env, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", check=True).stdout
+
+        cached("add", "-A")
+        return cached("diff", "--cached", "--name-status", start)
+
+
 def generated_files(top: Path, paths: list[str], head: str = "") -> set[str]:
     """Read generated marks from the staged index, or a committed head without checking it out."""
     if not paths:
@@ -488,11 +503,15 @@ def claude_tokens(usage: dict[str, Any]) -> dict[str, Any]:
 
 # --- forge.toml, the pin and the roadmap -----------------------------------------------
 
-def config(top: Path | None = None) -> dict[str, Any]:
-    """Read and check forge.toml and apply the clone's settings and sample-mode rules."""
+def config(top: Path | None = None, *, ref: str | None = None) -> dict[str, Any]:
+    """Read and check forge.toml and apply the clone's settings and sample-mode rules.
+
+    `ref` reads forge.toml at that commit, so an open merge's conflicted file is never parsed."""
     from forge.state import settings
 
     top = top or root()
+    if ref:
+        return _with_local(default_config(top, ref), top)
     cfg = settings.config(top)
     return _sample_settings(top, _with_local(cfg, top))
 
@@ -630,6 +649,21 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     return "native" if tool == here and here != "antigravity" else "kit"
 
 
+def merge_open(top: Path) -> bool:
+    return run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
+
+
+def require_finished_merge(top: Path, item: str) -> None:
+    from forge.state.settings import Refused
+
+    if merge_open(top):
+        files = git("diff", "--name-only", "--diff-filter=U", cwd=top).splitlines()
+        detail = (" Files with conflicts: " + ", ".join(files) + "." if files
+                  else " The merge still needs a commit.")
+        raise Refused(f"The merge is still open in {top}.{detail}",
+                      f"forge work {quote(item)}" if item else "Resolve and commit the merge in this checkout.")
+
+
 def start_base(top: Path) -> str:
     """Keep runtime selection and branch creation on the same fetched commit."""
     def fetch() -> str:
@@ -704,12 +738,25 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if words == "work":
         from forge.worker import prepare
         _, top, _, _ = prepare(item, tool)
+        if merge_open(top):
+            return  # The installed Forge must recover this merge before reading its pin.
         cwd = top  # Select the release in the refreshed item, even from another checkout.
     else:
         done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
         if done.returncode:
             return
         top = Path(done.stdout.strip())
+    if words == "land":
+        from forge import story
+
+        if ITEM.fullmatch(item):
+            branches = ((f"task/{item.replace('/', '-')}",) if "/" in item
+                        else (f"fix/{item}", f"forge/{item}"))
+            trees = story.worktrees(top)
+            for branch in branches:
+                if branch in trees:
+                    require_finished_merge(trees[branch], item)
+        require_finished_merge(top, item)
     if not (top / "forge.toml").is_file():
         return
     try:
