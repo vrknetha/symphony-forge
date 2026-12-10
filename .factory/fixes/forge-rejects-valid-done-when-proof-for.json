@@ -1,6 +1,13 @@
 {
   "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
   "branch": "fix/forge-rejects-valid-done-when-proof-for",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ff6-1403-7b41-a7fd-fe2792efc021",
+    "head": null,
+    "start": "1c24a1856ccb6f4b06ba88a993d5da41cab9fbde"
+  },
   "done_when": "The branch check accepts a proof entry naming the printed title of an it.each or test.each case whose title template is in the named file.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
