@@ -56,52 +56,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "01995403d748667e410fe505ce58709d5b29ee1e797c22e5e26b5b89293874de",
-    "changed": "d045320c60ee99b35b132ca198dd9e0fb18f38a16e9537498c0084aa7fd6050e",
-    "commit": "34d7c1b964cc67415008aab5ad69fedf8b2fc039",
+    "branch_diff": "d1f45de90db6101eb5162bfd6e8a24b827911e1bfcdb39133f717a4d8361a825",
+    "changed": "d10c71c903a7287e36a753a8d36538abf9bf4af74ec82c482b6a878ef77400c9",
+    "commit": "14cf10516c678884fd3bec215165855e3b278dcc",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - closing a branch whose Proof list names a printed Vitest it.each or test.each title (for example tests/greeting.test.ts::Greeting > greets Ada for it.each([{ name: 'Ada' }])('greets $name', ...)).\n\n_on_branch at src/forge/proof.py:209-215 now falls back to _matches_each_title, so proof.check(..., ran=False) accepts printed Vitest titles. However, its sibling proof_list in the same file at src/forge/proof.py:580-592 still duplicates the old literal substring check (case not in source at lines 588-590) instead of reusing _on_branch. Both src/forge/review.py:424 (review prompt) and src/forge/close.py:418,431 (pull request body) render the Proof list through proof_list, so for any printed it.each or test.each title not appearing verbatim in source, proof_list sets said = \"not run\" and replaces the test name on line 608, stripping the test name and reporting `not run` to reviewers and the pull request. tests/test_parameterized_vitest_proof.py:44-45 calls env.close(item) without checking the rendered Proof list.",
-        "file": "src/forge/proof.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 588,
-        "priority": "P1",
-        "title": "proof_list still marks parameterised Vitest proof as not run",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running tests/test_parameterized_vitest_proof.py on pre-fix code or if test.each, printf placeholders, or embedded \" > \" title handling regresses.\n\nThe first parametrized case at tests/test_parameterized_vitest_proof.py:15-16 uses test.each([[3, 2]])('%i > %i', ...) with title \"Greeting > 3 > 2\". In src/forge/proof.py:209-212, _on_branch computes case = name.rsplit(\" > \", 1)[-1], which is \"2\", and returns True immediately when case in source. Because \"2\" appears verbatim in [[3, 2]] in source, this case short-circuits at line 212 and never reaches line 214 (splitting on \" > \") or _matches_each_title at line 215. It therefore passes on the pre-fix code (which also causes proof.replay at src/forge/proof.py:532-533 to reject the test for having mixed passing and failing cases before the fix) and would still pass if test.each, printf placeholders (%i), or titles containing \" > \" were broken, since the other two cases only cover it.each with $name and no embedded \" > \". Use a template whose trailing segment after \" > \" does not appear in source (for example '%i > %i holds').",
-        "file": "tests/test_parameterized_vitest_proof.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 15,
-        "priority": "P1",
-        "title": "Gate: tests/test_parameterized_vitest_proof.py",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - TypeScript Vitest suites that annotate case tables with generic type arguments (such as it.each<Case>([...])('greets $name', ...) or test.each<[string, number]>([...])('measures %s as %i', ...)) or use escaped quotes in single-quoted titles (such as it.each(['Ada'])('doesn\\'t greet %s', ...)).\n\nTwo normal TypeScript Vitest forms of it.each and test.each are still rejected by _matches_each_title in src/forge/proof.py:\n1. _EACH_CALL at src/forge/proof.py:162 requires '(' or '`' immediately after \\b(?:it|test)\\.each\\s*, so any TypeScript generic parameter list <...> between .each and ( prevents a match and rejects the printed title.\n2. _JS_STRING at src/forge/proof.py:159 preserves raw backslash escapes (such as \\' in single-quoted titles, a style used in this repo's own starter tests such as src/forge/templates/starter/apps/api/test/auth.e2e-spec.ts:239) in title[\"value\"]. Lines 192-195 pass those raw escapes straight into glob.escape without unescaping JS string escapes, so fnmatch.fnmatchcase requires a literal backslash and rejects Vitest's printed title.",
-        "file": "src/forge/proof.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 162,
-        "priority": "P1",
-        "title": "Branch check rejects typed it.each<T> calls and escaped quotes in titles",
-        "work": 1
-      }
-    ],
-    "id": "3fc83f59-0d82-4ef9-810f-033896c49810",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4d32ddcd-5ef7-4631-9a29-ddc5670e9ac3",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -110,7 +72,7 @@
     "src/forge/proof.py",
     "tests/test_done_when_tests.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T12:37:19.177150+00:00",
@@ -129,6 +91,10 @@
       "at": "2026-12-10T13:53:33.670879+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:56:46.592055+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
