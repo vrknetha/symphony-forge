@@ -1,10 +1,11 @@
 {
+  "allow_large": "Owner allowed 10 Dec: release v1.2.60 updates the version line in 6 files",
   "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
   "branch": "fix/forge-still-identifies-and-installs-itse-5",
   "done_when": "The release commit passes .github/release-notes-check.py for v1.2.60, all current release references agree, and src/forge/release-notes/v1.2.60.md gives agents an action for each client-visible change through origin/main, records known issues with bold titles, symptoms and workarounds, and repeats resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "scope": [
     ".claude-plugin/marketplace.json",
@@ -27,19 +28,10 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-12-10T10:22:38.552143+00:00",
-    "predicted_files": [
-      ".claude-plugin/marketplace.json",
-      "forge.toml",
-      "scripts/install-mac.sh",
-      "scripts/install-windows.ps1",
-      "src/forge/__init__.py",
-      "src/forge/mod/.claude-plugin/plugin.json"
-    ],
-    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
-    "wait_id": "17442bd7-34a0-4960-9f90-1c62383643ed"
-  },
+  "touch_ids": [
+    "acbea2010a8916f36ce554bc"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge still identifies and installs itself as v1.2.59, and agents need upgrade guidance for the client-visible changes merged since that tag."
 }
