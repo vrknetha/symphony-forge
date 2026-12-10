@@ -702,14 +702,14 @@ def ready_items(top: Path, current: str) -> set[str]:
 
 def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
-    Run up to the agent places at once. A change
-    not yet ready waits for an older one in the run that shares a file with it, unless a human
-    merges: then nothing merges in the run, so nothing waits. With `only`, just those changes."""
+    Run up to the agent places at once. An unready change waits for a ready agent merge or
+    for an older change that shares a file. With `only`, just those changes."""
     repo.git("fetch", "-q", "origin", cwd=top)
     default = repo.default_branch(top)
     hold = repo.merge_setting(top) == "agent"
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
     changes, needs, stacked, branches = [], {}, {}, {}
+    ready_to_merge = set()
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
     for branch, tree in _item_worktrees(top):
         found = task.branch_item(branch, tree)
@@ -767,6 +767,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 active_pr = prs.get(branch)
                 is_ready = merged or nextstep._item_readiness(item, state, tree, board._checks(
                     active_pr, repo.config(tree)["checks"])[0], pr=active_pr)[0] == "ready"
+                if hold and is_ready and close.merger(tree, state) == "agent":
+                    ready_to_merge.add(item)
                 changes.append((age, item, files, is_ready))
                 stacked[item] = state.get("stacked_on")
                 branches[item] = branch
@@ -830,6 +832,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 if item not in waiting:
                     say(f"{item} waits for {older[0]}: both change {older[1]}.")
                     waiting.add(item)
+                continue
+            if not ready and any(
+                    not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
+                    for other in ready_to_merge - finished):
                 continue
             # Keep queue order: the next change starts once every started one has entered close.
             if sum(value == "active" for value in slots.values()) >= machine.half_cores() or any(
