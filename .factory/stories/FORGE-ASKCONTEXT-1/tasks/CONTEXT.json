@@ -1,0 +1,122 @@
+{
+  "branch": "task/FORGE-ASKCONTEXT-1-CONTEXT",
+  "chat": {
+    "approval": "c1eeac38102bfee0672124b3cd65d878b5a81476a077c2221d21db27287f352e",
+    "claude": null,
+    "conversation": "01a25ab7-e8bc-7a71-93b8-63ec6997aeb0",
+    "head": null,
+    "start": "d46bad8920abef7d5deddc1425e705de955fc769"
+  },
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "read() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 503,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gemini missing-session recovery drops kind=\"ask\" and bypasses ask-mode guards",
+      "work": 1
+    },
+    {
+      "area": "_run_question_case() in tests/test_runner_answers_builder_questions.py",
+      "file": "tests/test_runner_answers_builder_questions.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 139,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_runner_answers_builder_questions.py::test_3_runner_answers_a_source_backed_builder_question_and_merges",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "135c76df8ba86756c1cedcd2f5dbc5b04a0e2c8dffe739bf71d92e781b2d2382",
+    "changed": "fc7ff2c813a71b1a5e0d6bd0fdf59bd9d1505d6c40d8265f35995c593dcb1289",
+    "commit": "963a0678c4715a7394df8756ac3987998dc62692",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "19f666a3-9373-4c7d-b57f-bfc644fd821c",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T12:10:24.705126+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T12:11:58.711755+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:40:22.240422+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T12:40:51.609687+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:45:47.041504+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T13:25:45.065914+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T13:36:02.037173+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T14:21:26.030987+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T14:28:54.246324+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T14:51:17.645192+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T14:53:50.992404+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T14:58:39.464289+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "bf6ef72f-d1de-4f2a-b2d3-6773add5bbba",
+    "head": "e54ad536adbd64d66a8fa81bf7eee3ce45837a41",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "6e84433ed1cf20d7b61d20f2"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "codex"
+}

@@ -46,6 +46,12 @@ failed proves the mock, not the fix. One regression at the owner boundary
 covers the bug; do not replay the same scenario at every layer it crosses.
 Close checks this for a fix's pytest tests: it runs them on the code before the fix.
 
+Limit duplicate scenarios to cases that protect a distinct contract or risk.
+Do not use a test-to-code line ratio.
+Assertions must prove that the behaviour occurs. For example, prove that the
+message was sent before you check its order. Do not assert exact counts of
+incidental text. Assert the content the contract requires.
+
 ## Junk patterns
 
 The shared checklist for authoring and audit: the gate rejects a new or changed

@@ -91,7 +91,7 @@ person merges. It leaves a part in close to a running `forge land --all` until t
 Forge cannot stop a merge on GitHub.
 
 If the default branch moved after close, `forge merge` combines it with the reviewed branch
-before a direct merge. It uses the existing review and checks the resulting pull request head.
+when a direct merge needs fresh tests. It keeps the existing review.
 For repos with laptop tests, it runs `fast_test`, or `test` when none is set, in the one test lane with `{base}` as the
 pull request's checked head. This selects tests for incoming default-branch changes instead of
 the pull request's own files, on the combined code. It merges only after those tests pass. A failure names the failed tests
@@ -103,9 +103,14 @@ With `test_select = "small"`, the pytest picker runs a smaller set for close and
 The full suite still follows the repo's `test_place`. Forge's own full run records a test map
 for each release. Client repos keep their test selection.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
-It publishes the combined change and waits for checks on that head.
-If the default branch moves again, Forge repeats this step before merging.
-This applies to every test runner and custom fast command.
+Forge can reuse passing checks on the original head for any runner when the changes combine
+cleanly and incoming files leave the item's files and shared inputs, such as manifests,
+lockfiles, test setup and CI workflows, alone. A single pytest command with no `fast_test`
+or with Forge's pytest picker also checks for changes to related tests and Python files
+those tests name.
+For other catch-ups, or when GitHub requires the branch to be up to date, Forge publishes the
+combined change and waits for checks on that head. If the default branch moves again,
+Forge checks the new tip before merging.
 The wait uses the combined branch's test setting and required check names.
 A retry waits for the same saved head's checks, with those same check names.
 In CI-test repos, `forge test --change` selects the pull request's own source changes
@@ -217,9 +222,13 @@ When the Forge review is the only required check that failed, close retries its 
 If GitHub cancels a check on its second attempt, Forge tries it a third time.
 If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
 signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
-Close and merge retry failed CI test jobs once only after runner loss, cancellation or timeout.
-They wait for that attempt. Assertion failures get no retry.
-A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
+Temporary capacity and network failures retry the selected reviewer, including a selected
+backup. If those retries run out, the review stays pending. Unreadable replies still govern
+automatic fallback and `review_backup`.
+Close and land retry failed CI test jobs once after confirmed runner loss, cancellation or timeout.
+They wait for that attempt. If it also ends in a confirmed interruption, the check stays pending
+until fresh checks arrive for the same revision. Assertion failures get no retry.
+For other test timeouts, rerun the tests job
 or split the suite. Generated pull request and nightly test jobs
 each get 60 minutes. The nightly run uses the repo's groups and records one
 combined result for the default branch after all groups finish.

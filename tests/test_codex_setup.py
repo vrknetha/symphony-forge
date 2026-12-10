@@ -76,6 +76,7 @@ def _signed_in_codex(repo) -> None:
 
 
 def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
+    repo.enable_sdks()
     _signed_in_codex(repo)
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr
