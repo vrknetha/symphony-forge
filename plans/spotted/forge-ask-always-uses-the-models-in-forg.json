@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI test for releasing a branch after a repair is parked failed in group 4.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 50,
+      "text": "The CI test for releasing a branch after a repair is parked failed in group 4.",
+      "from": "worker",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_ask_lite_defaults_and_ephemeral_chat.py\tReal Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
       "kind": "edge",
       "path": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
