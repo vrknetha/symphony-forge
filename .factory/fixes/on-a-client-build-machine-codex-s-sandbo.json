@@ -20,7 +20,7 @@
       "gain": 3,
       "harm": 3,
       "line": 445,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -30,30 +30,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "dc2463fe1181a29c35a23d5e1c2e7deb7dc9c8be75c2e58a91d8d2f44871c39e",
-    "changed": "2c5b3807df39c6b1ae3631d77fa8715f7bf5b75e9e92d59db021c26330c14bc1",
-    "commit": "d87f5bcca0a9cf89c312592a0a8b7ea487352f9e",
+    "branch_diff": "454c27ae3cc23a0dcdab4ea6de3b9425334d6434c2ed893357a874221d6034d3",
+    "changed": "8c6bc1286d675f000cf98dbb17d645d12e670f142b3a1aaf8997fdd0c92295ce",
+    "commit": "325df8ce1918515ef143d04a6baefa01b8c99a75",
     "dismissals": [],
-    "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done. Full item: \"When a reader reports it could not open the plan or repository files, or that it opened no files, Forge leaves the read incomplete, explains why, tells the owner to select another reader family using reviews in forge.local.toml, and records no clean round.\"\nCase: normal use - Codex's sandbox fails, and the reader answers \"Because the sandbox failed to start, I could not open the plan or repository files.\" followed by \"No findings.\", the same shape as the Why incident.\nEvidence: the regex at src/forge/story.py:444-452 matches only at the start of a line. These replies do not match:\n- a leading clause, such as \"Because the sandbox failed\u2026, I could not open the plan\";\n- the format in Markdown: \"**Read incomplete:** \u2026\" or \"`Read incomplete: \u2026`\" (the template shows it in backticks);\n- a bullet: \"- I could not open the plan\";\n- a singular file: \"I couldn't open the file \u2026\";\n- \"I wasn't able to open\u2026\";\n- \"Codex sandbox failed to start\".\nWhen such a reply also has a `No findings.` line, lines 466-478 set `clean` to True and lines 486-505 write `## Round N` with `passed: yes`, a clean review. Without `No findings.`, the reply becomes an ordinary finding round, and the owner is never told to change `reviews`.\nThe new test (tests/test_fix_reader_access_failure_leaves_the_read_incomplete.py:10-15) uses only replies that start a line with an exact pattern, so it passes with this gap. Fix: match the phrases anywhere in a line after removing Markdown and list markers, as the empty-reply check does, and add a leading-clause case to the test.",
-        "file": "src/forge/story.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 445,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: When a reader reports it could not open the plan or repository files\u2026 Forge leaves the read incomplete\u2026 and records no clean round",
-        "work": 2
-      }
-    ],
-    "id": "9a73265d-9a98-415d-9faa-ccddcb86f6b8",
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "98b78571-b428-4bd4-8aa4-157c79213c89",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -61,7 +47,7 @@
     "src/forge/story.py",
     "tests/test_read_accepts_no_findings.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T09:50:59.036250+00:00",
@@ -80,6 +66,10 @@
       "at": "2026-12-10T10:05:32.910254+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:09:04.741461+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
