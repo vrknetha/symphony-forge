@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T08:49:18.308500+00:00
-seconds: 902.254
-read_hash: 7f9ab8cbd61bc2bddb6834ab3f173070f3c1ebe5
-round: 1
-passed: no
-doc_seen: 7f9ab8cbd61bc2bddb6834ab3f173070f3c1ebe5
+read_at: 2026-12-10T08:06:35.417845+00:00
+seconds: 313.703
+read_hash: a5dc0b25f4a8ed8c511ceabab4864f8a382d9bf1
+round: 2
+passed: yes
+doc_seen: a5dc0b25f4a8ed8c511ceabab4864f8a382d9bf1
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: b0c2f7f0099563e3b5c50218390d7610eaeca6dc
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -63,3 +63,10 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - dropping a fix in a repo with ignored local files (such as `.env`) keeps its worktree on disk where `runner._local_started` scans it, and no planned test wakes the runner for a dropped fix.
    Gain 4, Work 1, Harm 3
    Disposition: keep The runner test covers a recent dropped fix with a retained checkout because another eligibility rule could otherwise hide a drop-filter regression.
+
+## Round 2
+
+5. Advisory: `test_8_ready_changes_keep_their_place_in_the_runner[outside_current_items]` also asserts the seven-day runner cutoff and breaks when it is removed
+   Raise: Plan gap
+   `plans/FORGE-RUNAGE-1.md:28` instructs the builder to replace `older_started_fix_left_alone` (`tests/test_runner_moves_approved_work_to_merge.py:634-646`) and lists only `test_1_runner_moves_approved_work_to_merge` in `Tests` (`plans/FORGE-RUNAGE-1.md:36`). However, `tests/test_runner_moves_approved_work_to_merge.py:524-580` (`test_8_ready_changes_keep_their_place_in_the_runner`, `case == "outside_current_items"`) also dates a ready fix (`b-ready`) eight days back (`timedelta(days=8)` at line 545) and asserts at line 579 (`assert branches == [f"fix/{older}"]`) that the runner skips it so `merge_ready` (`src/forge/runner.py:819-825`) does not starve `a-unready` on a ready item the runner will not act on. Removing the seven-day cutoff makes `b-ready` eligible and breaks that case. Update `outside_current_items` to exclude `b-ready` via a remaining non-runnable state (such as `forge stop b-ready`) so `merge_ready`'s exclusion check keeps its coverage, and run `tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner`.
+   Gain 3, Work 1, Harm 2
