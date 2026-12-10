@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/board_facts.py",
     "tests/test_next_names_a_failed_scheduled_run.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T16:34:47.948403+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T16:35:43.812286+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0fa7b4f2207c0e023d12c9fd51c3d12d617426c2",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "forge next still crashes while building its report if a cached failed scheduled run has no workflow field."
+  "why": "forge next still crashes while building its report if a cached failed scheduled run has no workflow field.",
+  "worker": "codex"
 }
