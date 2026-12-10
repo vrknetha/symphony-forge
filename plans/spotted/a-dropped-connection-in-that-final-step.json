@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close.py\tFinal PR update now runs before Ready is written, so the PR never carries the shared Ready record or Size line",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 544,
+      "text": "Final PR update now runs before Ready is written, so the PR never carries the shared Ready record or Size line",
+      "from": "review",
+      "item": "a-dropped-connection-in-that-final-step",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
