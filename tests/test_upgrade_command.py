@@ -50,7 +50,7 @@ def launcher(release, via):
             path = src / "forge" / rel
             path.write_text(old.sub(new, path.read_text("utf-8"), count=1), "utf-8")
         if (here / "uv-reject-stage").exists():
-            path = src / "forge" / "repo.py"
+            path = src / "forge" / "state" / "settings.py"
             path.write_text(path.read_text("utf-8").replace('"stage": str, ', ""), "utf-8")
     return (f"#!{{sys.executable}}\\nimport json, os, sys\\n"
             # Match the command harness's idle machine in the release launcher too.
