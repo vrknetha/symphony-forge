@@ -1,6 +1,13 @@
 {
   "base": "61198827ef93ea822c6f76940e2be6a696416ab3",
   "branch": "fix/when-a-restarted-story-part-moves-a-tag",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a261b7-5bb3-78e1-bae2-a116e53f73d6",
+    "head": null,
+    "start": "f3e31298af44a526206dc038547ad6c6425948f2"
+  },
   "done_when": "A laptop with stale forge-start and forge-plan tags updates both on the next Forge fetch without manual cleanup, while unrelated tags retain Git\u2019s usual protection.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
