@@ -35,7 +35,9 @@ def test_1_close_switches_on_review_quota_before_counting_a_failure(env, monkeyp
 
     invalid = {"exit": 1, "report": None,
                "say": "Unreadable Antigravity reply: finding 0 has invalid body"}
-    env.reviews(invalid, invalid, CLEAN)
+    # A named backup now takes over after the first unreadable reply.
+    primary_failures = [invalid] if backup else [invalid, invalid]
+    env.reviews(*primary_failures, CLEAN)
     unreadable = env.close(item)
     assert unreadable.returncode == 0, unreadable.stdout + unreadable.stderr
     assert f"Ready: {item}" in unreadable.stdout
@@ -53,4 +55,4 @@ def test_1_close_switches_on_review_quota_before_counting_a_failure(env, monkeyp
     calls = [call["args"] for call in env.review_calls()]
     assert all(args[args.index("--engine") + 1] == "claude" for args in calls)
     assert [args[args.index("--claude-bin") + 1] == sys.executable for args in calls] == [
-        True, True, False, True, False]
+        *([True] * len(primary_failures)), False, True, False]
