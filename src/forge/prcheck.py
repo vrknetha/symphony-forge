@@ -38,6 +38,8 @@ REFUSALS = {
 }
 CODE_LIMIT = 5
 WORKFLOW_PATH = ".github/workflows/forge.yml"
+CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
+CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
 REVIEW_WORKFLOW_PATH = ".github/workflows/forge-review.yml"
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
@@ -817,6 +819,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
+    if not source and ci_tests:
+        hook = CI_SETUP_STEP + "        if: steps.parent-tests.outputs.reuse != 'true'\n"
+        template = template.replace("      - run: <test>\n", hook + "      - run: <test>\n", 1)
     template = template.replace("      - run: <test>\n",
         "      - run: <test>\n        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
@@ -886,6 +891,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
+    if not source:
+        workflow = workflow.replace("      - run: forge test --full\n",
+                                    CI_SETUP_STEP + "      - run: forge test --full\n")
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
                    "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))

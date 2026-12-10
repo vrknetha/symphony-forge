@@ -683,15 +683,18 @@ def differing(top: Path, wanted: dict[str, str]) -> list[str]:
     return changed
 
 
-def _protect_upgrade_workflows(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> None:
+def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> str:
+    from yaml import safe_dump
+
     if cfg.get("repo") == "forge-source":
-        return
+        return ""
     previous = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
-    if not previous or f"v{previous}" == cfg["version"]:
-        return
     removed = []
+    migrated = []
     for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH):
         if rel not in wanted:
+            continue
+        if rel != WORKFLOW_PATH and (not previous or f"v{previous}" == cfg["version"]):
             continue
         current = read(top / rel)
         if not current or current == wanted[rel]:
@@ -717,12 +720,46 @@ def _protect_upgrade_workflows(top: Path, cfg: dict[str, Any], wanted: dict[str,
                          "Correct the workflow on the default branch before you continue the upgrade."),
                         path=rel)
         replacement = prcheck.workflow_entries(wanted[rel])
-        removed.extend(f"  {rel} / {name}" for name in prcheck.removed_entries(jobs, replacement, generated))
+        if rel != WORKFLOW_PATH:
+            removed.extend(prcheck.removed_entries(jobs, replacement, generated))
+            continue
+        for job_id, job in jobs.items():
+            if job_id not in replacement and job_id not in generated:
+                removed.append(job.get("name") or job_id)
+            old_steps = generated.get(job_id, {}).get("steps", [])
+            new_steps = replacement.get(job_id, {}).get("steps", [])
+            after_tests = False
+            for index, step in enumerate(job.get("steps", []), 1):
+                if job["steps"][:index].count(step) <= max(old_steps.count(step), new_steps.count(step)):
+                    after_tests |= "forge test --" in step.get("run", "")
+                    continue
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                if (after_tests or not any(s.get("uses") == "./.github/actions/forge-setup" for s in new_steps)
+                        or step.keys() - {"name", "run", "uses", "with", "env", "shell", "working-directory"}
+                        or re.search(r"\$\{\{[^}]*\b(?:secrets|steps|matrix|needs)\b", str(step))):
+                    removed.append(f"{job_id} / {name}")
+                    continue
+                step = dict(step)
+                if "run" in step:
+                    runner = replacement[job_id].get("runs-on", "")
+                    step.setdefault("shell", "pwsh" if runner.startswith("windows-") else "bash")
+                step["if"] = f"github.job == '{job_id}'"
+                migrated.append(step)
     if removed:
-        repo.refuse(("Forge upgrade would remove client workflow entries.\n{entries}",
-                     "Move these entries to a separate workflow on the default branch. "
-                     "Merge the default branch into the upgrade fix, then run forge upgrade again."),
-                    entries="\n".join(removed))
+        repo.refuse(("Forge cannot move these CI entries safely: {entries}.",
+                     "Move them to a client workflow before you run Forge again."),
+                    entries=", ".join(removed))
+    setup = top / prcheck.CI_SETUP_PATH
+    steps = migrated or [{"run": ":", "shell": "bash"}]
+    content = safe_dump({"name": "Client CI setup", "description": "Set up tools and run client checks",
+                         "runs": {"using": "composite", "steps": steps}}, sort_keys=False)
+    if setup.exists() or setup.is_symlink():
+        if migrated and read(setup) != content:
+            repo.refuse(("Client CI setup already exists at {path}.",
+                         "Move the new CI steps into that file before you run Forge again."),
+                        path=prcheck.CI_SETUP_PATH)
+        return ""
+    return content
 
 
 def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) -> list[str]:
@@ -743,8 +780,11 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
     wanted = files(top, cfg)
     wanted_workflows = {rel: wanted[rel] for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
                         if rel in wanted and rel not in keep}
-    if wanted_workflows:
-        _protect_upgrade_workflows(top, cfg.get("shared", cfg), wanted_workflows)
+    if WORKFLOW_PATH in wanted_workflows:
+        setup = _client_ci_setup(top, cfg.get("shared", cfg), wanted_workflows)
+        if setup:
+            # Save the client steps before replacing the generated workflow.
+            wanted = {prcheck.CI_SETUP_PATH: setup, **wanted}
     changed = [rel for rel in differing(top, wanted) if rel not in keep]
     if changed:
         repo._work_branch(top)  # the shared rule: a born default branch or a detached HEAD refuses

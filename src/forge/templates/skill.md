@@ -651,8 +651,8 @@ When `forge next` says a newer Forge release is out, offer the upgrade to the ow
 Never upgrade without the owner's agreement. The check runs at most once per UTC day,
 shares its cache across worktrees, and stays silent when GitHub cannot be reached.
 
-An upgrade runs as one fix. If it would remove client CI steps, Forge lists them and stops.
-Follow the printed instructions and run the upgrade again.
+Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
+Add setup there. Forge calls the action before tests and leaves it alone.
 The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
 It keeps configured models. Repos on `gpt-6.1-sol` or Forge's default Codex models get the
 `gpt-6.2-sol` notice. Use this Forge release or newer for that model: older SDKs reject it.
