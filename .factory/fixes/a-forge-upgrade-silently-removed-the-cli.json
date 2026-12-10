@@ -48,7 +48,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "pyproject.toml",
     "src/forge/prcheck.py",
@@ -82,6 +82,11 @@
     {
       "at": "2026-12-10T09:47:52.479258+00:00",
       "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T09:52:28.244940+00:00",
+      "round": 4,
       "step": "resume"
     }
   ],
