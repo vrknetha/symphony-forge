@@ -66,6 +66,7 @@ jobs:
       docs-only: ${{ steps.docs.outputs.docs-only }}
       docs-tests: ${{ steps.docs.outputs.docs-tests }}
       one-group: ${{ steps.docs.outputs.one-group }}
+      shared-inputs: ${{ steps.docs.outputs.shared-inputs }}
       reuse: ${{ steps.docs.outputs.reuse }}
       parent-conclusion: ${{ steps.docs.outputs.parent-conclusion }}
     steps:
@@ -87,17 +88,17 @@ jobs:
   tests:
     needs: docs-check
     if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
-    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
+    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.shared-inputs == 'true' && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
+        group: ${{ fromJSON(needs.docs-check.outputs.shared-inputs == 'true' && '<shared-group-list>' || needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
     runs-on: <test-runner>
     env:
       UV_FROZEN: '1'
       FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       FORGE_GROUP: ${{ matrix.group }}
-      FORGE_GROUPS: ${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
+      FORGE_GROUPS: ${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
 <containers><tests-timeout>    steps:
       - uses: actions/checkout@v7
         with:
@@ -122,9 +123,9 @@ jobs:
         run: python .forge/review-tests.py
       - if: steps.parent-tests.outputs.parent-conclusion == 'failure'
         run: exit 1
-<npm-cache><node><test-install>      - run: <test>
+<npm-cache><node><test-install><browser-packages>      - run: <test>
         if: steps.parent-tests.outputs.reuse != 'true'
-
+<screens-upload>
   tests-passed:
     # Skipped jobs can satisfy a required check. Use its name only on events that run it.
     needs: [docs-check, tests]
@@ -628,7 +629,23 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     full_warning = quicktest.group_warning(top, {**cfg, "fast_test": ""})
     full_groups = (1 if full_warning else configured_groups if configured_groups is not None
                    else 6 if repo.pytest_split(top, cfg["test"]) else 1)
+    fixed = re.search(r"\{group\}/([1-9]\d*)\b", cfg["test"] or change_command)
+    shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    browser_ci = not source and (
+        any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
+            for name in ("@playwright/test", "playwright"))
+        or re.search(r"\bplaywright\b", cfg["test"] + "\n" + (cfg.get("fast_test") or ""))
+    )
+    browser_packages = """\
+      - name: Refresh Ubuntu package list for Playwright
+        if: runner.os == 'Linux'<reuse-condition>
+        shell: bash
+        run: |
+          if [[ -r /etc/os-release ]] && ( . /etc/os-release && [[ "$ID" == ubuntu ]] ); then
+            sudo apt-get update
+          fi
+""" if browser_ci else ""
     test = "forge test --change" if ci_tests else cfg["test"]
     dispatch_workflow = board_facts.full_workflow(cfg)
     full_run = repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
@@ -707,6 +724,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "          python-version: '3.11'\n"
                   "      - uses: astral-sh/setup-uv@v6\n"
                   "<full-npm-cache><full-node>      - run: <full-install>\n"
+                  "<full-browser-packages>"
                   "      - run: forge test --full\n"
                   "<full-timings>"
                   "\n  full-suite-result:\n"
@@ -754,8 +772,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             'echo "::warning::' + full_warning + '"') + "\n", 1)
     template = WORKFLOW
     if (("{groups}" not in change_command and not repo.pytest_split(top, change_command))
-            or re.search(r"(?:\{group\}|--shard=\d+)/\d+",
-                         (cfg.get("fast_test") or "") + "\n" + cfg["test"])):
+            or re.search(r"(?:\{group\}|--shard=\d+)/\d+", change_command)):
         # A fixed shard count must keep every shard, even for a small change.
         template = template.replace("steps.docs.outputs.one-group", "'false'")
     # A separate test runner stays free until docs-check selects real test work.
@@ -769,7 +786,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             "      - run: echo 'The trusted Forge review follows this run.'\n"
             "<full-suite-job>"
         )
-    elif groups == 1 and test_runner == regular_runner:
+    elif groups == shared_groups == 1 and test_runner == regular_runner:
         start = template.index("  docs-check:\n")
         tests = template.index("  tests:\n", start)
         runner = template.index("    runs-on:", tests)
@@ -779,7 +796,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}\n"
                   + template[runner:end])
         single = single.replace("${{ matrix.group }}", "'1'").replace(
-            "${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
+            "${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || "
+            "needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
         single = single.replace("    steps:\n", "    steps:\n<group-warning>", 1)
         for output in ("reuse", "parent-conclusion"):
             single = single.replace("${{ needs.docs-check.outputs." + output + " }}", "''")
@@ -798,8 +816,25 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests == 'true'\n"
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
-    workflow = (template.replace("<full-triggers>", full_triggers)
+    selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
+    template = template.replace("      - run: <test>\n",
+        "      - run: <test>\n        env:\n"
+        "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
+    workflow = (template.replace("<screens-upload>", """\
+      - name: Upload render screenshots
+        if: success() && github.event_name == 'pull_request' && steps.parent-tests.outputs.reuse != 'true' && hashFiles('.forge/screens/*.png') != ''
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: forge-screens-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}-${{ env.FORGE_GROUP }}
+          path: .forge/screens/*.png
+          include-hidden-files: true
+""" if not source else "")
+                .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
+                .replace("<browser-packages>", browser_packages.replace(
+                    "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
+                .replace("<full-browser-packages>", browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -847,6 +882,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                     'echo "::warning::' + warning + '"') + "\n" if warning else "")
                 .replace("<groups>", str(groups))
                 .replace("<group-list>", str(list(range(1, groups + 1))))
+                .replace("<shared-groups>", str(shared_groups))
+                .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")

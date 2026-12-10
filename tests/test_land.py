@@ -26,6 +26,8 @@ STEPS = re.compile(r"(Building(?! \S+ with )|Closing|Fix round|Re-running"
 # in the bare remote as GitHub would, and queued answers (the last repeats) for calls that change.
 GH = '''#!{python}
 import json, pathlib, subprocess, sys
+from json_log import write_snapshot
+
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = {remote!r}
@@ -74,8 +76,11 @@ queues = here / "gh-queues.json"
 rules = json.loads(queues.read_text("utf-8")) if queues.exists() else []
 for rule in rules:
     if args[:len(rule["args"])] == rule["args"]:
-        out = rule["outs"].pop(0) if len(rule["outs"]) > 1 else rule["outs"][0]
-        queues.write_text(json.dumps(rules), "utf-8")
+        if len(rule["outs"]) > 1:
+            out = rule["outs"].pop(0)
+            write_snapshot(queues, json.dumps(rules))
+        else:
+            out = rule["outs"][0]
         answer(out)
 '''
 

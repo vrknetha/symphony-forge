@@ -207,11 +207,11 @@ def _span(text: str, rel: str) -> tuple[int, int]:
     return start, end + len(END)
 
 
-def _block(top: Path, rel: str, template: str) -> str:
+def _block(top: Path, rel: str, body: str) -> str:
     """The file with its Forge block replaced, or appended when it has none."""
     path = top / rel
     text = path.read_bytes().decode("utf-8") if path.is_file() else ""
-    block = f"{BEGIN}\n{(TEMPLATES / template).read_text(encoding='utf-8').rstrip()}\n{END}"
+    block = f"{BEGIN}\n{body.rstrip()}\n{END}"
     start, end = _span(text, rel)
     if start == -1:
         return f"{text.rstrip()}\n\n{block}\n" if text.strip() else f"{block}\n"
@@ -235,13 +235,21 @@ EARLIER = {
 }
 
 
-def _agents(top: Path) -> str:
+def _client_tests_in_ci(top: Path, cfg: dict[str, Any]) -> bool:
+    return (cfg.get("repo") == "client" and repo.test_place(cfg) == "ci"
+            and not repo.sample_data(top, cfg))
+
+
+def _agents(top: Path, cfg: dict[str, Any]) -> str:
     """AGENTS.md with Forge's block, then CLAUDE.md's lines it doesn't have yet, so CLAUDE.md can go.
 
     Claude Code reads AGENTS.md by itself when there is no CLAUDE.md. CLAUDE.md's @AGENTS.md line
     and an older Forge's block are dropped, never moved.
     """
-    text = _block(top, "AGENTS.md", "adapters/AGENTS.md")
+    body = (TEMPLATES / "adapters/AGENTS.md").read_text(encoding="utf-8")
+    if not _client_tests_in_ci(top, cfg):
+        body = body.split("\n\n### Change tests in CI", 1)[0]
+    text = _block(top, "AGENTS.md", body)
     claude = read(top / "CLAUDE.md")
     start, end = _span(claude, "CLAUDE.md")
     rest = claude if start == -1 else claude[:start] + claude[end:]
@@ -251,6 +259,61 @@ def _agents(top: Path) -> str:
     moved = re.sub(r"\n{3,}", "\n\n", moved).strip("\n")
     if not moved.strip(): return text
     return text + ("\n" if text.endswith("\n") else "\n\n") + moved + "\n"
+
+
+_LOCAL_TEST_CHECKPOINT = re.compile(
+    r"\b(?:before|prior to)\b[^.!?]*\b(?:commit\w*|push\w*|hand(?:ing)?(?: (?:the )?work)?[ -]?back|"
+    r"hand(?:ing)?[ -]?off|returning (?:the )?work)\b", re.I)
+_LOCAL_TEST_DIRECTIVE = re.compile(
+    r"(?:^\s*(?:(?:[-*+] |\d+[.)] )\s*)?|[,:]\s*)(?:always |please |required: )?run\s+|"
+    r"\b(?:must|required to)\s+(?:be )?run\b", re.I)
+_OPTIONAL_TEST = re.compile(
+    r"\b(?:can|may|optional(?:ly)?|if needed|when debugging|for debugging|for example|"
+    r"examples?|do not|don't|never)\b", re.I)
+_TEST_IN_CI = re.compile(r"\b(?:in|on|through)\s+(?:(?:pull request )?CI|GitHub Actions)\b", re.I)
+
+
+def _warn_local_tests(top: Path, cfg: dict[str, Any]) -> None:
+    # Read after migration so the warning points to the file and line the maintainer can edit.
+    paths = repo.git("ls-files", "-z", "--", ":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md", cwd=top)
+    names = {"AGENTS.md", ".claude/CLAUDE.md", *paths.split("\0")} - {"", "CLAUDE.md"}
+    commands = [re.escape(cfg[key]) for key in ("test", "fast_test") if cfg.get(key)]
+    commands += [r"forge\s+test", r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test", r"pytest"]
+    command = re.compile(r"(?<![\w.-])(?:" + "|".join(commands) + r")(?![\w-])", re.I)
+    hidden = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END) + r"|<!--.*?(?:-->|\Z)", re.S)
+    for rel in sorted(names):
+        path = top / rel
+        if not path.resolve().is_relative_to(top.resolve()):
+            continue
+        try:
+            lines = hidden.sub(lambda match: "\n" * match[0].count("\n"), read(path)).splitlines()
+        except (OSError, UnicodeError):
+            continue
+        fence = ""
+        example_level = 0
+        for number, line in enumerate(lines, 1):
+            marker = re.match(r"\s*(`{3,}|~{3,})", line)
+            if marker:
+                if not fence:
+                    fence = marker[1]
+                elif marker[1].startswith(fence) and not line[marker.end():].strip():
+                    fence = ""
+                continue
+            if fence or line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+                continue
+            heading = re.match(r"\s*(#{1,6})\s+(.*)", line)
+            if heading:
+                level = len(heading[1])
+                if example_level and level <= example_level:
+                    example_level = 0
+                if re.search(r"\bexamples?\b", heading[2], re.I):
+                    example_level = example_level or level
+            if (not example_level and (not _TEST_IN_CI.search(line) or re.search(r"\blocally\b", line, re.I))
+                    and _LOCAL_TEST_CHECKPOINT.search(line)
+                    and _LOCAL_TEST_DIRECTIVE.search(line) and not _OPTIONAL_TEST.search(line)
+                    and command.search(line)):
+                print(f"Warning: {rel}:{number}: This instruction requires local change tests. "
+                      "Leave the required run to pull request CI.")
 
 
 def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
@@ -645,6 +708,9 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
             write_file(top, rel, wanted[rel])
         else:
             (top / rel).unlink()
+    shared = cfg.get("shared", cfg)
+    if _client_tests_in_ci(top, shared):
+        _warn_local_tests(top, shared)
     return changed + [rel for rel in links if rel not in changed]
 
 
@@ -776,7 +842,10 @@ def sync(args: argparse.Namespace) -> None:
         print("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
               "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
               "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
-    first = "`R-<n>:`" not in read(top / ".claude/skills/forge/SKILL.md")
+    guide = read(top / ".claude/skills/forge/SKILL.md")
+    if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
+        guide = read(top / release_notes.GUIDE)
+    first = "`R-<n>:`" not in guide
     changed = write(top, cfg)
     if cfg.get("repo") == "forge-source":
         page = command_page()

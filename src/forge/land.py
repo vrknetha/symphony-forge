@@ -132,7 +132,37 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     return None
 
 
+def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
+    """Run new work from published Forge source without changing the invoking checkout."""
+    from forge import runner
+
+    with tempfile.TemporaryDirectory(prefix="forge-start-") as folder:
+        repo.git("worktree", "add", "--detach", "-q", folder, base, cwd=top)
+        try:
+            command = checkout_command(Path(folder))
+            assert command is not None
+            env = {**repo.uv_env(), "FORGE_START_BASE": base, "FORGE_FROM_CHECKOUT": str(top / "src"),
+                   "FORGE_NO_RUNNER": "1"}
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(Path(folder) / "src"), env.get("PYTHONPATH"))))
+            status = subprocess.run([*command, *args], cwd=top, env=env).returncode
+        finally:
+            repo.git("worktree", "remove", "--force", folder, cwd=top)
+    # The background runner must outlive this temporary source checkout.
+    if status == 0:
+        runner.wake(top)
+    return status
+
+
 def land(args: argparse.Namespace) -> int:
+    words = ["--all"] if getattr(args, "all", False) else list(args.item)
+    for option in ("tool", "note"):
+        if (value := getattr(args, option, None)) is not None:
+            words.append(f"--{option}={value}")
+    with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
+        return _land(args)
+
+
+def _land(args: argparse.Namespace) -> int:
     tool = getattr(args, "tool", None)
     if tool and (len(args.item) != 1 or getattr(args, "all", False)):
         repo.refuse(REFUSALS["tool_all"])
@@ -198,7 +228,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     state, branch = repo.read_state(item, top) or {}, repo.current_branch(top)
     tool = getattr(args, "tool", None)
     step = argparse.Namespace(item=item, dismiss=None, because=None, wait_for_progress=True,
-                              note=getattr(args, "note", None))
+                              note=getattr(args, "note", None), words="land")
     if queued:
         step.check_slot = _check_slot
     rounds = 0
@@ -341,6 +371,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
                     raise
                 conflict_retry = True
+    except subprocess.CalledProcessError as error:
+        if error.cmd == ["git", "merge"]:
+            worker.refuse_blocked_merge(top, item, "land", error.stderr or "")
+        raise
     except repo.Refused as error:
         if error.entry is checks.REFUSALS["evidence_pending"]:
             checks.evidence_pending(item, str(error).splitlines()[0].removeprefix(
@@ -689,14 +723,14 @@ def ready_items(top: Path, current: str) -> set[str]:
 
 def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
-    Run up to the agent places at once. A change
-    not yet ready waits for an older one in the run that shares a file with it, unless a human
-    merges: then nothing merges in the run, so nothing waits. With `only`, just those changes."""
+    Run up to the agent places at once. An unready change waits for a ready agent merge or
+    for an older change that shares a file. With `only`, just those changes."""
     repo.git("fetch", "-q", "origin", cwd=top)
     default = repo.default_branch(top)
     hold = repo.merge_setting(top) == "agent"
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
     changes, needs, stacked, branches = [], {}, {}, {}
+    ready_to_merge = set()
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
     for branch, tree in _item_worktrees(top):
         found = task.branch_item(branch, tree)
@@ -754,6 +788,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 active_pr = prs.get(branch)
                 is_ready = merged or nextstep._item_readiness(item, state, tree, board._checks(
                     active_pr, repo.config(tree)["checks"])[0], pr=active_pr)[0] == "ready"
+                if hold and is_ready and close.merger(tree, state) == "agent":
+                    ready_to_merge.add(item)
                 changes.append((age, item, files, is_ready))
                 stacked[item] = state.get("stacked_on")
                 branches[item] = branch
@@ -817,6 +853,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 if item not in waiting:
                     say(f"{item} waits for {older[0]}: both change {older[1]}.")
                     waiting.add(item)
+                continue
+            if not ready and any(
+                    not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
+                    for other in ready_to_merge - finished):
                 continue
             # Keep queue order: the next change starts once every started one has entered close.
             if sum(value == "active" for value in slots.values()) >= machine.half_cores() or any(

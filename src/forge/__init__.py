@@ -7,6 +7,6 @@ __version__ = "1.2.59"
 
 if _os.environ.get("_FORGE_MAP_TRACE") and (
         "forge.function_map" not in _os.environ.get("PYTEST_PLUGINS", "").split(",")):
-    from forge import function_map as _function_map
+    from forge import state as _state
 
-    _function_map.start()
+    _state.start()

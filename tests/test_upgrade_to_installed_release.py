@@ -5,7 +5,7 @@ repairs an older published task record in the same upgrade. Existing
 coverage rebuilds old records separately; it does not cover this upgrade path.
 Use the real command and a GitHub edge fake, with no production seam.
 """
-import json
+
 import os
 import re
 import shutil
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
 from conftest import ROOT, Repo
+from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import History
@@ -57,6 +58,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
+    settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
+    rule = "Leave the required change tests to pull request CI."
+    old_agents = "\n".join(line for line in upgrade.show("AGENTS.md", "main").splitlines()
+                           if rule not in line)
+    upgrade.on_main("AGENTS.md", old_agents + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
@@ -122,9 +128,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         # must receive that whole release template, including the marker.
         template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
         assert "## GitHub merge protection" in template
-        committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
-        part = committed[len(template.rstrip("\n")):]  # the open known issues follow the template
-        expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + part.rstrip("\n")
+        expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + release_appendix().rstrip("\n")
         for host in (".claude", ".codex"):
             folder = f"fix/{name}:{host}/skills/forge"
             guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
@@ -140,6 +144,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert rule in upgrade.show("AGENTS.md", f"fix/{name}")
         assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
             ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
         assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]

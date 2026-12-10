@@ -288,7 +288,7 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
     assert "Human touches: 1\n" in history
 
 
-def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
+def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env, monkeypatch):
     """The agent merge path also publishes the final waiting time from GitHub's merge time.
 
     The human-close path is covered above. This separate command contract catches a merge
@@ -297,8 +297,7 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     """
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
-    clock = shared_clock(env)
-    clock.write_text(at(0), "utf-8")
+    monkeypatch.setenv("FORGE_NOW", at(0))
     config = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", config.read_text("utf-8") + 'merge = "agent"\n')
     env.repo.git("push", "-q", "origin", "main")
@@ -306,7 +305,7 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     env.reviews(CLEAN)
     env.open_pr("")
     env.checks(GREEN)
-    clock.write_text(at(120), "utf-8")
+    monkeypatch.setenv("FORGE_NOW", at(120))
     ready = env.close(item)
     assert ready.returncode == 0, ready.stdout + ready.stderr
     before_merge = body(env.gh_calls("pr", "edit")[-1])
@@ -314,7 +313,7 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env):
     merged_at = at(120 + 5 * 24 * 60 * 60)
     github_merge(env, f"fix/{item}", body=before_merge, merged_at=merged_at)
 
-    clock.write_text(merged_at, "utf-8")
+    monkeypatch.setenv("FORGE_NOW", merged_at)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
     published = body(env.gh_calls("pr", "edit")[-1])

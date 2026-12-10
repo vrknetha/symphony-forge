@@ -252,6 +252,13 @@ def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> No
     _install_process_tracker(env, tmp_path, source)
 
 
+def _idle_macos_memory(repo) -> None:
+    # Keep inline children off the real memory reading without importing their Forge package.
+    if sys.platform == "darwin":
+        stats = "Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: 2097152.\nPages inactive: 0."
+        _install(repo.bin, "vm_stat", f"#!{sys.executable}\nprint({stats!r})\n")
+
+
 def _install_process_tracker(env, tmp_path: Path, source: Path = ROOT / "src") -> None:
     """Record every detached runner and runner child in *.owned-process.json for crash cleanup,
     log every Popen call launching forge.runner so CI-skip tests are deterministic, and keep
@@ -518,6 +525,65 @@ def test_7_runner_uses_independent_reviewer_or_reports_blocker(
         assert "Antigravity built tidy-readme" in shown.stdout
         assert "No independent reviewer is signed in" in shown.stdout
         assert "forge close tidy-readme --reviewer" in shown.stdout
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("case", ["agent", "human", "outside_current_items"])
+def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, monkeypatch):
+    _install_multi_gh(land, tmp_path)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
+    repo = land.repo
+
+    def fix(slug):
+        started = repo.forge("fix", "start", f"Add {slug}", "--slug", slug,
+                             "--done", f"Add the {slug} file")
+        assert started.returncode == 0, started.stdout + started.stderr
+        land.commit(tmp_path / f"repo-fix-{slug}", f"{slug}.md", f"{slug}\n",
+                    f"Add a file\n\nProof list:\n- Done when: check: read the {slug} file")
+
+    older = "a-unready"
+    # An older ready fix still has its close receipt but is outside the runner's work window.
+    ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
+    fix(older)
+    with monkeypatch.context() as dated:
+        if case == "outside_current_items":
+            dated.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+        for slug in ready:
+            fix(slug)
+            land.reviews(CLEAN)
+            closed = land.close(slug)
+            assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+    land.reviews(*([CLEAN] * 6))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert repo.forge("lanes").returncode == 0
+
+    def log():
+        return _runner_log(land)
+
+    if case == "human":
+        _wait_for(lambda: all(f"{slug} is ready; a human merges" in log()
+                              for slug in (older, *ready)), timeout=90, detail=log)
+        for slug in (older, *ready):
+            _human_merge(land, tmp_path, f"fix/{slug}")
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+    else:
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+        order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
+        branches = [json.loads(line) for line in order]
+        if case == "agent":
+            assert set(branches[:-1]) == {f"fix/{slug}" for slug in ready}, log()
+            assert branches[-1] == f"fix/{older}", log()
+            gh = land.gh.calls()
+            opened = next(i for i, call in enumerate(gh)
+                          if call[:2] == ["pr", "create"] and f"fix/{older}" in call)
+            for slug in ready:
+                saved = json.loads((repo.bin / f"pr-fix-{slug}.json").read_text("utf-8"))
+                assert any(call[:3] == ["pr", "merge", str(saved["number"])]
+                           for call in gh[:opened]), log()
+        else:
+            assert branches == [f"fix/{older}"], log()
 
 
 @pytest.mark.platform

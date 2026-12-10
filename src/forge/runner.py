@@ -108,11 +108,24 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def _child_cmd(args: list[str], module: str = "cli") -> list[str]:
-    src = str(Path(__file__).resolve().parents[1])
-    code = (f"import sys; sys.path.insert(0, {src!r}); "
-            f"from forge.{module} import main; raise SystemExit(main())")
-    return [sys.executable, "-c", code, *args]
+def _child_cmd(args: list[str], module: str = "cli", *, tree: Path | None = None) -> list[str]:
+    python = [sys.executable]
+    source = Path(__file__).resolve().parents[1]
+    if tree is not None:
+        if command := land.checkout_command(tree):
+            python = [*command[:-1], "python"]
+            source = tree / "src"
+        elif (tree / "forge.toml").is_file():
+            pin = repo._pin((tree / "forge.toml").read_text(encoding="utf-8"))
+            if repo.VERSION.fullmatch(pin) and pin != __version__:
+                python = ["uv", "run", "--no-project", "--with", f"symphony-forge=={pin}", "python", "-E"]
+                source = None
+    # Keep uv out of the worktree so it can be removed after a merge on Windows.
+    setup = f"import os; os.chdir({str(tree)!r}); " if tree is not None else ""
+    if source is not None:
+        setup += f"import sys; sys.path.insert(0, {str(source)!r}); "
+    code = f"{setup}from forge.{module} import main; raise SystemExit(main())"
+    return [*python, "-c", code, *args]
 
 
 def _runner_env(extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -312,12 +325,14 @@ def _log_append(top: Path, text: str) -> None:
         pass
 
 
-def _spawn(top: Path, item: str, *, mode: str = "land") -> tuple[subprocess.Popen[bytes], Path]:
+def _spawn(top: Path, item: str, *, mode: str = "land",
+           tree: Path | None = None) -> tuple[subprocess.Popen[bytes], Path]:
     """Redirect the child's output to a file so it survives the runner."""
     env = _runner_env({"FORGE_RUNNER": "1"})
     out_path = repo.forge_dir(top) / f"{mode}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
     module = {"plan": "planrun", "answer": "stops"}.get(mode)
-    command = _child_cmd([item], module) if module else _child_cmd(["land", item])
+    command = (_child_cmd([item], module, tree=tree) if module
+               else _child_cmd(["land", item], tree=tree))
     with out_path.open("wb") as out:
         proc = subprocess.Popen(
             command, cwd=top, env=env,
@@ -816,6 +831,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     polling.pop(key, None)
+                merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                # The land queue owns close work while it holds the repo lock.
+                merge_ready = {item for item, _, tree, _ in current_items
+                               if item in merge_ready and (top, item) not in quiet
+                               and (top, item) not in polling and (top, item) not in retries
+                               and not stops.stopped(top, item) and not stops.parked(top, item, tree)
+                               and ((top, item) in running or _lock_free(top, "all"))}
                 for item, branch, tree, state in current_items:
                     key = (top, item)
                     disk_key = key
@@ -856,8 +878,11 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             top, item, state).get("status") in land.IN_CLOSE):
                         pending_repos.add(top)
                         continue
+                    if merge_ready and item not in merge_ready:
+                        pending_repos.add(top)
+                        continue
                     retries.pop(key, None)
-                    proc, out_path = _spawn(top, item)
+                    proc, out_path = _spawn(top, item, tree=tree)
                     running[key] = (proc, out_path, branch)
                     worked_repos.add(top)
                 for item, tree in plans.items():
@@ -868,7 +893,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if not _lock_free(top, item, "plan"):
                         pass_needed.add(top)
                         continue
-                    proc, out_path = _spawn(top, item, mode="plan")
+                    proc, out_path = _spawn(top, item, mode="plan", tree=tree)
                     running[key] = (proc, out_path, f"story/{item}")
 
         disk_key = None
