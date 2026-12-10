@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-PARTWITHDRAW-1-WITHDRAW",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T11:51:05.223907+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
