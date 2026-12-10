@@ -131,12 +131,11 @@ coordinator does not write these plans, start their cold reads, or answer their 
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
 If the reviewer helped build, the runner saves an independent choice or stops with a next step.
-Forge retries cancelled checks twice. Close switches reviewers at once after a quota or usage limit,
-without counting it as a failed review. After one review with no verdict, close tries a named backup.
-Without a backup, close can still switch after two unreadable replies. Set `review_backup` in
-`forge.toml` to `codex`, `claude` or `antigravity`. The next reviewer must differ from the primary, be
-signed in, be allowed by `tools` and have built no round. Antigravity needs `tools = "both"`. Close shows
-where it saved unreadable Antigravity replies.
+Forge retries cancelled checks twice. A quota or usage limit switches reviewers at once and
+costs no attempt. Close tries the named backup after one review with no verdict. Without a
+backup, two unreadable replies can also trigger a switch. Set `review_backup` to `codex`,
+`claude` or `antigravity`. The next reviewer must be signed in, allowed by `tools` and have
+built no round. Antigravity needs `tools = "both"`. Close shows where it saved unreadable replies.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.
