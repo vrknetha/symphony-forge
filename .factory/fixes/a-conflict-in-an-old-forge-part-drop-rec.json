@@ -27,13 +27,13 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/merge_records.py",
     "src/forge/task.py",
     "tests/test_tasks_inherit_the_upgraded_forge_release.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T06:28:49.306296+00:00",
@@ -47,13 +47,18 @@
     {
       "at": "2026-12-10T06:56:50.574427+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T09:36:10.216529+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "64c79c4960c6db6512f157d8affa7b60fdb54370",
+    "close": "5f4d7e9e-0cdd-4e99-bef7-4f1b9ffab178",
+    "head": "be7e3007de10be75d490427657d322cba4dc2d77",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A conflict in an old Forge part drop record can stop eligible parts from starting until the owner picks a version.",
