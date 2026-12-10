@@ -19,10 +19,11 @@ from forge import docskip, init, machine, quicktest, repo
 
 COMMANDS = [{"words": "test", "run": "test", "changes_state": False,
              "args": [(("--pytest",), {"dest": "base", "metavar": "BASE"}),
+                      (("--round",), {"metavar": "BASE"}),
                       (("--full",), {"action": "store_true"}),
                       (("--change",), {"action": "store_true"})], "position": 35,
-             "help": "Run tests in the machine test lane; --change selects related tests and checks",
-             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
+             "help": "Run tests in the machine test lane; --round BASE checks the current build round",
+             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
 
 
 def git_files(command: str, *args: str) -> list[str]:
@@ -340,6 +341,12 @@ def close_tests(base: str) -> int:
 
 
 def test(args) -> int:
+    if args.round is not None:
+        from forge import roundtest
+
+        if args.full or args.change or args.base is not None:
+            raise repo.Refused("Run forge test --round BASE on its own.", "")
+        return roundtest.run(args.round)
     if args.full:
         from forge import fullrun
 
@@ -429,18 +436,21 @@ def test(args) -> int:
         machine.leave(entry)
 
 
-def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bool, list[str]]:
+def related(base: str, *, small: bool = False, round_files: list[str] | None = None
+            ) -> tuple[list[str], list[str], bool, list[str]]:
     """The selected test files, all test files, whether shared inputs changed (all selected), and
     the changed sources no test file names."""
     from forge.prcheck import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 
-    changed = git_files("diff", "--no-renames", "--name-only", base)
-    changed += git_files("ls-files", "--others", "--exclude-standard")
+    changed = round_files
+    if changed is None:
+        changed = (git_files("diff", "--no-renames", "--name-only", base)
+                   + git_files("ls-files", "--others", "--exclude-standard"))
     files = git_files("ls-files", "--cached", "--others", "--exclude-standard")
     tests = [Path(name) for name in files
              if (Path(name).name.startswith("test_") or Path(name).name.endswith("_test.py"))
              and name.endswith(".py") and Path(name).is_file()]
-    if (os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
+    if (round_files is None and os.environ.get("GITHUB_EVENT_NAME") != "merge_group"
             and repo.test_place(tomllib.loads(Path("forge.toml").read_text("utf-8"))) == "ci"):
         # Main's tests can reach PR sources through unchanged adapters. Keep those
         # tests without treating main's source changes as part of this PR.
@@ -532,6 +542,8 @@ def related(base: str, *, small: bool = False) -> tuple[list[str], list[str], bo
     inputs = {name for name in changed if Path(name).suffix != ".py"}
     added = set(git_files("diff", "--no-renames", "--name-only", "--diff-filter=A", base)
                 + git_files("ls-files", "--others", "--exclude-standard"))
+    if round_files is not None:
+        added.intersection_update(round_files)
     picked |= {path for path in readers
                if docskip.reads_file_relative(path.read_text("utf-8-sig"), inputs, added)}
     picked = docskip.test_readers(readers, picked, source_root)  # Names match inside one app only.
@@ -993,7 +1005,7 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
             raise
 
 
-def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
+def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_run=None) -> int:
     if os.environ.get("FORGE_WORKER_TESTS") == "1":
         command = skip_browser(Path.cwd(), command)
     # The picker still drops npm checks in mixed commands and retains direct browser steps.
@@ -1004,7 +1016,7 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
                               if kind not in ("vitest", "jest", "node-install", "node-check"))
         parts = quicktest.test_parts(Path.cwd(), command, classify_browser=False)
     environment = dict(os.environ)
-    worker = environment.pop("FORGE_WORKER_TESTS", None) == "1"
+    worker = environment.pop("FORGE_WORKER_TESTS", None) == "1" and round_run is None
     allocation = entry
     if allocation is None and (parent := environment.get("FORGE_TEST_LANE")):
         allocation = next((run for run in machine.entries() if run["id"] == parent
@@ -1021,10 +1033,14 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
     always = always_tests(Path.cwd(), cfg)
     required = always[:]
     named = []
-    picked, tests, shared_changed, missed = related(base, small=small)
+    picked, tests, shared_changed, missed = related(
+        base, small=small, round_files=round_run.files if round_run else None)
     # Tests that run the program from outside never name its files, so say what local runs miss.
     from forge import review  # imported late: review's imports lead back here
-    if not worker:
+    if round_run:
+        named = round_run.proof_tests()
+        environment["FORGE_TEST_REPO"] = Path.cwd().as_posix()
+    elif not worker:
         named = pytest_proof_tests(Path.cwd(), base)
     print("".join(f"{review.GAP}{source}. The nightly full run covers it.\n" for source in missed),
           end="", flush=True)
@@ -1059,7 +1075,10 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
             picked = [path for path in tests if path in changed]
         shared_changed = False
     mapped = None
-    if (not worker and cfg.get("repo") == "forge-source"
+    if round_run and not picked and not always and not named:
+        print("No tests ran: no changed or module-related test files were selected.")
+        return 0
+    if (round_run is None and not worker and cfg.get("repo") == "forge-source"
             and int(os.environ.get("FORGE_GROUPS", "1")) > 1):
         from forge import function_selection
 
@@ -1084,14 +1103,20 @@ def pytest_tests(base: str, command: str, entry: dict | None = None) -> int:
         node_worker_environment(environment, folder)
         selection = Path(folder) / "_forge_pytest_selection.py"
         files = list(dict.fromkeys((Path.cwd() / name.split("::", 1)[0]).as_posix() for name in named))
-        selection.write_text(SELECTION.format(repr(excluded), repr(None if shared_changed else picked),
+        ignored = [(Path.cwd() / path).as_posix() for path in excluded] if round_run else excluded
+        selection.write_text(SELECTION.format(repr(ignored), repr(None if shared_changed else picked),
                                               repr(always), repr(required), repr(named), repr(files))
                              + (mapped + f"MAP_REASON = {(Path(folder) / 'map.txt').as_posix()!r}\n"
-                                if mapped else ""),
+                                if mapped else "")
+                             + (round_run.pytest_failure_hook() if round_run else ""),
                              "utf-8")
         environment["PYTHONPATH"] = os.pathsep.join(
             [folder, environment.get("PYTHONPATH", "")])
-        status = run_logged(narrow_command(command, excluded, workers, always), environment, entry)
+        always_args = [(Path.cwd() / path).as_posix() for path in always] if round_run else always
+        command = narrow_command(command, excluded, workers, always_args)
+        if round_run:
+            return round_run.execute(command, environment)[0]
+        status = run_logged(command, environment, entry)
         if (Path(folder) / "map.txt").is_file():
             print("Running the full test suite: " + (Path(folder) / "map.txt").read_text("utf-8"))
         return status
