@@ -1053,6 +1053,11 @@
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
       "order": 137
+    },
+    {
+      "key": "FORGE-NOMISS-1",
+      "title": "Every unfinished Forge item stays visible and keeps moving",
+      "order": 139
     }
   ],
   "epics": [
