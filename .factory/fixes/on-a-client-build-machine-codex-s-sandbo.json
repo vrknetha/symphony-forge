@@ -1,0 +1,23 @@
+{
+  "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
+  "branch": "fix/on-a-client-build-machine-codex-s-sandbo",
+  "done_when": "When a reader reports it could not open the plan or repository files, or that it opened no files, Forge leaves the read incomplete, explains why, tells the owner to select another reader family using reviews in forge.local.toml, and records no clean round.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/read_notes.py",
+    "src/forge/story.py",
+    "tests/test_read_accepts_no_findings.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T09:50:59.036250+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "On a client build machine, Codex\u2019s sandbox failed to start, yet Forge recorded a clean plan review."
+}
