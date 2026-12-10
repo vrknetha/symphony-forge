@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/repo.py\tfetch_tags turns non-tag branch fetch failures (exit 1) into success",
+      "kind": "edge",
+      "path": "src/forge/repo.py",
+      "line": 376,
+      "text": "fetch_tags turns non-tag branch fetch failures (exit 1) into success",
+      "from": "review",
+      "item": "when-a-restarted-story-part-moves-a-tag",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
