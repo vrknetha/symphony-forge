@@ -13,13 +13,105 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "hide_generated() in src/forge/autoreview.py",
+      "file": "src/forge/autoreview.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 119,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adoption review deletes Forge-installed files from the review tree without telling the reviewer",
+      "work": 1
+    },
+    {
+      "area": "run() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 958,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+      "work": 1
+    },
+    {
+      "area": "hide_generated() in src/forge/autoreview.py",
+      "file": "src/forge/autoreview.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 85,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adoption repair review omits a file reverted back to Forge output, hiding the fix for an open finding",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7a4fb1683bb3adb621db270442f22debcc40e6efb59f346970e432796c984892",
+    "changed": "373043e300c64c63e0cfdb55160f7e8500886a33ffcbe927302f5834917b4954",
+    "commit": "697ed7c2df58d2b5b72d14f21ff87e14a6320ee1",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - adopting a live repo with GitHub Actions or a pre-existing .claude/settings.json leaves forge.toml and .claude/settings.json in the diff referencing .github/workflows/forge*.yml and .forge/hooks.sh while hide_generated removes those files from the review checkout without notice.\n\nIn src/forge/autoreview.py:92 and 104-113, hide_generated removes every path in installed from both filtered[start] and filtered[head] and checks out that stripped snapshot as the reviewer's working tree. Unlike deleted and generated files\u2014for which lines 121-125 add a prompt note stating that each omitted file is committed at the real branch head and that a missing copy in the review tree is not a finding\u2014lines 114-120 add no note for installed files and return an empty summary when deleted and generated are empty. Meanwhile, the files kept in the adoption diff directly reference those deleted files: forge.toml adds checks = [..., \"tests\", \"forge-pr-check\"] (src/forge/init.py:463-469) whose workflows (.github/workflows/forge.yml and forge-review.yml) are gone from the review tree, and a pre-existing .claude/settings.json (kept in review per the ruling) gets fail-closed hooks invoking .forge/hooks.sh || exit 2 (src/forge/sync.py:98) while .forge/hooks.sh is gone from the review tree. Because src/forge/templates/review.md:518-521 tells the reviewer its working folder is a checkout of the branch head, the reviewer sees broken references to missing files and can block the adoption PR on false-positive findings. Add a brief prompt note when installed is non-empty stating that exact forge sync files are committed at the real branch head and omitted from the review tree.",
+        "file": "src/forge/autoreview.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 119,
+        "priority": "P1",
+        "title": "Adoption review deletes Forge-installed files from the review tree without telling the reviewer",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a commit lands on the default branch of a live repo while fix/adopt-forge is open, and forge close adopt-forge merges origin/<default> before running the review.\n\nsrc/forge/close.py:231 merges origin/<default> into the branch before every review, moving the PR's actual base to merge-base(base, head) while state[\"base\"] stays pinned to the commit where forge init originally ran. Passing state[\"base\"] at src/forge/review.py:958 causes two defects in src/forge/autoreview.py:81-85:\n1. existing is read from the old state[\"base\"] instead of the merged default-branch commit. If the newer default-branch commit added a team file at a sync-managed path (such as .gitignore, .gitattributes, .claude/settings.json, or .codex/config.toml) and conflict resolution kept Forge's copy instead of preserving the team's new lines, path not in existing is still true and sync.synced against state[\"base\"] matches Forge's copy, silently omitting the overwritten team file from review.\n2. sync.synced renders Forge's expected output from state[\"base\"] rather than the merged default-branch tree. If the newer default-branch commit added stack or workflow inputs (package.json dependencies, pnpm-lock.yaml, .nvmrc, .swift files) and the branch ran forge sync after merging, the updated .github/workflows/forge.yml and stack design skills no longer match the stale baseline and leak back into the adoption review.\n\nSibling sync-comparison logic in src/forge/close.py:326 and src/forge/review_skip.py:119 already uses repo.git(\"merge-base\", base, head, cwd=top), which stays accurate on both round 1 and repair rounds.",
+        "file": "src/forge/review.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 958,
+        "priority": "P1",
+        "title": "Adoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a round-1 adoption review raises a blocking finding on a team-edited Forge file (such as .codex/skills/emil-design-eng/SKILL.md), and the team fixes it by restoring Forge's exact output (for example with forge sync) before running forge close adopt-forge again.\n\nOn round 2+, src/forge/review.py:942-958 sets review_start to previous[\"commit\"] (C1) and still passes adoption=(...) to hide_generated. In src/forge/autoreview.py:82-85, the restored file appears in git diff --raw C1 HEAD with mode 100644, was not in existing before adoption, and now matches sync.synced at HEAD (C2), so hide_generated puts it in installed and strips it from both filtered[C1] and filtered[C2] (lines 92 and 104-113) with no summary note (lines 119-120). That erases the revert from the repair diff (producing an empty diff if that was the only repair) and removes the file from the review checkout while src/forge/templates/review.md:545-560 asks the reviewer to verify whether the earlier finding on that file was fixed. Excluding paths with open findings in previous (as src/forge/review.py:906 already computes via score.open_findings(previous)) keeps the repair visible while still omitting untouched re-synced files.",
+        "file": "src/forge/autoreview.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 85,
+        "priority": "P1",
+        "title": "Adoption repair review omits a file reverted back to Forge output, hiding the fix for an open finding",
+        "work": 1
+      }
+    ],
+    "id": "93455fa3-0a19-4e24-8eb8-51e0b82fe310",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review.py",
     "tests/test_live_adopt.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T16:31:03.057766+00:00",
@@ -29,6 +121,10 @@
       "at": "2026-12-10T16:36:00.209929+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:48:23.608167+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
