@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/backfill.py",
     "src/forge/board.py",
@@ -14,13 +15,25 @@
     "src/forge/task.py",
     "tests/test_task.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T20:47:54.343182+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T20:48:47.323753+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ea4362c1e5883fc28529df695b5a6387fd0954f3",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "When a restarted story part moves a tag on GitHub, Git refuses to replace the stale tag on another laptop, so Forge fails to fetch until someone deletes the local tag by hand."
+  "why": "When a restarted story part moves a tag on GitHub, Git refuses to replace the stale tag on another laptop, so Forge fails to fetch until someone deletes the local tag by hand.",
+  "worker": "codex"
 }
