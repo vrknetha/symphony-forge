@@ -281,9 +281,10 @@ one item. Forge refuses an unavailable builder or a Claude or Codex choice exclu
 the effective `tools` setting before merging or saving the choice.
 Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
 
-The chosen builder uses its existing model and effort settings. User-facing work uses
-`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
-`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+An explicit `--tool claude` choice for frontend work uses the Claude entry in `[models.build]`
+for the first round and `[models.fix]` for later rounds. Forge prints the model source.
+Other user-facing work uses `[models.design]`. Tasks and backend fixes use `[models.build]`,
+and other fixes use `[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
 Forge uses the family's default when no entry applies. After a failed non-design round,
 Forge can raise the effort to the family's highest level.
 
