@@ -54,13 +54,13 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/merge.py",
     "tests/test_merge_rechecks_new_default_commits.py",
     "tests/test_merge_skips_ci_without_overlap.py"
   ],
-  "status": "waiting for checks",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T09:50:34.645281+00:00",
@@ -92,13 +92,18 @@
     {
       "at": "2026-12-10T15:54:32.114613+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T17:10:49.009329+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "50f80699-6787-42c4-a2a3-0c8b51d5c19b",
-    "head": "7a29e54e0c8b6d7b183106d6fa79a23c7f0f5a8b",
+    "close": "0c7fd6b9-fadf-4114-b9ac-08de69c77465",
+    "head": "448ec93aa4346949beb9008f92ccf6b181f0c7f0",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "When several parts finish together, five default-branch updates can force someone to rerun a merge even though every catch-up so far has been clean.",
