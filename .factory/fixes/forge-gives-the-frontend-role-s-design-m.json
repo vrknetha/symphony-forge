@@ -43,28 +43,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f04d3f3bce8b211bf8f595a5c9947666d2810d17cad18c73581bdaccaea8592e",
-    "changed": "13e18b401769b46be28260c392dcce14f57f99ed8c44b7a231fa164cb56693a7",
-    "commit": "e04b1327d5ff23b89998bd72159eaef2c54c3d56",
+    "branch_diff": "6b643c29876c4a0a0d2c6a3a5c033922da92ddd7a27870ba78a817955d3547c4",
+    "changed": "01691a834526fa55e04f572c69d919c953c85f630fb1433f524fdcf47cd1b864",
+    "commit": "0cea2cc71075d94db9a71f738ee4676774e52066",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the repository test suite or PR CI after editing src/forge/templates/skill.md.\nCommit e04b1327d5ff23b89998bd72159eaef2c54c3d56 fixed the 63,000-byte budget failure (src/forge/templates/skill.md is now 62,965 bytes), but shortened line 372 from `The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.` to `The coordinator runs in Claude Code, Codex or Antigravity.`. `tests/test_tools_guide.py:30-40` (`test_9_synced_guides_explain_tools_and_the_session_handoff`) asserts that `\"the app the developer opens\"` appears in the `## Tools` section of the synced guide (line 34), so that test now fails deterministically. Restoring `The coordinator is the app the developer opens: Claude Code, Codex or Antigravity.` at `src/forge/templates/skill.md:372` adds 24 bytes (62,989 bytes total), keeping both `tests/test_tools_guide.py` and `tests/test_prompt_template_byte_limits.py` passing.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 372,
-        "priority": "P1",
-        "title": "Trimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
-        "work": 1
-      }
-    ],
-    "id": "3b201015-572b-4350-95d1-65b8028fb2c9",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "32f46469-432a-44e8-a6b8-bb528e658219",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -75,7 +61,7 @@
     "src/forge/worker.py",
     "tests/test_design_route.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:44:19.343614+00:00",
@@ -103,6 +89,10 @@
       "at": "2026-12-10T15:33:34.408460+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:37:33.403991+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
