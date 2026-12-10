@@ -131,9 +131,9 @@ coordinator does not write these plans, start their cold reads, or answer their 
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
 If the reviewer helped build, the runner saves an independent choice or stops with a next step.
-Forge retries cancelled checks twice. After two unreadable replies, close can switch once,
-even with a named primary or no backup. Set `review_backup` in `forge.toml` to `codex`, `claude`
-or `antigravity`. The backup must differ from the primary, be independent of the build,
+Forge retries cancelled checks twice. Close tries a named backup after one review with no verdict.
+Without a backup, close can still switch after two unreadable replies. Set `review_backup` in
+`forge.toml` to `codex`, `claude` or `antigravity`. The backup must differ from the primary, be independent of the build,
 be signed in and be allowed by `tools`.
 Antigravity needs `tools = "both"`. Close shows where it saved unreadable Antigravity replies.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
@@ -163,9 +163,10 @@ Codex and Antigravity also show pending merges and failures on the hooks that ca
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
-The runner never approves a plan. The owner gets one desktop notice when a plan is
-ready for approval or needs a choice. A plan writer's question or a high-harm cold-read stop from before the upgrade stops
-that story while other stories continue. When a writer asks a question, add your answer under the
+Owners can approve plans in their own terminal. The runner never approves.
+Forge sends the owner one desktop notice when a plan needs approval or a choice.
+A writer's question or a high-harm cold-read stop from before the upgrade pauses only that story.
+When a writer asks a question, add your answer under the
 existing `Question for the owner` heading in the plan's Notes, commit the plan and story record
 together, and leave the heading for the resumed write turn. The coordinator shows the plan and
 choices made while answering notes when asking for approval, and asks the owner only when a notice
