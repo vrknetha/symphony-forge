@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T12:53:44.134183+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T13:03:06.453590+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c93822e20658694ce1bb6f1888f0b554369854e5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]"
+  "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
+  "worker": "codex"
 }
