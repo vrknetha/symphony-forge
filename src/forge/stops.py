@@ -422,7 +422,8 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
 
 
 def _claim(top: Path, path: Path, *, outcomes: bool,
-           receipt: Path | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
+           receipt: Path | None = None,
+           remote: list[tuple[str, str, str]] | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
     with codex._one_at_a_time(receipt or path):
@@ -449,6 +450,17 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
         changed = reported != old
         if changed:
             data["reported"] = reported
+        if remote is not None:
+            previous_remote = (saved if receipt is not None else data).get("remote_reported", {})
+            remote_reported = {}
+            local_items = {item for item, _, _ in rows}
+            for item, reason, step in remote:
+                key = hashlib.sha256(reason.encode("utf-8")).hexdigest()
+                if previous_remote.get(item) != key and item not in local_items:
+                    fresh.append((item, reason, step))
+                remote_reported[item] = key
+            changed = changed or previous_remote != remote_reported
+            data["remote_reported"] = remote_reported
         notices = []
         if outcomes:
             previous = data.get("landed_commit")
@@ -468,7 +480,8 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
                 _write(path, data)
             else:
                 _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
-                                 "failures": failures})
+                                 "failures": failures,
+                                 "remote_reported": data.get("remote_reported", {})})
         return len(rows), fresh, notices
 
 
@@ -515,27 +528,67 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
+def _published_parts(top: Path, cutoff: datetime) -> tuple[bool, list[tuple[str, str, str]]]:
+    from forge import close, nextstep, review, runner
+
+    repo.run("git", "fetch", "-q", "--prune", "--no-write-fetch-head", "origin", cwd=top, timeout=15)
+    trees, tips = story.worktrees(top), nextstep.branch_tips(top)
+    parts = {item: branch for item in task._started(story.landed_ref(top), top)
+             if (branch := f"task/{item.replace('/', '-')}") not in trees
+             and f"refs/remotes/origin/{branch}" in tips}
+    if not parts:
+        return False, []
+    prs = {pr["headRefName"]: pr for pr in nextstep._prs(top, "open", "headRefName,headRefOid,body")}
+    active, rows = False, []
+    for item, branch in parts.items():
+        pr = prs.get(branch)
+        state = nextstep.remote_state(top, item, branch, pr)
+        if not state or state.get("status") == "dropped":
+            continue
+        active = active or runner._current(cutoff, state)
+        for wait in nextstep.person_waits(top, item, state, "started", pr):
+            reason = wait["detail"]
+            if wait["reason"] == "review loop":
+                reason = reason or review.stop_question(top, item, state)
+                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
+            elif wait["reason"] == "worker question":
+                step = close.REFUSALS["question"][1]
+            else:
+                reason, step = "Resolve the merge conflict.", "forge close {item}"
+            rows.append((item, reason, "Next: " + step.format(item=item)))
+            break
+    return active or bool(rows), rows
+
+
 def wait_for_stop(top: Path) -> int:
-    """Wait for a change in the local runner records without refreshing GitHub."""
+    """Wait for a change in local runner records or published parts."""
     from forge import planrun, runner
 
     path = repo._common_path(top) / "forge" / "runner.json"
     receipt = None
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
+    refresh_interval = float(os.environ.get("FORGE_RUNNER_PASS", "30"))
+    refresh_at, published_work = 0.0, False
     while True:
         # Other processes can change the worktrees and Git refs between polls.
         with repo.command_cache():
+            cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
+                days=runner.CURRENT_DAYS)
+            remote = None
+            if time.monotonic() >= refresh_at:
+                published_work, remote = _published_parts(top, cutoff)
+                refresh_at = time.monotonic() + refresh_interval
             try:
                 if receipt is None:
                     path.parent.mkdir(exist_ok=True)
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
             except PermissionError:
                 if receipt is not None:
                     raise
                 directory = top / ".forge" / "wait"
                 directory.mkdir(parents=True, exist_ok=True)
                 receipt = directory / "runner.json"
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt)
+                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
             if rows or notices:
                 for item, reason, step in rows:
                     print(f"{item} needs you:\n{reason}\n{step}")
@@ -543,10 +596,8 @@ def wait_for_stop(top: Path) -> int:
                     print(notice)
                 return 0
             landed = story.landed_ref(top)
-            cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
-                days=runner.CURRENT_DAYS)
             current, pending = runner._current_parts(top, cutoff)
-            if not (count or pending or any(
+            if not (count or published_work or pending or any(
                 not task._merged(landed, item, top)
                 and (item.split("/", 1)[0] in current if "/" in item else runner._current(cutoff, state))
                 for item, _, _, state in runner._local_started(top)
