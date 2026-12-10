@@ -1063,6 +1063,11 @@
       "key": "FORGE-SETUPAPPROVAL-1",
       "title": "Set up Forge and approve plans from any supported agent",
       "order": 137
+    },
+    {
+      "key": "FORGE-CIONLY-1",
+      "title": "Run client change tests once in CI",
+      "order": 139
     }
   ],
   "epics": [
