@@ -1,12 +1,34 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/review_retry.py\tCodex rejected an Autoreview project setting during review of a temporary checkout.",
+      "kind": "bug",
+      "path": "src/forge/review_retry.py",
+      "line": 261,
+      "text": "Codex rejected an Autoreview project setting during review of a temporary checkout.",
+      "from": "worker",
+      "item": "FORGE-NOMISS-1/RECOVER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/runner_recovery.py\tGate: functional check\tFORGE-NOMISS-1/RECOVER",
       "kind": "bug",
       "path": "src/forge/runner_recovery.py",
       "line": 28,
       "text": "Gate: functional check",
       "from": "blocking",
+      "item": "FORGE-NOMISS-1/RECOVER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/land.py\tTest: refreshes stale Forge pins (Done-when 1) has no proof",
+      "kind": "edge",
+      "path": "src/forge/land.py",
+      "line": 130,
+      "text": "Test: refreshes stale Forge pins (Done-when 1) has no proof",
+      "from": "review",
       "item": "FORGE-NOMISS-1/RECOVER",
       "status": "open",
       "closed_by": null
