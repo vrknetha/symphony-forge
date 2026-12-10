@@ -541,6 +541,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         pending = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
         if not pending:
             repo.record_event(top, item, "owner wait start", reason="merge", commit=head)
+    _publish(top, item, state, branch, default, pr, result, evidence)
     ready = {"commit": head, "review": "clean", "size": {"lines": size_lines, "files": size_files},
              **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
@@ -552,7 +553,6 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         os.replace(temp.name, path)
     finally:
         Path(temp.name).unlink(missing_ok=True)
-    _publish(top, item, state, branch, default, pr, result, evidence)
     proof = "no tests or CI in sample-data mode" if repo.sample_data(top, cfg) else "its tests passed on this machine" if local_tests else "green checks"
     if merge == "agent":
         from forge import land
