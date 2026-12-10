@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-ROUNDTEST-1-CHECK",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T00:29:23.074536+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T00:31:53.395781+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5b9eeb9d7e341a65d11fa6696b27b1bfcff04015",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
