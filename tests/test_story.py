@@ -137,6 +137,7 @@ def approved_constitution(repo, where=None):
 def setup(repo, kind="forge-source", keys=("SHOP",)):
     """forge.toml pinned to this Forge with the grill kind's models, a roadmap with these keys, and
     a stub claude reader."""
+    repo.enable_claude_sdk()
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "{kind}"\n{GRILL}')
     repo.write("plans/roadmap.json", json.dumps({"items": [{"key": key} for key in keys]}))

@@ -25,7 +25,7 @@ from test_story import worktree
 # GitHub would, and every other call answered by the stub's queued responses.
 GH = '''#!PYTHON
 import json, pathlib, subprocess, sys, tempfile, time, zlib
-from json_log import append_json
+from json_log import append_json, write_snapshot
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = REMOTE
@@ -69,7 +69,7 @@ def pr(key):
 
 def save(found, **change):
     found = {**found, **change}
-    (here / ("pr-%d.json" % found["number"])).write_text(json.dumps(found))
+    write_snapshot(here / ("pr-%d.json" % found["number"]), json.dumps(found))
 
 
 def checks_file(key):
@@ -435,7 +435,8 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
     assert env.repo.git("rev-parse", "HEAD", cwd=started) == untouched, out + err + refused
     assert len(env.gh_calls("pr", "merge")) == 3, out + err + refused
     assert not cherry.exists(), out + err + refused
-    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none", lines[-1]), out + err + refused
+    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none"
+                        r" · Left out \(3\): busy, draft, gone", lines[-1]), out + err + refused
     # The close waiting for CI was killed: the next run takes its change again.
     (env.repo.bin / "checks-fix-busy.txt").unlink()
     again = _all(env)
@@ -519,10 +520,11 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
     assert "flaky merged." in lines, done.stdout
     assert not env.gh_calls("pr", "merge", _number("fix/broken"))
     summary = next(n for n, line in enumerate(lines) if line.startswith("Merged ("))
-    # Previously the batch stopped before work. It now spends its one repair round,
-    # then gives work as the next step if CI still fails.
-    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (1): broken",
-                               "- broken: Checks failed on the pull request: tests.", "  Next: forge work broken"], done.stdout
+    # A second runner interruption leaves the item waiting for fresh checks.
+    assert "Fix round " not in done.stdout
+    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (0): none · Waiting (1): broken",
+                               "- broken: Evidence is pending: fresh GitHub checks for this revision are missing.",
+                               "  Next: forge land broken"], done.stdout
 
 
 def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):

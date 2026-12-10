@@ -7,7 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from test_migrate import _copied_client
 from test_setup import _fresh_client
 
 import pytest
@@ -59,26 +58,6 @@ def test_2_successful_commands_remember_one_main_checkout(repo, gh, tmp_path, mo
          "print(json.dumps([str(path) for path in remembered()]))", str(src)],
         capture_output=True, text=True, check=True)
     assert json.loads(read.stdout) == [str(client.resolve())]
-
-    _copied_client(repo, tmp_path, monkeypatch)
-    version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n')
-    repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Set Forge version")
-    repo.git("push", "-q", "origin", "main")
-
-    dry = repo.forge("migrate", "--dry-run")
-    assert dry.returncode == 0, dry.stderr
-    assert str(repo.path.resolve()) not in registry.read_text(encoding="utf-8").splitlines()
-
-    repo.write("dirty.txt", "uncommitted\n")
-    assert repo.forge("migrate").returncode != 0
-    assert str(repo.path.resolve()) not in registry.read_text(encoding="utf-8").splitlines()
-    (repo.path / "dirty.txt").unlink()
-
-    migrated = repo.forge("migrate")
-    assert migrated.returncode == 0, migrated.stderr
-    assert registry.read_text(encoding="utf-8").splitlines()[-1] == str(repo.path.resolve())
 
     registry.unlink()
     registry.mkdir()

@@ -1,7 +1,6 @@
 """Close uses the repository's backup only after two unreadable primary replies."""
 import json
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -34,8 +33,34 @@ def _engines(env):
     return [args[args.index("--engine") + 1] for args in (call["args"] for call in env.review_calls())]
 
 
+def test_4_close_resumes_with_the_selected_backup_after_its_outage(env, fake_clock):
+    # Existing capacity coverage recovers inside one close. This case protects the saved
+    # backup choice when its own outage lasts through the retry limit.
+    _claude(env, True)
+    _settings(env, _config(env) + 'reviews = "codex"\nreview_backup = "claude"\n')
+    item, _ = env.start_fix()
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    env.reviews(UNREADABLE, UNREADABLE, *([unavailable] * 4))
+
+    pending = env.close(item)
+
+    assert pending.returncode == 1, pending.stdout + pending.stderr
+    assert "Evidence is pending:" in pending.stderr and f"Next: forge close {item}" in pending.stderr
+    assert _engines(env) == ["codex", "codex", "claude", "claude", "claude", "claude"]
+    head = {call["head"] for call in env.review_calls()}
+    assert len(head) == 1
+    env.reviews(CLEAN)
+
+    resumed = env.close(item)
+
+    assert resumed.returncode == 0, resumed.stdout + resumed.stderr
+    assert "Ready:" in resumed.stdout
+    assert _engines(env)[6:] == ["claude"]
+    assert {call["head"] for call in env.review_calls()} == head
+
+
 @pytest.mark.parametrize("case", ["repository", "item", "capacity", "finding", "backup-finding", "mixed"])
-def test_1_close_uses_the_named_backup_once(env, monkeypatch, case):
+def test_1_close_uses_the_named_backup_once(env, monkeypatch, fake_clock, case):
     _claude(env, True)
     primary, backup = ("claude", "codex") if case == "capacity" else ("codex", "claude")
     if case == "capacity":
@@ -55,24 +80,17 @@ def test_1_close_uses_the_named_backup_once(env, monkeypatch, case):
     }.get(case, (UNREADABLE, UNREADABLE, CLEAN)))
 
     result = env.close(item, *(("--reviewer", primary) if case == "item" else ()))
-    assert _engines(env) == [primary, primary] + ([] if case in ("finding", "mixed") else [backup]), result.stderr
+    backups = [] if case in ("finding", "mixed") else [backup] * (2 if case == "capacity" else 1)
+    assert _engines(env) == [primary, primary] + backups, result.stderr
     assert len({call["head"] for call in env.review_calls()}) == 1
-    if case in ("repository", "item"):
+    if case in ("repository", "item", "capacity"):
         assert result.returncode == 0, result.stderr
         assert f"Ready: {item}" in result.stdout
     else:
         assert result.returncode == 1, result.stdout
-        assert {"capacity": "Backup reviewer Codex did not finish",
-                "finding": "The greeting crashes",
+        assert {"finding": "The greeting crashes",
                 "backup-finding": "The greeting crashes",
                 "mixed": "did not finish a review twice"}[case] in result.stdout + result.stderr
-    if case == "capacity":
-        raw = result.stderr.split("Raw Autoreview output: ", 1)[1].splitlines()[0]
-        assert "at capacity" in Path(raw).read_text("utf-8")
-        env.reviews(CLEAN)
-        result = env.close(item)
-        assert result.returncode == 0, result.stderr
-        assert _engines(env) == [primary, primary, backup, primary]
     if case == "item":
         env.commit(where, "app.py", "print('hello again')\n")
         env.reviews(UNREADABLE, UNREADABLE, CLEAN)

@@ -401,7 +401,7 @@ def test_8_native_round_names_the_requested_effort(
         assert f"Start it on {model} at low effort" in first.stdout
         first_round = re.search(r"forge handback BOARD/HELP --round (\d+)", first.stdout)[1]
         handed_back = host.forge("handback", "BOARD/HELP", "--round", first_round,
-                                 "--subagent", "worker-session", "--text", "Built it.",
+                                 "--subagent", "worker-session", "--text", "Report: Built it.",
                                  cwd=folder)
         assert handed_back.returncode == 0, handed_back.stdout + handed_back.stderr
         assert calls(log) == before
@@ -420,7 +420,7 @@ def test_8_native_round_names_the_requested_effort(
         assert "This effort is requested." in retry.stdout
         second_round = re.search(r"forge handback BOARD/HELP --round (\d+)", retry.stdout)[1]
         handed_back = host.forge("handback", "BOARD/HELP", "--round", second_round,
-                                 "--subagent", "worker-session", "--text", "Still working.",
+                                 "--subagent", "worker-session", "--text", "Report: The attempt ended before the fix was complete.",
                                  cwd=folder)
         assert handed_back.returncode == 0, handed_back.stdout + handed_back.stderr
 

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tplans/FORGE-RUNVIEW-1.md\tNot done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.\tFORGE-RUNVIEW-1/ALERTS",
+      "kind": "bug",
+      "path": "plans/FORGE-RUNVIEW-1.md",
+      "line": 20,
+      "text": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "from": "blocking",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tFollow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 65,
+      "text": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tplans/FORGE-RUNVIEW-1.md\tNot done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "kind": "edge",
+      "path": "plans/FORGE-RUNVIEW-1.md",
+      "line": 20,
+      "text": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
