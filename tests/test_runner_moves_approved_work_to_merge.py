@@ -252,6 +252,13 @@ def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> No
     _install_process_tracker(env, tmp_path, source)
 
 
+def _idle_macos_memory(repo) -> None:
+    # Keep inline children off the real memory reading without importing their Forge package.
+    if sys.platform == "darwin":
+        stats = "Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: 2097152.\nPages inactive: 0."
+        _install(repo.bin, "vm_stat", f"#!{sys.executable}\nprint({stats!r})\n")
+
+
 def _install_process_tracker(env, tmp_path: Path, source: Path = ROOT / "src") -> None:
     """Record every detached runner and runner child in *.owned-process.json for crash cleanup,
     log every Popen call launching forge.runner so CI-skip tests are deterministic, and keep
