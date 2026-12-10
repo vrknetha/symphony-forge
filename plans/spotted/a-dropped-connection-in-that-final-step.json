@@ -10,6 +10,17 @@
       "item": "a-dropped-connection-in-that-final-step",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_client_rules_apply_to_every_repo.py\tThe doctor hook repair test timed out after 60 seconds in pull request CI and passed in a focused run.",
+      "kind": "edge",
+      "path": "tests/test_client_rules_apply_to_every_repo.py",
+      "line": 93,
+      "text": "The doctor hook repair test timed out after 60 seconds in pull request CI and passed in a focused run.",
+      "from": "worker",
+      "item": "a-dropped-connection-in-that-final-step",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
