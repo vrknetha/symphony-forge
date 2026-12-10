@@ -1,0 +1,111 @@
+{
+  "base": "9b20827e8e7ffb1253041869b755667a1001b428",
+  "branch": "fix/forge-creates-the-story-branch-and-workt",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a251ef-9261-73c0-aba2-232632637dd8",
+    "head": null,
+    "start": "eac94905d77acf5a122bc03ccf5b55911168e388"
+  },
+  "done_when": "A failed plan write rolls back the new branch and worktree, and both forge next and forge start report any leftover story with a missing plan and offer safe removal through forge story drop without a traceback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 188,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Template update pushes src/forge/templates/skill.md past its 63,000-byte limit",
+      "work": 1
+    },
+    {
+      "area": "_remove_plan_checkout() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 451,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "_remove_plan_checkout deletes the branch with -d against root HEAD instead of landed_ref, failing after removing the worktree",
+      "work": 1
+    },
+    {
+      "area": "_remove_plan_checkout() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 450,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Missing-plan story drop skips the uncommitted-changes check, emitting raw Git --force advice and risking untracked-file loss",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "297ac0f1438117c06f0d07e826aba00112190a2f128ee753465d56945dd0660f",
+    "changed": "6d4700fcbce7e02213d4dc2efc9f245c7d381a0e5898cfb916e8ea8852e1b1c9",
+    "commit": "2e017f4c34d87d022ccc7103d0a35f5d17534b91",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "12d644fe-72ac-47eb-b9b9-485c54196288",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/intake.py",
+    "src/forge/nextstep.py",
+    "src/forge/story.py",
+    "tests/test_start_sorts_ideas.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T17:00:57.446072+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:16:16.616919+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:40:46.724744+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T20:20:23.625648+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T20:33:11.716960+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "fd559075-15bc-4dc0-9f36-11cbd0fd6839",
+    "head": "ae471f58ffa045ef47c533876f6c283369ba190e",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge creates the story branch and worktree before saving the plan, so a failed write can leave a branch that the next start tries to reuse and story drop refuses to remove.",
+  "worker": "codex"
+}

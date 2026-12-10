@@ -36,6 +36,7 @@ def row(repo, item):
 @pytest.mark.timeout(600)
 def test_7_live_status_in_both_machine_views(env, monkeypatch, request, case):
     # Both commands read at different instants; freeze their clock for timer equality.
+    env.repo.enable_claude_sdk()
     monkeypatch.setenv("FORGE_NOW", "2026-10-06T12:00:00+00:00")
     repo = env.repo
     if case.startswith("remote"):

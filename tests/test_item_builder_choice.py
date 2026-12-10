@@ -89,6 +89,7 @@ def test_2_start_saves_the_builder_before_the_runner_builds(land, tmp_path, monk
     assert started.returncode == 0, started.stderr
     assert "because the owner chose it for this item" in work(repo, "BOARD/HELP")
     assert repo.forge("task", "start", "BOARD/HELP").returncode == 1
+    repo.enable_codex_sdk()
     started = repo.forge("task", "start", "BOARD/API", "--tool", "codex")
     assert started.returncode == 0, started.stderr
     api = worktree(repo, "task/BOARD-API")

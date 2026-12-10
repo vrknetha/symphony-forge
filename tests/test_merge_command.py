@@ -253,7 +253,11 @@ def _check_dirty_merge(
             if call.get("method") == "thread/archive"} == {"thr-one", "thr-two"}
     next_step = env.repo.forge("next")
     assert next_step.returncode == 0, next_step.stderr
-    assert item not in next_step.stdout
+    # The old report stays quiet once Forge finishes the merge. The queue preview
+    # still lists the merged fix while its worktree has local changes.
+    mentions = [line for line in next_step.stdout.splitlines() if item in line]
+    assert len(mentions) == 1, next_step.stdout
+    assert f"[{item}] · Merged · " in mentions[0], next_step.stdout
     (env.repo.path / ".git" / "forge" / "ready" / f"{item}.json").unlink()
     legacy = env.repo.forge("next")
     safe = re.fullmatch(r"[a-zA-Z0-9_@%+=:,./-]+", str(where))

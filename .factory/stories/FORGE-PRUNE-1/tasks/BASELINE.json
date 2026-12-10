@@ -1,0 +1,73 @@
+{
+  "branch": "task/FORGE-PRUNE-1-BASELINE",
+  "chat": {
+    "approval": "372936d78240c8ee00438bed3efd15d7af5b9e9c8c88da1eb7b62ddc7608407c",
+    "claude": null,
+    "conversation": "01a25193-fbed-78c3-93c3-1be7d21bf5ac",
+    "head": null,
+    "start": "3e69342b2f3b37e0781a8f7ae6fbd2b0d6b1721b"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "normalize() in scripts/bench_forge_next.py",
+      "file": "scripts/bench_forge_next.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 95,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Live host memory and runner-process counts leak into benchmark checks and checksums",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9bf0eefde8b7642252b68be2e6c6914ac322c101c1ba168671b3f90f66f79056",
+    "changed": "ae3e951a24b55f8399ae452bec723f0aba29171c3be5028e6cd1b3d785da2b56",
+    "commit": "5f7ed1198a450012cded96ea12efceebca6d891e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b0e2395b-17fe-49a2-ae3f-ab1c92c2e4c1",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T17:03:41.143408+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T17:36:13.306112+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:20:33.749519+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T19:22:46.618974+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T20:03:10.294306+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "1061b0e3-23ff-4612-990c-37362a0ee6fb",
+    "head": "bce359be9826b8212e07f4a4c3898a743b69eaca",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

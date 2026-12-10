@@ -1,0 +1,96 @@
+"""Paths, reads and lifecycle timestamps for local Forge records."""
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from forge.state.settings import REFUSALS, refuse
+
+
+def roadmap(top: Path) -> list[dict[str, Any]]:
+    """The items of plans/roadmap.json (each has a key), or [] when there is no roadmap yet."""
+    path = top / "plans" / "roadmap.json"
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        refuse(REFUSALS["bad_roadmap"], problem=exc)
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not all(
+            isinstance(item, dict) and isinstance(item.get("key"), str) for item in items):
+        refuse(REFUSALS["bad_roadmap"], problem="it needs an items list where every item has a key")
+    return items
+
+
+ITEM = re.compile(r"(?P<key>[A-Z][A-Z0-9-]*)(?:/(?P<task>[A-Z0-9][A-Z0-9-]*))?|(?P<fix>[a-z0-9][a-z0-9-]*)")
+
+
+def state_path(item: str) -> str:
+    """The repo-relative state file of a story (KEY), a task (KEY/TASK) or a fix (its name)."""
+    match = ITEM.fullmatch(item)
+    if not match:
+        refuse(REFUSALS["bad_item"], item=item)
+    if match["fix"]:
+        return f".factory/fixes/{item}.json"
+    if match["task"]:
+        # Tasks sit in tasks/ so a task named STORY can't collide with story.json on a
+        # case-insensitive disk (macOS, Windows).
+        return f".factory/stories/{match['key']}/tasks/{match['task']}.json"
+    return f".factory/stories/{item}/story.json"
+
+
+def without_size_stop(data: dict[str, Any]) -> dict[str, Any]:
+    """Ignore obsolete size questions without migrating saved state."""
+    if (data.get("stop") or {}).get("size"):
+        data = {key: value for key, value in data.items() if key != "stop"}
+        if data.get("status") == "hotspot":
+            data["status"] = "working"
+    return data
+
+
+def read_state(top: Path, rel: str) -> dict[str, Any] | None:
+    """An item's state in this checkout, or None when Forge never started it here."""
+    path = top / rel
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        refuse(REFUSALS["bad_state"], path=rel, problem=exc)
+    if not isinstance(data, dict):
+        refuse(REFUSALS["bad_state"], path=rel, problem="it is not a JSON object")
+    return without_size_stop(data)
+
+
+def now() -> str:
+    """The current UTC time. FORGE_NOW overrides it, so tests can drive dated steps."""
+    return os.environ.get("FORGE_NOW") or datetime.now(timezone.utc).isoformat()
+
+
+def add_step(data: dict[str, Any], step: str) -> dict[str, Any]:
+    """Add a dated step (start, review, ci-green, ready, merged) to an item's state."""
+    data.setdefault("steps", []).append({"step": step, "at": now()})
+    return data
+
+
+def date_transitions(state: dict[str, Any], previous: dict[str, Any]) -> None:
+    """Keep lifecycle instants in the committed state, independent of local logs."""
+    if not previous:
+        return  # Creating or moving a state file is not a worker resume or a new hold.
+    stop, old = state.get("stop") or {}, previous.get("stop") or {}
+    steps = state.get("steps", [])
+    if stop and (not old or stop.get("at") != old.get("at")):
+        stop.setdefault("at", now())
+        steps.append({"step": "hold", "at": stop["at"], "round": state.get("round")})
+    if stop.get("choice") and (stop.get("choice"), stop.get("reason"), stop.get("by")) != (
+            old.get("choice"), old.get("reason"), old.get("by")):
+        steps.append({"step": "owner decision", "at": now(), "round": state.get("round"),
+                      "choice": stop["choice"], "by": stop.get("by")})
+    if (isinstance(state.get("round"), int) and state["round"] != previous.get("round")
+            and state.get("status") in ("working", "fixing")):
+        steps.append({"step": "resume", "at": now(), "round": state.get("round")})
+    if steps:
+        state["steps"] = steps

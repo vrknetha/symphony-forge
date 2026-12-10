@@ -75,6 +75,7 @@ if getenv("PROGRESS_CLOCK"):
 @pytest.mark.timeout(600)
 def test_1_progress_updates_preserve_history_with_bounded_writes(
         env, monkeypatch, request, tmp_path, history_size, adopted, interrupted):
+    env.repo.enable_claude_sdk()
     if adopted:
         # Keep the real earlier adoption and upgrade in git, then select this
         # checkout's installed release and the same Claude route as new clients.

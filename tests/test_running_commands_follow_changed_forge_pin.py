@@ -1,4 +1,5 @@
 """An in-flight command hands off before an old release parses upgraded settings."""
+
 STORY = "repin-mid-run"
 
 import json
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FORGE_SHIM, IDLE_MACHINE, REAL_UV, ROOT, _install
+from guide_text import client_guide
 from test_close import body, env, run  # noqa: F401
 from test_close_waits_for_review_loop_choice import stopped
 from test_land import ITEM, URL, _fix, _red_checks, _workers, land  # noqa: F401
@@ -31,7 +33,7 @@ def _earlier_release(env, *, real_uv=False):
     version = source / "forge" / "__init__.py"
     version.write_text(re.sub(r'__version__ = "[^"]+"', '__version__ = "1.2.2"',
                              version.read_text("utf-8")), "utf-8")
-    config = source / "forge" / "repo.py"
+    config = source / "forge" / "state" / "settings.py"
     config.write_text(config.read_text("utf-8").replace(', "fast_test": str', ''), "utf-8")
     # The earlier release also ran its full test command locally during close.
     review = source / "forge" / "review.py"
@@ -83,6 +85,7 @@ def _upgrade_default(env, upgraded):
 
 def _worker_merges_upgrade(env, upgraded):
     # The model edits and merges git; Forge decides whether and how its command continues.
+    env.repo.enable_claude_sdk()
     module = env.repo.bin / "claude_agent_sdk" / "__init__.py"
     worker = module.read_text("utf-8")
     upgrade = f'''import subprocess
@@ -197,9 +200,7 @@ def test_1_running_command_continues_under_the_pin_merged_from_upgraded_default(
                                   "hooks", cwd=where))
         assert not (hooks / "pre-commit").exists()
         assert not (hooks / "pre-push").exists()
-        template = (ROOT / "src" / "forge" / "templates" / "skill.md").read_text("utf-8").rstrip("\n")
-        committed = (ROOT / ".claude/skills/forge/SKILL.md").read_text("utf-8")  # plus known issues
-        assert (where / guide).read_text("utf-8") == template + committed[len(template):]
+        assert (where / guide).read_text("utf-8") == client_guide()
     else:
         [dispatch] = dispatches
     assert dispatch["args"] == ["tool", "run", "--from",

@@ -14,6 +14,7 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
     repo, top, owner, *_ = intake
     # The ready SDK lets the plan reader use Codex, whose real trust check
     # needs this test's own project approval and isolated configuration.
+    repo.enable_codex_sdk()
     home = tmp_path / "codex-home"
     home.mkdir()
     (home / "config.toml").write_text(
