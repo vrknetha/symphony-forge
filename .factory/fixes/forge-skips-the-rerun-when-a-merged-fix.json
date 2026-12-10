@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_full_suite_after_repair.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T20:18:36.772877+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T20:19:56.590894+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "843b8d0b738ba2f5956a4e716e0e8118bc3dadb3",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge skips the rerun when a merged fix uses its own wording and omits a link to the failed run, leaving story merges blocked until someone starts the suite."
+  "why": "Forge skips the rerun when a merged fix uses its own wording and omits a link to the failed run, leaving story merges blocked until someone starts the suite.",
+  "worker": "codex"
 }
