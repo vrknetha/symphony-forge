@@ -18,7 +18,7 @@
   "done_when": "forge init gives a new repo an empty client-owned CI setup file that the generated forge.yml calls and that sync never rewrites; on upgrade or sync, steps in forge.yml that the generator did not write move into that file once, so after the upgrade the client's Terraform and Go steps still run and need no hand rework.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -91,7 +91,11 @@
     "keys": {},
     "round": 2
   },
+  "touch_ids": [
+    "c33b874f5e2388ffa6536b28"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "A Forge upgrade silently removed the client\u2019s Terraform check and Go toolchain setup with gcc, forcing the team to restore them in two more pull requests.",
   "worker": "codex"
 }
