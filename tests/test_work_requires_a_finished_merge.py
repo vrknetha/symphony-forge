@@ -17,12 +17,13 @@ from test_worker import calls, install_claude
 STORY = "work-during-merge"
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("kind,worker,conflict", [
-    ("task", "claude", "merge.txt"),
-    ("task", "claude", "forge.toml"),
-    ("fix", "claude", "merge.txt"),
-    ("fix", "claude", "forge.toml"),
-    ("fix", "codex", "merge.txt"),
+    pytest.param("task", "claude", "merge.txt", id="merge.txt-task-new-client"),
+    pytest.param("task", "claude", "forge.toml", id="forge.toml-task-new-client"),
+    pytest.param("fix", "claude", "merge.txt", id="merge.txt-fix-new-client"),
+    pytest.param("fix", "claude", "forge.toml", id="forge.toml-fix-new-client"),
+    pytest.param("fix", "codex", "merge.txt", id="merge.txt-fix-codex-new-client"),
 ])
 def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
         repo, gh, tmp_path, monkeypatch, isolated_codex_home, kind, worker, conflict):

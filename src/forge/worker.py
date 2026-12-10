@@ -641,10 +641,8 @@ def questions(*answers: str) -> str:
 
 
 def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
-    if repo.merge_open(top):
-        return True
     _restore_settings(item, top, state)
-    return bool(_git_status(top, "-uall"))
+    return repo.merge_open(top) or bool(_git_status(top, "-uall"))
 
 
 def _git_status(top: Path, *args: str) -> str:
