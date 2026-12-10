@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CIONLY-1-SCREENS-UPLOAD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T00:29:11.085574+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T00:30:58.140284+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "d088f94d1b68fc20e523ec3b4847e0e0f6e7cf96",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
