@@ -53,7 +53,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 9,
+  "round": 10,
   "scope": [
     "src/forge/close.py",
     "src/forge/land.py",
@@ -61,7 +61,7 @@
     "tests/test_land.py",
     "tests/test_merge_refreshes_behind_base.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-02T17:00:12.097715+00:00",
@@ -115,13 +115,18 @@
     {
       "at": "2026-12-10T08:22:41.238639+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T09:02:27.568719+00:00",
+      "round": 10,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "b6b05af81ac8662b5efeaaf217140e2bfe6eccb4",
+    "close": "201be00c-312e-439c-9b82-c8b27196a485",
+    "head": "41abc4f713cae8791e18b87d1f0c4ee69cdf458a",
     "keys": {},
-    "round": null
+    "round": 9
   },
   "why": "Forge stops for the owner even when the worker could resolve an ordinary merge conflict, and the audit recorded waits of 46 minutes to 11 hours.",
   "worker": "codex"
