@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T08:52:35.030329+00:00
-seconds: 646.052
-read_hash: 56cbc21b70f6f3bff8f8fab495f4f53b4c393e7a
-round: 1
-passed: no
-doc_seen: 56cbc21b70f6f3bff8f8fab495f4f53b4c393e7a
+read_at: 2026-12-10T08:08:30.530978+00:00
+seconds: 426.837
+read_hash: 8e774ba6f406c5ab613ba56a5accf9af4a797e16
+round: 2
+passed: yes
+doc_seen: 8e774ba6f406c5ab613ba56a5accf9af4a797e16
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 7aeeba892271bdfc7799323a4bcfa5646868cc86
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -64,3 +64,15 @@ Only a genuine trade-off goes to the human, as a question with options.
    At `src/forge/upgrade.py:307`, `needs_install` sets `os.environ["FORGE_NO_RUNNER"] = "1"` before `sync` (`:312`) and `close` (`:336`). Because `"FORGE_NO_RUNNER"` is in `src/forge/runner.py:19` (`_SKIP_ENV`), both `runner.wake()` (`runner.py:127`) inside `close` and any post-`close` call to `runner.resume_after_install()` (`runner.py:166`, which also returns early when `active()` is true without touching `runner.wake`) become no-ops unless `upgrade.py` preserves the caller's original `FORGE_NO_RUNNER` state and explicitly wakes/nudges the installed runner. In addition, existing repos upgrading from `v1.2.56` to this release execute `v1.2.56`'s `upgrade.py` (which has no post-`close` wake and sets `FORGE_NO_RUNNER=1`), so the newly installed `runner.py` woken at `upgrade.py:304` will exit idle before the PR opens unless it stays pending while an upgrade fix worktree for `__version__` holds its `land-<name>.lock` (instead of unconditionally skipping it at `src/forge/runner.py:189-192` and skipping repos whose local `forge.toml` still pins the old version at `src/forge/runner.py:688-690`). Done-when detail 1's test starts with a pending upgrade already open, so it passes even if `upgrade.py`'s post-PR wake and idle-during-install handling are missing or broken.
    Gain 4, Work 2, Harm 3
    Disposition: keep Prove the earlier upgrade through install, sync, pull request and upstream merge, and test the updated command’s wake with caller suppression, because starting with an open pull request misses the install gap.
+
+## Round 2
+
+5. Advisory: Split: RECOVERY → two parts (shared recovery dispatch for Done-when 2, and staged drop retry for Done-when 3).
+   Raise: Plan gap
+   `plans/FORGE-UPGRESUME-1.md:57` bundles two independent demonstrable outcomes into `RECOVERY` across 12 production files (`src/forge/recovery.py`, `src/forge/cli.py`, `src/forge/repo.py`, `src/forge/land.py`, `src/forge/worker.py`, `src/forge/githooks.py`, `src/forge/sync.py`, `src/forge/task.py`, `src/forge/fix_drop.py`, and the three coordinator guide files) and 2 test files. Done-when 2 (shared release selection and hook/source dispatch in `recovery.py`, `cli.py`, `repo.py`, `land.py`, `worker.py`, `githooks.py`, `sync.py`, and `tests/test_old_branches_explain_their_forge_pin.py`) and Done-when 3 (staged drop retry in `task.py`, `fix_drop.py`, and `tests/test_fix_drop.py`) touch disjoint production files and tests; splitting them keeps each part to one outcome, lets the drop-retry part run in parallel, and leaves `RESUME` waiting only on the recovery-dispatch part.
+   Gain 3, Work 1, Harm 1
+
+6. Advisory: Clarify how the open task stays unbuilt during `sync` in the `v1.2.56` upgrade test without changing `previous_pin` behavior.
+   Raise: Plan gap
+   `plans/FORGE-UPGRESUME-1.md:39` starts with an open task ready for its next build, runs `v1.2.56`'s `forge upgrade` with `sync` held at the existing seam, and expects the task to take the upgrade and run its next step only after the upgrade merges. In `v1.2.56` (`src/forge/runner.py:164-171`), `resume_after_install` wakes the installed runner with `FORGE_RUNNER_PREVIOUS_PIN=1.2.56`, and `src/forge/runner.py:702-704` scans any repo whose local pin matches `previous_pin` — behavior `tests/test_upgrade_pauses_the_runner.py:75-76` explicitly requires so ready work runs during `sync`. If the test repo starts on `v1.2.56` with an unblocked task, the installed runner will spawn `land` on that task under `v1.2.56` while `sync` is held, before the upgrade merges; starting the fixture repo on an older pin than `v1.2.56` (so the local pin differs from `previous_pin`) or otherwise keeping the task from finishing under `v1.2.56` avoids conflicting with `test_upgrade_pauses_the_runner.py`.
+   Gain 3, Work 1, Harm 2
