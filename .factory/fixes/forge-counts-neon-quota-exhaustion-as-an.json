@@ -13,6 +13,48 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "run() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 293,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A usage limit now stops close when the named backup can't review, where close used to wait and retry",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e474f92bae84799e2a0954c243e9687b13c31de15bc0b9953f5b95b3b1b858c9",
+    "changed": "3019622076516517ffd4cf6de742b141ed5bca73742216557d59cc89e0069cba",
+    "commit": "3bdaebfc6adefb86dc4ec187d9a0e3bc1eb2e719",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional. When `review_backup` is set, the new quota branch calls `_named_backup(...)` (src/forge/review_retry.py:292-293) before the rate-limit wait. `_named_backup` never returns an empty string. If the backup is the primary, is excluded by `tools`, built the current round, built an earlier round, is missing or is signed out, it calls `repo.refuse(...)` (review_retry.py:27-55). The call sits outside the `try` around `capture()`, so the refusal ends close straight away.\n\nBefore this branch, `usage limit` and `usage_limit_reached` went to the rate-limit path (lines 301-307), which waits 30, 60 and then 120 seconds and tries again without spending a failed attempt (tests/test_close_waits_for_review_rate_limits.py). Now, with a backup set but not usable for this item, a usage limit stops close with \"Backup reviewer X cannot review because it built the current round\", and the coordinator has to rerun it by hand. That is the symptom this fix's Why sets out to remove.\n\nThe no-backup path does not have this problem: `_signed_in_family` returns \"\" and close falls through to the wait. The Done-when says close \"continues with the next allowed reviewer\". When no reviewer is allowed, the earlier wait should still apply. The new test covers only an eligible backup.\n\nCase: normal use - a repo sets `review_backup = \"claude\"`, a fix or round is built by Claude (or Claude built an earlier round), and the Codex or Antigravity reviewer hits its usage limit. Close used to wait and finish, but now it refuses.\n\nFix: in the quota branch, only switch when the backup is eligible (for example, catch `repo.Refused` from `_named_backup` and leave `other` empty), so the existing wait or failure handling still runs.",
+        "file": "src/forge/review_retry.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 293,
+        "priority": "P1",
+        "title": "A usage limit now stops close when the named backup can't review, where close used to wait and retry",
+        "work": 1
+      }
+    ],
+    "id": "3f859bca-ea0e-4d6f-8bd7-c387b0f40092",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/review_retry.py",
@@ -20,7 +62,7 @@
     "tests/test_close_waits_for_review_rate_limits.py",
     "tests/test_land_recovers_routine_stops.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T00:47:33.683957+00:00",
@@ -30,6 +72,10 @@
       "at": "2026-12-10T00:47:50.594005+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T00:59:39.128479+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
