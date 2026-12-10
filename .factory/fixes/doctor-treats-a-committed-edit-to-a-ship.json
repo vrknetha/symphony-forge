@@ -55,12 +55,12 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/doctor.py",
     "tests/test_doctor_fix_files.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T16:33:16.932020+00:00",
@@ -74,13 +74,18 @@
     {
       "at": "2026-12-10T16:48:12.153681+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T18:35:08.961085+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "aae229e140f313b261792e0e31439351fe85aada",
+    "close": "d2477efc-f6eb-49a8-b261-497e9037e551",
+    "head": "56ffaf34e0ac911a8ca58528516135695278af6f",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Doctor treats a committed edit to a shipped browser skill as a setup failure and tells the team to move the edit even when Forge provides no supported place for it.",
