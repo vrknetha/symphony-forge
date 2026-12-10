@@ -1,6 +1,13 @@
 {
   "base": "322187271716465f7b5f927e711261ed0e9aab91",
   "branch": "fix/the-first-adoption-review-spent-57-minut",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260cf-dcbb-7800-9381-0a8d0e2d3e2b",
+    "head": null,
+    "start": "a79ea66e94bc3b2aa46aff841a0c0434589dbdea"
+  },
   "done_when": "The adoption review omits files that match Forge\u2019s generated or vendored output and still reviews the team\u2019s settings, house rules, and edits.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
