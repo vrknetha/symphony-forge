@@ -41,7 +41,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/close.py",
     "tests/test_close.py"
@@ -73,6 +73,11 @@
     {
       "at": "2026-12-10T09:10:25.228036+00:00",
       "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:04:49.773195+00:00",
+      "round": 4,
       "step": "resume"
     }
   ],
