@@ -615,18 +615,18 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     kind = "Build" if "/" in item or state.get("fix_kind") == "backend" else "Lite"
     family, chosen, _ = repo.worker(cfg, kind.lower(), False, selected or state.get("tool"))
     prompt = commit_nudge(top) + (f"\nCoordinator note: {note}\n" if note else "")
-    local = (repo.route(cfg, family, command="work", item=item) == "native"
-             and (family != "codex" or cfg["codex_fast"] != "off"))
-    if local:
+    if repo.route(cfg, family, command="work", item=item) == "native" and (
+            family != "codex" or cfg["codex_fast"] != "off"):
         with native.hold(top, item, kind, chosen) as (owner, entry):
             _, thread, why = native.resumable(top, item, owner)
             native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, "worker",
                             prompt, prompt, thread, why, chosen, family)
         return
     models = _ready(top, cfg, kind, family, False, False)
-    with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, **chosen):
+    with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
         if family == "codex":
-            codex.run(top, item, kind, item, prompt, "full-access", saved.get("conversation"), **chosen)
+            codex.run(top, item, kind, item, prompt, "full-access", saved.get("conversation"),
+                      model=chosen["model"], effort=chosen["effort"])
         else:
             session = saved.get(family)
             _session_round(item, top, prompt, None, models, session, session["id"] if session else None,

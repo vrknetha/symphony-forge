@@ -1,37 +1,47 @@
 """Work hands a fully staged merge to the builder without changing the index.
 
 Real command/git proof owns this regression; existing worker tests start clean.
-Only Claude is faked at its external edge, with no production test seam.
+The worker SDKs run with stubs at their external edges.
 """
+import json
+import os
 import subprocess
 
 import pytest
 
-from test_setup import _fresh_client, _version
+from test_codex_worker import _sent
+from test_setup import _fresh_client
 from test_task import story
 from test_worker import calls, install_claude
 
 STORY = "work-during-merge"
 
 
-@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
-@pytest.mark.parametrize("kind", ["task", "fix"])
-@pytest.mark.parametrize("conflict", ["merge.txt", "forge.toml"])
+@pytest.mark.parametrize("kind,worker,conflict", [
+    ("task", "claude", "merge.txt"),
+    ("task", "claude", "forge.toml"),
+    ("fix", "claude", "merge.txt"),
+    ("fix", "claude", "forge.toml"),
+    ("fix", "codex", "merge.txt"),
+])
 def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
-        repo, gh, tmp_path, adopted, kind, conflict):
-    version = _version(repo)
+        repo, gh, tmp_path, monkeypatch, isolated_codex_home, kind, worker, conflict):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
     repo.git("switch", "-qc", "fix/upgrade")
-    repo.write("forge.toml", f'version = "{version}"\nworkers = "claude"\n'
-               'models.build = { model = "sonnet", effort = "medium" }\n'
-               'models.lite = { model = "sonnet", effort = "medium" }\n')
+    if worker == "codex":
+        settings = (client / "forge.toml").read_text("utf-8")
+        repo.write("forge.toml", settings.replace('workers = "claude"', 'workers = "codex"'))
+        repo.enable_codex_sdk()
+        program = repo.bin / ("codex-app-server.cmd" if os.name == "nt" else "codex-app-server")
+        monkeypatch.setenv("CODEX_BIN", str(program))
+        # Ignore the stub's approval markers, as the standard repo fixture does.
+        repo.write(".git/info/exclude", "ran-stub-ask-*\n")
+        (isolated_codex_home / "config.toml").write_text(
+            f'[projects.{json.dumps(str(client))}]\ntrust_level = "trusted"\n', "utf-8")
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    for host in (".codex", ".claude"):
-        skill = (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
-        assert "Forge asks the same builder once" in skill
     repo.git("add", "-A")
     # Seed an already landed upgrade, before a Forge item exists to own this setup.
     no_hooks = f"core.hooksPath={tmp_path / 'no-hooks'}"
@@ -39,7 +49,7 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     repo.git("switch", "-q", "main")
     repo.git("merge", "-q", "--ff-only", "fix/upgrade")
     repo.git("-c", no_hooks, "push", "-q", "origin", "main")
-    log = install_claude(repo)
+    log = install_claude(repo) if worker == "claude" else repo.bin / "codex-app-server.jsonl"
     if kind == "task":
         story(repo)
         item = "BOARD/PAGE"
@@ -47,15 +57,14 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     else:
         item = "login"
         started = repo.forge("fix", "start", "Fix login", "--done", "Login works",
-                             "--slug", item)
+                             "--slug", item, "--kind", "mechanical")
     assert started.returncode == 0, started.stdout + started.stderr
     folder = repo.path.parent / (f"{repo.path.name}-BOARD-PAGE" if kind == "task"
                                 else f"{repo.path.name}-fix-{item}")
     settings = (folder / "forge.toml").read_text("utf-8")
-    branch_text = (settings.replace('effort = "medium"', 'effort = "high"')
-                   if conflict == "forge.toml" else "Branch work\n")
-    default_text = (settings.replace('effort = "medium"', 'effort = "low"')
-                    if conflict == "forge.toml" else "Default work\n")
+    branch_text, default_text = "Branch work\n", "Default work\n"
+    if conflict == "forge.toml":
+        branch_text, default_text = settings + "# Branch work\n", settings + "# Default work\n"
     (folder / conflict).write_text(branch_text, "utf-8")
     repo.git("add", conflict, cwd=folder)
     repo.git("commit", "--allow-empty", "-qm", "Branch work", cwd=folder)
@@ -76,14 +85,21 @@ def test_1_work_requires_resolving_and_committing_the_default_branch_merge(
     assert repo.git("status", "--porcelain", cwd=folder) == ""
     pending = repo.forge("work", item, cwd=folder)
     assert pending.returncode == 1
-    assert "The merge still needs a commit." in pending.stderr
+    assert "The merge still needs a commit." in pending.stderr, pending.stdout + pending.stderr
     assert f"Next: forge work {item}" in pending.stderr
     assert repo.git("rev-parse", "HEAD", cwd=folder) == head
     assert repo.git("rev-parse", "MERGE_HEAD", cwd=folder) == repo.git("rev-parse", "origin/main")
     assert repo.git("ls-files", "--stage", cwd=folder) == index
-    recovery, = calls(log)
-    assert "Commit the merge" in recovery["brief"]
+    if worker == "codex":
+        recovery, = _sent(log, "turn/start")
+        assert "Commit the merge" in recovery["input"][0]["text"]
+    else:
+        recovery, = calls(log)
+        assert "Commit the merge" in recovery["brief"]
     repo.git("commit", "--allow-empty", "-qm", "Resolve the merge", cwd=folder)
     retried = repo.forge("work", item, cwd=folder)
     assert retried.returncode == 0, retried.stdout + retried.stderr
-    assert len(calls(log)) == 2
+    assert len(_sent(log, "turn/start") if worker == "codex" else calls(log)) == 2
+    for host in (".codex", ".claude"):
+        skill = (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
+        assert "Forge asks the same builder once" in skill
