@@ -12,13 +12,13 @@ STORY = "FIX-FORGE-REJECTS-VALID-DONE-WHEN-PROOF-FOR"
 # rejected by a source substring check. Use the real branch check with committed
 # files and proof, without a production seam or a fake test result.
 @pytest.mark.parametrize(("declaration", "title"), [
-    ("test.each([[3, 2]])('%i > %i', (a, b) => {\n"
-     "  expect(a).toBeGreaterThan(b)\n})", "Greeting > 3 > 2"),
+    ("test.each([[3, 2]])('%i > %i (greater than)', (a, b) => {\n"
+     "  expect(a).toBeGreaterThan(b)\n})", "Greeting > 3 > 2 (greater than)"),
     ("it.each([{ name: 'Ada' }])('greets $name', ({ name }) => {\n"
      "  expect(greet(name)).toBe('Hello, Ada!')\n})", "Greeting > greets Ada"),
     ("it.each`\n  name\n  ${'Ada'}\n`('greets $name', ({ name }) => {\n"
      "  expect(greet(name)).toBe('Hello, Ada!')\n})", "greets Ada"),
-])
+], ids=["printf-title", "object-title", "tagged-table-title"])
 def test_1_branch_check_accepts_printed_vitest_case_title(env, declaration, title):
     _ci_close(env)
     path = "tests/greeting.test.ts"
