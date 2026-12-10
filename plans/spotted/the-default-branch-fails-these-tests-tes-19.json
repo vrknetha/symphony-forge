@@ -45,6 +45,17 @@
       "closed_by": "the-default-branch-fails-these-tests-tes-19"
     },
     {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tCI again found the legacy stop signature after the recovered fix merged.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 150,
+      "text": "CI again found the legacy stop signature after the recovered fix merged.",
+      "from": "worker",
+      "item": "the-default-branch-fails-these-tests-tes-19",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_runner_moves_approved_work_to_merge.py\tThe wait can report that the runner exited after its lock file appears and before the runner acquires the lock.",
       "kind": "edge",
       "path": "tests/test_runner_moves_approved_work_to_merge.py",
