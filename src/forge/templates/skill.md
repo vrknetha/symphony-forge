@@ -22,6 +22,7 @@ When no one watches:
 2. Answer questions the repo, the approved plan, or a recorded decision settles.
 3. Start ready work the runner cannot. Leave builds and close checks to the runner.
 4. Run `forge next --wait` for new stops, merges, and failures.
+   The wait also checks pushed story parts and their pull requests for new stops.
    In Claude Code, keep one background wait. In Codex, use a short yield and wait on the
    returned terminal session. In Antigravity, use a short async yield in the sandbox and
    check the command until it exits.
