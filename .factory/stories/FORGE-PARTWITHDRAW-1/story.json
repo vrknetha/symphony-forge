@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-PARTWITHDRAW-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-10T10:50:18.797511+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Withdraw a story part that started too early",
+  "touch_tracking": true,
+  "touches": 0
+}
