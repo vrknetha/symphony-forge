@@ -66,7 +66,7 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 7,
+  "round": 8,
   "scope": [
     "src/forge/land.py",
     "src/forge/planrun.py",
@@ -139,6 +139,11 @@
     {
       "at": "2026-12-10T01:18:44.245782+00:00",
       "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T04:52:50.011947+00:00",
+      "round": 8,
       "step": "resume"
     }
   ],
