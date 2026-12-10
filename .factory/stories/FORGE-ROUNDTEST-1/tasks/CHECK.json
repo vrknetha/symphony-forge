@@ -8,8 +8,49 @@
     "start": "be831c32cfbd8ef516ef263dbd6cdfd9ce3fcc91"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_run() in src/forge/roundtest.py",
+      "file": "src/forge/roundtest.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 165,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Round check always defers for Forge's default Node test command, so adopted JS CI-test repos never run round tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "377537a95d01a1af0fffa98673791b488b29ad44df66274e3e026b561db29bd8",
+    "changed": "f0c55c93653e308f4c9d5b79f1b18609ad6249c9099162c2b691a7d81d3d9a6a",
+    "commit": "55f6193e17011704349ab98c3364ec323443ade5",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. `_run` refuses any command whose raw text has an operator other than `&&` (`src/forge/roundtest.py:165`). It checks the raw `command`, not the part that `test_parts` unwraps. When Forge adopts a Node repo with no pyproject.toml or go.mod, it writes `test = \"[ ! -f package.json ] || (npm ci && npm test)\"` (`src/forge/init.py:75`, `init.py:244`). `quicktest.test_parts` already treats this wrapper as Forge's own and unwraps it to `npm ci && npm test` (`src/forge/quicktest.py:147-148`). The fast_test that `quicktest.suggest` recommends for such repos keeps the same `[ ! -f package.json ] || (...)` wrapper (`quicktest.py:322-323`). Both commands contain `||`, so `forge test --round` prints \"Cannot select tests safely from this test command. The regular checks will cover these tests.\" and runs no Vitest or Jest tests. This happens even though the only step before the runner is `npm ci`, which `known_setup` accepts. The `[ ! -f package.json ]` guard is not unsafe setup. It is the generated layout itself, so the deferral is not the case the builder guidance describes as \"cannot be run safely\". The Forge starters defer for a separate reason the Notes allow: their setup starts Docker services. With that, the new JS selection path (`quicktest.round_js_commands`) is reachable only from hand-written test commands. Done-when 1 is met for pytest but goes unmet for the default adopted JS layout. The JS case in `test_1` uses a custom `python -c ... && cd app && vitest run` command, so it never exercises this path.\nCase: normal use - an existing Node client repo adopted with `test_place = \"ci\"` and Forge's generated `test` (or the suggested fast_test); every builder round's `forge test --round` defers to CI.",
+        "file": "src/forge/roundtest.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 165,
+        "priority": "P1",
+        "title": "Round check always defers for Forge's default Node test command, so adopted JS CI-test repos never run round tests",
+        "work": 1
+      }
+    ],
+    "id": "4c79e0cb-b2f2-4d0a-b923-973f6d643b0e",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T00:29:23.074536+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-10T00:31:53.395781+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:07:32.000926+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
