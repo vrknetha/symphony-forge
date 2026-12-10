@@ -42,7 +42,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "scope": [
     ".claude-plugin/marketplace.json",
     "forge.toml",
@@ -57,7 +57,7 @@
     "tests/test_split_page.py",
     "tests/test_switch.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:22:41.091193+00:00",
@@ -103,13 +103,18 @@
     {
       "at": "2026-12-10T14:12:10.941716+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:19:36.549796+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "753c7edf-8d23-41e4-8d9e-1c005929dea2",
-    "head": "177a6303709cb828c1c5166000ffab9051df3c1a",
+    "close": "6ede5751-fc64-40a1-867b-61606643fb1d",
+    "head": "5affb91d136cfb812753bc155c6daf06e7415609",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "acbea2010a8916f36ce554bc",
