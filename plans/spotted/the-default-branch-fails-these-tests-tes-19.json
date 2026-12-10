@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tOther runner tests can mistake a new lock file for an exited runner when they wait on this helper alone.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 372,
+      "text": "Other runner tests can mistake a new lock file for an exited runner when they wait on this helper alone.",
+      "from": "worker",
+      "item": "an-unreadable-antigravity-review-can-sto",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: After one approval, every part becomes ready for a person to merge\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 169,
+      "text": "Test: After one approval, every part becomes ready for a person to merge",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: CI and older-release repos do not start background work\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 190,
+      "text": "Test: CI and older-release repos do not start background work",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: The five named tests pass in the full test run on GitHub, each still checking its rule\tmain-s-full-test-run-fails-run-460143175",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 599,
+      "text": "Test: The five named tests pass in the full test run on GitHub, each still checking its rule",
+      "from": "blocking",
+      "item": "main-s-full-test-run-fails-run-460143175",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    },
+    {
+      "key": "edge\ttests/test_runner_moves_approved_work_to_merge.py\tThe wait can report that the runner exited after its lock file appears and before the runner acquires the lock.",
+      "kind": "edge",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 372,
+      "text": "The wait can report that the runner exited after its lock file appears and before the runner acquires the lock.",
+      "from": "worker",
+      "item": "when-two-land-runs-fetch-at-the-same-tim",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-19"
+    }
+  ]
+}
