@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe runner recovery test failed in CI and passed in the focused run.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 106,
+      "text": "The runner recovery test failed in CI and passed in the focused run.",
+      "from": "worker",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/autoreview.py\tAdoption repair review omits a file reverted back to Forge output, hiding the fix for an open finding",
       "kind": "edge",
       "path": "src/forge/autoreview.py",
