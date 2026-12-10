@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/templates/review-tests.py\tGitHub reports the current pull request head in the older run's pull request metadata, so a review record update can rerun tests.",
+      "kind": "bug",
+      "path": "src/forge/templates/review-tests.py",
+      "line": 232,
+      "text": "GitHub reports the current pull request head in the older run's pull request metadata, so a review record update can rerun tests.",
+      "from": "worker",
+      "item": "FORGE-CIONLY-1/SCREENS-UPLOAD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_testplace_workflow.py\tGate: Hosted screen proof\tFORGE-CIONLY-1/SCREENS-UPLOAD",
       "kind": "bug",
       "path": "tests/test_testplace_workflow.py",
