@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/codex.py\tA temporary chat checkout with a readable HEAD can retain its initializing lock after an interruption.",
+      "kind": "edge",
+      "path": "src/forge/codex.py",
+      "line": 274,
+      "text": "A temporary chat checkout with a readable HEAD can retain its initializing lock after an interruption.",
+      "from": "worker",
+      "item": "a-half-made-temporary-checkout-with-an-u",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
