@@ -43,9 +43,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c722df9b940b3d0eb49405d3e647afd477b46bbfa87c85df3294bcb2d9644d88",
-    "changed": "1711107c676c2e10ecaafa1c6f9c919fc14aa285baeeaf8ae5f0ce4537fc6b89",
-    "commit": "6cacae627888709346ba90028ad9325dc1851a6d",
+    "branch_diff": "580b56738fb3d01323ad647912a7314f006d6f8ca3be1599692ebdcb70c7b682",
+    "changed": "9bdd6015f6a02253c76401955d725a21057c467d697d611cac9ceb097e572203",
+    "commit": "58910b2ec16503d15fe3beb952bdb1eeadf926d5",
     "dismissals": [
       {
         "because": "known: below the bar (follow-up)",
@@ -53,13 +53,13 @@
         "finding": 1
       }
     ],
-    "family": "claude",
+    "family": "antigravity",
     "finding_numbers": {
       "1": 2
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Not fixed. This was settled earlier as a follow-up below the bar. It is listed again only because the repair-review rules require every finding that is still open to be listed.\n\nEvidence: worker.py:616 has not changed. It still calls `repo.worker(cfg, kind.lower(), False, selected or state.get(\"tool\"))`, so the user-facing flag is still hard-coded to False and `state[\"worker\"]` is never read. Under `workers = \"split\"`, recovery for a user-facing item can go to Codex rather than to the Claude builder that built the item.\n\nCase: normal use - a repo with `workers = \"split\"` has a builder leave a merge open on a user-facing task, then runs `forge work`.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Not fixed. This finding was settled earlier as a follow-up below the bar and is returned only because the repair-review rules require every still-open finding from the previous round to be listed.\n\nEvidence: src/forge/worker.py:616 is unchanged and still calls `repo.worker(cfg, kind.lower(), False, selected or state.get(\"tool\"))`. The user-facing flag remains hard-coded to False and `state[\"worker\"]` is not read, so under `workers = \"split\"` merge recovery for a user-facing item can route to Codex instead of the Claude builder that built the item.\n\nCase: normal use - a repo using `workers = \"split\"` has a builder leave a merge open on a user-facing task, then runs `forge work`.",
         "file": "src/forge/worker.py",
         "gain": 3,
         "harm": 2,
@@ -69,7 +69,7 @@
         "work": 1
       }
     ],
-    "id": "d1f03337-069a-4d62-9782-1b887b5bf19d",
+    "id": "abb376f4-73a7-43fc-b328-cc22b7e04d8d",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -85,7 +85,7 @@
     "tests/test_tools_native_work.py",
     "tests/test_work_requires_a_finished_merge.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T01:20:47.306652+00:00",
@@ -146,6 +146,10 @@
       "at": "2026-12-10T09:39:15.673082+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-10T09:50:36.840208+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
