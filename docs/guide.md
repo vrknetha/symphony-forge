@@ -625,6 +625,9 @@ Split routing also applies to User-facing story tasks in
 Forge's own repo. Other work keeps its usual worker and model settings. Set either design table's `model` and `effort` in `forge.toml`
 to change that choice.
 
+If you choose Claude for a frontend item with `--tool claude`, Forge uses the Claude build and
+fix settings for their respective rounds. Forge prints the source of the model.
+
 Forge names task conversations `Build · <story>/<task> · <task name>` and later turns
 `Fix · <story>/<task> · <task name>`. Quick fixes use `Lite · <fix name> · <why>` and cold reads
 use `Grill · <story or spec> · <name>`. A later turn continues the item's conversation when it
