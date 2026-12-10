@@ -1,0 +1,22 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/doctor-treats-a-committed-edit-to-a-ship",
+  "done_when": "When a committed browser skill edit is the only difference, doctor reports it as a warning, explains that doctor can install Git hooks while preserving the edit and that sync can overwrite it, and exits successfully.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/doctor.py",
+    "tests/test_doctor_fix_files.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T16:33:16.932020+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Doctor treats a committed edit to a shipped browser skill as a setup failure and tells the team to move the edit even when Forge provides no supported place for it."
+}
