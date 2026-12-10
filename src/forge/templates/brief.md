@@ -554,14 +554,15 @@ skips the shared curve and speeds.
 <!-- end -->
 
 <!-- if browser -->
-Add one `checkScreen(page, { name, path })` call from `.forge/design/render-check.mjs` for each
-new or changed screen in the existing Playwright tests. Use the final address. A hash counts only
-if `path` includes it. Set `phone: true` only for `Phone view: desktop and phone` or `yes` in
-`## Answers`. The light and dark checks fail on overflow, cut text, low contrast or a wrong
-address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
+When you build or change a screen in an app with Playwright tests, add it to the render list
+beside the app's browser tests. Add one `checkScreen(page, { name, path })` call from
+`.forge/design/render-check.mjs` per screen. Use the final address. A hash counts only if `path`
+includes it. Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone`
+(or `yes`). For any other answer, leave it out. The light and dark checks fail on overflow, cut
+text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
 Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
-Review can use screenshots from that run for the reviewed commit. In local-test repos, run
-browser tests after your last commit for the review screenshots.
+Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
+tests, run them after your last commit for the review screenshots.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
 A step that reaches Playwright through another file still runs. Pull request checks and close
 keep their configured browser steps.
