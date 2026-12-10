@@ -1,0 +1,23 @@
+{
+  "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
+  "branch": "fix/when-several-parts-finish-together-five",
+  "done_when": "An authorized merge completes in one invocation after more than five clean default-branch updates, reusing passing checks when they still apply and requiring fresh checks when they do not.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/merge.py",
+    "tests/test_merge_rechecks_new_default_commits.py",
+    "tests/test_merge_skips_ci_without_overlap.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T09:50:34.645281+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "When several parts finish together, five default-branch updates can force someone to rerun a merge even though every catch-up so far has been clean."
+}
