@@ -1,4 +1,13 @@
 {
+  "approval": {
+    "at": "2026-12-10T10:42:25.434732+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01Ajunk8XsvhapcmuU63WhQu",
+    "hash": "6d09073fd3850145322cb585461c039230e9c2a49f478849927ffb1603924acd",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,8 +16,8 @@
     "start": "11ad6f929545effaa00e24d2051878edaf063bb7"
   },
   "doc": "plans/FORGE-FULLRUNSTART-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-10T05:48:48.050618+00:00",
@@ -21,9 +30,16 @@
     {
       "at": "2026-12-10T09:04:36.373141+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-10T10:42:28.327470+00:00",
+      "step": "approved"
     }
   ],
   "title": "Start overdue nightly full tests automatically",
+  "touch_ids": [
+    "a6ac42e7957b8f2a45742ccf"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
