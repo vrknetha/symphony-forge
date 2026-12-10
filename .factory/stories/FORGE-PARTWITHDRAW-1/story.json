@@ -1,7 +1,16 @@
 {
+  "approval": {
+    "at": "2026-12-10T11:37:17.252411+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01QKJ1Y9nzPRcNYfRQQ8QpGK",
+    "hash": "cc5362379eb908b6eaaff47bdbd8e25a607805f54aa55270694469bafcaebd97",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
   "doc": "plans/FORGE-PARTWITHDRAW-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-10T10:50:18.797511+00:00",
@@ -14,9 +23,16 @@
     {
       "at": "2026-12-10T11:24:04.731868+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-10T11:37:20.078537+00:00",
+      "step": "approved"
     }
   ],
   "title": "Withdraw a story part that started too early",
+  "touch_ids": [
+    "5a371686d9e96d9542bf51a6"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
