@@ -1,6 +1,13 @@
 {
   "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
   "branch": "fix/forge-gives-the-frontend-role-s-design-m",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f90-07c9-7220-9d73-170e0260c960",
+    "head": null,
+    "start": "f52ec87b0b9a90d8c9b43210a931f5b3fa18f2bd"
+  },
   "done_when": "With Claude explicitly selected for a frontend item, Forge launches build and fix rounds with their respective configured Claude model and effort unless the item has its own model, and reports where the model came from.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
