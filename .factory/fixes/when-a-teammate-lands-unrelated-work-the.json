@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/approval.py",
     "src/forge/nextstep.py",
@@ -14,13 +15,25 @@
     "tests/test_runner_moves_approved_work_to_merge.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T13:01:46.923330+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-10T13:03:07.676857+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c8aaf9dfca6aa3fe76f452ee523c5e050666be4c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "When a teammate lands unrelated work, their runner can start an unassigned part from a story someone else approved."
+  "why": "When a teammate lands unrelated work, their runner can start an unassigned part from a story someone else approved.",
+  "worker": "codex"
 }
