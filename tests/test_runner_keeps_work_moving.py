@@ -22,6 +22,44 @@ STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
+def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
+        land, tmp_path, monkeypatch, fake_clock):
+    # The queue test cannot catch the background runner recording an owner stop.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    item = "greet-readers"
+    started = land.repo.forge("fix", "start", "Greet readers", "--done", "Greet readers",
+                              "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+
+    assert land.repo.forge("lanes").returncode == 0
+    def log():
+        return _runner_log(land)
+
+    def exhausted():
+        return log().count("Evidence is pending:") >= 3 and len(land.review_calls()) >= 12
+
+    _wait_for(exhausted, timeout=90, detail=log)
+
+    calls = land.review_calls()
+    assert "Evidence is pending: the review from Codex is missing." in log(), log()
+    assert len(calls) >= 12, calls
+    assert len({call["head"] for call in calls}) == 1, calls
+    assert f"[stop {item} " not in log()
+    assert "Fix round " not in log()
+
+    notice = land.repo.forge("next", "--wait", timeout=30)
+    assert notice.returncode == 0, notice.stdout + notice.stderr
+    assert "Evidence is pending: the review from Codex is missing." in notice.stdout, notice.stdout
+    assert f"Next: forge land {item}" in notice.stdout, notice.stdout
+
+
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)
@@ -110,15 +148,83 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
     assert legacy.read_text("utf-8") == stamp
 
 
+def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_payload):
+    # Test-audit: a continuing fetch outage must publish one terminal result, not wake each later wait.
+    # Closest coverage is test_2's runner lifecycle cases, which do not read terminal repo failures.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, 'merge = "human"\n')
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+
+    def log():
+        return _runner_log(land)
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+    item = f"{STORY}/ONE"
+    _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=90, detail=log)
+    initial = land.repo.forge("next", "--wait", timeout=30)
+    assert initial.returncode == 0, initial.stdout + initial.stderr
+    assert f"{item} needs you:" in initial.stdout
+    origin = land.repo.git("remote", "get-url", "origin")
+    unavailable = (tmp_path / "unavailable-remote.git").as_posix()
+    land.repo.git("remote", "set-url", "origin", unavailable)
+
+    first = land.repo.forge("next", "--wait", timeout=90)
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert first.stdout.count("Forge stopped retrying.") == 1, first.stdout
+    assert "Forge could not fetch changes from the remote repository." in first.stdout
+
+    output = tmp_path / "second-wait.log"
+    fetch_failures = "git fetch failed:"
+    with output.open("w+b") as stream, subprocess.Popen(
+        [sys.executable, str(land.repo.bin / "forge"), "next", "--wait"],
+        cwd=land.repo.path,
+        env={**os.environ, "FORGE_NO_RUNNER": "1"},
+        stdin=subprocess.DEVNULL,
+        stdout=stream,
+        stderr=subprocess.STDOUT,
+    ) as wait:
+        try:
+            _wait_for(lambda: log().count(fetch_failures) >= 9, timeout=30, detail=log)
+            assert wait.poll() is None, output.read_text(encoding="utf-8")
+        finally:
+            if wait.poll() is None:
+                wait.kill()
+            wait.wait(timeout=10)
+
+    fetch_head = land.repo.path / ".git" / "FETCH_HEAD"
+    previous_fetch = fetch_head.stat().st_mtime_ns if fetch_head.exists() else 0
+    land.repo.git("remote", "set-url", "origin", origin)
+    _wait_for(lambda: fetch_head.exists() and fetch_head.stat().st_mtime_ns > previous_fetch,
+              timeout=30, detail=log)
+    land.repo.git("remote", "set-url", "origin", unavailable)
+    repeated = land.repo.forge("next", "--wait", timeout=90)
+    assert repeated.returncode == 0, repeated.stdout + repeated.stderr
+    assert repeated.stdout.count("Forge stopped retrying.") == 1, repeated.stdout
+
+
 @pytest.mark.platform
 @pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
-                                  "full_run_agent", "full_run_human", "full_run_merge"])
+                                  "full_run_agent", "full_run_human", "full_run_merge", "full_run_behind",
+                                  "full_run_parked", "full_run_parked_all", "repo_retry"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
+    if wait == "repo_retry":
+        _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_payload)
+        return
     if wait == "reload":
         _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload)
         return
-    if wait == "full_run_merge":
-        _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload)
+    if wait in ("full_run_merge", "full_run_behind"):
+        _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload,
+                                                             behind=wait == "full_run_behind")
+        return
+    if wait in ("full_run_parked", "full_run_parked_all"):
+        _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload,
+                                                  command=("land", "--all") if wait.endswith("_all") else ("merge",))
         return
     if wait.startswith("full_run_"):
         _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
@@ -245,6 +351,12 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
     _full_runs(land, {**queued, "id": 4, "status": "completed", "conclusion": "success"}, failed)
     if merger == "agent":
         _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=log)
+        notice = land.repo.forge("next", "--wait", timeout=15)
+        assert notice.returncode == 0, notice.stderr
+        assert notice.stdout.count("The full run Main branch suite failed.") == 1
+        idle = land.repo.forge("next", "--wait", timeout=15)
+        assert idle.stdout.strip() == "No work is left."
     else:
         _wait_for(lambda: f"{item} is ready; a human merges" in log(), timeout=60, detail=log)
     # One build in all: the runner's own (agent) or the person's land run (human), never a repeat.
@@ -264,11 +376,13 @@ QUEUE_HOLDER = (
 )
 
 
-def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload):
+def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeypatch, claude_payload, behind=False):
     # Test-audit: a person's forge merge on a held part must start the runner (before, only forge land
     # did), and while forge land --all holds its lock the runner must leave the parts in close to it
     # (before, it took a part's land lock from the queue, which then gave lock advice). TWO, not built
     # yet, is outside the queue: the runner starting it proves the runner made its pass. Only GitHub is faked.
+    # behind: ONE's local checkout still records it as started while its pushed branch is in close, as after a
+    # teammate's close; the queue reads the pushed state, so the runner must too (before, it read the local one).
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     _install_multi_gh(land, tmp_path)
@@ -297,16 +411,69 @@ def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeyp
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert holder.stdout.readline().strip() == "LOCKED"
+        if behind:
+            tree = land.tmp / f"repo-{STORY}-ONE"
+            started = land.repo.git("log", "-1", "--format=%H", f"--grep=^Start {one}$", cwd=tree)
+            land.repo.git("reset", "-q", "--hard", started, cwd=tree)
+            state = json.loads((tree / ".factory" / "stories" / STORY / "tasks" / "ONE.json").read_text("utf-8"))
+            assert state["status"] == "started", state
         monkeypatch.delenv("FORGE_NO_RUNNER")
-        merged = land.repo.forge("merge", one)
-        assert merged.returncode == 1 and "Forge starts the full suite" in merged.stderr, merged.stderr
+        if behind:
+            assert land.repo.forge("lanes").returncode == 0
+        else:
+            merged = land.repo.forge("merge", one)
+            assert merged.returncode == 1 and "Forge starts the full suite" in merged.stderr, merged.stderr
         _wait_for(lambda: f"[{two}] {hold}" in log(), timeout=90, detail=log)
         assert f"[{one}] " not in log(), log()
     finally:
         holder.stdin.close()
         holder.wait(timeout=10)
+    if behind:
+        return
     _wait_for(lambda: f"[{one}] {hold}" in log(), timeout=60, detail=log)
     assert f"[stop {one} " not in log() and f"[stop {two} " not in log(), log()
     _full_runs(land, {"id": 2, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
                       "head_branch": "main", "created_at": "2026-12-01T02:00:00Z"}, failed)
     _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+
+
+def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claude_payload, command):
+    # Test-audit: the runner parks a ready part after GitHub fails its merge three times. A person's later
+    # forge merge hits the full-run hold; the runner must then wait for the suite and merge the part
+    # (before, the old notice kept the part parked, so a passing suite never resumed it). Only GitHub is faked.
+    # command: forge merge <part>, or forge land --all, whose queued land child also hits the hold.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    _agent(land, 'merge = "agent"\nfull_suite_workflow = "forge.yml"\n')
+    folder = _setup_two_part_story(land, key=STORY)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    passed = {"id": 1, "event": "schedule", "status": "completed", "conclusion": "success",
+              "head_branch": "main", "created_at": "2026-12-01T01:00:00Z"}
+    _full_runs(land, passed)
+    item = f"{STORY}/ONE"
+    no_merge = land.repo.bin / "gh-fail-pr-merge"
+    no_merge.write_text("", "utf-8")
+
+    def log():
+        return _runner_log(land)
+
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+    _wait_for(lambda: f"[stop {item} " in log() and _runner_exited(tmp_path), timeout=120, detail=log)
+    no_merge.unlink()
+    failed = {"id": 2, "event": "schedule", "status": "completed", "conclusion": "failure", "head_branch": "main",
+              "created_at": "2026-12-01T02:00:00Z", "display_title": "Main branch suite"}
+    _full_runs(land, failed, passed)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+    merged = land.repo.forge(*command, *(() if "--all" in command else (item,)))
+    assert merged.returncode == 1 and "Forge starts the full suite" in merged.stdout + merged.stderr, (
+        merged.stdout + merged.stderr)
+    _wait_for(lambda: f"[{item}] The full run Main branch suite failed. Hold this task." in log(),
+              timeout=60, detail=log)
+    _full_runs(land, {"id": 3, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
+                      "head_branch": "main", "created_at": "2026-12-01T03:00:00Z"}, failed, passed)
+    _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
+    assert log().count(f"[{item}] Building {item}.") == 1, log()

@@ -18,13 +18,18 @@ def test_15_human_touches(repo, claude_payload, codex_payload):
 
     # In the story's worktree, an answered question and the approval each add one; a question
     # that failed, or whose response has no answer, adds none.
-    ask(shop)
+    accepted = claude_payload("PostToolUse", "AskUserQuestion", question,
+                              {"answers": {"Which colour?": "Blue"}}, cwd=shop)
+    assert hook(repo, accepted).returncode == 0
+    assert hook(repo, accepted).returncode == 0  # A repeated hook event is the same touch.
     for unanswered in ({"is_error": True}, {"answers": {}}, {"status": "success"}):
         ask(shop, unanswered)
     assert hook(repo, claude_payload("PostToolUse", "AskUserQuestion", question,
                                      cwd=shop)).returncode == 0  # no tool_response at all
     assert hook(repo, claude_plan(claude_payload, (shop / "plans" / "SHOP.md").read_text("utf-8"),
                                   cwd=shop)).returncode == 0
+    state = json.loads((shop / ".factory" / "stories" / "SHOP" / "story.json").read_text("utf-8"))
+    assert state["human_touches"] == 2, state
 
     # On the default branch a question counts for nothing and changes nothing; forge doctor's
     # sample payloads record nothing either.

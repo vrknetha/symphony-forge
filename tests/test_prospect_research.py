@@ -10,7 +10,6 @@ import re
 import pytest
 
 from test_setup import _fresh_client
-from test_uistandards_words import _adopted
 
 STORY = "FORGE-PROSPECT-1"
 HOSTS = (".claude", ".codex")
@@ -22,15 +21,10 @@ def _apps(client):
             for p in (client / folder).rglob("*") if p.is_file()}
 
 
-def _pages(repo, gh, tmp_path, adopted):
-    """Both hosts' guide copies after init or after sync on an earlier-adopted repo."""
-    if adopted:
-        client = _adopted(repo)
-        before = _apps(client)
-        made = repo.forge("sync")
-    else:
-        client, made = _fresh_client(repo, gh, tmp_path)
-        before = _apps(client)
+def _pages(repo, gh, tmp_path):
+    """Both hosts' guide copies after init."""
+    client, made = _fresh_client(repo, gh, tmp_path)
+    before = _apps(client)
     assert made.returncode == 0, made.stdout + made.stderr
     assert _apps(client) == before
     assert not [p for p in client.rglob("prospect-research.md") if ".git" not in p.parts]
@@ -42,7 +36,7 @@ def _pages(repo, gh, tmp_path, adopted):
         pages[name] = " ".join(copies.pop().split())
     skill = pages["SKILL.md"]
     return {
-        "discovery": skill.split(" ## Discovery ")[1].split(" ## ")[0],
+        "discovery": pages["fde.md"].split(" ## Discovery ")[1].split(" ## ")[0],
         "prototype": pages["prototype-reference.md"].removeprefix("## Prototype "),
         "step 1": skill.split("1. **Ideas and client notes.**")[1].split(" 2. **Brief.**")[0],
         "sales": skill.split("For a sales demo, save transcripts")[1].split("When the customer converts")[0],
@@ -55,9 +49,9 @@ def _has(text, rules):
         assert rule in text, rule
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption"])
-def test_1_the_agent_researches_the_prospect_in_one_bounded_pass(repo, gh, tmp_path, adopted):
-    pages = _pages(repo, gh, tmp_path, adopted)
+@pytest.mark.parametrize("_adopted", [False], ids=["init"])
+def test_1_the_agent_researches_the_prospect_in_one_bounded_pass(repo, gh, tmp_path, _adopted):
+    pages = _pages(repo, gh, tmp_path)
     discovery = pages["discovery"]
     _has(discovery, (
         "the company's name and website",
@@ -90,9 +84,9 @@ def test_1_the_agent_researches_the_prospect_in_one_bounded_pass(repo, gh, tmp_p
     assert all("](" in line for line in lines), lines
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption"])
-def test_2_the_salesperson_chooses_one_prototype_before_any_build(repo, gh, tmp_path, adopted):
-    pages = _pages(repo, gh, tmp_path, adopted)
+@pytest.mark.parametrize("_adopted", [False], ids=["init"])
+def test_2_the_salesperson_chooses_one_prototype_before_any_build(repo, gh, tmp_path, _adopted):
+    pages = _pages(repo, gh, tmp_path)
     discovery = pages["discovery"]
     _has(discovery, (
         "one proposed prototype", "up to five features", "exactly one source mark",
@@ -126,9 +120,9 @@ def test_2_the_salesperson_chooses_one_prototype_before_any_build(repo, gh, tmp_
     assert "the plan's demo steps come from the newest `Chosen prototype` part" in pages["prototype"]
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "earlier-adoption"])
-def test_3_a_second_pass_or_choice_adds_to_the_page(repo, gh, tmp_path, adopted):
-    pages = _pages(repo, gh, tmp_path, adopted)
+@pytest.mark.parametrize("_adopted", [False], ids=["init"])
+def test_3_a_second_pass_or_choice_adds_to_the_page(repo, gh, tmp_path, _adopted):
+    pages = _pages(repo, gh, tmp_path)
     assert ("A later research pass or a later choice adds a new dated part to the research page; "
             "never remove or rewrite an earlier part.") in pages["discovery"]
     _has(pages["fde"], ("## Research of <YYYY-MM-DD>", "## Chosen prototype, <YYYY-MM-DD>",

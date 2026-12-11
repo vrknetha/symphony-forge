@@ -1,0 +1,52 @@
+{
+  "base": "ac24cef1abf50ba3cbdc6df20e08c49b591c060d",
+  "branch": "fix/the-v1-2-56-full-test-run-github-run-468-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2359b-5e36-7412-bc37-f9f545652b2c",
+    "head": null,
+    "start": "36b62eab3d7d2fbc6aceee031af419aeb05fbb5a"
+  },
+  "done_when": "tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e24488a064d0482ee057f9b2e6878d6b4e21809730822de06f6bcfb9af94cdad",
+    "changed": "b8b925aefff42255e3f82a3ccc76a8ff26df9d0c621a894c5cf243847555efa1",
+    "commit": "3b545e5c35d542e924a88b0e8cb12793ae896124",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [],
+    "id": "8a63ba43-05f1-4fe0-bb83-5dcf76349018",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T07:13:27.367263+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T07:14:49.628259+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:25:07.946648+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "7a8c186dc4803c9af59b0d11594d6f7c258cde4e",
+    "keys": {},
+    "round": null
+  },
+  "why": "The v1.2.56 full test run (GitHub run 46826851717 on 6710ed2a6) fails: the coordinator guide is 84 characters over the guide size limit",
+  "worker": "codex"
+}

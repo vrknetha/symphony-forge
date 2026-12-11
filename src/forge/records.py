@@ -415,12 +415,19 @@ def tested_product(top: Path, *, clean: bool = False) -> str:
 def _app_files(top: Path, names: list[str], ref: str | None = None) -> list[str]:
     from forge import init, sync
 
-    shipped = {"forge.toml", *init._scaffold(top, "yes"),
-               *sync.files(top, repo.config(top), check_syntax=False)}
-    candidates = [name for name in names if name and name not in shipped and not name.lower().endswith(".md")
+    scaffold = init._scaffold(top, "yes")
+    candidates = [name for name in names if name and name not in scaffold and not name.lower().endswith(".md")
                   and not name.startswith(("docs/", "plans/", ".factory/", ".forge/", ".github/", ".claude/", ".codex/"))]
+    if candidates:
+        shipped = sync.files(top, repo.config(top), check_syntax=False)
+        candidates = [name for name in candidates if name not in shipped]
+    if not candidates:
+        return []
+    python_entry = "apps/api/app/main.py"
+    python = story.show(top, ref, python_entry) is not None if ref else (top / python_entry).is_file()
+    sources = init._starter_files("python" if python else "react")
     # Init's untouched starter is a canvas shell; edits to its source are app code.
-    return [name for name in candidates if not (template := sync.TEMPLATES / "starter" / name).is_file()
+    return [name for name in candidates if (template := sources.get(name)) is None
             or (story.show(top, ref, name) if ref else _text(top / name)) != _text(template)]
 
 
@@ -591,9 +598,10 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
         details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})"
                             for _, f in held)
         repair = (f"forge fix start {quote(f'Sign-off findings: {details}')} "
-                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical")
+                  f"--done {quote(f'A review no longer finds: {details}')} --kind mechanical "
+                  f"--parent {quote(repo.current_branch(top))}")
         problem = "Customer sign-off review found a blocking issue: " + "; ".join(f["title"] for f in opened)
-        repo.refuse((problem + f".\nRun the next command from this sign-off checkout: {top}", repair +
+        repo.refuse((problem + ".", repair +
             '\nThen fix and merge it, then from the repair checkout run '
             'forge decision accept client-signoff --by "<name>"'))
     return result["commit"]

@@ -1,11 +1,8 @@
 """Generated workflows reuse a finished same-code parent across Forge record commits."""
 import json
 import re
-import shutil
 import subprocess
 import sys
-from pathlib import Path
-
 import pytest
 
 from test_close import env  # noqa: F401
@@ -30,7 +27,8 @@ def suite_runs(workflow, reuse):
 def merge_checkout(workflow):
     tests_job = workflow.split("\n  tests:\n", 1)[1].split("\n  net-lines:", 1)[0]
     checkout = tests_job.split("- uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
-    assert "ref:" not in checkout, "Full tests must keep GitHub's merge-result checkout"
+    assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in checkout
+    assert "persist-credentials: ${{ github.event_name == 'pull_request' }}" in checkout
     assert "HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}" in tests_job
     assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in tests_job
 
@@ -40,7 +38,7 @@ def merge_checkout(workflow):
 @pytest.mark.platform
 @pytest.mark.parametrize("client_kind,case", [
     (client_kind, case)
-    for client_kind in ("new", "previous", "source")
+    for client_kind in ("new", "source")
     for case in ("review", "push", "base-advanced", "wrong-tested-base", "target-only", "code",
                  "other-record", "contract", "red", "pending", "missing", "api-error", "newer-red")
     if client_kind == "new" or case in ("review", "base-advanced")
@@ -51,16 +49,6 @@ def test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent(env, tm
         client, initialized = _fresh_client(env.repo, env.gh, tmp_path)
         assert initialized.returncode == 0, initialized.stderr
         env.repo.git("switch", "-q", "-c", "fix/reuse-tests", cwd=client)
-    elif client_kind == "previous":
-        client = tmp_path / "previous-client"
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client", client)
-        env.repo.git("init", "-q", "-b", "main", str(client))
-        env.repo.git("add", "-A", cwd=client)
-        env.repo.git("commit", "-q", "-m", "Previously adopted client", cwd=client)
-        env.repo.git("switch", "-q", "-c", "fix/reuse-tests", cwd=client)
-        toml = client / "forge.toml"
-        version = env.repo.forge("--version").stdout.split()[-1]
-        toml.write_text(toml.read_text().replace('version = "v1.2.2"', f'version = "{version}"'))
     else:
         client = env.repo.path
         env.repo.git("switch", "-q", "-c", "fix/reuse-tests")

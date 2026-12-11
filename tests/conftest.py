@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import stat
@@ -28,6 +29,72 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+CODEX_PIN = "0.171.0"
+CLAUDE_PIN = "0.2.187"
+CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
+CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
+
+
+_prepared_tools: dict[str, str] = {}
+_case_needs_process_scan: bool | None = None
+
+
+class _ForegroundExecutable(str):
+    """Mark the exact executable passed by an approved foreground call."""
+
+
+def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
+    global _case_needs_process_scan
+    if _case_needs_process_scan is not False:
+        return
+    if event == "subprocess.Popen":
+        _case_needs_process_scan = not isinstance(args[0], _ForegroundExecutable)
+    elif event in ("os.system", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.exec", "pty.spawn"):
+        _case_needs_process_scan = True
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if os.name == "posix":
+        sys.addaudithook(_track_process_launch)
+    directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
+    if directory is None:
+        return
+    setup = runpy.run_path(str(ROOT / "scripts/prepare_test_tools.py"))
+    path = Path(directory).expanduser().resolve()
+    try:
+        prepared = setup["prepared_environment"](path)
+    except ValueError as error:
+        raise pytest.UsageError(f"FORGE_TEST_TOOLS_DIR={path}: {error}. "
+                                f'Run {setup["SETUP"]} "{path}" with network access.') from error
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    for name, value in prepared.items():
+        environment.setenv(name, value)
+        environment.setitem(_prepared_tools, name, value)
+
+
+def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    cache = tmp_path / "npm-cache"
+    cache.mkdir(exist_ok=True)
+    downloads = cache / "_cacache"
+    if not downloads.exists():
+        source = Path(_prepared_tools["npm_config_cache"]) / "_cacache"
+        if os.name == "nt":
+            shutil.copytree(source, downloads)
+        else:
+            downloads.symlink_to(source, target_is_directory=True)
+    if os.name == "nt":  # Match the keys in os.environ before merging into a child environment.
+        return {"NPM_CONFIG_CACHE": str(cache), "NPM_CONFIG_OFFLINE": "true"}
+    return {"npm_config_cache": str(cache), "npm_config_offline": "true"}
+
+
+def prepared_pnpm_environment(store_key: str) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    return {"COREPACK_HOME": _prepared_tools["COREPACK_HOME"],
+            store_key: _prepared_tools["npm_config_store_dir"]}
 
 IDLE_MACHINE = """from forge import machine
 machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)
@@ -45,6 +112,11 @@ sys.path.insert(0, {src!r})
 from forge.cli import main
 sys.exit(main())
 """.replace("from forge.cli import main", IDLE_MACHINE + "from forge.cli import main")
+REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
+    "from forge.cli import main",
+    "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
+    "from forge.cli import main",
+)
 
 
 def machine_cores(repo, count, system_count=None):
@@ -92,7 +164,10 @@ if "--body-file" in args:  # the body as sent: the next call may rewrite the sam
     append_json(here / "gh-bodies.jsonl", body)
 responses = here / "gh-responses.json"
 rules = json.loads(responses.read_text("utf-8")) if responses.exists() else []
+queue_query = args[:2] == ["api", "graphql"] and any("mergeQueue(branch:" in arg for arg in args)
 for rule in reversed(rules):
+    if queue_query and rule["args"] in (["api"], ["api", "graphql"]):
+        continue
     if args[:len(rule["args"])] == rule["args"]:
         if rule.get("then"):  # answers for the next calls, in order; the last one repeats
             rule["stdout"] = rule["then"].pop(0) if len(rule["then"]) > 1 else rule["then"][0]
@@ -100,6 +175,11 @@ for rule in reversed(rules):
         sys.stdout.write(rule["stdout"])
         sys.stderr.write(rule["stderr"])
         sys.exit(rule["exit"])
+if queue_query:
+    # Ordinary merge command fixtures have no configured queue. Queue-specific tests replace this
+    # at the GitHub edge with the queue and pull request data they exercise.
+    sys.stdout.write(json.dumps({{"data": {{"repository": {{"mergeQueue": None}}}}}}))
+    sys.exit(0)
 if args[:2] == ["pr", "view"] and args[-2] == "--json" and args[-1] in (
         "mergeable,headRefOid", "mergeable,headRefOid,number,headRefName"):
     # Ordinary close fixtures have a mergeable pull request on the real pushed head.
@@ -169,7 +249,7 @@ def _cached_sdk(env: Path, pin: str):
                     fcntl.flock(lock, fcntl.LOCK_UN)
 
 
-def _claude_sdk_env(data: Path, pin: str = "0.2.187") -> None:
+def _claude_sdk_env(data: Path, pin: str = CLAUDE_PIN) -> None:
     """The Claude Agent SDK's separate Python environment under this XDG_DATA_HOME."""
     env = data / "forge" / "claude-sdk" / f"claude-agent-sdk-{pin}"
     with _cached_sdk(env, pin) as build:
@@ -180,7 +260,7 @@ def _claude_sdk_env(data: Path, pin: str = "0.2.187") -> None:
 
 def _install_claude_sdk(bin_dir: Path, data: Path) -> None:
     """A separate Python environment, with only the SDK's external edge replaced."""
-    pin = "0.2.187"
+    pin = CLAUDE_PIN
     _claude_sdk_env(data, pin)
     package = bin_dir / "claude_agent_sdk"
     package.mkdir(exist_ok=True)
@@ -205,14 +285,14 @@ def bundled_codex_path():
 def sdk_data(pytestconfig: pytest.Config) -> Path:
     """An XDG_DATA_HOME holding Forge's SDK environment: the pinned SDK and the libraries its
     METADATA requires, but not its Codex program. Built once, then kept in pytest's cache."""
-    PIN = "0.171.0"
+    PIN = CODEX_PIN
     uv = REAL_UV
     if uv is None:
         pytest.skip("uv is missing, so the Codex SDK test environment can't be built")
     data = pytestconfig.cache.mkdir(f"codex-sdk-{PIN}-sync")
     # Forge checks both SDKs under one XDG_DATA_HOME, and many tests point it here directly.
     _claude_sdk_env(data)
-    env = data / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
+    env = data / CODEX_SDK
     with _cached_sdk(env, PIN) as build:
         if build is None:
             return data
@@ -332,12 +412,38 @@ _pytest.pathlib.on_rm_rf_error = _skip_locked
 class Repo:
     """A git repo on main whose origin is a bare remote, with forge and a stub gh on PATH."""
 
-    def __init__(self, path: Path, bin_dir: Path):
+    def __init__(self, path: Path, bin_dir: Path, request: pytest.FixtureRequest | None = None):
         self.path, self.bin = path, bin_dir
+        self._request = request
 
-    def git(self, *args: str, cwd: Path | None = None) -> str:
+    def at(self, path: Path) -> Repo:
+        return Repo(path, self.bin, self._request)
+
+    def enable_codex_sdk(self, source: Path | None = None) -> None:
+        data = self.bin.parent / "data"
+        target = data / CODEX_SDK
+        if not target.exists():
+            if source is None:
+                assert self._request is not None
+                source = self._request.getfixturevalue("sdk_data") / CODEX_SDK
+            shutil.copytree(source, target, symlinks=True)
+
+    def enable_claude_sdk(self) -> None:
+        data = self.bin.parent / "data"
+        if not (data / CLAUDE_SDK).exists() and self._request is not None:
+            seed = self._request.getfixturevalue("empty_claude_sdk")
+            shutil.copytree(seed / CLAUDE_SDK, data / CLAUDE_SDK, symlinks=True)
+        if not (self.bin / "claude_agent_sdk").exists():
+            _install_claude_sdk(self.bin, data)
+
+    def enable_sdks(self) -> None:
+        self.enable_codex_sdk()
+        self.enable_claude_sdk()
+
+    def git(self, *args: str, cwd: Path | None = None, _fixture_remote: bool = False) -> str:
+        git = _ForegroundExecutable("git") if os.name == "posix" and _fixture_remote else "git"
         try:
-            return subprocess.run(["git", *args], cwd=cwd or self.path, check=True, capture_output=True,
+            return subprocess.run([git, *args], cwd=cwd or self.path, check=True, capture_output=True,
                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
         except subprocess.CalledProcessError as error:
             error.add_note(error.stdout + error.stderr)
@@ -348,7 +454,19 @@ class Repo:
         """Run the real forge command; stdin is empty unless given. Windows gets four minutes: its
         heaviest commands (init, migrate, close) start hundreds of git processes, and on a hosted
         Windows runner under a parallel run's load one took past two minutes."""
-        return subprocess.run([sys.executable, str(self.bin / "forge"), *args],
+        data = self.bin.parent / "data"
+        if args[:1] in (("read",), ("sync",)) and os.environ.get("XDG_DATA_HOME") == str(data):
+            # A probe that removed a private environment must reach Forge with it absent.
+            if args[0] == "sync" and self._request is not None and not (data / CODEX_SDK.parent).exists():
+                self.enable_codex_sdk()
+            if not (data / CLAUDE_SDK.parent).exists():
+                self.enable_claude_sdk()
+        python, launcher = sys.executable, self.bin / "forge"
+        if (os.name == "posix" and args == ("--version",) and cwd is None
+                and self.path == self.bin.parent / "repo" and self._request is not None
+                and launcher.is_file() and launcher.read_bytes() == REPO_FORGE_SHIM.encode()):
+            python = _ForegroundExecutable(python)
+        return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
                               encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
 
@@ -376,7 +494,9 @@ class StubGh:
         """Answer any call starting with args. The newest matching response wins."""
         rules = json.loads(self.responses.read_text("utf-8")) if self.responses.exists() else []
         rules.append({"args": list(args), "stdout": stdout, "stderr": stderr, "exit": exit})
-        self.responses.write_text(json.dumps(rules), encoding="utf-8")
+        pending = self.responses.with_suffix(".tmp")
+        pending.write_text(json.dumps(rules), encoding="utf-8")
+        pending.replace(self.responses)
 
     def calls(self, *prefix: str, path: str | None = None,
               query: str | None = None) -> list[list[str]]:
@@ -451,14 +571,39 @@ def _end_left(path: Path) -> list[str]:
     return left
 
 
+def _check_processes(name: str, path: Path) -> None:
+    left = _end_left(path)
+    if left:
+        pytest.fail(f"{name} left processes running: "
+                    + "; ".join(line[:200] for line in left), pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def no_process_left(request: pytest.FixtureRequest, tmp_path: Path) -> Any:
-    # Autouse, so it runs its check after the test's own fixtures have cleaned up.
     yield
-    left = _end_left(tmp_path)
-    if left:
-        pytest.fail(f"{request.node.name} left processes running: "
-                    + "; ".join(line[:200] for line in left), pytrace=False)
+    if os.name != "posix":
+        _check_processes(request.node.name, tmp_path)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    global _case_needs_process_scan
+    if os.name == "posix":
+        _case_needs_process_scan = False
+    try:
+        return (yield)
+    finally:
+        _case_needs_process_scan = None
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None):
+    path = item.funcargs.get("tmp_path") if os.name == "posix" else None
+    try:
+        return (yield)
+    finally:
+        if path is not None and _case_needs_process_scan:
+            _check_processes(item.name, path)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
@@ -502,6 +647,7 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     # The checkout launcher exposes src through PYTHONPATH; clients and released tools must not.
     monkeypatch.delenv("PYTHONPATH", raising=False)
+    # Private _FORGE_MAP_* settings carry release coverage across the child launcher.
     for name in list(os.environ):
         if name.startswith(("GIT_", "FORGE_")) and name not in ("FORGE_LIVE_CODEX", "FORGE_TEST_ROOT") or name in (
                 "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID"):
@@ -615,7 +761,7 @@ time.monotonic = monotonic
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
-         empty_claude_sdk: Path, sdk_data: Path) -> Repo:
+         request: pytest.FixtureRequest) -> Repo:
     # A launcher's marker and test budget, again: a module fixture may set them as a launcher would.
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     monkeypatch.delenv("FORGE_TEST_CPUS", raising=False)
@@ -631,10 +777,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shutil.copyfile(ROOT / "tests/stubs/json_log.py", bin_dir / "json_log.py")
-    forge = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src"))
-    _install(bin_dir, "forge", forge.replace("from forge.cli import main",
-             "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
-             "from forge.cli import main"))
+    _install(bin_dir, "forge", REPO_FORGE_SHIM)
     shutil.copyfile(ROOT / "tests/stubs/pypi.py", bin_dir / "forge_test_pypi.py")
     _install(bin_dir, "gh", GH_STUB.format(python=sys.executable))
     # Sync manages Claude's user-scope plugins. Never let a command test touch
@@ -645,9 +788,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("2.1.291 (Claude Code)")
 elif args == ["plugin", "marketplace", "list", "--json"]:
-    print('[{{"name":"forge"}}]')
+    print('[{{"name":"symphony-forge","source":"github","repo":"vrknetha/symphony-forge"}}]')
 elif args == ["plugin", "list", "--json"]:
-    print('[{{"id":"forge@forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
+    print('[{{"id":"symphony-forge@symphony-forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
 ''')
     # forge upgrade updates the Codex CLI. Its stub sits in its own folder, outside any
     # installer's folder, so a test that drops "folders with a codex" from PATH keeps bin_dir.
@@ -657,16 +800,8 @@ elif args == ["plugin", "list", "--json"]:
     monkeypatch.setenv("PATH", os.pathsep.join([str(bin_dir), str(codex_dir), os.environ["PATH"]]))
     data = tmp_path / "data"
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    # Preserve the venv's interpreter links, but copy all writable SDK files.
-    # Direct SDK setup/recovery callers still use _claude_sdk_env's fresh-build path.
-    shutil.copytree(empty_claude_sdk, data, symlinks=True)
-    # Copy only the published environment. Other pytest workers can still have
-    # temporary builds beside it, which disappear when their publisher finishes.
-    codex_relative = Path("forge/codex-sdk/openai-codex-0.171.0")
-    shutil.copytree(sdk_data / codex_relative, data / codex_relative, symlinks=True)
     _install(bin_dir, "codex-app-server",
              (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
-    _install_claude_sdk(bin_dir, data)
     monkeypatch.setenv("PYTHONPATH", str(bin_dir) + os.pathsep + os.environ.get("PYTHONPATH", ""))
     # Host hooks find forge through uv's tool folders, so those name this one too.
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
@@ -676,8 +811,10 @@ elif args == ["plugin", "list", "--json"]:
     # copytree uses independent files, including Git objects; no clone hardlinks.
     shutil.copytree(seed_repo / "remote.git", remote)
     shutil.copytree(seed_repo / "repo", path)
-    made = Repo(path, bin_dir)
-    made.git("remote", "set-url", "origin", str(remote))
+    made = Repo(path, bin_dir, request)
+    if "sdk_data" in request.fixturenames:
+        made.enable_sdks()
+    made.git("remote", "set-url", "origin", str(remote), _fixture_remote=True)
     return made
 
 

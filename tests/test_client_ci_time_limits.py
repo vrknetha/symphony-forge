@@ -12,6 +12,8 @@ from test_close import GREEN, env, run  # noqa: F401
 from test_ci_waits_for_busy_runners import _client
 from test_land import ITEM, _fix, land  # noqa: F401
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-NODE-CI-TIMEOUT"
 
 
@@ -29,7 +31,7 @@ def _node_client(repo, gh, tmp_path):
 
 def _tests_job(repo):
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    return workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0]
+    return _jobs(workflow)["tests"]
 
 
 @pytest.mark.parametrize("history", ["new"])
@@ -43,9 +45,11 @@ def test_4_sync_raises_an_old_test_timeout_to_sixty_minutes(repo, gh, tmp_path):
     done = _node_client(repo, gh, tmp_path)
     assert done.returncode == 0, done.stdout + done.stderr
     repo.git("switch", "-qc", "fix/upgrade-client")
-    repo.write(".github/workflows/forge.yml", "name: forge\non: pull_request\njobs:\n"
-               "  tests:\n    timeout-minutes: 10\n    runs-on: ubuntu-latest\n"
-               "    steps:\n      - run: npm test\n")
+    workflow = repo.path / ".github/workflows/forge.yml"
+    current = workflow.read_text(encoding="utf-8")
+    assert "    timeout-minutes: 60\n" in current
+    workflow.write_text(current.replace("    timeout-minutes: 60\n",
+                                        "    timeout-minutes: 10\n", 1), encoding="utf-8")
     repo.git("add", "-A")
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-qm", "Keep a ten minute limit")
     synced = repo.forge("sync")

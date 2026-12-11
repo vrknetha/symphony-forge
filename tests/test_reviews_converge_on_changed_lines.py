@@ -20,15 +20,15 @@ OWNER_ACCEPTANCE = ("Every `Not done:` finding blocks a fix, including one about
 
 def guides(where):
     for host in (".codex", ".claude"):
-        text = (where / host / "skills/forge/SKILL.md").read_text("utf-8")
+        text = (where / host / "skills/forge/close-reference.md").read_text("utf-8")
         assert CONVERGENCE in " ".join(text.split()), host
         assert OWNER_ACCEPTANCE in " ".join(text.split()), host
 
 
-def client(env, adopted):
+def client(env):
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     # The shared fixture initializes or upgrades, then clones a separate main writer.
-    setup_client(env, adopted)
+    setup_client(env, False)
     guides(env.repo.path)
     env.commit(env.repo.path, "forge.toml", config, "Use the test reader and checks")
     env.repo.git("push", "-q", "origin", "main")
@@ -44,11 +44,11 @@ def synced(env, where):
         env.repo.git("commit", "-q", "-m", "Sync client guidance", cwd=where)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
 @pytest.mark.parametrize("kind", ["fix", "task"])
 @pytest.mark.parametrize("owner_item", [False, True], ids=["builder-detail", "owner-done-when"])
-def test_2_review_convergence_not_done_holds_fixes_and_approved_task_items(env, adopted, kind, owner_item):
-    client(env, adopted)
+def test_2_review_convergence_not_done_holds_fixes_and_approved_task_items(env, _adopted, kind, owner_item):
+    client(env)
     if kind == "fix":
         owner = "The readme opens with a greeting"
         detail = "The greeting uses a separate formatter"

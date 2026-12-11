@@ -14,7 +14,7 @@ STORY = "a-neon-code-review-or-cold-read-can-lose"
 def test_1_read_recovers_neon_cold_read_after_shell_denial(repo, monkeypatch):
     """Rule: A refused shell call can end a Neon turn without losing the cold read."""
     log = install_agy(repo, monkeypatch)
-    helper = ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"
+    helper = ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"
     monkeypatch.setenv("AUTOREVIEW", str(helper))
     answer = "1. Advisory: Name the basket owner."
     monkeypatch.setenv("STUB_AGY_REVIEW_RECOVERY", "cancelled")
@@ -38,4 +38,6 @@ def test_1_read_recovers_neon_cold_read_after_shell_denial(repo, monkeypatch):
     assert "I will inspect the patch." not in notes
     initial, recovery = [row["params"] for row in calls(log) if row.get("method") == "session/prompt"]
     assert initial["sessionId"] == recovery["sessionId"]
-    assert "Shell commands are unavailable" in recovery["prompt"][0]["text"]
+    assert "Shell commands are unavailable" not in initial["prompt"][0]["text"]
+    assert recovery["prompt"][0]["text"].startswith("A tool was refused in read-only mode.")
+    assert "read-only commands and file tools in the repo copy" in recovery["prompt"][0]["text"]

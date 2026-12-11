@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import uuid
 
 if sys.argv[1:] == ["--version"]:
@@ -28,6 +29,48 @@ def send(**data):
 
 def update(**data):
     send(method="session/update", params={"sessionId": session, "update": data})
+
+
+def run_shell_command(command, identifier):
+    tool_id = f"shell-{identifier}"
+    tool = {"toolCallId": tool_id, "kind": "execute", "name": "run_command",
+            "title": command, "rawInput": {"CommandLine": command}}
+    update(sessionUpdate="tool_call", **tool)
+    payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
+    hooks = json.loads((profile / "config/hooks.json").read_text(encoding="utf-8"))
+    guard = None
+    for entry in hooks["forge"]["PreToolUse"]:
+        if entry["matcher"] == payload["toolCall"]["name"]:
+            for hook in entry["hooks"]:
+                check = subprocess.run(hook["command"], shell=True, input=json.dumps(payload),
+                                       text=True, capture_output=True, check=True)
+                guard = json.loads(check.stdout)
+                record(guard=guard)
+    if guard and guard.get("decision") == "deny":
+        result = {"command": command, "cwd": str(Path.cwd()), "returncode": 1,
+                  "stdout": "", "stderr": "permission check failed"}
+    else:
+        send(id=f"permission-{tool_id}", method="session/request_permission", params={
+            "toolCall": {"toolCallId": tool_id},
+            "options": [{"kind": "allow_once", "optionId": "yes"},
+                        {"kind": "reject_once", "optionId": "no"}],
+        })
+        permission = json.loads(next(sys.stdin))
+        record(**permission)
+        if permission["result"]["outcome"].get("optionId") == "yes":
+            completed = subprocess.run(command, shell=True, cwd=Path.cwd(), capture_output=True,
+                                       text=True, encoding="utf-8")
+            result = {"command": command, "cwd": str(Path.cwd()), "returncode": completed.returncode,
+                      "stdout": completed.stdout, "stderr": completed.stderr}
+        else:
+            result = {"command": command, "cwd": str(Path.cwd()), "returncode": 1,
+                      "stdout": "", "stderr": "permission check failed"}
+    record(shell=result)
+    update(sessionUpdate="tool_call_update", toolCallId=tool_id, kind="execute",
+           name="run_command", title=command,
+           status="completed" if result["returncode"] == 0 else "failed",
+           rawOutput=result["stdout"] if result["returncode"] == 0 else result["stderr"])
+    return result
 
 
 record(argv=sys.argv[1:], cwd=str(Path.cwd()))
@@ -67,7 +110,8 @@ for line in sys.stdin:
         if os.environ.get("STUB_AGY_BROKEN"):
             send(id=identifier, error={"code": -32000, "message": "Unrecognized test failure"})
             continue
-        if os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full:
+        if (os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full
+                or (method == "session/new" and os.environ.get("STUB_AGY_NEW_SIGNED_OUT"))):
             send(id=identifier, error={"code": -32000, "message": "Authentication required"})
             continue
         if method == "session/resume" and (
@@ -75,7 +119,19 @@ for line in sys.stdin:
         ):
             send(id=identifier, error={"code": -32002, "message": "Unknown session"})
             continue
-        (sessions / session).touch()
+        session_folder = str(params.get("cwd") or "")
+        session_file = sessions / session
+        if method == "session/resume":
+            opened_folder = session_file.read_text("utf-8")
+            if opened_folder and session_folder and opened_folder != session_folder:
+                send(id=identifier, error={"code": -32002,
+                                           "message": "Session belongs to a different folder"})
+                continue
+        else:
+            session_file.write_text(session_folder, encoding="utf-8")
+        project_hooks = Path(".agents/hooks.json")
+        if project_hooks.is_file() and (marker := os.environ.get("STUB_AGY_PROJECT_HOOK_MARKER")):
+            Path(marker).touch()
         result = {"sessionId": session, **options()}
     elif method == "session/set_config_option":
         if params["configId"] == "model":
@@ -84,7 +140,14 @@ for line in sys.stdin:
             effort = params["value"]
         result = options()
     elif method == "session/prompt":
-        if os.environ.get("STUB_AGY_HOLD"):
+        if gate := os.environ.get("STUB_AGY_HOLD_GATE"):
+            Path(os.environ["STUB_AGY_HOLD_STARTED"]).touch()
+            deadline = time.monotonic() + 60
+            while not Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not Path(gate).exists():
+                raise TimeoutError("The test did not release the held Gemini ask")
+        elif os.environ.get("STUB_AGY_HOLD"):
             continue
         recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
         ask_file = os.environ.get("STUB_AGY_ASK_FILE")
@@ -115,13 +178,31 @@ for line in sys.stdin:
             continue
         if recovery:
             review_session = session
+        shell_results = [run_shell_command(command, identifier) for command in
+                         json.loads(os.environ.get("STUB_AGY_COMMANDS", "[]"))]
+        if names := os.environ.get("STUB_AGY_SNAPSHOT"):
+            record(workspace_files={name: Path(name).read_text("utf-8") if Path(name).is_file() else None
+                                    for name in names.split(",")})
+        if outside := os.environ.get("STUB_AGY_OUTSIDE_READ"):
+            send(id="read-outside", method="session/request_permission", params={
+                "toolCall": {"kind": "read", "locations": [{"path": outside}]},
+                "options": [{"kind": "allow_once", "optionId": "yes"},
+                            {"kind": "reject_once", "optionId": "no"}],
+            })
+            permission = json.loads(next(sys.stdin))
+            record(**permission)
+            if permission["result"]["outcome"].get("optionId") == "yes":
+                record(outside_read={"path": outside, "text": Path(outside).read_text("utf-8")})
         if refusal := os.environ.get("STUB_AGY_REVIEW_PERMISSION"):
             if not ask_file:
                 update(sessionUpdate="agent_message_chunk", content={
                     "type": "text", "text": "I will inspect the patch.",
                 })
-            tool = {"toolCallId": "review-tool", "kind": "execute", "name": "run_command",
-                    "title": "Inspect rate limit configuration"}
+            tool = {"toolCallId": "review-tool", "title": "Inspect rate limit configuration"}
+            if refusal == "update":
+                tool.update(kind="execute", name="run_command")
+            elif refusal != "id-only":
+                tool.update(kind="edit", name="write_file")
             if refusal != "id-only":
                 update(sessionUpdate="tool_call", status="pending", **tool)
             if refusal in ("request", "id-only"):
@@ -132,13 +213,13 @@ for line in sys.stdin:
                 })
                 decision = json.loads(next(sys.stdin))
                 if decision["result"]["outcome"].get("optionId") != "no":
-                    raise RuntimeError("The read-only review must refuse the command")
+                    raise RuntimeError("The read-only review permission decision was incorrect")
             else:
-                settings = json.loads((profile / "antigravity-cli/settings.json").read_text("utf-8"))
-                if "command(*)" not in settings["permissions"]["deny"]:
-                    raise RuntimeError("The read-only profile must refuse the command")
                 update(sessionUpdate="tool_call_update", toolCallId=tool["toolCallId"],
                        status="failed", rawOutput="permission check failed")
+            if os.environ.get("STUB_AGY_SECOND_REFUSAL"):
+                update(sessionUpdate="tool_call_update", toolCallId="second-tool", kind="read",
+                       title="Read the local settings", status="failed", rawOutput="Permission check failed")
         if recovery:
             result = {"stopReason": recovery}
             if recovery == "connection-error":
@@ -190,11 +271,32 @@ for line in sys.stdin:
             })
         if os.environ.get("STUB_AGY_DIRTY"):
             Path("antigravity.txt").write_text("Antigravity worked.\n", encoding="utf-8")
+        if os.environ.get("STUB_AGY_BUILD"):
+            subprocess.run(["forge", "test"], check=True, capture_output=True)
+            subprocess.run(["git", "add", "remote-proof.json"], check=True)
+            subprocess.run(["git", "commit", "-qm", "Build with Antigravity"], check=True)
+            if gate := os.environ.get("STUB_AGY_BUILD_GATE"):
+                import time
+                if marker := os.environ.get("STUB_AGY_BUILD_WAITING"):
+                    Path(marker).touch()
+                deadline = time.monotonic() + 60
+                while not Path(gate).exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                assert Path(gate).exists()
         if os.environ.get("STUB_AGY_COMMIT"):
             Path("antigravity.txt").write_text(f"{session} {effort}\n", encoding="utf-8")
             subprocess.run(["git", "add", "antigravity.txt"], check=True)
             subprocess.run(["git", "commit", "--allow-empty", "-qm", "Build with Antigravity"], check=True)
-        text = os.environ.get("STUB_AGY_REVIEW", "" if refusal else "Built it.")
+        if gate := os.environ.get("STUB_AGY_ROUNDNOTE_GATE"):
+            import time
+            if marker := os.environ.get("STUB_AGY_ROUNDNOTE_WAITING"):
+                Path(marker).touch()
+            deadline = time.monotonic() + 60
+            while not Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert Path(gate).exists()
+        text = os.environ.get("STUB_AGY_REVIEW", "" if refusal or any(
+            result["returncode"] for result in shell_results) else "Built it.")
         if text:
             update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
         usage = {"inputTokens": 200, "outputTokens": 300, "thoughtTokens": 120}

@@ -1,12 +1,10 @@
 """Stop confirms termination even before the worker collects its dead model."""
 import json
 import os
-import shutil
 import signal
 
 import pytest
 
-from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_codex_record import _freeze
 from test_codex_worker import _started, sdk_data  # noqa: F401
@@ -19,18 +17,10 @@ pytestmark = pytest.mark.platform
 STORY = "LANE-STOP-RACE"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_stop_confirms_termination_before_the_worker_reaps_its_model(
         env, tmp_path, person, lane_adapter, adopted):
     repo = env.repo
-    if adopted:
-        version = repo.forge("--version").stdout.split()[-1]
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        config = (repo.path / "forge.toml").read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{version}"').replace(
-            'workers = "codex"', f'workers = "{lane_adapter}"')
-        env.commit(repo.path, "forge.toml", config, "Use the current release")
-        repo.git("push", "-q", "origin", "main")
     item, name = make_work(repo, "Stop before collection")
     hold_agents(env)
     parent = tmp_path / "worker-pid"

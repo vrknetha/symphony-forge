@@ -7,6 +7,7 @@ STORY = "FORGE-RUNNER-1"
 
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -17,8 +18,9 @@ from pathlib import Path
 import pytest
 
 from conftest import GH_STUB, ROOT, _install
-from test_close import env  # noqa: F401
+from test_close import CLEAN, env  # noqa: F401
 from test_land import COMMITS, URL, _agent, land  # noqa: F401
+from test_story import approved_constitution
 from test_worker import calls
 
 TWO_PART_PLAN = """# Two-part story
@@ -85,6 +87,15 @@ def merged_file(branch):
     return here / ("merged-" + branch.replace("/", "-"))
 
 
+def pr_file(branch):
+    return here / ("pr-" + branch.replace("/", "-") + ".json")
+
+
+def saved_pr(branch):
+    path = pr_file(branch)
+    return json.loads(path.read_text("utf-8")) if path.exists() else None
+
+
 if args[:2] == ["api", "graphql"] and "query=@-" in args:
     query = sys.stdin.read()
     if "FinishedFolders" in query:
@@ -93,9 +104,11 @@ if args[:2] == ["api", "graphql"] and "query=@-" in args:
         for alias, branch in re.findall(r'(\\w+): pullRequests\\(first: 25, headRefName: "([^"]+)"', query):
             mf = merged_file(branch)
             if mf.exists():
-                nodes = [{{"headRefOid": mf.read_text("utf-8"), "state": "MERGED"}}]
+                pr = saved_pr(branch) or {{}}
+                nodes = [{{**pr, "headRefOid": mf.read_text("utf-8"), "state": "MERGED"}}]
             elif "refs/heads/" + branch in repo_heads:
-                nodes = [{{"headRefOid": repo_heads["refs/heads/" + branch], "state": "OPEN"}}]
+                pr = saved_pr(branch) or {{}}
+                nodes = [{{**pr, "headRefOid": repo_heads["refs/heads/" + branch], "state": "OPEN"}}] if pr else []
             else:
                 nodes = []
             pages[alias] = {{"nodes": nodes, "pageInfo": {{"hasNextPage": False, "endCursor": None}}}}
@@ -130,31 +143,66 @@ if fail_list.exists() and args[:2] == ["pr", "list"] and "--head" in args and ar
         fail_list.write_text(f"{{n - 1}}|{{msg}}", "utf-8")
         answer("", 1, msg + "\\n")
 
+if args[:2] == ["pr", "create"]:
+    branch = args[args.index("--head") + 1]
+    body = pathlib.Path(args[args.index("--body-file") + 1]).read_text("utf-8")
+    number = 7 + len(list(here.glob("pr-*.json")))
+    data = {{"number": number, "state": "OPEN", "body": body, "headRefName": branch,
+             "baseRefName": "main", "mergedAt": None, "mergeCommit": None, "mergedBy": None}}
+    pr_file(branch).write_text(json.dumps(data), "utf-8")
+    with open(here / "gh-bodies.jsonl", "a", encoding="utf-8") as log:
+        log.write(json.dumps(body) + "\\n")
+    answer({url!r}.rsplit("/", 1)[0] + "/" + str(number) + "\\n")
+
+if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and args[2].isdigit():
+    failure = here / "gh-fail-pr-edit-once"
+    if failure.exists():
+        failure.unlink()
+        answer("", 1, "HTTP 502: Bad Gateway\\n")
+    for path in here.glob("pr-*.json"):
+        data = json.loads(path.read_text("utf-8"))
+        if data.get("number") == int(args[2]):
+            body = pathlib.Path(args[args.index("--body-file") + 1]).read_text("utf-8")
+            with open(here / "gh-bodies.jsonl", "a", encoding="utf-8") as log:
+                log.write(json.dumps(body) + "\\n")
+            data["body"] = body
+            path.write_text(json.dumps(data), "utf-8")
+            answer("")
+
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
-    mf = merged_file(branch)
-    if mf.exists():
-        answer(json.dumps([{{"number": 7, "state": "MERGED", "body": "", "isDraft": False}}]))
+    data = saved_pr(branch)
+    if data:
+        state = "MERGED" if merged_file(branch).exists() else data.get("state", "OPEN")
+        answer(json.dumps([{{**data, "state": state, "isDraft": False}}]))
 if args[:2] == ["pr", "view"]:
     ref = args[2]
     if ref.isdigit():
-        last = here / "last-merged"
-        state = "MERGED" if last.exists() else "OPEN"
-        if "--jq" in args:
-            answer(state + "\\n")
-        answer(json.dumps({{"number": int(ref), "state": state, "baseRefName": "main",
-                           "headRefName": last.read_text("utf-8") if last.exists() else "",
-                           "headRefOid": "", "title": ref, "isDraft": False, "url": {url!r}}}))
+        data = next((json.loads(path.read_text("utf-8")) for path in here.glob("pr-*.json")
+                     if json.loads(path.read_text("utf-8")).get("number") == int(ref)), None)
+        if data:
+            state = data.get("state", "OPEN")
+            if "--jq" in args:
+                answer(state + "\\n")
+            answer(json.dumps({{**data, "title": ref, "isDraft": False, "url": {url!r}}}))
     branch = ref
     mf = merged_file(branch)
     state = "MERGED" if mf.exists() else "OPEN"
     oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+    data = saved_pr(branch) or {{}}
     if "--jq" in args:
         answer(state + "\\n")
-    answer(json.dumps({{"number": 7, "state": state, "baseRefName": "main", "headRefName": branch,
-                       "headRefOid": oid, "title": branch, "isDraft": False, "url": {url!r}}}))
+    answer(json.dumps({{**data, "number": data.get("number", 7), "state": state,
+                       "baseRefName": "main", "headRefName": branch, "headRefOid": oid,
+                       "title": branch, "isDraft": False, "url": {url!r}}}))
+if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
+    answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:
-    head = args[args.index("--match-head-commit") + 1]
+    head =args[args.index("--match-head-commit") + 1]
+    subject = args[args.index("--subject") + 1]
+    body_file = args[args.index("--body-file") + 1] if "--body-file" in args else None
+    merge_body = (sys.stdin.read() if body_file == "-" else
+                  pathlib.Path(body_file).read_text("utf-8") if body_file else "")
     branch = next((ref for ref, oid in heads().items() if oid == head), None)
     if branch is None:
         answer("", 1)
@@ -162,13 +210,31 @@ if args[:2] == ["pr", "merge"]:
     checkout = here / ("github-merge-" + short.replace("/", "-"))
     subprocess.run(["git", "clone", "-q", remote, str(checkout)], check=True,
                    stdin=subprocess.DEVNULL, timeout=60)
+    commit = ["commit", "-q", "-m", subject]
+    if merge_body:
+        commit.extend(["-m", merge_body])
     for step in (["fetch", "-q", "origin", branch], ["merge", "-q", "--squash", "FETCH_HEAD"],
-                 ["commit", "-q", "-m", args[args.index("--subject") + 1]],
-                 ["push", "-q", "origin", "main"]):
+                 commit, ["push", "-q", "origin", "main"]):
         subprocess.run(["git", *step], cwd=checkout, check=True, capture_output=True,
                        stdin=subprocess.DEVNULL, timeout=60)
     merged_file(short).write_text(head, "utf-8")
     (here / "last-merged").write_text(short, "utf-8")
+    pr_path = pr_file(short)
+    if pr_path.exists():
+        data = json.loads(pr_path.read_text("utf-8"))
+        data.update(state="MERGED",
+                    mergedAt=subprocess.run(["git", "show", "-s", "--format=%cI", "HEAD"],
+                                             cwd=checkout, check=True, capture_output=True, text=True,
+                                             stdin=subprocess.DEVNULL, timeout=60).stdout.strip(),
+                    mergeCommit={{"oid": subprocess.run(["git", "rev-parse", "HEAD"], cwd=checkout,
+                                                         check=True, capture_output=True, text=True,
+                                                         stdin=subprocess.DEVNULL, timeout=60).stdout.strip(),
+                                  "message": subprocess.run(["git", "show", "-s", "--format=%B", "HEAD"],
+                                                            cwd=checkout, check=True, capture_output=True,
+                                                            text=True, stdin=subprocess.DEVNULL,
+                                                            timeout=60).stdout}},
+                    mergedBy={{"__typename": "User", "login": "owner"}})
+        pr_path.write_text(json.dumps(data), "utf-8")
     with open(here / "merge-order.jsonl", "a", encoding="utf-8") as log:
         log.write(json.dumps(short) + "\\n")
     answer("")
@@ -185,6 +251,13 @@ def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> No
         runner_log=(env.repo.path / ".git" / "forge" / "runner.log").as_posix())
         + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     _install_process_tracker(env, tmp_path, source)
+
+
+def _idle_macos_memory(repo) -> None:
+    # Keep inline children off the real memory reading without importing their Forge package.
+    if sys.platform == "darwin":
+        stats = "Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: 2097152.\nPages inactive: 0."
+        _install(repo.bin, "vm_stat", f"#!{sys.executable}\nprint({stats!r})\n")
 
 
 def _install_process_tracker(env, tmp_path: Path, source: Path = ROOT / "src") -> None:
@@ -328,7 +401,63 @@ def _runner_log(env) -> str:
     return log.read_text("utf-8") if log.exists() else ""
 
 
-def _human_merge(env, tmp_path: Path, branch: str) -> None:
+def _pause_ready_push(env, tmp_path: Path, ready: tuple[str, ...], older: str) -> None:
+    # Pause the push that brings a ready branch up to date with main.
+    # The branch's local head has moved, and Forge has yet to update its ready receipt.
+    refs = tuple(f"refs/heads/fix/{slug}" for slug in ready)
+    pause = env.repo.bin / "pause-catch-up.py"
+    pause.write_text(f'''import pathlib, subprocess, sys, time
+
+def includes_main(commit):
+    return subprocess.run(['git', 'merge-base', '--is-ancestor', 'refs/heads/main', commit],
+                          timeout=30).returncode == 0
+
+if any(ref in {refs!r} and new.strip('0') and not includes_main(old) and includes_main(new)
+       for old, new, ref in map(str.split, sys.stdin)):
+    gate = pathlib.Path(__file__).parent
+    (gate / 'catch-up-paused').touch()
+    deadline = time.monotonic() + 120
+    while not (gate / 'resume-catch-up').exists():
+        if time.monotonic() >= deadline:
+            sys.exit('Timed out waiting to resume the catch-up push')
+        time.sleep(0.05)
+''', encoding="utf-8")
+    hook = tmp_path / "remote.git" / "hooks" / "pre-receive"
+    python = shlex.quote(Path(sys.executable).as_posix())
+    hook.write_text(f"#!/bin/sh\nexec {python} {shlex.quote(pause.as_posix())}\n", encoding="utf-8")
+    hook.chmod(0o755)
+    # Observe completed passes and actual land launches in the detached runner.
+    with (env.repo.bin / "sitecustomize.py").open("a", encoding="utf-8") as startup:
+        startup.write(f'''
+if any('from forge.runner import main' in arg for arg in _s.orig_argv):
+    gate = _p.Path(__file__).parent
+    real_sleep = _t.sleep
+    tick = float(_o.environ['FORGE_RUNNER_TICK'])
+
+    def report_pass(seconds):
+        if seconds == tick and (gate / 'catch-up-paused').exists():
+            with (gate / 'catch-up-passes').open('a', encoding='utf-8') as passes:
+                passes.write('pass\\n')
+        real_sleep(seconds)
+
+    class ObserveLand(_TrackedPopen):
+        def __init__(self, args, *a, **kw):
+            first_launch = gate / 'merges-before-unready-start'
+            if list(args[-2:]) == ['land', {older!r}] and not first_launch.exists():
+                order = gate / 'merge-order.jsonl'
+                merged = order.read_text('utf-8') if order.exists() else ''
+                super().__init__(args, *a, **kw)
+                first_launch.write_text(merged, encoding='utf-8')
+                return
+            super().__init__(args, *a, **kw)
+
+    _t.sleep = report_pass
+    _sp.Popen = ObserveLand
+''')
+
+
+def _human_merge(env, tmp_path: Path, branch: str, *, merged_at: str = "2026-12-06T11:00:00Z",
+                 missing_body: bool = False) -> None:
     """Simulate a person merging a pull request on GitHub (squash into origin/main + stub state)."""
     remote = tmp_path / "remote.git"
     checkout = tmp_path / ("human-merge-" + branch.replace("/", "-"))
@@ -347,20 +476,41 @@ def _human_merge(env, tmp_path: Path, branch: str) -> None:
                  ["push", "-q", "origin", "main"]):
         subprocess.run(["git", *step], cwd=checkout, check=True, capture_output=True,
                        stdin=subprocess.DEVNULL, timeout=60)
+    pr_path = env.repo.bin / ("pr-" + branch.replace("/", "-") + ".json")
+    if pr_path.exists():
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=checkout, check=True,
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                timeout=60).stdout.strip()
+        message = subprocess.run(["git", "show", "-s", "--format=%B", "HEAD"], cwd=checkout, check=True,
+                                 capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                 timeout=60).stdout
+        pr = json.loads(pr_path.read_text("utf-8"))
+        pr.update(state="MERGED", mergedAt=merged_at,
+                  mergeCommit={"oid": commit, "message": message},
+                  mergedBy={"__typename": "User", "login": "owner"})
+        if missing_body:
+            pr["body"] = None
+        pr_path.write_text(json.dumps(pr), "utf-8")
     (env.repo.bin / ("merged-" + branch.replace("/", "-"))).write_text(head, "utf-8")
     (env.repo.bin / "last-merged").write_text(branch, "utf-8")
 
 
-def _setup_two_part_story(env, key: str = "SHOP-1", plan: str = TWO_PART_PLAN) -> Path:
+def _setup_two_part_story(env, key: str = "SHOP-1", plan: str = TWO_PART_PLAN, *, fresh: bool = False) -> Path:
     env.approve_working_build()
+    if fresh:
+        approved_constitution(env.repo)
     env.commit(env.repo.path, "plans/roadmap.json", json.dumps({"items": [{"key": key, "title": "Two-part story"}]}),
                "Add story to roadmap")
     env.repo.git("push", "-q", "origin", "main")
     folder = env.tmp / f"repo-story-{key}"
-    env.repo.git("worktree", "add", "-q", "-b", f"story/{key}", str(folder))
-    env.commit(folder, f".factory/stories/{key}/story.json",
-               json.dumps({"key": key, "title": "Two-part story", "status": "planning", "branch": f"story/{key}"}),
-               f"Start {key}")
+    if fresh:
+        started = env.repo.forge("story", "new", key, "Two-part story")
+        assert started.returncode == 0, started.stderr
+    else:
+        env.repo.git("worktree", "add", "-q", "-b", f"story/{key}", str(folder))
+        env.commit(folder, f".factory/stories/{key}/story.json",
+                   json.dumps({"key": key, "title": "Two-part story", "status": "planning", "branch": f"story/{key}"}),
+                   f"Start {key}")
     env.commit(folder, f"plans/{key}.md", plan, f"Write {key} plan")
     doc_hash = env.repo.git("hash-object", f"plans/{key}.md", cwd=folder)
     env.commit(folder, f"plans/{key}.read.md",
@@ -377,6 +527,136 @@ def _approve(env, folder: Path, plan: str, claude_payload, monkeypatch) -> None:
                              {"plan": plan_text, "isAgent": False}, cwd=folder)
     approved = env.repo.forge("hook", "approval", input=json.dumps(payload), cwd=folder)
     assert approved.returncode == 0, approved.stderr
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("choice,earlier,signed_in", [
+    ("repo", "codex", True),
+    ("clone", "antigravity", True),
+    ("item", "antigravity", False),
+])
+def test_7_runner_uses_independent_reviewer_or_reports_blocker(
+        land, tmp_path, monkeypatch, choice, earlier, signed_in):
+    _install_multi_gh(land, tmp_path)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    settings = 'tools = "both"\nmerge = "agent"\n'
+    _agent(land, settings + (f'reviews = "{earlier}"\n' if choice == "repo" else ""))
+    if choice == "clone":
+        land.repo.write("forge.local.toml", f'reviews = "{earlier}"\n')
+    reply = json.dumps({"loggedIn": signed_in})
+    _install(land.repo.bin, "claude", f"#!{sys.executable}\nprint({reply!r})\n")
+    repo = land.repo
+    started = repo.forge("fix", "start", "Tidy the readme", "--slug", "tidy-readme",
+                         "--done", "The readme opens with a greeting")
+    assert started.returncode == 0, started.stdout + started.stderr
+    folder = tmp_path / "repo-fix-tidy-readme"
+    path = ".factory/fixes/tidy-readme.json"
+    state = json.loads((folder / path).read_text("utf-8"))
+    state.update(status="working", worker=earlier)
+    if choice == "item":
+        state["reviewer"] = earlier
+    land.commit(folder, path, json.dumps(state), "Record the first builder")
+    if earlier != "codex":
+        land.commit(folder, path, json.dumps({**state, "worker": "codex"}), "Switch builders")
+    land.commit(folder, "README.md", "Hello.\n",
+                "Add the greeting\n\nProof list:\n- Done when: check: read the greeting")
+    land.reviews(CLEAN)
+
+    with monkeypatch.context() as start:
+        start.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
+    # The lock file can exist before the runner acquires the lock.
+    _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path),
+              timeout=45, detail=lambda: _runner_log(land))
+    engines = [args[args.index("--engine") + 1]
+               for args in (call["args"] for call in land.review_calls())]
+    merged = land.repo.bin / "merged-fix-tidy-readme"
+    if signed_in:
+        assert engines == ["claude"], _runner_log(land)
+        assert merged.exists(), _runner_log(land)
+    else:
+        assert not engines and not merged.exists()
+        shown = land.repo.forge("next", "--wait", timeout=15)
+        assert shown.returncode == 0, shown.stderr
+        assert "Antigravity built tidy-readme" in shown.stdout
+        assert "No independent reviewer is signed in" in shown.stdout
+        assert "forge close tidy-readme --reviewer" in shown.stdout
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("case", ["agent", "human", "outside_current_items"])
+def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, monkeypatch):
+    _install_multi_gh(land, tmp_path)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if case == "agent" else "0.5")
+    _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
+    repo = land.repo
+
+    older = "a-unready"
+
+    def fix(slug):
+        # Either ready change can land first. Each changes test setup, so the next
+        # merge must pick up that setup and cannot reuse the earlier checks.
+        file = f"{slug}/conftest.py" if case == "agent" and slug != older else f"{slug}.md"
+        started = repo.forge("fix", "start", f"Add {slug}", "--slug", slug,
+                             "--done", f"Add {file}")
+        assert started.returncode == 0, started.stdout + started.stderr
+        land.commit(tmp_path / f"repo-fix-{slug}", file, f"# {slug}\n",
+                    f"Add a file\n\nProof list:\n- Done when: check: read {file}")
+
+    # An older ready fix still has its close receipt but is outside the runner's work window.
+    ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
+    fix(older)
+    with monkeypatch.context() as dated:
+        if case == "outside_current_items":
+            dated.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+        for slug in ready:
+            fix(slug)
+            land.reviews(CLEAN)
+            closed = land.close(slug)
+            assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+    if case == "agent":
+        _pause_ready_push(land, tmp_path, ready, older)
+    land.reviews(*([CLEAN] * 6))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert repo.forge("lanes").returncode == 0
+
+    def log():
+        return _runner_log(land)
+
+    if case == "human":
+        _wait_for(lambda: all(f"{slug} is ready; a human merges" in log()
+                              for slug in (older, *ready)), timeout=90, detail=log)
+        for slug in (older, *ready):
+            _human_merge(land, tmp_path, f"fix/{slug}")
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+    else:
+        if case == "agent":
+            passes = repo.bin / "catch-up-passes"
+            try:
+                _wait_for((repo.bin / "catch-up-paused").exists, timeout=90, detail=log)
+                assert repo.forge("lanes").returncode == 0
+                # Allow an in-flight pass to finish and the wake to trigger a scan.
+                completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
+                _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 2,
+                          timeout=90, detail=log)
+            finally:
+                (repo.bin / "resume-catch-up").touch()
+        # The lock file can exist before the runner acquires the lock.
+        _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
+        order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
+        branches = [json.loads(line) for line in order]
+        if case == "agent":
+            first_launch = repo.bin / "merges-before-unready-start"
+            assert first_launch.exists(), f"The runner never started {older}.\n{log()}"
+            merged_before_launch = {json.loads(line) for line in first_launch.read_text("utf-8").splitlines()}
+            assert {f"fix/{slug}" for slug in ready} <= merged_before_launch, (
+                f"The runner started {older} before all ready changes merged.\n{log()}"
+            )
+            assert set(branches[:-1]) == {f"fix/{slug}" for slug in ready}, log()
+            assert branches[-1] == f"fix/{older}", log()
+        else:
+            assert branches == [f"fix/{older}"], log()
 
 
 @pytest.mark.platform
@@ -541,9 +821,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert done.returncode == 0, done.stderr
         _wait_for(lambda: (land.repo.bin / "merged-fix-retry-fix").exists() and _runner_exited(tmp_path))
         log = _runner_log(land)
-        # Prove the first land run failed with GitHub unavailable and a second land run succeeded.
-        assert log.count("Building retry-fix.") >= 2 or log.count("Closing retry-fix.") >= 2, log
-        assert "GitHub did not answer" in log or "error connecting to" in log, log
+        # The first land run stops at the queue lookup before it can build.
+        assert "GitHub did not answer" in log and "Building retry-fix." in log, log
+        assert log.index("GitHub did not answer") < log.index("Building retry-fix."), log
         return
 
     if case == "failed_land_no_restart_loop":
@@ -553,7 +833,9 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         done = land.repo.forge("fix", "start", "Failing fix", "--done", "Stops cleanly", "--slug", "fail-once")
         assert done.returncode == 0, done.stderr
-        _wait_for(lambda: _runner_exited(tmp_path))
+        # The runner creates its lock file before acquiring the lock.
+        _wait_for(lambda: "Stopped: fail-once needs you." in _runner_log(land)
+                  and _runner_exited(tmp_path), detail=lambda: _runner_log(land))
         assert len(calls(land.repo.bin / "claude-sdk-calls.jsonl")) == 1
         return
 
@@ -654,7 +936,7 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     # two_part_agent_merge: approve via forge hook approval, runner starts & merges both in order.
     _agent(land)
-    folder = _setup_two_part_story(land)
+    folder = _setup_two_part_story(land, fresh=True)
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
     _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
     _wait_for(lambda: (land.repo.bin / "merged-task-SHOP-1-TWO").exists() and _runner_exited(tmp_path), timeout=45.0)
@@ -662,3 +944,7 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
     assert order == ["task/SHOP-1-ONE", "task/SHOP-1-TWO"]
     assert not (tmp_path / "repo-SHOP-1-ONE").exists()
     assert not (tmp_path / "repo-SHOP-1-TWO").exists()
+    assert not folder.exists()
+    land.repo.git("fetch", "-q", "origin", "main")
+    landed = json.loads(land.repo.git("show", "origin/main:.factory/stories/SHOP-1/story.json"))
+    assert landed["human_touches"] == 1

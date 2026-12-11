@@ -28,8 +28,7 @@ run in the cold reads, the review's Simpler rule, the functional check and the c
 6. **One home per fact.** Store each piece of data once; everything else reads or derives it.
    Before adding a table, field, cache, export or sync, name the record that already holds it.
 7. **The simplest UI.** One path per job, with the fewest screens, fields, clicks and choices, and
-   native controls first. impeccable shapes the visual design and checks it before a demo;
-   emil-design-eng makes interaction feel deliberate on every UI, including prototypes.
+   native controls first.
 8. **Measure then check back.** Success means the client's number moved, not that a feature
    shipped. Every spec has a metric, baseline, target and check date. At the check-back the choice
    is to stop, change the slice or remove it; adding more is never the default.
@@ -66,10 +65,6 @@ known limit with a `ponytail: <limit>, <upgrade path>` comment, so it reads as i
   value works. A new reader can answer "where does X come from?" and "what can change X?" in about
   30 seconds. Keep structure a real concern requires below. Review reports reader load under its
   Simpler rule and normal Gain/Work/Harm bar, not as a P1 Standard finding on its own.
-- **Turn the task into checks first.** A Done-when item that changes runtime behaviour becomes one
-  end-to-end test at the boundary the user touches, and a settings, docs, deletion or test-only item
-  is proven by the check the item names; a bug becomes a test that fails before the fix. Then make
-  them pass.
 - **Fix the root cause.** Reproduce the bug before you change the code. Find the first place the
   code goes wrong. Fix it in the shared function that every affected caller uses. Check sibling
   callers for the same fault. A guard is a fix only when it handles a valid state.
@@ -224,20 +219,25 @@ A Python app writes these names in snake_case (payment_transaction, created_at_u
 - React with Vite. TanStack Query holds server data; `useState` holds local state; anything a
   shared link should reproduce lives in the URL. Start with a router for the app shell, sign-in,
   protected routes, and 404/403 pages.
-- Tailwind with shadcn/ui components, which are accessible by default. impeccable and
-  emil-design-eng are required for every UI, prototypes included. impeccable owns layout, type,
-  colour, states, copy and the checking pass: shape before building, then audit and polish before
-  a demo. Run emil-design-eng's review checklist inside impeccable's one batched inspection;
-  allow at most one more checking round. Invoke emil-design-eng with a specific task, never bare.
-  It owns press feedback, easing, durations, popovers, tooltips, drag and when not to animate.
-- Stagger only when a list appears as a list. Keep routine app-screen motion under 300 ms; a longer
-  duration belongs only to one authored landing-page moment. Content is visible by default and
-  enters with `@starting-style` or transitions, never hidden until a script runs. Share one
-  ease-out token, `cubic-bezier(0.23, 1, 0.32, 1)`. Use CSS or the Web Animations API first; add
-  Motion only when a Done-when item needs springs or drag. Treat prototypes as app UI in
-  impeccable's Operate mode, where Emil's restraint wins over bold effects. Popovers scale from
-  their trigger with shadcn/Radix's transform-origin variable. Do not animate keyboard-driven or
-  very frequent actions.
+- Tailwind with shadcn/ui components, which are accessible by default.
+- impeccable owns visual design. Shape before building, then audit and polish in one batched
+  inspection before a demo, with at most one more round. App screens and prototypes use
+  impeccable's Operate mode. On those screens, do not run impeccable's `bolder`, `delight`,
+  `overdrive` or `colorize` steps. Set aside these craft-floor instructions: blur, backdrop-filter,
+  clip-path and mask as motion; theming the caret, selection and scrollbars; sourcing and
+  self-hosting a display face; and "when torn between refined and committed, commit". Keep
+  visible focus rings and tabular numerals.
+- On every UI change, use emil-design-eng's Before/After/Why review table for UI review notes
+  and apply its "Should this animate at all?" frequency table. Run the review table during
+  impeccable's batched inspection. Use the rest when it helps with a specific interaction task.
+- Stagger only when a list appears as a list. Emil's duration table allows modals and drawers
+  up to 500 ms. On app screens the close check takes precedence, so all motion stays under 300 ms.
+  Longer timing is reserved for one authored landing-page moment. Keep content visible by default
+  and enter with `@starting-style` or transitions. Share one ease-out token,
+  `cubic-bezier(0.23, 1, 0.32, 1)`. Use CSS or the Web Animations API first. Use Motion only when
+  a Done-when item needs springs or drag. Scale popovers from their trigger with shadcn/Radix's
+  transform-origin variable. Skip animation on keyboard-driven or very frequent actions.
+  Check the phone layout at 375 pixels.
 - Every view that loads data handles loading, error and empty. The error says what to do next;
   the empty state says what the screen is for.
 - Forms use shadcn Form with react-hook-form and zod, reusing shared validators and showing API

@@ -466,7 +466,7 @@ def test_4_clients_get_the_constitution_guide(repo, gh, tmp_path, adoption):
 
     for host in (".claude", ".codex"):
         skills = top / host / "skills/forge"
-        guide = " ".join((skills / "SKILL.md").read_text("utf-8").split())
+        guide = " ".join((skills / "plan-reference.md").read_text("utf-8").split())
         for sentence in GUIDE_SENTENCES:
             assert " ".join(sentence.split()) in guide
         assert "## Constitution defaults" in (skills / "fde.md").read_text("utf-8")

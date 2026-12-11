@@ -1,43 +1,20 @@
 """Client apps receive the pinned security check and its consent rule."""
-import shutil
-import subprocess
-import sys
-
 import pytest
 
-from conftest import ROOT, FORGE_SHIM, _install
-from test_setup import _fresh_client, _version
+from conftest import ROOT
+from test_setup import _fresh_client
 
 STORY = "FORGE-SECAUDIT-1"
 SOURCE = ROOT / "src/forge/templates/skills/security-audit"
 
 
-# Test-audit: real init and earlier-release sync protect delivery and exclusions.
+# Test-audit: real init protects delivery and exclusions.
 # Missing shipping or copied upstream tests fail here; existing inventories do
 # not cover this skill. No production seam is needed.
-@pytest.mark.parametrize("setup", ["new", "previous release"])
+@pytest.mark.parametrize("setup", ["new"], ids=["new"])
 def test_1_clients_receive_security_audit(repo, gh, tmp_path, setup):
-    if setup == "new":
-        client, made = _fresh_client(repo, gh, tmp_path)
-    else:
-        old = tmp_path / "previous-release"
-        shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
-        (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
-        _install(repo.bin, "old-forge", FORGE_SHIM.format(python=sys.executable, src=str(old / "src")))
-        gh.respond("api", stdout="{}")
-        made = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "init",
-                               "--test", "echo ok", "--checks", "tests",
-                               "--interfaces", "api/routes/**", "--approver", "Owner",
-                               "--merger", "Owner"], cwd=repo.path, capture_output=True, text=True)
-        client = repo.path.parent / "repo-fix-adopt-forge"
+    client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
-    if setup != "new":
-        assert not (client / ".codex/skills/security-audit").exists()
-        config = client / "forge.toml"
-        config.write_text(config.read_text(encoding="utf-8").replace(
-            'version = "v1.2.2"', f'version = "{_version(repo)}"'), encoding="utf-8")
-        synced = repo.forge("sync", cwd=client)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".claude", ".codex"):
         folder = client / host / "skills/security-audit"
         assert (folder / "SKILL.md").is_file()

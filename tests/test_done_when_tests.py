@@ -363,7 +363,7 @@ def test_2_close_refuses_a_done_when_line_without_a_passing_test(env, monkeypatc
     elif case == "docs-only":
         _local_close_without_test_command(env)
         item, _ = _start_fix_without_proof(env, {"README.md": "Hello, readers.\n"})
-        expected = "Done-when proof: The fix's Done-when line names no test in the Proof list."
+        expected = "- Done when: check: <what you checked and found>"
     elif case == "docs-pytest-not-run":
         _local_close_with_pytest(env)
         for path, text in _greeting_files().items():

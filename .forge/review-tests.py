@@ -240,18 +240,18 @@ def javascript_tests(changed: list[str]) -> bool:
         for name in changed)
 
 
-def test_files(top: Path, base: str, excludes: list[str], *, head: str = "HEAD") -> tuple[bool, list[str]]:
+def test_files(top: Path, base: str, excludes: list[str], *, head: str = "HEAD") -> bool:
     """Narrow CI for runnable JavaScript tests or independent Python test files."""
     paths = subprocess.run([shutil.which("git") or "git", "diff", "--name-only", "-z",
                             "--no-renames", f"{base}...{head}", "--", ".", *excludes],
                            cwd=top, check=True, capture_output=True, text=True).stdout
     changed = list(filter(None, paths.split("\0")))
     if javascript_tests(changed):
-        return True, []
+        return True
     if not changed or any(not (Path(name).name.startswith("test_") or name.endswith("_test.py"))
                           or not name.endswith(".py") or not (top / name).is_file()
                           for name in changed):
-        return False, []
+        return False
     tests = [top / name for name in run("git", "ls-files", "-z").split("\0")
              if name.endswith(".py") and (Path(name).name.startswith("test_")
                                           or name.endswith("_test.py")
@@ -259,14 +259,31 @@ def test_files(top: Path, base: str, excludes: list[str], *, head: str = "HEAD")
              and (top / name).is_file()]
     changed_tests = {top / name for name in changed}
     if any(test_readers(tests, {path}) != {path} for path in changed_tests):
-        return False, []
-    platform = []
+        return False
+    # Invalid Python must keep the full test run.
     for name in changed:
-        tree = ast.parse((top / name).read_text("utf-8-sig"))
-        if any(isinstance(node, ast.Attribute) and ast.unparse(node) == "pytest.mark.platform"
-               for node in ast.walk(tree)):
-            platform.append(name)
-    return True, platform
+        ast.parse((top / name).read_text("utf-8-sig"))
+    return True
+
+
+def shared_input(name: str) -> bool:
+    path = Path(name)
+    return (
+        "templates" in path.parts[:-1]
+        or name in {".github/workflows/forge.yml", ".forge/always-tests.txt"}
+        or path.name in {
+            "forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
+            "pnpm-workspace.yaml", "nx.json", "turbo.json",
+            "pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock",
+            "bun.lock", "bun.lockb", "uv.lock", "poetry.lock", "Pipfile.lock",
+            "pytest.ini", "setup.cfg", "tox.ini",
+            ".gitignore", ".dockerignore", ".ignore", ".npmignore", ".eslintignore", ".prettierignore",
+        }
+        or bool(re.fullmatch(
+            r"requirements.*\.txt|tsconfig.*\.json|"
+            r"(?:vite|vitest|playwright|jest|cypress|webpack|rollup|rspack|babel)\.config\.(?:[cm]?[jt]s|json)",
+            path.name))
+    )
 
 
 def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
@@ -278,13 +295,7 @@ def small_change(base: str, excludes: list[str], tests_only: bool) -> bool:
     for name in filter(None, changed):
         if js_only and name.startswith((".factory/", "plans/")):
             continue
-        path = Path(name)
-        if (name.startswith((".github/workflows/", ".forge/"))
-                or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml",
-                                 "Pipfile", "pnpm-workspace.yaml", "nx.json", "turbo.json"}
-                or (re.search(r"(^|[.-])(lock|config)([.-]|$)", path.name)
-                    and not (js_only and path.suffix in {".js", ".jsx", ".ts", ".tsx"}))
-                or re.fullmatch(r"requirements.*\.txt|tsconfig.*\.json", path.name)):
+        if name.startswith((".github/workflows/", ".forge/")) or shared_input(name):
             return False
     if js_only:
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
@@ -442,20 +453,26 @@ if sys.argv[1:2] == ["status"]:
 docs_only = False
 docs_tests = False
 plan_tests = False
-tests_only, platform_files = False, []
 one_group = False
+shared_inputs = False
 records_only = "--records-only" in sys.argv[1:]
 parent_conclusion = ""
 failed_parent = False
 try:
+    if (not records_only and os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+            and os.environ.get("BASE_SHA")):
+        revision = f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}"
+        changed = run("git", "diff", "--name-only", "-z", "--no-renames", revision)
+        shared_inputs = any(shared_input(name) for name in filter(None, changed.split("\0")))
     # Sync copies close's classifier and supplies its Git path exclusions.
-    if not records_only and os.environ.get("BASE_SHA") and os.environ.get("DOCS_ONLY_EXCLUDES"):
+    if (not records_only and not shared_inputs and os.environ.get("BASE_SHA")
+            and os.environ.get("DOCS_ONLY_EXCLUDES")):
         # Local test selection includes incoming merges. CI covers main separately.
         # Ask about the pull request's own branch, not Actions' merge result.
         merged = run("git", "rev-list", "--merges",
                      f"{os.environ['BASE_SHA']}..{os.environ['HEAD_SHA']}")
-        tests_only, platform_files = test_files(Path.cwd(), os.environ["BASE_SHA"],
-                                                json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
+        tests_only = test_files(Path.cwd(), os.environ["BASE_SHA"],
+                                json.loads(os.environ["DOCS_ONLY_EXCLUDES"]))
         one_group = small_change(os.environ["BASE_SHA"],
                                  json.loads(os.environ["DOCS_ONLY_EXCLUDES"]), tests_only)
         documentation = only_docs(Path.cwd(), os.environ["BASE_SHA"],
@@ -467,13 +484,12 @@ try:
             one_group = True
         elif docs_only and required_tests(Path.cwd()):
             docs_tests = True
-            docs_only, tests_only = False, True
+            docs_only = False
             one_group = True
         cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
         place = cfg.get("test_place", "ci" if any(
             check != "forge-pr-check" for check in cfg.get("checks", [])) else "local")
         if merged and place == "local":
-            tests_only, platform_files = False, []
             one_group = plan_tests
         if cfg.get("test_select") == "small":
             fast = cfg.get("fast_test", "").strip()
@@ -491,6 +507,10 @@ try:
                             one_group = short_pytest_selection(os.environ["BASE_SHA"], cfg)
                 except (ImportError, subprocess.CalledProcessError, ValueError, OSError):
                     one_group = False  # Unavailable estimates keep the normal groups.
+        if one_group and cfg.get("repo") == "forge-source":
+            # Forge's grouped run selects by the release test map, which one group never reads.
+            one_group = not any(re.fullmatch(r"src/forge/.*\.py", name) for name in run(
+                "git", "diff", "--name-only", "--no-renames", f"{os.environ['BASE_SHA']}...HEAD").splitlines())
     # An earlier docs-only run could have skipped the named test.
     parent_conclusion = "" if docs_only or plan_tests else reuse()
     if records_only:
@@ -511,10 +531,8 @@ with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
     if docs_only:
         output.write("docs-only=true\n")
     output.write(f"docs-tests={str(docs_tests).lower()}\n")
-    output.write(f"test-only={str(tests_only).lower()}\n")
     output.write(f"one-group={str(one_group).lower()}\n")
-    output.write(f"platform-files={json.dumps(platform_files)}\n")
-    output.write(f"run-windows={str(not tests_only or bool(platform_files)).lower()}\n")
+    output.write(f"shared-inputs={str(shared_inputs).lower()}\n")
 print("Earlier tests did not pass; only close records changed." if failed_parent else
       "docs only: tests skipped" if docs_only else
       "Earlier tests passed; only close records changed." if passed else "Run the test suite.")

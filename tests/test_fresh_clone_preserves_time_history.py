@@ -4,12 +4,15 @@ Audit: existing history proofs retain the original logs. This uses real closes,
 a remote clone and a real squash; only GitHub and the reviewer are external fakes.
 """
 import re
+from datetime import datetime, timezone
 
 import pytest
 
 from test_close import CLEAN, body, env, finding, report  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_last_task_records_story_outcome import github_merge
+from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_story import hook
 from test_worker import install_claude
 
 STORY = "FIX-WHERE-TIME-WENT"
@@ -17,7 +20,8 @@ STORY = "FIX-WHERE-TIME-WENT"
 
 @pytest.mark.parametrize("previous", [False], ids=["new-client"])
 @pytest.mark.parametrize("checkpoint", [True], ids=["recorded-checkpoint"])
-def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(env, previous, checkpoint):
+def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
+        env, previous, checkpoint, claude_payload):
     client(env, previous)
     version = env.repo.forge("--version").stdout.split()[-1]
     env.commit(env.repo.path, "forge.toml", f'version = "{version}"\nstage = "live"\n'
@@ -25,7 +29,12 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(env, p
                'checks = ["tests", "forge-pr-check"]\n'
                'models.build = { model = "opus", effort = "high" }\n')
     env.repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix()
+    item, where = start_tracked_fix(env)
+    question = {"questions": [{"question": "Which label?", "options": [{"label": "Basket"}]}]}
+    answer = claude_payload("PostToolUse", "AskUserQuestion", question,
+                            {"answers": {"Which label?": "Basket"}}, cwd=where)
+    for _ in range(2):
+        assert hook(env.repo, answer).returncode == 0
     install_claude(env.repo)
     worked = env.repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr
@@ -79,11 +88,8 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(env, p
         if command == "merge":
             # Supply the fetched body independently to guard merge's own refresh path.
             # The resumed close above produced the real ready receipt in the fresh clone.
-            github_merge(env, f"fix/{item}")
-            gh = env.repo.bin / "gh"
-            source = gh.read_text("utf-8")
-            gh.write_text(source.replace('"isDraft": False',
-                                        f'"isDraft": False, "body": {published!r}'), "utf-8")
+            github_merge(env, f"fix/{item}", body=published,
+                         merged_at=datetime.now(timezone.utc).isoformat())
             merged = env.repo.forge("merge", item)
             assert merged.returncode == 0, merged.stdout + merged.stderr
             refreshed = body(env.gh_calls("pr", "edit")[-1])
@@ -97,6 +103,7 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(env, p
         assert earlier_round in managed
         assert managed.count("Round 1:") == managed.count("Round 2:") == 1
         assert managed.count("## How it went") == 1
+        assert managed.count("Human touches: 1\n") == 1
         assert "Keep the basket label clear" in managed
         if checkpoint:
             # Shared intervals retain earlier work; later CI and idle time update the single total.

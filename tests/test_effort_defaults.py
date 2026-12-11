@@ -25,8 +25,7 @@ def _new_repos_start_low(env, tmp_path):
         for family, model in (("codex", "gpt-6.2-sol"), ("claude", "claude-sonnet-5-5")):
             assert models[kind][family]["model"] == model
             assert models[kind][family]["effort"] == "low"
-    for kind in ("grill", "review"):
-        assert models[kind]["claude"] == {"model": "claude-sonnet-5-5", "effort": "high"}
+    assert models["grill"]["claude"] == {"model": "claude-sonnet-5-5", "effort": "high"}
     repo.path = client
     # Select the test's tool through the clone-local override. Keep init's actual
     # defaults in forge.toml and avoid a settings commit on an unregistered branch.

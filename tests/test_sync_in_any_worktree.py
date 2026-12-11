@@ -34,7 +34,8 @@ def test_1_sync_writes_generated_files_while_two_worktrees_hold_one_spec(
     expected = {line[6:] for line in control_sync.stdout.splitlines() if line.startswith("Wrote ")}
     assert "Warning" not in control_sync.stdout
     assert {".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md", ".codex/hooks.json",
-            ".claude/settings.json", ".github/workflows/forge.yml"} < expected
+            ".claude/settings.json", ".github/workflows/forge.yml",
+            ".github/workflows/forge-review.yml"} < expected
     repo.git("worktree", "remove", "--force", str(control))
     repo.git("branch", "-D", "fix/control")
     # An earlier release kept the reader chat only on this machine.

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_close.py\tThe dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 503,
+      "text": "The dismissal test expects a new defect to reuse finding number 1 after Forge assigns it number 2.",
+      "from": "worker",
+      "item": "accept-continues-into-close-after-saving",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-12"
+    }
+  ]
+}

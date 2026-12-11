@@ -12,15 +12,16 @@ import json
 import os
 import re
 import sys
+import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, design, machine, repo, story
+from forge import __version__, agychat, design, machine, owner_touches, repo, story, task
 
 REFUSALS = {
-    "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. Please "
-                     "approve this plan in Claude Code or Codex.",
-                     "open the same repo in Claude Code or Codex and run forge next"),
+    "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "
+                     "Run forge next, then approve the plan in your own terminal.", ""),
     "dropped": ("{key} is dropped. Bring it back before approving it.", "forge story drop {key} --undo"),
     "bad_payload": ("The hook input is not a JSON object.", "forge doctor"),
     "bad_line": ("The approval line must read approve <KEY> <6-character code>.", "forge next"),
@@ -64,6 +65,92 @@ def codex_guidance(shown: str, key: str, digest: str) -> list[str]:
     ]
 
 
+def guidance(top: Path, key: str, title: str, digest: str, text: str) -> list[str]:
+    why = story._text(last_refusal(top)).strip().rstrip(".")  # pyright: ignore[reportPrivateUsage]
+    shown = f"plans/{key}.md" + (" from its title down to ## For the builders"
+                                 if story.BUILDERS.search(text) else "")
+    waiting = f"{title} is waiting for approval" + (f" (the last answer was not recorded: {why})." if why else ".")
+    terminal = (f"Next: Show {shown} in its story worktree. "
+                f"Ask the owner to type in their terminal: forge story approve {key}")
+    if agychat.here():
+        return [waiting, terminal]
+    return [waiting,
+            f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
+            *codex_guidance(shown, key, digest), terminal]
+
+
+def handoff_path(top: Path, key: str) -> Path:
+    return repo.forge_dir(top) / f"approval-offered-{key}.txt"
+
+
+def _title(doc: str, key: str) -> str:
+    heading = re.search(r"^# (.+)$", doc, re.M)
+    return heading[1] if heading else key
+
+
+def _changed_at(path: Path) -> str:
+    changed = datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+    today = datetime.now().astimezone().date()
+    day = ("today" if changed.date() == today else "yesterday"
+           if changed.date() == today - timedelta(days=1) else changed.strftime("%Y-%m-%d"))
+    return f"{day} {changed:%H:%M}"
+
+
+def terminal(args: Any) -> int:
+    if (not sys.stdin.isatty() or not sys.stdout.isatty()
+            or any(name in os.environ for name in ("ANTIGRAVITY_CONVERSATION_ID", "CLAUDECODE",
+                                                  "CODEX_THREAD_ID", "FORGE_WORKER", "FORGE_RUNNER"))):
+        raise repo.Refused("Only a person can approve, in their own terminal. Nothing changed.", "")
+    top, key = repo.root(), args.item.upper()
+    waiting = {}
+    for name, folder in story.stories_here(top).items():
+        if waiting_digest(name, folder):
+            waiting[name] = folder
+    if key not in waiting:
+        titles = [_title(story._text(folder / "plans" / f"{name}.md"), name)  # pyright: ignore[reportPrivateUsage]
+                  for name, folder in sorted(waiting.items())]
+        raise repo.Refused(f"No plan waits for approval under {key}. Plans waiting: "
+                           + (", ".join(titles) if titles else "none") + ".", "")
+    path = waiting[key]
+    plan = path / "plans" / f"{key}.md"
+    doc = story._text(plan)  # pyright: ignore[reportPrivateUsage]
+    digest = story.approval_hash(doc)
+    stale = ("The plan changed while you were approving it. Nothing changed. "
+             "Run the approval command again to read the current plan.")
+    if digest is None or digest != waiting_digest(key, path):
+        raise repo.Refused(stale, "")
+    _, rounds = _eligible(key, path, doc)
+    changed = _changed_at(plan)
+    offered = story._text(handoff_path(top, key)).strip()  # pyright: ignore[reportPrivateUsage]
+    parts = len(story.parse(doc)["tasks"])
+    print(f"{_title(doc, key)}\nRead cold {rounds} {'time' if rounds == 1 else 'times'} · last changed {changed}")
+    sections = story.sections(doc)
+    for name in story.APPROVED:
+        print(f"\n{name}\n{sections[name].strip()}")
+    if offered and offered != digest:
+        print(f"\nThis plan changed at {changed}, after it was shown to you. Read it again above.")
+    try:
+        yes = input(f"\nApprove this plan? Forge then starts building its {parts} "
+                    f"{'part' if parts == 1 else 'parts'}. [y/N] ").strip().casefold()
+    except (EOFError, KeyboardInterrupt):
+        yes = ""
+    if yes not in ("y", "yes"):
+        raise repo.Refused("Approval cancelled. Nothing changed.", "")
+    with repo.command_cache():
+        current = story._text(plan)  # pyright: ignore[reportPrivateUsage]
+        if story.approval_hash(current) != digest or waiting_digest(key, path) != digest:
+            raise repo.Refused(stale, "")
+        folder, rounds = _eligible(key, path, current)
+        state = repo.read_state(key, path) or {}
+        if waiting_digest(key, path) != digest:
+            raise repo.Refused(stale, "")
+        event = uuid.uuid4().hex
+        _save_approval(key, path, current, digest, state, folder, rounds, "terminal", event, event, event)
+    last_refusal(top).unlink(missing_ok=True)
+    print("Approved. Forge builds in the background and tells you when something needs you.")
+    return 0
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     from forge import sync
 
@@ -96,14 +183,36 @@ def hook(args: Any) -> int:
         try:
             _approve(top, payload, tool)
         except repo.Refused as refusal:
-            if answered and refusal.entry is not REFUSALS["dropped"] and not _antigravity_input(payload):
-                _touch(top)
             last_refusal(top).write_text(str(refusal).partition("\nNext: ")[0], encoding="utf-8")
             raise
         last_refusal(top).unlink(missing_ok=True)
     elif not _antigravity_input(payload):
-        _touch(top)
+        _touch(top, payload)
     return 0
+
+
+def author(top: Path, key: str) -> dict[str, str] | None:
+    """The approval commit's own author, independent of the plan's assignee."""
+    def read():
+        log = repo.git("log", "--all", "--format=%x00%aN%x00%aE%x00", "-F",
+                       "--grep=Approve the plan: ", "--name-only", "--", ".factory/stories", cwd=top).split("\0")[1:]
+        found = {}
+        for name, email, paths in zip(log[::3], log[1::3], log[2::3]):
+            for rel in paths.splitlines():
+                found.setdefault(rel, {"name": name, "email": email})
+        return found
+    return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
+
+
+def runner_is_approver(top: Path, key: str, approval: dict[str, Any]) -> bool:
+    if login := approval.get("login"):
+        return (task.github_login(top) or "").casefold() == login.casefold()
+    if not approval or not (person := author(top, key)):
+        return False
+    # Earlier approvals have no GitHub login. Git already records who approved the plan.
+    identity = repo.run("git", "var", "GIT_AUTHOR_IDENT", cwd=top)
+    email = re.search(r"<([^<>]+)> \d+ [+-]\d+", identity.stdout)
+    return bool(email and email[1].casefold() == person["email"].casefold())
 
 
 def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
@@ -208,30 +317,45 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
     if not matches:
         repo.refuse(REFUSALS["no_match"])
     key, path, digest, state = matches[0]
-    pinned = repo.config(path)["version"]
     story_used = repo.forge_dir(path) / "approvals" / marker
     if story_used.exists():
         repo.refuse(REFUSALS["replay"])
     doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
+    folder, rounds = _eligible(key, path, doc)
+    _save_approval(key, path, doc, digest, state, folder, rounds, runtime, session, event,
+                   marker, chat_used, story_used)
+
+
+def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, int]:
     folder = design.check(path, doc)
     story.check_read(key, path)
     if repo.is_prototype(path):
         repo.refuse(REFUSALS["no_signoff"])
     notes = story._record(story._text(path / "plans" / f"{key}.read.md"))[0]  # pyright: ignore[reportPrivateUsage]
     # The round it passed, so the story keeps needing a passing round even if its notes go.
+    return folder, int(notes.get("round") or 1)
+
+
+def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str, Any],
+                   folder: str | None, rounds: int, runtime: str, session: str, event: str,
+                   marker: str, *markers: Path) -> None:
+    pinned = repo.config(path)["version"]
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
                 "runtime": runtime, "session": session, "event": event,
-                "round": int(notes.get("round") or 1)}
-    state.update(status="approved", approval=approval, touches=state.get("touches", 0) + 1)
+                "round": rounds}
+    if login := task.github_login(path, warn=False):
+        approval["login"] = login
+    state.update(status="approved", approval=approval)
+    owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)
-    heading = re.search(r"^# (.+)$", doc, re.M)
-    title = heading[1] if heading else key
+    title = _title(doc, key)
     repo.commit_state(f"Approve the plan: {title}", f"plans/{key}.md", f"plans/{key}.read.md", rel,
                       *([folder] if folder else []), top=path)
-    for used in dict.fromkeys((chat_used, story_used)):
+    for used in dict.fromkeys(markers):
         used.parent.mkdir(exist_ok=True)
         used.write_text(json.dumps(approval), encoding="utf-8")
-    print(f"Recorded the approval of {title}.")
+    if runtime != "terminal":
+        print(f"Recorded the approval of {title}.")
     # A version mismatch warns only after the approval is recorded.
     if pinned.removeprefix("v") != __version__:
         from forge import upgrade
@@ -349,13 +473,16 @@ def _asks_approval(payload: dict[str, Any]) -> bool:
         for question in questions)
 
 
-def _touch(top: Path) -> None:
+def _touch(top: Path, payload: dict[str, Any]) -> None:
     """Add a human touch to the story, task or fix this checkout works on; elsewhere, nothing."""
     item = _item_here(top)
     state = repo.read_state(item, top) if item else None
     if state is None or (story.KEY.fullmatch(item) and state.get("status") == "dropped"):
         return
-    state["touches"] = state.get("touches", 0) + 1
+    session, event = _text(payload.get("session_id")), _text(payload.get("tool_use_id"))
+    if not session or not event:
+        return
+    owner_touches.capture(top, item, state, f"question:{session}:{event}")
     repo.write_state(item, state, top)
 
 
@@ -374,6 +501,11 @@ def _text(value: object) -> str:
 
 
 COMMANDS = [{
+    "words": "story approve", "run": "terminal", "changes_state": True,
+    "help": "Read and approve the current story plan in your own terminal",
+    "args": [(["item"], {"metavar": "KEY"})], "position": 71,
+    "listing": "| `forge story approve <KEY>` | Read and approve the current story plan in your own terminal |",
+}, {
     "words": "hook approval", "run": "hook", "changes_state": True,
     "help": "After a plan or question tool: record approvals and count human touches",
     "args": [], "position": 250,

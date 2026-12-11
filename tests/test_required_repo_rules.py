@@ -14,11 +14,11 @@ STORY = "FIX-ALWAYS-RUN-REPO-RULE-TESTS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history,selection,change", [
+@pytest.mark.parametrize("_history,selection,change", [
     ("new", "--pytest", "product"), ("new", "--change", "product"),
-    ("new", "--change", "docs"), ("earlier-adoption", "--change", "product"),
+    ("new", "--change", "docs"),
 ])
-def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, history, selection, change):
+def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, _history, selection, change):
     # Real pytest receipts prove execution, including only the named nodes in
     # mixed files. The unselected failing case catches accidental full selection.
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
@@ -27,11 +27,6 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, histo
     # active locally too, without partitioning this small receipt suite.
     monkeypatch.setenv("FORGE_GROUPS", "1")
     monkeypatch.setenv("FORGE_GROUP", "1")
-    if history == "earlier-adoption":
-        previous = ROOT / "tests/fixtures/adopted-v1.2.2/client"
-        for path in previous.rglob("*"):
-            if path.is_file():
-                repo.write(path.relative_to(previous).as_posix(), path.read_text("utf-8"))
     version = repo.forge("--version").stdout.split()[-1]
     command = f'"{sys.executable}" -m pytest tests -q'
     repo.write("forge.toml", f'version = "{version}"\ntest = {json.dumps(command)}\n')
@@ -82,7 +77,7 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, histo
         assert classified.returncode == 0, classified.stdout + classified.stderr
         decisions = dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
         assert decisions.get("docs-only") != "true", decisions
-        assert decisions["test-only"] == "true", decisions
+        assert decisions["docs-tests"] == "true", decisions
         assert decisions["reuse"] == "false", decisions
     ran = repo.forge("test", selection, *([base] if selection == "--pytest" else []))
     assert ran.returncode == 0, ran.stdout + ran.stderr

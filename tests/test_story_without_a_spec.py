@@ -3,14 +3,15 @@
 Test-audit: real commands own creation and spec preservation, which the old tests
 never exercise without a roadmap entry. Only the external reader is faked.
 """
+from guide_text import guide_with_references
+
 import hashlib
 import json
-import shutil
 import sys
 
 import pytest
 
-from conftest import ROOT, _install, patient
+from conftest import _install, patient
 from test_setup import _fresh_client, _version
 from test_story import (DOC, GRILL, READER, approved_constitution, claude_plan, hook,
                         new_story, setup, worktree)
@@ -28,24 +29,11 @@ def test_3_next_allows_a_new_problem_with_an_existing_roadmap_backlog(repo):
     assert 'Next: forge start "<idea>"' in suggested.stdout.splitlines()
 
 
-@pytest.fixture(params=["new-client", "adopted-v1.2.2"])
-def client(repo, gh, tmp_path, request):
-    if request.param == "new-client":
-        folder, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = folder
-    else:
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                                        repo.path, dirs_exist_ok=True))
-        repo.git("switch", "-qc", "adoption")
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        repo.write("forge.toml", config.replace('version = "v1.2.2"',
-                                                f'version = "{_version(repo)}"'))
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "adoption")
-        repo.git("push", "-q", "origin", "main")
+@pytest.fixture(params=["new-client"])
+def client(repo, gh, tmp_path):
+    folder, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = folder
     started = repo.forge("fix", "start", "Prepare client settings", "--done", "Client is ready",
                          "--kind", "mechanical")
     assert started.returncode == 0, started.stdout + started.stderr
@@ -129,7 +117,7 @@ def test_1_story_without_a_spec_adds_its_roadmap_and_needs_only_its_read_loop_an
     assert "plans/roadmap.json" in repo.git("show", "--name-only", "--format=", "story/BASKET")
     assert repo.git("branch", "--list", "fix/*") == branches
     for host in (".codex", ".claude"):
-        skill = (story / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = guide_with_references(story / host / "skills/forge/SKILL.md")
         assert "A spec is optional" in skill
 
     plan = DOC.replace("People lose their basket when they leave.",
@@ -300,5 +288,5 @@ def test_5_promotion_keeps_its_existing_roadmap_route(client, roadmap_location):
         assert repo.git("show", "task/BASKET-SPEC:basket.py") == "SAVED = True"
     assert repo.git("rev-parse", "main") == default
     for host in (".codex", ".claude"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = guide_with_references(repo.path / host / "skills/forge/SKILL.md")
         assert "Promotion keeps the fix's existing roadmap entry" in " ".join(guide.split())

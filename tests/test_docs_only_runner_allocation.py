@@ -72,10 +72,14 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
 
     for command in (None, "sync"):
         if command:
-            # An existing repo must replace its old workflow, not keep init's output.
+            # Make one Forge-owned setting stale without adding a client step.
             path = client / ".github/workflows/forge.yml"
-            path.write_text("name: stale\non: pull_request\njobs:\n  tests:\n"
-                            "    runs-on: fast-tests\n    steps:\n      - run: echo stale\n", "utf-8")
+            workflow = path.read_text("utf-8")
+            jobs = _jobs(workflow)
+            stale_gate = jobs["tests-passed"].replace(
+                f"    runs-on: {json.dumps(runner)}", "    runs-on: ubuntu-20.04", 1)
+            assert stale_gate != jobs["tests-passed"]
+            path.write_text(workflow.replace(jobs["tests-passed"], stale_gate, 1), "utf-8")
             synced = repo.forge(command, cwd=client)
             assert synced.returncode == 0, synced.stdout + synced.stderr
         jobs = _jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))
@@ -87,10 +91,10 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
         assert "needs: [docs-check, tests]" in jobs["tests-passed"]
         gate_name = re.search(r"^    name: (.+)$", jobs["tests-passed"], re.M)[1]
         gate_guard = re.search(r"^    if: (.+)$", jobs["tests-passed"], re.M)[1]
-        for event in ("pull_request", "push", "pull_request_target"):
-            assert evaluate(gate_name, event) == ("tests (other event)"
-                                                  if event == "pull_request_target" else "tests")
-            assert bool(evaluate(gate_guard, event)) == (event == "pull_request")
+        for event in ("pull_request", "merge_group", "push", "workflow_run"):
+            active = event in {"pull_request", "merge_group"}
+            assert bool(evaluate(gate_guard, event)) == active
+            assert (evaluate(gate_name, event) == "tests") == active
     base = repo.git("rev-parse", "HEAD", cwd=client)
     repo.git("update-ref", "refs/remotes/origin/main", base, cwd=client)
     (client / "README.md").write_text("Updated guide\n", "utf-8")
@@ -142,6 +146,8 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
         code_outputs = {"docs-only": "false", "docs-tests": "false"}
         assert bool(evaluate(condition, event, **code_outputs)) == (event == "pull_request")
         assert not evaluate(condition, event, **{"docs-only": "true", "docs-tests": "false"})
+    assert evaluate(condition, "merge_group", **{"docs-check": "skipped"})
+    assert evaluate(label, "merge_group") == test_runner
     assert evaluate(label, **{"docs-tests": "false"}) == test_runner
     # Execute the emitted required-check rule: failed detection or tests never pass.
     shell = shutil.which("bash")

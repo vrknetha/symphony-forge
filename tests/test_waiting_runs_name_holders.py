@@ -32,7 +32,7 @@ def stop_command(repo, item):
     return shell(["forge", "stop", "--repo", root, item])
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adoption"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_waiting_run_names_each_holder_and_the_command_that_frees_it(
         env, tmp_path, monkeypatch, adopted):
     repo = client(env, tmp_path, adopted)
@@ -82,7 +82,7 @@ def test_1_waiting_run_names_each_holder_and_the_command_that_frees_it(
             native.delenv("CODEX_THREAD_ID", raising=False)
             native.setenv("CLAUDECODE", "1")
             returned = host.forge("handback", jobs[0][0], "--round", "1", "--subagent", "worker",
-                                  input="The round is complete.")
+                                  input="Report: The round is complete.")
             assert returned.returncode == 0, returned.stdout + returned.stderr
         _until(lambda: (repo.bin / f"started-{jobs[3][1]}").exists(), "the waiter to take the freed place")
     finally:

@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/review.py\tThe local sign-off review asks Git to resolve an empty revision.",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 852,
+      "text": "The local sign-off review asks Git to resolve an empty revision.",
+      "from": "worker",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/standards.md\tThe client standards page has 325 lines against a limit of 320.",
+      "kind": "bug",
+      "path": "src/forge/standards.md",
+      "line": 1,
+      "text": "The client standards page has 325 lines against a limit of 320.",
+      "from": "worker",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_host_setup.py\tThe Linux setup check expects a guide heading that changed on the default branch.",
+      "kind": "bug",
+      "path": "tests/test_host_setup.py",
+      "line": 142,
+      "text": "The Linux setup check expects a guide heading that changed on the default branch.",
+      "from": "worker",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/round_notes.py\tFollow-up: a note during plain `forge work` startup gets the older-build refusal or starts a competing round",
+      "kind": "edge",
+      "path": "src/forge/round_notes.py",
+      "line": 54,
+      "text": "Follow-up: a note during plain `forge work` startup gets the older-build refusal or starts a competing round",
+      "from": "review",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\tFollow-up: remote (box) builders refuse notes while their round is still running",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 517,
+      "text": "Follow-up: remote (box) builders refuse notes while their round is still running",
+      "from": "review",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

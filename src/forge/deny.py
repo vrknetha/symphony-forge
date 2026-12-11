@@ -24,6 +24,8 @@ REFUSALS = {
                   "run it again without skipping the hooks, and fix what they report"),
     "merge": ('Forge blocks "{found}" because only a human merges a pull request.',
               "forge close <item>, then ask the human to merge"),
+    "approval": ("Only a person can approve, in their own terminal. Nothing changed.",
+                 "show the plan and ask the owner to approve it in their terminal"),
 }
 
 OPERATORS = set(";&|()<>")
@@ -62,7 +64,7 @@ def hook(args: argparse.Namespace | None) -> None:
     cwd = payload.get("cwd", ".")
     owner_line = None
     if isinstance(cwd, str) and not payload.get("agent_id"):
-        owner_line = hook_line(Path(cwd), payload.get("session_id"))
+        owner_line = hook_line(Path(cwd), payload.get("session_id"), outcomes=bool(os.environ.get("CODEX_THREAD_ID")))
     lines = [warning(payload), owner_line]
     if line := "\n".join(text for text in lines if text):
         print(json.dumps({"hookSpecificOutput": {
@@ -156,6 +158,8 @@ def _rule(program: str, args: list[str], alone: bool = False) -> str | None:
         return "destructive"
     if program == "gh" and any(args[i:i + 2] == ["pr", "merge"] for i in range(len(args))):
         return "merge"
+    if program in {"forge", "forge.exe"} and args[:2] == ["story", "approve"]:
+        return "approval"
     return None
 
 

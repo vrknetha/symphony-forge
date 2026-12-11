@@ -28,7 +28,7 @@ def _synced(repo) -> dict[str, str]:
 
 def test_1_the_agent_prepares_listens_and_recaps(repo):
     pages = _synced(repo)
-    discovery = pages["SKILL.md"].split(" ## Discovery ")[1].split(" ## ")[0]
+    discovery = pages["fde.md"].split(" ## Discovery ")[1].split(" ## ")[0]
     for rule in (
         # Before the first meeting: the brief from their website.
         "Before the first meeting, draft a one-page pre-meeting brief in `docs/context/` from the "

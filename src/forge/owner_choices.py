@@ -26,16 +26,21 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     fix = "/" not in item
     if fix:
         rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state))
+    at_limit = rounds >= (1 if fix else cfg["task_review_rounds"])
+    test_findings = {n for n, f in serious if score.severity(f) == "P1"
+                     and score.identity("", f["title"])[1].startswith("test:")}
+    test_stop = at_limit and bool(test_findings)
     changed = False
-    if rounds >= (1 if fix else cfg["task_review_rounds"]):
-        for _, finding in serious:
-            if not finding.get("required_done_when") and not score.holds(finding, "P0"):
+    if at_limit:
+        for number, finding in serious:
+            if (number not in test_findings and not finding.get("required_done_when")
+                    and not score.holds(finding, "P0")):
                 finding["follow_up"] = score.ROUND_LIMIT_FOLLOW_UP
                 changed = True
         serious = review.blocking(result)
-    if rounds < 2 or not serious:
+    if not serious or (rounds < 2 and not test_stop):
         return serious, None, changed
-    if cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
+    if not test_stop and cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
                          re.search(r"^[ \t]*Raise:[ \t]*Functional\b", f["body"], re.I | re.M)
                          for _, f in serious):
         if not state.get("auto_more_round"):
@@ -102,7 +107,7 @@ def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
 
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import close, codex, nextstep, task
+    from forge import close, codex, nextstep, owner_touches, task
 
     pr = close.branch_pr(top, state) or {}
     question = worker_question(top, item, pr)
@@ -112,9 +117,13 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     remaining = [block for block in blocks if not re.search(r"\b" + re.escape(command) + r"\b", block)]
     if len(remaining) == len(blocks):
         return False
-    for wait in nextstep.wait_records(top, item, pr.get("body") or ""):
-        if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question:
-            repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    question_id = codex.record(top, item).get("question_id")
+    waits = [wait for wait in nextstep.wait_records(top, item, pr.get("body") or "")
+             if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question]
+    for wait in waits:
+        repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    source = waits[-1]["id"] if waits else question_id or question
+    owner_touches.capture(top, item, state, f"worker-answer:{item}:{source}")
     unanswered = "\n\n".join(remaining) or None
     identity = repo.record_event(top, item, "worker question", question=unanswered) if unanswered else None
     codex._record(codex._item_file(top, item, ".json", "Build"), question=unanswered, question_id=identity)

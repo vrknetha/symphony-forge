@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 import conftest
-from aws_fakes import aws_client, install_fake_aws
+from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
 from test_setup import _executable, _hook_commands, _version
@@ -178,6 +178,7 @@ def _no_spec(repo, gh, tmp_path, monkeypatch, request):
 
 
 def _reader_fails(repo, gh, tmp_path, monkeypatch, request):
+    repo.enable_claude_sdk()
     setup(repo)
     assert repo.forge("story", "new", "SHOP", "Shoppers can save a basket").returncode == 0
     # The SDK driver reads the whole request before the provider can fail its query.
@@ -323,11 +324,25 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         install_fake_aws(repo.bin, {"region": "ap-south-1", "extra": EXTRA,
                                     "identity": {"Account": "123456789012", **EXTRA}})
         client = aws_client(repo, env.gh, repo.path.parent / "aws-client", "123456789012/ap-south-1")
-        for _ in range(2):  # the first run makes the stack; the second reads it back
+        toml = client / "forge.toml"
+        toml.write_text("aws_spend_stop = 100\n" + toml.read_text("utf-8"), "utf-8")
+        for attempt in range(2):  # the first run makes the stack; the second reads it back and raises the stop
             done = repo.forge("lanes", "--runners", "setup", "--budget", "50", "--email", "owner@example.com",
                               cwd=client)
             assert done.returncode == 0, done.stdout + done.stderr
+            if attempt == 0:
+                # Pricing's product text, the function's code hash, the deployed template and the Budgets
+                # action (its definition too) carry extra fields.
+                assert "about $0.210 an hour each" in done.stdout
+                cross_budget(repo.bin, 120)
+                toml.write_text(toml.read_text("utf-8").replace("aws_spend_stop = 100", "aws_spend_stop = 200"), "utf-8")
+                clear_aws_calls(repo.bin)
         assert "so setup made no second one." in done.stdout
+        assert "New machines can start again: AWS shows the spend stop's action as STANDBY." in done.stdout
+        assert ["lambda", "get-function"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
+        assert "Verified the GitHub App can reach only acme/demo." in done.stdout
+        assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
     elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
@@ -604,7 +619,7 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     ready(repo, "ASSIGN")
     # Include the feature command in this command-wide default-checkout invariant;
     # its own tests cover the non-starter refusal text and successful starter copy.
-    for args in (("assign", "ASSIGN", "alice"), ("init",), ("sync",), ("migrate",),
+    for args in (("story", "approve", "ASSIGN"), ("assign", "ASSIGN", "alice"), ("init",), ("sync",),
                  ("task", "feature", "jobs", "--one", "job", "--field", "name:text"),
                  ("fix", "start", "Tidy the readme", "--done", "The readme greets readers"),
                  ("fix", "amend", "tidy-the-readme", "--done", "The readme greets new readers",

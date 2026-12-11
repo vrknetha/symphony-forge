@@ -50,6 +50,8 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     reason = "Owner accepts the remaining risk"
     result = env.close(item, "--resolve", "accept", "--reason", reason)
     assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
+    assert result.returncode == 0, result.stdout + result.stderr
     assert "Ready:" in result.stdout
     assert len(env.review_calls()) == before
     shown = body(env.gh_calls("pr", "edit")[-1])
@@ -78,8 +80,8 @@ def test_5_clients_receive_the_choice_and_clean_review_rules(repo, gh, tmp_path,
         folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
     for host in (".codex", ".claude"):
-        text = " ".join((folder / host / "skills/forge/SKILL.md").read_text(encoding="utf-8").split())
+        text = " ".join((folder / host / "skills/forge/run-reference.md").read_text(encoding="utf-8").split())
         assert "every remaining finding" in text
         assert "owner's reason" in text
-        assert "without checking whether code or the default branch changed" in text
+        assert "Close saves the choice and returns while checks run." in text
         assert "A merge of the default branch or a clean review does not clear it." in text

@@ -101,7 +101,7 @@ class Snapshots:
         # When the newest finished rebuild began, and what stopped it, if anything.
         self.finished, self.failed, self.said = 0.0, None, 0
         self.version, self.body, self.updating = 0, b"", b""  # updating: the same snapshot, marked so
-        self.pages: dict[str, Any] = {}  # the untrimmed derivation, for one refs fingerprint
+        self.pages: dict[bool, tuple[str, dict[str, Any]]] = {}  # summary and item views by refs fingerprint
         try:  # the last run's snapshot and rows, so a restart shows the board at once and rebuilds warm
             saved = json.loads(self.saved.read_text(encoding="utf-8"))
             if saved["forge"] == board.__version__:
@@ -228,14 +228,17 @@ class Snapshots:
             spare.write_text(rows, encoding="utf-8")
             os.replace(spare, self.saved)
 
-    def untrimmed(self) -> dict[str, Any]:
+    def untrimmed(self, *, summary: bool = False) -> dict[str, Any]:
         """Every item, finished ones included, cached until a ref changes."""
         refs = self.watched()[0]
         with self.lock:
-            if self.pages.get("refs") != refs:
+            current = self.pages.get(summary)
+            if current is None or current[0] != refs:
                 with repo.command_cache():
-                    self.pages = {"refs": refs, "view": board.machine_board(self.top, trim=False, cache=self.cache)}
-            return self.pages["view"]
+                    current = refs, board.machine_board(self.top, trim=False, summary=summary,
+                                                        cache=None if summary else self.cache)
+                    self.pages[summary] = current
+            return current[1]
 
     def plan(self, key: str) -> str:
         with self.lock, repo.command_cache():
@@ -249,8 +252,8 @@ class Snapshots:
                 if not self.viewers:
                     continue
             # Not repo.run: its command cache belongs to the rebuild running now.
-            subprocess.run(["git", "fetch", "-q", "--prune", "--tags", "origin"], cwd=self.top,
-                           stdin=subprocess.DEVNULL, capture_output=True)
+            repo.fetch_tags(cwd=self.top, prune=True, execute=lambda *args, **kw: subprocess.run(
+                args, stdin=subprocess.DEVNULL, capture_output=True, text=True, **kw))
             with self.done:
                 if self.viewers:  # a fetch already in progress can finish after the last page closes
                     self.forced = True
@@ -337,7 +340,7 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
             if page == "now":
                 self.send(200, "application/json", snapshots.now()[1])
             elif page in ("releases", "insights"):
-                self.send(200, "application/json", json.dumps(snapshots.untrimmed()).encode("utf-8"))
+                self.send(200, "application/json", json.dumps(snapshots.untrimmed(summary=True)).encode("utf-8"))
             elif page == "status":  # small: what a page whose events stream is down asks, not the whole board
                 error = snapshots.failed
                 body = {"version": snapshots.changed(), "reason": None if error is None else why(error)}

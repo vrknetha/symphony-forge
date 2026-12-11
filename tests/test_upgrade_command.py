@@ -2,10 +2,10 @@ STORY = "FORGE-UPGRADECMD-1"
 """One command upgrades Forge in a repo: forge upgrade installs the release, has that release sync
 Forge's files in a fix and close it.
 
-uv, gh and Autoreview are faked at their edges. The fake uv logs each call; its `tool install` puts
-a launcher on PATH, and its `tool run` runs a copy of this checkout's code that reads as the
-release, whose skill carries a marker. The sync-failure case removes a settings key only from
-its fake release, so the real settings check supplies the refusal.
+uv, gh and Autoreview are faked at their edges. The fake uv logs each call. Its `tool install` puts
+a launcher on PATH, and `tool run` and `run` execute a copy of this checkout's code that reads as
+the release, whose skill carries a marker. The sync-failure case removes a settings key only
+from its fake release, so the real settings check supplies the refusal.
 """
 
 import json
@@ -35,7 +35,7 @@ args = sys.argv[1:]
 with open(here / "uv-calls.jsonl", "a", encoding="utf-8") as calls:
     calls.write(json.dumps({{"args": args, "cwd": os.getcwd()}}) + "\\n")
 
-def launcher(release, via):
+def launcher(release, via, command="from forge.cli import main\\nsys.exit(main())\\n"):
     src = here.parent / "releases" / release / "src"
     if not src.exists():
         # Laid out like this checkout, whose skill folders an editable install reads.
@@ -50,15 +50,14 @@ def launcher(release, via):
             path = src / "forge" / rel
             path.write_text(old.sub(new, path.read_text("utf-8"), count=1), "utf-8")
         if (here / "uv-reject-stage").exists():
-            path = src / "forge" / "repo.py"
+            path = src / "forge" / "state" / "settings.py"
             path.write_text(path.read_text("utf-8").replace('"stage": str, ', ""), "utf-8")
     return (f"#!{{sys.executable}}\\nimport json, os, sys\\n"
             # Match the command harness's idle machine in the release launcher too.
             "if hasattr(os, 'getloadavg'):\\n    os.getloadavg = lambda: (0.0, 0.0, 0.0)\\n"
             f"with open({{str(here.parent / 'forge-calls.jsonl')!r}}, 'a') as log:\\n"
             f"    log.write(json.dumps({{{{'via': {{via!r}}, 'args': sys.argv[1:], 'cwd': os.getcwd()}}}}) + '\\\\n')\\n"
-            f"sys.path.insert(0, {{str(src)!r}})\\n" + {idle_machine!r} +
-            "from forge.cli import main\\nsys.exit(main())\\n")
+            f"sys.path.insert(0, {{str(src)!r}})\\n" + {idle_machine!r} + command)
 
 def put(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +110,9 @@ if args[:2] == ["tool", "install"]:
         sys.exit("error: Failed to fetch the release: network is unreachable")
     put(here.parent / "uvbin" / "forge", launcher(release_of(args[-1]), "installed"))
     sys.exit(0)
+if args[:3] == ["run", "--no-project", "--with"] and args[4:7] == ["python", "-E", "-c"]:
+    code = launcher(release_of(args[3]), "run", args[7])
+    sys.exit(subprocess.run([sys.executable, "-E", "-c", code, *args[8:]]).returncode)
 if args[:2] != ["tool", "run"]:
     sys.exit("stub uv: unsupported command: " + " ".join(args))
 release = release_of(args[3])
@@ -127,6 +129,13 @@ class Upgrade:
         self.folder = tmp / f"{self.repo.path.name}-fix-{NAME}"
 
     def run(self, *args: str):
+        data = self.repo.bin.parent / "data"
+        # Upgrade tests can remove a pin to exercise the release's installer.
+        if os.environ.get("XDG_DATA_HOME") == str(data):
+            if not (data / conftest.CODEX_SDK.parent).exists():
+                self.repo.enable_codex_sdk()
+            if not (data / conftest.CLAUDE_SDK.parent).exists():
+                self.repo.enable_claude_sdk()
         return self.repo.forge("upgrade", *args)
 
     def on_main(self, rel: str, text: str | None, message: str = "Change on main") -> None:
@@ -637,9 +646,10 @@ def test_2_the_release_writes_both_hosts_files_whoever_runs_it(up, host, monkeyp
         skill = up.show(f"{host_dir}/skills/forge/SKILL.md")
         assert f"<!-- {MARK} {RELEASE} -->" in skill
         # Done-when 4: the skill sync writes tells the agent to run the one command.
-        table, section = skill.split("## Upgrade Forge\n", 1)
-        assert "`forge upgrade <release>`" in section.split("\n## ", 1)[0]
-        assert "`forge upgrade <release>`" in table  # the command table's row
+        section = skill.split("## Upgrade Forge\n", 1)[1].split("\n## ", 1)[0]
+        assert "`forge upgrade <release>`" in section
+        recipes = up.show(f"{host_dir}/skills/forge/settings-reference.md")
+        assert '`forge upgrade <release>`' in recipes
         assert 'forge fix start "Upgrade Forge' not in skill
     assert "forge hook deny" in up.show(".claude/settings.json")
     assert "forge hook deny" in up.show(".codex/hooks.json")

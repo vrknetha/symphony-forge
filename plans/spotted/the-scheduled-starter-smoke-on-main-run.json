@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/feature_tests.py\tNot done: The generated TypeScript feature test files pass the app's lint\tthe-scheduled-starter-smoke-on-main-run",
+      "kind": "bug",
+      "path": "src/forge/feature_tests.py",
+      "line": 324,
+      "text": "Not done: The generated TypeScript feature test files pass the app's lint",
+      "from": "blocking",
+      "item": "the-scheduled-starter-smoke-on-main-run",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/forge-review.yml\tThe review job stops when the pull request ref still names an older commit after seven fetches.",
+      "kind": "edge",
+      "path": ".github/workflows/forge-review.yml",
+      "line": 77,
+      "text": "The review job stops when the pull request ref still names an older commit after seven fetches.",
+      "from": "worker",
+      "item": "the-scheduled-starter-smoke-on-main-run",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

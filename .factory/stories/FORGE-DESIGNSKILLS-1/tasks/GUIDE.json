@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-DESIGNSKILLS-1-GUIDE",
+  "chat": {
+    "approval": "13816a7fcd909bbdfca4865089e661ae4f31452e4319301c6607a4b0789bda1c",
+    "claude": null,
+    "conversation": "01a2451c-04fb-73d2-b53b-6f57fe69634d",
+    "head": null,
+    "start": "39103a7f742f43f7f1040b367ff6fdbb5dfaedd9"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9a390929aaded2bb61a5e7e36cb5de5290c0006ffeeb3da76f09f22eed68c4ce",
+    "changed": "94c68ec870dbe290a3bba9e87a9261f9fd28d9a647c87543713947fcfa8d4421",
+    "commit": "70fe1ef91b316a01b83609420d8bd6d9e7c934db",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2cfe56b7-711f-467e-b61b-ace7e952fb64",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T07:29:08.953581+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T07:29:52.314039+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T07:56:55.288499+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "82001c2a02cdf6fd74cd4bc1a52690de60763795",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

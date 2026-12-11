@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 from test_signoff_review_rounds import _report
 
 STORY = "finding-priority-shown-matches"
@@ -19,15 +19,9 @@ pytestmark = pytest.mark.platform
 @pytest.mark.parametrize("setup,scores", [
     (_client, "Gain 5, Work 2, Harm 1"),
     (_client, "Gain 2, Work 5, Harm 4"),
-    (_adopted_client, "Gain 5, Work 2, Harm 1"),
 ])
 def test_2_signoff_keeps_reported_p1_in_the_next_review_prompt(repo, tmp_path, monkeypatch, setup, scores):
     fix, answers, queue = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('prototype')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-qm", "Build the adopted prototype", cwd=fix)
     _decision(fix, answers)
     report = _report("P1")
     report["report"]["findings"][0]["body"] = scores + "\nThe normal order path fails."

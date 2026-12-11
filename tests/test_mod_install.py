@@ -64,19 +64,39 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
     version = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/forge/__init__.py").read_text("utf-8"))[1]
     release = tmp_path / "local release with spaces"
     patient(lambda: release.mkdir())
+    # The earlier release published the same mod as forge; the new tag is this checkout's mod.
     patient(lambda: shutil.copytree(ROOT / "src/forge/mod", release / "src/forge/mod"))
+    plugin_json = release / "src/forge/mod/.claude-plugin/plugin.json"
+    named = plugin_json.read_text("utf-8")
+    plugin_json.write_text(named.replace('"name": "symphony-forge"', '"name": "forge"')
+                           .replace(f'"version": "{version}"', '"version": "1.2.55"'), encoding="utf-8")
     repo.git("init", "-q", "-b", "main", str(release))
     repo.git("add", "-A", cwd=release)
-    repo.git("commit", "-q", "-m", "Local mod release", cwd=release)
+    repo.git("commit", "-q", "-m", "Earlier mod release", cwd=release)
+    repo.git("tag", "v1.2.55", cwd=release)
+    plugin_json.write_text(named, encoding="utf-8")
+    repo.git("commit", "-q", "-am", "Local mod release", cwd=release)
     repo.git("tag", "v" + version, cwd=release)
+    # Forge's public marketplace address resolves to a local Git repo, so real Claude registers
+    # the same GitHub source as a client machine, with no network.
     market = tmp_path / "marketplace"
     patient(lambda: (market / ".claude-plugin").mkdir(parents=True))
+    addresses = ("https://github.com/vrknetha/symphony-forge.git", "git@github.com:vrknetha/symphony-forge.git")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", str(len(addresses)))
+    for number, address in enumerate(addresses):
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{number}", f"url.{market.as_uri()}.insteadOf")
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{number}", address)
+    manifest = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
     # Keep the shipped version/path/ref; only replace the remote transport so
     # real Claude installs this checkout's own mod files without the network.
-    manifest = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
-    plugin = manifest["plugins"][0]
-    plugin["source"]["url"] = release.as_uri()
-    (market / ".claude-plugin/marketplace.json").write_text(json.dumps(manifest), encoding="utf-8")
+    manifest["plugins"][0]["source"]["url"] = release.as_uri()
+    earlier = json.loads(json.dumps(manifest))
+    earlier["name"] = earlier["plugins"][0]["name"] = "forge"
+    earlier["plugins"][0]["source"]["ref"] = "v1.2.55"
+    (market / ".claude-plugin/marketplace.json").write_text(json.dumps(earlier), encoding="utf-8")
+    repo.git("init", "-q", "-b", "main", str(market))
+    repo.git("add", "-A", cwd=market)
+    repo.git("commit", "-q", "-m", "Earlier marketplace", cwd=market)
 
     def claude(*args):
         result = subprocess.run([REAL_CLAUDE, *args], cwd=repo.path, env=os.environ.copy(),
@@ -84,11 +104,34 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
         assert result.returncode == 0, result.stdout + result.stderr
         return result.stdout
 
-    # Register the public marketplace name from a local path first: sync's
-    # normal update/install commands then use only local git, with no network.
-    claude("plugin", "marketplace", "add", str(market))
-    assert not json.loads(claude("plugin", "list", "--json"))
+    def plugins():
+        # Newer Claude Code also lists its own built-in plugins.
+        return [row for row in json.loads(claude("plugin", "list", "--json"))
+                if not row["id"].endswith("@builtin")]
+
+    # The machine has Forge's earlier forge@forge from the GitHub shorthand. The catalog then
+    # moves to the new name, as main does before the release. The user settings start empty,
+    # before the old install, so sync meets the declarations real Claude wrote for it.
+    patient(lambda: (home / ".claude").mkdir())
     (home / ".claude/settings.json").write_text("{}", encoding="utf-8")
+    claude("plugin", "marketplace", "add", "vrknetha/symphony-forge")
+    assert [(row["name"], row.get("repo")) for row in json.loads(claude("plugin", "marketplace", "list", "--json"))] == [
+        ("forge", "vrknetha/symphony-forge")]
+    claude("plugin", "install", "forge@forge", "--scope", "user")
+    assert [row["id"] for row in plugins()] == ["forge@forge"]
+    # Until the next release tag, the renamed catalog still delivers the previous release, whose
+    # files name the plugin forge. Sync installs it but keeps the old plugin and warns.
+    interval = json.loads(json.dumps(manifest))
+    interval["plugins"][0]["version"] = "1.2.55"
+    interval["plugins"][0]["source"]["ref"] = "v1.2.55"
+    (market / ".claude-plugin/marketplace.json").write_text(json.dumps(interval), encoding="utf-8")
+    repo.git("commit", "-q", "-am", "Rename the catalog before the release tag", cwd=market)
+    early = repo.forge("sync")
+    assert early.returncode == 0, early.stdout + early.stderr
+    assert "still carry the old name forge" in early.stderr, early.stdout + early.stderr
+    assert sorted(row["id"] for row in plugins()) == ["forge@forge", "symphony-forge@symphony-forge"]
+    (market / ".claude-plugin/marketplace.json").write_text(json.dumps(manifest), encoding="utf-8")
+    repo.git("commit", "-q", "-am", "Rename the marketplace", cwd=market)
     current_path = os.environ["PATH"]
 
     def install():
@@ -98,16 +141,23 @@ os.execv({json.dumps(REAL_CLAUDE)}, [{json.dumps(REAL_CLAUDE)}, *sys.argv[1:]])
             local.setenv("PATH", current_path)
             synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stdout + synced.stderr
-        installed = json.loads(claude("plugin", "list", "--json"))
-        entry = next((row for row in installed if row["id"] == "forge@forge"), None)
-        assert entry is not None, installed
+        assert "Warning:" not in synced.stdout + synced.stderr
+        installed = plugins()
+        assert [row["id"] for row in installed] == ["symphony-forge@symphony-forge"], installed
+        entry = installed[0]
         assert entry["scope"] == "user" and entry["enabled"] is True
         assert entry["version"] == version
         claude("plugin", "validate", "--strict", entry["installPath"])
+        names = [row["name"] for row in json.loads(claude("plugin", "marketplace", "list", "--json"))]
+        assert names == ["symphony-forge"], names
+        # Neither the old enablement nor the old marketplace declaration is left in user settings.
+        settings = json.loads((home / ".claude/settings.json").read_text("utf-8"))
+        assert "forge@forge" not in settings.get("enabledPlugins", {}), settings
+        assert "forge" not in settings.get("extraKnownMarketplaces", {}), settings
 
     _reload_and_open_installed_mod(repo.path, home, "Nothing is running.", install)
-    claude("plugin", "uninstall", "forge@forge", "--scope", "user")
-    assert not json.loads(claude("plugin", "list", "--json"))
+    claude("plugin", "uninstall", "symphony-forge@symphony-forge", "--scope", "user")
+    assert not plugins()
     old_bin = tmp_path / "old-bin"
     patient(lambda: old_bin.mkdir())
     _old_forge(old_bin, tmp_path, "forge")

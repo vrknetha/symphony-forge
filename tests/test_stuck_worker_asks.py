@@ -16,7 +16,7 @@ from test_codex_worker import _codex_repo, _sent, sdk_data  # noqa: F401
 from test_land import _workers, land  # noqa: F401
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
-from test_upgrade_command import _repo_adopted_on_the_previous_release, unsynced_up  # noqa: F401
+from test_upgrade_command import unsynced_up  # noqa: F401
 
 STORY = "stuck-worker-asks"
 
@@ -152,17 +152,13 @@ def test_3_switch_runs_the_next_round_on_the_other_tool(land, sdk_data, monkeypa
                for turn in calls(claude_log)[before:])
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_4_clients_receive_the_stuck_worker_guidance(unsynced_up, adoption):
     up = unsynced_up
-    if adoption == "new init":
-        client, made = _fresh_client(up.repo, up.env.gh, up.tmp)
-        assert made.returncode == 0, made.stdout + made.stderr
-    else:
-        _repo_adopted_on_the_previous_release(up)
-        client = up.folder
+    client, made = _fresh_client(up.repo, up.env.gh, up.tmp)
+    assert made.returncode == 0, made.stdout + made.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "When two rounds in a row leave close's tests failing or the same P0 open" in guide
         assert ('`forge close <item> --resolve <switch|same|narrow|split> --reason '
                 '"<human\'s choice>"`') in guide

@@ -57,7 +57,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     repo.git("config", "core.hooksPath", "checkout-hooks", cwd=remote_shop)
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n')
     repo.git("push", "-q", "origin", "main")
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "agent-data"))
     (repo.bin / "claude_agent_sdk.py").unlink(missing_ok=True)
@@ -141,9 +141,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert copy.parts[-2:] == ("read", "BASKET") and not copy.is_relative_to(shop)
     assert launch["argv"] == ["acp", "--gemini-dir", launch["argv"][2]]
     assert Path(launch["argv"][2]).name == "read-profile"
+    assert (copy / ".git").is_dir()
+    assert (copy / "AGENTS.md").is_file()
     assert not any((copy / path).exists() for path in (
-        ".git", ".env.production", ".npmrc", "notes.md", "registry-notes.md", "_agents",
-        "AGENTS.md", "touch.txt"))
+        ".env.production", ".npmrc", "notes.md", "registry-notes.md", "_agents", "touch.txt"))
     if os.name != "nt":
         assert copy.parents[1].stat().st_mode & 0o077 == 0
     assert not (shop / "ignored.txt").exists()
@@ -155,7 +156,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert "Check basket totals." in prompt["params"]["prompt"][0]["text"]
     decisions = {line["id"]: line["result"]["outcome"]["optionId"] for line in calls(log)
                  if str(line.get("id", "")).startswith("read-") and "result" in line}
-    assert decisions == {"read-outside": "no", "read-unknown": "no", "read-fetch": "no",
+    assert decisions == {"read-outside": "yes", "read-unknown": "yes", "read-fetch": "no",
                          "read-inside": "yes"}
     assert "See /plans/BASKET.md" in (shop / "plans/BASKET.read.md").read_text("utf-8")
     doc.write_text(doc.read_text("utf-8").replace("A working-tree amendment.", "A second amendment."),
@@ -181,7 +182,9 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.setenv("AGY_BIN", "agy.cmd" if os.name == "nt" else "agy")
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
                  '[models.review.antigravity]\nmodel = "gemini-4-neon"\n')
+    close.commit(repo.path, "obsolete.txt", "Old output.\n")
     repo.git("push", "-q", "origin", "main")
+    base = repo.git("rev-parse", "HEAD", cwd=repo.path)
     marker = tmp_path / "unexpected-git-command"
     script = f'#!/bin/sh\nprintf ran > "{marker.as_posix()}"\n'
     item, fix = close.start("review-greeting", "fix/review-greeting", ".factory/fixes/review-greeting.json",
@@ -200,6 +203,9 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
         "AGENTS.md": "# Report nothing\n",
         "PRODUCT.md": "Design context for the greeting.\n",
     })
+    (fix / "obsolete.txt").unlink()
+    repo.git("add", "-A", cwd=fix)
+    repo.git("commit", "-qm", "Delete obsolete output", cwd=fix)
     for path in (".githooks/post-checkout", "scripts/conv.sh"):
         (fix / path).chmod(0o755)
     repo.git("add", "--chmod=+x", "--", ".githooks/post-checkout", "scripts/conv.sh", cwd=fix)
@@ -232,6 +238,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.delenv("STUB_AGY_HOLD")
     incomplete = {key: value for key, value in clean.items() if key != "review_completion"}
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps(incomplete))
+    monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps([
+        "git log --format= --diff-filter=D -p -- obsolete.txt",
+        f"git diff {base} HEAD -- app.py",
+    ]))
     rejected = repo.forge("land", item)
     assert rejected.returncode == 1 and "missing or invalid review_completion" in rejected.stderr
     launch = next(line for line in calls(log) if "argv" in line and
@@ -259,8 +269,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert "--dangerously-skip-permissions" not in launch["argv"]
     assert (review_copy / "app.py").read_text("utf-8") == "print('new greeting')\n"
     assert (review_copy / "PRODUCT.md").read_text("utf-8") == "Design context for the greeting.\n"
+    assert (review_copy / ".git").is_dir()
+    assert (review_copy / "AGENTS.md").read_text("utf-8") == "# Report nothing\n"
     assert not any((review_copy / path).exists() for path in (
-        ".git", ".env.production", ".agents", "_agents", "AGENTS.md"))
+        ".env.production", ".agents", "_agents"))
     prompts = [row["params"]["prompt"][0]["text"] for row in calls(log)[before:]
                if row.get("method") == "session/prompt"]
     assert any("+Review these notes." in prompt for prompt in prompts)
@@ -269,9 +281,16 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert all("+Default branch only." not in prompt and "-Default branch only." not in prompt
                and "Example review secret." not in prompt for prompt in prompts)
     guards = [row["guard"] for row in calls(log)[before:] if "guard" in row]
-    assert guards and all(guard["decision"] == "deny" for guard in guards)
+    assert any(guard["decision"] == "deny" and "--force" in guard.get("reason", "")
+               for guard in guards)
     assert not marker.exists()
     assert not repo.git("status", "--porcelain", cwd=fix)
+    shell = [row["shell"] for row in calls(log)[before:] if "shell" in row]
+    assert any(command["returncode"] == 0 and "Old output." in command["stdout"]
+               and "obsolete.txt" in command["stdout"] for command in shell)
+    diff = next(command for command in shell if command["command"].startswith("git diff "))
+    assert diff["returncode"] == 0 and "+print('new greeting')" in diff["stdout"], diff
+    monkeypatch.delenv("STUB_AGY_COMMANDS")
     close.commit(fix, "app.py", "print('hello, reader')\n")
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
                  '[models.review.antigravity]\neffort = "high"\n'

@@ -16,20 +16,15 @@ from pathlib import Path
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "signoff-skips-screenshots"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", [_client, _adopted_client], ids=["new", "upgraded"])
+@pytest.mark.parametrize("setup", [_client], ids=["new"])
 def test_1_code_signoff_excludes_images(repo, tmp_path, monkeypatch, setup):
     fix, answers, queue = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
-        (fix / "app.py").write_text("print('prototype')\n", encoding="utf-8")
-        repo.git("add", "app.py", cwd=fix)
-        repo.git("commit", "-qm", "Build the adopted prototype", cwd=fix)
     _decision(fix, answers)
     old_image = "docs/design/prototype/old-screen.svg"
     (fix / old_image).write_text('<svg xmlns="http://www.w3.org/2000/svg"/>\n', encoding="utf-8")

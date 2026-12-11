@@ -2,9 +2,6 @@
 
 The asserted boundary is the review instructions, not the stub reviewer's verdict.
 """
-import shutil
-from pathlib import Path
-
 import pytest
 
 from test_close import CLEAN, blocked, env, finding  # noqa: F401
@@ -13,18 +10,11 @@ from test_review_leaves_out_forge_records import _outside
 STORY = "FIX-REVIEW-SKIPS-FORGE-RECORDS"
 
 
-@pytest.mark.parametrize("client", ["forge", "new", "upgraded"])
+@pytest.mark.parametrize("client", ["forge", "new"])
 def test_1_next_review_excludes_close_records_from_the_parts_scope(env, client):
     repo = env.repo
-    if client == "upgraded":
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        repo.path, dirs_exist_ok=True)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        config = config.replace('version = "v1.2.2"', f'version = "{version}"')
-    else:
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        config += f'repo = "{"forge-source" if client == "forge" else "client"}"\n'
+    config = (repo.path / "forge.toml").read_text("utf-8")
+    config += f'repo = "{"forge-source" if client == "forge" else "client"}"\n'
     env.commit(repo.path, "forge.toml", config, "Use the installed Forge")
     repo.git("push", "-q", "origin", "main")
     item, where = env.start_task()

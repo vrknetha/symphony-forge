@@ -59,6 +59,7 @@ def _board_consumes_current_round_times_from_real_runs(env, tests):
 
 
 def _board_shows_recorded_live_agent_metadata(env, kind):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure
     from test_story import new_story, DOC
     repo = env.repo
@@ -112,6 +113,7 @@ def _board_shows_recorded_live_agent_metadata(env, kind):
 
 
 def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priority):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure, records
     from test_close import blocked, finding, report, CLEAN
     repo = configure(env)
@@ -150,6 +152,8 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     if priority == "P1":
         assert closed.returncode == 1 and "reached the round limit" in closed.stderr
         closed = env.close(item, "--resolve", "accept", "--reason", "Keep this parser for now")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        closed = env.close(item)
         row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
         # Acceptance clears the finding and exposes readiness for the same review.
         assert row["findings"]["count"] == 0

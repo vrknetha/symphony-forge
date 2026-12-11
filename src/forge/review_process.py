@@ -44,14 +44,22 @@ def snapshot(top: Path, *, isolated: bool = False) -> str:
 # tool option, so the `claude` one adds the read-only file tools; --restricted keeps them inside
 # the checkout and leaves out every tool that runs commands.
 LAUNCHER = '''\
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 argv = sys.argv[1:]
 if {engine!r} == "codex":
-    for i in range(len(argv) - 1):
-        if argv[i] in ("-C", "--cd"):
-            argv[i + 1] = {tree!r}
-    if "exec" in argv:
+    if argv[:1] == ["sandbox"] and argv[-1] == "--version":
+        # Autoreview tests whether Codex can re-execute inside its Linux sandbox.
+        # Probe the installed executable instead of this temporary Forge launcher.
+        argv[argv.index("--") + 1: -1] = {real!r}
+    elif "exec" in argv:
+        for i in range(len(argv) - 1):
+            if argv[i] in ("-C", "--cd"):
+                argv[i + 1] = {tree!r}
+            elif argv[i] == "-c" and argv[i + 1].startswith("projects="):
+                # The override must follow the workspace moved by -C.
+                path = json.dumps(str(Path({tree!r}).resolve()), ensure_ascii=False)
+                argv[i + 1] = 'projects={{%s={{trust_level="untrusted"}}}}' % path
         i = argv.index("exec")
         argv[i:i] = {quiet!r}
 elif "--tools" in argv:
@@ -71,6 +79,40 @@ sys.exit(engine.returncode)
 '''
 
 
+def _relative_path(file: str, roots: list[Path], changed: set[str] | frozenset[str]) -> str:
+    """Turn an absolute path inside a checkout or review root into a repo-relative path."""
+    candidate = Path(file)
+    if not candidate.is_absolute():
+        return file
+    for ancestor in candidate.parents:
+        rel = candidate.relative_to(ancestor)
+        if ".." in rel.parts:
+            continue
+        for root in roots:
+            with contextlib.suppress(OSError):
+                if os.path.samefile(ancestor, root):
+                    posix = rel.as_posix()
+                    if changed and posix not in changed:
+                        folded = posix.casefold()
+                        for path in changed:
+                            if path.casefold() == folded:
+                                with contextlib.suppress(OSError):
+                                    if os.path.samefile(root / posix, root / path):
+                                        return path
+                    return posix
+    # Fall back to prefix matching when a root directory is no longer on disk.
+    posix = file.replace("\\", "/")
+    folded = posix.casefold() if os.name == "nt" else posix
+    for root in roots:
+        prefix = root.as_posix().rstrip("/") + "/"
+        match = prefix.casefold() if os.name == "nt" else prefix
+        if folded.startswith(match):
+            rel_text = posix[len(prefix):]
+            if ".." not in Path(rel_text).parts:
+                return rel_text
+    return file
+
+
 def main() -> None:
     from forge import codex
     # Close must attach the real interpreter to its Windows job before the
@@ -78,8 +120,8 @@ def main() -> None:
     print(os.getpid(), flush=True)
     if sys.stdin.buffer.read(1) != b"1":
         return
-    tree, launcher, mode, helper, *args = sys.argv[1:]
-    roots = [Path(tree), Path(tree).resolve()]
+    tree, checkout, launcher, mode, helper, *args = sys.argv[1:]
+    roots = list(dict.fromkeys((Path(tree), Path(tree).resolve(), Path(checkout), Path(checkout).resolve())))
     class EngineProcess(subprocess.Popen):
         def __init__(self, command, *positional, **kwargs):
             if isinstance(command, (list, tuple)) and command and command[0] == launcher:
@@ -99,6 +141,7 @@ def main() -> None:
         return
     implementation = entry.__globals__
     validate = implementation["validate_report"]
+    is_antigravity = os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity"
     review_pass = threading.local()  # Parallel sign-off passes validate on their own threads.
     if os.name != "nt":
         def terminate_engine(proc: subprocess.Popen[Any], *args: Any, **kwargs: Any) -> None:
@@ -109,25 +152,32 @@ def main() -> None:
         implementation["terminate_process_group"] = terminate_engine
 
     def validate_paths(report: Any, repo: Path, *args: Any) -> None:
-        # Translate our disposable checkout paths before the helper rejects absolute paths.
+        # Translate checkout and disposable review-tree paths before the helper rejects absolute paths.
+        changed = args[0] if args and isinstance(args[0], (set, frozenset)) else set()
         dropped_all = False
+        long_bodies = []
         if isinstance(report, dict) and isinstance(report.get("findings"), list):
             kept = []
             for finding in report["findings"]:
                 location = finding.get("code_location") if isinstance(finding, dict) else None
                 file = location.get("file_path") if isinstance(location, dict) else None
                 if isinstance(file, str):
-                    path = file.replace("\\", "/")
-                    for root in roots:
-                        prefix = root.as_posix().rstrip("/") + "/"
-                        if path.startswith(prefix):
-                            location["file_path"] = path[len(prefix):]
-                            break
-                    else:
-                        if path.startswith("/") or re.match(r"^[A-Za-z]:/", path):
-                            print("Forge dropped a review finding because its file is outside the review checkout.",
-                                  file=sys.stderr)
-                            continue
+                    path = _relative_path(file, roots, changed).replace("\\", "/")
+                    location["file_path"] = path
+                    if path.startswith("/") or re.match(r"^[A-Za-z]:/", path):
+                        print("Forge dropped a review finding because its file is outside the review checkout.",
+                              file=sys.stderr)
+                        continue
+                if is_antigravity and isinstance(finding, dict):
+                    body = finding.get("body")
+                    if isinstance(body, list) and all(isinstance(part, str) for part in body):
+                        text = "\n".join(body)
+                        if text.strip():
+                            finding["body"] = body = text
+                    if isinstance(body, str) and len(body) > 2000:
+                        # The helper caps body length. Check the finding and retain its full text.
+                        long_bodies.append((finding, body))
+                        finding["body"] = body[:2000]
                 kept.append(finding)
             dropped_all = bool(report["findings"]) and not kept
             report["findings"] = kept
@@ -137,13 +187,16 @@ def main() -> None:
             if refusal := getattr(review_pass, "tool_refusal", ""):
                 raise SystemExit(f"{refusal}. {' '.join(str(error).split())}") from None
             raise
+        finally:
+            for finding, body in long_bodies:
+                finding["body"] = body
         if dropped_all and report["overall_correctness"] == "patch is incorrect":
             report["overall_correctness"] = "patch is correct"
             report["overall_explanation"] = "The review cited only files outside the review checkout."
 
     implementation["validate_report"] = validate_paths
-    if os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity":
-        from forge import antigravity
+    if is_antigravity:
+        from forge import antigravity, autoreview
         context = json.loads(os.environ["FORGE_REVIEW_CONTEXT"])
         top, item = Path(context["top"]), context["item"]
         pass_number = 0
@@ -155,13 +208,32 @@ def main() -> None:
             # Resolve Forge's tools from the private parent of the review clone.
             with contextlib.chdir(Path(tree).parent):
                 copy = antigravity.home(top) / "review" / item / str(pass_number)
-                roots.append(copy)
-                text, review_pass.tool_refusal = antigravity.review_engine(
+                for candidate in (copy, copy.resolve()):
+                    if candidate not in roots:
+                        roots.append(candidate)
+                review_pass.reply, review_pass.tool_refusal = antigravity.review_engine(
                     top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
                     context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"])
-                return text
+                return review_pass.reply
 
         implementation["run_engine"] = run_engine
+        if mode == "serial":
+            run_reviewer = implementation["run_reviewer"]
+            unavailable = implementation["ReviewerUnavailable"]
+
+            def keep_rejected_reply(args: Any, *inputs: Any) -> Any:
+                try:
+                    return run_reviewer(args, *inputs)
+                except unavailable as error:
+                    if error.reason != "invalid_report":
+                        raise
+                    implementation["atomic_write_text"](Path(args.json_output), review_pass.reply)
+                    # The helper can include the rejected reply after the first line.
+                    detail = str(error).partition("\n")[0]
+                    raise unavailable(autoreview.UNREADABLE_ANTIGRAVITY_REPLY + detail,
+                                      reason=error.reason) from None
+
+            implementation["run_reviewer"] = keep_rejected_reply
     if mode == "serial":
         raise SystemExit(entry())
 

@@ -1,5 +1,4 @@
 """The maintainer guide's steps for scoring a release, and clients getting nothing from them."""
-import shutil
 from pathlib import Path
 
 import pytest
@@ -58,12 +57,3 @@ def test_5_a_new_and_an_existing_client_repo_get_no_benchmark_files(repo, gh, tm
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert _bench_paths(_files(client)) == []
-
-    repo.git("checkout", "-q", "-b", "fix/adopted-client")
-    shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-    installed = repo.forge("--version").stdout.split()[-1]
-    settings = (repo.path / "forge.toml").read_text("utf-8")
-    repo.write("forge.toml", settings.replace('version = "v1.2.2"', f'version = "{installed}"'))
-    synced = repo.forge("sync")
-    assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert _bench_paths(_files(repo.path)) == []

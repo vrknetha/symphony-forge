@@ -2,13 +2,11 @@
 so the shared machine lane also covers their related tests."""
 from __future__ import annotations
 
-import shutil
-from pathlib import Path
-
 import pytest
 
 from test_fix_claude_workers_start_a_fresh_session_eve import FIX
 from test_setup import _fresh_client
+from test_story import worktree
 from test_worker import calls, install_claude
 
 STORY = "every-worker-round-runs-the-repo-s-whole"
@@ -47,28 +45,53 @@ def _related_test_skills(client):
         assert "do not run them here" in refresh.lower()
 
 
-def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypatch):
+@pytest.mark.parametrize("landed", ["local", "ci-conflict", "missing-config"])
+def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypatch, landed):
     log = install_claude(repo)
     version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n'
-                             'workers = "claude"\ntest = "pytest -q"\n'
-                             'fast_test = "pytest -q --since {base}"\n'
-                             'models.lite = { model = "sonnet", effort = "medium" }\n')
+    config = (f'version = "{version}"\nrepo = "forge-source"\n'
+              'workers = "claude"\ntest = "pytest -q"\n'
+              'fast_test = "pytest -q --since {base}"\n'
+              'models.lite = { model = "sonnet", effort = "medium" }\n'
+              'test_place = "local"')
+    repo.write("forge.toml", config + " # Initial test rule\n")
     repo.git("add", "forge.toml")
     repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("push", "-q", "origin", "main")
     assert repo.forge("fix", "start", "Fix the login typo", "--done",
                       "The login page says Log in").returncode == 0
+    tree = worktree(repo, f"fix/{FIX}")
+    if landed != "local":
+        # A clean merge would copy the default's setting before Forge reads either prompt.
+        (tree / "forge.toml").write_text(config + "\n", encoding="utf-8")
+        repo.git("commit", "-qam", "Keep local tests on the work branch", cwd=tree)
+        if landed == "ci-conflict":
+            repo.write("forge.toml", config.replace('test_place = "local"', 'test_place = "ci"') + "\n")
+            repo.git("add", "forge.toml")
+        else:
+            repo.git("rm", "forge.toml")
+        repo.git("commit", "-qm", "Change the default test rule")
+        repo.git("push", "-q", "origin", "main")
     monkeypatch.setenv("STUB_CLAUDE_LEAVE", "login.txt")
     monkeypatch.setenv("STUB_CLAUDE_COMMIT_FROM", "2")
 
     built = repo.forge("work", FIX)
 
     assert built.returncode == 0, built.stdout + built.stderr
-    nudged = calls(log)[1]
+    initial, nudged = calls(log)[:2]
+    if landed != "local":
+        assert "First, finish the merge of origin/main" in initial["brief"]
+        assert (tree / "forge.toml").read_text("utf-8") == config + "\n"
+    ci_instruction = "leave all automated tests to pull request ci."
+    if landed == "ci-conflict":
+        assert [ci_instruction in call["brief"].lower() for call in (initial, nudged)] == [True, True]
+        return
+    assert "run the change's related tests through `forge test`" in initial["brief"].lower()
     assert "run the change's related tests through `forge test`" in nudged["brief"].lower()
     _commit_test_fixes(nudged["brief"])
 
+    if landed == "missing-config":
+        return
     monkeypatch.delenv("STUB_CLAUDE_LEAVE")
     monkeypatch.delenv("STUB_CLAUDE_COMMIT_FROM")
     again = repo.forge("work", FIX)
@@ -79,23 +102,16 @@ def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypa
     _commit_test_fixes(continued["brief"])
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
         repo, gh, tmp_path, previous):
     # Prompt bytes and synced guidance are the contract; Claude only records what Forge sends.
-    # The old adoption is real release output from a text fixture, never current sync output.
-    version = repo.forge("--version").stdout.split()[-1]
-    if previous:
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        repo.path, dirs_exist_ok=True)
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        _related_test_skills(client)
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    _related_test_skills(client)
+    repo.path = client
     repo.git("switch", "-q", "-c", "fix/test-guidance")
     config = (repo.path / "forge.toml").read_text("utf-8")
-    config = config.replace('version = "v1.2.2"', f'version = "{version}"')
     config = config.replace('workers = "codex"', 'workers = "claude"').replace(
         'workers = "split"', 'workers = "claude"')
     repo.write("forge.toml", config)
@@ -116,7 +132,7 @@ def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
     built = repo.forge("work", FIX)
     assert built.returncode == 0, built.stdout + built.stderr
     brief = " ".join(calls(log)[0]["brief"].split()).lower()
-    assert "wider related tests, lint and type checks stay in pull request ci." in brief
+    assert "leave all automated tests to pull request ci." in brief
     assert "previously failing tests" not in brief
     assert "Never edit or delete a test to make it pass".lower() in brief
     assert "run the change's related tests through `forge test` in the foreground" not in brief

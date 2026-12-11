@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -37,7 +36,7 @@ def test_11_claude_chat_with_the_sdk_installed_still_builds_as_a_helper(
         assert calls(log) == []
         number = re.search(r"--round (\d+)", offered.stdout)[1]
         returned = host.forge("handback", item, "--round", number,
-                              "--subagent", "worker", "--text", "Tidied the words.")
+                              "--subagent", "worker", "--text", "Report: Tidied the words.")
         assert returned.returncode == 0, returned.stdout + returned.stderr
 
         monkeypatch.setenv("FORGE_RUNNER", "1")
@@ -58,15 +57,12 @@ MODELS = {"claude": ('[models.build]\nmodel = "sonnet"\neffort = "medium"\n'
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("tool", ["claude", "codex"])
 def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path, tool, history):
-    if history == "new":  # a client repo made by forge init
-        made = _fresh_client(repo, gh, tmp_path)
-        assert made[1].returncode == 0, made[1].stdout + made[1].stderr
-        repo.path = made[0]
-    else:  # a client adopted on an earlier release, moved to this one
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
+    made = _fresh_client(repo, gh, tmp_path)
+    assert made[1].returncode == 0, made[1].stdout + made[1].stderr
+    repo.path = made[0]
     claude_log = install_claude(repo)
     _install(repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
     monkeypatch.setenv("CODEX_BIN", str(repo.bin / (
@@ -82,8 +78,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
     setting = ('workers = "claude"' if tool == "claude" else
                'tools = "codex"\nworkers = "claude"\ncodex_fast = "needed"')
     repo.git("switch", "-qc", "fix/settings")
-    # An earlier-adopted repo may have no [models] table: built-in models apply.
-    models = MODELS[tool] if history == "new" else ""
+    models = MODELS[tool]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n{setting}\n'
                              'test_place = "ci"\nchecks = ["tests"]\n'
                              f'test = "pytest -q"\n{models}')
@@ -146,8 +141,8 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             return host.forge("handback", item, "--round", str(number), "--subagent", "w1",
                               input=text, cwd=cwd)
 
-        # The first round starts no program and hands out the whole brief for the task's checkout.
-        given, checkout, number = handout("BOARD/HELP", "worker")
+        # An explicit tool goes through pickup readiness and still needs no driver SDK for native work.
+        given, checkout, number = handout("BOARD/HELP", "worker", "--tool", tool)
         # The worker role file names the model forge work prints, built-in ones included.
         printed = re.search(r"Building BOARD/HELP with \w+ \(([^,]+),", given.stdout)[1]
         role = folder / (".codex/agents/worker.toml" if tool == "codex" else ".claude/agents/worker.md")
@@ -175,15 +170,15 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         # work still uncommitted warns and frees it.
         (folder / "web").mkdir(exist_ok=True)
         (folder / "web/help.py").write_text("WORDS = {}\n", "utf-8")
-        nudged = handback("BOARD/HELP", number, "Built it.")
+        nudged = handback("BOARD/HELP", number, "Report: Built it.")
         assert nudged.returncode == 0, nudged.stdout + nudged.stderr
         assert "Send this to subagent w1, then hand back again:" in nudged.stdout
-        assert ("wider related tests, lint and type checks stay in pull request ci."
+        assert ("leave all automated tests to pull request ci."
                 in nudged.stdout.lower())
         assert ("run the change's related tests through `forge test` in the foreground"
                 not in nudged.stdout.lower())
         assert lane("BOARD/HELP")
-        done = handback("BOARD/HELP", number, "Still not committed.")
+        done = handback("BOARD/HELP", number, "Report: Still not committed.")
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Warning: the worker ended its round with changes left uncommitted" in done.stdout
         assert "web/help.py" in done.stdout
@@ -204,9 +199,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         # The next round continues the subagent on the role's model; an uncommitted forge.toml
         # edit, even a broken one, is put back, and a closing question is recorded.
         given, _, number = handout("BOARD/HELP", "worker")
-        model = {("claude", "new"): "sonnet, medium", ("codex", "new"): "gpt-6-sol, high",
-                 ("claude", "adopted"): "claude-sonnet-5-5, low",
-                 ("codex", "adopted"): "gpt-6.2-sol, low"}[tool, history]
+        model = {"claude": "sonnet, medium", "codex": "gpt-6-sol, high"}[tool]
         assert f"({model} requested)" in given.stdout
         short = Path(re.search(r"Continue subagent w1 with: Read (.+) and follow it", given.stdout)[1])
         assert "The earlier brief in this conversation still applies." in short.read_text("utf-8")
@@ -223,7 +216,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         gh.respond("pr", "list", stdout=json.dumps([{"number": 7, "state": "OPEN", "body": "<!-- forge:begin -->\nOld record\n<!-- forge:end -->",
                                                      "isDraft": False}]))
         gh.respond("pr", "edit")
-        asked = handback("BOARD/HELP", number, "Done.\n\nQuestion: Which colour?", cwd=folder)
+        asked = handback("BOARD/HELP", number, "Report: Done.\n\nQuestion: Which colour?", cwd=folder)
         assert any(call[:3] == ["pr", "edit", "7"] for call in gh.calls())
         assert asked.returncode == 0, asked.stdout + asked.stderr
         assert (folder / "forge.toml").read_text("utf-8") == settings
@@ -246,7 +239,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         (folder / "web/help.py").write_text("WORDS = {'done': 'Done'}\n", "utf-8")
         (folder / "forge.toml").write_text(settings.replace(version, "v9.9.9"), "utf-8")
         repo.git("commit", "--allow-empty", "-q", "-am", "Finish the words and try another release", cwd=folder)
-        finished = handback("BOARD/HELP", number, "Committed everything.", cwd=folder)
+        finished = handback("BOARD/HELP", number, "Report: Committed everything.", cwd=folder)
         assert finished.returncode == 0, finished.stdout + finished.stderr
         assert "Send this to subagent" not in finished.stdout and "Warning" not in finished.stdout
         assert lane("BOARD/HELP") == []
@@ -275,7 +268,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         no_hooks = tmp_path / "no-hooks"
         no_hooks.mkdir()
         repo.git("-c", f"core.hooksPath={no_hooks.as_posix()}", "merge", "-q", "--no-edit", "origin/main", cwd=folder)
-        merged = handback("BOARD/HELP", number, "Merged main.", cwd=folder)
+        merged = handback("BOARD/HELP", number, "Report: Merged main.", cwd=folder)
         assert merged.returncode == 0, merged.stdout + merged.stderr
         assert "Restored forge.toml" not in merged.stdout
         assert (folder / "forge.toml").read_bytes() == newer
@@ -309,7 +302,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         assert "Closing" not in again.stdout
         # A round that commits nothing still closes after its hand-back.
         number = int(re.search(r"--round (\d+)", landed.stdout)[1])
-        assert handback("tidy-words", number, "Tidied.").returncode == 0
+        assert handback("tidy-words", number, "Report: Tidied.").returncode == 0
         assert "Closing tidy-words." in host.forge("land", "tidy-words").stdout
 
         if tool == "codex":
