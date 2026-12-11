@@ -1,6 +1,13 @@
 {
   "base": "014a0ca4750d14cb1c86b2dc7ee4e9ab0bcd58ea",
   "branch": "fix/the-commit-hook-refuses-the-sixth-code-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a262c1-cfb3-7370-ac75-fc6cb00670f3",
+    "head": null,
+    "start": "49a61209f2f463eb6154c9ce51b8105ee28b8376"
+  },
   "done_when": "After the hook refuses the sixth file, the coordinator can record the allowance during the open round and the worker can commit the same staged changes.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
