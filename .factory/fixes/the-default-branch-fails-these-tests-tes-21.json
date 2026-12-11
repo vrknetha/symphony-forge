@@ -30,9 +30,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4cdec3d24966a94cb81fc6ea1d12b29cb723aa517dd53f96c080b2fc8cc7e6f5",
+    "branch_diff": "aabce30f35ef2c64d98a52b9d85c007993ecb1375e294411c7821c62f86b918a",
     "changed": "67c9386ec61b004f4509fedadfdfc8dc94f2773058dbe92716cebadc290c248a",
-    "commit": "bedc00b04898a5752a82bc66457c2d742cd5f14d",
+    "commit": "05579196ff5c4e00e8bdc38dfbc70d65d15daeac",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
@@ -40,7 +40,7 @@
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - two ready agent-merge items run in the background runner ahead of an unready item, and the runner rescans while the second ready item is running its catch-up merge.\n\nThis branch only adds `log() and` before `_runner_exited(tmp_path)` (`tests/test_runner_moves_approved_work_to_merge.py:573`), which closes the microsecond lock-file creation gap (`src/forge/runner.py:371-372`) but leaves the real product race behind `Done when: These tests pass on the default branch: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]` unfixed:\n\n1. The runner starts both ready items (`b-ready`, `c-ready`) concurrently while holding `a-unready` behind `merge_ready` (`src/forge/runner.py:861-867, 911-916`).\n2. When the first ready item merges into `origin/main`, the second ready item sees `origin/main` moved (`src/forge/merge.py:271-273, 358-367`). Because `_reuse_checks` returns `False` when `config[\"test\"]` is empty (`src/forge/merge.py:151-153, 286`, matching `tests/test_close.py:302-305`) or checks cannot be reused, `merge.merge` merges `origin/main` into the branch (`src/forge/merge.py:289`), commits updated fingerprints (`309`), pushes (`311`), and only updates `ready.json` at `312-313`.\n3. During that multi-subprocess window, either the first item's exit triggers an immediate pass (`src/forge/runner.py:579, 622-623, 930-931`) or `FORGE_RUNNER_PASS=0.5` (`tests/test_runner_moves_approved_work_to_merge.py:535`; `src/forge/runner.py:434, 558-560`) triggers a rescan. `land.ready_items` skips the merged item (`src/forge/land.py:737`) and drops the still-running ready item because `nextstep._item_readiness` sees its new local `HEAD` ahead of the stale `receipt[\"commit\"]` and reports `waiting for checks` (`src/forge/nextstep.py:863, 888-889, 930-943`).\n4. `merge_ready` becomes empty even though the second ready item is still in `running`, so `src/forge/runner.py:911-916` spawns `a-unready`, letting `a-unready` open its PR or merge before the second ready item merges and failing lines 577-585.\n\nKeep running items launched from `merge_ready` in `merge_ready` in `src/forge/runner.py` until they finish, and list the pytest node ID directly on the Proof list.",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - two ready agent-merge items run in the background runner ahead of an unready item, and the runner rescans while the second ready item is running its catch-up merge.\n\nNot fixed in round 2: commit 05579196f made no code changes and left `src/forge/runner.py` untouched due to another open task's file scope (and added `Done when: missing. The runner repair is blocked by the open task's file scope.` to the Proof list). That overlapping scope does not satisfy the Done-when item, and the code still has the same race:\n\n1. `tests/test_runner_moves_approved_work_to_merge.py:573` still only guards the runner startup lock window (`log() and _runner_exited(tmp_path)`).\n2. The runner launches both ready items (`b-ready`, `c-ready`) concurrently while holding `a-unready` behind `merge_ready` (`src/forge/runner.py:861-867, 911-916`).\n3. After the first ready item merges into `origin/main`, the second sees `origin/main` moved (`src/forge/merge.py:271-273, 358-367`). When `_reuse_checks` returns `False` (`src/forge/merge.py:151-153, 286`), `merge.merge` merges `origin/main` (`289`), commits fingerprints (`309`), pushes (`311`), and updates `ready.json` only at `312-313`.\n4. During that window, the first item's exit triggers an immediate pass (`src/forge/runner.py:579, 622-623, 930-931`) or `FORGE_RUNNER_PASS=0.5` (`tests/test_runner_moves_approved_work_to_merge.py:535`; `src/forge/runner.py:558-560`) rescans. `land.ready_items` skips the merged item (`src/forge/land.py:737`) and drops the still-running ready item because `nextstep._item_readiness` sees its new local `HEAD` ahead of the stale `receipt[\"commit\"]` and reports `waiting for checks` (`src/forge/nextstep.py:863, 888-889, 930-943`).\n5. `merge_ready` becomes empty while the second ready item is still in `running`, so `src/forge/runner.py:911-916` starts `a-unready` early, failing lines 577-585.\n\nKeep running items launched from `merge_ready` in `merge_ready` in `src/forge/runner.py` until they finish, or wait for the overlapping `src/forge/runner.py` task to land and apply the repair.",
         "file": "tests/test_runner_moves_approved_work_to_merge.py",
         "gain": 5,
         "harm": 3,
@@ -50,12 +50,12 @@
         "work": 2
       }
     ],
-    "id": "165ae207-31cb-4d37-a45a-bb7d9b064e38",
+    "id": "e23825e7-dfff-4a4c-8543-17ef973404f6",
     "last_finding_number": 1,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-11T01:20:00.219310+00:00",
@@ -74,8 +74,22 @@
       "at": "2026-12-11T01:35:05.122373+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T01:40:36.164102+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T01:40:36.187203+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-11T01:40:36.187203+00:00",
+    "file": "tests/test_runner_moves_approved_work_to_merge.py",
+    "wait_id": "668e7295-2292-4306-ba72-64f8b48079a2"
+  },
   "stuck": {
     "close": "191a6acb-cd78-4c72-ba3f-b90710e0d698",
     "head": "5f8dbdd0ebbebe10eb210a5c3fce55d35b35ebf3",
