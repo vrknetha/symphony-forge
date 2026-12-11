@@ -174,11 +174,13 @@ def route(item: str, note: str, holding: contextlib.ExitStack) -> bool:
     if queue(top, item, note):
         return True
     handle = land_lock(top, item)
-    if handle is not None:
-        land._active_lock = handle
-        holding.callback(land._release_lock)
-    if queue(top, item, note):
-        return True
     if handle is None:
-        repo.refuse(LAND, item=item)
-    return False
+        if queue(top, item, note):
+            return True
+        # Land may have ended while we checked for its build round.
+        handle = land_lock(top, item)
+        if handle is None:
+            repo.refuse(LAND, item=item)
+    land._active_lock = handle
+    holding.callback(land._release_lock)
+    return queue(top, item, note)
