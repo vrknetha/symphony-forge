@@ -24,7 +24,7 @@ STORY = "a-review-finding-that-names-a-file-by-it"
 def test_1_close_keeps_a_finding_citing_an_absolute_checkout_path(env):
     item, worktree = env.start_fix(changes={"app.py": "print('one')\nprint('two')\nprint('three')\n"})
     tool = Path(os.environ["AUTOREVIEW"])
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     assert (fixture / ".upstream-sha").read_text("utf-8").strip() == PIN
     shutil.copyfile(fixture / "scripts/autoreview", tool)
     calls = env.tmp / "model-calls.jsonl"
