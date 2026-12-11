@@ -69,28 +69,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "291319a055d6b54205960366d4ea485d6191745030fa682d3df6477d1f65f30f",
-    "changed": "00957ab59b6503044f02df4413536ac136a3549694e9aae418e6d069ea2cec42",
-    "commit": "bd27df1e161c6f987beef416c3142e3e85066875",
+    "branch_diff": "87a39d5133562274fd6cf07e9934582e4e94a37e3069d7a5fbc8011125e5091c",
+    "changed": "1602742de6eec6ff0be0b316bcfe79da0c5ca1d32058d7ffebd67e6cedacb1bb",
+    "commit": "877a8466dd7adf3d1f3439b076e19d432f3c8652",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository's existing test suite fails tests/test_gencommit_guide.py::test_5_the_guide_and_the_brief_give_the_move_over_steps and drops safety warnings from the worker brief's api-types-move recipe.\n\nIn src/forge/templates/brief.md:409-418, the latest repair commit shortened the unrelated `## Moving a Python app off committed API types` block to bring brief.md under its 48,000-byte limit (tests/test_prompt_template_byte_limits.py:8). However, tests/test_gencommit_guide.py:23-41, 58-63, and 148-150 assert that every flattened sentence in `STEPS + BRIEF_ONLY` appears verbatim in the rendered worker brief (`assert _flat(piece) in brief`). Rewriting lines 409-418 removes verbatim matches for `BRIEF_ONLY[0]`, steps 1, 4, 5, and 6, and the merge-conflict paragraph, and also drops safety instructions such as \"Do not clean the work tree and use no path pattern.\" and \"make all six changes in this fix, and do not skip a step, split the fix or stop at the limit.\" Restore `## Moving a Python app off committed API types` to keep tests/test_gencommit_guide.py passing and reclaim the brief byte budget without breaking existing verbatim brief assertions.",
-        "file": "src/forge/templates/brief.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 409,
-        "priority": "P1",
-        "title": "Shortening api-types-move in brief.md breaks test_gencommit_guide",
-        "work": 1
-      }
-    ],
-    "id": "5ef40948-f853-471d-9c54-6902f8704178",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f1ae6dd7-0d03-4a70-9f3c-d9a73545d812",
     "last_finding_number": 4,
     "status": "clean"
   },
@@ -99,7 +85,7 @@
     "src/forge/githooks.py",
     "tests/test_githooks.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:07:05.474585+00:00",
@@ -136,6 +122,10 @@
       "at": "2026-12-11T15:31:25.831245+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T15:40:26.278091+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
