@@ -23,7 +23,7 @@ import pathlib
 import sys
 import time
 
-VERSION = "0.171.0"
+VERSION = "0.177.1"
 THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
