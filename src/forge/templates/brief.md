@@ -184,9 +184,8 @@ more work. Leave dropping or restoring the fix to the owner and coordinator. A d
 must be restored before its checkout can be used for another fix. Leave the files Forge kept
 until the owner decides what to do with them.
 
-Never run `forge fix allow-large`: only the coordinator records that allowance, between rounds, after
-the owner agrees. When Forge refuses a fix for going past the five-file limit, stop and report that
-refusal in your last message.
+Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
+If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
 
 Before the first fix round's code edits, list the code files your plan needs. Exclude tests,
 Markdown, generated files (including lockfiles), and files that `forge sync` writes. If the list
