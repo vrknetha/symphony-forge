@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 25,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,32 +25,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9caa9298d9219f10592d4551c9fc2bac14c28a91b9768362b8e382e40190962c",
-    "changed": "49c6da9cf2dac07d1c48377c7cf7d981d1d38f186f7537df382a3cd7144277a9",
-    "commit": "5c8acee457d70c1b756d831738b36272711a2467",
+    "branch_diff": "2feaf07477f6cd54af0b730938e151ace3170bd84a013117ff1794cd5195f3ee",
+    "changed": "7de3281e5ea12c3e941e42f6011f1df5dc4801256d7b5f2bceb9c69aaa8d24dd",
+    "commit": "db8e445dcce7b9cd7a9e16a6fecc2dd324958559",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - switching a CI-mode repo to full_suite_workflow = \"nightly.yml\" or test_place = \"local\" in a settings fix and running forge sync deletes .github/workflows/forge-nightly-fallback.yml, causing forge close and forge hook pr-check to refuse the fix for missing a Done-when test.\n\n`fullrun.ships()` (`src/forge/fullrun.py:23-25`) only emits the deletion entry `{FALLBACK_PATH: \"\"}` when `(top / FALLBACK_PATH).is_file()` is true. However, `sync.synced()` (`src/forge/sync.py:575-580, 616-656`) builds a minimal temporary snapshot containing only the hardcoded `inputs` set (plus `ANTIGRAVITY_SKILLS`, `ANTIGRAVITY_HOOKS`, and `CI_SETUP_PATH` when in `paths`) and never materializes `.github/workflows/forge-nightly-fallback.yml` from `base` into `snapshot`. Inside `sync.synced()`, `(snapshot / FALLBACK_PATH).is_file()` is therefore always `False`, `fullrun.ships(snapshot, cfg)` returns `{}`, and `sync.synced()` omits `FALLBACK_PATH` from its returned set instead of matching the deletion at `src/forge/sync.py:654`.\n\nEvery caller that relies on `sync.synced()` to recognize exact `forge sync` deletions breaks when an eligible CI repo switches away from Forge's built-in nightly suite:\n- `proof._generated_only()` (`src/forge/proof.py:264-278, 343-367`) returns `False`, so `forge close` and `forge hook pr-check` refuse a settings-only fix (e.g. setting `full_suite_workflow` per `src/forge/templates/close-reference.md:180` or switching `test_place = \"local\"`) with `Done-when proof: The fix's Done-when line names no test in the Proof list.`\n- `githooks.py:352` and `prcheck.py:1068` (`promote_problem`) count the synced deletion as a code file toward the 5-file fix limit, and `review_skip.upgrade_only()` (`src/forge/review_skip.py:119`), `fullrun.green()` (`src/forge/fullrun.py:109`), and `records.py:354` likewise treat the deletion as non-generated.\n\n`tests/test_check_removal_isolated.py:64` did not catch this because `env.start_fix()` (`tests/test_close.py:245-247`) injects a `Proof list:` into the commit message, and `tests/test_overdue_nightly_full_run.py:224-237` only runs `forge sync` without closing the settings fix. Add `fullrun.FALLBACK_PATH` to `inputs` in `src/forge/sync.py:578-579` when present in `paths`, and verify closing a settings-only switch with no Proof list.",
-        "file": "src/forge/fullrun.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 25,
-        "priority": "P1",
-        "title": "sync.synced() misses deleted fallback workflow on settings switches",
-        "work": 1
-      }
-    ],
-    "id": "15bf1b75-e650-4a18-9cdf-8530f1c77dee",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7b92586b-356c-4939-bf35-9fbac33d346a",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:52:27.534432+00:00",
@@ -69,6 +56,10 @@
       "at": "2026-12-11T07:32:58.630966+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:42:08.823511+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
