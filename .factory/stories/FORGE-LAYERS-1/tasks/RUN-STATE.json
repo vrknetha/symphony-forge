@@ -9,7 +9,6 @@
   },
   "human_touches": 0,
   "known": [],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-22",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "e6c4ba2b51fee3d38f81ce1cb25a8c979aa2d8497d03223bf7c4670d1c184262",
