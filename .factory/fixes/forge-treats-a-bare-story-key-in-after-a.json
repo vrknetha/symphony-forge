@@ -15,7 +15,6 @@
   "human_touches": 1,
   "kind": "fix",
   "known": [],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-21",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "92a2fe7107cef02673abc3de1617131a32e466d90dad00fc3a97fa9bf84d9138",
