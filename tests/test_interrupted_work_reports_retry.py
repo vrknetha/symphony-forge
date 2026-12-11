@@ -78,9 +78,18 @@ os.execv({json.dumps(executable)}, [{json.dumps(executable)}, *sys.argv[1:]])
             monkeypatch.setenv("STUB_CLAUDE_SDK_STARTED", str(marker))
             monkeypatch.setenv("STUB_CLAUDE_SDK_HOLD", str(release))
         held = host.start("work", item, *note)
-        _until(lambda: marker.exists() or held.done(), "work to reach the interruption point")
+        process = None
+
+        def process_id_ready():
+            nonlocal process
+            try:
+                process = json.loads(marker.read_text("utf-8"))
+            except (FileNotFoundError, json.JSONDecodeError):
+                return False
+            return True
+
+        _until(lambda: held.done() or process_id_ready(), "work to publish its process ID")
         assert not held.done(), held.result().stdout
-        process = json.loads(marker.read_text("utf-8"))
         if "parent" in process:
             parent = process["parent"]
         else:
