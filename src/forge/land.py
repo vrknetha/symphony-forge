@@ -179,13 +179,8 @@ def land(args: argparse.Namespace) -> int:
     for option in ("tool", "note"):
         if (value := getattr(args, option, None)) is not None:
             words.append(f"--{option}={value}")
-    try:
-        with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
-            return _land(args)
-    except repo.Refused as error:
-        if len(args.item) == 1 and land_outcome.requested(args.item[0]):
-            land_outcome.refused(args.item[0], error, repo.root())
-        raise
+    with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
+        return _land(args)
 
 
 def _land(args: argparse.Namespace) -> int:
@@ -264,10 +259,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     report = land_outcome.requested(item) and not queued
     try:
         if report and (task._merged(story.landed_ref(repo.root()), item, repo.root()) or _merged(top, branch)):
-            land_outcome.publish(item, "cleanup", "already_merged")
             if _needs_merge_cleanup(top, item, state):
                 merge.merge(step)
-            return 0
+            return land_outcome.publish(item, "cleanup", "already_merged")
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)

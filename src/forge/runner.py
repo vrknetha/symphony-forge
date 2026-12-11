@@ -410,6 +410,12 @@ def _ready_for_human(top: Path, item: str, tree: Path, state: dict[str, Any]) ->
     return nextstep._item_readiness(item, state, tree)[0] == "ready" and close.merger(top, state) != "agent"
 
 
+def _dependency_dropped(top: Path, item: str) -> bool:
+    if "/" in item:
+        return task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)
+    return nextstep.remote_state(top, item, f"fix/{item}").get("status") == "dropped"
+
+
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     from forge import mainred, planrun
 
@@ -594,7 +600,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                        if key not in answering and not branch.startswith("story/") else None)
             was_merged = key in already_merged
             already_merged.discard(key)
-            if outcome is None and proc.returncode and schedule_resource_retry(key, proc.returncode, lines, now):
+            resource_output = lines if outcome is None else [outcome.message]
+            if proc.returncode and schedule_resource_retry(key, proc.returncode, resource_output, now):
                 answering.pop(key, None)
                 continue
             if previous_stop := answering.pop(key, None):
@@ -635,10 +642,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 continue
             reason = outcome.reason
             if outcome.kind == "owner":
-                if reason != "question" and not was_merged and _safe_merged(top, branch) is True:
-                    record_merge(top, item)
-                    merge_happened = True
-                    continue
                 clear_item_retry(key)
                 if reason == "question" and (child := stops.try_answer(top, item, outcome.detail)):
                     running[key] = (*child, branch)
@@ -786,7 +789,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 default = repo.default_branch(top)
                 needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed
                 if needs_fetch:
-                    refs = [] if ready or top in tidy_needed else [default]
+                    check_dependencies = any("dependency" in polling[key] for key in waiting_merge)
+                    refs = [] if ready or top in tidy_needed or check_dependencies else [default]
                     fetched = repo.run("git", "fetch", "-q", "origin", *refs, cwd=top)
                     if fetched.returncode != 0:
                         if _DISK_FULL in f"{fetched.stderr}{fetched.stdout}":
@@ -801,9 +805,15 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         elif (repair := polling[key].get("repair")) and mainred.ended(
                                 top, f"origin/{default}", repair):
                             polling.pop(key)
-                        elif (dependency := polling[key].get("dependency")) and task._merged(
-                                f"origin/{default}", dependency, top):
-                            polling.pop(key)
+                        elif dependency := polling[key].get("dependency"):
+                            if task._merged(f"origin/{default}", dependency, top):
+                                polling.pop(key)
+                            elif (dependency in unavailable or stops.stopped(top, dependency)
+                                  or (dependency not in local_names and stops.parked(top, dependency))
+                                  or _dependency_dropped(top, dependency)):
+                                polling.pop(key)
+                                quiet.add(key)
+                                unavailable.add(key[1])
                         elif "full_run" in polling[key]:
                             held.append(key)
                     # One check per repo; a pass sends held parts back to their normal land run.

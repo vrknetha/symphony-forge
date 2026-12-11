@@ -74,7 +74,9 @@ def consume(log: Path, item: str) -> Outcome | None:
     return None
 
 
-def refused(item: str, error: Refused, top: Path) -> None:
+def refused(item: str, error: Refused) -> None:
+    if not requested(item):
+        return
     from forge import checks, close, codex, land, merge, repo, runner, worker
 
     for entry, reason in (
@@ -93,7 +95,7 @@ def refused(item: str, error: Refused, top: Path) -> None:
     if runner._transient(str(error)):
         publish(item, "wait", "network", message=str(error))
     elif error.entry in (close.REFUSALS["question"], worker.REFUSALS["question"]):
-        question = codex.record(top, item).get("question_id") or ""
+        question = codex.record(Path.cwd(), item).get("question_id") or ""
         publish(item, "owner", "question", question, message=str(error))
     else:
         publish(item, "owner", "refusal", message=str(error))
