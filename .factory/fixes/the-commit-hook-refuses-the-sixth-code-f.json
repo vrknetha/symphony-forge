@@ -13,12 +13,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1c7e24344da6971f84b16defa85f26a3caa66d9042fbe4143a76bf2110c1881c",
+    "changed": "bc8e55dc26676f5ccb414bc2be67075b8d263f31bfc7f7684f1a208167da2f84",
+    "commit": "6289c5b3a0f214dbb4333ad14756971518d2d0e5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7e312eb6-72eb-4cdc-a52e-00b4c3e9fd54",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/task.py",
     "tests/test_worker_cannot_record_fix_allowance.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T01:39:11.707273+00:00",
@@ -28,6 +42,10 @@
       "at": "2026-12-11T01:39:55.513492+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T01:54:03.337416+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
