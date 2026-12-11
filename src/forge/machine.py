@@ -148,7 +148,7 @@ def remember(top: Path) -> None:
 
 def _unblocks(top: Path, item: str) -> bool:
     """Read current plans and merge state locally; admission needs no board or GitHub history."""
-    from forge import board, story, task
+    from forge import board, plan_scope, story, task
 
     landed = story.landed_ref(top)
     paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines())
@@ -162,11 +162,12 @@ def _unblocks(top: Path, item: str) -> bool:
                 if story.json_of(text).get("status") == "done"}
     busy = task._started(landed, top)
     for key in keys - finished:
-        for tid, part in task.rows(task.sections(story._plan(top, key))).items():
+        parts = task.rows(task.sections(story._plan(top, key)))
+        for tid, part in parts.items():
             dependent = f"{key}/{tid.strip('` ')}"
             if repo.state_path(dependent) in paths:
                 continue
-            waits = task.waits_for(dependent, task.cell_list(part.get("After", "")),
+            waits = task.waits_for(dependent, plan_scope.after_parts(top, key, part, parts),
                                    task.cell_list(part.get("Scope", "")) if dependent not in busy else [], busy)
             if item in waits:
                 return True
@@ -249,7 +250,8 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
 
     me = codex.identity(os.getpid()) or {"pid": os.getpid()}
     root = main_checkout(repo)
-    unblocks = bool(kind != "test" and item and "/" in item and _unblocks(repo, item))
+    # Reviews bypass the agent queue and may run from an isolated snapshot.
+    unblocks = bool(kind not in ("test", "review") and item and "/" in item and _unblocks(repo, item))
     round_number = None
     near_end = False
     state: dict[str, Any] = {}
@@ -429,9 +431,9 @@ def _lane_event(entry: dict[str, Any], event: str, **fields: Any) -> None:
             pass  # A removed checkout must not prevent release of its machine place.
 
 
-def entries() -> list[dict[str, Any]]:
+def entries(*, read_only: bool = False) -> list[dict[str, Any]]:
     """Live running and waiting entries, in admission order, from both lanes."""
-    with _queue() as runs:
+    with _queue(read_only=read_only) as runs:
         return list(runs)
 
 
@@ -471,10 +473,10 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
         raise
 
 
-def view() -> dict[str, Any]:
+def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
     runs = [{key: value for key, value in run.items() if key not in ("forge", "agent", "repo", "legacy")}
-            for run in entries()]
+            for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()
                           if key in ("pid", "started")}
@@ -654,23 +656,7 @@ def lanes(args: Any) -> int:
     if args.runners:
         from forge import box
         return box.runners(repo.root(), args)
-    result = view()
-    now = datetime.fromisoformat(repo.now())
-    live = _live_steps([run for lane in result.values() for run in lane["entries"]])
-    for name, lane in result.items():
-        rows = []
-        counted = [run for run in lane["entries"] if name == "tests" or not run.get("free")]
-        for run in lane["entries"]:
-            run["place"] = _place(run, counted, lane["size"])
-            if not run.get("joined_at"):  # an earlier release's entry that has no start or item to show
-                continue
-            run["waiting"] = not _admitted(run)
-            run["step"] = _step(run, live)
-            run["first_started_at"] = run.get("first_started_at") or run["started_at"]
-            at = run["first_started_at"] or run["joined_at"]
-            run["elapsed"] = max(0, (now - datetime.fromisoformat(at)).total_seconds())
-            rows.append(run)
-        lane["entries"] = rows
+    result = lane_snapshot()
     runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
     result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs
                                        if run["kind"] == "work"}),
@@ -690,6 +676,27 @@ def lanes(args: Any) -> int:
         if not any(result[name]["entries"] for name in ("agents", "tests")):
             print("Nothing running")
     return 0
+
+
+def lane_snapshot(*, read_only: bool = False) -> dict[str, Any]:
+    result = view(read_only=read_only)
+    now = datetime.fromisoformat(repo.now())
+    live = _live_steps([run for lane in result.values() for run in lane["entries"]])
+    for name, lane in result.items():
+        rows = []
+        counted = [run for run in lane["entries"] if name == "tests" or not run.get("free")]
+        for run in lane["entries"]:
+            run["place"] = _place(run, counted, lane["size"])
+            if not run.get("joined_at"):  # an earlier release's entry that has no start or item to show
+                continue
+            run["waiting"] = not _admitted(run)
+            run["step"] = _step(run, live)
+            run["first_started_at"] = run.get("first_started_at") or run["started_at"]
+            at = run["first_started_at"] or run["joined_at"]
+            run["elapsed"] = max(0, (now - datetime.fromisoformat(at)).total_seconds())
+            rows.append(run)
+        lane["entries"] = rows
+    return result
 
 
 def memory() -> dict[str, int | None]:
@@ -884,16 +891,22 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
 
 
 @contextlib.contextmanager
-def _queue() -> Iterator[list[dict[str, Any]]]:
+def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
     """The machine's line of agent runs, to read and change while holding its lock."""
     from forge import codex
 
     path = _repos_file().parent / "agent-runs.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with codex._one_at_a_time(path):  # pyright: ignore[reportPrivateUsage]
+    if not read_only:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    # Writers replace the queue atomically, so watch can read it without making a lock file.
+    with (contextlib.nullcontext() if read_only else codex._one_at_a_time(path)):
         try:
             runs = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            runs = []
         except (OSError, ValueError):
+            if read_only:
+                raise
             runs = []
         original = json.dumps(runs)
         # Runs launched by the previous release still hold their places during an upgrade.
@@ -939,6 +952,8 @@ def _queue() -> Iterator[list[dict[str, Any]]]:
             1 if run.get("near_end") else 2 if run.get("unblocks") else 3))
         runs[:] = [run if run["kind"] == "test" else next(agents) for run in runs]
         yield runs
+        if read_only:
+            return
         updated = json.dumps(runs)
         if updated != original:
             path.with_suffix(".new").write_text(updated, encoding="utf-8")

@@ -1,0 +1,57 @@
+{
+  "base": "5734a3d66054a41da0d3d3587c96f5b4273a61f2",
+  "branch": "fix/two-unreadable-neon-reviews-can-leave-th",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24f91-5e09-7580-8009-fbb52e92aa7e",
+    "head": null,
+    "start": "aa779957c48ad71c4ef3d34b63d564cf01067259"
+  },
+  "done_when": "Set review_backup to Claude in this repo\u2019s forge.toml so close tries Claude once after two unreadable Neon replies when Claude is signed in, allowed by the repo, and did not build the item.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7b2b4f588687a02cbf4b3fed25a4a22139a6cd4f8df791d79d69dd9f15271bc4",
+    "changed": "574debfaabfc430d289de33774ad14e502ad6857b038a13504b04179df2cad21",
+    "commit": "f70a013559210b9fcbbe5aa44ac04789d035c19c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "618231d0-10fc-40e7-ba62-27e69cc80bc2",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "forge.toml"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T08:05:07.226649+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:14:14.487192+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T08:16:55.915264+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c48d7ef4b9283b632bf188f7f36cfaaceff306de",
+    "keys": {},
+    "round": null
+  },
+  "why": "Two unreadable Neon reviews can leave the owner to restart the review by hand.",
+  "worker": "codex"
+}

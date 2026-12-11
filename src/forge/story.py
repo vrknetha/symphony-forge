@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -52,6 +53,8 @@ REFUSALS = {
     "discarded": ("A file changed during the cold read of {doc}, so the read was discarded.",
                   "git status, then forge read {target}"),
     "reader_failed": ("The cold read of {doc} failed: {problem}", "forge read {target}"),
+    "reader_access": ("The cold read of {doc} is incomplete. {problem}",
+                      "select another reader family with reviews in forge.local.toml, then run forge read {target}"),
     "coordinator": ("Forge can't tell which app is coordinating, so it can't pick the other one "
                     "to read.", "run forge read {target} from Claude Code or Codex"),
     "no_read": ("{doc} has no cold read.", "forge read {target}"),
@@ -109,7 +112,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 # --- commands ------------------------------------------------------------------------------
 
 
-def new(args: Any) -> int:
+def new(args: Any, render: Callable[[str], str] = str) -> int:
     top, key, fix = repo.root(), args.key, args.from_fix
     if not KEY.fullmatch(key):
         repo.refuse(REFUSALS["bad_key"], key=key)
@@ -139,13 +142,16 @@ def new(args: Any) -> int:
     title = args.title or (why if fix else "")
     if not title:
         repo.refuse(REFUSALS["no_title"], key=key)
-    if not fix:
-        why = title
     repo.roadmap(top)  # Validate local input before starting from the default branch.
-    path = add_worktree(top, f"story/{key}", repo.default_branch(top))
+    base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
+            else repo.default_branch(top))
+    path = add_worktree(top, f"story/{key}", base)
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    _write(path / doc, text.safe_substitute(title=title, why=why, done=done, tasks=row, **design.handoff(path)))
+    from forge.intake import save_first_plan
+
+    save_first_plan(top, key, path, render(text.safe_substitute(
+        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
@@ -163,13 +169,14 @@ def new(args: Any) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import antigravity, routing
+    from forge import antigravity, planrun, routing
     top, doc, notes, is_story = _paths(args.target)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
-    config = repo.config(top)
     if not (args.resolve or args.reason):
+        if is_story and (status := planrun.collect(args.target, top)):
+            return status
         routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, config)
+    config = routing.routed_reviews(top, repo.config(top))
     if config.get("reviews") != "antigravity":
         return _read(args, top, doc, notes, is_story, config)
     with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=top):
@@ -237,15 +244,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         return 0
     later = bool(record.get("read_hash"))
     if is_story:
-        parsed = _parsed(_text(doc), rel)
-        approval = (repo.read_state(target, top) or {}).get("approval") or {}
-        if approval.get("hash") != approval_hash(_text(doc)):
-            plan_scope.check(parsed["tasks"])
-    if (later and is_story and doc_hash != record["read_hash"] and passed(record, findings)
-            and not changed_since_read(record["read_hash"], doc_hash, _text(doc), top)):
-        repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
-    if is_story:
         text = _text(doc)
+        parsed = _parsed(text, rel, warn=lambda problem: print(f"Warning: {rel}: {problem}.", file=sys.stderr))
+        approval = (repo.read_state(target, top) or {}).get("approval") or {}
+        if approval.get("hash") != approval_hash(text):
+            plan_scope.check(parsed["tasks"])
+        if (later and doc_hash != record["read_hash"] and passed(record, findings)
+                and not changed_since_read(record["read_hash"], doc_hash, text, top)):
+            repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
         if len(parsed["done"]) > 6 and approval.get("hash") != approval_hash(text):
             repo.refuse(REFUSALS["too_many_results"])
         design.check(top, text)
@@ -257,8 +263,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     saved = codex.record(top, target, "Grill")
     recorded = ("codex" if record.get("conversation") else "claude" if record.get("session") else
                 record.get("reader", "").split(" ")[0])
-    if not recorded:
-        recorded = "codex" if saved.get("conversation") else "claude" if saved.get("claude") else ""
+    recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
@@ -312,14 +317,13 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         fill["answers_diff"] = ("(not available: treat the whole `## Answers` section as changed)"
                                 if saw_answers.returncode else
                                 _diff(saw_answers.stdout, answers, "docs/product/BRIEF.md"))
-        if any(done.returncode for done in seen.values()):
+        missing = any(done.returncode for done in seen.values())
+        if missing:
             diff = spec_diff = "(not available)"
         fill.update(round=round_number, diff=diff, spec_diff=spec_diff, next=max(blocks, default=0) + 1)
-        blocking = {n: block for n, block in blocks.items() if DISPOSITION.search(block)}
-        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()))
-        prompt = Template(again).safe_substitute(fill, dispositions="\n".join(blocking.values()) or "None.")
-        if any(done.returncode for done in seen.values()):
-            prompt = fresh_prompt
+        dispositions = "\n".join(block for block in blocks.values() if DISPOSITION.search(block))
+        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions)
+        prompt = fresh_prompt if missing else Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
     session = saved.get("claude")
     if record.get("reader") and record["reader"].split(" ")[0] != reader:
         prompt = fresh_prompt
@@ -343,6 +347,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
               "model": chosen.get("model", "its own default model"),
               "reason": f"{selector} is {reader}" if config.get("reviews") or config["tools"] != "both" else
                         "the reader is this session's tool"}
+    if is_story and later and changed_since_read(record["read_hash"], read_hash, fill["doc"], top):
+        print(f"{rel} changed. It needs another cold read.", file=sys.stderr if is_native else None, flush=True)
     if is_native:
         return native.offer(top, target, result, prompt, fresh_prompt, why,
                             repo.models(config, "grill", reader))
@@ -435,6 +441,18 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
+    access_failure = re.compile(
+        r"\b(?:Read incomplete\s*:|"
+        r"I (?:(?:opened|read) no files|(?:did not|didn['’]t) (?:open|read) any files|"
+        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to|was(?: not|n['’]t) able to) "
+        r"(?:open|read|access) (?:(?:the|any) )?(?:plan|repository|repo|files?)\b)|"
+        r"No (?:repository |repo )?files (?:were )?(?:opened|read)|"
+        r"sandbox failed to start\b)",
+        re.I,
+    )
+    for line in said.splitlines():
+        if access_failure.search(re.sub(r"[*_`]", "", line)):
+            repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=line.strip())
     if failed or not said:
         repo.refuse(REFUSALS["reader_failed"], doc=rel, target=target, problem=problem)
     if is_story:  # advice from this plan's own Scope cells, before any write; it cannot refuse the read
@@ -548,10 +566,11 @@ def sections(text: str) -> dict[str, str]:
 
 
 def parse(text: str, top: Path | None = None, ref: str | None = None,
-          history: dict[str, Any] | None = None, key: str | None = None) -> dict[str, Any]:
+          history: dict[str, Any] | None = None, key: str | None = None,
+          *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     """A story doc's Done-when items, their details and its task rows, once its shape is sound.
     With the checkout `top`, an After entry KEY/TASK must name a task in story KEY's plan, read
-    first at the commit `ref` when given.
+    first at the commit `ref` when given. Cold reads can warn when a dependency plan is unreadable.
 
     Raises ValueError naming what is malformed, and the task row when a row is wrong.
     """
@@ -594,18 +613,8 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
         if not scope:
             raise ValueError(f"Tasks row {task}: Scope is empty")
         tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,
-                       # the story's own KEY/TASK is TASK, so a self or loop through it is a cycle
-                       "after": [after.split("/", 1)[1] if key and after.startswith(f"{key}/") else after
-                                 for after in re.findall(r"[A-Z0-9][A-Z0-9-]*(?:/[A-Z0-9][A-Z0-9-]*)?", row["After"])]}
-    for task in tasks.values():
-        unknown = [after for after in task["after"] if "/" not in after and after not in tasks]
-        if unknown:
-            raise ValueError(f"Tasks row {task['id']}: After {unknown[0]} is not a task in this table")
-        for other in (after for after in task["after"] if "/" in after and top):
-            key, _, name = other.partition("/")
-            if name not in _task_ids(_plan(top, key, ref, history)):
-                raise ValueError(f"Tasks row {task['id']}: After {other} is not a task in the plan of {key}")
-    plan_scope.no_cycle(tasks)
+                       "after": plan_scope.after_ids(task, row["After"], key)}
+    plan_scope.validate_after(tasks, (lambda other: _plan(top, other, ref, history)) if top else None, warn)
     return {"done": done, "details": notes, "tasks": list(tasks.values())}
 
 
@@ -704,13 +713,6 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
                                f"git diff story/{key} origin/story/{key} -- plans/{key}.md")
         return merged.stdout
     return repo.command_fact(("merged plan", key, base, local, published), top, merge)
-
-
-def _task_ids(text: str) -> set[str]:
-    try:
-        return {task["id"] for task in parse(text)["tasks"]}
-    except ValueError:
-        return set()
 
 
 def details(text: str) -> dict[int, str]:
@@ -845,6 +847,7 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
 
 
 def worktree_entries(top: Path) -> list[dict[str, str]]:
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
     listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
     return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
             for entry in listing.split("\0\0") if entry]
@@ -959,6 +962,7 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
     if not dates or not all(dates.values()):
         return state
     # The file's first appearance identifies its merge, even after later edits to task state.
+    fallback = state
     for tid in dates:
         message = (history["messages"][repo.state_path(f"{key}/{tid}")] if history is not None else
                    repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
@@ -967,9 +971,12 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
             if line.startswith("Forge-story-done: "):
                 record = json_of(line.removeprefix("Forge-story-done: "))
                 if record.get("key") == key and isinstance(record.get("outcome"), str):
-                    return {**state, "status": "done", "outcome": record["outcome"],
-                            "merged": dates, "finished": max(dates.values())}
-    return state
+                    outcome = {**state, "status": "done", "outcome": record["outcome"],
+                               "merged": dates, "finished": max(dates.values())}
+                    if not record.get("queued_default"):
+                        return outcome
+                    fallback = outcome
+    return fallback
 
 
 def json_of(text: str | None) -> dict[str, Any]:
@@ -1021,19 +1028,17 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
-              on_thread: Callable[[str], None]) -> subprocess.CompletedProcess[str]:
+              on_thread: Callable[[str], None], *,
+              on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
     log = codex._item_file(top, target, ".sdk.log", "Grill")
 
     def run(text: str, **session: str) -> subprocess.CompletedProcess[str]:
-        request = {"prompt": text, "cwd": str(top),
-                   "model": models[models.index("--model") + 1] if "--model" in models else None,
-                   "effort": models[models.index("--effort") + 1] if "--effort" in models else None,
+        selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
+        request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, "read", family="claude", round=round_number,
-                             model=models[models.index("--model") + 1] if "--model" in models else None,
-                             effort=models[models.index("--effort") + 1] if "--effort" in models else None) as ran:
+        with repo.record_run(top, target, "read", family="claude", round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,
@@ -1062,6 +1067,8 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                 errors.seek(0)
                 out, err = final if final is not None else "".join(lines), errors.read()
             ran["outcome"] = "completed" if reader.returncode == 0 else "failed"
+        if reader.returncode == 0 and on_answer and ran.get("chat"):
+            on_answer(ran["chat"])
         return subprocess.CompletedProcess(reader.args, reader.returncode, out, err)
 
     if resume:
@@ -1099,9 +1106,9 @@ def agents_section(top: Path, heading: str) -> str:
     return sections(text).get(heading, "").strip()
 
 
-def _parsed(text: str, rel: str) -> dict[str, Any]:
+def _parsed(text: str, rel: str, *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     try:
-        return parse(text, repo.root(), key=Path(rel).stem)  # checks After entries that name another story's task
+        return parse(text, repo.root(), key=Path(rel).stem, warn=warn)
     except ValueError as exc:
         repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
 

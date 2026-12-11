@@ -25,9 +25,9 @@ REFUSALS = {
 # descriptions and handlers still belong to their owners.
 ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
-    "migrate": "migrate", "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
+    "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
     "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
-    "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "story approve": "approval", "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
@@ -170,6 +170,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                     problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                     prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "next" and args.watch:
+        from forge import runner_view
+
+        return runner_view.watch(args, top)
+    if args.words == "next" and args.queue and (args.wait or args.offline):
+        repo.refuse(REFUSALS["usage"], prog="forge next",
+                    problem="Use --queue on its own. Remove --wait or --offline")
     if args.words == "next" and args.offline:
         if args.wait:
             repo.refuse(REFUSALS["usage"], prog="forge next",
@@ -232,7 +239,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             requested = (args.item,) if args.words in ("close", "merge") else ()
             if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
                 print(f"Removed {removed} finished folders.", file=sys.stderr)
-        if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
+        if result == 0 and args.words in ("init", "sync", "next"):
             from forge import machine
 
             machine.remember(Path.cwd())
@@ -252,10 +259,6 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                         stops.lift(Path.cwd(), item, keep_stop=True)
                 runner.wake(Path.cwd())
         raise
-    except subprocess.CalledProcessError as exc:
-        # A git (or gh) failure the command didn't expect: show what the tool said.
-        repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
-                    problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -266,7 +269,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with repo.command_cache(), contextlib.ExitStack() as holding:
             return _run(argv, holding)
-    except repo.Refused as refusal:
+    except (repo.Refused, subprocess.CalledProcessError) as error:
+        if isinstance(error, repo.Refused):
+            refusal = error
+        else:
+            # Keep the Git or GitHub diagnostic even when pin selection fails before dispatch.
+            problem, step = REFUSALS["failed"]
+            command = " ".join(map(str, error.cmd[:2]))
+            detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+            refusal = repo.Refused(problem.format(command=command, problem=detail), step)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback

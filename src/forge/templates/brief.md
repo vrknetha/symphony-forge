@@ -42,9 +42,12 @@ supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
 
-In the Forge source repo, resolve a conflict in `src/forge/templates/skill.md` once, in that source file.
-Then run `uv run --frozen forge sync` to regenerate the Claude and Codex guide copies, and stage them
-before committing the merge. If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
+
+In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
+Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
+run `uv run --frozen forge sync` and stage the refreshed entries before committing.
+If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
 
 $delegation
 - Edit files only inside this checkout.
@@ -66,6 +69,8 @@ $delegation
 - Commit your own work on this branch, with short plain-English messages. Never commit to the
   default branch, never skip the git hooks, never push and never merge: Forge and the human do that.
 - Never amend or rebase a commit that is already pushed.
+- Land saves local commits before it replays a fix.
+- If Git leaves a merge open, resolve the conflicts, commit the merge and run the checks for this round.
 - `forge close` pushes the committed branch and runs CI on every platform.
   CI output reaches you in your next round. CI is the merge gate.
 - If you need CI evidence, commit and stop instead of asking the coordinator to push or run CI.
@@ -181,9 +186,8 @@ more work. Leave dropping or restoring the fix to the owner and coordinator. A d
 must be restored before its checkout can be used for another fix. Leave the files Forge kept
 until the owner decides what to do with them.
 
-Never run `forge fix allow-large`: only the coordinator records that allowance, between rounds, after
-the owner agrees. When Forge refuses a fix for going past the five-file limit, stop and report that
-refusal in your last message.
+Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
+If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
 
 Before the first fix round's code edits, list the code files your plan needs. Exclude tests,
 Markdown, generated files (including lockfiles), and files that `forge sync` writes. If the list
@@ -228,7 +232,7 @@ Report both results without guessing the cause.
 Name each runtime test for its Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
 In local-test repos, watch each test fail before building and pass after. In
-CI-test repos, wider related tests, lint and type checks stay in pull request CI. Never edit
+CI-test repos, leave automated tests to pull request CI. Never edit
 or delete a test to make it pass. Report wrong tests. A stub or fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
 JavaScript and TypeScript test-only changes use one CI group when fast_test selects the
@@ -237,10 +241,9 @@ its record files for this choice. Selection reads paths and settings without loa
 A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
 groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
 init; existing repos get it on upgrade and sync.
-In CI-test repos, a worker's local `forge test --change` uses the same test selection as bare
-`forge test`. If a pytest change reaches more than a third of the test files, the worker runs
-the item's tests and required tests with the configured checks. GitHub Actions still runs
-its pull request selection. New repos get this at setup, and existing repos get it on upgrade.
+In CI-test repos, a worker's local `forge test --change` runs separate lint and type checks
+without waiting for a test slot. Pull request CI runs the tests and Forge gives the failed
+checks to the next build round. New repos get this at setup. Existing repos get it on upgrade.
 In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
 (`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
 counts only the pull request's own changes. Local-test repos keep all incoming changes in
@@ -553,16 +556,15 @@ skips the shared curve and speeds.
 <!-- end -->
 
 <!-- if browser -->
-When you build or change a screen in an app that has Playwright browser tests, add it to the render list
-beside the app's browser tests: one `checkScreen(page, { name, path })` call from
-`.forge/design/render-check.mjs` for each screen, with the address the screen ends on. A hash counts as
-part of that address only when the listed address has one. Set `phone: true` when the brief's
-`## Answers` has `Phone view: desktop and phone` (or `yes`); with `desktop only`, no answer or any
-other answer, leave it out. When the browser tests run, the check opens each listed screen in light and
-dark and fails on sideways overflow, cut text, low contrast or a page that is not the listed screen.
-To set one kind of problem aside for a screen, add `waive: { '<kind>': '<the reason>' }` to its entry.
-In a client app with browser tests, run them after your last commit so the reviewer gets
-screenshots for this commit.
+When you build or change a screen in an app with Playwright tests, add it to the render list
+beside the app's browser tests. Add one `checkScreen(page, { name, path })` call from
+`.forge/design/render-check.mjs` per screen. Use the final address. A hash counts only if `path`
+includes it. Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone`
+(or `yes`). For any other answer, leave it out. The light and dark checks fail on overflow, cut
+text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
+Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
+Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
+tests, run them after your last commit for the review screenshots.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
 A step that reaches Playwright through another file still runs. Pull request checks and close
 keep their configured browser steps.
@@ -572,7 +574,6 @@ Keep all browser projects in the nightly full command and outside `fast_test`.
 Pull request CI runs the desktop Playwright project. Nightly runs all projects.
 When splitting an adopted app's combined test script, keep its existing browser steps in the
 quick command for the pull request check.
-Pull request CI runs the desktop Playwright project. Nightly runs all projects.
 When you add a sample-data prototype's first
 tests, list every screen the prototype has. A new app asks the phone-view question before its build
 starts; an existing app asks at the next change to one of its screens.
@@ -679,6 +680,9 @@ lines that name its ID in the same change.
 
 ## When you finish
 
+For a docs-only fix, use this form in the Proof list:
+`- Done when: check: I read the README and found the corrected spelling.`
+
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries
 the previous one forward and adds to it, even in a small repair commit; never list only the latest
@@ -734,9 +738,9 @@ This replaces the broader test and proof requirements above. The full proof is d
 For a working prototype, the sign-off Proof section lists each demo step and its test; a screenshot
 may be added as evidence. The full
 run on main must be green.
-The light review checks only demo breakage, security and data loss. Its model and effort come
-from `[models.light_review]`, or the configured review model at medium effort when that setting
-is absent. With neither Claude entry set, Forge uses Opus at high effort.
+Light reviews check only demo breakage, security and data loss. Forge uses `[models.light_review]`
+or the configured review model at medium effort. With neither Claude entry set, Forge uses
+`claude-sonnet-5-5` at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof

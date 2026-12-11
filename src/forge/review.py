@@ -535,10 +535,11 @@ def pull_request_branch(top: Path) -> str:
 
 def test_run(top: Path, command: str, base: str, *, always: bool = False,
              closing: bool = True) -> tuple[int, str]:
-    """Run or skip tests; report a bounded tail, all failed tests and the full log path."""
+    """Run or skip tests; report a bounded tail, failed tests and the log path."""
     command = repo.grouped(top, command)
     branch = pull_request_branch(top) or "HEAD"
-    item = (branch_item(branch, top) or (branch, {}))[0]
+    tracked = branch_item(branch, top)
+    item = tracked[0] if tracked else branch
     note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
     js_note_proof = closing and proof.js_note_tests(top, item, note_head)
     # Group 1 runs the complete selected JavaScript tests when a plan check names one.
@@ -635,13 +636,13 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 env["FORGE_NOTE_PROOF_RESULTS"] = "1"
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
-            with repo.record_run(top, item, "test") as ran:
+            with repo.record_run(top, item, "test", test_branch=branch if tracked else "") as ran:
                 # Worker tests establish the product; close keeps that binding if it still fits.
                 product = (records.tested_product(top, clean=True) if not closing else
                            receipt.get("product", "") if isinstance(receipt, dict) else "")
                 log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
                 entry.update(output_path=log.as_posix())
-                history, flaky = [], []
+                flaky = []
                 grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
                 for attempt in range(2):
                     workers = machine.test_cpus(entry)
@@ -660,7 +661,6 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                             and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
                         done = subprocess.CompletedProcess(command, 0, done.stdout +
                                                            "\nThis group got no tests to run.\n")
-                    history.append(done.stdout)
                     if not closing or attempt or done.returncode == 0:
                         break
                     if any(run.get("product_failure") for run in invocations):
@@ -678,9 +678,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                     env["FORGE_RETRY_FILES"] = str(results)
                     flaky = failed
                 if flaky and done.returncode == 0:
-                    history.append("Flaky test files: " + ", ".join(flaky) +
-                                   ". They passed on the one retry.\n")
-                done = subprocess.CompletedProcess(command, done.returncode, "".join(history))
+                    done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
                                               results.read_text("utf-8") if results.is_file() else "",
@@ -954,9 +952,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         # Original commit IDs reuse the source checkout's immutable merge-base result.
         review_start = (repo.git("merge-base", review_base, "HEAD", cwd=tree) if signoff_prompt
                         else conflict_base or repo.git("merge-base", review_base, head, cwd=top))
+        # Match the branch's current default-branch changes even when adoption has no saved base.
+        adoption_base = (repo.git("merge-base", base, head, cwd=top)
+                         if not signoff_prompt and state.get("kind") == "adopt" else "")
         summary, filtered_base = autoreview.hide_generated(
             tree, review_start, "HEAD",
-            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head)
+            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head,
+            adoption=(adoption_base, cfg) if adoption_base else None)
         prompt += summary
         review_base = filtered_base or review_base
         # The worker brief's standards page, as rules; a prompt file keeps it out of argv.

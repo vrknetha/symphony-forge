@@ -90,26 +90,27 @@ passes, it continues the part to its normal merge step, or to the ready-to-merge
 person merges. It leaves a part in close to a running `forge land --all` until that run ends.
 Forge cannot stop a merge on GitHub.
 
-If the default branch moved after close, `forge merge` compares its new changed files with the item's changed files.
-It merges the default branch locally to check the combined change.
+If the default branch moved after close, `forge merge` combines it with the reviewed branch
+when a direct merge needs fresh tests. It keeps the existing review.
 For repos with laptop tests, it runs `fast_test`, or `test` when none is set, in the one test lane with `{base}` as the
 pull request's checked head. This selects tests for incoming default-branch changes instead of
 the pull request's own files, on the combined code. It merges only after those tests pass. A failure names the failed tests
 and gives `forge work <item>` as the next step. With no
 default-branch move, merge runs no extra tests.
-For laptop tests, if the file sets do not overlap, Forge restores the original head after the local run.
-If the file sets overlap, Forge keeps the local merge, reuses the existing review and commits its coverage of the combined change.
-It pushes that commit, waits for its required checks, then merges.
+Forge pushes the combined change after laptop tests pass and waits for any required GitHub checks.
 In repos whose tests run in pull request CI, close already leaves the laptop tests to CI.
 With `test_select = "small"`, the pytest picker runs a smaller set for close and pull requests; see [Slow CI](slow-ci-reference.md) for its selection rules.
 The full suite still follows the repo's `test_place`. Forge's own full run records a test map
 for each release. Client repos keep their test selection.
 When `test_place` is `ci` and a required check runs app tests, merge also leaves the tests to CI.
-It uses the already checked head when the changed files do not overlap. It publishes the combined
-change and waits for its checks when files overlap, the merge repairs a generated guide, or GitHub
-requires the pull request to be up to date. If Forge cannot read the rule, it keeps the combined check.
-The item's own guide edits can use the already checked head.
-This applies to every test runner and custom fast command.
+Forge can reuse passing checks on the original head for any runner when the changes combine
+cleanly and incoming files leave the item's files and shared inputs, such as manifests,
+lockfiles, test setup and CI workflows, alone. A single pytest command with no `fast_test`
+or with Forge's pytest picker also checks for changes to related tests and Python files
+those tests name.
+For other catch-ups, or when GitHub requires the branch to be up to date, Forge publishes the
+combined change and waits for checks on that head. If the default branch moves again,
+Forge checks the new tip before merging.
 The wait uses the combined branch's test setting and required check names.
 A retry waits for the same saved head's checks, with those same check names.
 In CI-test repos, `forge test --change` selects the pull request's own source changes
@@ -189,8 +190,8 @@ the selected reader's SDK.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
-New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
-review entries. Forge uses the same Opus default when no Claude review entry applies.
+New repos pin Claude reviews to `claude-sonnet-5-5` at high effort. Existing repos keep their
+review entries. Forge uses `claude-sonnet-5-5` at high effort when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 for Antigravity's shell access and how Forge handles a blocked tool.
@@ -221,9 +222,13 @@ When the Forge review is the only required check that failed, close retries its 
 If GitHub cancels a check on its second attempt, Forge tries it a third time.
 If Autoreview reports an unreadable finding body on its second attempt, Forge can try one other
 signed-in reviewer family that did not build the change. An explicit `reviews` setting always applies.
-Close and merge retry failed CI test jobs once only after runner loss, cancellation or timeout.
-They wait for that attempt. Assertion failures get no retry.
-A second failure sends the item to `forge work`. For other test timeouts, rerun the tests job
+Temporary capacity and network failures retry the selected reviewer, including a selected
+backup. If those retries run out, the review stays pending. Unreadable replies still govern
+automatic fallback and `review_backup`.
+Close and land retry failed CI test jobs once after confirmed runner loss, cancellation or timeout.
+They wait for that attempt. If it also ends in a confirmed interruption, the check stays pending
+until fresh checks arrive for the same revision. Assertion failures get no retry.
+For other test timeouts, rerun the tests job
 or split the suite. Generated pull request and nightly test jobs
 each get 60 minutes. The nightly run uses the repo's groups and records one
 combined result for the default branch after all groups finish.
@@ -276,9 +281,10 @@ one item. Forge refuses an unavailable builder or a Claude or Codex choice exclu
 the effective `tools` setting before merging or saving the choice.
 Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
 
-The chosen builder uses its existing model and effort settings. User-facing work uses
-`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
-`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+An explicit `--tool claude` choice for frontend work uses the Claude entry in `[models.build]`
+for the first round and `[models.fix]` for later rounds. Forge prints the model source.
+Other user-facing work uses `[models.design]`. Tasks and backend fixes use `[models.build]`,
+and other fixes use `[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
 Forge uses the family's default when no entry applies. After a failed non-design round,
 Forge can raise the effort to the family's highest level.
 
@@ -295,16 +301,19 @@ To ask Codex, Claude or Gemini (for example a stronger model or a second opinion
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
-Gemini asks use high when no effort is set. Forge keeps any configured ask effort.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
+Gemini asks use high when neither the flag nor the chosen entry sets effort.
+Follow-up questions resume in the same checkout and model family. Use `--new` to start fresh.
 It runs one read-only turn in an agent place and prints the answer.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
 names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
-and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
+and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
-New repos pin Codex reviews, including working-prototype reviews, and cold reads to
-`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
+Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
+including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade and sync keep
+existing model settings unchanged.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -319,9 +328,9 @@ build has none. With neither pair, sync leaves the defaults unset. Hands-on Code
 that same pair when set, so their worker model does not override the subagent budget.
 
 Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
-Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
-entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
-`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
+Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort.
+Claude plan reads with no Claude grill entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
+`forge init` writes Sonnet at high for Claude plan reads and reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -341,13 +350,13 @@ ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
-`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
+`claude-sonnet-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
-Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
-at high and `[models.review.claude]` to Opus at high.
+Set `[models.design.claude]`, `[models.grill.claude]` and `[models.review.claude]` to Sonnet
+at high, and `[models.grill.codex]` to `gpt-6.2-sol` at medium.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
@@ -401,3 +410,10 @@ The explorer defaults are `gpt-6.1-terra` at medium effort for Codex,
 `claude-haiku-5-5` at high effort for Claude, and `gemini-4-neon` at low effort
 for Antigravity. Forge uses the defaults for missing entries and keeps configured entries. Run `forge sync` after changing
 explore settings to update the native explorer roles.
+## Client CI setup
+
+Use `.github/actions/forge-setup/action.yml` for steps that run before CI tests.
+Forge creates the action at init with no setup steps. Upgrade or sync moves
+existing client setup steps from `forge.yml` when it creates the action.
+Forge leaves an existing setup file alone. If Forge cannot move a step safely,
+it names the step and stops. Put steps that need their own job in a separate workflow.

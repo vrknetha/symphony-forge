@@ -1,0 +1,133 @@
+{
+  "base": "fa558e7e44a3684838906c5442a38e09de08aad4",
+  "branch": "fix/forge-leaves-antigravity-data-on-disk-af",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a259ad-c8a1-7ea0-b1d0-60b27ab73c7e",
+    "head": null,
+    "start": "5cd3757bb2206e40eba4fb0e0329f63dd73606b2"
+  },
+  "done_when": "After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers while preserving open items\u2019 data and shared profiles.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "append() in src/forge/event_log.py",
+      "file": "src/forge/event_log.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 125,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: After merge or drop, Forge removes the finished item\u2019s Antigravity data, and upgrading clears old leftovers",
+      "work": 2
+    },
+    {
+      "area": "clean_item() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 100,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Task worktree paths use <repo>-task-<KEY>-<TASK> instead of <repo>-<KEY>-<TASK>",
+      "work": 1
+    },
+    {
+      "area": "clean_old_data() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 172,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Upgrade cleanup leaves full/ profiles for dropped and merged items whose branches remain",
+      "work": 2
+    },
+    {
+      "area": "sync() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 816,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Upgrade cleanup in forge sync skips forge-source repositories",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46d5335a1b1f28f0b9ee79c0034208f9c2a77062e6800fb6e0df79bf3205a784",
+    "changed": "0753cccb3d28f7d7366f8da80df1eac0b3a513aa0da770c17d97b50e1b8f23c9",
+    "commit": "d901775d4b583f25097d66c1e21dfe7e54c81f78",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "62485035-e1da-4f86-ae36-408bcd0c214c",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/antigravity.py",
+    "src/forge/doctor.py",
+    "src/forge/intake.py",
+    "src/forge/merge.py",
+    "src/forge/task.py",
+    "tests/test_drop_partly_merged_story.py",
+    "tests/test_fix_drop.py",
+    "tests/test_merge_command.py",
+    "tests/test_squashed_worktree_cleanup.py",
+    "tests/test_upgrade_to_installed_release.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T06:55:09.385146+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T07:21:28.460885+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T07:39:26.344419+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T07:41:46.922998+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T07:53:41.921564+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "bef4a967-1a38-4868-b111-29f6e505a0b5",
+    "head": "a5b82d5670bff84f003612e90d74d727b09bc4be",
+    "keys": {
+      "the open P0 not done: after merge or drop, forge removes the finished item\u2019s antigravity data, and upgrading clears old leftovers in src/forge/event_log.py": 1,
+      "the open P0 task worktree paths use <repo>-task-<key>-<task> instead of <repo>-<key>-<task> in src/forge/antigravity.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge leaves Antigravity data on disk after work finishes, and folders from 147 merged items helped fill the owner\u2019s disk and stop all work.",
+  "worker": "codex"
+}

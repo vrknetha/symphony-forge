@@ -133,6 +133,7 @@ def main() -> None:
         return
     implementation = entry.__globals__
     validate = implementation["validate_report"]
+    is_antigravity = os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity"
     review_pass = threading.local()  # Parallel sign-off passes validate on their own threads.
     if os.name != "nt":
         def terminate_engine(proc: subprocess.Popen[Any], *args: Any, **kwargs: Any) -> None:
@@ -146,6 +147,7 @@ def main() -> None:
         # Translate checkout and disposable review-tree paths before the helper rejects absolute paths.
         changed = args[0] if args and isinstance(args[0], (set, frozenset)) else set()
         dropped_all = False
+        long_bodies = []
         if isinstance(report, dict) and isinstance(report.get("findings"), list):
             kept = []
             for finding in report["findings"]:
@@ -158,6 +160,16 @@ def main() -> None:
                         print("Forge dropped a review finding because its file is outside the review checkout.",
                               file=sys.stderr)
                         continue
+                if is_antigravity and isinstance(finding, dict):
+                    body = finding.get("body")
+                    if isinstance(body, list) and all(isinstance(part, str) for part in body):
+                        text = "\n".join(body)
+                        if text.strip():
+                            finding["body"] = body = text
+                    if isinstance(body, str) and len(body) > 2000:
+                        # The helper caps body length. Check the finding and retain its full text.
+                        long_bodies.append((finding, body))
+                        finding["body"] = body[:2000]
                 kept.append(finding)
             dropped_all = bool(report["findings"]) and not kept
             report["findings"] = kept
@@ -167,13 +179,16 @@ def main() -> None:
             if refusal := getattr(review_pass, "tool_refusal", ""):
                 raise SystemExit(f"{refusal}. {' '.join(str(error).split())}") from None
             raise
+        finally:
+            for finding, body in long_bodies:
+                finding["body"] = body
         if dropped_all and report["overall_correctness"] == "patch is incorrect":
             report["overall_correctness"] = "patch is correct"
             report["overall_explanation"] = "The review cited only files outside the review checkout."
 
     implementation["validate_report"] = validate_paths
-    if os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity":
-        from forge import antigravity
+    if is_antigravity:
+        from forge import antigravity, autoreview
         context = json.loads(os.environ["FORGE_REVIEW_CONTEXT"])
         top, item = Path(context["top"]), context["item"]
         pass_number = 0
@@ -188,12 +203,29 @@ def main() -> None:
                 for candidate in (copy, copy.resolve()):
                     if candidate not in roots:
                         roots.append(candidate)
-                text, review_pass.tool_refusal = antigravity.review_engine(
+                review_pass.reply, review_pass.tool_refusal = antigravity.review_engine(
                     top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
                     context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"])
-                return text
+                return review_pass.reply
 
         implementation["run_engine"] = run_engine
+        if mode == "serial":
+            run_reviewer = implementation["run_reviewer"]
+            unavailable = implementation["ReviewerUnavailable"]
+
+            def keep_rejected_reply(args: Any, *inputs: Any) -> Any:
+                try:
+                    return run_reviewer(args, *inputs)
+                except unavailable as error:
+                    if error.reason != "invalid_report":
+                        raise
+                    implementation["atomic_write_text"](Path(args.json_output), review_pass.reply)
+                    # The helper can include the rejected reply after the first line.
+                    detail = str(error).partition("\n")[0]
+                    raise unavailable(autoreview.UNREADABLE_ANTIGRAVITY_REPLY + detail,
+                                      reason=error.reason) from None
+
+            implementation["run_reviewer"] = keep_rejected_reply
     if mode == "serial":
         raise SystemExit(entry())
 

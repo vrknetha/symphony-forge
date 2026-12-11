@@ -44,7 +44,7 @@ if args[:2] == ["pr", "list"]:
     if "--state" in args and args[args.index("--state") + 1] != "all":
         found = [row for row in found if row["state"].lower() == args[args.index("--state") + 1]]
     done(found)
-if args[:2] == ["api", "graphql"]:
+if args[:2] == ["api", "graphql"] and not any("mergeQueue(branch:" in arg for arg in args):
     nodes = []
     for row in rows:
         if row["state"] != "OPEN":

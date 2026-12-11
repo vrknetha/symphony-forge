@@ -1,0 +1,165 @@
+{
+  "branch": "task/FORGE-TESTSETUP-1-LAZY-SDK",
+  "chat": {
+    "approval": "440c0bc8b8088edc7be878489fafd46ed40458a42a44616249646e20d9c85ace",
+    "claude": null,
+    "conversation": "01a25338-2a50-7321-bf27-b693dc3aea6f",
+    "head": null,
+    "start": "1adab2ef9ac688ce2c5b5b78b379e59a8283ce1b"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "repo() in tests/conftest.py",
+      "file": "tests/conftest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 759,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "work": 2
+    },
+    {
+      "area": ".github/workflows/codex-smoke.yml",
+      "file": ".github/workflows/codex-smoke.yml",
+      "gain": 4,
+      "harm": 2,
+      "line": 22,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 4: opt-in smoke tests depend on repo's eager SDK copies",
+      "work": 1
+    },
+    {
+      "area": ".github/workflows/codex-smoke.yml",
+      "file": ".github/workflows/codex-smoke.yml",
+      "gain": 4,
+      "harm": 3,
+      "line": 22,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Multiline codex-smoke run step breaks test_lanes_ci workflow assertion",
+      "work": 1
+    },
+    {
+      "area": "repo() in tests/conftest.py",
+      "file": "tests/conftest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 760,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache",
+      "work": 1
+    },
+    {
+      "area": "Repo.forge() in tests/conftest.py",
+      "file": "tests/conftest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 432,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Repo clones without request and subprocess sync callers bypass lazy SDK setup",
+      "work": 2
+    },
+    {
+      "area": "install_claude() in tests/test_worker.py",
+      "file": "tests/test_worker.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 24,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "install_claude(worker=False), approve_story, and Codex test helpers miss SDK setup",
+      "work": 2
+    },
+    {
+      "area": "_sdk() in tests/test_doctor_fix.py",
+      "file": "tests/test_doctor_fix.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 196,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "doctor --fix tests omit Claude Agent SDK, failing uv assertions and triggering real installs",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e64d3a2e386da25f3718bbf6227bd8f574c6e9cb8304f31e8b92bbb68aff986c",
+    "changed": "1e795f4dd020a4c132f7060029088c8913d7af38b9763f9e732803ffdb67ef5b",
+    "commit": "4e163b4ca3717f999c2f7c56a6c9a123bd2494b4",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "67cd45f6-179f-4d96-9195-e8e073eec046",
+    "last_finding_number": 7,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T01:14:16.118930+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T01:15:17.446405+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T01:48:57.175475+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T01:49:26.001709+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T03:01:33.427961+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:01:59.820565+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T09:27:18.847240+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:35:28.159776+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "12f4de2f-0a8d-4531-9f8f-12ff5dda1014",
+    "head": "e60007754eb54dc4e5b9f4d904b6aecc36684f28",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
