@@ -67,8 +67,8 @@ count, so an upgrade fix needs no allowance. You may run `forge fix allow-large 
 yourself, without asking the human, when the fix corrects one kind of problem in every place it
 appears and changes no interface. Name that problem in the reason and record the allowance
 before editing beyond the limit. Anything else needs the human's allowance or a story.
-Run it when no round of that fix is running: Forge refuses it inside a worker's round, and a
-worker that meets the five-file refusal stops and reports it to you.
+If the commit hook refuses a sixth code file, record the allowance in the fix folder during the open round.
+The worker can then retry the commit with the same staged files.
 
 Use `forge start` or `forge fix start` to start an independent fix from any work folder.
 Either command starts the fix from the freshly fetched remote default branch.
