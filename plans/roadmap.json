@@ -1073,6 +1073,11 @@
       "key": "FORGE-CIONLY-1",
       "title": "Run client change tests once in CI",
       "order": 139
+    },
+    {
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
+      "order": 140
     }
   ],
   "epics": [
