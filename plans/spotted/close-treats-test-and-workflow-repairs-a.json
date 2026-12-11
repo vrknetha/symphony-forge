@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/review.py\tReview reuse breaks on Functional check, Proof list, or follow-up findings",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 241,
+      "text": "Review reuse breaks on Functional check, Proof list, or follow-up findings",
+      "from": "review",
+      "item": "close-treats-test-and-workflow-repairs-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tUnrelated default-branch merge prevents review reuse after CI repair",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 238,
+      "text": "Unrelated default-branch merge prevents review reuse after CI repair",
+      "from": "review",
+      "item": "close-treats-test-and-workflow-repairs-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close_reuses_review_after_ci_repair.py\tTest: Any repair that changes product code gets a full review",
+      "kind": "edge",
+      "path": "tests/test_close_reuses_review_after_ci_repair.py",
+      "line": 42,
+      "text": "Test: Any repair that changes product code gets a full review",
+      "from": "review",
+      "item": "close-treats-test-and-workflow-repairs-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

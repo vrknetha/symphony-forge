@@ -109,10 +109,10 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
-`forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
-in the same checkout and model family. `--new` starts fresh.
-Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
-for branch choices and size allowances.
+`forge ask` resumes the last chat in the same checkout and model family.
+Use `--new` or switch model families to start fresh. Each turn is read-only.
+[Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+[Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
@@ -377,7 +377,7 @@ next, and status, numbers and uncertainty kept exact.
 
 **Who does what.** The coordinator is the app the developer opens (Claude Code, Codex or Antigravity).
 One tool takes all work. With `tools = "both"` (default), `workers` chooses the builder.
-Use `--tool` to choose an item's [builder family](settings-reference.md#worker-models-and-routing).
+See [builder selection and comparisons](settings-reference.md#worker-models-and-routing) for `--tool` and default changes.
 
 Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
@@ -858,8 +858,7 @@ Teammates see the change after they fetch.
 
 ## Closing
 
-Open [Close and release checks](close-reference.md) before closing or landing an item. It covers
-review rounds, proof, CI retries, and the full run for a release or sign-off.
+Read [Close and release checks](close-reference.md) before closing or landing.
 
 Close leaves the branch as it is when the trial merge is clean and GitHub reports neither a
 conflict nor a behind branch.
@@ -893,10 +892,11 @@ The approver's runner starts unassigned parts.
 
 ## Hotspots
 
-Start the hotspot and full test fixes that `forge next` suggests without asking.
-If the latest full test result is a failure, each fix merge starts a new run.
-See the review log for the run link or command.
-See [hotspots and owner decisions](run-reference.md#hotspots).
+Start hotspot and full test fixes from `forge next` without asking. If the last full test failed,
+each fix merge starts a run. The review log has the link or command.
+If the default branch moves and stops a full run, `forge next` marks it out of date and
+replaces it if needed. The last test result governs merges.
+See [hotspots](run-reference.md#hotspots).
 
 ## Check-back
 

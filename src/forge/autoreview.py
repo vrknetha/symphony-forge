@@ -179,6 +179,7 @@ def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top
     log = repo.forge_dir(top) / f"review-{run_id}.log" if run_id else None
     antigravity = env is not None and env.get("FORGE_REVIEW_ENGINE") == "antigravity"
     engine_started = not antigravity
+    launch_failure = ""
     with (review_process.owned(argv, cwd, env=env) as proc,
           log.open("wb") if log else contextlib.nullcontext() as saved,
           machine.agent_process(proc, log)):
@@ -204,6 +205,9 @@ def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top
                 saved.write(line)
                 saved.flush()
             last = line.decode("utf-8", "replace").strip() or last
+            if "codex" in argv and re.match(
+                    r"Error: unknown configuration field `projects\.\*\.[^`]+` for -c/--config\.", last):
+                launch_failure = "Codex rejected the review folder's trust setting because the folder path contains a dot"
             if match := re.fullmatch(r"(model|thinking): (.*)", last):
                 selected[{"model": "model", "thinking": "effort"}[match[1]]] = match[2]
             elif match := re.fullmatch(
@@ -229,7 +233,7 @@ def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top
         raw = out.read_text(encoding="utf-8")
     except (OSError, ValueError):
         raw = None
-    return code, last, raw
+    return code, launch_failure if code and raw is None and launch_failure else last, raw
 
 
 def findings(code: int, last: str, raw: str | None, strict: bool) -> tuple[list[dict[str, Any]], str]:

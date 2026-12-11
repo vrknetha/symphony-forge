@@ -16,7 +16,7 @@ pytestmark = pytest.mark.platform
 
 def test_1_local_reviews_selects_the_cold_reader(env, repo, monkeypatch, tmp_path):
     log = install_agy(repo, monkeypatch)
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     settings = (repo.path / "forge.toml").read_text("utf-8")
     env.commit(repo.path, "forge.toml", 'reviews = "claude"\n' + settings)
@@ -82,7 +82,7 @@ def test_2_local_reviews_selects_the_reviewer_and_refuses_the_builder(
         assert not env.review_calls()
 
     repo.write("forge.local.toml", 'reviews = "antigravity"\n')
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     monkeypatch.setenv("AGY_BIN", "agy.cmd" if os.name == "nt" else "agy")
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps({
