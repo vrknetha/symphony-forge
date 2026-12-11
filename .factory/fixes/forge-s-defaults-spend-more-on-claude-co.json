@@ -1,0 +1,37 @@
+{
+  "base": "3d5f730c550645cab76d9aaa65bb19c9bb08ec0a",
+  "branch": "fix/forge-s-defaults-spend-more-on-claude-co",
+  "done_when": "Fresh and unconfigured runs use claude-sonnet-5-5 at high effort for Claude code reviews and design builds, and gpt-6.2-sol at medium effort for Codex plan cold reads, while new clients\u2019 Codex code reviews stay at high effort, upgrades preserve existing model settings, and the guides match.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/init.py",
+    "src/forge/repo.py",
+    "src/forge/review_retry.py",
+    "tests/test_claude_implementation_defaults.py",
+    "tests/test_claude_opus_review_default.py",
+    "tests/test_claude_subagent_defaults.py",
+    "tests/test_codex_reader.py",
+    "tests/test_codex_review_defaults.py",
+    "tests/test_design_docs.py",
+    "tests/test_design_models.py",
+    "tests/test_design_route.py",
+    "tests/test_effort_defaults.py",
+    "tests/test_effort_records.py",
+    "tests/test_fix_gpt_6_1_sol_is_out_and_about_40_cheaper.py",
+    "tests/test_fix_reviews_always_run_on_codex_so_a_team_wi.py",
+    "tests/test_reviews_use_repository_tool.py",
+    "tests/test_which_worker_builds.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T03:12:10.291400+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge\u2019s defaults spend more on Claude code reviews, Claude design and frontend builds, and Codex plan cold reads than this week\u2019s token data supports."
+}
