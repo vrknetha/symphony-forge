@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/state/settings.py\tNot done: Fresh and unconfigured runs use claude-sonnet-5-5 at high effort for Claude code reviews and design builds, and gpt-6.2-sol...\tforge-s-defaults-spend-more-on-claude-co",
+      "kind": "bug",
+      "path": "src/forge/state/settings.py",
+      "line": 175,
+      "text": "Not done: Fresh and unconfigured runs use claude-sonnet-5-5 at high effort for Claude code reviews and design builds, and gpt-6.2-sol...",
+      "from": "blocking",
+      "item": "forge-s-defaults-spend-more-on-claude-co",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tGate: guides omit or contradict the unconfigured Claude code review default",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 386,
+      "text": "Gate: guides omit or contradict the unconfigured Claude code review default",
+      "from": "review",
+      "item": "forge-s-defaults-spend-more-on-claude-co",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_claude_opus_review_default.py\tGate: proof list omits a test for unconfigured Claude code reviews",
+      "kind": "edge",
+      "path": "tests/test_claude_opus_review_default.py",
+      "line": 14,
+      "text": "Gate: proof list omits a test for unconfigured Claude code reviews",
+      "from": "review",
+      "item": "forge-s-defaults-spend-more-on-claude-co",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_claude_subagent_defaults.py\tBroken test assertion for explicit Claude design pin in test_claude_subagent_defaults.py",
+      "kind": "edge",
+      "path": "tests/test_claude_subagent_defaults.py",
+      "line": 72,
+      "text": "Broken test assertion for explicit Claude design pin in test_claude_subagent_defaults.py",
+      "from": "review",
+      "item": "forge-s-defaults-spend-more-on-claude-co",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
