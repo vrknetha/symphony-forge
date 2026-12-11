@@ -2279,7 +2279,7 @@
     "tests/test_readloop_specs.py::test_7_specs_pass_the_same_way": 2.5110867079993113,
     "tests/test_reads_wait_for_a_loop_choice.py::test_4_fresh_and_resumed_workers_receive_the_cold_read_limit_rule": 1.0814905000002,
     "tests/test_records.py::test_41_records_ship_through_the_fix_lane": 5.508406461000504,
-    "tests/test_release_version.py::test_1_forge_version_is_1_2_27_everywhere_it_is_recorded": 2.1981100006960332,
+    "tests/test_release_version.py::test_1_release_preparation_generates_matching_pins": 2.1981100006960332,
     "tests/test_release_version.py::test_2_release_checkout_generated_files_match_sync": 2.6978641249006614,
     "tests/test_releases.py::test_5_board_lists_tagged_releases_and_each_items_first_release[new-annotated]": 6.985739041818306,
     "tests/test_releases.py::test_5_board_lists_tagged_releases_and_each_items_first_release[new-lightweight]": 6.625239708926529,
