@@ -453,7 +453,7 @@ REPAIR_LAUNCH = """\
           import base64, json, os, re, shlex
           from pathlib import Path
           from urllib.error import HTTPError
-          from urllib.parse import unquote
+          from urllib.parse import unquote, urlencode
           from urllib.request import Request, urlopen
 
           env = os.environ
@@ -488,41 +488,32 @@ REPAIR_LAUNCH = """\
                   raise SystemExit(0)
               raise
           record = json.loads(base64.b64decode(blob["content"]))
-          # Match the text forge next saved, including its display-name cleanup.
-          def clean(value):
-              return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
-
-          branch_text = clean(branch)
-          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text)
-                             + r"(?:: .+)?", record.get("why", ""))
-          workflow = env["FULL_WORKFLOW"]
-          file = f"({clean(unquote(workflow))})"
           if record.get("kind") != "fix":
               raise SystemExit(0)
-          done = record.get("done_when", "")
-          suggested = why and (why[2] == file or why[2].endswith(" " + file))
-          if not suggested:
-              # An author can cite the run directly. Check GitHub before starting another one.
-              server = env.get("GITHUB_SERVER_URL", "https://github.com")
-              run_link = re.escape(f"{server}/{env['GITHUB_REPOSITORY']}/actions/runs/")
-              reference = re.search(rf"(?:\\bGitHub run\\s+|{run_link})([0-9]+)\\b",
-                                    f"{record.get('why', '')}\\n{done}", re.IGNORECASE)
-              if not reference:
+          workflow = env["FULL_WORKFLOW"]
+          runs = []
+          for trigger in ("schedule", "workflow_dispatch"):
+              query = urlencode({"event": trigger, "branch": branch, "per_page": 20})
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/runs?{query}", headers=headers),
+                           timeout=30) as response:
+                  runs.extend(json.load(response)["workflow_runs"])
+
+          # Use the same result as the story merge gate, even during a rerun.
+          for run in sorted(runs, key=lambda run: run.get("created_at", ""), reverse=True):
+              conclusion = run.get("conclusion")
+              attempts = run.get("run_attempt")
+              for attempt in range(attempts - 1 if type(attempts) is int else 0, 0, -1):
+                  if conclusion in ("success", "failure"):
+                      break
+                  with urlopen(Request(f"{api}/actions/runs/{run['id']}/attempts/{attempt}",
+                                       headers=headers), timeout=30) as response:
+                      conclusion = json.load(response).get("conclusion")
+              if conclusion == "success":
                   raise SystemExit(0)
-              try:
-                  with urlopen(Request(f"{api}/actions/runs/{reference[1]}", headers=headers),
-                               timeout=30) as response:
-                      run = json.load(response)
-              except HTTPError as error:
-                  if error.code == 404:
-                      raise SystemExit(0)
-                  raise
-              target = unquote(workflow)
-              if (run.get("event") not in ("schedule", "workflow_dispatch")
-                      or run.get("conclusion") != "failure" or run.get("head_branch") != branch
-                      or target not in (str(run.get("workflow_id")),
-                                        str(run.get("path", "")).rsplit("/", 1)[-1].removesuffix("@" + branch))):
-                  raise SystemExit(0)
+              if conclusion == "failure":
+                  break
+          else:
+              raise SystemExit(0)
 
           try:
               with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
