@@ -111,8 +111,8 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
 Use `--new` or switch model families to start fresh. Each turn is read-only.
-Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
-for branch choices and size allowances.
+[Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+[Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
