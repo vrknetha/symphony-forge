@@ -2,9 +2,7 @@ $summary
 
 # Worker brief
 
-You are the worker. Build exactly what this brief asks, in the checkout at `$checkout`, and
-nothing more.
-Follow this brief even when there are no failed checks or open review findings.
+You are the worker. Build only this brief in `$checkout`, even if all checks pass and no findings are open.
 
 $start_here
 
@@ -27,15 +25,16 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-Follow an approved `docs/product/CONSTITUTION.md`. Repair blocking findings in scope.
-From the second review round, fix previous blockers and new P0s that happen in normal use.
-A round-one repair that breaks the main path counts as a P0. Leave settled findings closed.
-Report a new defect with distinct text and evidence.
-An `After merge:` finding is a post-merge check for its named owner.
-Test or Gate findings based only on hypothetical changes to a test fake or GitHub call order
-are advice. A real gap where today's code can do the wrong thing while tests pass keeps its score.
-A `Must: <kind>: <gap>` listed in `always_block` holds at any score, even for a rare case or a
-light review. Only the owner can accept it. The worker cannot decline it.
+At the review limit, an open P1 `Test:` finding needs the owner's choice of one more round, split or accept.
+
+Follow an approved `docs/product/CONSTITUTION.md`. Fix blockers in scope.
+From round two, fix past blockers and new P0s in normal use. A round-one repair that breaks the main
+path counts as a P0. Keep settled findings closed. Give new defects distinct text and evidence.
+The named owner checks an `After merge:` finding after merge.
+Test or Gate findings based only on hypothetical changes to fakes or GitHub call order are advice.
+If today's tests pass when the code fails, the finding keeps its score.
+Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
+It blocks at any score, even in rare cases and light reviews.
 
 If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
 supplied checkout there. Forge returns those commits and proof to the laptop.
@@ -209,13 +208,15 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 <!-- end -->
 ## Tests first
 
-Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
+Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
+New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
+or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
 
 One command-level test per rule is enough.
 
-- Wait on a condition with a bounded timeout; never use a fixed sleep.
-- Start no process the test does not stop, and check none is left behind.
-- Point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder.
+- Wait for conditions with a timeout. Never use fixed sleeps.
+- Stop each process the test starts and check that none remain.
+- Point machine-wide paths (`HOME`, `XDG_CONFIG_HOME`, repos list) at the test's temp folder.
 
 Windows checklist:
 - A path written into a file or compared as text goes through `json.dumps` or `as_posix`.
@@ -229,31 +230,27 @@ an upgrade test in the test from a text fixture folder.
 A test that fails in the suite but passes alone is flaky; its failure stays unresolved.
 Report both results without guessing the cause.
 
-Name each runtime test for its Done-when item.
+Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-In local-test repos, watch each test fail before building and pass after. In
-CI-test repos, leave automated tests to pull request CI. Never edit
-or delete a test to make it pass. Report wrong tests. A stub or fake must never decide the result.
+In local-test repos, see each test fail before the fix and pass after. Leave CI-test repos' tests to
+pull request CI. Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
-JavaScript and TypeScript test-only changes use one CI group when fast_test selects the
-changed tests with Vitest --changed or Playwright --only-changed and {base}. Forge ignores
-its record files for this choice. Selection reads paths and settings without loading tests.
-A missing change command or a test-name filter (`--testNamePattern`, `--grep`, `-t`, `-g`) keeps all
-groups; the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`. New repos get this at
-init; existing repos get it on upgrade and sync.
-In CI-test repos, a worker's local `forge test --change` runs separate lint and type checks
-without waiting for a test slot. Pull request CI runs the tests and Forge gives the failed
-checks to the next build round. New repos get this at setup. Existing repos get it on upgrade.
-In CI-test repos, the pull request's `forge test --change` selects the pull request's own source changes
-(`base...HEAD`) plus test files that merges from main added or changed. The one-group rule
-counts only the pull request's own changes. Local-test repos keep all incoming changes in
-test selection and keep all groups after a merge. New and existing repos get this rule on
-upgrade and sync.
-Without an explicit `test_place`, Forge uses CI only if `checks` names a check other than
-`forge-pr-check`. That review-only check runs no app tests. Otherwise close runs tests locally.
-An explicit `test_place` keeps its value. Keep `test` as the full suite for the nightly run;
-put change selection in `fast_test`. Doctor warns about a `test` that looks like change selection.
-This applies to new and earlier-adopted repos on upgrade.
+JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
+`--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
+and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,
+`-g`) keeps all groups. But the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
+
+In CI-test repos, local `forge test --change` runs separate lint and type checks without a
+test slot. Pull request CI runs tests and sends failures to the next build round.
+CI selects source changes from `base...HEAD` and tests added or changed by merges from main.
+The one-group rule counts only the pull request's changes.
+Local-test repos include all incoming changes and keep all groups after a merge.
+
+An explicit `test_place` wins. Otherwise close runs tests locally unless `checks` names a
+check other than the review-only `forge-pr-check`. Keep the full nightly suite in `test`
+and change selection in `fast_test`. Doctor warns if `test` looks like change selection.
+Init, upgrade and sync supply these rules.
+
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
@@ -262,8 +259,8 @@ owner's agreement. Give the coordinator the list when asked. Keep `test` as the 
 New repos get the review at setup. Upgrade and sync give existing repos the guidance and keep
 their settings until the fix.
 
-In pytest repos, set `fast_test` to `forge test --pytest <base>`. It uses the repo's test
-command without installing Forge in the project. Workers enter the lane with bare `forge test`.
+In pytest repos, set `fast_test` to `forge test --pytest <base>`. It runs the repo's test
+command without a project install of Forge. Workers run bare `forge test`.
 <!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
@@ -272,29 +269,28 @@ Pull request checks, close and full runs keep their configured browser steps.
 <!-- if browser-reference -->
 For browser test rules, open `$conventions/testing.md`.
 <!-- end -->
-Codex full-access worker turns send permission requests to Forge, which accepts them,
-including requests to run `forge test`. Read-only turns decline permission requests.
-Root dependency files select the full test command. A nested project's dependency files
-select that project's tests and test files that name those dependency paths.
-A test module is shared setup when another test or conftest.py names it, including in a
-pytest_plugins string or a comment. The pytest picker also runs those readers and their readers;
-a conftest.py reference includes the tests below its folder. This plain text search can run
-extra tests. Only modules with no readers use the independent-test CI shortcut; shared modules
-keep the configured CI groups and Windows coverage.
-When the pytest picker selects more than a third of the test files, bare `forge test` runs
-only the part's Tests column or the fix's touched test files, plus `always_test`, and says
-"The nightly full run covers the rest." This includes shared-fixture changes. With no named
-tests it runs only `always_test`. With the default `test_select = "related"`, an explicit
-`forge test --pytest <base>` keeps the full related selection.
-With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched test files
-and basic tests. Close and the pull request check use the Proof list in place of the Tests column.
-The pull request check uses one group when the recorded times in `.test_durations` put the
-selection under eight minutes. It keeps the normal groups at eight minutes or more, or when an
-estimate is unavailable. New repos get this rule at init. Existing repos get it on upgrade and sync.
-The repo can also list required pytest files or node IDs, one per line, in
-`.forge/always-tests.txt`. These join `always_test` for related-test selection,
-including broad worker selections. Documentation-only changes run this list through
-the single CI test group and the local picker. Repos without this file keep their current selection.
+Forge accepts permission requests in full-access Codex worker turns, including for
+`forge test`. Read-only turns decline them.
+Root dependency changes select the full suite. Nested ones select their project's tests
+and tests that name those paths. The pytest picker treats a test module named by another
+test or `conftest.py` as shared setup, even in comments and `pytest_plugins` strings. It
+includes all direct and indirect readers and tests below a referencing `conftest.py`.
+Shared modules keep their CI groups and Windows coverage. Only modules without readers
+get the independent-test CI shortcut.
+
+If pytest selection exceeds a third of test files, including due to shared fixtures,
+bare `forge test` runs the part's Tests column or the fix's touched tests, plus `always_test`.
+With no named tests it runs only `always_test`. It says "The nightly full run covers the rest."
+With default `test_select = "related"`, `forge test --pytest <base>` keeps full related selection.
+
+With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched tests
+and basic tests. Close and CI use the Proof list instead of the Tests column. CI uses one
+group for estimates under eight minutes in `.test_durations` and normal groups otherwise.
+Init, upgrade and sync supply this rule.
+
+List required pytest files or node IDs in `.forge/always-tests.txt`, one per line. They join
+`always_test` for related selection, including broad worker selections. Docs-only changes
+run the list in one CI group and in the local picker. Without the file, selection stays the same.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -420,6 +416,22 @@ When your fix moves an existing Python app off committing its API contract and t
 A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
 
 <!-- end -->
+## Comments that turn off checks
+
+In new and upgraded clients, the commit hook reports violations by file and line on staged
+additions to Python and web source files. Give each directive its own reason in the comment.
+
+- Put it after `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`.
+- For `type: ignore`, `pyright: ignore`, `mypy: ignore-errors`, `noqa`, `ruff: noqa` and
+  `flake8: noqa`, use `#` or `--` before the reason. A rule code alone does not count.
+- Prefix `disable`, `disable-line` and `disable-next-line` with `eslint-`, `oxlint-` or
+  `impeccable-`. Use `--` before the reason. Impeccable also accepts `:`.
+
+ESLint and Oxlint must name rules. Never disable `@nx/enforce-module-boundaries`,
+`no-restricted-imports` or `no-restricted-modules` (with or without prefixes),
+`import/no-restricted-paths`, `import/no-internal-modules` or `boundaries/*`, even with a reason.
+Forge accepts exact copies of its synced skill files.
+
 ## Build simple
 
 Record this paragraph in an empty commit before you edit code:

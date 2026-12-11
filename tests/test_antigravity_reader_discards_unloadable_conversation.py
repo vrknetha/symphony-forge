@@ -13,7 +13,7 @@ STORY = "every-retry-reuses-the-saved-antigravity"
 @pytest.mark.platform
 def test_1_antigravity_discards_the_lost_reader_before_retrying(repo, monkeypatch):
     log = install_agy(repo, monkeypatch)
-    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\nreviews = "antigravity"\n')
     repo.git("add", "forge.toml")
