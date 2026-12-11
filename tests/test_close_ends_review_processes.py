@@ -120,7 +120,7 @@ def test_2_review_engine_timeouts_still_end_the_engine(env, monkeypatch):
     repo = env.repo
     item, _ = env.start_fix()
     tool = Path(os.environ["AUTOREVIEW"])
-    shutil.copyfile(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview", tool)
+    shutil.copyfile(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview", tool)
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen()
