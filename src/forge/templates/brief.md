@@ -738,9 +738,9 @@ This replaces the broader test and proof requirements above. The full proof is d
 For a working prototype, the sign-off Proof section lists each demo step and its test; a screenshot
 may be added as evidence. The full
 run on main must be green.
-The light review checks only demo breakage, security and data loss. Its model and effort come
-from `[models.light_review]`, or the configured review model at medium effort when that setting
-is absent. With neither Claude entry set, Forge uses Opus at high effort.
+Light reviews check only demo breakage, security and data loss. Forge uses `[models.light_review]`
+or the configured review model at medium effort. With neither Claude entry set, Forge uses
+`claude-sonnet-5-5` at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof
