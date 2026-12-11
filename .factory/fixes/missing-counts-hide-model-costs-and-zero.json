@@ -1,10 +1,11 @@
 {
+  "allow_large": "Owner (Ravi, in chat 11 Dec: 'Yes to both'): every model family records its own tokens, so the fix spans all of them",
   "base": "3d5f730c550645cab76d9aaa65bb19c9bb08ec0a",
   "branch": "fix/missing-counts-hide-model-costs-and-zero",
   "done_when": "Every Claude, Codex and Antigravity build, review, cold read and ask run, including on Windows, ends with the reported input, cached input and output counts, with each unreported count explicitly marked unknown.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "scope": [
     "src/forge/antigravity.py",
@@ -29,21 +30,10 @@
       "step": "start"
     }
   ],
-  "stop": {
-    "at": "2026-12-11T03:12:09.361098+00:00",
-    "predicted_files": [
-      "src/forge/antigravity.py",
-      "src/forge/autoreview.py",
-      "src/forge/claude_turn.py",
-      "src/forge/event_log.py",
-      "src/forge/native.py",
-      "src/forge/repo.py",
-      "src/forge/review_process.py",
-      "src/forge/review_retry.py"
-    ],
-    "question": "Allow this fix to change 8 code files: src/forge/antigravity.py, src/forge/autoreview.py, src/forge/claude_turn.py, src/forge/event_log.py, src/forge/native.py, src/forge/repo.py, src/forge/review_process.py, src/forge/review_retry.py?",
-    "wait_id": "0e8825f4-7250-4fd4-b1a9-29b572d00489"
-  },
+  "touch_ids": [
+    "5d6adb2ca4c027d6b6a7ec2c"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Missing counts hide model costs, and zero placeholders make unmeasured runs look free."
 }
