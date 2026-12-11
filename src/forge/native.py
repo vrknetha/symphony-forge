@@ -324,7 +324,7 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                                    requested=True)
         _start(top, lock, owner, entry, result={"round": round_number}, role=role,
                head=repo.git("rev-parse", "HEAD", cwd=top), started=time.time(), at=repo.now(),
-               model=chosen, run_id=run_id)
+               model=chosen, run_id=run_id, merge_recovery=repo.__version__ if repo.merge_open(top) else None)
         notes = round_notes.drain(lock)
         report = ("\n\nWait for all background commands from this round to finish. "
                   "End your turn with the final report. Start that message with `Report:`.\n")
@@ -392,6 +392,8 @@ def cancel(entry: dict[str, Any]) -> None:
 def opening_pin(top: Path, item: str) -> str:
     """Read the build round's pin before handback restores any settings it changed."""
     pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
+    if pending.get("merge_recovery"):
+        return pending["merge_recovery"]
     if not pending.get("head"):
         return ""
     handed = repo.run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
@@ -501,6 +503,19 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     from forge import task, worker
 
     top, head = Path(pending["checkout"]), pending["head"]
+    replies = [*pending.get("replies", []), said]
+    if repo.merge_open(top):
+        if pending.get("nudged") or pending.get("merge_recovery"):
+            codex._record(path, native_round=None, native={
+                "session": owner["id"], "subagent": subagent, "head": head,
+                "rounds": pending["result"]["round"], "outcome": "failed",
+            })
+            repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
+                              run_id=pending["run_id"], outcome="failed")
+            repo.require_finished_merge(top, item)
+        codex._record(path, pending={**pending, "nudged": True, "replies": replies, "subagent": subagent})
+        print(f"Send this to subagent {subagent}, then hand back again:\n{worker.commit_nudge(top)}")
+        return True
     state = repo.read_state(item, top) or {}
     worker._restore_settings(item, top, state)
     # A session subagent has no worker guard in the commit hook, so a committed change comes back too.
@@ -515,9 +530,11 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                 # repo.run normalizes command output; settings must retain their exact bytes.
                 file.write_bytes(subprocess.check_output(
                     ["git", "show", f"{ref}:forge.toml"], cwd=top, stdin=subprocess.DEVNULL))
-            merged = subprocess.check_output(
-                ["git", "merge-file", "-p", *(str(file) for file in files)],
-                cwd=top, stdin=subprocess.DEVNULL)
+            expected = subprocess.run(["git", "merge-file", "-p", *(str(file) for file in files)],
+                                      cwd=top, stdin=subprocess.DEVNULL, capture_output=True)
+            if expected.returncode < 0 or expected.returncode == 255:
+                expected.check_returncode()
+            merged = files[-1].read_bytes() if expected.returncode else expected.stdout
         current = subprocess.check_output(
             ["git", "show", "HEAD:forge.toml"], cwd=top, stdin=subprocess.DEVNULL)
         if current != merged:
@@ -528,7 +545,6 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
             print("Restored forge.toml changes committed on this branch; settings change in their own fix.",
                   flush=True)
     left = repo.git("status", "--porcelain", "-uall", cwd=top).splitlines()
-    replies = [*pending.get("replies", []), said]
     if left and not pending.get("nudged"):
         codex._record(path, pending={**pending, "nudged": True, "replies": replies})
         print(f"Send this to subagent {subagent}, then hand back again:\n"
@@ -553,6 +569,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                   native={"session": owner["id"], "subagent": subagent,
                           "native_run": pending["entry"]["process"].get("native_run"),
                           "head": repo.git("rev-parse", "HEAD", cwd=top),
+                          "model": pending["model"],
                           "rounds": pending["result"]["round"], "outcome": outcome})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                       run_id=pending["run_id"], outcome=outcome)

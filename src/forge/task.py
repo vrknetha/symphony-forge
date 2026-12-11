@@ -48,8 +48,8 @@ REFUSALS = {
                  'forge fix start "<why>" --done "<done when>" --kind <kind>'),
     "not_fix": ("{branch} is not a fix, and allow-large works only inside a fix's folder.",
                 'cd <the fix folder> && forge fix allow-large "<reason>"'),
-    "worker_allow": ("A worker cannot allow a fix past the five-file limit: stop and report this refusal "
-                     "to the coordinator, who records the allowance between rounds.", "forge next"),
+    "worker_allow": ("A worker cannot record this allowance. Stop and report this refusal "
+                     "to the coordinator.", "forge next"),
     "no_reason": ("The permission needs a one-line reason.", 'forge fix allow-large "<reason>"'),
     "bad_slug": ("{slug!r} is not a fix name; a fix name is lowercase words joined by hyphens.",
                  'forge fix start "<why>" --done "<done when>" --slug <name>'),
@@ -235,7 +235,7 @@ def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
 
 def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    git("fetch", "-q", "--prune", "--tags", "origin")
+    repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
 
 
@@ -381,12 +381,13 @@ def starters(top: Path, ref: str = "--all") -> dict[str, str]:
     return found
 
 
-def github_login(top: Path) -> str | None:
+def github_login(top: Path, *, warn: bool = True) -> str | None:
     def read() -> str | None:
         result = run("gh", "api", "user", "--jq", ".login", cwd=top)
         if not result.returncode and result.stdout.strip():
             return result.stdout.strip()
-        print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        if warn:
+            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
         return None
     return repo.command_fact("GitHub login", top, read)
 
@@ -466,7 +467,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, owner_touches, story  # story imports this module's helpers
+    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -555,7 +556,7 @@ def start(args: argparse.Namespace) -> None:
                 run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode):
             if published != story_branch:
                 git("merge", "-q", "--ff-only", published, cwd=folder)
-            merged = run("git", "merge", "-q", "--no-edit", main, cwd=folder)
+            merged = merge_records.update_story(folder, main)
             if not merged.returncode:
                 reason = "updated its Forge release" if old_pin else "only the story doc differs"
                 print(f"Merged {main} into {story_branch}; {reason}.")
@@ -877,8 +878,8 @@ def allow_large(args: argparse.Namespace) -> None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
     from forge import board, close, owner_choices, owner_touches, stops
-    if os.environ.get("FORGE_WORKER") or any(
-            run.get("kind") in ("work", "worker") for run in board.active_runs(top, name)):
+    if os.environ.get("FORGE_WORKER") or ("/" in name and any(
+            run.get("kind") in ("work", "worker") for run in board.active_runs(top, name))):
         refuse(REFUSALS["worker_allow"])
     state["allow_large"] = args.reason.strip()
     size_stop = state.get("stop") or {}

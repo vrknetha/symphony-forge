@@ -1068,6 +1068,11 @@
       "key": "FORGE-CIONLY-1",
       "title": "Run client change tests once in CI",
       "order": 139
+    },
+    {
+      "key": "FORGE-NOMISS-1",
+      "title": "Every unfinished Forge item stays visible and keeps moving",
+      "order": 139
     }
   ],
   "epics": [

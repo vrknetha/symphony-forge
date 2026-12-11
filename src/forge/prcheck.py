@@ -6,6 +6,7 @@ read through git and never run, imported or checked out.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -38,7 +39,24 @@ REFUSALS = {
 }
 CODE_LIMIT = 5
 WORKFLOW_PATH = ".github/workflows/forge.yml"
+CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
+CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
+CI_SETUP = """\
+name: Client CI setup
+description: Set up tools and run client checks
+runs:
+  using: composite
+  steps:
+  - run: ':'
+    shell: bash
+"""
+WORKFLOW_DIGEST = "# Generated workflow digest: "
 REVIEW_WORKFLOW_PATH = ".github/workflows/forge-review.yml"
+
+
+def workflow_digest(body: str) -> str:
+    return WORKFLOW_DIGEST + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
 WORKFLOW = """\
@@ -239,7 +257,7 @@ jobs:
           BASE_SHA: ${{ steps.pull.outputs.base }}
           HEAD_SHA: ${{ steps.pull.outputs.head }}
           HEAD_REF: ${{ steps.pull.outputs.branch }}
-        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log"
+        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log" || { result=$?; cat "$RUNNER_TEMP/forge-pr-check.log" >&2; exit "$result"; }
       - name: Report review status
         if: always() && steps.pull.outputs.number != ''
         env:
@@ -435,7 +453,7 @@ REPAIR_LAUNCH = """\
           import base64, json, os, re, shlex
           from pathlib import Path
           from urllib.error import HTTPError
-          from urllib.parse import unquote
+          from urllib.parse import unquote, urlencode
           from urllib.request import Request, urlopen
 
           env = os.environ
@@ -470,41 +488,32 @@ REPAIR_LAUNCH = """\
                   raise SystemExit(0)
               raise
           record = json.loads(base64.b64decode(blob["content"]))
-          # Match the text forge next saved, including its display-name cleanup.
-          def clean(value):
-              return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
-
-          branch_text = clean(branch)
-          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text)
-                             + r"(?:: .+)?", record.get("why", ""))
-          workflow = env["FULL_WORKFLOW"]
-          file = f"({clean(unquote(workflow))})"
           if record.get("kind") != "fix":
               raise SystemExit(0)
-          done = record.get("done_when", "")
-          suggested = why and (why[2] == file or why[2].endswith(" " + file))
-          if not suggested:
-              # An author can cite the run directly. Check GitHub before starting another one.
-              server = env.get("GITHUB_SERVER_URL", "https://github.com")
-              run_link = re.escape(f"{server}/{env['GITHUB_REPOSITORY']}/actions/runs/")
-              reference = re.search(rf"(?:\\bGitHub run\\s+|{run_link})([0-9]+)\\b",
-                                    f"{record.get('why', '')}\\n{done}", re.IGNORECASE)
-              if not reference:
+          workflow = env["FULL_WORKFLOW"]
+          runs = []
+          for trigger in ("schedule", "workflow_dispatch"):
+              query = urlencode({"event": trigger, "branch": branch, "per_page": 20})
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/runs?{query}", headers=headers),
+                           timeout=30) as response:
+                  runs.extend(json.load(response)["workflow_runs"])
+
+          # Use the same result as the story merge gate, even during a rerun.
+          for run in sorted(runs, key=lambda run: run.get("created_at", ""), reverse=True):
+              conclusion = run.get("conclusion")
+              attempts = run.get("run_attempt")
+              for attempt in range(attempts - 1 if type(attempts) is int else 0, 0, -1):
+                  if conclusion in ("success", "failure"):
+                      break
+                  with urlopen(Request(f"{api}/actions/runs/{run['id']}/attempts/{attempt}",
+                                       headers=headers), timeout=30) as response:
+                      conclusion = json.load(response).get("conclusion")
+              if conclusion == "success":
                   raise SystemExit(0)
-              try:
-                  with urlopen(Request(f"{api}/actions/runs/{reference[1]}", headers=headers),
-                               timeout=30) as response:
-                      run = json.load(response)
-              except HTTPError as error:
-                  if error.code == 404:
-                      raise SystemExit(0)
-                  raise
-              target = unquote(workflow)
-              if (run.get("event") not in ("schedule", "workflow_dispatch")
-                      or run.get("conclusion") != "failure" or run.get("head_branch") != branch
-                      or target not in (str(run.get("workflow_id")),
-                                        str(run.get("path", "")).rsplit("/", 1)[-1].removesuffix("@" + branch))):
-                  raise SystemExit(0)
+              if conclusion == "failure":
+                  break
+          else:
+              raise SystemExit(0)
 
           try:
               with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
@@ -817,6 +826,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
+    setup = "" if source else CI_SETUP_STEP
+    test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
     template = template.replace("      - run: <test>\n",
         "      - run: <test>\n        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
@@ -832,9 +843,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 """ if not source else "")
                 .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
-                .replace("<browser-packages>", browser_packages.replace(
+                .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
-                .replace("<full-browser-packages>", browser_packages.replace("<reuse-condition>", ""))
+                .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -886,6 +897,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
+    if not source:
+        header, _, body = workflow.partition("\n")
+        workflow = f"{header}\n{workflow_digest(body)}\n{body}"
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
                    "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
@@ -901,6 +915,33 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
             ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
                 .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+
+
+def workflow_entries(text: str) -> dict:
+    # GitHub Actions uses YAML 1.2. Keep scalars as text instead of reading "on" as a boolean.
+    from yaml import BaseLoader, YAMLError, load
+
+    try:
+        return (load(text, Loader=BaseLoader) or {}).get("jobs", {})
+    except YAMLError as problem:
+        # The parser's error can include workflow contents.
+        raise ValueError("invalid workflow YAML") from problem
+
+
+def removed_entries(current: dict, replacement: dict, generated: dict) -> list[str]:
+    removed = []
+    for job_id, job in current.items():
+        if job_id not in replacement and job_id not in generated:
+            removed.append(job.get("name") or job_id)
+        old_steps = generated.get(job_id, {}).get("steps", [])
+        new_steps = replacement.get(job_id, {}).get("steps", [])
+        steps = job.get("steps", [])
+        for index, step in enumerate(steps, 1):
+            # Use the full step, so a client edit to a generated step also counts.
+            if steps[:index].count(step) > max(old_steps.count(step), new_steps.count(step)):
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                removed.append(f"{job_id} / {name}")
+    return removed
 
 
 def pr_check(args: argparse.Namespace) -> int:
