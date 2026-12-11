@@ -7,6 +7,7 @@ from test_githooks import hooked, start_fix
 from test_two_round_limit import client, note
 
 STORY = "forge-turns-open-p1-test-findings-into-f"
+pytestmark = pytest.mark.platform
 
 
 @pytest.mark.parametrize("upgraded", [False, True], ids=["new", "upgraded"])
@@ -33,7 +34,6 @@ def test_1_open_p1_test_findings_need_an_owner_at_the_review_limit(env, upgraded
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
 
 
-@pytest.mark.platform
 @pytest.mark.parametrize("path, skipped, documented", [
     ("tests/test_feature.py", "pytest.skip()", 'pytest.skip("Needs the live service")'),
     ("tests/test_feature.py", "pytest.mark.skip()", 'pytest.mark.skip(reason="Service is offline")'),

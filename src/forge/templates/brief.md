@@ -2,9 +2,7 @@ $summary
 
 # Worker brief
 
-You are the worker. Build exactly what this brief asks, in the checkout at `$checkout`, and
-nothing more.
-Follow this brief even when there are no failed checks or open review findings.
+You are the worker. Build only this brief in `$checkout`, even if all checks pass and no findings are open.
 
 $start_here
 
@@ -27,18 +25,16 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-If a P1 finding with a title that starts with `Test:` is open at the review limit, wait for the
-owner to choose one more round, split or accept. A fix reaches this limit after one full review.
+At the review limit, an open P1 `Test:` finding needs the owner's choice of one more round, split or accept.
 
-Follow an approved `docs/product/CONSTITUTION.md`. Repair blocking findings in scope.
-From the second review round, fix previous blockers and new P0s that happen in normal use.
-A round-one repair that breaks the main path counts as a P0. Leave settled findings closed.
-Report a new defect with distinct text and evidence.
-An `After merge:` finding is a post-merge check for its named owner.
-Test or Gate findings based only on hypothetical changes to a test fake or GitHub call order
-are advice. A real gap where today's code can do the wrong thing while tests pass keeps its score.
-A `Must: <kind>: <gap>` listed in `always_block` holds at any score, even for a rare case or a
-light review. Only the owner can accept it. The worker cannot decline it.
+Follow an approved `docs/product/CONSTITUTION.md`. Fix blockers in scope.
+From round two, fix past blockers and new P0s in normal use. A round-one repair that breaks the main
+path counts as a P0. Keep settled findings closed. Give new defects distinct text and evidence.
+The named owner checks an `After merge:` finding after merge.
+Test or Gate findings based only on hypothetical changes to fakes or GitHub call order are advice.
+If today's tests pass when the code fails, the finding keeps its score.
+Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
+It blocks at any score, even in rare cases and light reviews.
 
 If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
 supplied checkout there. Forge returns those commits and proof to the laptop.
@@ -212,15 +208,15 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 <!-- end -->
 ## Tests first
 
-Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
-Git refuses new `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated test skips without
-a reason. Put the reason in the skip call or use a nearby `# reason: ...` or `// reason: ...` comment.
+Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
+New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
+or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
 
 One command-level test per rule is enough.
 
-- Wait on a condition with a bounded timeout; never use a fixed sleep.
-- Start no process the test does not stop, and check none is left behind.
-- Point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder.
+- Wait for conditions with a timeout. Never use fixed sleeps.
+- Stop each process the test starts and check that none remain.
+- Point machine-wide paths (`HOME`, `XDG_CONFIG_HOME`, repos list) at the test's temp folder.
 
 Windows checklist:
 - A path written into a file or compared as text goes through `json.dumps` or `as_posix`.
@@ -234,11 +230,10 @@ an upgrade test in the test from a text fixture folder.
 A test that fails in the suite but passes alone is flaky; its failure stays unresolved.
 Report both results without guessing the cause.
 
-Name each runtime test for its Done-when item.
+Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-In local-test repos, watch each test fail before building and pass after. In
-CI-test repos, leave automated tests to pull request CI. Never edit
-or delete a test to make it pass. Report wrong tests. A stub or fake must never decide the result.
+In local-test repos, see each test fail before the fix and pass after. Leave CI-test repos' tests to
+pull request CI. Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
 JavaScript and TypeScript test-only changes use one CI group when fast_test selects the
 changed tests with Vitest --changed or Playwright --only-changed and {base}. Forge ignores
