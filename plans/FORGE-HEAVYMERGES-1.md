@@ -1,10 +1,12 @@
 # See which recent merges used the most tokens
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- Owners can open Insights to see the highest reported build, review and plan-read token totals from the past six weeks, grouped by model where the pull request supports that attribution.
+- Owners can open Insights to see the highest reported build, review and plan-read token totals from the past six weeks, grouped by model where the pull request supports that attribution. (Source: the owner's request, 11 Dec 2026)
+
+Design: none (the read-only panel uses the existing Insights page and navigation)
 
 ## Why
 
@@ -19,49 +21,38 @@ Pull requests already report token use in their How it went sections, but Insigh
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Show one row per merge and reported stage (build, review or plan read). Rank rows within each model by input plus output tokens and count cached input once. Break ties by newest merge, then pull request number and stage. Each row shows the stage, reported total, linked pull request title and coverage. A live Insights test opens the page and checks all three stages, ordering, links and fully and partially reported run counts.
+2. Read the published numeric lines in the pull request's How it went section. Use the most recent numeric report for each stage. Keep retained and resumed totals separate so a run cannot count twice. Reuse `time_records.view_body` and `token_usage` to check whether the recorded runs match the published input and output totals. Assign a whole total to a model when matching records identify the same model for every run contributing tokens. Keep mixed totals, requested-only models and totals without that evidence in Model unavailable. Use exact counts from the matching records or the published counts. Show Run coverage unavailable when neither gives both counts. A live Insights test covers a mixed-model total, a text-only report and an unusable record, with overlapping retained and resumed reports and a stage that reported no tokens.
+3. Build the panel from the merged pull requests already loaded for Insights. Use `mergedAt` and the board clock to include the rolling 42-day window through the current time. Count each pull request once. Distinguish an empty panel, unavailable GitHub data and partial results when a weekly search hits its limit. Reuse the existing Insights styles and keep the links reachable by keyboard at narrow widths. A board test checks the date boundary, merged state, board request count and absence of model calls, costs and per-person token totals. Extend the existing upgrade journey with one check that the installed board shows a pull request merged before upgrade.
+4. Add “Show me the heaviest merges” to the canonical Forge skill's owner prompts and direct owners to Insights. Check the installed skill text in both supported hosts after running the existing sync path on a scratch client.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| PANEL | Show the heaviest merges in Insights | Owners can compare published token totals from recent merges. | 1, 2, 3 | `src/forge/board_merge_usage.py`, `src/forge/board_trends.py`, `src/forge/board_app/insights.js`, `src/forge/board_app/pages.css`, `tests/test_board_heaviest_merges.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_board_heaviest_merges.py::test_1_insights_ranks_reported_merge_tokens`, `tests/test_board_heaviest_merges.py::test_2_insights_marks_missing_model_and_coverage`, `tests/test_board_heaviest_merges.py::test_3_insights_reuses_loaded_recent_merges`, `tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs` | none | yes | |
+| GUIDE | Direct owners to Insights from chat | The Forge skill tells owners where to find the panel. | 4 | `src/forge/templates/skill.md` | none | PANEL, FORGE-PARTWITHDRAW-1/WITHDRAW | yes | |
 
 New moving parts: none
 
 ## Notes
+
+### PANEL
+
+Four hand-edited production files and an estimated 150–200 new test lines. Reuse the board's existing GitHub fixtures and live Insights browser setup for the three checks. Keep the pre-upgrade pull request check in the existing upgrade journey. The panel paths are independent of the started parts listed for this plan.
+
+- Insights orders published token totals by model and links each total to its pull request.
+- Missing models and exact run counts appear as unavailable.
+- New and upgraded clients see qualifying merges using the board's existing reads.
+
+### GUIDE
+
+One hand-edited production file. The withdrawal part owns the first edit to the shared skill. Add the prompt after that edit and the panel have merged. New and upgraded clients get the same prompt through the existing skill installation and sync paths.
+
+- The installed skill sends “Show me the heaviest merges” to Insights.
