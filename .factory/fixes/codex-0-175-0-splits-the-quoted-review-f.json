@@ -41,6 +41,11 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "d92d8777e53b8ec2635b20228698e290dd4fd717",
+    "rounds": 0,
+    "stop": null
+  },
   "main_red_fix": "the-default-branch-fails-these-tests-tes-23",
   "review": {
     "blocking_level": "P1",
@@ -55,14 +60,14 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
     "src/forge/review_retry.py",
     "tests/test_close_codex_workspace_trust.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T13:37:08.582736+00:00",
@@ -94,13 +99,18 @@
     {
       "at": "2026-12-11T16:16:29.179668+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:08:29.227973+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "f4be2e5b-8f51-46ac-8d79-08eeb3c3c95e",
-    "head": "ff8cabb40d4ab2703ab8b4dbea1e91aa6bad858a",
+    "close": "1c743cd9-711d-420f-bff0-f905533e1656",
+    "head": "59acd67105bb8de70e9e0aa8dfc86b1e3e7e3238",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Codex 0.175.0 splits the quoted review folder path at a dot in Autoreview\u2019s project trust setting, so the review stops before it starts and blocks close.",
