@@ -381,12 +381,13 @@ def starters(top: Path, ref: str = "--all") -> dict[str, str]:
     return found
 
 
-def github_login(top: Path) -> str | None:
+def github_login(top: Path, *, warn: bool = True) -> str | None:
     def read() -> str | None:
         result = run("gh", "api", "user", "--jq", ".login", cwd=top)
         if not result.returncode and result.stdout.strip():
             return result.stdout.strip()
-        print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        if warn:
+            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
         return None
     return repo.command_fact("GitHub login", top, read)
 
