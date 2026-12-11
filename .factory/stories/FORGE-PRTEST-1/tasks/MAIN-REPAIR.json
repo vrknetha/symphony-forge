@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PRTEST-1-MAIN-REPAIR",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T10:58:58.892373+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T18:22:30.919628+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "b5d7421ffc8bbe50850c6eecced9719dfc0a3d2e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
