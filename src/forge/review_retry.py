@@ -284,6 +284,13 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                     ran.update(selected, **spent)
             if not reason:
                 break
+            dotted_trust_failure = reason == autoreview.CODEX_DOTTED_TRUST_FAILURE
+            if not signoff and engine == "codex" and (dotted_trust_failure or re.search(
+                    r"unknown configuration field `projects\.[^`]+` for -c/--config", reason)):
+                cause = (reason if dotted_trust_failure
+                         else "Codex could not read the review folder's trust setting")
+                repo.refuse(("{cause}.", "use a compatible Codex binary, then forge close {item}"),
+                            cause=cause, item=item)
             other = ""
             if (not signoff and not switched and not unreadable and "invalid body" not in reason
                     and not reason.startswith(antigravity.REVIEW_TOOL_REFUSED)
