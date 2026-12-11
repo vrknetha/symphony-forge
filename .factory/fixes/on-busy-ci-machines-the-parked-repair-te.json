@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_runner_recovers_by_itself.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T05:20:03.104339+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T05:20:36.533982+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "587cbdb83d5081a20cfa39cf2598896d79e0c438",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "On busy CI machines, the parked-repair test can run out of time waiting for the release, and the stop tests can reach their assertions before the runner has finished saving its results."
+  "why": "On busy CI machines, the parked-repair test can run out of time waiting for the release, and the stop tests can reach their assertions before the runner has finished saving its results.",
+  "worker": "codex"
 }
