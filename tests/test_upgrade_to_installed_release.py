@@ -1,9 +1,10 @@
 """Upgrade to the installed release while a real read holds a machine lane.
 
 Test-audit: protects upgrade completion without reinstalling a live release and
-repairs an older published task record in the same upgrade. Existing
-coverage rebuilds old records separately; it does not cover this upgrade path.
-Use the real command and a GitHub edge fake, with no production seam.
+repairs an older published task record in the same upgrade. The installed
+board must also show tokens from a pull request merged before the upgrade.
+Existing board cases cannot catch data lost in this journey. Use the real
+commands and the historical GitHub edge, with no production seam.
 """
 
 import json
@@ -11,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -22,8 +24,7 @@ from conftest import ROOT, Repo
 from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
-from test_board_after_upgrade import History
-from test_board_counts import github
+from test_board_after_upgrade import NOW, History
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
@@ -45,16 +46,17 @@ pytestmark = pytest.mark.platform
 def test_1_upgrade_to_installed_release_continues_during_runs(
         upgrade, tmp_path, adopted, monkeypatch):
     history = History(upgrade, monkeypatch, adopted=False)
+    merged_url = "https://github.com/acme/shop/pull/321"
+    history.prs.append({
+        "number": 321, "state": "MERGED", "headRefName": "old-archive",
+        "title": "Keep an archive", "url": merged_url,
+        "mergedAt": (NOW - timedelta(days=1)).isoformat(),
+        "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
+    })
     published_item, started_at = prepare_rewritten_published_task(history)
     release_clock = "2026-11-20T12:00:00+00:00"
     with monkeypatch.context() as fixture_time:
         fixture_time.setenv("FORGE_NOW", release_clock)
-        merged_url = "https://github.com/acme/shop/pull/321"
-        github(upgrade.env, [{
-            "number": 321, "state": "MERGED", "headRefName": "old-archive",
-            "title": "Keep an archive", "url": merged_url, "mergedAt": "2026-11-19T12:00:00+00:00",
-            "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
-        }])
         doc, tag = released_story_and_fix(
             upgrade.repo, monkeypatch, key="ARCHIVE", tag="v9.0.0")
         approved_plan = subprocess.check_output(
@@ -180,8 +182,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             status, _, data = get(url, "/board.json?page=insights")
             assert status == 200
             groups = json.loads(data)["team"]["heaviest_merges"]["groups"]
-            assert any(row["url"] == merged_url and row["tokens"] == 1250
-                       for group in groups for row in group["rows"])
+            tokens_by_url = {row["url"]: row["tokens"] for group in groups for row in group["rows"]}
+            assert tokens_by_url.get(merged_url) == 1250
     item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
     upgrade.env.open_pr("")
     upgrade.env.reviews(CLEAN)
