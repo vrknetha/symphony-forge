@@ -85,7 +85,7 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 8,
+  "round": 9,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
@@ -164,6 +164,11 @@
     {
       "at": "2026-12-11T22:19:09.705679+00:00",
       "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T22:27:21.101622+00:00",
+      "round": 9,
       "step": "resume"
     }
   ],
