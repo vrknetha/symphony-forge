@@ -442,9 +442,14 @@ if any('from forge.runner import main' in arg for arg in _s.orig_argv):
 
     class ObserveLand(_TrackedPopen):
         def __init__(self, args, *a, **kw):
+            first_launch = gate / 'merges-before-unready-start'
+            if list(args[-2:]) == ['land', {older!r}] and not first_launch.exists():
+                order = gate / 'merge-order.jsonl'
+                merged = order.read_text('utf-8') if order.exists() else ''
+                super().__init__(args, *a, **kw)
+                first_launch.write_text(merged, encoding='utf-8')
+                return
             super().__init__(args, *a, **kw)
-            if list(args[-2:]) == ['land', {older!r}] and not (gate / 'resume-catch-up').exists():
-                (gate / 'unready-started-early').touch()
 
     _t.sleep = report_pass
     _sp.Popen = ObserveLand
@@ -642,18 +647,14 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
         order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
         branches = [json.loads(line) for line in order]
         if case == "agent":
-            assert not (repo.bin / "unready-started-early").exists(), (
-                f"The runner started {older} before the ready catch-up push finished.\n{log()}"
+            first_launch = repo.bin / "merges-before-unready-start"
+            assert first_launch.exists(), f"The runner never started {older}.\n{log()}"
+            merged_before_launch = {json.loads(line) for line in first_launch.read_text("utf-8").splitlines()}
+            assert {f"fix/{slug}" for slug in ready} <= merged_before_launch, (
+                f"The runner started {older} before all ready changes merged.\n{log()}"
             )
             assert set(branches[:-1]) == {f"fix/{slug}" for slug in ready}, log()
             assert branches[-1] == f"fix/{older}", log()
-            gh = land.gh.calls()
-            opened = next(i for i, call in enumerate(gh)
-                          if call[:2] == ["pr", "create"] and f"fix/{older}" in call)
-            for slug in ready:
-                saved = json.loads((repo.bin / f"pr-fix-{slug}.json").read_text("utf-8"))
-                assert any(call[:3] == ["pr", "merge", str(saved["number"])]
-                           for call in gh[:opened]), log()
         else:
             assert branches == [f"fix/{older}"], log()
 
