@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/templates/skill.md\tShortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 43,
+      "text": "Shortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+      "from": "review",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/withdraw.py\tFollow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
       "kind": "edge",
       "path": "src/forge/withdraw.py",

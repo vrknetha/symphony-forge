@@ -34,23 +34,50 @@
       "security": false,
       "title": "Follow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
       "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Shortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0c8f042ea0dce57e75f72b51614640e48962b29aba9c73b2ead16641556e70ae",
-    "changed": "faedfd44bae556b529de03110872e3baee6301ca4b1e39ac5f611459864a7e3c",
-    "commit": "22f8d813b295d1633f8081d2f8be72ee5a107b8a",
+    "branch_diff": "8334764ae1459f607c0c662a2fadddee3c215437e0618322e92d1f3608d92627",
+    "changed": "18ea21b67ef3c125a0a310a0caec39b122cedb589d113cd02cae84d1fc0406b8",
+    "commit": "8e528950b95aa962e61715ac77af2a2ced4e4ddb",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "1d62a689-4394-4480-aa4e-cc860e30b110",
-    "last_finding_number": 2,
+    "finding_numbers": {
+      "1": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running forge init and the repository test suite (`tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references`)\nShortening `src/forge/templates/skill.md:43` from `If \\`forge next\\` names another coordinator, use one chat to coordinate the repo.` to `If \\`forge next\\` names another coordinator, use one chat for the repo.` removes the exact substring `\"use one chat to coordinate the repo\"` that `tests/test_guide_loads_by_topic.py:31` asserts in the `SKILL.md` written by `forge init`. That phrase appears nowhere else in `src/forge/templates/skill.md` or `src/forge/release-notes/`, so `test_guide_loads_by_topic.py` will fail. Restore `use one chat to coordinate the repo` on line 43 and trim at least 4 bytes from lines 41-42 so `src/forge/templates/skill.md` stays within the 63,000-byte limit in `tests/test_prompt_template_byte_limits.py:8` (currently 62,994 bytes).",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 43,
+        "priority": "P1",
+        "title": "Shortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+        "work": 1
+      }
+    ],
+    "id": "1cb17c2f-8dfe-42c0-86a2-39e480459a86",
+    "last_finding_number": 3,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T11:51:05.223907+00:00",
@@ -78,6 +105,10 @@
       "at": "2026-12-11T19:10:17.095189+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T19:25:23.567830+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
