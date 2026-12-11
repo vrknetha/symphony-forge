@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/round_notes.py",
     "tests/test_round_notes.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T01:58:07.678258+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T01:58:31.314156+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d8a52fb725f4cb8a2126df60244357a81c1f535b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "An interrupted land run can leave Forge telling the coordinator to wait for a process that has already ended."
+  "why": "An interrupted land run can leave Forge telling the coordinator to wait for a process that has already ended.",
+  "worker": "codex"
 }
