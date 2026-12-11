@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-FULLRUNSTART-1-FALLBACK",
+  "chat": {
+    "approval": "6d09073fd3850145322cb585461c039230e9c2a49f478849927ffb1603924acd",
+    "claude": null,
+    "conversation": "01a263e5-4603-7551-becb-6e822e4f6992",
+    "head": null,
+    "start": "b4cbe6316ca062dde3f7a6a273f4fef0fd12500e"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
