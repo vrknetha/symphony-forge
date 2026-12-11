@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-ORPHAN-1-FIND-INVENTORY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T12:40:08.144590+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
