@@ -861,8 +861,7 @@ Teammates see the change after they fetch.
 
 ## Closing
 
-Open [Close and release checks](close-reference.md) before closing or landing an item. It covers
-review rounds, proof, CI retries, and the full run for a release or sign-off.
+Read [Close and release checks](close-reference.md) before closing or landing.
 
 Close leaves the branch as it is when the trial merge is clean and GitHub reports neither a
 conflict nor a behind branch.
@@ -896,10 +895,11 @@ The approver's runner starts unassigned parts.
 
 ## Hotspots
 
-Start the hotspot and full test fixes that `forge next` suggests without asking.
-If the latest full test result is a failure, each fix merge starts a new run.
-See the review log for the run link or command.
-See [hotspots and owner decisions](run-reference.md#hotspots).
+Start hotspot and full test fixes from `forge next` without asking. If the last full test failed,
+each fix merge starts a run. The review log has the link or command.
+If the default branch moves and stops a full run, `forge next` marks it out of date and
+replaces it if needed. The last test result governs merges.
+See [hotspots](run-reference.md#hotspots).
 
 ## Check-back
 
