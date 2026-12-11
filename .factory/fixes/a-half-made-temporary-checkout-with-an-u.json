@@ -27,14 +27,14 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/codex.py",
     "src/forge/story.py",
     "tests/test_next_skips_deleted_worktrees.py",
     "tests/test_sync_reader_chats_in_symlinked_temp.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T11:42:58.817135+00:00",
@@ -48,13 +48,18 @@
     {
       "at": "2026-12-10T12:08:19.081170+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T03:15:07.729023+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "18dfe9087d70a86600111a6507e42bc91de1d8e1",
+    "close": "7a648c78-6484-4b67-9aef-62685457841c",
+    "head": "d67d6e68e392e3c1618f37353736d6f09a4c9aea",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "A half-made temporary checkout with an unreadable HEAD can block `forge next`, the runner and the PreCompact hook until someone removes it.",
