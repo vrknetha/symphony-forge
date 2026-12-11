@@ -379,6 +379,9 @@ next, and status, numbers and uncertainty kept exact.
 One tool takes all work. With `tools = "both"` (default), `workers` chooses the builder.
 Use `--tool` to choose an item's [builder family](settings-reference.md#worker-models-and-routing).
 
+Before changing a builder or model default, follow
+[Compare builders on a past fix](settings-reference.md#compare-builders-on-a-past-fix).
+
 Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
 a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
