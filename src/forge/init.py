@@ -123,7 +123,7 @@ effort = "low"
 
 [models.grill.codex]
 model = "gpt-6.2-sol"
-effort = "high"
+effort = "medium"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
@@ -138,12 +138,12 @@ model = "gpt-6.2-sol"
 effort = "high"
 
 [models.review.claude]
-model = "claude-opus-5-5"
+model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.design.claude]
 model = "claude-sonnet-5-5"
-effort = "xhigh"
+effort = "high"
 
 [models.design.codex]
 model = "gpt-6.2-sol"

@@ -68,8 +68,8 @@ def test_5_init_and_sync_write_claude_role_defaults_and_preserve_codex_settings(
     assert result.returncode == 0, result.stdout + result.stderr
 
     for name in ("worker", "coder", "frontend", "tester", "refactorer"):
-        # An omitted entry uses low effort. Explicit pins and design keep xhigh.
-        effort = "xhigh" if name == "frontend" else implementation_effort
+        # An omitted entry uses low effort. Explicit pins keep xhigh, and frontend uses the design default.
+        effort = "high" if name == "frontend" else implementation_effort
         assert _settings(top, name)[1] == ("claude-sonnet-5-5", effort), name
     # Missing explore entries use the read-only defaults, regardless of lite settings.
     assert _settings(top, "explorer")[1] == ("claude-haiku-5-5", "high")

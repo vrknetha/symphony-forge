@@ -1,0 +1,28 @@
+"""The cold-read command supplies the Codex budget when the repo omits it."""
+
+import pytest
+
+from test_codex_worker import _sent, sdk_data  # noqa: F401
+from test_fix_the_owner_moved_this_repo_s_workers_from import _codex
+from test_story import DOC, GRILL, new_story, setup
+
+STORY = "FIX-FORGE-S-DEFAULTS-SPEND-MORE-ON-CLAUDE-CO"
+
+
+@pytest.mark.platform
+def test_1_codex_plan_read_defaults_to_sol_medium(repo, monkeypatch, sdk_data):
+    setup(repo)
+    shop = new_story(repo, "SHOP")
+    settings = shop / "forge.toml"
+    settings.write_text(settings.read_text("utf-8").replace(GRILL, ""), "utf-8")
+    (shop / "plans/SHOP.md").write_text(DOC, "utf-8")
+    log = _codex(repo, monkeypatch, sdk_data)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+
+    read = repo.forge("read", "SHOP")
+
+    assert read.returncode == 0, read.stdout + read.stderr
+    [start] = _sent(log, "thread/start")
+    assert start["config"]["model"] == "gpt-6.2-sol"
+    assert start["config"]["model_reasoning_effort"] == "medium"

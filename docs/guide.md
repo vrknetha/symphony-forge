@@ -560,16 +560,17 @@ Build, fix, lite and explore can also set the subagents' model and effort. Build
 instead hold one entry per family, such as `[models.build.codex]` and `[models.build.claude]`. A
 single entry counts for its model's family: a gpt model is Codex's, any other is Claude's. When a
 build, fix or lite kind has no Claude entry, Forge uses `claude-sonnet-5-5` at low effort.
-Claude plan reads default to `claude-opus-5-5` at high effort, including when Claude is the only
+Claude plan reads default to `claude-sonnet-5-5` at high effort, including when Claude is the only
 installed tool. Claude planner and architect roles use that plan-read entry; debugger,
-security and performance use Opus 5.5 at high effort. Codex build, fix and lite workers with
+security and performance use Sonnet 5.5 at high effort. Codex build, fix and lite workers with
 no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design default.
 Ask your agent to change these settings in a fix.
 
 `forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
-Claude design keeps Sonnet at xhigh. New repos use Sonnet at high for Claude plan reads
-and `claude-opus-5-5` at high for Claude reviews.
+Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
+including working-prototype reviews, to `gpt-6.2-sol` at high effort.
+Claude design, frontend builds and plan reads default to `claude-sonnet-5-5` at high effort.
+New repos pin Claude reviews to the same model and effort.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -592,7 +593,8 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
-Claude implementation entries. Set Sonnet at high in grill and Opus at high in review. A missing implementation entry
+Claude implementation entries. Set Sonnet at high in Claude design, grill and review, and
+`gpt-6.2-sol` at medium in Codex grill. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -613,7 +615,7 @@ Unset Codex model or effort values use Autoreview's defaults.
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
 `[models.design.claude]` on Claude. Claude's default is
-`claude-sonnet-5-5` at xhigh effort. With `tools = "both"` and `workers = "split"`, the
+`claude-sonnet-5-5` at high effort. With `tools = "both"` and `workers = "split"`, the
 fallback applies only to Claude design rounds run through its kit. If the `claude` command
 is missing, or Claude fails before changing the checkout,
 Forge uses `[models.design.codex]` instead: `gpt-6.2-sol` at high effort by default. Forge prints

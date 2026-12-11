@@ -95,13 +95,15 @@ SUBAGENTS = ("subagents", "subagent_effort")
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
                    "codex": {"model": "gpt-6.2-sol", "effort": "low"},
                    "antigravity": {"model": "default", "effort": "low"}}
-DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
+DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
                    "codex": {"model": "gpt-6.2-sol", "effort": "high"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
+                  "codex": {"model": "gpt-6.2-sol", "effort": "medium"}}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 
@@ -167,12 +169,13 @@ def _config_text(text: str) -> dict[str, Any]:
 
 def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
     """One kind's entry for a family from forge.toml's [models] table: its own entry or a single
-    entry for that family. Explore and Claude plan reads have their own defaults."""
+    entry for that family. Explore and plan reads have their own defaults."""
     chosen = cfg.get("models", {}).get(kind) or {}
     fallback = EXPLORE_DEFAULTS[family] if kind == "explore" else {}
+    if kind == "grill":
+        fallback = GRILL_DEFAULTS.get(family, {})
     if "model" not in chosen:
-        return chosen.get(family) or (CLAUDE_GRILL_DEFAULT
-                                     if kind == "grill" and family == "claude" else fallback)
+        return chosen.get(family) or fallback
     model = chosen["model"]
     owner = "codex" if model.startswith("gpt") else "antigravity" if model.startswith("gemini") else "claude"
     return chosen if owner == family else fallback
