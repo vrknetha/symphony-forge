@@ -14,7 +14,7 @@ STORY = "a-neon-code-review-or-cold-read-can-lose"
 def test_1_read_recovers_neon_cold_read_after_shell_denial(repo, monkeypatch):
     """Rule: A refused shell call can end a Neon turn without losing the cold read."""
     log = install_agy(repo, monkeypatch)
-    helper = ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"
+    helper = ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"
     monkeypatch.setenv("AUTOREVIEW", str(helper))
     answer = "1. Advisory: Name the basket owner."
     monkeypatch.setenv("STUB_AGY_REVIEW_RECOVERY", "cancelled")
