@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import board_trends, releases, repo, story, task, time_records
+from forge import board_trends, fullrun, releases, repo, story, task, time_records
 
 Item = dict[str, Any]
 
@@ -495,6 +495,111 @@ def full_workflow(cfg: Item) -> str | None:
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
 
 
+def nightly_full_run(top: Path, now: datetime) -> Item | None:
+    """Show the current overdue nightly run and only trust GitHub's first-attempt receipt."""
+    cfg = _config(top)
+    if not fullrun.fallback_eligible(top, cfg):
+        return None
+    now = now.astimezone(timezone.utc)
+    slot = (now - timedelta(hours=3)).replace(hour=3, minute=0, second=0, microsecond=0)
+    if now < slot + timedelta(minutes=30):
+        return None
+    end = slot + timedelta(days=1)
+    branch = repo.default_branch(top)
+    workflow = "forge.yml"
+    period = f"{slot:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}"
+    fallback = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
+    recovery = "Check GitHub Actions. If no full test run appears, start the full test workflow there."
+
+    def read_runs(name: str, event: str) -> list[tuple[datetime, int, Item]] | None:
+        runs = []
+        for page in range(1, 11):
+            response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{name}/runs",
+                                "--method", "GET", "--raw-field", f"event={event}",
+                                "--raw-field", f"branch={branch}", "--raw-field", f"created={period}",
+                                "--raw-field", "per_page=100", "--raw-field", f"page={page}", cwd=top)
+            if response.returncode:
+                return None
+            try:
+                data = json.loads(response.stdout)
+                rows = data.get("workflow_runs")
+                count = data.get("total_count")
+            except (ValueError, AttributeError):
+                return None
+            if (type(count) is not int or count < 0 or not isinstance(rows, list)
+                    or len(rows) < min(100, max(0, count - (page - 1) * 100))):
+                return None
+            for row in rows:
+                if not isinstance(row, dict):
+                    return None
+                at = time_records.when(row.get("created_at"))
+                run_id = row.get("id")
+                if (at is None or type(run_id) is not int or run_id <= 0
+                        or not isinstance(row.get("head_branch"), str) or not isinstance(row.get("event"), str)):
+                    return None
+                if row["head_branch"] == branch and row["event"] == event and slot <= at < end:
+                    runs.append((at, run_id, row))
+            if count <= page * 100:
+                return runs
+        return None
+
+    def valid_url(value: Any) -> str | None:
+        if not isinstance(value, str) or not value.startswith("https://") or "\n" in value:
+            return None
+        return value
+
+    def actions_url(run: Item | None = None) -> str | None:
+        run_url = valid_url((run or {}).get("html_url"))
+        if run_url and re.search(r"/actions/runs/\d+$", run_url):
+            return re.sub(r"/actions/runs/\d+$", "/actions", run_url)
+        response = repo.run("gh", "repo", "view", "--json", "url", "--jq", ".url", cwd=top)
+        base = valid_url(response.stdout.strip()) if response.returncode == 0 else None
+        return base.rstrip("/") + "/actions" if base else None
+
+    def fetch(_now: datetime) -> Item:
+        with ThreadPoolExecutor(3) as pool:
+            scheduled = pool.submit(read_runs, workflow, "schedule")
+            manual = pool.submit(read_runs, workflow, "workflow_dispatch")
+            fallback_runs = pool.submit(read_runs, fallback, "schedule")
+            reads = (scheduled.result(), manual.result())
+            checks = fallback_runs.result()
+        first = min(checks, key=lambda row: row[:2])[2] if checks else None
+        confirmed_id = None
+        pending = bool(first and first.get("run_attempt") == 1
+                       and first.get("status") in ("queued", "in_progress", "waiting", "requested"))
+        if first:
+            response = repo.run("gh", "api",
+                                f"repos/{{owner}}/{{repo}}/actions/runs/{first['id']}/attempts/1/jobs", cwd=top)
+            try:
+                jobs = json.loads(response.stdout).get("jobs") if response.returncode == 0 else None
+                steps = [step for job in jobs if isinstance(job, dict)
+                         for step in job.get("steps", []) if isinstance(step, dict)] if isinstance(jobs, list) else []
+                confirmed_id = next((int(match[1]) for step in steps if step.get("conclusion") == "success"
+                                     and isinstance(step.get("name"), str)
+                                     and (match := re.fullmatch(r"Confirmed full run (\d+)", step["name"]))
+                                     and int(match[1]) > 0), None)
+            except (ValueError, AttributeError, TypeError):
+                pass
+
+        if not confirmed_id and any(reads):
+            return {}
+        actions = actions_url(first)
+        if confirmed_id and actions:
+            return {"title": "Nightly full test run started", "detail": "Forge confirmed the full test run.",
+                    "url": f"{actions}/runs/{confirmed_id}", "link_label": "View the full test run"}
+        notice = {"title": "Forge could not confirm the nightly full test run", "detail": recovery,
+                  "url": actions, "link_label": "Open GitHub Actions"}
+        if not confirmed_id and (first is None or pending) and all(rows is not None for rows in reads):
+            notice["title"] = "Nightly full tests are overdue"
+            if pending:
+                notice["detail"] = "The fallback check is still running."
+        return notice
+
+    cache = "nightly-full-run-" + hashlib.sha256(
+        f"{workflow}\0{branch}".encode()).hexdigest()[:12]
+    return _cached(top, cache, fetch, seconds=60) or None
+
+
 def full_run_repaired(top: Path, run: Item, why: str) -> bool:
     """Check for a repair that landed after this failure's run started."""
     started = time_records.when(run["created_at"])
@@ -544,6 +649,7 @@ def failed_schedules(top: Path) -> list[Item]:
     workflow = cfg.get("full_suite_workflow") or "forge.yml"
     full = full_workflow(cfg)
     ways = ("schedule", "workflow_dispatch")
+    fallback_file = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
 
     def file_of(run: Item) -> str:
         return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1].removesuffix("@" + branch)
@@ -581,6 +687,8 @@ def failed_schedules(top: Path) -> list[Item]:
 
         latest: dict[Any, Item] = {}
         for run in runs:  # newest first
+            if file_of(run) == fallback_file:
+                continue
             if run.get("workflow_id") in latest:  # a newer run decided it: read no attempts for this one
                 continue
             if full and file_of(run) == full and run.get("event", "schedule") not in ways:
@@ -615,7 +723,7 @@ def failed_schedules(top: Path) -> list[Item]:
     named = hashlib.sha256(f"{workflow}\0{full or ''}".encode()).hexdigest()[:12]
     return [{**run, "full_run": bool(full) and run["file"] == full and run["event"] in ways}
             for run in _cached(top, f"failed-runs-{named}-cache", fetch, seconds=600) or []
-            if "workflow" in run]
+            if "workflow" in run and run["file"] != fallback_file]
 
 
 def merged_prs(github: Item | None) -> list[Item]:
@@ -852,6 +960,7 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
                 f"in progress, {sum(work[2:])} ready to merge, {len(waiting)} need{'s' if len(waiting) == 1 else ''} "
                 f"you, {len(slow)} blocked or slow; {clause[0].lower()}{clause[1:]}")
     return {"sentence": sentence, "counts": counts, "needs_you": waiting,
+            "nightly_full_run": nightly_full_run(top, now),
             # The page's In progress group: an item that needs you or is blocked sits in that group instead.
             "in_progress": [{key: row[key] for key in ("id", "title", "kind", "state")}
                             for row in items.values() if row.get("state") in IN_PROGRESS_STATES

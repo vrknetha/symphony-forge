@@ -19,6 +19,7 @@ STORY = "FIX-CHECK-REMOVAL"
 
 @pytest.mark.parametrize("adopted,case", [(False, case) for case in
     ("product", "setting", "addition", "workflow", "review-workflow", "review-workflow-edit",
+     "fallback-workflow-edit",
      "only", "test-place", "agent-rule-edit", "add-only",
      "npm-workflow", "pnpm-workflow", "behind", "main-check", "spotted", "planning-record", "conflict", "remote")]
     + [(True, "legacy-spotted")])
@@ -41,6 +42,9 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
     env.commit(repo.path, "forge.toml", settings)
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
+    fallback = repo.path / ".github/workflows/forge-nightly-fallback.yml"
+    if case == "test-place":
+        assert fallback.is_file()
     if case == "review-workflow":
         (repo.path / ".github/workflows/forge-review.yml").unlink()
     repo.git("add", "-A")
@@ -61,6 +65,8 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
                                done_when="forge.toml removes a required check")
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr
+    if case == "test-place":
+        assert not (where / fallback.relative_to(repo.path)).exists()
     repo.git("add", "-A", cwd=where)
     repo.git("commit", "--allow-empty", "-qm", "Sync branch workflows", cwd=where)
     if case == "workflow":
@@ -68,6 +74,9 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
         env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
     if case == "review-workflow-edit":
         workflow = ".github/workflows/forge-review.yml"
+        env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
+    if case == "fallback-workflow-edit":
+        workflow = ".github/workflows/forge-nightly-fallback.yml"
         env.commit(where, workflow, (where / workflow).read_text("utf-8") + "# Custom edit\n")
     if case == "agent-rule-edit":
         agents = (where / "AGENTS.md").read_text("utf-8")
@@ -111,6 +120,7 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
         env.checks([run("forge-pr-check"), run("new-check")])
     closed = env.close(item)
     if case in ("product", "setting", "addition", "workflow", "review-workflow-edit",
+                "fallback-workflow-edit",
                 "agent-rule-edit", "conflict", "remote"):
         assert closed.returncode != 0
         assert "Removed checks: tests." in closed.stderr

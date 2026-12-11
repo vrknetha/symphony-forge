@@ -182,8 +182,11 @@ The repo's workflow must support `workflow_dispatch`. Start its full run with `g
 That workflow must post `forge-full-suite` on the default branch commit after its run, with `state` set to `success` or `failure`:
 `gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=forge-full-suite -f "state=$state"`.
 Give the status job `permissions: {statuses: write}` and set `GH_TOKEN: ${{ github.token }}` in the posting step's `env`.
-In CI mode without this setting, `forge.yml` also runs `forge test --full` once a day on the default branch and supports
-`workflow_dispatch`. After the last product merge for a release or sign-off, start the full run
+In CI mode without this setting, `forge.yml` runs `forge test --full` at 03:00 UTC on the default branch and supports
+`workflow_dispatch`. At 03:30 UTC, Forge checks for that night's run and starts it if it is missing.
+The board shows the overdue run, the confirmed run link, or the step to take in GitHub Actions.
+New and adopted repos get this at setup. Existing repos get it on upgrade and sync.
+After the last product merge for a release or sign-off, start the full run
 at once with `gh workflow run forge.yml --ref <default>` when full-run proof is required.
 Prepare the release or sign-off notes while it runs, then follow that same run with
 `gh run watch <run-id> --exit-status`; do not wait for the nightly run or the tag push.
