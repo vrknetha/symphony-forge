@@ -44,9 +44,11 @@ if {parser_error!r}:
     raise SystemExit(1)
 settings = [value for flag, value in zip(args, args[1:]) if flag == "-c"]
 trust = next((tomllib.loads(value)["projects"] for value in settings if value.startswith("projects=")), {{}})
-if not any(Path(path).is_dir() and "." in Path(path).name and value == {{"trust_level": "untrusted"}}
-           for path, value in trust.items()):
-    raise SystemExit("The review path must be an untrusted key inside the projects table")
+tree = Path(args[args.index("-C") + 1]).resolve()
+if not tree.is_dir() or not tree.is_relative_to(Path({scratch.as_posix()!r}).resolve()):
+    raise SystemExit(f"Expected a review checkout under the dotted temp folder, got {{tree}}")
+if trust.get(str(tree)) != {{"trust_level": "untrusted"}}:
+    raise SystemExit(f"Expected the full review checkout {{tree}} as an untrusted key inside the projects table")
 Path(args[args.index("--output-last-message") + 1]).write_text(
     json.dumps({report!r}), encoding="utf-8")
 ''')
