@@ -80,7 +80,7 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/init.py",
     "src/forge/repo.py",
@@ -100,7 +100,7 @@
     "tests/test_reviews_use_repository_tool.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.291400+00:00",
@@ -123,13 +123,18 @@
     {
       "at": "2026-12-11T03:41:06.010018+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T04:47:32.754866+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "e9a6c8dd-361f-4ebd-b6e2-1df1d708a55d",
-    "head": "b5cdbe3618bba3197cf6e77aa15e7a30f56388ad",
+    "close": "9c38e9f4-73d6-4772-83bd-61db5c1e3702",
+    "head": "90a0753c4899636ee1cdb04f3b3fe6e7e5e18d4e",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Forge\u2019s defaults spend more on Claude code reviews, Claude design and frontend builds, and Codex plan cold reads than this week\u2019s token data supports.",
