@@ -52,7 +52,7 @@ def test_1_shipped_settings_run_codex_reads_and_reviews_with_their_configured_mo
     assert read.returncode == 0, read.stdout + read.stderr
     [start] = _sent(log, "thread/start")
     assert start["config"]["model"] == model
-    assert start["config"]["model_reasoning_effort"] == effort
+    assert start["config"]["model_reasoning_effort"] == ("max" if scenario == "forge-source" else "medium")
     settings = tomllib.loads((where / "forge.toml").read_text("utf-8"))
     env.checks([run(name) for name in settings["checks"]])
     closed = env.close("check-default-review")

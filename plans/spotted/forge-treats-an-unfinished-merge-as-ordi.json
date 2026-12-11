@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge\u2026\tforge-treats-an-unfinished-merge-as-ordi",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 627,
+      "text": "Not done: After setup or upgrade, Forge gives the same builder one follow-up to resolve the conflicts, run its checks and commit the merge\u2026",
+      "from": "blocking",
+      "item": "forge-treats-an-unfinished-merge-as-ordi",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\tMerge recovery ignores the recorded builder and the user-facing route, so split-mode UI items go to a different builder",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 616,
+      "text": "Merge recovery ignores the recorded builder and the user-facing route, so split-mode UI items go to a different builder",
+      "from": "review",
+      "item": "forge-treats-an-unfinished-merge-as-ordi",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
