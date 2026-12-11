@@ -1,0 +1,82 @@
+{
+  "branch": "task/FORGE-ROUNDTEST-1-CHECK",
+  "chat": {
+    "approval": "ea7179151105865cf685efbd640177e1de5860c29b8a4cd3706c54de583b6fe8",
+    "claude": null,
+    "conversation": "01a25d5d-3591-7b23-be6d-720476fb7d01",
+    "head": null,
+    "start": "be831c32cfbd8ef516ef263dbd6cdfd9ce3fcc91"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_run() in src/forge/roundtest.py",
+      "file": "src/forge/roundtest.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 165,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Round check always defers for Forge's default Node test command, so adopted JS CI-test repos never run round tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e0e340a774d69f3586ad517e934fe771ad3e8eb1970f0d2b558906c91c42f93b",
+    "changed": "b78f7e959df765ad47ad870882837e107a035ccd2a64e7244b015695055ae1ca",
+    "commit": "a3b29683e0a31dd1b7edaf1905d0850863c4df58",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "57ec978c-a001-4494-9abd-f989ed80054f",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T00:29:23.074536+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T00:31:53.395781+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:07:32.000926+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T02:00:56.895693+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T02:08:04.366315+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T07:45:12.967466+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:51:47.161950+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "648fbe9b-e3c5-488b-94c2-9653015497b5",
+    "head": "2335fbb841c36b49800f17fe1cc975c8a7a3ce78",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
