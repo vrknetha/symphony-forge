@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/time_records.py\tUpdated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "kind": "edge",
+      "path": "src/forge/time_records.py",
+      "line": 614,
+      "text": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "from": "review",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\tsrc/forge/claude_sdk.py\tSimpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
       "kind": "simplify",
       "path": "src/forge/claude_sdk.py",

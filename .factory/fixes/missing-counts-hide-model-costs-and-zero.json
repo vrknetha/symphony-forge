@@ -66,19 +66,46 @@
       "security": false,
       "title": "Simpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
       "work": 1
+    },
+    {
+      "area": "_usage_lines() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 614,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "fd272b34c2320325f6ca6d60be5cfa24c66688522ea8c4e1a7449a57b0337474",
-    "changed": "bc2529639f41a4d0d8d86660939367ffcb84d71a8d7314bef5bd0edf31903a07",
-    "commit": "81614435bbcad4a28ba32ad897934d21521c3437",
+    "branch_diff": "a7ee4c83a78d42781c923813728628cf026882bf730170ea95d8f653be210acc",
+    "changed": "93588b891610163bb132960fa0f7f6eb778bd5ed1ade4203d565b9ab90801cce",
+    "commit": "a6b81340e23d1130a3aae52bde8f18dec17efb59",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "dafb207a-5fb0-49c1-a9c4-eb6816d03eb1",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - merging a pull request whose build, review, or plan read had any run with an omitted cached input count (for example an Antigravity run without cachedReadTokens, or a Claude/Codex run without cache counts) silently drops that stage from the board's Insights Heaviest merges table even though both input and output totals are known.\n\nIn src/forge/time_records.py:612-619, `_usage_lines()` now renders missing `cached_input_tokens` as `(cached unknown)` and appends `. Some counts are unknown.` whenever any run in the stage had a missing count (`entry[\"partial\"]`). Its reader in `src/forge/board_merge_usage.py:16-18` (`REPORT`) was not updated and still requires `\\(cached {NUMBER}\\)` with no trailing text before `$`:\n`rf\"^(Build|Review|Plan read) tokens: input {NUMBER} \\(cached {NUMBER}\\), output {NUMBER}(?:; {NUMBER} of {NUMBER} runs reported tokens)?[ \\t]*\\r?$\"`.\n\nBefore this branch, omitted cache counts were written as `(cached 0)` with no trailing sentence, so `board_merge_usage._reports()` matched them and summed `inp + out` (`src/forge/board_merge_usage.py:62, 76`). After this change, both `input 200 (cached unknown), output 300. Some counts are unknown.` and mixed-run lines like `input 1,400 (cached 500), output 300. Some counts are unknown.` fail to match `REPORT` and disappear from Heaviest merges. Update `board_merge_usage.py` to accept `(cached (?:{NUMBER}|unknown))` and optional `\\. Some counts are unknown\\.` while ensuring `reported`/`models` matching (`src/forge/board_merge_usage.py:31, 68-73`) still handles runs whose input or output count was unreported.",
+        "file": "src/forge/time_records.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 614,
+        "priority": "P1",
+        "title": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+        "work": 1
+      }
+    ],
+    "id": "e2565591-248b-4032-b7ea-ece580c0035f",
+    "last_finding_number": 5,
     "status": "clean"
   },
   "round": 4,
@@ -98,7 +125,7 @@
     "tests/test_tools_native_reads.py",
     "tests/test_tools_native_work.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.295415+00:00",
@@ -131,6 +158,10 @@
       "at": "2026-12-11T22:12:28.909727+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T22:23:27.888349+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
