@@ -191,7 +191,7 @@ Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_re
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
 New repos pin Claude reviews to `claude-sonnet-5-5` at high effort. Existing repos keep their
-review entries. Forge uses `claude-opus-5-5` at high effort when no Claude review entry applies.
+review entries. Forge uses `claude-sonnet-5-5` at high effort when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 for Antigravity's shell access and how Forge handles a blocked tool.
@@ -350,7 +350,7 @@ ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
-`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
+`claude-sonnet-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of

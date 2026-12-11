@@ -741,7 +741,7 @@ may be added as evidence. The full
 run on main must be green.
 The light review checks only demo breakage, security and data loss. Its model and effort come
 from `[models.light_review]`, or the configured review model at medium effort when that setting
-is absent. With neither Claude entry set, Forge uses Opus at high effort.
+is absent. With neither Claude entry set, Forge uses `claude-sonnet-5-5` at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof

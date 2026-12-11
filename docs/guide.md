@@ -609,7 +609,7 @@ review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
 New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
-settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+settings. With no Claude review entry, Forge uses `claude-sonnet-5-5` at high effort.
 Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
