@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/review_retry.py\tNot done: If the parser error still occurs, close names the cause and tells the user to use a compatible Codex binary and retry.\tcodex-0-175-0-splits-the-quoted-review-f",
+      "kind": "bug",
+      "path": "src/forge/review_retry.py",
+      "line": 286,
+      "text": "Not done: If the parser error still occurs, close names the cause and tells the user to use a compatible Codex binary and retry.",
+      "from": "blocking",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI run recorded the repair stop but timed out waiting for the held branch to resume.",
       "kind": "bug",
       "path": "tests/test_runner_recovers_by_itself.py",
@@ -17,6 +28,17 @@
       "path": "src/forge/review.py",
       "line": 36,
       "text": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+      "from": "review",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close_codex_workspace_trust.py\tGate: test_1_close_with_a_dotted_review_path[review] checks Path(path).name instead of the rewritten tree path",
+      "kind": "edge",
+      "path": "tests/test_close_codex_workspace_trust.py",
+      "line": 44,
+      "text": "Gate: test_1_close_with_a_dotted_review_path[review] checks Path(path).name instead of the rewritten tree path",
       "from": "review",
       "item": "codex-0-175-0-splits-the-quoted-review-f",
       "status": "open",
