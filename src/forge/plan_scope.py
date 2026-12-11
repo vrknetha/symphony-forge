@@ -118,8 +118,12 @@ def validate_after(tasks: dict[str, dict[str, Any]], top: Path | None, key: str 
             return False
         source = story.plan_ref(top, other, history)
         state = story.state_of(top, other, source, history)
-        return not state.get("approval") and (
-            state.get("status") == "planning" or any(row["key"] == other for row in repo.roadmap(top)))
+        if state.get("approval"):
+            return False
+        if state.get("status") in ("planning", "read") or any(row["key"] == other for row in repo.roadmap(top)):
+            return True
+        items = story.json_of(story.show(top, landed, "plans/roadmap.json")).get("items")
+        return isinstance(items, list) and any(isinstance(row, dict) and row.get("key") == other for row in items)
 
     plans: dict[str, list[str]] = {}
     for part, task in tasks.items():
@@ -141,11 +145,10 @@ def validate_after(tasks: dict[str, dict[str, Any]], top: Path | None, key: str 
                     plans[other] = story_parts(other, story._plan(top, other, ref, history))
                 names = plans[other]
             except (ValueError, OSError, repo.Refused) as exc:
-                if not pending(other):
-                    problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{other}.md ({exc})"
-                    if warn is None:
-                        raise ValueError(problem) from exc
-                    warn(problem)
+                problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{other}.md ({exc})"
+                if warn is None:
+                    raise ValueError(problem) from exc
+                warn(problem)
                 resolved.append(dep)
                 continue
             if (not names or slash and name not in names) and pending(other):
