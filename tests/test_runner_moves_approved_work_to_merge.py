@@ -569,7 +569,8 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             _human_merge(land, tmp_path, f"fix/{slug}")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
     else:
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+        # The lock file can exist before the runner acquires the lock.
+        _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
         order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
         branches = [json.loads(line) for line in order]
         if case == "agent":
