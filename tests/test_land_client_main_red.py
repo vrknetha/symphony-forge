@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 
 from conftest import prepared_npm_environment
-from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, _workers, land
 from test_close import STORY_DOC, approve_story
+from test_close import env as env
+from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, _workers, land
 from test_land_checks import GREEN, LINK, RED, _failing
 from test_story import worktree
 
