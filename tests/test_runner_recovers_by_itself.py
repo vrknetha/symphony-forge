@@ -111,8 +111,11 @@ def _legacy_park(land, item, tree, reason):
     return folder / "runner.json"
 
 
-def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(land, tmp_path, monkeypatch, fake_clock):
+def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path, monkeypatch):
     # Done when 1. The previous release stored the automatic park as a signature and log line.
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    land = request.getfixturevalue("land")
+    request.getfixturevalue("fake_clock")
     _agent(land)
     monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
     item, name = make_work(land.repo, "Recover fix")
@@ -127,6 +130,8 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(land, tmp_path, mo
     land.repo.git("push", "origin", "main")
 
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "10")
+    attempt_log = land.repo.bin / "fault-attempts"
+    fetch_result = land.repo.bin / "recovery-fetch-result"
     # Let land run normally. Only the first fetch in each of its first two runs gets a server error.
     _runner(land, tmp_path, monkeypatch, f"""
 if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
@@ -138,12 +143,15 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
         global attempted
         if not attempted and Path(command[0]).stem == 'git' and command[1:] == ['fetch', '-q', 'origin', 'main']:
             attempted = True
-            path = Path({(land.repo.bin / "fault-attempts").as_posix()!r})
+            path = Path({attempt_log.as_posix()!r})
             previous = path.read_text('utf-8').splitlines() if path.exists() else []
             with path.open('a', encoding='utf-8') as log:
                 log.write(str(_t.monotonic()) + '\\n')
             if len(previous) < 2:
                 return subprocess.CompletedProcess(command, 128, b'', b'The requested URL returned error: 503')
+            result = run(command, *args, **kwargs)
+            Path({fetch_result.as_posix()!r}).write_text(str(result.returncode), encoding='utf-8')
+            return result
         return run(command, *args, **kwargs)
     subprocess.run = fetch
 """, clock=True)
@@ -156,9 +164,15 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
         stops = saved.get("runner_stops", {})
         return item not in saved["told"] and item not in stops and manual in stops
 
-    _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path),
-              timeout=90, detail=lambda: _runner_log(land))
-    attempts = list(map(float, (land.repo.bin / "fault-attempts").read_text("utf-8").splitlines()))
+    def recovery_detail():
+        attempts = attempt_log.read_text("utf-8").splitlines() if attempt_log.exists() else []
+        fetch_status = fetch_result.read_text("utf-8") if fetch_result.exists() else "unrecorded"
+        return (f"Fetch attempts: {attempts}. Real fetch exit code: {fetch_status}. "
+                f"Merge recorded: {merged.exists()}. Recovery saved: {recovery_saved()}. "
+                f"Runner exited: {_runner_exited(tmp_path)}.\n{_runner_log(land)}")
+
+    _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path), timeout=90, detail=recovery_detail)
+    attempts = list(map(float, attempt_log.read_text("utf-8").splitlines()))
     assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
     assert attempts[1] - attempts[0] >= 10
     assert attempts[2] - attempts[1] >= 30
