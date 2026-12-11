@@ -3,10 +3,13 @@ pre-push keeps the default branch pull-request-only and checks release tags."""
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
 import sys
+from bisect import bisect_left
+from collections.abc import Iterator
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -15,6 +18,27 @@ from forge import __version__, repo, task
 from forge.repo import git, refuse, run
 
 LIMIT = 5  # code files a fix may change before it has to become a story
+PYTHON_SOURCE = {".py", ".pyi", ".pyw"}
+WEB_SOURCE = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts",
+              ".css", ".scss", ".sass", ".less", ".html", ".vue", ".svelte", ".astro"}
+SUPPRESSION_SOURCE = PYTHON_SOURCE | WEB_SOURCE
+QUOTED_TEXT = r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\x60(?:\\.|[^\x60\\])*\x60"""
+PYTHON_COMMENT = re.compile(r"""(?P<triple>'''|\"\"\")(?:\\.|(?!\1)[\s\S])*\1|"""
+                            + QUOTED_TEXT + r"|#(?P<body>[^\n]*)")
+WEB_COMMENT = re.compile(
+    QUOTED_TEXT + r"|//(?P<line>[^\n]*)|/\*(?P<block>[\s\S]*?)\*/"
+    r"|<!--(?P<html>[\s\S]*?)-->")
+SUPPRESSION = re.compile(
+    r"(?P<marker>@ts-(?:ignore|expect-error|nocheck)|(?:type|pyright):\s*ignore"
+    r"|(?:ruff:\s*|flake8:\s*)?noqa|mypy:\s*ignore-errors"
+    r"|(?:eslint|oxlint|impeccable)-disable(?:-next-line|-line)?)(?![\w-])(?P<tail>.*)",
+    re.IGNORECASE,
+)
+BOUNDARY_RULE = re.compile(
+    r"(?:^|[\s,\"'])(?:@nx/enforce-module-boundaries|no-restricted-imports|"
+    r"no-restricted-modules|import/no-(?:restricted-paths|internal-modules)|boundaries/[\w-]+)"
+    r"(?=$|[\s,\"'])")
+REASON_SEPARATOR = re.compile(r"(?:^|\s)(?:--|#)(?=\s|$)")
 ANTIGRAVITY_SKILLS = ".agents/skills.json"
 ANTIGRAVITY_HOOKS = ".agents/hooks.json"
 
@@ -224,6 +248,7 @@ def pre_commit(args: argparse.Namespace) -> None:
                 sys.exit(repo.run_release(release, sys.argv[1:], top))
         heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
         _promote(item, state, repo.config(top), _base(state, *heads), "")
+    _check_suppressions(top)
     if not merging:
         paths = run("git", "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=AM",
                     "-z", "--", *repo.TEST_PATHS, cwd=top)
@@ -232,6 +257,84 @@ def pre_commit(args: argparse.Namespace) -> None:
             from forge import testlint
 
             testlint.check(top, paths.stdout.split("\0"))
+
+
+def _suppression_problem(body: str) -> str | None:
+    directive = " ".join(line.strip().removeprefix("*").strip() for line in body.split("\n"))
+    match = SUPPRESSION.fullmatch(directive.strip())
+    if not match:
+        return None
+    marker, tail = match["marker"].lower(), match["tail"].strip()
+    separator = REASON_SEPARATOR.search(tail)
+    detail = tail[:separator.start()] if separator else tail
+    reason = tail[separator.end():] if separator else ""
+    if marker.startswith(("eslint-", "oxlint-")) and (
+        not detail.strip() or BOUNDARY_RULE.search(detail)
+    ):
+        return "Keep module boundary checks on."
+    if not separator and marker.startswith("@ts-"):
+        reason = detail
+    elif not separator and marker.startswith("impeccable-"):
+        _, _, reason = detail.partition(":")
+    return None if any(char.isalnum() for char in reason) else f"Add a reason for {marker}."
+
+
+def _added_suppression_problems(source: str, added: list[int], suffix: str) -> Iterator[tuple[int, str]]:
+    comments = PYTHON_COMMENT if suffix in PYTHON_SOURCE else WEB_COMMENT
+    # Read the entire comment when an added line changes a multi-line rule list.
+    offset, first = 0, 1
+    for comment in comments.finditer(source):
+        body = next((part for name, part in comment.groupdict().items()
+                     if name != "triple" and part is not None), "")
+        if not body:
+            continue
+        first += source.count("\n", offset, comment.start())
+        offset = comment.start()
+        index = bisect_left(added, first)
+        if (index < len(added) and added[index] <= first + body.count("\n")
+                and (problem := _suppression_problem(body))):
+            yield added[index], problem
+
+
+def _check_suppressions(top: Path) -> None:
+    diff = run("git", "-c", "core.quotePath=false", "diff", "--cached", "--find-renames",
+               "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
+               "--unified=0", "--inter-hunk-context=0", "--diff-filter=AMR", cwd=top)
+    diff.check_returncode()
+    added: dict[str, list[int]] = {}
+    path, suffix, number = "", "", None
+    for line in diff.stdout.split("\n"):
+        if line.startswith("diff --git "):
+            path, suffix, number = "", "", None
+        elif number is None and line.startswith("+++ "):
+            header = line[4:].removesuffix("\t")
+            path = (ast.literal_eval(header) if header.startswith('"') else header).removeprefix("b/")
+            suffix = Path(path).suffix.lower()
+        elif hunk := re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line):
+            number = int(hunk[1])
+        elif number is not None and line.startswith(("+", " ")):
+            if line.startswith("+") and suffix in SUPPRESSION_SOURCE:
+                added.setdefault(path, []).append(number)
+            number += 1
+    staged = repo.blob_bytes(top, [f":{path}" for path in added])
+    found = []
+    for path, lines in added.items():
+        spec = f":{path}"
+        source = (staged[spec].decode("utf-8", errors="replace") if spec in staged
+                  else git("cat-file", "blob", spec, cwd=top))
+        found.extend((path, number, message) for number, message in
+                     _added_suppression_problems(source, lines, Path(path).suffix.lower()))
+    managed = sorted({path for path, _, _ in found
+                      if path.startswith((".claude/skills/", ".codex/skills/"))})
+    shipped = set()
+    if managed:
+        from forge import sync
+
+        shipped = sync.synced(top, repo.config(top), "HEAD", "", managed)
+    messages = [f"{path}:{number}: {message}"
+                for path, number, message in found if path not in shipped]
+    if messages:
+        refuse(("\n".join(messages), "edit the comments and stage the corrected files"))
 
 
 def pre_push(args: argparse.Namespace) -> None:

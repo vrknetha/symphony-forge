@@ -420,6 +420,29 @@ When your fix moves an existing Python app off committing its API contract and t
 A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
 
 <!-- end -->
+## Comments that turn off checks
+
+The commit hook reports each violation with its file and line number. It checks lines
+you add to the staged version of Python, JavaScript, TypeScript, and web source files.
+New clients get this hook at setup. Existing clients get it when they upgrade Forge.
+
+Give a reason in the same comment for each of these directives:
+
+- TypeScript `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck`. Put the reason after the
+  directive, as in `// @ts-expect-error: The library types omit this overload.`
+- Python `type: ignore`, `pyright: ignore`, `mypy: ignore-errors`, `noqa`, `ruff: noqa`,
+  and `flake8: noqa`. Put `#` or `--` before the reason. A rule code alone is
+  insufficient. For example, use `# noqa: F401  # The migration loader registers this model.`
+- ESLint, Oxlint, and Impeccable `disable`, `disable-line`, and `disable-next-line`
+  directives, with the tool name as a prefix. Put `--` before the reason. Impeccable
+  also accepts a colon before the reason.
+
+Keep module boundary checks on. ESLint and Oxlint must name the rules they turn off.
+Never turn off `@nx/enforce-module-boundaries`, `no-restricted-imports`,
+`no-restricted-modules`, `import/no-restricted-paths`, `import/no-internal-modules`,
+or a `boundaries/*` rule. These rules apply even when the comment has a reason.
+Forge permits the exact copies of its own skill files that `forge sync` writes.
+
 ## Build simple
 
 Record this paragraph in an empty commit before you edit code:
