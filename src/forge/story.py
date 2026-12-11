@@ -53,6 +53,8 @@ REFUSALS = {
     "discarded": ("A file changed during the cold read of {doc}, so the read was discarded.",
                   "git status, then forge read {target}"),
     "reader_failed": ("The cold read of {doc} failed: {problem}", "forge read {target}"),
+    "reader_access": ("The cold read of {doc} is incomplete. {problem}",
+                      "select another reader family with reviews in forge.local.toml, then run forge read {target}"),
     "coordinator": ("Forge can't tell which app is coordinating, so it can't pick the other one "
                     "to read.", "run forge read {target} from Claude Code or Codex"),
     "no_read": ("{doc} has no cold read.", "forge read {target}"),
@@ -439,6 +441,18 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
+    access_failure = re.compile(
+        r"\b(?:Read incomplete\s*:|"
+        r"I (?:(?:opened|read) no files|(?:did not|didn['’]t) (?:open|read) any files|"
+        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to|was(?: not|n['’]t) able to) "
+        r"(?:open|read|access) (?:(?:the|any) )?(?:plan|repository|repo|files?)\b)|"
+        r"No (?:repository |repo )?files (?:were )?(?:opened|read)|"
+        r"sandbox failed to start\b)",
+        re.I,
+    )
+    for line in said.splitlines():
+        if access_failure.search(re.sub(r"[*_`]", "", line)):
+            repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=line.strip())
     if failed or not said:
         repo.refuse(REFUSALS["reader_failed"], doc=rel, target=target, problem=problem)
     if is_story:  # advice from this plan's own Scope cells, before any write; it cannot refuse the read
@@ -833,6 +847,7 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
 
 
 def worktree_entries(top: Path) -> list[dict[str, str]]:
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
     listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
     return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
             for entry in listing.split("\0\0") if entry]

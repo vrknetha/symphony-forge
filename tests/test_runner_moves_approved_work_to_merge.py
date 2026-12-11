@@ -7,6 +7,7 @@ STORY = "FORGE-RUNNER-1"
 
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -400,6 +401,61 @@ def _runner_log(env) -> str:
     return log.read_text("utf-8") if log.exists() else ""
 
 
+def _pause_ready_push(env, tmp_path: Path, ready: tuple[str, ...], older: str) -> None:
+    # Pause the push that brings a ready branch up to date with main.
+    # The branch's local head has moved, and Forge has yet to update its ready receipt.
+    refs = tuple(f"refs/heads/fix/{slug}" for slug in ready)
+    pause = env.repo.bin / "pause-catch-up.py"
+    pause.write_text(f'''import pathlib, subprocess, sys, time
+
+def includes_main(commit):
+    return subprocess.run(['git', 'merge-base', '--is-ancestor', 'refs/heads/main', commit],
+                          timeout=30).returncode == 0
+
+if any(ref in {refs!r} and new.strip('0') and not includes_main(old) and includes_main(new)
+       for old, new, ref in map(str.split, sys.stdin)):
+    gate = pathlib.Path(__file__).parent
+    (gate / 'catch-up-paused').touch()
+    deadline = time.monotonic() + 120
+    while not (gate / 'resume-catch-up').exists():
+        if time.monotonic() >= deadline:
+            sys.exit('Timed out waiting to resume the catch-up push')
+        time.sleep(0.05)
+''', encoding="utf-8")
+    hook = tmp_path / "remote.git" / "hooks" / "pre-receive"
+    python = shlex.quote(Path(sys.executable).as_posix())
+    hook.write_text(f"#!/bin/sh\nexec {python} {shlex.quote(pause.as_posix())}\n", encoding="utf-8")
+    hook.chmod(0o755)
+    # Observe completed passes and actual land launches in the detached runner.
+    with (env.repo.bin / "sitecustomize.py").open("a", encoding="utf-8") as startup:
+        startup.write(f'''
+if any('from forge.runner import main' in arg for arg in _s.orig_argv):
+    gate = _p.Path(__file__).parent
+    real_sleep = _t.sleep
+    tick = float(_o.environ['FORGE_RUNNER_TICK'])
+
+    def report_pass(seconds):
+        if seconds == tick and (gate / 'catch-up-paused').exists():
+            with (gate / 'catch-up-passes').open('a', encoding='utf-8') as passes:
+                passes.write('pass\\n')
+        real_sleep(seconds)
+
+    class ObserveLand(_TrackedPopen):
+        def __init__(self, args, *a, **kw):
+            first_launch = gate / 'merges-before-unready-start'
+            if list(args[-2:]) == ['land', {older!r}] and not first_launch.exists():
+                order = gate / 'merge-order.jsonl'
+                merged = order.read_text('utf-8') if order.exists() else ''
+                super().__init__(args, *a, **kw)
+                first_launch.write_text(merged, encoding='utf-8')
+                return
+            super().__init__(args, *a, **kw)
+
+    _t.sleep = report_pass
+    _sp.Popen = ObserveLand
+''')
+
+
 def _human_merge(env, tmp_path: Path, branch: str, *, merged_at: str = "2026-12-06T11:00:00Z",
                  missing_body: bool = False) -> None:
     """Simulate a person merging a pull request on GitHub (squash into origin/main + stub state)."""
@@ -532,18 +588,22 @@ def test_7_runner_uses_independent_reviewer_or_reports_blocker(
 def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, monkeypatch):
     _install_multi_gh(land, tmp_path)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
-    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if case == "agent" else "0.5")
     _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
     repo = land.repo
 
-    def fix(slug):
-        started = repo.forge("fix", "start", f"Add {slug}", "--slug", slug,
-                             "--done", f"Add the {slug} file")
-        assert started.returncode == 0, started.stdout + started.stderr
-        land.commit(tmp_path / f"repo-fix-{slug}", f"{slug}.md", f"{slug}\n",
-                    f"Add a file\n\nProof list:\n- Done when: check: read the {slug} file")
-
     older = "a-unready"
+
+    def fix(slug):
+        # Either ready change can land first. Each changes test setup, so the next
+        # merge must pick up that setup and cannot reuse the earlier checks.
+        file = f"{slug}/conftest.py" if case == "agent" and slug != older else f"{slug}.md"
+        started = repo.forge("fix", "start", f"Add {slug}", "--slug", slug,
+                             "--done", f"Add {file}")
+        assert started.returncode == 0, started.stdout + started.stderr
+        land.commit(tmp_path / f"repo-fix-{slug}", file, f"# {slug}\n",
+                    f"Add a file\n\nProof list:\n- Done when: check: read {file}")
+
     # An older ready fix still has its close receipt but is outside the runner's work window.
     ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
     fix(older)
@@ -555,6 +615,8 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             land.reviews(CLEAN)
             closed = land.close(slug)
             assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+    if case == "agent":
+        _pause_ready_push(land, tmp_path, ready, older)
     land.reviews(*([CLEAN] * 6))
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert repo.forge("lanes").returncode == 0
@@ -569,19 +631,30 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             _human_merge(land, tmp_path, f"fix/{slug}")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
     else:
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+        if case == "agent":
+            passes = repo.bin / "catch-up-passes"
+            try:
+                _wait_for((repo.bin / "catch-up-paused").exists, timeout=90, detail=log)
+                assert repo.forge("lanes").returncode == 0
+                # Allow an in-flight pass to finish and the wake to trigger a scan.
+                completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
+                _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 2,
+                          timeout=90, detail=log)
+            finally:
+                (repo.bin / "resume-catch-up").touch()
+        # The lock file can exist before the runner acquires the lock.
+        _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
         order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
         branches = [json.loads(line) for line in order]
         if case == "agent":
+            first_launch = repo.bin / "merges-before-unready-start"
+            assert first_launch.exists(), f"The runner never started {older}.\n{log()}"
+            merged_before_launch = {json.loads(line) for line in first_launch.read_text("utf-8").splitlines()}
+            assert {f"fix/{slug}" for slug in ready} <= merged_before_launch, (
+                f"The runner started {older} before all ready changes merged.\n{log()}"
+            )
             assert set(branches[:-1]) == {f"fix/{slug}" for slug in ready}, log()
             assert branches[-1] == f"fix/{older}", log()
-            gh = land.gh.calls()
-            opened = next(i for i, call in enumerate(gh)
-                          if call[:2] == ["pr", "create"] and f"fix/{older}" in call)
-            for slug in ready:
-                saved = json.loads((repo.bin / f"pr-fix-{slug}.json").read_text("utf-8"))
-                assert any(call[:3] == ["pr", "merge", str(saved["number"])]
-                           for call in gh[:opened]), log()
         else:
             assert branches == [f"fix/{older}"], log()
 

@@ -42,6 +42,8 @@ supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
 
+Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
+
 In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
 Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
 run `uv run --frozen forge sync` and stage the refreshed entries before committing.
@@ -68,6 +70,7 @@ $delegation
   default branch, never skip the git hooks, never push and never merge: Forge and the human do that.
 - Never amend or rebase a commit that is already pushed.
 - Land saves local commits before it replays a fix.
+- If Git leaves a merge open, resolve the conflicts, commit the merge and run the checks for this round.
 - `forge close` pushes the committed branch and runs CI on every platform.
   CI output reaches you in your next round. CI is the merge gate.
 - If you need CI evidence, commit and stop instead of asking the coordinator to push or run CI.
@@ -183,9 +186,8 @@ more work. Leave dropping or restoring the fix to the owner and coordinator. A d
 must be restored before its checkout can be used for another fix. Leave the files Forge kept
 until the owner decides what to do with them.
 
-Never run `forge fix allow-large`: only the coordinator records that allowance, between rounds, after
-the owner agrees. When Forge refuses a fix for going past the five-file limit, stop and report that
-refusal in your last message.
+Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
+If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
 
 Before the first fix round's code edits, list the code files your plan needs. Exclude tests,
 Markdown, generated files (including lockfiles), and files that `forge sync` writes. If the list
@@ -736,9 +738,9 @@ This replaces the broader test and proof requirements above. The full proof is d
 For a working prototype, the sign-off Proof section lists each demo step and its test; a screenshot
 may be added as evidence. The full
 run on main must be green.
-The light review checks only demo breakage, security and data loss. Its model and effort come
-from `[models.light_review]`, or the configured review model at medium effort when that setting
-is absent. With neither Claude entry set, Forge uses Opus at high effort.
+Light reviews check only demo breakage, security and data loss. Forge uses `[models.light_review]`
+or the configured review model at medium effort. With neither Claude entry set, Forge uses
+`claude-sonnet-5-5` at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof

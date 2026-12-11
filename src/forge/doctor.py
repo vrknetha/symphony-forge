@@ -459,7 +459,7 @@ def _history(top: Path, wanted: dict[str, str], ref: str) -> dict[str, str]:
     return latest
 
 def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
-             ref: str) -> tuple[set[str], dict[str, str]]:
+             ref: str) -> tuple[set[str], dict[str, tuple[str, str | None]]]:
     if not wanted: return set(), {}
     status = repo.git("status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=all",
                       "--ignored", "--", *wanted, cwd=top)
@@ -488,24 +488,30 @@ def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
              if commit in landed and subject.startswith(WHY)}
     commits = {last.partition(" ")[0] for last in latest.values()} & landed
     free = owned | _pin_changes(top, commits - owned)
-    held: dict[str, str] = {}
+    held: dict[str, tuple[str, str | None]] = {}
     for rel in wanted:
         if rel in dirty:
-            held[rel] = "has changes not committed yet, so doctor won't overwrite it"
+            held[rel] = (f"{rel} has changes not committed yet, so doctor won't overwrite it.", HAND)
         else:
             last = latest.get(rel, "")
             commit, _, subject = last.partition(" ")
-            held[rel] = ("" if not last or cfg["repo"] == "forge-source" or commit in free
-                         else f"was changed by hand ({subject}), so doctor won't overwrite it")
+            if not last or cfg["repo"] == "forge-source" or commit in free:
+                continue
+            problem = f"{rel} was changed by hand ({subject}), so doctor won't overwrite it."
+            if rel in {".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md"}:
+                held[rel] = (f"{problem} forge doctor --fix can install Git hooks and keep this edit. "
+                             "forge sync can overwrite it.", None)
+            else:
+                held[rel] = (problem, HAND)
     return staged, held
 
 def _split(folder: Path, wanted: dict[str, str], staged: set[str],
-           held: dict[str, str]) -> tuple[list[str], list[tuple[str, str]], frozenset[str]]:
+           held: dict[str, tuple[str, str | None]]) -> tuple[list[str], list[tuple[str, str | None]], frozenset[str]]:
     differing = set(sync.differing(folder, wanted))
-    reasons = {rel: held.get(rel, "") for rel in wanted if rel in differing or rel in staged}
-    free = [rel for rel, reason in reasons.items() if not reason]
-    keep = {rel for rel, reason in reasons.items() if reason}
-    rows = [(f"{rel} {reason}.", HAND) for rel, reason in reasons.items() if reason]
+    changed = [rel for rel in wanted if rel in differing or rel in staged]
+    free = [rel for rel in changed if rel not in held]
+    keep = {rel for rel in changed if rel in held}
+    rows = [held[rel] for rel in changed if rel in held]
     if "AGENTS.md" in keep and "CLAUDE.md" in free:  # sync moves CLAUDE.md's lines into AGENTS.md
         free.remove("CLAUDE.md")
         keep.add("CLAUDE.md")
@@ -521,7 +527,7 @@ def _unfinished(name: str, branch: str, path: Path | None) -> tuple[str, str]:
     remove = (f'git worktree remove --force --force "{path}" and ' if path else "")
     return (f"Doctor's fix {name} isn't merged yet, so doctor started no new one.",
             f"finish it with forge close {name}, or remove it with {remove}git branch " f"-D {branch}, then {REPAIR}")
-def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str]]:
+def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str | None]]:
     ref, default = story.landed_ref(top), repo.default_branch(top)
     if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, story.worktrees(top).get(branch))]
     staged, changes = _changes(top, cfg, wanted, ref)
@@ -566,8 +572,8 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
 def _rows(free: list[str]) -> list[tuple[str, str]]:
     return [(f"{rel} differs from what forge sync writes for the installed Forge v{__version__}.", REPAIR) for rel in free]
 
-def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) -> list[tuple[str, str]]:
-    if linked := _linked(top, wanted): return linked
+def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) -> list[tuple[str, str | None]]:
+    if linked := _linked(top, wanted): return [*linked]
     default = repo.default_branch(top)
     on_default, failed = repo.current_branch(top) == default, []
     if fix and on_default:
@@ -610,7 +616,7 @@ def doctor(args: argparse.Namespace) -> int:
         print("- Warning: The nightly full run needs test to run the full suite. "
               "The test command looks like a change selector. Keep change selection in fast_test.")
     install = sync.install_line(cfg["version"])
-    rows: list[tuple[str, str]] = []
+    rows: list[tuple[str, str | None]] = []
     def add(problem: str, fix: str = REPAIR) -> None: rows.append((problem, fix))
     pinned = "v" + cfg["version"].removeprefix("v")
     if pinned != f"v{__version__}":
@@ -810,7 +816,9 @@ def doctor(args: argparse.Namespace) -> int:
                 add(f"{skill} is required for UI work but isn't installed where the "
                     f"{host} worker reads skills.", REPAIR if host in client_hosts else INSTALL[skill])
     for line in codex.tidy(top): print(f"- {line}")
-    for problem, fix in rows: print(f"- {problem}\n  Fix: {fix}")
+    for problem, fix in rows:
+        print(f"- Warning: {problem}" if fix is None else f"- {problem}\n  Fix: {fix}")
+    rows = [(problem, fix) for problem, fix in rows if fix is not None]
     if local := cfg.get("local"):
         entries = [(kind, table) if "model" in table else (f"{kind}.{tool}", entry)
                    for kind, table in local.get("models", {}).items()

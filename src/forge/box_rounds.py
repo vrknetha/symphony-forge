@@ -403,8 +403,7 @@ def execute(request: Request, top: Path) -> Result:
                 output = worker._session_round(item, top, brief, None, models, None, None, None,
                                                budget, None, family=request.tool, chosen=chosen, kind=kind)
                 outcome = "completed"
-            worker._restore_settings(item, top, state)
-            if outcome == "completed" and git("status", "--porcelain", "-uall", cwd=top):
+            if outcome == "completed" and worker._dirty_after_restore(top, item, state):
                 print(worker.NUDGING, flush=True)
                 nudge = worker.commit_nudge(top)
                 if request.tool == "codex":
@@ -419,11 +418,13 @@ def execute(request: Request, top: Path) -> Result:
                     final = (worker._agy_turn(item, top, nudge, chosen, kind, session)
                              if request.tool == "antigravity"
                              else worker._run(item, top, nudge, models, budget, resume=session))
+            repo.require_finished_merge(top, item)
         except (repo.Refused, OSError) as error:
             print(str(error), flush=True)
             outcome, output = "failed", ""
         finally:
-            worker._restore_settings(item, top, state)
+            if not repo.merge_open(top):
+                worker._restore_settings(item, top, state)
     return Result(outcome, output,
                   git("rev-parse", "HEAD", cwd=top),
                   git("status", "--porcelain", "-uall", cwd=top), final)

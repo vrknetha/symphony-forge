@@ -172,6 +172,9 @@ def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
 
 
 def land(args: argparse.Namespace) -> int:
+    if os.environ.get("FORGE_RUNNER"):
+        # The item checkout selects Forge's version. Keep it free for removal during land.
+        os.chdir(machine.main_checkout(Path.cwd()))
     words = ["--all"] if getattr(args, "all", False) else list(args.item)
     for option in ("tool", "note"):
         if (value := getattr(args, option, None)) is not None:
@@ -264,8 +267,14 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             repo.git("fetch", "-q", "origin", default, cwd=top)
             if task._merged(base, fix, top):
                 pr = close._pull_request(top, branch) or {}
-                close._merge_default(top, item, branch, default, {**pr, "mergeStateStatus": "BEHIND"},
-                                     repo.config(top), refreshed=True, publish=False)
+                while True:
+                    try:
+                        close._merge_default(top, item, branch, default, {**pr, "mergeStateStatus": "BEHIND"},
+                                             repo.config(top), refreshed=True, publish=False)
+                        break
+                    except repo.Refused as error:
+                        if _repair_conflict(step, top, error):
+                            return 0
                 state = repo.read_state(item, top) or state
                 mainred.save(top, item, state, None)
                 close._push_ready(top, branch)
@@ -294,7 +303,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
         if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
-                step.note is not None or (task.unbuilt_fix(item, state, top) or
+                step.note is not None or not saved.get("conflict") and (task.unbuilt_fix(item, state, top) or
                 status == "started" and head == start or
                 status == "working" and
                 repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
@@ -319,6 +328,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             try:
                 close.close(step)
             except repo.Refused as error:
+                if error.entry is close.REFUSALS["conflict"]:
+                    if _repair_conflict(step, top, error):
+                        return 0
+                    continue
                 if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
                     conflict_retry = True
                     continue
@@ -386,6 +399,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             try:
                 return merge.merge(step)
             except repo.Refused as error:
+                if error.entry is close.REFUSALS["conflict"]:
+                    if _repair_conflict(step, top, error):
+                        return 0
+                    continue
                 if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
                     raise
                 conflict_retry = True
@@ -411,6 +428,26 @@ def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
     if tool and state.get("tool") != tool:
         state["tool"] = tool
         repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
+
+
+def conflict_base(top: Path, item: str, default: str) -> str | None:
+    """Give land one repair round against each published default commit."""
+    base = repo.git("rev-parse", f"origin/{default}", cwd=top)
+    attempted = ((repo.read_state(item, top) or {}).get("land") or {}).get("conflict")
+    return base if base != attempted else None
+
+
+def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused) -> bool:
+    if error.entry is not close.REFUSALS["conflict"]:
+        raise error
+    close.check_stop(step.item, repo.read_state(step.item, top) or {}, top)
+    base = conflict_base(top, step.item, repo.default_branch(top))
+    if base is None:
+        raise error
+    repair = argparse.Namespace(**vars(step))
+    repair.conflict_base = base
+    repair.note = None
+    return _handed_out(repair, top, "The worker gets one attempt to resolve the merge conflict.")
 
 
 def _handed_out(step: argparse.Namespace, top: Path, announcement: str) -> bool:
