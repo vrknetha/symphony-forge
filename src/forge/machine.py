@@ -797,7 +797,7 @@ def stop(args: Any) -> int:
                 box_ssh_rounds.stop(saved, args.item)
                 remote_stopped = True
                 actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
-        for target_root, target_item in targets:
+        for target_root, target_item in actions:
             stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
@@ -827,6 +827,8 @@ def stop(args: Any) -> int:
             if "started" not in process or alive is None:
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
             live_waits.append(process)
+        if live_waits:
+            stops.add(target_root, target_item)
         for process in live_waits:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
@@ -861,7 +863,7 @@ def stop(args: Any) -> int:
 
 def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
     """A surviving session alone does not keep an abandoned round busy."""
-    from forge import codex
+    from forge import codex, stops
 
     lock = codex._item_file(root, item, ".lock", kind)
     with codex._one_at_a_time(lock), _queue() as runs:
@@ -883,6 +885,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
         if any(codex._alive(saved[key]) is not False for key in ("driver", "app_server")
                if saved.get(key)):
             return False
+        stops.add(root, item)
         if saved.get("pending"):
             codex._record(record, pending=None)
         lock.unlink()
