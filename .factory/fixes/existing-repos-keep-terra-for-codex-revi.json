@@ -37,28 +37,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "82b99b476789f47a7f80f0127979a01709f38ab05d1c6c129248516db98ed390",
-    "changed": "838b06c5956da7348f126bdf65a33cf80a76a7641f3e364b55228ea0d2e07e68",
-    "commit": "2de45e9759f93c57cba7c6a3e53f8ffa4fa36b2e",
+    "branch_diff": "d5e037f1bcd9cd580edf581c2b69e04caa6bd9ba6795034084af2b0867a4b3e6",
+    "changed": "b62e4cdcacf6e06cc17767059acbcfa525969e9b3dfe06c78acfa7ad65088630",
+    "commit": "012470bb563353f46ec55a25f9b92ed72ed5b266",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - close verifies the Proof list against CI test results for each Done-when clause.\nThe branch's Proof list still marks the Forge-source Done-when clause as missing instead of naming the test that proves it (`Done when: missing for Forge source settings. The coordinator owns forge.toml and must update the Codex review pin. (not checked)`). Commit 4727463a16 updated `forge.toml` (lines 72-74) to `gpt-6.2-sol` at `high` and updated `tests/test_codex_review_defaults.py` (lines 25-56), `tests/test_fix_gpt_6_1_sol_is_out_and_about_40_cheaper.py` (lines 31-37), and `tests/test_fix_the_owner_moved_this_repo_s_workers_from.py` (lines 46-63), but did not record a new `Proof list:` paragraph. Because `src/forge/proof.py` (`_parsed`, lines 88-98) collects any parsed test under the single `Done when` key and ignores lines without a test name, close's proof gate only checks the upgrade test from line 1 and does not verify a test for Forge's own `forge.toml` clause. Record an updated `Proof list:` paragraph naming both the upgrade test and the Forge-source test (for example `tests/test_codex_review_defaults.py::test_1_shipped_settings_run_codex_reads_and_reviews_with_their_configured_model[forge-source]`).",
-        "file": "forge.toml",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 1,
-        "line": 73,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 1
-      }
-    ],
-    "id": "873a730c-5ad8-44a6-8bf5-997f3def36c8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1ee370ac-89f7-4005-a7bf-0ae22b906a86",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -69,7 +55,7 @@
     "src/forge/sync.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T11:51:42.186289+00:00",
@@ -88,6 +74,10 @@
       "at": "2026-12-11T12:53:50.028516+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T13:04:24.530681+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
