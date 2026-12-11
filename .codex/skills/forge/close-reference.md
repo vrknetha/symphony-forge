@@ -27,6 +27,8 @@ A fix gets one full code review and a story part gets up to two.
 Ordinary open findings become named follow-ups at the round limit. After two reviews (two blocked
 reviews for a fix), an open P0 or unmet approved requirement needs the owner's choice unless close
 applies the policy above. Forge asks the owner to choose one more round, split or accept.
+An open P1 finding with a title that starts with `Test:` waits for the same choice at the
+review limit. This is one full review for a fix and the configured limit for a story part.
 Accept makes the open findings follow-ups in Known issues with the owner's reason.
 A coordinator cannot dismiss a P0 or required finding.
 
@@ -49,6 +51,11 @@ Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, `Not done` blocks only against a covered numbered owner-approved Done-when
 item. Builder details, Notes and implementation guidance never block a story task as `Not done`.
 Close applies the same boundary in every repo.
+
+When you commit, the Git hook refuses new test skips without a reason. This includes `skip`,
+`skipIf`, `xfail`, `test.skip` and skips that depend on an environment variable. Put the reason
+in the skip call or use a nearby `# reason: ...` or `// reason: ...` comment.
+New repos get these rules at setup. Existing repos get them on upgrade.
 
 The owner can set added_work_min_gain to 3, 4 or 5 and always_block to a list of kinds in
 forge.toml. Record the owner's settings in a fix whose `--done` names `forge.toml`. They apply after it merges, from the default
