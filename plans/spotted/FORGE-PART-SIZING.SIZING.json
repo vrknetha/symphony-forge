@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/templates/plan-run.md\tSimpler: missing Before coding approach commit \u2192 record the three lines before edits",
+      "kind": "simplify",
+      "path": "src/forge/templates/plan-run.md",
+      "line": 24,
+      "text": "Simpler: missing Before coding approach commit \u2192 record the three lines before edits",
+      "from": "review",
+      "item": "FORGE-PART-SIZING/SIZING",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

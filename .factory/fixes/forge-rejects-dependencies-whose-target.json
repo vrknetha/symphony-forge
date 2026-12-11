@@ -1,0 +1,172 @@
+{
+  "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
+  "branch": "fix/forge-rejects-dependencies-whose-target",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f94-5ba6-7a43-9a82-f9169aecf8c5",
+    "head": null,
+    "start": "5f371e42bafa1c00ae0a8d58a6fd59047917b2e6"
+  },
+  "done_when": "Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_pending_dependencies_wait_for_the_requested_merges() in tests/test_pending_story_dependencies.py",
+      "file": "tests/test_pending_story_dependencies.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 10,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges",
+      "work": 3
+    },
+    {
+      "area": "tests/test_pending_story_dependencies.py",
+      "file": "tests/test_pending_story_dependencies.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "validate_after() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 144,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "validate_after suppresses cold-read warnings for malformed pending dependency plans",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7aa0d1c2e8dd6ebb39d3a04516fbe3f9f639f0ca3a7d34df8d858b1ebadb25d9",
+    "changed": "51d7a34cba22e2b4912f5173e930203e3e9cc16469868ef6aa2959a63c94b08f",
+    "commit": "ba73eec1badac763574d835cc46aec0750daf596",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7ae3b130-2181-47ab-9953-2703e6f72537",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/ideas.py",
+    "src/forge/nextstep.py",
+    "src/forge/plan_scope.py",
+    "src/forge/story.py",
+    "src/forge/task.py",
+    "tests/test_after_another_story_task.py",
+    "tests/test_machine_views_recent_finished_items.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T10:50:31.959999+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T10:51:21.847858+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:02:37.767847+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T11:03:40.791558+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:10:08.036476+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T11:10:08.057688+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-11T11:08:07.389888+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T11:09:24.544827+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T11:29:51.950125+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T11:29:51.976239+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-11T11:52:45.819373+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T11:53:58.401600+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T12:05:46.399926+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-11T11:29:51.976239+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/plan_scope.py",
+    "reason": "Owner (Ravi, in chat 11 Dec: 'fix them too'): repair the broken malformed-plan warning and the two remaining pending cases",
+    "wait_id": "b1bc4009-2353-49e3-ae19-020e4a115d55",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "f093a3b6-62a7-4f65-8159-ab567c6370f8",
+    "head": "68431bb89d83387308557efc0e187f8f1991dc7c",
+    "keys": {
+      "the open P0 validate_after suppresses cold-read warnings for malformed pending dependency plans in src/forge/plan_scope.py": 1
+    },
+    "round": 3
+  },
+  "touch_ids": [
+    "1d9b12ce2d44b485025ed798",
+    "d2f5d0275cb642ab8c727cbf"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early.",
+  "worker": "codex"
+}

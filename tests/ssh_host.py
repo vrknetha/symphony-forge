@@ -15,6 +15,8 @@ from pathlib import Path
 
 from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install, _install_claude_sdk
 
+AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
+
 SSH = '''#!{python}
 import json, os, shutil, subprocess, sys, threading
 hosts = {hosts!r}
@@ -97,6 +99,11 @@ class Host:
                            f'*) cp -a "{kit}" "$last";; esac; }}\nexit 0')
         self.forge()
         self.cores(4)
+        upstream = ROOT / "tests/fixtures" / f"autoreview-{AUTOREVIEW_PIN[:8]}" / "scripts/autoreview"
+        url = f"https://raw.githubusercontent.com/openclaw/agent-skills/{AUTOREVIEW_PIN}/skills/autoreview/scripts/autoreview"
+        self.program("curl", 'for url; do :; done\n'
+                             f'[ "$url" = {shlex.quote(url)} ] || exit 22\n'
+                             f'cat {shlex.quote(str(upstream))}')
 
     def program(self, name: str, body: str) -> None:
         _install(self.home / ".local/bin", name, "#!/bin/sh\n" + body + "\n")
@@ -143,10 +150,6 @@ class Host:
 
     def install_antigravity(self) -> None:
         _install(self.home / ".local/bin", "agy", (ROOT / "tests/stubs/agy").read_text("utf-8"))
-
-    def install_pinned_autoreview(self, pin: str) -> None:
-        shutil.copytree(ROOT / "tests/fixtures" / f"autoreview-{pin[:8]}",
-                        self.home / ".codex/skills/autoreview")
 
     def pause_lanes(self) -> None:
         """Hold the readiness probe so a test can advance the default during preparation."""

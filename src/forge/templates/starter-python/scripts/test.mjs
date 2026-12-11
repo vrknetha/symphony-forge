@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { globSync, mkdirSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { affected } from './affected.mjs';
@@ -50,7 +50,13 @@ const compose = ['compose', '-f', 'compose.test.yml'];
 try {
   if (stack) run(corepack, ['pnpm', 'install', '--frozen-lockfile']);
   if (stack) run('uv', ['--directory', 'apps/api', 'sync', '--frozen']);
-  if (!base) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  if (!base) {
+    if (process.platform === 'linux' && existsSync('/etc/os-release') &&
+        /^ID="?ubuntu"?$/m.test(readFileSync('/etc/os-release', 'utf8'))) {
+      run('sudo', ['apt-get', 'update']);
+    }
+    run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  }
   if (stack) {
     run('docker', [...compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '180']);
     run('docker', [...compose, 'exec', '-T',

@@ -16,6 +16,7 @@ STORY = "FIX-WHEN-ANTIGRAVITY-RETURNS-TWO-UNREADABLE"
 def test_1_start_tries_one_other_explorer_and_acts_only_on_a_valid_reply(
         repo, monkeypatch, config, provider_log, start, isolated_codex_home):
     _settings(repo, config)
+    repo.enable_codex_sdk()
     (isolated_codex_home / "config.toml").write_text(
         f'[projects.{json.dumps(str(repo.path))}]\ntrust_level = "trusted"\n', encoding="utf-8")
     _install(repo.bin, "codex", f"#!{sys.executable}\nprint('Logged in')\n")

@@ -33,12 +33,13 @@ def provider_log(repo, monkeypatch, isolated_codex_home, family):
     if family == "antigravity":
         log = install_agy(repo, monkeypatch)
         monkeypatch.setenv("AUTOREVIEW", str(
-            ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+            ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
         monkeypatch.setenv("STUB_AGY_REVIEW", REPLY)
     elif family == "claude":
         log = install_claude(repo, worker=False)
         monkeypatch.setenv("STUB_CLAUDE_RESULT", REPLY)
     else:
+        repo.enable_codex_sdk()
         (isolated_codex_home / "config.toml").write_text(
             f'[projects.{json.dumps(str(repo.path))}]\ntrust_level = "trusted"\n',
             encoding="utf-8")

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import collections
+import fnmatch
+import glob
 import os
 import re
 import shutil
@@ -22,6 +24,8 @@ JS_PATH = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.[cm]?[jt]sx?$")
 RESULT_WORDS = ("passed", "failed", "error", "skipped", "xfail", "xpass")
 CI_DOCS_ONLY = ("CI treats this change as docs only and skips tests; "
                 "only test names on the branch are checked.")
+DOCS_FIX_PROOF = ('Done-when proof: Add "- Done when: check: <what you checked and found>" '
+                  'to the Proof list in a commit message.')
 
 
 def _test(rest: str) -> tuple[str, int, int] | None:
@@ -152,6 +156,47 @@ def _blob(top: Path, commit: str, path: str) -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
+_JS_STRING = r"""(?P<quote>['"\x60])(?P<value>(?:\\[\s\S]|(?![\\]|(?P=quote))[\s\S])*)(?P=quote)"""
+_JS_COMMENT = r"//[^\n]*|/\*[\s\S]*?\*/"
+_JS_ARGUMENT_TOKEN = re.compile(_JS_COMMENT + "|" + _JS_STRING + r"|[()]")
+_EACH_CALL = re.compile(_JS_COMMENT + "|" + _JS_STRING + r"|\b(?:it|test)\.each\s*(?:(?P<args>\()|(?=\x60))")
+_EACH_TITLE = re.compile(r"\s*\(\s*" + _JS_STRING + r"\s*,")
+_EACH_FIELD = re.compile(r"(%%|%[sdifjo#$]|\$\w+(?:\.\w+)*)")
+
+
+def _matches_each_title(source: str, cases: list[str]) -> bool:
+    # This is a source check. Case tables can come from runtime code, so only
+    # the fixed parts of each literal title can be verified here.
+    for each in _EACH_CALL.finditer(source):
+        if each["quote"] or each[0].startswith("/"):
+            continue
+        end = each.end()
+        if not each["args"]:
+            table = _JS_ARGUMENT_TOKEN.match(source, end)
+            if not table:
+                continue
+            end = table.end()
+        else:
+            depth = 1
+            for token in _JS_ARGUMENT_TOKEN.finditer(source, end):
+                if token[0] == "(":
+                    depth += 1
+                elif token[0] == ")":
+                    depth -= 1
+                    if not depth:
+                        break
+            else:
+                continue
+            end = token.end()
+        if title := _EACH_TITLE.match(source, end):
+            parts = _EACH_FIELD.split(title["value"])
+            pattern = "".join(glob.escape(part) if index % 2 == 0 else "%" if part == "%%" else "*"
+                              for index, part in enumerate(parts))
+            if len(parts) > 1 and any(fnmatch.fnmatchcase(case, pattern) for case in cases):
+                return True
+    return False
+
+
 def _on_branch(top: Path, commit: str, name: str) -> bool:
     path = re.split(r"::| > ", name, maxsplit=1)[0]
     if path not in _tree(top, commit):
@@ -163,7 +208,11 @@ def _on_branch(top: Path, commit: str, name: str) -> bool:
         return not case or bool(re.search(rf"\b{re.escape(case)}\b", source))
     case = (name.rsplit(" > ", 1)[-1] if " > " in name else
             name.rsplit("::", 1)[-1] if "::" in name else "")
-    return not case or case in source
+    if not case or case in source:
+        return True
+    # A printed title can itself contain a suite separator.
+    cases = [name[separator.end():] for separator in re.finditer(r"::| > ", name)]
+    return bool(JS_PATH.fullmatch(path) and _matches_each_title(source, cases))
 
 
 def _matches(name: str, node: str, files: set[str]) -> bool:
@@ -229,6 +278,18 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
     return not changed - sync.synced(top, cfg, base, head, sorted(changed), hashes=hashes)
 
 
+def _missing_docs_fix_proof(top: Path, base: str, head: str, proof: str) -> bool:
+    from forge import docskip, review
+
+    has_proof = any(
+        parsed and "Done when" in parsed[0] and parsed[2]
+        and (parsed[2][0] != "check:" or parsed[1][parsed[2][2]:].strip())
+        for parsed in map(_line, proof.splitlines())
+    )
+    return not has_proof and docskip.only_docs(top, base, review.DOC_EXCLUDES,
+                                               head=head, allow_required=True)
+
+
 def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
           head: str | None = None, include_notes: bool = True,
           sharded: bool = False) -> tuple[bool, list[str]]:
@@ -287,6 +348,9 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
         return True, []
     if generated_only and not notes:
         return True, ["Done-when proof: Forge's own settings or generated files only; no Done-when test needed."]
+
+    if not ran and "/" not in item and _missing_docs_fix_proof(top, base, commit, proof):
+        return False, [DOCS_FIX_PROOF]
 
     names: list[str] = []
     for key in covered:
@@ -468,6 +532,18 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
                 f"Done-when proof: {name} has passing and failing cases on the code before the fix. "
                 "Name the case that proves the fix.")
     return not refused, messages
+
+
+def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
+    """Check docs-only proof before CI close, then render the proof for review."""
+    if not local_tests and "/" not in item:
+        from forge import review
+
+        proof = review.commit_paragraph(top, base, "Proof list:")
+        if (_missing_docs_fix_proof(top, base, "HEAD", proof)
+                and not repo.sample_data(top, ref="HEAD") and not _generated_only(top, base, "HEAD")):
+            raise repo.Refused(DOCS_FIX_PROOF, f"forge work {item}")
+    return proof_list(top, base)
 
 
 def proof_list(top: Path, base: str, report: str | None = None) -> str:

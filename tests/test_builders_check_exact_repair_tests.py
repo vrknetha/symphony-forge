@@ -47,7 +47,7 @@ def test_1_builders_check_exact_repair_tests_before_committing(repo, gh, tmp_pat
         call = calls(log)[-1]
         assert (bool(call["options"].get("resume"))) == (round_number == 2)
         brief = " ".join(call["brief"].split())
-        assert "wider related tests, lint and type checks stay in pull request ci." in brief.lower()
+        assert "leave all automated tests to pull request ci." in brief.lower()
         for host in (".codex", ".claude"):
             audit = " ".join((repo.path / host / "skills/test-audit/SKILL.md").read_text("utf-8").split())
             assert "wider related tests, lint and type checks stay in pull request CI." in audit

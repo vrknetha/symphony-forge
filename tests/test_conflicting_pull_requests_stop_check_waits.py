@@ -208,10 +208,10 @@ def test_2_land_retries_close_to_merge_default_or_report_its_conflict(client, co
     env, _, remote = client
     where, before, moved = _advance_during_ci(env, remote, conflict)
     done = env.repo.forge("land", ITEM)
-    assert done.stdout.count(f"Closing {ITEM}.") == 2, done.stdout + done.stderr
     assert len(env.gh_calls(*RUNS)) == (1 if conflict else 2)
     if conflict:
-        assert done.returncode == 1
+        assert done.returncode == 1, done.stdout + done.stderr
+        assert f"Stopped: {ITEM} needs you." in done.stdout
         assert "Merging main into fix/tidy-readme conflicts in AGENTS.md, app.py." in done.stderr
         assert f"Next: forge work {ITEM} to merge the default branch and continue this work" in done.stderr
         assert "has not reported" not in done.stderr

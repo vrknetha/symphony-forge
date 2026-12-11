@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import shlex
+import subprocess
 from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
@@ -19,9 +20,75 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import board_trends, repo, story, task, time_records
+from forge import board_trends, fullrun, releases, repo, story, task, time_records
 
 Item = dict[str, Any]
+
+FIX_PATH = ".factory/fixes/"
+STATE_PATHS = (".factory/stories", ".factory/fixes")
+
+
+def landed_fixes(top: Path, landed: str) -> set[str]:
+    return repo.command_fact(("landed fix paths", landed), top, lambda: set(repo.git(
+        "ls-tree", "-r", "--name-only", landed, "--", FIX_PATH, cwd=top).splitlines()))
+
+
+def merge_dates(top: Path, landed: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Keep the newest addition for the queue's age and the first for release membership."""
+    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                   "--format=%x00%H %cI%x00", "--name-only", landed, "--", *STATE_PATHS,
+                   cwd=top).split("\0")[1:]
+    newest, first = {}, {}
+    for header, paths in zip(log[::2], log[1::2]):
+        commit, date = header.split()
+        for path in paths.splitlines():
+            if path.endswith(".json"):
+                newest.setdefault(path, (commit, date))
+                first[path] = (commit, date)
+    return newest, first
+
+
+def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]],
+                       tagged: str | None = None, previous_tag: str | None = None) -> set[str]:
+    tags = [previous_tag] if previous_tag else []
+    if tagged is None:
+        tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
+                if releases.VERSION.fullmatch(tag)]
+    return (set(repo.git("rev-list", "--first-parent", landed,
+                         *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
+            if tags else {commit for commit, _ in merges.values()})
+
+
+def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Retain only outcome lines; older commits put them before the final Git trailer block."""
+    tasks = {path: commit for path, (commit, _) in newest.items() if "/tasks/" in path}
+    if not tasks:
+        return {}
+    outcomes: dict[str, list[str]] = {commit: [] for commit in tasks.values()}
+    command = [shutil.which("git") or "git", "log", "--first-parent", "--diff-filter=A",
+               "--no-renames", "--grep=^Forge-story-done: ", "--format=%x00%H%n%B",
+               landed, "--", STATE_PATHS[0]]
+    with subprocess.Popen(command, cwd=top, stdout=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace") as result:
+        assert result.stdout is not None
+        lines = None
+        for line in result.stdout:
+            if line.startswith("\0"):
+                lines = outcomes.get(line[1:].strip())
+            elif lines is not None and line.startswith("Forge-story-done: "):
+                lines.append(line)
+        if result.wait():
+            raise subprocess.CalledProcessError(result.returncode, command)
+    return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
+
+
+def queue_history(top: Path, landed: str, newest: dict[str, tuple[str, str]],
+                  first: dict[str, tuple[str, str]], cutoff: datetime) -> Item:
+    fixes = landed_fixes(top, landed)
+    unreleased = unreleased_commits(top, landed, first)
+    omitted = {path for path in fixes if path in first and first[path][0] not in unreleased
+               and (at := time_records.when(newest[path][1])) is not None and at < cutoff}
+    return {"landed_fixes": fixes, "omitted_fixes": omitted, "merges": first, "unreleased": unreleased}
 
 
 def machine_next(lines: list[str]) -> dict[str, str | None]:
@@ -64,6 +131,8 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
 # The explicit query retains GitHub's own occurrence ids; gh pr list's default rollup does not.
@@ -213,8 +282,24 @@ def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str
     return rows if isinstance(rows, list) and all(isinstance(r, dict) for r in rows) else None
 
 
-def prs(top: Path, *, fresh: bool = False, people: bool = False,
-        merged_fields: str = FIELDS, open_fields: str = FIELDS,
+def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Future[Item | None], Future[list[Item]]]:
+    open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
+    opened = pool.submit(_listing, top, "open", fields=open_fields)
+    github = pool.submit(prs, top, fresh=True, open_read=opened,
+                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+
+    def checks() -> list[Item]:
+        return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
+
+    return github, pool.submit(checks)
+
+
+def cached_prs(top: Path) -> Item | None:
+    """Read the board's inventory within its usual cache lifetime, without a GitHub request."""
+    return _cached(top, "prs-cache", lambda _: None)
+
+
+def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: str = FIELDS,
         open_read: Future[list[Item] | None] | None = None) -> Item | None:
     """Open pull requests, and the merged ones searched one week at a time for six full weeks and
     this one. Past weeks live a day; open and current-week lists live a minute.
@@ -310,7 +395,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=open_fields if fresh else FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -329,7 +414,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False,
             weeks.append({"start": start.isoformat(), "prs": found or [],
                           "complete": found is not None and len(found) < 1000})
         return {"open": opened or [], "open_complete": opened is not None and len(opened) < 1000,
-                "weeks": weeks}
+                "weeks": weeks, **({"available": opened is not None and None not in lists} if fresh else {})}
     if fresh:
         return fetch(time_records.when(repo.now()) or datetime.now(timezone.utc))
     current = repo.command_fact("github prs", top, lambda: _cached(top, "prs-cache", fetch))  # one try a command
@@ -389,7 +474,7 @@ def details(top: Path) -> list[Item]:
     """The last 25 merged pull requests with their files and checks, for the success numbers,
     cached for a minute like the lists."""
     return _cached(top, "prs-details-cache", lambda now: _listing(
-        top, "merged", fields="headRefName,headRefOid,state,title,body,mergedAt,mergedBy,url,files,statusCheckRollup",
+        top, "merged", fields="headRefName,state,mergedAt,files,statusCheckRollup",
         limit="25")) or []
 
 
@@ -410,6 +495,132 @@ def full_workflow(cfg: Item) -> str | None:
     return cfg.get("full_suite_workflow") or ("forge.yml" if repo.test_place(cfg) == "ci" else None)
 
 
+def nightly_full_run(top: Path, now: datetime) -> Item | None:
+    """Show the current overdue nightly run and only trust GitHub's first-attempt receipt."""
+    cfg = _config(top)
+    if not fullrun.fallback_eligible(top, cfg):
+        return None
+    now = now.astimezone(timezone.utc)
+    slot = (now - timedelta(hours=3)).replace(hour=3, minute=0, second=0, microsecond=0)
+    if now < slot + timedelta(minutes=30):
+        return None
+    end = slot + timedelta(days=1)
+    branch = repo.default_branch(top)
+    workflow = "forge.yml"
+    period = f"{slot:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}"
+    fallback = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
+    recovery = "Check GitHub Actions. If no full test run appears, start the full test workflow there."
+
+    def read_runs(name: str, event: str) -> list[tuple[datetime, int, Item]] | None:
+        runs = []
+        for page in range(1, 11):
+            response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{name}/runs",
+                                "--method", "GET", "--raw-field", f"event={event}",
+                                "--raw-field", f"branch={branch}", "--raw-field", f"created={period}",
+                                "--raw-field", "per_page=100", "--raw-field", f"page={page}", cwd=top)
+            if response.returncode:
+                return None
+            try:
+                data = json.loads(response.stdout)
+                rows = data.get("workflow_runs")
+                count = data.get("total_count")
+            except (ValueError, AttributeError):
+                return None
+            if (type(count) is not int or count < 0 or not isinstance(rows, list)
+                    or len(rows) < min(100, max(0, count - (page - 1) * 100))):
+                return None
+            for row in rows:
+                if not isinstance(row, dict):
+                    return None
+                at = time_records.when(row.get("created_at"))
+                run_id = row.get("id")
+                if (at is None or type(run_id) is not int or run_id <= 0
+                        or not isinstance(row.get("head_branch"), str) or not isinstance(row.get("event"), str)):
+                    return None
+                if row["head_branch"] == branch and row["event"] == event and slot <= at < end:
+                    runs.append((at, run_id, row))
+            if count <= page * 100:
+                return runs
+        return None
+
+    def valid_url(value: Any) -> str | None:
+        if not isinstance(value, str) or not value.startswith("https://") or "\n" in value:
+            return None
+        return value
+
+    def actions_url(run: Item | None = None) -> str | None:
+        run_url = valid_url((run or {}).get("html_url"))
+        if run_url and re.search(r"/actions/runs/\d+$", run_url):
+            return re.sub(r"/actions/runs/\d+$", "/actions", run_url)
+        response = repo.run("gh", "repo", "view", "--json", "url", "--jq", ".url", cwd=top)
+        base = valid_url(response.stdout.strip()) if response.returncode == 0 else None
+        return base.rstrip("/") + "/actions" if base else None
+
+    def fetch(_now: datetime) -> Item:
+        with ThreadPoolExecutor(3) as pool:
+            scheduled = pool.submit(read_runs, workflow, "schedule")
+            manual = pool.submit(read_runs, workflow, "workflow_dispatch")
+            fallback_runs = pool.submit(read_runs, fallback, "schedule")
+            reads = (scheduled.result(), manual.result())
+            checks = fallback_runs.result()
+        first = min(checks, key=lambda row: row[:2])[2] if checks else None
+        confirmed_id = None
+        pending = bool(first and first.get("run_attempt") == 1
+                       and first.get("status") in ("queued", "in_progress", "waiting", "requested"))
+        if first:
+            response = repo.run("gh", "api",
+                                f"repos/{{owner}}/{{repo}}/actions/runs/{first['id']}/attempts/1/jobs", cwd=top)
+            try:
+                jobs = json.loads(response.stdout).get("jobs") if response.returncode == 0 else None
+                steps = [step for job in jobs if isinstance(job, dict)
+                         for step in job.get("steps", []) if isinstance(step, dict)] if isinstance(jobs, list) else []
+                confirmed_id = next((int(match[1]) for step in steps if step.get("conclusion") == "success"
+                                     and isinstance(step.get("name"), str)
+                                     and (match := re.fullmatch(r"Confirmed full run (\d+)", step["name"]))
+                                     and int(match[1]) > 0), None)
+            except (ValueError, AttributeError, TypeError):
+                pass
+
+        if not confirmed_id and any(reads):
+            return {}
+        actions = actions_url(first)
+        if confirmed_id and actions:
+            return {"title": "Nightly full test run started", "detail": "Forge confirmed the full test run.",
+                    "url": f"{actions}/runs/{confirmed_id}", "link_label": "View the full test run"}
+        notice = {"title": "Forge could not confirm the nightly full test run", "detail": recovery,
+                  "url": actions, "link_label": "Open GitHub Actions"}
+        if not confirmed_id and (first is None or pending) and all(rows is not None for rows in reads):
+            notice["title"] = "Nightly full tests are overdue"
+            if pending:
+                notice["detail"] = "The fallback check is still running."
+        return notice
+
+    key = hashlib.sha256(f"{workflow}\0{branch}".encode()).hexdigest()[:12]
+    return _cached(top, f"nightly-full-run-{key}-cache", fetch, seconds=60) or None
+
+
+def full_run_repaired(top: Path, run: Item, why: str) -> bool:
+    """Check for a repair that landed after this failure's run started."""
+    started = time_records.when(run["created_at"])
+    if not started:
+        return False
+    landed = story.landed_ref(top)
+    paths = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                     f"--since={started.isoformat()}", "--format=", "--name-only",
+                     landed, "--", FIX_PATH, cwd=top).splitlines()
+    url = run.get("url") or ""
+    number = re.search(r"/actions/runs/([0-9]+)$", url)
+    reference = rf"(?:\bGitHub run\s+|{re.escape(url.removesuffix(number[1]))}){number[1]}\b" if number else None
+    for path in set(filter(None, paths)):
+        fix = story.json_of(story.show(top, landed, path))
+        reason = fix.get("why") or ""
+        if fix.get("kind") == "fix" and (
+                reason == why or reason.startswith(why + ": ")
+                or reference and re.search(reference, f"{reason}\n{fix.get('done_when', '')}", re.IGNORECASE)):
+            return True
+    return False
+
+
 def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | None:
     """The latest successful or failed attempt of a workflow run, including a full test run.
     With strict, an attempt GitHub cannot return raises ValueError with what GitHub said."""
@@ -428,7 +639,55 @@ def finished_full_run(top: Path, run: Item, *, strict: bool = False) -> Item | N
     return None
 
 
-def failed_schedules(top: Path) -> list[Item]:
+def run_failure(top: Path, run: Item, branch: str, *, full: bool) -> Item:
+    def read(_now: datetime) -> Item | None:
+        attempt = ["--attempt", str(run["run_attempt"])] if run.get("earlier") else []
+        log = repo.run("gh", "run", "view", str(run["id"]), *attempt, "--log-failed", cwd=top, timeout=60)
+        if log.returncode != 0:
+            return None
+        lines = log.stdout.splitlines()
+        steps: dict[tuple[str, str], list[str]] = {}
+        for line in lines:
+            fields = line.split("\t", 2)
+            if len(fields) == 3:
+                job, step, message = fields
+                steps.setdefault((job, step), []).append(message.partition(" ")[2])
+        refusal = (f"The full run must use the latest commit on {branch}. Next: "
+                   f"git switch {branch} && git pull, then forge test --full.")
+        tests = sorted({found[1] for line in lines if (found := re.search(
+            r"(?:FAILED|ERROR|-) (\S+?::[^\s\[]+(?:\[.*?\])?|\S+\.py)(?= - |$)", line))})
+        # The generated result step repeats the suite's failure. Other failed steps
+        # must account for themselves, even when gh omits step names.
+        suite_steps = dict(steps)
+        suite_steps.pop(("full-suite-result", "Report full test result"), None)
+        unnamed_report = ("full-suite-result", "UNKNOWN STEP")
+        report = suite_steps.get(unnamed_report, [])
+        if "  FULL_RESULT: failure" in report and any('test "$state" = success' in line for line in report):
+            del suite_steps[unnamed_report]
+        return {"jobs": sorted({job for job, _ in steps}), "tests": tests,
+                "outdated": bool(suite_steps) and not tests and all(
+                    refusal in messages and not any(line.startswith("Full run command:") for line in messages)
+                    for messages in suite_steps.values())}
+
+    if type(run.get("id")) is int and type(run.get("run_attempt")) is int and run["run_attempt"] > 0:
+        logged = _cached(top, f"run-{run['id']}-{run['run_attempt']}-full-result", read, seconds=math.inf)
+    else:
+        logged = read(datetime.now(timezone.utc)) if run.get("id") else None
+    detail = logged or {"jobs": [], "tests": [], "outdated": False}
+    return {**detail, "outdated": full and detail["outdated"]}
+
+
+def replace_outdated_run(top: Path, run: Item) -> bool:
+    """Remember a successful dispatch across calls, even before GitHub lists the replacement."""
+    def dispatch(_now: datetime) -> bool | None:
+        result = repo.run("gh", "workflow", "run", run["file"], "--ref", run["branch"],
+                          cwd=top, timeout=60, retry_github=False)
+        return True if result.returncode == 0 else None
+
+    return bool(_cached(top, f"run-{run['id']}-replacement", dispatch, seconds=math.inf))
+
+
+def failed_schedules(top: Path, *, refresh_outdated: bool = False) -> list[Item]:
     """Failed scheduled workflows and manual full runs on the default branch.
     Read each run list once and one log per failed workflow, kept ten minutes.
     The full run (`full_run`) is read from its own list, and its newest finished run decides."""
@@ -437,11 +696,15 @@ def failed_schedules(top: Path) -> list[Item]:
     workflow = cfg.get("full_suite_workflow") or "forge.yml"
     full = full_workflow(cfg)
     ways = ("schedule", "workflow_dispatch")
+    fallback_file = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
+    fetched = False
 
     def file_of(run: Item) -> str:
-        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1]
+        return str(run.get("path") or run.get("workflow_id")).rsplit("/", 1)[-1].removesuffix("@" + branch)
 
     def fetch(now: datetime) -> list[Item] | None:
+        nonlocal fetched
+        fetched = True
         # ponytail: the newest 100 scheduled runs of all workflows; a frequent schedule can crowd out a daily one.
         # Separate query fields avoid cmd.exe interpreting an ampersand in a gh.cmd argument.
         def own(event: str) -> Any:
@@ -473,41 +736,47 @@ def failed_schedules(top: Path) -> list[Item]:
         runs.sort(key=lambda run: run.get("created_at", ""), reverse=True)
 
         latest: dict[Any, Item] = {}
+        outdated: dict[Any, Item] = {}
+        active = set()
         for run in runs:  # newest first
-            if run.get("workflow_id") in latest:  # a newer run decided it: read no attempts for this one
+            if file_of(run) == fallback_file:
+                continue
+            workflow_id = run.get("workflow_id")
+            if workflow_id in latest:  # a newer run decided it: read no attempts for this one
                 continue
             if full and file_of(run) == full and run.get("event", "schedule") not in ways:
                 continue
+            if run.get("status") in ("queued", "in_progress", "waiting", "pending", "requested"):
+                active.add(workflow_id)
             if (run := finished_full_run(top, run)) is None:
                 continue
-            latest.setdefault(run.get("workflow_id"), run)
+            if full and file_of(run) == full and run["conclusion"] == "failure":
+                run = {**run, **run_failure(top, run, branch, full=True)}
+                if run["outdated"]:
+                    outdated.setdefault(workflow_id, {**run, "replacement_active": workflow_id in active})
+                    continue
+            latest[workflow_id] = run
+
         def failure(run: Item) -> Item:
-            def read(_now: datetime) -> Item | None:
-                attempt = ["--attempt", str(run["run_attempt"])] if run.get("earlier") else []
-                log = repo.run("gh", "run", "view", str(run.get("id")), *attempt, "--log-failed", cwd=top)
-                if log.returncode != 0:
-                    return None
-                lines = log.stdout.splitlines()
-                return {"jobs": sorted({line.split("\t", 1)[0] for line in lines if "\t" in line}),
-                        "tests": sorted({found[1] for line in lines if (found := re.search(
-                            r"(?:FAILED|ERROR|-) (\S+?::[^\s\[]+(?:\[.*?\])?|\S+\.py)(?= - |$)", line))})}
-            # A completed attempt's log is immutable; reruns reuse the id with a new attempt.
-            if type(run.get("id")) is int and type(run.get("run_attempt")) is int and run["run_attempt"] > 0:
-                logged = _cached(top, f"run-{run['id']}-{run['run_attempt']}-failure-cache", read, seconds=math.inf)
-            else:  # Missing attempt information cannot establish an immutable answer.
-                logged = read(now)
-            # An unreadable log keeps the failure, without its jobs and tests, and is read again later.
+            detail = run if "outdated" in run else run_failure(top, run, branch, full=False)
             return {"workflow": str(run.get("name") or "workflow"), "branch": branch,
                     "event": run.get("event", "schedule"), "file": file_of(run),
-                    "jobs": (logged or {}).get("jobs", []), "tests": (logged or {}).get("tests", []),
+                    "id": run.get("id"), "jobs": detail["jobs"], "tests": detail["tests"],
+                    "outdated": detail["outdated"], "replacement_active": run.get("replacement_active", False),
                     "url": run.get("html_url"), "created_at": run.get("created_at")}
         with ThreadPoolExecutor(4) as pool:
-            failed = list(pool.map(failure, [run for run in latest.values() if run.get("conclusion") == "failure"]))
+            failed = list(pool.map(failure, [*outdated.values(),
+                                           *(run for run in latest.values() if run["conclusion"] == "failure")]))
         return sorted(failed, key=lambda run: (run["workflow"], run["file"]))
     # The full run is part of the name: a changed setting reads GitHub again, and an earlier release's list is not reused.
-    named = hashlib.sha256(f"{workflow}\0{full or ''}".encode()).hexdigest()[:12]
+    named = hashlib.sha256(f"{workflow}\0{full or ''}\0outdated".encode()).hexdigest()[:12]
+    cache = f"failed-runs-{named}-cache"
+    runs = _cached(top, cache, fetch, seconds=600) or []
+    # Another checkout may have started the replacement since the cached list was read.
+    if refresh_outdated and not fetched and any(run.get("outdated") for run in runs):
+        runs = _cached(top, cache, fetch, seconds=0) or []
     return [{**run, "full_run": bool(full) and run["file"] == full and run["event"] in ways}
-            for run in _cached(top, f"failed-runs-{named}-cache", fetch, seconds=600) or []]
+            for run in runs if "workflow" in run and run["file"] != fallback_file]
 
 
 def merged_prs(github: Item | None) -> list[Item]:
@@ -537,7 +806,7 @@ def failed_runs(top: Path, items: dict[str, Item], best: dict[str, Any], now: da
                        "title": f"The latest full test run on {run['branch']} failed"}, "failed run",
                       "; ".join(run["jobs"]) or None, run["created_at"], now),
              "url": run["url"], "fixing": any(f"({clean(run['file'])})" in why for why in fixes)}
-            for run in failed_schedules(top) if run["full_run"]]
+            for run in failed_schedules(top) if run["full_run"] and not run.get("outdated")]
 
 
 def busy(check: Item) -> bool:
@@ -744,6 +1013,7 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
                 f"in progress, {sum(work[2:])} ready to merge, {len(waiting)} need{'s' if len(waiting) == 1 else ''} "
                 f"you, {len(slow)} blocked or slow; {clause[0].lower()}{clause[1:]}")
     return {"sentence": sentence, "counts": counts, "needs_you": waiting,
+            "nightly_full_run": nightly_full_run(top, now),
             # The page's In progress group: an item that needs you or is blocked sits in that group instead.
             "in_progress": [{key: row[key] for key in ("id", "title", "kind", "state")}
                             for row in items.values() if row.get("state") in IN_PROGRESS_STATES

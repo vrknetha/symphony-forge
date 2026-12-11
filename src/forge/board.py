@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, machine, native, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, machine, native, plan_scope, repo, review_skip, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -65,8 +65,7 @@ def board(args: Any) -> int:
             if args.json:
                 reads = pool.submit(_machine_prs, top), pool.submit(board_facts.prs, top)
                 local = pool.submit(local_history)
-            if (args.json or args.out) and repo.run(
-                    "git", "fetch", "-q", "--prune", "--tags", "origin", cwd=top).returncode:
+            if (args.json or args.out) and repo.fetch_tags(cwd=top, prune=True).returncode:
                 print("Could not refresh work from GitHub; showing the local git records.", file=sys.stderr)
             if args.json:
                 view = machine_board(top, reads=reads)
@@ -92,7 +91,7 @@ def _machine_prs(top: Path) -> list[Item]:
     return board_facts.machine_prs(top)
 
 
-def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list[Item]]:
+def _checks(pr: Item | None, required: list[str], *, legacy_train: bool = False) -> tuple[str, list[Item], list[Item]]:
     if not pr:
         return "unknown", [], []
     try:
@@ -113,6 +112,11 @@ def _checks(pr: Item | None, required: list[str]) -> tuple[str, list[Item], list
         name = check.get("name") or check.get("context") or "Check"
         suite = check.get("checkSuite") or {}
         workflow = (suite.get("workflowRun") or {}).get("workflow") or {}
+        # Train drafts deliberately fail the Forge review guard while their tests run.
+        if legacy_train and (
+                check.get("context") == "forge-pr-check"
+                or (name == "Review pull request" and (workflow.get("name") or "").casefold() == "forge")):
+            continue
         workflow_id = workflow.get("id")
         if (workflow_id and suite.get("status") == "COMPLETED" and suite.get("conclusion")
                 and workflow_id not in workflows):
@@ -195,7 +199,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, intake, known_issues, nextstep, releases, time_records
+    from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
 
     repo.forge_dir(top)
     repo.default_branch(top)
@@ -757,7 +761,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for tid, spec in specs.items():
             tid = tid.strip("` ")
             item = f"{key}/{tid}"
-            waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
+            waits = task.waits_for(item, plan_scope.after_parts(top, key, spec, specs, history))
             current = active_parts.get(item, {})
             task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))
@@ -828,37 +832,25 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 if (match := STATE.fullmatch(rel))}, landed),
             "viewer": viewer, "signoff": nextstep.signoff(top, configuration(top)),
             "items": list(items.values()),
+            "queue": workqueue.rows(top, history, github, prs,
+                                    any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
             "lanes": machine.view(), "machine": machine.load()}
 
 
-def numbers_line(top: Path, checks: list[str]) -> str:
-    """The three success numbers in one line, for `forge next`."""
-    stories, prs = _gather(top, checks)
-    return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
-
-
-# --- reading the state and GitHub ------------------------------------------------------------
-
-
-def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], list[Item] | None]:
-    """Each story with its parts' start, green and touches, for the success numbers, and gh's pull
-    requests (None without a working gh)."""
-    landed = story.landed_ref(top)
-    best: dict[str, Item] = {}
-    for rel, state, _ in _copies(top, landed):
-        if rel not in best or len(_steps(state)) > len(_steps(best[rel])):
-            best[rel] = state
-    prs = _prs(top)
+def numbers_line(top: Path, checks: list[str], history: Item | None, facts: Item | None) -> str:
+    """The three success numbers, from the queue's existing Git and GitHub reads."""
+    if history is None:  # The handoff hook has no queue snapshot.
+        history = _machine_history(top, queue=True)
+    github = facts["github"] if facts is not None else board_facts.prs(top)
+    prs = _numbers_prs(top, github, facts)
     by_branch: dict[str, Item] = {}
     for pr in prs or []:  # newest first; a merged one wins
         if pr.get("headRefName") not in by_branch or pr.get("state") == "MERGED":
             by_branch[str(pr.get("headRefName"))] = pr
-    if checks is None:
-        checks = repo.config(top)["checks"] if (top / "forge.toml").is_file() else []
     found: dict[str, Item] = {}
     parts: dict[str, list[Item]] = {}
-    for rel, state in best.items():
+    for rel, state in history["best"].items():
         match = STATE.fullmatch(rel)
         if match["task"]:
             pr = by_branch.get(state.get("branch") or f"task/{match['key']}-{match['task']}")
@@ -870,7 +862,8 @@ def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], lis
     stories = []
     for key in [*roadmap, *sorted((set(found) | set(parts)) - set(roadmap))]:
         state = found.get(key, {})
-        completed = story.completed(top, key, landed)
+        completed = history["stories"][key] if key in history["stories"] else story.completed(
+            top, key, history["landed"], history)
         if state.get("status") != "done" and completed.get("status") == "done":
             state = completed
         if roadmap.get(key, {}).get("status") == "done":
@@ -878,7 +871,10 @@ def _gather(top: Path, checks: list[str] | None = None) -> tuple[list[Item], lis
         mine = parts.get(key, [])
         stories.append({"parts": mine, "approved": bool(_when((state.get("approval") or {}).get("at"))),
                         "touches": state.get("touches", 0) + sum(part["touches"] for part in mine)})
-    return stories, prs
+    return "How the factory is doing: " + "; ".join(_numbers(stories, prs)) + "."
+
+
+# --- reading the state and GitHub ------------------------------------------------------------
 
 
 def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> dict[str, str]:
@@ -898,26 +894,22 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
     return texts
 
 
-def _machine_history(top: Path) -> Item:
+def _machine_history(top: Path, *, queue: bool = False) -> Item:
     """A fresh bulk read: omit old completions before any per-item command work."""
     landed = story.landed_ref(top)
-    history: Item = {"landed": landed}
+    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
+    newest, first = board_facts.merge_dates(top, landed)
+    history: Item = {"landed": landed, **(board_facts.queue_history(top, landed, newest, first, cutoff) if queue else {})}
     copies = _copies(top, landed, history)
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%cI%x00%B%x00", "--name-only", landed, "--",
-                   ".factory/stories", ".factory/fixes", cwd=top).split("\0")[1:]
-    dates, messages = {}, {}
-    for at, message, paths in zip(log[::3], log[1::3], log[2::3]):
-        for rel in paths.splitlines():
-            if STATE.fullmatch(rel) and rel not in dates:
-                dates[rel], messages[rel] = _when(at).isoformat(), message
+    dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
+             if STATE.fullmatch(rel) and (at := _when(date)) is not None}
+    messages = board_facts.task_outcomes(top, landed, newest)
     landed_states = {rel: state for rel, state, where in copies if where == landed}
     states = {STATE.fullmatch(rel)["key"]: state for rel, state in landed_states.items()
               if STATE.fullmatch(rel)["key"] and not STATE.fullmatch(rel)["task"]}
     history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
     for key in states:
         states[key] = story.completed(top, key, landed, history)
-    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
     expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
                and _when(at) is not None and _when(at) < cutoff}
     best: dict[str, Item] = {}
@@ -938,13 +930,14 @@ def _machine_history(top: Path) -> Item:
         match = STATE.fullmatch(rel)
         if match["task"] and repo.state_path(match["key"]) in expired:
             expired.add(rel)
-    return {**history, "expired": expired, "step_counts": step_counts}
+    return {**history, "expired": expired, "step_counts": step_counts, "best": best}
 
 
 def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[str, Item, Path | str]]:
     """Every copy of every state file as (path, state, where): local worktrees first (the freshest,
     so they win a tie), then Forge's branches on the remote, then the default branch."""
     found: list[tuple[str, Item, Path | str]] = []
+    omitted = history.get("omitted_fixes", set()) if history is not None else set()
     trees = story.worktrees(top)
     parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
     landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
@@ -973,7 +966,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
         for line in field.splitlines():
             if line.startswith(":"):
                 rel = next(fields)
-                if (STATE.fullmatch(rel) or rel == "forge.toml"
+                if rel not in omitted and (STATE.fullmatch(rel) or rel == "forge.toml"
                         or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
                     blob = line.split()[3]
                     if blob == "0" * len(blob):
@@ -1005,7 +998,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                  for prefix in (os.path.relpath(folder, path).replace(os.sep, "/"),)
                  for name in names if name.endswith(".json"))
         for rel in sorted(paths):
-            if STATE.fullmatch(rel):
+            if rel not in omitted and STATE.fullmatch(rel):
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
@@ -1038,16 +1031,17 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     return found
 
 
-def _prs(top: Path) -> list[Item] | None:
-    """Every pull request gh can see, newest first, or None without a working gh."""
-    github = board_facts.prs(top)
+def _numbers_prs(top: Path, github: Item | None, facts: Item | None) -> list[Item] | None:
+    # A failed slice can reuse the board's recent inventory. A capped slice still contributes its rows.
+    if github is not None and not github.get("available", True):
+        github = board_facts.cached_prs(top)
     if github is None:
         return None
     prs = list({(pr.get("number"), pr.get("headRefName")): pr
                 for pr in [*github["open"], *board_facts.merged_prs(github)]}.values())
     by_branch = {pr["headRefName"]: pr for pr in board_facts.details(top)
                  if isinstance(pr.get("headRefName"), str)}
-    opened = {p["headRefName"]: p for p in _machine_prs(top)}
+    opened = {p["headRefName"]: p for p in (facts["checks"] if facts is not None else _machine_prs(top))}
     return [{**pr, **by_branch.get(pr.get("headRefName"), {}),
              **({"statusCheckRollup": _rollup({**opened.get(pr.get("headRefName"), {}), **pr})}
                 if pr.get("state") == "OPEN" else {})} for pr in prs]

@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from forge import owner_touches, repo
+from forge.state.item_records import date_transitions as date_transitions
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:end -->)|\Z)", re.S)
+    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -26,26 +27,6 @@ RECORD_BUDGET = 20_000  # bytes of shared detail; older rounds fold into the tot
 ROUND_CATEGORIES = {"work": CATEGORIES[:4], "in_line": ("waiting_in_line",),
                     "waiting_for_person": ("waiting_for_owner", "nothing_running"),
                     "waiting_for_checks": ("waiting_for_ci",)}
-
-
-def date_transitions(state: dict[str, Any], previous: dict[str, Any]) -> None:
-    """Keep lifecycle instants in the committed state, independent of local logs."""
-    if not previous:
-        return  # Creating or moving a state file is not a worker resume or a new hold.
-    stop, old = state.get("stop") or {}, previous.get("stop") or {}
-    steps = state.get("steps", [])
-    if stop and (not old or stop.get("at") != old.get("at")):
-        stop.setdefault("at", repo.now())
-        steps.append({"step": "hold", "at": stop["at"], "round": state.get("round")})
-    if stop.get("choice") and (stop.get("choice"), stop.get("reason"), stop.get("by")) != (
-            old.get("choice"), old.get("reason"), old.get("by")):
-        steps.append({"step": "owner decision", "at": repo.now(), "round": state.get("round"),
-                      "choice": stop["choice"], "by": stop.get("by")})
-    if (isinstance(state.get("round"), int) and state["round"] != previous.get("round")
-            and state.get("status") in ("working", "fixing")):
-        steps.append({"step": "resume", "at": repo.now(), "round": state.get("round")})
-    if steps:
-        state["steps"] = steps
 
 
 def _lifecycle(state: dict[str, Any], key: str) -> list[dict[str, Any]]:
@@ -652,8 +633,12 @@ def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, sho
     return lines
 
 
+CI_REVIEW_REUSED = "Close reused the clean review after a CI repair."
+
+
 def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "", *,
-               preserve_ready: bool = False, ended_at: str | None = None) -> str:
+               preserve_ready: bool = False, ended_at: str | None = None,
+               ready: dict[str, Any] | None = None) -> str:
     records = {name: _observations(top, key, state, name)
                for name in ("events", "timings")}
     data = _combined(top, key, state, published, ended_at=ended_at, **records)
@@ -663,10 +648,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
                                               and e.get("outcome") == "clean"]]}.values())
     # Only close publishes readiness; a history refresh may come from an older checkout.
     if not preserve_ready:
-        try:
-            ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            ready = {}
+        if ready is None:
+            try:
+                ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                ready = {}
         head = repo.git("rev-parse", "HEAD", cwd=top)
         data["ready"] = None
         if ready.get("commit") == head and ready.get("review") == "clean":
@@ -731,6 +717,8 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     current = times + "\n\n" + "\n".join(r["line"] for r in view["rounds"]
                                             if str(r["round"]) not in retained_rounds)
     current += "\n\n" + "\n".join(_usage_lines(rows["events"], data.get("ready"), bool(summary)))
+    if any(e.get("event") == "review reused after CI repair" for e in rows["events"]):
+        current += "\n\n" + CI_REVIEW_REUSED
     if starts:
         current += "\n\nStarted: " + min(starts).isoformat()
     if data.get("ended_at"):

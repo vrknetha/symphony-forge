@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from forge import repo
+from forge.state.settings import RETIRED_AWS_RUNNERS
 
 AWS_LABEL = "forge-aws"
 TEMPLATES = Path(__file__).parent / "templates" / "aws"
@@ -31,11 +32,7 @@ NON_LINUX_CMD = re.compile(
 )
 
 REFUSALS = {
-    "retired": (
-        "forge.toml has aws_runners, which this Forge release no longer reads.",
-        'in a settings fix, remove aws_runners; to use AWS, set runners = "aws" and put its account '
-        'and region in aws_account = "<12-digit account>/<region>"',
-    ),
+    "retired": RETIRED_AWS_RUNNERS,
     "no_account": (
         'forge.toml has runners = "aws" but no aws_account, so Forge does not know which AWS account pays.',
         'ask the owner, then add it in a settings fix: aws_account = "<12-digit account>/<region>"',

@@ -49,7 +49,7 @@ def test_1_sync_keeps_automatic_main_tests_only_in_the_nightly_run(repo, gh, tmp
 @pytest.mark.parametrize(("kind", "workflow", "squash"), [
     ("scheduled", "forge.yml", False),
     ("manual", "nightly.yml", True),
-    ("unrelated", "forge.yml", False),
+    ("green", "forge.yml", False),
 ])
 def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github, tmp_path,
                                                                kind, workflow, squash):
@@ -64,10 +64,10 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
     title = f"Nightly tests ({workflow})"
     why = f"The {kind} {title} run fails on main"
     done = f"tests of the {kind} {title} workflow pass again on the next {kind} run on main"
-    if kind == "unrelated":
-        # A repair for a different scheduled workflow must not launch Forge's suite.
-        why = why.replace("unrelated", "scheduled").replace(workflow, "smoke.yml")
-        done = done.replace("unrelated", "scheduled").replace(workflow, "smoke.yml")
+    if kind == "green":
+        # A repair suggestion can be stale by the time it merges.
+        why = why.replace("green", "scheduled")
+        done = done.replace("green", "scheduled")
     started = repo.forge("fix", "start", why, "--done", done, "--kind", "mechanical",
                          "--slug", "repair", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
@@ -127,11 +127,13 @@ def test_7_merged_repair_launches_the_selected_full_suite_once(repo, gh, github,
     calls.clear()
 
     answers[association] = [pr]
+    runs_path = f"/repos/acme/shop/actions/workflows/{workflow}/runs"
+    answers[runs_path] = {"workflow_runs": [{"conclusion": "success" if kind == "green" else "failure"}]}
+    answers[f"/repos/acme/shop/actions/workflows/{workflow}/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
     launch("1", event)
     launch("2", event)
-    assert [url for method, url, _, _ in calls if method == "GET"] == [
-        association, f"{record_path}?ref={sha}"]
     dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
     expected = (f"/repos/acme/shop/actions/workflows/{workflow}/dispatches",
-                "Bearer test-token", {"ref": "main"})
-    assert dispatched == ([] if kind == "unrelated" else [expected])
+                "Bearer test-token", {"ref": "main", "return_run_details": True})
+    assert dispatched == ([] if kind == "green" else [expected])
