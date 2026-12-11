@@ -33,7 +33,7 @@
       "gain": 3,
       "harm": 3,
       "line": 42,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -43,41 +43,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ef960a069960b9be32a589a3251a689a7c7bdc738b240983b1915e9878e013da",
-    "changed": "ba1732db44cfcf43f9c068e905ead6c7aceeae77a3e3af9039dab3190d54c885",
-    "commit": "ace7629c6e686fea2d97c7fee643144dd1daabbc",
+    "branch_diff": "f21e1f985667055c003ffd9bfe63f57e8cba5e73547e115587731cac2c893e49",
+    "changed": "857d3afc7820002f6657e2a0bdf3c4ab1dfd100e2ef13b0c3223ece804fb4474",
+    "commit": "e0b05e6f6508a3f87f645016d97dbf3c1c33464c",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - A new or upgrading client follows the v1.2.61 release notes to opt into GPT-6.3 Astra in forge.local.toml or under [models.ask].\n\nsrc/forge/release-notes/v1.2.61.md:5 instructs clients to set `model = \"gpt-6.3-astra\"` in `[models.build.codex]` in `forge.toml` or `forge.local.toml`, and to set the model in `[models.ask]` for `forge ask`, without stating that `effort` is required.\n\nIn src/forge/state/settings.py:299-304 (`_models_problem`), every `[models.<kind>]` / `[models.<kind>.<family>]` entry except `review` and `light_review` requires both `model` and `effort`, returning `models.<name> has no effort`. Both `forge.local.toml` (`_with_local`, src/forge/state/settings.py:144-147) and `forge.toml` (`_config_text`, src/forge/state/settings.py:163-165) enforce this check. Because `forge.local.toml` starts empty and `forge init` (src/forge/init.py:77-152) does not write `[models.ask]`, following the release notes verbatim to opt in via `forge.local.toml` (`[models.build.codex]` or `[models.ask]`) or via `[models.ask]` in `forge.toml` is refused immediately (`models.build.codex has no effort` / `models.ask has no effort`), and older repos lacking `[models.build.codex]` in `forge.toml` hit the same refusal.\n\nUpdate the release notes to state that both `model = \"gpt-6.3-astra\"` and an `effort` setting (for example `effort = \"low\"`) must be set in `[models.build.codex]` and `[models.ask]`.",
-        "file": "src/forge/release-notes/v1.2.61.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 5,
-        "priority": "P1",
-        "title": "Release notes opt-in instructions omit required effort key and fail config validation",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Close and pull request CI verify the Codex SDK 0.177.1 runtime change and release notes through the commit Proof list.\n\nsrc/forge/codex.py:42 changes runtime behaviour by bumping `SDK_PIN` from `\"0.171.0\"` to `\"0.177.1\"`, altering which Codex SDK Forge installs, probes, and runs. However, both `Done when:` lines in the commit Proof list are manual `check:` entries and name no pytest test at all.\n\nUnder the Proof list rules, `check:` entries do not satisfy an item that changes runtime behaviour. Because `close` skips `check:` entries (src/forge/proof.py:369) and `forge.toml:11` sets `test_select = \"small\"` (src/forge/fasttest.py:477-480,1044), PR CI runs only changed test files and tests named in the Proof list\u2014leaving release-note validation (`tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on`) and `forge.toml`/`forge.local.toml` Codex selection tests (such as `tests/test_fix_settings_from_main.py::test_2_forge_work_runs_with_main_s_models_and_the_local_override` or `tests/test_ask_command.py`) unselected and unverified by the Proof list.\n\nKeep the live ChatGPT smoke check as supplemental evidence (since live Codex calls require `FORGE_LIVE_CODEX=1`), and name automated pytest tests in the Proof list covering the `0.177.1` SDK pin (`tests/test_codex_setup.py::test_11_codex_doctor`, `tests/test_codex_model_upgrade_notice.py::test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings`), a command-level Codex turn selecting `gpt-6.3-astra` via `forge.toml` and `forge.local.toml` against the `0.177.1` `sdk_data` fixture, and `tests/test_release_version.py::test_3_the_release_ships_notes_an_agent_can_act_on`.",
-        "file": "src/forge/codex.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 42,
-        "priority": "P1",
-        "title": "Test: Done when uses only check: entries for the Codex SDK 0.177.1 runtime pin change",
-        "work": 2
-      }
-    ],
-    "id": "09b8e778-124e-41db-9ff8-14b595568fec",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "94d19c7f-1e49-49dd-adfc-8a9349a4745e",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -93,7 +68,7 @@
     "tests/test_readloop_rounds.py",
     "tests/test_session_seed_isolation.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T20:15:10.970677+00:00",
@@ -124,6 +99,10 @@
       "at": "2026-12-11T20:43:42.551297+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:54:58.135269+00:00",
+      "step": "review"
     }
   ],
   "stop": {
