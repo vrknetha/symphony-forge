@@ -8,11 +8,15 @@
   },
   "doc": "plans/FORGE-HEAVYMERGES-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-11T11:22:30.491475+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T12:25:33.350251+00:00",
+      "step": "read"
     }
   ],
   "title": "See which recent merges used the most tokens",
