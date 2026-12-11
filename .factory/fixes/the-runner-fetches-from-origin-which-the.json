@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_runner_recovers_by_itself.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T10:46:59.628862+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T10:47:18.524991+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a4343a0c519b01431ef596acfeeecd0bc44b6475",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The runner fetches from origin, which the fixture sets to its temporary remote.git, and the test injects the first two 503 errors itself. The CI timeout remains unexplained. First, restrict the test\u2019s Git subprocesses to local file transport and check where recovery stalls."
+  "why": "The runner fetches from origin, which the fixture sets to its temporary remote.git, and the test injects the first two 503 errors itself. The CI timeout remains unexplained. First, restrict the test\u2019s Git subprocesses to local file transport and check where recovery stalls.",
+  "worker": "codex"
 }
