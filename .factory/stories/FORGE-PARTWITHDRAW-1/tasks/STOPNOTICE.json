@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 800,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 3,
       "line": 801,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,43 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8d8c9a45423432df04fbe39005cadd8709109d7f5e48574d8f072ef4073fe2d5",
-    "changed": "9678503a45cafd1fbfe1b1e3d7b657e5c38508fa931f413317cbcc3f1d2e7d65",
-    "commit": "f8a5fd2d35d959778835b69dccecc5de5b8e6132",
+    "branch_diff": "814a95f0a5c0dcc5dadd11d52e9d9a3d11350245c98d270bb01691daa0a19843",
+    "changed": "cc66d11eeb627b60a4baae8540c6392b8f82d686b7f790fa6be6dafa549776ca",
+    "commit": "7c3f5085ea2298bd0dd628eb9bdd2541aff78430",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an owner with merge = \"human\" (or a runner waiting on a full-suite pass or default-branch repair) runs forge stop <item> while the background runner is actively polling that item\nIn src/forge/runner.py:611-620 and 638, the background runner tracks items waiting for a human merge, default-branch repair, or passing full-suite run in `polling` (up to 12 hours for merge polling, or `float(\"inf\")` for repair/full_run) and stays alive while `polling` is non-empty (src/forge/runner.py:938). While an item is in `polling`, it has no queue entry in `agent-runs.json`, no pending SSH round, no `ci` entry in `board.active_runs`, and no Build/Grill `.lock` file; `src/forge/runner.py:694` checks `if stops.stopped(top, item)` as the owner's way to cancel that wait. Because src/forge/machine.py:800 now calls `stops.add` only for `actions` (and lines 831/888 only for live CI waits or abandoned locks), `forge stop <item>` prints \"There is nothing to stop.\" and writes no stop, leaving the runner polling until its deadline. This breaks two existing runner tests that call `forge stop` on a ready-for-human-merge item and wait for `_runner_exited`: `tests/test_runner_keeps_work_moving.py:275-281` (`test_2_runner_checks_for_work_and_reloads_changed_code[owner_stops_merge]`) and `tests/test_runner_wait_for_stop.py:141-143` (`test_5_wait_returns_on_first_new_stop`).",
-        "file": "src/forge/machine.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 800,
-        "priority": "P1",
-        "title": "forge stop no longer stops background runner polls for human merge, repair or full-suite waits",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running the repository test suite (`pytest tests`) after this change stops recording manual stops for idle items\nChanging src/forge/machine.py:800 so `forge stop <item>` writes no stop when nothing is running breaks 6 existing test cases across 4 test files that invoke `forge stop` while `FORGE_NO_RUNNER=1` (`tests/conftest.py:658`) and no run, lock or check wait exists solely to seed `runner.json[\"stopped\"]`:\n- `tests/test_next_offline.py:29, 44` (`test_2_offline_reports_saved_status_without_github_or_waking`): calls `client.forge(\"stop\", \"page\")` immediately after `fix start`, then asserts `\"You stopped this item.\\nNext: forge land page\"` in `forge next --offline` (now outputs \"No open stops.\").\n- `tests/test_runner_wait_for_stop.py:76, 80` (`test_5_wait_returns_on_first_new_stop`), `:185, 191` (`test_6_wait_keeps_saved_stops_on_a_new_repo`), and `:231, 237` (`test_7_wait_reports_approval_per_story_and_plan`): call `repo.forge(\"stop\", ...)` on idle or unstarted items and assert `<item> needs you:` in `forge next --wait`.\n- `tests/test_runner_keeps_work_moving.py:110, 146-147` (`test_2_runner_checks_for_work_and_reloads_changed_code[reload]`): calls `land.repo.forge(\"stop\", \"owner-stop\")` before enabling the runner so `owner-stop` is skipped; without a recorded stop, the runner builds `owner-stop` and polls for human merge, timing out `_runner_exited` at line 146.\n- `tests/test_runner_recovers_by_itself.py:117, 151, 162-163` (`test_14_runner_recovers_legacy_park_and_keeps_manual_stop`) and `:195, 203, 210` (`test_15_runner_saves_stops_without_changing_the_branch_or_index` for `ready` and `unbuilt`): call `land.repo.forge(\"stop\", ...)` before starting the runner and wait for `runner_stops[item][\"kind\"] == \"manual\"`.\nUpdate these broken tests (allowed outside Scope) to seed manual stops through a real stop or a saved-stop fixture as `tests/test_owner_list_reaches_chats.py:24-27` and `tests/test_runner_wait_for_stop.py:174` do.",
-        "file": "src/forge/machine.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 801,
-        "priority": "P1",
-        "title": "Existing tests across 4 files still call forge stop on idle items to seed saved owner stops",
-        "work": 2
-      }
-    ],
-    "id": "b6d42edb-681f-4aa4-b0c6-08c6613a5bf9",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "82f7ab01-a4fb-411b-88fa-0c43d6487451",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T11:51:22.430209+00:00",
@@ -93,6 +69,10 @@
       "at": "2026-12-11T07:17:30.862248+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:25:52.450694+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
