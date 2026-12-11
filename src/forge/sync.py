@@ -18,11 +18,12 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Any
 
 import forge
-from forge import design_skills, githooks, prcheck, repo, roles
+from forge import companion, design_skills, githooks, prcheck, repo, roles
 
 COMMANDS = [{
     "words": "sync", "run": "sync", "changes_state": True,
@@ -529,11 +530,23 @@ def _synced_text(source: str, packaged: str) -> str:
     return (checked_in if checked_in.is_file() else TEMPLATES / packaged).read_text(encoding="utf-8")
 
 
+def ui_candidates(paths: Iterable[str]) -> set[str]:
+    return {path for path in paths if design_skills.managed_path(path)}
+
+
+def preflight_ui(cfg: dict[str, Any]) -> None:
+    if cfg.get("shared", cfg).get("repo") == "client":
+        companion.load("ui")
+
+
 def files(top: Path, cfg: dict[str, Any], *, husky: str | None = None,
-          check_syntax: bool = True) -> dict[str, str]:
+          check_syntax: bool = True, ui_paths: Collection[str] | None = None,
+          ui_install: bool = True) -> dict[str, str]:
     """Every committed file sync writes: repo-relative path -> its text for this checkout."""
     cfg = cfg.get("shared", cfg)  # a developer's forge.local.toml never reaches committed files
-    wanted: dict[str, str] = {}
+    selected = None if ui_paths is None else ui_candidates(ui_paths)
+    wanted = (design_skills.files(top, selected, install=ui_install)
+              if cfg.get("repo") == "client" and (selected is None or selected) else {})
     for info in pkgutil.iter_modules(forge.__path__):
         if info.ispkg:
             continue
@@ -559,6 +572,8 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     """The paths whose content at head ("" for the index) is exactly what forge sync writes over
     the base commit's files with this config, so a fix's size doesn't count them."""
     from forge import fullrun
+
+    ui_paths = ui_candidates(paths) if cfg.get("repo") == "client" else set()
 
     def entries(*args: str) -> dict[str, str]:
         raw = subprocess.run(["git", "--literal-pathspecs", *args], cwd=top,
@@ -590,7 +605,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     ).stdout.decode("utf-8").split("\0"):
         if name.endswith("/pnpm-lock.yaml"):
             inputs.update((name, name.removesuffix("pnpm-lock.yaml") + "package.json"))
-        if cfg.get("repo") == "client" and design_skills.stack_input(name):
+        if ui_paths and design_skills.stack_input(name):
             (swift_paths if name.endswith(".swift") else inputs).add(name)
     # Read the root tree and the renderer inputs through one Git process. A tree
     # entry is mode/name, NUL, then a binary object ID (20 or 32 bytes).
@@ -637,7 +652,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
         wanted = files(snapshot, cfg, husky=hooks.relative_to(top).as_posix() if hooks else "",
-                       check_syntax=False)
+                       check_syntax=False, ui_paths=ui_paths)
         if (prcheck.CI_SETUP_PATH in paths and WORKFLOW_PATH in wanted
                 and cfg.get("repo") != "forge-source"
                 and not (snapshot / prcheck.CI_SETUP_PATH).exists()):
@@ -783,7 +798,8 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
     return content
 
 
-def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) -> list[str]:
+def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
+          ui_paths: Collection[str] | None = None) -> list[str]:
     """Write the files that differ from what sync makes, except those in keep; returns them. Never
     on the default branch."""
     # First, AGENTS.md and CLAUDE.md become regular files holding the text their link led to (none
@@ -794,11 +810,13 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
             repo.refuse(REFUSALS["outside"], path=rel)
     if links:
         repo._work_branch(top)
+        if cfg.get("repo") == "client" and (ui_paths is None or ui_candidates(ui_paths)):
+            design_skills.files(top, ui_paths, install=True)
     for rel, text in links.items():
         (top / rel).unlink()
         if text or rel == "AGENTS.md":
             write_file(top, rel, text)
-    wanted = files(top, cfg)
+    wanted = files(top, cfg, ui_paths=ui_paths)
     wanted_workflows = {rel: wanted[rel] for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
                         if rel in wanted and rel not in keep}
     if WORKFLOW_PATH in wanted_workflows:
@@ -832,8 +850,9 @@ def check_guides(top: Path, changed_files: list[str]) -> None:
                                 "src/forge/release-notes/", ".claude/skills/", ".codex/skills/")) for path in changed_files):
         return
     is_source = repo.config(top)["repo"] == "forge-source"
-    package = top / "src" if is_source else Path(__file__).resolve().parent.parent
-    script = f"""import sys, json
+    if is_source:
+        package = top / "src"
+        script = f"""import sys, json
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
 top = repo.root()
@@ -841,9 +860,14 @@ tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills'
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top)).items() if rel in tracked}}
 print(json.dumps(sync.differing(top, wanted)))
 """
-    result = repo.run(sys.executable, "-B", "-c", script, cwd=top)
-    result.check_returncode()
-    if changed := json.loads(result.stdout):
+        result = repo.run(sys.executable, "-B", "-c", script, cwd=top)
+        result.check_returncode()
+        changed = json.loads(result.stdout)
+    else:
+        tracked = set(repo.git("ls-files", "-z", "--", ".claude/skills", ".codex/skills", cwd=top).split("\0"))
+        wanted = files(top, repo.config(top), ui_paths=tracked.intersection(changed_files))
+        changed = differing(top, {rel: text for rel, text in wanted.items() if rel in tracked})
+    if changed:
         sync_cmd = "uv run --frozen forge sync" if is_source else "forge sync"
         repo.refuse(("Generated guides need updating: {paths}.",
                      "in {folder}, run {sync_cmd}, then commit the generated guides and run close again."),
@@ -858,13 +882,15 @@ def refresh_merged_guides(top: Path, before: str) -> None:
         return
     # The merge can change the renderers as well as their templates. Import the merged
     # checkout in a fresh process, rather than use modules loaded before the merge.
-    package = top / "src" if repo.config(top)["repo"] == "forge-source" else Path(__file__).resolve().parent.parent
+    is_source = repo.config(top)["repo"] == "forge-source"
+    package = top / "src" if is_source else Path(__file__).resolve().parent.parent
+    options = {} if is_source else {"ui_paths": ()}
     script = f"""import sys
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
 top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
-wanted = {{rel: text for rel, text in sync.files(top, repo.config(top)).items() if rel in tracked}}
+wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}
 changed = sync.differing(top, wanted)
 for rel in changed:
     if wanted[rel]:
@@ -991,6 +1017,7 @@ def sync(args: argparse.Namespace) -> None:
     cfg = repo.config(top)
     from forge import upgrade
 
+    preflight_ui(cfg)
     settings = top / "forge.toml"
     text = settings.read_bytes().decode("utf-8")
     item = repo.current_branch(top).removeprefix("fix/")

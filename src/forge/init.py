@@ -260,16 +260,20 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
     }
 
 
-def protect(top: Path, branch: str, checks: list[str]) -> None:
-    """Require pull requests, live checks and admin enforcement while keeping other rules."""
+def _protection_endpoint(top: Path, branch: str) -> str:
     origin = repo.git("remote", "get-url", "origin", cwd=top)
     # Local bare remotes are used by Forge's command tests; gh resolves their placeholders.
     match = re.fullmatch(r"(?:https?://github\.com/|ssh://git@(?:ssh\.)?github\.com(?::443)?/|"
                          r"git@github\.com:)([^/]+)/([^/]+?)(?:\.git)?", origin)
     if not match and not Path(origin).is_absolute():
         repo.refuse(REFUSALS["origin_repo"])
-    endpoint = f"repos/{match[1]}/{match[2]}/branches/{branch}/protection" if match else (
+    return f"repos/{match[1]}/{match[2]}/branches/{branch}/protection" if match else (
         f"repos/{{owner}}/{{repo}}/branches/{branch}/protection")
+
+
+def protect(top: Path, branch: str, checks: list[str]) -> None:
+    """Require pull requests, live checks and admin enforcement while keeping other rules."""
+    endpoint = _protection_endpoint(top, branch)
     read = ["gh", "api", endpoint]
     done = repo.run(*read, cwd=top)
     if no_protection_plan(done):
@@ -409,11 +413,13 @@ def init(args: argparse.Namespace) -> None:
         return _adopt(top, args)
     repo.check_pin(top)
     branch = repo.current_branch(top)
+    _protection_endpoint(top, branch)
     sources = _starter_files(args.starter) if args.starter else {}
     for rel in sources:
         if (top / rel).exists():
             repo.refuse(REFUSALS["starter_app"], path=rel)
     scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources)
+    sync.preflight_ui(repo._config_text(scaffold["forge.toml"]))  # pyright: ignore[reportPrivateUsage]
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
     for rel, text in scaffold.items():
