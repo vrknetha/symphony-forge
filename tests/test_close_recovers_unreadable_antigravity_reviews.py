@@ -25,7 +25,7 @@ STORY = "an-unreadable-antigravity-review-can-sto"
 @pytest.fixture
 def rejected_review(env, monkeypatch):
     log = install_agy(env.repo, monkeypatch)
-    shutil.copyfile(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview",
+    shutil.copyfile(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview",
                     os.environ["AUTOREVIEW"])
     env.repo.write("forge.local.toml", 'reviews = "antigravity"\n')
     _install(env.repo.bin, "codex", f'''#!{sys.executable}

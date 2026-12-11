@@ -155,7 +155,7 @@ def _ask_record(repo) -> dict:
 
 def _install_agy_with_autoreview(repo, monkeypatch):
     log = install_agy(repo, monkeypatch)
-    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     return log
 
 

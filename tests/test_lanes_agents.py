@@ -14,7 +14,7 @@ import pytest
 
 from conftest import ROOT, _install, machine_cores
 from test_codex_worker import sdk_data, _running  # noqa: F401
-from test_close import env  # noqa: F401
+from test_close import env, with_legacy_autoreview  # noqa: F401
 from test_story import worktree
 from test_fix_agent_runs_wait_in_line import (
     HOLDING_CLAUDE, HOLDING_AUTOREVIEW, _other_repo, _until,
@@ -156,8 +156,8 @@ def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_lin
         source = legacy_forge_source(tmp_path)
         legacy = tmp_path / "base-forge"
         # Keep the same simulated six-core OS boundary for the older checker.
-        legacy.write_text((repo.bin / "forge").read_text("utf-8").replace(
-            str(ROOT / "src"), str(source)), "utf-8")
+        launcher = (repo.bin / "forge").read_text("utf-8").replace(str(ROOT / "src"), str(source))
+        legacy.write_text(with_legacy_autoreview(launcher, source), "utf-8")
     # A dirty first turn forces a second model launch in the same work round.
     # Hold Git between launches: a per-launch reservation must not admit a waiter.
     for provider, indent, naming, marker, path_type in (
