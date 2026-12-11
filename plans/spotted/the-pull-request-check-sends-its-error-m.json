@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe pull request test run found an old stop signature still saved after the runner recovered and merged the fix.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 150,
+      "text": "The pull request test run found an old stop signature still saved after the runner recovered and merged the fix.",
+      "from": "worker",
+      "item": "the-pull-request-check-sends-its-error-m",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_pull_request_check_failure_log.py\tSimpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
+      "kind": "simplify",
+      "path": "tests/test_pull_request_check_failure_log.py",
+      "line": 16,
+      "text": "Simpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
+      "from": "review",
+      "item": "the-pull-request-check-sends-its-error-m",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -44,7 +44,7 @@ def _new_repos_start_low(env, tmp_path):
     assert closed.returncode == 0, closed.stdout + closed.stderr
     [call] = env.review_calls()
     args = call["args"]
-    assert args[args.index("--model") + 1] == "claude=claude-opus-5-5"
+    assert args[args.index("--model") + 1] == "claude=claude-sonnet-5-5"
     assert args[args.index("--thinking") + 1] == "claude=high"
 
 

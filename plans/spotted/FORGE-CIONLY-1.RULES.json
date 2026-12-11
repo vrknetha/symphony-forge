@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/sync.py\tFollow-up: common required-local-test phrasings and checklist layouts get no warning",
+      "kind": "edge",
+      "path": "src/forge/sync.py",
+      "line": 267,
+      "text": "Follow-up: common required-local-test phrasings and checklist layouts get no warning",
+      "from": "review",
+      "item": "FORGE-CIONLY-1/RULES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

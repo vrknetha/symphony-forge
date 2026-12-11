@@ -1,0 +1,115 @@
+{
+  "base": "3f43bde8d28a7f88c40bdf3f726eb2099e65e3f9",
+  "branch": "fix/a-dropped-connection-in-that-final-step",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25e80-9fb4-7621-8076-ebec2955cff1",
+    "head": null,
+    "start": "6470df30c9f4b9e1e54baceea61a6cb8c3f9d265"
+  },
+  "done_when": "After a connection drop during final GitHub updates, rerunning close for the same revision resumes from the saved result and reports Ready after the required checks are confirmed, without running another review.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 544,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Final PR update now runs before Ready is written, so the PR never carries the shared Ready record or Size line",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dd726d3a85d621077dc9ca975fe594cbcd63b31e513aade50999b32ab7bb2fa8",
+    "changed": "b884d87b13dc0bbd03cfa2baf8f77b2b1e59714542b653f62533bd17149c351c",
+    "commit": "b7b026b7892e56822b40aa90f78cbf4967a3aeb1",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "870ec0cd-8a23-492e-8915-366b87313a3f",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 6,
+  "scope": [
+    "src/forge/close.py",
+    "tests/test_close.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T05:49:21.124332+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T05:50:15.475319+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T05:55:24.888484+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T06:38:53.822095+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T06:58:55.107042+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T09:10:25.228036+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:04:49.773195+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:10:05.211039+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T23:57:45.538610+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T00:02:32.882245+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T04:15:26.149358+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T04:29:15.924097+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "2249c89a-97c1-4084-9381-c66daefc77dc",
+    "head": "8a3b5fe4d5211f91c5f58a1927e8140ed8910c6f",
+    "keys": {},
+    "round": 5
+  },
+  "touch_tracking": true,
+  "why": "A dropped connection in that final step can leave a reviewed and tested item without a Ready record.",
+  "worker": "codex"
+}

@@ -1,5 +1,6 @@
 """Task dependencies and file ownership in story plans."""
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +62,42 @@ def say(text: str, top: Path) -> None:
         print(line)
 
 
-def no_cycle(tasks: dict[str, dict[str, Any]]) -> None:
+def after_ids(part: str, cell: str, key: str | None) -> list[str]:
+    from forge.task import cell_list
+
+    deps = cell_list(cell)
+    if any(not re.fullmatch(r"[A-Z0-9][A-Z0-9-]*(?:/[A-Z0-9][A-Z0-9-]*)?", dep) for dep in deps):
+        raise ValueError(f"Tasks row {part}: the After cell {cell!r} must list part IDs or use 'none'")
+    # A reference to this story's own part also counts when checking for cycles.
+    return [dep.split("/", 1)[1] if key and dep.startswith(f"{key}/") else dep for dep in deps]
+
+
+def validate_after(tasks: dict[str, dict[str, Any]], load: Callable[[str], str] | None,
+                   warn: Callable[[str], None] | None) -> None:
+    from forge.story import parse
+
+    for part, task in tasks.items():
+        for dep in task["after"]:
+            key, slash, name = dep.partition("/")
+            if not slash and dep not in tasks:
+                raise ValueError(f"Tasks row {part}: After {dep} is not a task in this table")
+            if not slash or load is None:
+                continue
+            try:
+                text = load(key)
+                names = {row["id"] for row in parse(text, key=key)["tasks"]} if text else set()
+            except (ValueError, OSError, repo.Refused) as exc:
+                problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{key}.md ({exc})"
+                if warn is None:
+                    raise ValueError(problem) from exc
+                warn(problem)
+                continue
+            if name not in names:
+                raise ValueError(f"Tasks row {part}: After {dep} is not a task in the plan of {key}")
+    _no_cycle(tasks)
+
+
+def _no_cycle(tasks: dict[str, dict[str, Any]]) -> None:
     checked: set[str] = set()
 
     def visit(task: str, path: list[str]) -> None:
