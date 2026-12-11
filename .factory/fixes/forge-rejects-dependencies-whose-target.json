@@ -11,7 +11,7 @@
   "done_when": "Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -77,7 +77,7 @@
     "tests/test_after_another_story_task.py",
     "tests/test_machine_views_recent_finished_items.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:50:31.959999+00:00",
@@ -105,12 +105,23 @@
       "at": "2026-12-10T11:10:08.057688+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-11T11:08:07.389888+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-10T11:10:08.057688+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_pending_story_dependencies.py",
-    "wait_id": "2e6606bc-74fc-4c8d-b0f2-4f0562dbb643"
+    "reason": "Owner (Ravi, in chat 11 Dec: 'Yes to both'): the bare-key fix is merged; build both After cases on top of it",
+    "wait_id": "2e6606bc-74fc-4c8d-b0f2-4f0562dbb643",
+    "worker_round": 2
   },
   "stuck": {
     "close": "0d142cea-fe28-408e-b925-fed5b6cb88c6",
@@ -120,7 +131,11 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "1d9b12ce2d44b485025ed798"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early.",
   "worker": "codex"
 }
