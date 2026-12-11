@@ -203,8 +203,9 @@ Earlier clients need no migration, and accepted sign-off records stay valid. Eve
 not wait for a full run.
 In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and release notes check.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
-A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
-Done when. Merging the repair requests one new full run on the default branch.
+Any Forge fix that merges while the latest full test result is a failure starts a
+new full run on the default branch. New repos get this at setup. Existing repos
+get it on upgrade and sync.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
 GitHub starts using the trusted review workflow after it reaches the default branch. It runs after the pull request
 workflow finishes, including after a maintainer approves a fork run. It reads the exact pull
