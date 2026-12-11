@@ -58,6 +58,8 @@ def read_state(top: Path, rel: str) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None  # Merge cleanup can remove the worktree during a scan.
     except ValueError as exc:
         refuse(REFUSALS["bad_state"], path=rel, problem=exc)
     if not isinstance(data, dict):

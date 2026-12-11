@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -225,6 +226,8 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
 
 def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> None:
     """Keep the worker's identity in its existing committed state, before it can start work."""
+    if repo.merge_open(checkout):
+        return  # The local chat record is already saved. Git cannot commit a path during a merge.
     saved = record(checkout, item) if saved is None else saved
     state = repo.read_state(item, checkout) or {}
     chat = state.get("chat", {})
@@ -240,6 +243,47 @@ def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> 
                       top=checkout)
 
 
+_CHAT_TEMP_PREFIX = "forge-chats-"
+
+
+def clear_incomplete_chat_checkouts(top: Path) -> None:
+    """Remove only interrupted chat worktree registrations that contain no checkout files."""
+    for admin in (repo._common_path(top) / "worktrees").glob("item*"):
+        try:
+            if admin.is_symlink():
+                continue
+            backlink = (admin / "gitdir").read_text(encoding="utf-8").strip()
+            gitfile = admin / backlink  # Git can store relative links.
+            owner = gitfile.parent
+            if (gitfile.name != ".git" or owner.name != "item"
+                    or not owner.parent.name.startswith(_CHAT_TEMP_PREFIX)
+                    or owner.is_symlink() or owner.parent.is_symlink()):
+                continue
+            with _one_at_a_time(admin.parent / ".forge-chats"):
+                if (admin / "gitdir").read_text(encoding="utf-8").strip() != backlink:
+                    continue
+                lock = admin / "locked"
+                if lock.is_file() and (lock.read_text(encoding="utf-8").strip() != "initializing"
+                                       or time.time() - lock.stat().st_mtime < 60):
+                    continue  # Git writes the link before HEAD while adding the worktree.
+                if repo.run("git", "rev-parse", "--verify", f"worktrees/{admin.name}/HEAD^{{commit}}",
+                            cwd=top).returncode == 0:
+                    continue
+                if owner.is_dir():
+                    if any(path != gitfile for path in owner.iterdir()) or gitfile.is_symlink():
+                        continue
+                    if gitfile.exists():
+                        kind, _, target = gitfile.read_text(encoding="utf-8").strip().partition(": ")
+                        if kind != "gitdir" or (owner / target).resolve() != admin.resolve():
+                            continue
+                        gitfile.unlink()
+                    owner.rmdir()
+                shutil.rmtree(admin)
+                owner.parent.rmdir()
+        except (OSError, UnicodeError):
+            continue  # Another process may have finished removing the worktree.
+
+
 def preserve_chats(top: Path) -> None:
     """Move earlier-release local bindings into their owning branches during upgrade's sync."""
     from forge import story
@@ -251,7 +295,7 @@ def preserve_chats(top: Path) -> None:
     trees = {branch: tree for branch, tree in story.worktrees(top).items()
              if branch != repo.default_branch(top)}
     refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
-    with tempfile.TemporaryDirectory(prefix="forge-chats-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=_CHAT_TEMP_PREFIX) as temporary:
         def keep(path: Path, folder: str, item: str) -> None:
             if folder not in ("fix", "task", "read"):
                 return
@@ -482,7 +526,7 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         return True
     if "/" not in item:
         return False
-    from forge import nextstep, story, task
+    from forge import nextstep, plan_scope, story, task
 
     # Tier selection needs current plans and scopes, not board history or GitHub inventory.
     landed = story.landed_ref(top)
@@ -500,12 +544,12 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         ref = story.plan_ref(top, key)
         if story.json_of(story.show(top, ref, repo.state_path(key))).get("status") == "done":
             continue
-        for tid, spec in task.rows(task.sections(story._plan(top, key))).items():
+        parts = task.rows(task.sections(story._plan(top, key)))
+        for tid, spec in parts.items():
             other = f"{key}/{tid}"
             if other == item:
                 continue
-            after = [dep if "/" in dep else f"{key}/{dep}"
-                     for dep in task.cell_list(spec.get("After", ""))]
+            after = task.waits_for(other, plan_scope.after_parts(top, key, spec, parts))
             overlaps = any(task._overlap(a, b) for a in scope
                            for b in task.cell_list(spec.get("Scope", "")))
             if item in after or overlaps:
@@ -534,7 +578,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         round_number: int | None = None,
         on_thread: Callable[[str], None] | None = None,
         coordinator_notes: Callable[[], list[str]] | None = None,
-        same_thread: bool = False) -> dict[str, Any]:
+        same_thread: bool = False, ephemeral: bool = False) -> dict[str, Any]:
     """Run the prompt as one turn in the checkout: on the conversation `thread` when Codex can
     resume it, else on a new one, and name the conversation `name`. A new one gets `fresh_prompt`
     when supplied. `fresh` says why it starts, and the conversation is recorded with the story's
@@ -559,7 +603,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         require_trust(checkout)
     root = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
                          cwd=checkout)).resolve().parent
-    config = routing.routed(checkout, repo.config(checkout))
+    config = routing.routed(checkout, repo.config(checkout, ref="HEAD" if repo.merge_open(checkout) else None))
     chosen = (repo.design_models(config, "codex") if design else None)
     request = {"cwd": str(checkout), "root": str(root), "name": name, "prompt": prompt, "sandbox": sandbox,
                "config": ({} if archive_thread or attach_request else
@@ -567,6 +611,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                            **{OVERRIDES[key]: value for key, value in chosen.items()}} if chosen else
                           settings(config, kind)),
                "thread": thread, "read": read, "archive": archive_thread, "kind": kind,
+               "ephemeral": ephemeral,
                "hooks": FORGE_HOOKS}
     if not (read or archive_thread or attach_request):
         request["fast"] = fast_needed(checkout, item, kind, config)

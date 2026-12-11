@@ -33,7 +33,7 @@ from forge.review_history import (
 from forge.task import branch_item, sections
 
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
-AUTOREVIEW_PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
+AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 # Its standard installs: the Codex skills folder, then the Claude one.
 HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autoreview"
            for host in (".codex", ".claude")]
@@ -145,7 +145,8 @@ def owner_decisions(top: Path, base: str, files: list[str], state: dict[str, Any
 
 def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: str,
                 reviewed_level: str | None = None, findings: list[Any] | None = None, *,
-                branch_diff: bool = False, diff_base: str | None = None) -> str:
+                branch_diff: bool = False, diff_base: str | None = None,
+                omit: frozenset[str] = frozenset()) -> str:
     """What a clean review covers: changed product files, every file the review's findings cite
     (the recorded review's unless findings is given), the item's story doc and roadmap entry, its
     fix contract when applicable, and the worker's functional check. Read through git so a pull
@@ -157,7 +158,7 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                        cwd=top).split("\0")
     named = str(state.get("done_when", ""))  # a file the Done-when names is never bookkeeping
     changed = {path for path in changed
-               if path and (not path.startswith(BOOKKEEPING) or path in named)}
+               if path and (path in named or path not in omit and not path.startswith(BOOKKEEPING))}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
     changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
@@ -210,6 +211,39 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
     for part in parts:
         digest.update(b"\0" + part.encode("utf-8"))
     return digest.hexdigest()
+
+
+CI_REPAIR_PATH = re.compile(
+    r"(?:.*/)?(?:tests|test|__tests__)/.+|"
+    r"(?:.*/)?(?:test_[^/]+\.py|[^/]+_test\.py|conftest\.py|[^/]+\.(?:test|spec)\.[jt]sx?)|"
+    r"\.github/workflows/[^/]+\.ya?ml|(?:README|CONTRIBUTING|CHANGELOG)\.md")
+
+
+def ci_repair_review(top: Path, item: str, state: dict[str, Any], base: str,
+                     head: str, published: str) -> bool | None:
+    """Reuse on True, review the full change on False, use the normal policy on None."""
+    from forge import time_records
+
+    result = state.get("review") or {}
+    if (result.get("status") != "clean" or result.get("mechanical") or blocking(result)
+            or any(d.get("accepted") for d in result.get("dismissals", []))):
+        return None
+    events = time_records.combined(top, item, state, published)["events"]
+    last = next((e for e in reversed(events) if e.get("event") == "CI result"), {})
+    failed = str(last.get("commit", ""))
+    if (last.get("outcome") != "failed" or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", failed)
+            or repo.run("git", "merge-base", "--is-ancestor", failed, head, cwd=top).returncode
+            or result.get("branch_diff") != fingerprint(failed, item, top, state, base, branch_diff=True)):
+        return None
+    paths = repo.git("diff", "--name-only", "-z", "--no-renames", failed, head, cwd=top).split("\0")
+    repair = frozenset(path for path in paths if CI_REPAIR_PATH.fullmatch(path))
+    if (not repair or any(path and path not in repair and not path.startswith(BOOKKEEPING) for path in paths)
+            or fingerprint(failed, item, top, state, base, branch_diff=True, omit=repair)
+            != fingerprint(head, item, top, state, base, branch_diff=True, omit=repair)):
+        return False
+    repo.record_event(top, item, "review reused after CI repair", commit=head)
+    print(time_records.CI_REVIEW_REUSED, flush=True)
+    return True
 
 
 def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
@@ -952,9 +986,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         # Original commit IDs reuse the source checkout's immutable merge-base result.
         review_start = (repo.git("merge-base", review_base, "HEAD", cwd=tree) if signoff_prompt
                         else conflict_base or repo.git("merge-base", review_base, head, cwd=top))
+        # Match the branch's current default-branch changes even when adoption has no saved base.
+        adoption_base = (repo.git("merge-base", base, head, cwd=top)
+                         if not signoff_prompt and state.get("kind") == "adopt" else "")
         summary, filtered_base = autoreview.hide_generated(
             tree, review_start, "HEAD",
-            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head)
+            source=None if signoff_prompt else top, source_head="" if signoff_prompt else head,
+            adoption=(adoption_base, cfg) if adoption_base else None)
         prompt += summary
         review_base = filtered_base or review_base
         # The worker brief's standards page, as rules; a prompt file keeps it out of argv.

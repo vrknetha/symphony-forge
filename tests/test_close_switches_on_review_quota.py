@@ -35,8 +35,8 @@ def test_1_close_switches_on_review_quota_before_counting_a_failure(env, monkeyp
 
     invalid = {"exit": 1, "report": None,
                "say": "Unreadable Antigravity reply: finding 0 has invalid body"}
-    # A named backup now takes over after the first unreadable reply.
-    primary_failures = [invalid] if backup else [invalid, invalid]
+    # Invalid Antigravity bodies get two attempts even with a named backup.
+    primary_failures = [invalid, invalid]
     env.reviews(*primary_failures, CLEAN)
     unreadable = env.close(item)
     assert unreadable.returncode == 0, unreadable.stdout + unreadable.stderr

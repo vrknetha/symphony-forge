@@ -22,7 +22,8 @@ def test_1_shipped_settings_run_codex_reads_and_reviews_with_their_configured_mo
     # Existing reader/override tests replace these settings and cannot catch routing
     # failures with init or Forge's actual tables. Reuse external stubs, with no seam.
     repo = env.repo
-    model, effort = ("gpt-6.1-terra", "max") if scenario == "forge-source" else ("gpt-6.2-sol", "high")
+    model, effort = "gpt-6.2-sol", "high"
+    read_model = "gpt-6.1-terra" if scenario == "forge-source" else model
     if scenario == "forge-source":
         env.commit(repo.path, "forge.toml", (ROOT / "forge.toml").read_text("utf-8"),
                    "Use the actual Forge settings")
@@ -51,8 +52,8 @@ def test_1_shipped_settings_run_codex_reads_and_reviews_with_their_configured_mo
     read = repo.forge("read", "review-defaults")
     assert read.returncode == 0, read.stdout + read.stderr
     [start] = _sent(log, "thread/start")
-    assert start["config"]["model"] == model
-    assert start["config"]["model_reasoning_effort"] == effort
+    assert start["config"]["model"] == read_model
+    assert start["config"]["model_reasoning_effort"] == ("max" if scenario == "forge-source" else "medium")
     settings = tomllib.loads((where / "forge.toml").read_text("utf-8"))
     env.checks([run(name) for name in settings["checks"]])
     closed = env.close("check-default-review")

@@ -34,8 +34,6 @@ REFUSALS = {
     "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
     "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
                      "commit or set aside these changes, then forge merge {item}"),
-    "base_moved": ("The default branch moved five times after the retest. Run forge merge again.",
-                   "forge merge {item}"),
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
@@ -269,7 +267,6 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         if repo.git("rev-parse", branch, cwd=top) != head:
             repo.refuse(REFUSALS["changed"], item=item)
         config = repo._sample_settings(worktree, repo._config_text(after or ""), head)
-        moves = 0
         while True:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
             base = repo.git("merge-base", head, checked_default, cwd=top)
@@ -364,20 +361,17 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
                 if nightly := red(top, item=item):
                     repo.refuse(REFUSALS["red_default"], run=nightly)
+                from forge import stops
+                if stops.stopped(top, item):
+                    raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
-                    from forge import stops
                     if "/" in item:
                         task.require_active(item, top)
-                    elif stops.stopped(top, item):
-                        raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                     if not queued_pr:
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
                     break
-            moves += 1
-            if moves >= 5:
-                repo.refuse(REFUSALS["base_moved"], item=item)
         if queued_pr:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
@@ -651,6 +645,8 @@ def red(top: Path, *, item: str = "") -> str:
                         reason=f"GitHub did not answer: {str(error).rstrip('.')}")
         if run.get("conclusion") != "failure":
             return ""
+        if board_facts.run_failure(top, run, default, full=True)["outdated"]:
+            continue
         name = run.get("display_title") or run.get("name") or "Full test suite"
         return name + (f" ({run['html_url']})" if run.get("html_url") else "")
     return ""
