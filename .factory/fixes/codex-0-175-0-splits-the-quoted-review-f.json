@@ -85,14 +85,14 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
     "src/forge/review_retry.py",
     "tests/test_close_codex_workspace_trust.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T13:37:08.582736+00:00",
@@ -142,13 +142,18 @@
     {
       "at": "2026-12-11T18:50:25.205105+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T20:13:52.768845+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "18b3664a-11ac-4223-8b5b-3e81e3650e7e",
-    "head": "da5b7fb40bbb8a41712f648320fba2dd12567845",
+    "close": "2aa2f363-d770-4000-89e2-0e56878c7dd3",
+    "head": "974db4f05525f6a7177e610e604482abc472fc8c",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "touch_tracking": true,
   "why": "Codex 0.175.0 splits the quoted review folder path at a dot in Autoreview\u2019s project trust setting, so the review stops before it starts and blocks close.",
