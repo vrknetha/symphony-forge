@@ -27,6 +27,9 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
+If a P1 finding with a title that starts with `Test:` is open at the review limit, wait for the
+owner to choose one more round, split or accept. A fix reaches this limit after one full review.
+
 Follow an approved `docs/product/CONSTITUTION.md`. Repair blocking findings in scope.
 From the second review round, fix previous blockers and new P0s that happen in normal use.
 A round-one repair that breaks the main path counts as a P0. Leave settled findings closed.
@@ -210,6 +213,8 @@ such test and why it changed in your handoff, and never weaken a test to hide a 
 ## Tests first
 
 Git refuses commits that add an always-true test check and warns when a changed pytest test has no assertion.
+Git refuses new `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated test skips without
+a reason. Put the reason in the skip call or use a nearby `# reason: ...` or `// reason: ...` comment.
 
 One command-level test per rule is enough.
 

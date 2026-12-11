@@ -221,6 +221,8 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
+At the review limit, an open P1 `Test:` finding needs the owner's choice of one more round, split or accept. The commit hook requires a reason for each new test skip.
+
 **The CI checks.** They exist because pull requests need the same tests on a clean machine.
 Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
 CI streams test output, reports progress at most every five minutes and retries uv setup once.
