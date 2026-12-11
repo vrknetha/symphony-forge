@@ -1,0 +1,40 @@
+{
+  "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
+  "branch": "fix/forge-still-defaults-new-codex-work-to-g",
+  "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/init.py",
+    "src/forge/review_skip.py",
+    "src/forge/state/settings.py",
+    "src/forge/sync.py",
+    "tests/test_claude_subagent_defaults.py",
+    "tests/test_codex_model_upgrade_notice.py",
+    "tests/test_codex_reader.py",
+    "tests/test_codex_review_defaults.py",
+    "tests/test_design_docs.py",
+    "tests/test_design_models.py",
+    "tests/test_design_route.py",
+    "tests/test_effort_defaults.py",
+    "tests/test_fix_gpt_6_1_sol_is_out_and_about_40_cheaper.py",
+    "tests/test_models_per_family.py",
+    "tests/test_source_split_workers.py",
+    "tests/test_subagent_roles.py",
+    "tests/test_thinreview_family.py",
+    "tests/test_unconfigured_codex_cold_read.py",
+    "tests/test_upgrade_codex_review_models.py",
+    "tests/test_which_worker_builds.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T20:45:46.569516+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge still defaults new Codex work to gpt-6.2-sol, so new repos would miss the owner\u2019s choice of gpt-6.3-astra at medium effort."
+}
