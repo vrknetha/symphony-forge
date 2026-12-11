@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/codex.py",
     "tests/conftest.py",
@@ -19,13 +20,25 @@
     "tests/test_readloop_rounds.py",
     "tests/test_session_seed_isolation.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T20:15:10.970677+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T20:16:12.484365+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ec55e0b2120a9e99c7002b440a054f7fffcebd5c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "OpenAI is rolling out GPT-6.3 Astra in Codex, but Forge\u2019s pinned SDK has yet to be verified with that model. [OpenAI\u2019s release announcement](https://openai.com/index/introducing-gpt-6-3-astra/)"
+  "why": "OpenAI is rolling out GPT-6.3 Astra in Codex, but Forge\u2019s pinned SDK has yet to be verified with that model. [OpenAI\u2019s release announcement](https://openai.com/index/introducing-gpt-6-3-astra/)",
+  "worker": "codex"
 }
