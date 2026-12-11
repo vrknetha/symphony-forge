@@ -36,6 +36,11 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "5134113abeb979a56c8180e060654fa9a2a200f3",
+    "rounds": 0,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "814a95f0a5c0dcc5dadd11d52e9d9a3d11350245c98d270bb01691daa0a19843",
@@ -49,8 +54,8 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T11:51:22.430209+00:00",
@@ -73,13 +78,18 @@
     {
       "at": "2026-12-11T07:25:52.450694+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:20:33.876321+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "6c433233-ac4e-4feb-814a-041d3713216f",
-    "head": "407ee51e3e32bef53e869bf157533d314bddabcb",
+    "close": "a004e077-d238-4ef2-b6ce-cc19dae2b2fd",
+    "head": "3190e926e4bf48484e55e7e02e88dd072298fb19",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "worker": "codex"
