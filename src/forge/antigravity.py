@@ -488,8 +488,6 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
     with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
             repo.record_run(top, target, "ask" if kind == "ask" else "read",
                             family="antigravity", **models) as ran:
-        for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
-            ran.setdefault(key, None)
         if ask_key:
             cwd = folder / "ask" / ask_key
         else:
@@ -559,8 +557,6 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
          exact_effort: bool = False) -> dict:
-    for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
-        ran.setdefault(key, None)
     with _profile_lock(again):
         return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
                      again=again, ran=ran, resume=resume, group=group, probe=probe,

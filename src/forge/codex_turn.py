@@ -307,36 +307,34 @@ def main() -> int:
                 emit(selection=selection)
             emit(turn=turn.id, requested_tier=tier, tier=client.received_tier,
                  model=selection["model"], fast_wanted=selection["fast_wanted"])
-            usage, items, busy = {}, [], False
-            try:
-                for event in turn.stream():
-                    payload = event.payload
-                    # warnings=False: the SDK's own models warn about their own union and enum fields.
-                    params = (payload.params if isinstance(payload, UnknownNotification) else
-                              payload.model_dump(mode="json", by_alias=True, exclude_none=True,
-                                                 warnings=False))
-                    emit(event=event.method, params=params)
-                    if isinstance(payload, ItemCompletedNotification):
-                        items.append(payload.item)
-                    elif event.method == "thread/tokenUsage/updated":
-                        before = client.usage_before_turn[(thread.id, turn.id)]
-                        usage.update({key: count - before.get(key, 0)
-                                      for key, count in params["tokenUsage"]["total"].items()
-                                      if type(count) is int})
-                    elif isinstance(payload, TurnCompletedNotification):
-                        error = payload.turn.error
-                        busy = payload.turn.status.value == "failed" and overloaded(
-                            params["turn"].get("error") or {})
-                        emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
-                                    "tier": client.received_tier})
-                        # The same final text as the SDK's TurnResult.final_response.
-                        emit(status=payload.turn.status.value, error=error and error.message,
-                             text=_final_assistant_response_from_items(items), usage=usage)
-                        usage = {}
-            finally:
-                if usage:
-                    emit(status="failed", text=_final_assistant_response_from_items(items),
-                         usage=usage)
+            items, busy, completed = [], False, False
+            for event in turn.stream():
+                payload = event.payload
+                # warnings=False: the SDK's own models warn about their own union and enum fields.
+                params = (payload.params if isinstance(payload, UnknownNotification) else
+                          payload.model_dump(mode="json", by_alias=True, exclude_none=True,
+                                             warnings=False))
+                if event.method == "thread/tokenUsage/updated":
+                    before = client.usage_before_turn[(thread.id, turn.id)]
+                    emit(usage={key: count - before.get(key, 0)
+                                for key, count in params["tokenUsage"]["total"].items()
+                                if type(count) is int})
+                    continue
+                emit(event=event.method, params=params)
+                if isinstance(payload, ItemCompletedNotification):
+                    items.append(payload.item)
+                elif isinstance(payload, TurnCompletedNotification):
+                    completed = True
+                    error = payload.turn.error
+                    busy = payload.turn.status.value == "failed" and overloaded(
+                        params["turn"].get("error") or {})
+                    emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
+                                "tier": client.received_tier})
+                    # The same final text as the SDK's TurnResult.final_response.
+                    emit(status=payload.turn.status.value, error=error and error.message,
+                         text=_final_assistant_response_from_items(items))
+            if not completed:
+                return 1
             if attempt == 0 and not ephemeral:
                 # Drain turn events before another request so live progress cannot wait on it.
                 try:

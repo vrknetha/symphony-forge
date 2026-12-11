@@ -1151,7 +1151,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
                           {**roles.ROLES, "general-purpose": roles.ROLES["worker"]}.items()}}
     final_result = None
     buffer_limit = None
-    with claude_sdk.record_run(top, item, "worker",
+    with repo.record_run(top, item, "worker", family="claude",
                          model=models[models.index("--model") + 1],
                          effort=models[models.index("--effort") + 1]) as ran, \
             log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
@@ -1170,7 +1170,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
             if isinstance(event, dict):
                 if event.get("type") == "buffer_limit":
                     buffer_limit = event["mib"]
-                line = claude_sdk.output(top, item, ran, event)
+                line = repo.claude_output(top, item, ran, event)
                 # A result after no model turn (the prompt used up before the model ran) is no round.
                 if (event.get("type") == "result" and event.get("num_turns") != 0
                         and (event.get("result") or event.get("errors"))):

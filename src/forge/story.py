@@ -1038,7 +1038,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with claude_sdk.record_run(top, target, kind, round=round_number, **selection) as ran:
+        with repo.record_run(top, target, kind, family="claude", round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,
@@ -1057,7 +1057,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                     except ValueError:
                         event = None
                     if isinstance(event, dict):
-                        line = claude_sdk.output(top, target, ran, event)
+                        line = repo.claude_output(top, target, ran, event)
                         if event.get("type") == "result":
                             final = line + "\n".join(event.get("errors") or [])
                     lines.append(line)

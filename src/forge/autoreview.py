@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from forge import claude_sdk, machine, read_notes, repo, score
+from forge import machine, read_notes, repo, score
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
@@ -148,7 +148,7 @@ def spent(folder: Path) -> dict[str, Any]:
                     calls.append({"chat": event.get("session_id"),
                                   **{key: usage.get(key) for key in TOKENS}})
                 elif event.get("type") == "result" and isinstance(usage, dict):
-                    calls.append({"chat": event.get("session_id"), **claude_sdk.tokens(usage)})
+                    calls.append({"chat": event.get("session_id"), **repo.claude_tokens(usage)})
             runs.extend(calls)
             path.unlink()
     if not runs:

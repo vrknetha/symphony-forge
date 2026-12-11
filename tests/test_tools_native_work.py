@@ -195,6 +195,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         assert (begun["kind"], begun["round"], begun["family"]) == ("work", 1, tool)
         assert begun["requested"] is True
         assert (ended["run_id"], ended["outcome"]) == (begun["id"], "completed")
+        assert all(ended[key] is None for key in ("input_tokens", "cached_input_tokens", "output_tokens"))
 
         # The next round continues the subagent on the role's model; an uncommitted forge.toml
         # edit, even a broken one, is put back, and a closing question is recorded.

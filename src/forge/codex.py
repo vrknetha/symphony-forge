@@ -128,6 +128,8 @@ REFUSALS = {
 }
 # The token counts an end line carries, blank when Codex reports none.
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
+USAGE_FIELDS = {"inputTokens": "input_tokens", "cachedInputTokens": "cached_input_tokens",
+                "outputTokens": "output_tokens", "reasoningOutputTokens": "reasoning_output_tokens"}
 
 
 def sdk_env() -> Path:
@@ -639,6 +641,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
     continued: dict[str, Any] = {}
     result: dict[str, Any] = {"conversation": None, "turn": None, "status": None, "text": None,
                               "usage": None}
+    turn_usage: dict[str, int] = {}
     refused, server, untrusted = "", None, {}
     before_selection = []
     selected = read or archive_thread or attach_request is not None
@@ -759,6 +762,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     if not said["continued"] and fresh != "first turn":
                         text = f"Starting a new Codex conversation, because {fresh}.\n{text}"
                 elif "turn" in said:
+                    turn_usage.clear()
                     result["turn"] = said["turn"]
                     started = {"conversation": result["conversation"], "turn": said["turn"],
                                "kind": kind, "started": repo.now(),
@@ -768,6 +772,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     _record(record, start=begun, pending=None, **continued)
                     text = ""
                 elif "retry" in said:  # Codex was at capacity: the driver sends the turn again
+                    result.update(status=None, text=None, usage=None)
                     _record(record, pending=pending)
                     recorded()
                     if ran.get("run_id"):
@@ -779,17 +784,25 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     text = f"Declined Codex's request {said['declined']}"
                 elif "accepted" in said:
                     text = f"Accepted Codex's request {said['accepted']}"
+                elif "usage" in said:
+                    # The driver reports cumulative counts for this turn. Keep the difference
+                    # so repeated updates and retries contribute only the usage they incurred.
+                    changed = {}
+                    for source, key in USAGE_FIELDS.items():
+                        count = said["usage"].get(source)
+                        previous = turn_usage.get(key)
+                        if count is not None and count != previous:
+                            turn_usage[key] = count
+                            ran[key] = (ran.get(key) or 0) + count - (previous or 0)
+                            changed[key] = ran[key]
+                    if changed:
+                        ran["chat"] = result["conversation"]
+                        repo.record_progress(checkout, item, ran["run_id"], **changed)
+                    text = ""
                 elif "status" in said:
-                    usage = said.get("usage") or {}
                     result.update(status=said["status"], text=said.get("text"), usage={
-                        "input_tokens": usage.get("inputTokens"),
-                        "cached_input_tokens": usage.get("cachedInputTokens"),
-                        "output_tokens": usage.get("outputTokens")})
+                        key: turn_usage.get(key) for key in TOKENS})
                     ran.update(chat=result["conversation"])
-                    for key, count in {**result["usage"], "reasoning_output_tokens":
-                                       usage.get("reasoningOutputTokens")}.items():
-                        ran[key] = ((ran.get(key) or 0) + count if isinstance(count, int)
-                                    else ran.get(key))
                     _append(turns, {**started, **continued, "status": said["status"],
                                     "ended": repo.now(), **result["usage"]})
                     _record(record, head=repo.git("rev-parse", "HEAD", cwd=checkout))

@@ -6,7 +6,8 @@ import pytest
 
 from conftest import ROOT, _install
 from test_antigravity_build import install_agy
-from test_close import env  # noqa: F401
+from test_close import PIN
+from test_close import env as env
 from test_run_records import records
 
 STORY = "missing-counts-hide-model-costs-and-zero"
@@ -34,11 +35,17 @@ def review_ends(repo, item):
             if row["item"] == item and row["event"] == "run end" and row["kind"] == "review"]
 
 
-def test_3_antigravity_failed_review_keeps_missing_cache_unknown(env, monkeypatch):
+def use_real_autoreview(repo, tmp_path, monkeypatch):
+    fixture = ROOT / "tests" / "fixtures" / f"autoreview-{PIN[:8]}"
+    monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts" / "autoreview"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "agent-data"))
+    (repo.bin / "claude_agent_sdk.py").unlink(missing_ok=True)
+
+
+def test_3_antigravity_failed_review_keeps_missing_cache_unknown(env, tmp_path, monkeypatch):
     repo = env.repo
     install_agy(repo, monkeypatch)
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
-    monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
+    use_real_autoreview(repo, tmp_path, monkeypatch)
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
     env.commit(repo.path, "forge.toml", settings + 'tools = "both"\nreviews = "antigravity"\n'
                '[models.review.antigravity]\nmodel = "gemini-4-neon"\n')
@@ -57,10 +64,9 @@ def test_3_antigravity_failed_review_keeps_missing_cache_unknown(env, monkeypatc
         assert type(row["output_tokens"]) is int and row["output_tokens"] > 0
 
 
-def test_4_codex_failed_turn_usage_is_recorded_by_close(env, monkeypatch):
+def test_4_codex_failed_turn_usage_is_recorded_by_close(env, tmp_path, monkeypatch):
     repo = env.repo
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
-    monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
+    use_real_autoreview(repo, tmp_path, monkeypatch)
     engine = "review-codex"
     _install(repo.bin, engine, CODEX_FAILED.format(python=sys.executable))
     monkeypatch.setenv("CODEX_BIN", str(repo.bin / (f"{engine}.cmd" if os.name == "nt" else engine)))
