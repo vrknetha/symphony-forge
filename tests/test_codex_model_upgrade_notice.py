@@ -43,7 +43,7 @@ def test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings(up, t
     _install(up.repo.bin, "forge", FORGE_SHIM.format(python=sys.executable, src=str(earlier)))
 
     data = Path(os.environ["XDG_DATA_HOME"])
-    codex = data / "forge/codex-sdk/openai-codex-0.171.0"
+    codex = data / "forge/codex-sdk/openai-codex-0.177.1"
     claude = data / "forge/claude-sdk/claude-agent-sdk-0.2.187"
     package_cache = tmp_path / "package-cache"
     patient(lambda: shutil.copytree(codex, package_cache, symlinks=True))
@@ -68,7 +68,7 @@ if args[:2] == ["pip", "install"]:
     python = args[args.index("--python") + 1]
     site = pathlib.Path(subprocess.check_output([python, "-c",
         "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True).strip())
-    if args[-1] == "openai-codex==0.171.0":
+    if args[-1] == "openai-codex==0.177.1":
         source = pathlib.Path({json.dumps(str(package_cache))})
         cached_python = source / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         cached_site = subprocess.check_output([str(cached_python), "-c",
@@ -90,11 +90,11 @@ if args[:2] == ["pip", "install"]:
     assert done.returncode == 0, done.stdout + done.stderr
     assert up.show("forge.toml") == original.replace("v1.2.45", RELEASE).strip()
     assert up.toml() == original
-    for directory, pin in ((codex, "0.171.0"), (claude, "0.2.187")):
+    for directory, pin in ((codex, "0.177.1"), (claude, "0.2.187")):
         assert (directory / "forge-sdk-ready").read_text("utf-8").strip() == pin
     assert all(marker.read_bytes() == content for marker, content in old_markers)
     installs = [call["args"] for call in up.uv() if call["args"][:2] == ["pip", "install"]]
-    assert {call[-1] for call in installs} == {"openai-codex==0.171.0", "claude-agent-sdk==0.2.187"}
+    assert {call[-1] for call in installs} == {"openai-codex==0.177.1", "claude-agent-sdk==0.2.187"}
     assert len(installs) == 2
     assert NOTICE in done.stdout.splitlines()
 

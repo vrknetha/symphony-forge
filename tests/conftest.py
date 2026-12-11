@@ -29,7 +29,7 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-CODEX_PIN = "0.171.0"
+CODEX_PIN = "0.177.1"
 CLAUDE_PIN = "0.2.187"
 CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
 CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
