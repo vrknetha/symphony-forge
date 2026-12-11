@@ -1,6 +1,13 @@
 {
   "base": "f4ba68e73f64e4594b919fb6347cd111daa61341",
   "branch": "fix/existing-repos-keep-terra-for-codex-revi",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264f3-2830-7bf0-8147-e48fab34261f",
+    "head": null,
+    "start": "74e9a3bb44a328b14775b46cc28fec7425874341"
+  },
   "done_when": "Upgrading reports and replaces gpt-6.1-terra at any effort with gpt-6.2-sol at high effort in the normal and working-prototype Codex review entries where present, preserves all other model settings, and Forge\u2019s own config uses the same review model.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
