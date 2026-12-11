@@ -1,0 +1,18 @@
+{
+  "base": "9891a51eb93bc6e2971ebe1a730ef3d8549b2dc9",
+  "branch": "fix/teams-lack-a-repeatable-way-to-compare-b",
+  "done_when": "Following the recipe in skill.md and settings-reference.md, an agent gives both candidates the same original request in separate scratch copies of a merged fix\u2019s parent commit, runs the same acceptance test from the merged fix on both, and reports pass or fail, elapsed minutes, and reported tokens side by side, explaining that one case can catch regressions and a default needs several cases.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T11:23:20.393156+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Teams lack a repeatable way to compare builders or models on their own past work before changing a default."
+}
