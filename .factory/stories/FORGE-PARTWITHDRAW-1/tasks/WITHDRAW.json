@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PARTWITHDRAW-1-WITHDRAW",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T11:51:05.223907+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T07:08:59.962389+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c64cb0caf75475aaed6b0f3648753a43bf10f5c0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
