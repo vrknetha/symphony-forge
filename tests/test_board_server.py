@@ -316,7 +316,8 @@ def test_1_the_board_answers_only_on_this_computer_and_only_with_its_token(clien
 def test_2_the_board_rebuilds_only_what_changed(client, tmp_path):
     teammate = clone(client, tmp_path)
     alpha, _ = fix(client, "alpha"), fix(client, "beta")
-    with live(client) as url:
+    # After the nightly cutoff the board also reads the nightly run from GitHub.
+    with live(client, FORGE_NOW="2026-12-11T04:00:00+00:00") as url:
         first = snapshot(url)
         assert {"alpha", "beta"} <= set(first["snapshot"]["rows_rebuilt"])
         # Nothing changed: the same snapshot, with no rebuild.

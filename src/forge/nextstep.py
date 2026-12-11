@@ -167,7 +167,7 @@ def next_step(args: Any) -> int:
     # Other network reads run while the migration warning check refreshes Git refs.
     with ThreadPoolExecutor(max_workers=6) as pool:
         github_read, checks_read = board_facts.queue_prs(top, pool, numbers=repo.now()[:10] >= board.CHECK_DATE)
-        pending = {"failed": pool.submit(board_facts.failed_schedules, top),
+        pending = {"failed": pool.submit(board_facts.failed_schedules, top, refresh_outdated=not args.queue),
                    "checks": checks_read, "github": github_read}
         activity = pool.submit(board._event_history, top)
         warning_read = pool.submit(migration_warnings.warnings, top)
@@ -176,7 +176,7 @@ def next_step(args: Any) -> int:
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
-                                   any(run["full_run"] for run in facts["failed"]))
+                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]))
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0
@@ -271,7 +271,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     refusals: dict[Path, str] = {}
     # Only forge next asks GitHub for scheduled runs; hooks stay offline. An open fix for a
     # failed run shows its own lines under it.
-    alerts = (_failed_schedules(top, facts["failed"] if facts is not None else board_facts.failed_schedules(top))
+    alerts = (_failed_schedules(top, facts["failed"] if facts is not None else
+                               board_facts.failed_schedules(top, refresh_outdated=True))
               if schedules else {})
     pinned: list[str] = []
 
@@ -463,6 +464,16 @@ def _failed_schedules(top: Path, runs: list[dict[str, Any]]) -> dict[str, list[s
     """By workflow file: each failed scheduled or manual full run, with one fix to start or continue."""
     clean, alerts = board_facts.clean, {}
     for run in runs:
+        if run.get("outdated"):
+            branch = run["branch"]
+            if run["replacement_active"]:
+                notice = f"A replacement full run is already queued or running on {branch}."
+            elif board_facts.replace_outdated_run(top, run):
+                notice = f"Forge requested a replacement full run on {branch}."
+            else:
+                notice = "Forge could not request a replacement full run. Run forge next again to retry."
+            alerts["outdated full run"] = [f"The full run on {branch} is out of date.", notice]
+            continue
         key = f"({clean(run['file'])})"
         run = {**run, "workflow": f"{run['workflow']} {key}"}
         workflow, branch = clean(run["workflow"]), clean(run["branch"])
@@ -714,7 +725,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     main = story.landed_ref(top)
     busy = _started(main, top, history)
     waits = {row["id"]: waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]
-             if not _merged(main, dep if "/" in dep else f"{key}/{dep}", top)], row["scope"], busy)
+             if not _merged(main, dep, top)], row["scope"], busy)
              for row in doc["tasks"] if not states[row["id"]]}
     admission = {row["id"]: repo.command_fact(
         ("can start", f"{key}/{row['id']}", tuple(row["after"]), tuple(row["scope"]), main), top,

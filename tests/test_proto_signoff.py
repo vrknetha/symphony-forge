@@ -23,7 +23,7 @@ from conftest import StubGh
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-PROTO-1"
-PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
+PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 SOL_HIGH = "model: gpt-6.1-sol\nthinking: high\nautoreview done"
 MUST = ("Sign-off person", "Demo workflow", "Users and roles", "Existing systems",
         "Sign-in", "Personal data", "Production host")

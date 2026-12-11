@@ -44,14 +44,22 @@ def snapshot(top: Path, *, isolated: bool = False) -> str:
 # tool option, so the `claude` one adds the read-only file tools; --restricted keeps them inside
 # the checkout and leaves out every tool that runs commands.
 LAUNCHER = '''\
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 argv = sys.argv[1:]
 if {engine!r} == "codex":
-    for i in range(len(argv) - 1):
-        if argv[i] in ("-C", "--cd"):
-            argv[i + 1] = {tree!r}
-    if "exec" in argv:
+    if argv[:1] == ["sandbox"] and argv[-1] == "--version":
+        # Autoreview tests whether Codex can re-execute inside its Linux sandbox.
+        # Probe the installed executable instead of this temporary Forge launcher.
+        argv[argv.index("--") + 1: -1] = {real!r}
+    elif "exec" in argv:
+        for i in range(len(argv) - 1):
+            if argv[i] in ("-C", "--cd"):
+                argv[i + 1] = {tree!r}
+            elif argv[i] == "-c" and argv[i + 1].startswith("projects="):
+                # The override must follow the workspace moved by -C.
+                path = json.dumps(str(Path({tree!r}).resolve()), ensure_ascii=False)
+                argv[i + 1] = 'projects={{%s={{trust_level="untrusted"}}}}' % path
         i = argv.index("exec")
         argv[i:i] = {quiet!r}
 elif "--tools" in argv:

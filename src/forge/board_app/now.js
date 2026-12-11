@@ -91,6 +91,7 @@ function facts(snapshot) {
   return {
     viewer, stages, queue, owners, signoff: snapshot.signoff || { line: '', open: [] },
     asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run' || ids.has(ask.id)), // a failed run has no owner
+    nightlyFullRun: snapshot.team.nightly_full_run || null,
     merged: viewer === null ? (kind === 'all' ? counted.parts + counted.fixes : counted[kind === 'task' ? 'parts' : 'fixes'])
       : recent.length,
     dailyMedian: snapshot.daily_start_to_merge?.[Board.view === 'me' ? 'me' : 'team']?.[kind]?.line
@@ -145,6 +146,16 @@ function ask(entry) {
     el('span', { class: 'ask-head' }, el('span', { class: 'verb' }, verb), el('span', { class: 'key' }, place)),
     el('span', { class: 'ask-title', title: entry.title }, entry.title),
     entry.reason === 'checks failed' && el('span', { class: 'ask-why' }, entry.detail));
+}
+
+function nightly(shown) {
+  const status = shown.nightlyFullRun;
+  if (!status?.title) return null;
+  return el('section', { class: 'ask', 'aria-label': status.title },
+    el('span', { class: 'ask-title' }, status.title),
+    el('span', { class: 'ask-why' }, status.detail),
+    status.url && el('a', { class: 'now-more', href: status.url, target: '_blank', rel: 'noopener noreferrer',
+      'data-focus': 'nightly-full-run-link' }, status.link_label || 'Open GitHub Actions'));
 }
 
 function strip(shown) {
@@ -321,6 +332,7 @@ function render(main, snapshot) {
   lastFacts = shown;
   const screen = el('div', { class: 'now' },
     strip(shown),
+    nightly(shown),
     signoff(shown),
     el('div', { class: 'work' },
       el('section', { class: 'pipeline', 'aria-label': 'In flight' },

@@ -1,20 +1,20 @@
 """Task dependencies and file ownership in story plans."""
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
 from forge import repo
 
 
-def check(tasks: list[dict[str, Any]]) -> None:
+def check(tasks: list[dict[str, Any]], key: str) -> None:
     from forge.task import _overlap
 
-    by_id = {task["id"]: task for task in tasks}
+    local = {task["id"]: [dep.removeprefix(f"{key}/") for dep in task["after"] if dep.startswith(f"{key}/")]
+             for task in tasks}
 
     def waits(task: str, other: str) -> bool:
-        return any(after == other or (after in by_id and waits(after, other))
-                   for after in by_id[task]["after"])
+        return any(after == other or (after in local and waits(after, other)) for after in local[task])
 
     for index, first in enumerate(tasks):
         for second in tasks[index + 1:]:
@@ -62,42 +62,107 @@ def say(text: str, top: Path) -> None:
         print(line)
 
 
-def after_ids(part: str, cell: str, key: str | None) -> list[str]:
+def after_ids(part: str, cell: str) -> list[str]:
     from forge.task import cell_list
 
     deps = cell_list(cell)
     if any(not re.fullmatch(r"[A-Z0-9][A-Z0-9-]*(?:/[A-Z0-9][A-Z0-9-]*)?", dep) for dep in deps):
         raise ValueError(f"Tasks row {part}: the After cell {cell!r} must list part IDs or use 'none'")
-    # A reference to this story's own part also counts when checking for cycles.
-    return [dep.split("/", 1)[1] if key and dep.startswith(f"{key}/") else dep for dep in deps]
+    return deps
 
 
-def validate_after(tasks: dict[str, dict[str, Any]], load: Callable[[str], str] | None,
-                   warn: Callable[[str], None] | None) -> None:
+def story_parts(key: str, text: str) -> list[str]:
     from forge.story import parse
 
+    return [row["id"] for row in parse(text, key=key)["tasks"]] if text else []
+
+
+def after_parts(top: Path, key: str, row: dict[str, str], local: Collection[str] | None = None,
+                history: dict[str, Any] | None = None) -> list[str]:
+    """Qualify parts and expand whole stories for readers that work from raw plan rows."""
+    from forge import story, task
+
+    after = task.cell_list(row.get("After", ""))
+    if local is None and any("/" not in dep for dep in after):
+        local = task.rows(task.sections(story._plan(top, key, history=history)))
+    parts = []
+    for dep in after:
+        if dep in (local or ()):
+            parts.append(f"{key}/{dep}")
+            continue
+        if "/" in dep:
+            parts.append(dep)
+            continue
+        try:
+            names = story_parts(dep, story._plan(top, dep, history=history))
+        except (ValueError, OSError, repo.Refused):
+            names = []
+        # Keep the unresolved dependency in the queue until the plan can be read.
+        parts.extend([f"{dep}/{name}" for name in names] or [dep])
+    return parts
+
+
+def validate_after(tasks: dict[str, dict[str, Any]], top: Path | None, key: str | None, ref: str | None,
+                   history: dict[str, Any] | None, warn: Callable[[str], None] | None) -> None:
+    _no_cycle(tasks, key)
+    if top is None:
+        return
+    from forge import story
+
+    def pending(other: str) -> bool:
+        if not story.KEY.fullmatch(other):
+            return False
+        landed = story.landed_ref(top)
+        rel = f"plans/{other}.md"
+        if (history["docs"].get(f"{landed}:{rel}") if history is not None else story.show(top, landed, rel)) is not None:
+            return False
+        source = story.plan_ref(top, other, history)
+        state = story.state_of(top, other, source, history)
+        if state.get("approval"):
+            return False
+        if state.get("status") in ("planning", "read") or any(row["key"] == other for row in repo.roadmap(top)):
+            return True
+        items = story.json_of(story.show(top, landed, "plans/roadmap.json")).get("items")
+        return isinstance(items, list) and any(isinstance(row, dict) and row.get("key") == other for row in items)
+
+    plans: dict[str, list[str]] = {}
     for part, task in tasks.items():
+        resolved = []
         for dep in task["after"]:
-            key, slash, name = dep.partition("/")
-            if not slash and dep not in tasks:
-                raise ValueError(f"Tasks row {part}: After {dep} is not a task in this table")
-            if not slash or load is None:
+            other, slash, name = dep.partition("/")
+            if dep in tasks:
+                resolved.append(f"{key}/{dep}" if key else dep)
+                continue
+            if other == key:
+                if not slash:
+                    raise ValueError(f"Tasks row {part}: its After list makes a cycle ({part} -> {part})")
+                if name not in tasks:
+                    raise ValueError(f"Tasks row {part}: After {name} is not a task in this table")
+                resolved.append(dep)
                 continue
             try:
-                text = load(key)
-                names = {row["id"] for row in parse(text, key=key)["tasks"]} if text else set()
+                if other not in plans:
+                    plans[other] = story_parts(other, story._plan(top, other, ref, history))
+                names = plans[other]
             except (ValueError, OSError, repo.Refused) as exc:
-                problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{key}.md ({exc})"
+                problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{other}.md ({exc})"
                 if warn is None:
                     raise ValueError(problem) from exc
                 warn(problem)
+                resolved.append(dep)
                 continue
-            if name not in names:
-                raise ValueError(f"Tasks row {part}: After {dep} is not a task in the plan of {key}")
-    _no_cycle(tasks)
+            if (not names or slash and name not in names) and pending(other):
+                resolved.append(dep)
+                continue
+            if slash and name not in names:
+                raise ValueError(f"Tasks row {part}: After {dep} is not a task in the plan of {other}")
+            if not names:
+                raise ValueError(f"Tasks row {part}: After {dep} is not a task in this table")
+            resolved.extend([dep] if slash else [f"{other}/{name}" for name in names])
+        task["after"] = resolved
 
 
-def _no_cycle(tasks: dict[str, dict[str, Any]]) -> None:
+def _no_cycle(tasks: dict[str, dict[str, Any]], key: str | None) -> None:
     checked: set[str] = set()
 
     def visit(task: str, path: list[str]) -> None:
@@ -106,8 +171,10 @@ def _no_cycle(tasks: dict[str, dict[str, Any]]) -> None:
             raise ValueError(f"Tasks row {task}: its After list makes a cycle ({loop})")
         if task not in checked:
             for after in tasks[task]["after"]:
+                if key:
+                    after = after.removeprefix(f"{key}/")
                 # ponytail: a cycle across stories isn't caught; its tasks just wait in forge next
-                if "/" not in after:
+                if after in tasks:
                     visit(after, path + [task])
             checked.add(task)
 

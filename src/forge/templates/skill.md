@@ -109,10 +109,10 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
-`forge ask` resumes the last [read-only chat](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
-in the same checkout and model family. `--new` starts fresh.
-Before a fix, read [Preparing work and proof](close-reference.md#preparing-work-and-proof)
-for branch choices and size allowances.
+`forge ask` resumes the last chat in the same checkout and model family.
+Use `--new` or switch model families to start fresh. Each turn is read-only.
+[Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+[Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
@@ -221,8 +221,13 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
-**The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
-On GitHub Actions, `forge test` streams the test output into the job log.
+**The CI checks.** They exist because pull requests need the same tests on a clean machine.
+Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
+CI streams test output, reports progress at most every five minutes and retries uv setup once.
+
+For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
+commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.
+Regular checks cover what the round cannot run safely or in time.
 
 ## GitHub merge protection
 
@@ -372,7 +377,7 @@ next, and status, numbers and uncertainty kept exact.
 
 **Who does what.** The coordinator is the app the developer opens (Claude Code, Codex or Antigravity).
 One tool takes all work. With `tools = "both"` (default), `workers` chooses the builder.
-Use `--tool` to choose an item's [builder family](settings-reference.md#worker-models-and-routing).
+See [builder selection and comparisons](settings-reference.md#worker-models-and-routing) for `--tool` and default changes.
 
 Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
@@ -657,11 +662,12 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
 The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
-It keeps configured models. Repos on `gpt-6.1-sol` or Forge's default Codex models get the
-`gpt-6.2-sol` notice. Use this Forge release or newer for that model: older SDKs reject it.
-Close checks the fix that `forge upgrade` made mechanically instead of asking a model when it changes only
-the value of forge.toml's `version` line and files exactly as that version's sync writes them (content and
-mode). Any other change, or an earlier review of that fix that still blocks, gets the normal model review.
+Upgrade reports and replaces `gpt-6.1-terra` with `gpt-6.2-sol` at high effort for normal and
+working-prototype Codex reviews. Repos on `gpt-6.1-sol` or default Codex models get the Sol notice.
+Use this release or newer for `gpt-6.2-sol`. Older SDKs reject it.
+Close checks upgrade fixes mechanically when only the version and Terra review pins change in
+`forge.toml` and other changes match sync output in content and mode. Other changes or open review
+blockers get model review.
 Use `forge upgrade <release>` directly, not `forge fix start`: upgrade creates its own fix.
 After an upgrade, forge upgrade and then forge next (once on each computer) list what changed in each
 release and the open known Forge issues. Tell the owner the changes that affect them in plain
@@ -853,8 +859,7 @@ Teammates see the change after they fetch.
 
 ## Closing
 
-Open [Close and release checks](close-reference.md) before closing or landing an item. It covers
-review rounds, proof, CI retries, and the full run for a release or sign-off.
+Read [Close and release checks](close-reference.md) before closing or landing.
 
 Close leaves the branch as it is when the trial merge is clean and GitHub reports neither a
 conflict nor a behind branch.
@@ -888,10 +893,11 @@ The approver's runner starts unassigned parts.
 
 ## Hotspots
 
-Start the hotspot and full test fixes that `forge next` suggests without asking.
-If the latest full test result is a failure, each fix merge starts a new run.
-See the review log for the run link or command.
-See [hotspots and owner decisions](run-reference.md#hotspots).
+Start hotspot and full test fixes from `forge next` without asking. If the last full test failed,
+each fix merge starts a run. The review log has the link or command.
+If the default branch moves and stops a full run, `forge next` marks it out of date and
+replaces it if needed. The last test result governs merges.
+See [hotspots](run-reference.md#hotspots).
 
 ## Check-back
 

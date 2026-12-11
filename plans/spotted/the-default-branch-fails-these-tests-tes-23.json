@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_half_screen_width.py\tPull request CI crashed when the drawer's Close button had no bounding box after Escape in the Assign form.",
+      "kind": "bug",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 58,
+      "text": "Pull request CI crashed when the drawer's Close button had no bounding box after Escape in the Assign form.",
+      "from": "worker",
+      "item": "forge-treats-any-nonempty-builder-messag",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-23"
+    },
+    {
+      "key": "bug\ttests/test_board_half_screen_width.py\tThe half-screen check crashed in CI when the drawer Close button had no bounding box.",
+      "kind": "bug",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 58,
+      "text": "The half-screen check crashed in CI when the drawer Close button had no bounding box.",
+      "from": "worker",
+      "item": "FORGE-ASKCONTEXT-1/CONTEXT",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-23"
+    },
+    {
+      "key": "bug\ttests/test_board_half_screen_width.py\tthe summary-above-plan check fails on the default branch too after a tab click at half-screen widths.",
+      "kind": "bug",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 53,
+      "text": "the summary-above-plan check fails on the default branch too after a tab click at half-screen widths.",
+      "from": "worker",
+      "item": "on-the-board-s-first-screen-card-titles",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-23"
+    },
+    {
+      "key": "edge\ttests/test_board_half_screen_width.py\tFollow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+      "kind": "edge",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 103,
+      "text": "Follow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+      "from": "review",
+      "item": "the-half-screen-board-test-failed-on-mai",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-23"
+    },
+    {
+      "key": "edge\ttests/test_board_half_screen_width.py\tPromise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+      "kind": "edge",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 60,
+      "text": "Promise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+      "from": "review",
+      "item": "the-half-screen-board-test-failed-on-mai",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-23"
+    }
+  ]
+}
