@@ -1,6 +1,13 @@
 {
   "base": "b6cd9267c39d1c589549404694b607c05b1f2b91",
   "branch": "fix/the-test-can-let-the-repair-run-before-t",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26418-d9f8-7990-8560-2816f8c581ac",
+    "head": null,
+    "start": "1ca4bfe241aed327925ac92a20f81350512d593e"
+  },
   "done_when": "Under repeated runs with CI load, the test observes the held branch enter its repair wait before triggering the repair stop, then confirms the runner returns that branch to its builder.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
