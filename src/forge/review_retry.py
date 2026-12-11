@@ -218,6 +218,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         attempt, delay = 1, 30
         while True:
             with repo.record_run(top, item, "review", family=engine) as ran:
+                ran.update(dict.fromkeys(autoreview.TOKENS))
                 log = repo.forge_dir(top) / f"review-{ran['run_id']}.log"
                 spent = {}
                 out.unlink(missing_ok=True)
@@ -227,9 +228,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         spent.setdefault("chat", usage["chat"])
                     for key in autoreview.TOKENS:
                         if type(usage.get(key)) is int:
-                            spent[key] = (spent.get(key) or 0) + usage[key]
-                        elif usage.get(key) is None and key in usage:
-                            spent.setdefault(key, None)
+                            spent[key] = spent.get(key, 0) + usage[key]
 
                 def capture():
                     nonlocal remote, argv, env
@@ -264,23 +263,25 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
 
                 git_config = (antigravity.clean_git(workspace, checkout=tree)
                               if switched and engine == "antigravity" else contextlib.nullcontext())
-                with git_config:
-                    try:
-                        findings, reason = capture()
-                    except repo.Refused as error:
-                        if not switched:
-                            raise
-                        findings, reason = [], str(error).partition("\n")[0]
-                unreadable = engine == "antigravity" and reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY)
-                if unreadable and out.is_file():
-                    reply = log.with_suffix(".reply.txt")
-                    shutil.copyfile(out, reply)
-                    print(f"Raw Antigravity reply: {reply}", file=sys.stderr)
-                elif out.is_file():
-                    shutil.copyfile(out, saved)
-                ran["outcome"] = "failed" if reason else "completed"
-                add_usage(autoreview.spent(workspace / SPENT))
-                ran.update(selected, **spent)
+                try:
+                    with git_config:
+                        try:
+                            findings, reason = capture()
+                        except repo.Refused as error:
+                            if not switched:
+                                raise
+                            findings, reason = [], str(error).partition("\n")[0]
+                    unreadable = engine == "antigravity" and reason.startswith(autoreview.UNREADABLE_ANTIGRAVITY_REPLY)
+                    if unreadable and out.is_file():
+                        reply = log.with_suffix(".reply.txt")
+                        shutil.copyfile(out, reply)
+                        print(f"Raw Antigravity reply: {reply}", file=sys.stderr)
+                    elif out.is_file():
+                        shutil.copyfile(out, saved)
+                    ran["outcome"] = "failed" if reason else "completed"
+                finally:
+                    add_usage(autoreview.spent(workspace / SPENT))
+                    ran.update(selected, **spent)
             if not reason:
                 break
             other = ""

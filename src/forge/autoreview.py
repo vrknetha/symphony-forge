@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from forge import machine, read_notes, repo, score
+from forge import claude_sdk, machine, read_notes, repo, score
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
@@ -141,17 +141,20 @@ def spent(folder: Path) -> dict[str, Any]:
                 usage = event.get("usage")
                 if event.get("type") == "thread.started":
                     calls.append({"chat": event.get("thread_id")})
-                elif event.get("type") == "turn.completed" and isinstance(usage, dict) and calls:
-                    # Codex's last turn holds this process's running token total.
-                    calls[-1].update({key: usage.get(key) for key in TOKENS})
+                elif event.get("type") in ("turn.completed", "turn.failed") and isinstance(usage, dict) and calls:
+                    # Codex's last turn holds this process's running token total, including failures.
+                    calls[-1].update({key: usage[key] for key in TOKENS if type(usage.get(key)) is int})
+                elif event.get("type") == "forge.usage" and isinstance(usage, dict):
+                    calls.append({"chat": event.get("session_id"),
+                                  **{key: usage.get(key) for key in TOKENS}})
                 elif event.get("type") == "result" and isinstance(usage, dict):
-                    calls.append({"chat": event.get("session_id"), **repo.claude_tokens(usage)})
+                    calls.append({"chat": event.get("session_id"), **claude_sdk.tokens(usage)})
             runs.extend(calls)
             path.unlink()
     if not runs:
         return {}
     return {"chat": runs[0]["chat"], **{key: sum(counts) if (counts := [
-        run[key] for run in runs if isinstance(run.get(key), int)]) else None for key in TOKENS}}
+        run[key] for run in runs if type(run.get(key)) is int]) else None for key in TOKENS}}
 
 
 def interruption(reason: str, log: Path) -> str:

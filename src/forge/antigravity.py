@@ -427,14 +427,12 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
             if ran["effort"]:
                 print(f"thinking: {ran['effort']}", flush=True)
         if chat := ran.get("chat"):
-            usage = {}
-            if (total := ran.get("input_tokens")) is not None:
-                cached = ran["cached_input_tokens"] or 0
-                usage = {"input_tokens": total - cached, "cache_read_input_tokens": cached,
-                         "output_tokens": ran["output_tokens"]}
             spent.mkdir(exist_ok=True)
             (spent / f"{copy.name}.jsonl").write_text(json.dumps({
-                "type": "result", "session_id": chat, "usage": usage,
+                "type": "forge.usage", "session_id": chat,
+                "usage": {key: ran.get(key) for key in (
+                    "input_tokens", "cached_input_tokens", "output_tokens",
+                )},
             }) + "\n", encoding="utf-8")
     if tool := result.get("refused_tool"):
         refusal = f'{REVIEW_TOOL_REFUSED} "{tool}"'
@@ -488,7 +486,10 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
     temporary = kind in ("explore", "ask") and not ask_key
     with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
-            repo.record_run(top, target, "read", family="antigravity", **models) as ran:
+            repo.record_run(top, target, "ask" if kind == "ask" else "read",
+                            family="antigravity", **models) as ran:
+        for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
+            ran.setdefault(key, None)
         if ask_key:
             cwd = folder / "ask" / ask_key
         else:
@@ -570,6 +571,8 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
+    for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
+        ran.setdefault(key, None)
     refused_tools: list[str] = []
     message_id = None
     message_starts = [0]
@@ -743,20 +746,29 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
             level = options.get("thought_level", {}).get("currentValue")
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
-            usage: dict[str, int] = {}
+            usage: dict[str, int | None] = {
+                "inputTokens": None, "cachedReadTokens": None,
+                "outputTokens": None, "thoughtTokens": None,
+            }
             tokens: dict[str, int | None] = {}
 
             def ask(text: str) -> dict:
                 result = call("session/prompt", {
                     "sessionId": chat, "prompt": [{"type": "text", "text": text}],
                 })
-                for key, value in (result.get("usage") or {}).items():
-                    if isinstance(value, int):
-                        usage[key] = usage.get(key, 0) + value
-                cached = usage.get("cachedReadTokens", 0)
-                tokens.update(input_tokens=usage["inputTokens"] + cached if "inputTokens" in usage else None,
-                              cached_input_tokens=cached if usage else None, output_tokens=usage.get("outputTokens"),
-                              reasoning_output_tokens=usage.get("thoughtTokens"))
+                reported = result.get("usage")
+                for key in usage:
+                    value = reported.get(key) if isinstance(reported, dict) else None
+                    previous = usage[key]
+                    if type(value) is int:
+                        usage[key] = (previous if previous is not None else 0) + value
+                cached = usage["cachedReadTokens"]
+                input_tokens = usage["inputTokens"]
+                total_input = (input_tokens + cached
+                               if input_tokens is not None and cached is not None else input_tokens)
+                tokens.update(input_tokens=total_input,
+                              cached_input_tokens=cached, output_tokens=usage["outputTokens"],
+                              reasoning_output_tokens=usage["thoughtTokens"])
                 ran.update(tokens)
                 return result
 

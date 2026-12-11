@@ -1,6 +1,7 @@
 """The pinned Claude Agent SDK lives in its own Python environment, never in Forge's."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from forge import repo, sync
@@ -19,6 +20,30 @@ def sdk_env() -> Path:
 
 def python() -> Path:
     return sdk.python(sdk_env())
+
+
+def tokens(usage: dict) -> dict[str, int | None]:
+    reported = {key: count for key, count in usage.items() if type(count) is int}
+    total = reported.get("input_tokens")
+    if total is not None:
+        total += sum(reported.get(key, 0) for key in (
+            "cache_read_input_tokens", "cache_creation_input_tokens"))
+    return {"input_tokens": total, "cached_input_tokens": reported.get("cache_read_input_tokens"),
+            "output_tokens": reported.get("output_tokens"), "reasoning_output_tokens": None}
+
+
+def output(top: Path, item: str, ran: dict, event: dict) -> str:
+    if event.get("type") == "result":
+        ran.update(tokens(event.get("usage") or {}))
+        event = {**event, "usage": None}
+    return repo.claude_output(top, item, ran, event)
+
+
+@contextmanager
+def record_run(top: Path, item: str, kind: str, **fields):
+    with repo.record_run(top, item, kind, family="claude", **fields) as ran:
+        ran.update(tokens({}))
+        yield ran
 
 
 def sdk_problem() -> str:

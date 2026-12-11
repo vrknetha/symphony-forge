@@ -24,8 +24,7 @@ from openai_codex import ApprovalMode, Codex, Sandbox, api
 from openai_codex.client import CodexClient
 from openai_codex.errors import InvalidRequestError, JsonRpcError
 from openai_codex._run import _final_assistant_response_from_items
-from openai_codex.models import (ItemCompletedNotification, ThreadTokenUsageUpdatedNotification,
-                                 TurnCompletedNotification, UnknownNotification)
+from openai_codex.models import ItemCompletedNotification, TurnCompletedNotification, UnknownNotification
 from openai_codex.types import ReasoningEffort
 
 LOCK = threading.Lock()
@@ -78,7 +77,9 @@ class Client(CodexClient):
             # Resume reports the earlier turn's totals before this turn's notifications.
             # Rate-limit and compaction updates can repeat usage without a model response.
             self.usage_before_turn.setdefault((thread, turn), self.usage_by_thread.get(thread, {}))
-            self.usage_by_thread[thread] = params["tokenUsage"]["total"]
+            reported = {key: count for key, count in params["tokenUsage"]["total"].items()
+                        if type(count) is int}
+            self.usage_by_thread[thread] = {**self.usage_by_thread.get(thread, {}), **reported}
         # Settings receipts are thread-scoped, so the SDK's turn stream omits them.
         if (method == "thread/settings/updated" and isinstance(params, dict)
                 and self.speed_thread and params.get("threadId") == self.speed_thread):
@@ -306,29 +307,36 @@ def main() -> int:
                 emit(selection=selection)
             emit(turn=turn.id, requested_tier=tier, tier=client.received_tier,
                  model=selection["model"], fast_wanted=selection["fast_wanted"])
-            usage, items, busy = None, [], False
-            for event in turn.stream():
-                payload = event.payload
-                # warnings=False: the SDK's own models warn about their own union and enum fields.
-                params = (payload.params if isinstance(payload, UnknownNotification) else
-                          payload.model_dump(mode="json", by_alias=True, exclude_none=True,
-                                             warnings=False))
-                emit(event=event.method, params=params)
-                if isinstance(payload, ItemCompletedNotification):
-                    items.append(payload.item)
-                elif isinstance(payload, ThreadTokenUsageUpdatedNotification):
-                    before = client.usage_before_turn[(thread.id, turn.id)]
-                    usage = {key: count - before.get(key, 0)
-                             for key, count in params["tokenUsage"]["total"].items()}
-                elif isinstance(payload, TurnCompletedNotification):
-                    error = payload.turn.error
-                    busy = payload.turn.status.value == "failed" and overloaded(
-                        params["turn"].get("error") or {})
-                    emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
-                                "tier": client.received_tier})
-                    # The same final text as the SDK's TurnResult.final_response.
-                    emit(status=payload.turn.status.value, error=error and error.message,
-                         text=_final_assistant_response_from_items(items), usage=usage)
+            usage, items, busy = {}, [], False
+            try:
+                for event in turn.stream():
+                    payload = event.payload
+                    # warnings=False: the SDK's own models warn about their own union and enum fields.
+                    params = (payload.params if isinstance(payload, UnknownNotification) else
+                              payload.model_dump(mode="json", by_alias=True, exclude_none=True,
+                                                 warnings=False))
+                    emit(event=event.method, params=params)
+                    if isinstance(payload, ItemCompletedNotification):
+                        items.append(payload.item)
+                    elif event.method == "thread/tokenUsage/updated":
+                        before = client.usage_before_turn[(thread.id, turn.id)]
+                        usage.update({key: count - before.get(key, 0)
+                                      for key, count in params["tokenUsage"]["total"].items()
+                                      if type(count) is int})
+                    elif isinstance(payload, TurnCompletedNotification):
+                        error = payload.turn.error
+                        busy = payload.turn.status.value == "failed" and overloaded(
+                            params["turn"].get("error") or {})
+                        emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
+                                    "tier": client.received_tier})
+                        # The same final text as the SDK's TurnResult.final_response.
+                        emit(status=payload.turn.status.value, error=error and error.message,
+                             text=_final_assistant_response_from_items(items), usage=usage)
+                        usage = {}
+            finally:
+                if usage:
+                    emit(status="failed", text=_final_assistant_response_from_items(items),
+                         usage=usage)
             if attempt == 0 and not ephemeral:
                 # Drain turn events before another request so live progress cannot wait on it.
                 try:
