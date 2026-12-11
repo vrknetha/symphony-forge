@@ -420,9 +420,9 @@ def init(args: argparse.Namespace) -> None:
         if not (top / rel).exists():  # init never overwrites a file that is already there
             sync.write_file(top, rel, text)
     cfg = repo.config(top)
-    sync.write(top, cfg)
+    written = sync.write(top, cfg)
     # The one first commit holds the scaffold and the sync output. The git hooks go in after it.
-    repo.commit_state("Set up Forge", *scaffold, *sync.files(top, cfg), top=top)
+    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *sync.files(top, cfg), *written]), top=top)
     repo.git("push", "-q", "-u", "origin", branch, cwd=top)
     repo.git("remote", "set-head", "origin", branch, cwd=top)
     sync.install_shims(top, cfg)

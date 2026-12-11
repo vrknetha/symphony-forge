@@ -6,6 +6,7 @@ read through git and never run, imported or checked out.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -38,7 +39,24 @@ REFUSALS = {
 }
 CODE_LIMIT = 5
 WORKFLOW_PATH = ".github/workflows/forge.yml"
+CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
+CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
+CI_SETUP = """\
+name: Client CI setup
+description: Set up tools and run client checks
+runs:
+  using: composite
+  steps:
+  - run: ':'
+    shell: bash
+"""
+WORKFLOW_DIGEST = "# Generated workflow digest: "
 REVIEW_WORKFLOW_PATH = ".github/workflows/forge-review.yml"
+
+
+def workflow_digest(body: str) -> str:
+    return WORKFLOW_DIGEST + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
 WORKFLOW = """\
@@ -808,6 +826,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
+    setup = "" if source else CI_SETUP_STEP
+    test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
     template = template.replace("      - run: <test>\n",
         "      - run: <test>\n        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
@@ -823,9 +843,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 """ if not source else "")
                 .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
-                .replace("<browser-packages>", browser_packages.replace(
+                .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
-                .replace("<full-browser-packages>", browser_packages.replace("<reuse-condition>", ""))
+                .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -877,6 +897,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
+    if not source:
+        header, _, body = workflow.partition("\n")
+        workflow = f"{header}\n{workflow_digest(body)}\n{body}"
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
                    "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
@@ -892,6 +915,33 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
             ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
                 .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+
+
+def workflow_entries(text: str) -> dict:
+    # GitHub Actions uses YAML 1.2. Keep scalars as text instead of reading "on" as a boolean.
+    from yaml import BaseLoader, YAMLError, load
+
+    try:
+        return (load(text, Loader=BaseLoader) or {}).get("jobs", {})
+    except YAMLError as problem:
+        # The parser's error can include workflow contents.
+        raise ValueError("invalid workflow YAML") from problem
+
+
+def removed_entries(current: dict, replacement: dict, generated: dict) -> list[str]:
+    removed = []
+    for job_id, job in current.items():
+        if job_id not in replacement and job_id not in generated:
+            removed.append(job.get("name") or job_id)
+        old_steps = generated.get(job_id, {}).get("steps", [])
+        new_steps = replacement.get(job_id, {}).get("steps", [])
+        steps = job.get("steps", [])
+        for index, step in enumerate(steps, 1):
+            # Use the full step, so a client edit to a generated step also counts.
+            if steps[:index].count(step) > max(old_steps.count(step), new_steps.count(step)):
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                removed.append(f"{job_id} / {name}")
+    return removed
 
 
 def pr_check(args: argparse.Namespace) -> int:
