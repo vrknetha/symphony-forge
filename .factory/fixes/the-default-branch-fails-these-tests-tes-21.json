@@ -11,7 +11,7 @@
   "done_when": "These tests pass on the default branch: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -55,7 +55,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T01:20:00.219310+00:00",
@@ -83,12 +83,23 @@
       "at": "2026-12-11T01:40:36.187203+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-11T02:23:34.171193+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-11T01:40:36.187203+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_runner_moves_approved_work_to_merge.py",
-    "wait_id": "668e7295-2292-4306-ba72-64f8b48079a2"
+    "reason": "Owner OK: change src/forge/runner.py even though another open task owns it; keep fixes launched as ready in place until they finish",
+    "wait_id": "668e7295-2292-4306-ba72-64f8b48079a2",
+    "worker_round": 2
   },
   "stuck": {
     "close": "191a6acb-cd78-4c72-ba3f-b90710e0d698",
@@ -98,7 +109,11 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "3b1a60f7143119d56b4a67b2"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
   "worker": "codex"
 }
