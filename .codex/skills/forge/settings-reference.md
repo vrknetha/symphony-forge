@@ -308,6 +308,8 @@ default. New repos get this guide at setup. Existing repos get it with upgrade o
 
 ## Worker models and routing
 
+Before changing a default, [compare builders on a past fix](#compare-builders-on-a-past-fix).
+
 See [worker steering and session recovery](run-reference.md#steering-a-codex-worker) for questions, notes and resume errors.
 
 `--tool` saves the builder for that item, including later rounds started by the background
