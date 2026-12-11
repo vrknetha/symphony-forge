@@ -1,0 +1,24 @@
+{
+  "base": "4be91edf04278d13e1892743e0317e187edb3a0f",
+  "branch": "fix/codex-reviews-on-linux-ssh-machines-can",
+  "done_when": "After upgrading Forge, a Linux SSH review can read and cite an unchanged file inside the read-only sandbox, and close names the verified cause if the same launch failure recurs.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "tests/test_ssh_review_round.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T14:26:13.881652+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Codex reviews on Linux SSH machines can stop before reading unchanged files, and close can report an incomplete review without naming the cause."
+}
