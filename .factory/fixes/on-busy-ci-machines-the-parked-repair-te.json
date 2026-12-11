@@ -1,6 +1,13 @@
 {
   "base": "fc536a7ac4cd844a5ee2e4c588bdf5e15cf61bae",
   "branch": "fix/on-busy-ci-machines-the-parked-repair-te",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2638b-db35-7e42-9f37-67a09d8241b3",
+    "head": null,
+    "start": "0bce292eef75828292a23d1c63d62b0bd6e7f4c8"
+  },
   "done_when": "The three reported cases pass repeatedly under load by waiting for observable runner outcomes while preserving the retry timing, branch release, manual stop, and branch and index checks.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
