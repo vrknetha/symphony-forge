@@ -1088,6 +1088,11 @@
       "key": "FORGE-TESTCPU-1",
       "title": "Run Forge\u2019s full test suite with less CPU time",
       "order": 137
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
+      "order": 140
     }
   ],
   "epics": [
