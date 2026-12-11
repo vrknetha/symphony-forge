@@ -706,6 +706,28 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                      "          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}\n")
     full_npm_cache = npm_cache.replace("        if: steps.parent-tests.outputs.reuse != 'true'\n", "")
     full_triggers = "  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\n" if full_run else ""
+    cpu_sample = cpu_report = test_id = ""
+    if source and test_runner.startswith("ubuntu-"):
+        # Aggregate user, nice, system, IRQ and soft IRQ ticks across all runner CPUs.
+        active_ticks = "awk '/^cpu / { printf \"%.0f\\n\", $2 + $3 + $4 + $7 + $8 }' /proc/stat"
+        cpu_sample = f"""\
+      - name: Sample runner CPU
+        shell: bash
+        run: |
+          start_ticks=$({active_ticks})
+          echo "FORGE_START_CPU_TICKS=$start_ticks" >> "$GITHUB_ENV"
+"""
+        test_id = "        id: full-test\n"
+        cpu_report = f"""\
+      - name: Report runner CPU
+        if: success() || steps.full-test.outcome == 'failure'
+        shell: bash
+        run: |
+          end_ticks=$({active_ticks})
+          ticks_per_second=$(getconf CLK_TCK)
+          awk -v ticks="$((end_ticks - FORGE_START_CPU_TICKS))" -v hz="$ticks_per_second" \\
+            'BEGIN {{ printf "%.2f CPU seconds\\n", ticks / hz }}' >> "$GITHUB_STEP_SUMMARY"
+"""
     full_suite = ("\n  full-suite:\n"
                   "    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'\n"
                   "    name: Full test suite\n"
@@ -724,6 +746,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "<containers>      GH_TOKEN: ${{ github.token }}\n"
                   "    timeout-minutes: 60\n"
                   "    steps:\n"
+                  "<cpu-sample>"
                   "      - uses: actions/checkout@v7\n"
                   "        with:\n"
                   "          fetch-depth: 0\n"
@@ -735,7 +758,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "<full-npm-cache><full-node>      - run: <full-install>\n"
                   "<full-browser-packages>"
                   "      - run: forge test --full\n"
-                  "<full-timings>"
+                  "<full-test-id><full-timings>"
                   "\n  full-suite-result:\n"
                   "    needs: full-suite\n"
                   "    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)\n"
@@ -843,6 +866,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 """ if not source else "")
                 .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
+                .replace("<cpu-sample>", cpu_sample)
+                .replace("<full-test-id>", test_id)
                 .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
                 .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
@@ -867,6 +892,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                     "        env:\n"
                     "          FORGE_MAP_OUTPUT: ${{ runner.temp }}/forge-function-traces\n"
                     "          PYTEST_ADDOPTS: ${{ github.event_name == 'schedule' && '--durations=0 --store-durations --clean-durations' || '--durations=0' }}\n"
+                    "<cpu-report>"
                     "      - uses: actions/upload-artifact@v4\n"
                     "        if: success() && hashFiles('src/forge/function_map.py') != ''\n"
                     "        with:\n"
@@ -880,6 +906,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                     "          path: .test_durations\n"
                     "          include-hidden-files: true\n"
                     "          retention-days: 7\n") if source else "")
+                .replace("<cpu-report>", cpu_report)
                 .replace("<node>", node)
                 .replace("<full-node>", full_node)
                 .replace("<full-install>", "uv tool install ." if source
