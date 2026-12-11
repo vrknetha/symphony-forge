@@ -6,6 +6,7 @@ coverage rebuilds old records separately; it does not cover this upgrade path.
 Use the real command and a GitHub edge fake, with no production seam.
 """
 
+import json
 import os
 import re
 import shutil
@@ -22,6 +23,7 @@ from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import History
+from test_board_counts import github
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
@@ -30,7 +32,7 @@ from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_board_server import (
-    assert_released_history, assert_released_http, capture_board, live,
+    assert_released_history, assert_released_http, capture_board, get, live,
     released_story_and_fix,
 )
 from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
@@ -47,6 +49,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     release_clock = "2026-11-20T12:00:00+00:00"
     with monkeypatch.context() as fixture_time:
         fixture_time.setenv("FORGE_NOW", release_clock)
+        merged_url = "https://github.com/acme/shop/pull/321"
+        github(upgrade.env, [{
+            "number": 321, "state": "MERGED", "headRefName": "old-archive",
+            "title": "Keep an archive", "url": merged_url, "mergedAt": "2026-11-19T12:00:00+00:00",
+            "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
+        }])
         doc, tag = released_story_and_fix(
             upgrade.repo, monkeypatch, key="ARCHIVE", tag="v9.0.0")
         approved_plan = subprocess.check_output(
@@ -169,6 +177,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
         with live(upgrade.repo, command=installed) as url:
             assert assert_released_http(url, "ARCHIVE", tag, approved_plan) == before
+            status, _, data = get(url, "/board.json?page=insights")
+            assert status == 200
+            groups = json.loads(data)["team"]["heaviest_merges"]["groups"]
+            assert any(row["url"] == merged_url and row["tokens"] == 1250
+                       for group in groups for row in group["rows"])
     item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
     upgrade.env.open_pr("")
     upgrade.env.reviews(CLEAN)
