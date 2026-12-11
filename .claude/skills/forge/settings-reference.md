@@ -7,7 +7,7 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 
 | The human says | Run |
 |---|---|
-| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>]` runs one read-only turn in an agent place. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. Effort applies to this turn. Gemini defaults to high. |
+| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` continues the last conversation in the same checkout and model family. Use `--new` or switch model families to start fresh. Every ask is read-only. |
 | "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
 | "I've amended a plan" | Commit the story plan and record for the runner. For a spec or decision, use `forge read <slug>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --kind <kind> --slug <name>` |
@@ -334,14 +334,15 @@ and any question. Forge sets these for each thread, including resumed threads; n
 
 For a code question that needs a read across many files, use the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`.
-To ask Codex, Claude or Gemini (for example a stronger model or a second opinion), run `forge ask "<question>" [--model <model>] [--effort <level>]`.
+To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
+Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
+Switch model families to start a fresh conversation in the selected family.
+Every ask runs one read-only turn in an agent place and prints the answer.
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
 Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
 Gemini asks use high when neither the flag nor the chosen entry sets effort.
-Follow-up questions resume in the same checkout and model family. Use `--new` to start fresh.
-It runs one read-only turn in an agent place and prints the answer.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
