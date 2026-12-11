@@ -1,6 +1,13 @@
 {
   "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
   "branch": "fix/openai-is-rolling-out-gpt-6-3-astra-in-c",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a266bf-e7ca-7860-bc5b-05f3b38e3b75",
+    "head": null,
+    "start": "59d5bb85771bf083c38c67ee3f565867fb32d906"
+  },
   "done_when": "A Forge Codex run completes on gpt-6.3-astra when selected in either forge.toml or forge.local.toml, and the release notes explain how new and upgrading clients can opt in while keeping their current defaults.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
