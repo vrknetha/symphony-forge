@@ -32,6 +32,17 @@
       "item": "agents-can-commit-comments-that-silently",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/brief.md\tShortening api-types-move in brief.md breaks test_gencommit_guide",
+      "kind": "edge",
+      "path": "src/forge/templates/brief.md",
+      "line": 409,
+      "text": "Shortening api-types-move in brief.md breaks test_gencommit_guide",
+      "from": "review",
+      "item": "agents-can-commit-comments-that-silently",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
