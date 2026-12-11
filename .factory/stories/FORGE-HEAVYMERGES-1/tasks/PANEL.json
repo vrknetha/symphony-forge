@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-HEAVYMERGES-1-PANEL",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T17:07:04.158997+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
