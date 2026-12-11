@@ -1,6 +1,13 @@
 {
   "base": "3d5f730c550645cab76d9aaa65bb19c9bb08ec0a",
   "branch": "fix/forge-s-defaults-spend-more-on-claude-co",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26316-b7a3-7a13-a231-3fe38f5f6349",
+    "head": null,
+    "start": "c6652e534cd86691498eedbe62381f6797f48fc0"
+  },
   "done_when": "Fresh and unconfigured runs use claude-sonnet-5-5 at high effort for Claude code reviews and design builds, and gpt-6.2-sol at medium effort for Codex plan cold reads, while new clients\u2019 Codex code reviews stay at high effort, upgrades preserve existing model settings, and the guides match.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
