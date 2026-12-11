@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_runner_recovers_by_itself.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T07:54:14.300157+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T07:54:37.746287+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ce35c4fdd365f2c3831ff7d4a2c3f1ac05f10af9",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The test can let the repair run before the runner records that the held branch is waiting, which can produce an owner stop and make unrelated pull requests fail."
+  "why": "The test can let the repair run before the runner records that the held branch is waiting, which can produce an owner stop and make unrelated pull requests fail.",
+  "worker": "codex"
 }
