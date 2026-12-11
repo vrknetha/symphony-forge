@@ -131,7 +131,7 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
-QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft,isCrossRepository"
 NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
@@ -273,8 +273,10 @@ def _read_cached(top: Path, name: str, fetch: Any, *, stale: bool, seconds: floa
     return data
 
 
-def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str = "1000") -> list[Item] | None:
-    done = repo.run("gh", "pr", "list", "--state", state, "--limit", limit, "--json", fields, *args, cwd=top)
+def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str = "1000",
+             timeout: float | None = None) -> list[Item] | None:
+    done = repo.run("gh", "pr", "list", "--state", state, "--limit", limit, "--json", fields, *args,
+                    cwd=top, timeout=timeout)
     try:
         rows = json.loads(done.stdout) if done.returncode == 0 else None
     except ValueError:
@@ -286,12 +288,35 @@ def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Fu
     open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
     opened = pool.submit(_listing, top, "open", fields=open_fields)
     github = pool.submit(prs, top, fresh=True, open_read=opened,
-                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+                         merged_fields=(NUMBERS_MERGED if numbers else "headRefName") + ",isCrossRepository")
 
     def checks() -> list[Item]:
         return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
 
     return github, pool.submit(checks)
+
+
+def recovery_pr_history(top: Path, branch: str) -> list[Item] | None:
+    """Check the exact branch beyond the board's recent history. None means incomplete."""
+    if not shutil.which("gh"):
+        return None
+    rows = _listing(top, "all", "--head", branch, fields="headRefName,state,isCrossRepository", timeout=10)
+    if rows is None or len(rows) >= 1000 or any(
+            row.get("state") not in ("OPEN", "CLOSED", "MERGED")
+            or type(row.get("isCrossRepository")) is not bool for row in rows):
+        return None
+    return [row for row in rows if row.get("headRefName") == branch and not row["isCrossRepository"]]
+
+
+def queue_listing(top: Path, state: str, fields: str) -> list[Item]:
+    if not shutil.which("gh"):
+        return []
+    return [row for row in _listing(top, state, fields=fields) or [] if isinstance(row.get("headRefName"), str)]
+
+
+def same_repo_branches(rows: list[Item]) -> set[str]:
+    return {row["headRefName"] for row in rows if row.get("isCrossRepository") is not True
+            and isinstance(row.get("headRefName"), str)}
 
 
 def cached_prs(top: Path) -> Item | None:

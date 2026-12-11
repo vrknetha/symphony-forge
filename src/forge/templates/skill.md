@@ -38,6 +38,9 @@ Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
 Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
 Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
+Forge also finds work from other checkouts, published branches, pull requests, and saved starts.
+An early plan waits for a checkout before it can offer a part to build.
+If a cleanup record needs attention, keep the folders in place while you check the record.
 If a plan removes a started part, `forge next` names its branch once. The part releases its files.
 The owner decides when to delete the branch. If `forge next` names another coordinator, use one chat to coordinate the repo.
 
