@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/init.py",
     "src/forge/review_skip.py",
@@ -28,13 +29,25 @@
     "tests/test_upgrade_codex_review_models.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T20:45:46.569516+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T20:47:32.092104+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "058f0b71bfe55057a8a2cd28462a58674ecc5f9e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge still defaults new Codex work to gpt-6.2-sol, so new repos would miss the owner\u2019s choice of gpt-6.3-astra at medium effort."
+  "why": "Forge still defaults new Codex work to gpt-6.2-sol, so new repos would miss the owner\u2019s choice of gpt-6.3-astra at medium effort.",
+  "worker": "codex"
 }
