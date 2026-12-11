@@ -42,6 +42,8 @@ supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
 
+Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
+
 In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
 Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
 run `uv run --frozen forge sync` and stage the refreshed entries before committing.
