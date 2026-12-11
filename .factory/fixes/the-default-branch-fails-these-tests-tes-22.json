@@ -13,8 +13,75 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 857,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: regression test for ready-work scan fetch failure",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 857,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Sibling _ready_for_human calls still crash the runner on a git fetch failure",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f91c7df6da40ff7931dbcad51b7bffb283a3ed1c5dd26ebe54d453b61f5ce0ec",
+    "changed": "efe3d082f93d3d8d34b4b215e90bdac588633a19b0b7df5484771dbd0b240f0a",
+    "commit": "d3334fd661c00460072a9f77e8cce3f83de12661",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - reverting or breaking the new fetch-failure handler in runner.py still lets the cited proof test pass.\nThe branch adds fetch-failure recovery around `land.ready_items(top, \"\")` at `src/forge/runner.py:855-865`, but changes no test files and cites only `(reuse)` of `tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[outside_current_items]`. In `tests/test_runner_moves_approved_work_to_merge.py:586-660`, that case injects no `git fetch` failure during the runner's ready-work scan, so lines `857-865` do not run unless a background fetch happens to collide by chance; reverting lines `855-865` or breaking the `except` block still lets the test pass. No other test covers a fetch failure inside `land.ready_items` (`tests/test_runner_keeps_work_moving.py:151-208` has only one local item, and `tests/test_runner_recovers_by_itself.py:131-149` injects a fetch failure only in the child `forge land` process). Add a deterministic regression test (for example, extending `test_8_ready_changes_keep_their_place_in_the_runner` or `test_2_runner_checks_for_work_and_reloads_changed_code`) that fails a runner `git fetch -q origin main` during `land.ready_items` with a ref-lock error while a child `forge land` is running, fails on the pre-fix code, and passes once the runner retries and collects the child merge.",
+        "file": "src/forge/runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 857,
+        "priority": "P1",
+        "title": "Gate: regression test for ready-work scan fetch failure",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a human-merge repo with a parked ready item not yet in `polling` runs another item in the runner and collides on `git fetch`.\nOnly `land.ready_items(top, \"\")` at `src/forge/runner.py:855-865` catches `subprocess.CalledProcessError` from `git fetch`, leaving the sibling callers of `close.merger` in the same `run_pass` loop unguarded. `_ready_for_human(top, item, tree, state)` (`src/forge/runner.py:410-411`), called at `src/forge/runner.py:767` and `src/forge/runner.py:900`, calls `close.merger(top, state)` (`src/forge/close.py:684-686`) -> `repo.merge_setting(top)` (`src/forge/repo.py:603-606`) -> `repo.default_config(top)` (`src/forge/repo.py:581-585`), which runs the same `repo.git(\"fetch\", \"-q\", \"origin\", default, cwd=top)`. On a `merge = \"human\"` repository (the default), any parked ready item not in the runner's in-memory `polling` dict\u2014such as after a runner restart or reload, or for a parked ready item older than 7 days outside `current_items`\u2014triggers that unguarded `git fetch` on every pass while a child `forge land` is running; a concurrent ref-lock collision or transient remote outage raises an unhandled `CalledProcessError` and crashes the runner before it collects child results. Route `_ready_for_human`'s fetch failures through the same repository-retry handling as `land.ready_items`.",
+        "file": "src/forge/runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 857,
+        "priority": "P1",
+        "title": "Sibling _ready_for_human calls still crash the runner on a git fetch failure",
+        "work": 1
+      }
+    ],
+    "id": "528fcaf7-7f4e-491a-995d-147ade400e8b",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T10:06:09.922705+00:00",
@@ -24,6 +91,10 @@
       "at": "2026-12-11T10:07:50.450247+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T10:25:36.211927+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
