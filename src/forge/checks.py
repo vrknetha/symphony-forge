@@ -113,7 +113,7 @@ def _notice(message: str) -> None:
 
 def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
     """A check removal travels alone, apart from its records and synced check guidance."""
-    from forge import prcheck, review, story, sync
+    from forge import fullrun, prcheck, review, story, sync
 
     after = story.show(top, head, "forge.toml")
     landed = story.show(top, f"origin/{default}", "forge.toml")
@@ -128,7 +128,7 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
         return None
     files = repo.git("diff", "--name-only", "--no-renames", "-z",
                      base, head, cwd=top).split("\0")
-    workflows = (prcheck.WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
+    workflows = (prcheck.WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH, fullrun.FALLBACK_PATH)
     others = [path for path in files if path and path not in ("forge.toml", *workflows)
               and not path.startswith(review.BOOKKEEPING)]
     affected_workflows = [workflow for workflow in workflows if workflow in files]
@@ -138,9 +138,12 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
         if sync_agents and sync.synced(top, cfg, base, head, ["AGENTS.md"]):
             others.remove("AGENTS.md")
         if affected_workflows:
-            shipped = prcheck.ships(top, cfg)
+            shipped = {**prcheck.ships(top, cfg), **fullrun.ships(top, cfg)}
             for workflow in affected_workflows:
-                if story.show(top, head, workflow) != shipped.get(workflow):
+                expected = shipped.get(workflow)
+                if workflow == fullrun.FALLBACK_PATH and expected == "":
+                    expected = None
+                if story.show(top, head, workflow) != expected:
                     others.append(workflow)
     for config in (old, new):
         for key in ("checks", "test_place"):
