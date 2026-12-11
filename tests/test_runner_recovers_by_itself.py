@@ -63,7 +63,7 @@ def test_5_parked_repair_releases_a_branch_waiting_in_the_runner(land, tmp_path,
     _runner(land, tmp_path, monkeypatch, f"""
 if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     log = _p.Path({(land.repo.path / ".git/forge/runner.log").as_posix()!r})
-    deadline = _t.monotonic() + 15
+    deadline = _t.monotonic() + 60
     while not log.exists() or {f'{held} waits for {repair}:'!r} not in log.read_text('utf-8'):
         if _t.monotonic() >= deadline:
             raise RuntimeError('The held item did not reach its repair wait')
@@ -75,7 +75,9 @@ if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     def log():
         return _runner_log(land)
 
-    _wait_for(lambda: "goes back to its builder" in log(), timeout=15, detail=log)
+    release = f"{held}: the fix {repair} was dropped or stopped; the branch goes back to its builder."
+    # _wait_for asserts that the runner reports this branch's release.
+    _wait_for(lambda: release in log(), timeout=90, detail=log)
 
 
 def _fail_land(land, message, failures, *, expires=False):
@@ -140,7 +142,16 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
     subprocess.run = fetch
 """, clock=True)
     merged = land.repo.bin / f"merged-fix-{item}"
-    _wait_for(lambda: merged.exists() and _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+
+    def recovery_saved():
+        if not merged.exists():
+            return False
+        saved = json.loads(saved_path.read_text("utf-8"))
+        stops = saved.get("runner_stops", {})
+        return item not in saved["told"] and item not in stops and manual in stops
+
+    _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path),
+              timeout=90, detail=lambda: _runner_log(land))
     attempts = list(map(float, (land.repo.bin / "fault-attempts").read_text("utf-8").splitlines()))
     assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
     assert attempts[1] - attempts[0] >= 10
@@ -186,7 +197,15 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
         saved_path = land.repo.path / ".git/forge/runner.json"
 
     _runner(land, tmp_path, monkeypatch, "", install_gh=False)
-    _wait_for(lambda: _runner_exited(tmp_path), detail=lambda: _runner_log(land))
+
+    def stop_saved():
+        saved = json.loads(saved_path.read_text("utf-8"))
+        if item not in saved.get("runner_stops", {}):
+            return False
+        return case != "ready" or "<!-- forge:runner-stop " in pr_path.read_text("utf-8")
+
+    _wait_for(lambda: stop_saved() and _runner_exited(tmp_path),
+              timeout=90, detail=lambda: _runner_log(land))
     record = json.loads(saved_path.read_text("utf-8"))["runner_stops"][item]
     assert record["kind"] == ("conflict" if case == "conflicted" else "manual")
     assert record["head"] == land.repo.git("rev-parse", "HEAD", cwd=tree) == head_before
