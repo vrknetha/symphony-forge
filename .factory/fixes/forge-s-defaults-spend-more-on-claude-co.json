@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/init.py",
     "src/forge/repo.py",
@@ -25,13 +26,25 @@
     "tests/test_reviews_use_repository_tool.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.291400+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T03:12:40.777630+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "189541805d1ed2a600422c2e0a36732818db085c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge\u2019s defaults spend more on Claude code reviews, Claude design and frontend builds, and Codex plan cold reads than this week\u2019s token data supports."
+  "why": "Forge\u2019s defaults spend more on Claude code reviews, Claude design and frontend builds, and Codex plan cold reads than this week\u2019s token data supports.",
+  "worker": "codex"
 }
