@@ -1,6 +1,28 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/plan_scope.py\tvalidate_after suppresses cold-read warnings for malformed pending dependency plans\tforge-rejects-dependencies-whose-target",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 144,
+      "text": "validate_after suppresses cold-read warnings for malformed pending dependency plans",
+      "from": "blocking",
+      "item": "forge-rejects-dependencies-whose-target",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tA roadmap story with no saved plan uses the waiting queue's unnamed fix label.",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 77,
+      "text": "A roadmap story with no saved plan uses the waiting queue's unnamed fix label.",
+      "from": "worker",
+      "item": "forge-rejects-dependencies-whose-target",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_pending_story_dependencies.py\tNot done: Forge accepts an After entry for a part or bare story key before the target plan is approved and waits for required merges\tforge-rejects-dependencies-whose-target",
       "kind": "bug",
       "path": "tests/test_pending_story_dependencies.py",
