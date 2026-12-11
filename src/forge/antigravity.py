@@ -559,6 +559,8 @@ def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
          exact_effort: bool = False) -> dict:
+    for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
+        ran.setdefault(key, None)
     with _profile_lock(again):
         return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
                      again=again, ran=ran, resume=resume, group=group, probe=probe,
@@ -571,8 +573,6 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
     questions, chunks = [], []
     kind = ran.pop("model_kind", "build")
-    for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
-        ran.setdefault(key, None)
     refused_tools: list[str] = []
     message_id = None
     message_starts = [0]
