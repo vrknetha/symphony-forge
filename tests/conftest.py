@@ -1,7 +1,8 @@
 """The test harness: a temp repo with a bare remote, a stub gh, and hook payload builders.
 
-Tests drive the real `forge` command and look only at its output, git, the files a
-human reads and the calls the stubs recorded (spec criterion 4).
+Subprocess tests drive the real `forge` command and check its output, git, files a
+human reads and calls the stubs recorded (spec criterion 4). Pure scoring tests
+can import from `forge.score` and check deterministic return values.
 """
 from __future__ import annotations
 
