@@ -1,6 +1,13 @@
 {
   "base": "d8061a3c2c1651e16315fa5585e5be610861de5b",
   "branch": "fix/agents-can-commit-comments-that-silently",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26537-41b9-7d22-97c3-ce50d446613a",
+    "head": null,
+    "start": "ae457abfdeac38c236db0c452496f1ef647e72a8"
+  },
   "done_when": "In new and upgraded clients, the hook checks only staged added lines and reports the file and line for every listed suppression without a reason and every new module-boundary suppression even with a reason, using the rules documented in brief.md.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
