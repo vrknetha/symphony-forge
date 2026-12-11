@@ -661,10 +661,14 @@ If that round fails or is interrupted, answer again with `--note`; the question 
 
 For a quick read-only question about this checkout, hand it to the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`; no separate Forge command is needed.
-Run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` for a read-only
-question. Follow-up questions resume the conversation in the same checkout and model family.
-Use `--new` to start fresh. Without a matching `[models.ask]` entry, Forge uses the
-selected family's `[models.lite]` settings. The model and effort flags apply to one question.
+To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
+Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
+Switch model families to start a fresh conversation in the selected family.
+Every ask runs one read-only turn in an agent place and prints the answer.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` settings.
+The model and effort flags apply to one question.
+
+`forge init` installs the guidance for new repos. For an existing repo, run `forge sync` after the upgrade to refresh the guidance.
 
 New repos get explore on Claude with `claude-haiku-5-5` at high effort and on Codex with the
 initial lite settings. Upgrading and syncing an existing repo preserves its settings: without
