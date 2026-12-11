@@ -1,0 +1,21 @@
+{
+  "base": "86d83332944cd50cf1f8b006e0ec3fc28a151faa",
+  "branch": "fix/the-test-waits-for-the-marker-to-exist-a",
+  "done_when": "Repeated term-fetch runs pass the existing retry and lock-release checks without a JSON decode error.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_interrupted_work_reports_retry.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T13:20:53.906642+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The test waits for the marker to exist and immediately parses it, which can catch the stub before it finishes writing the process ID."
+}
