@@ -130,7 +130,9 @@ if os.environ.get("PAUSE_WITHDRAW_CLOSE") and args[:4] == ["pr", "list", "--head
     assert "Released close for withdrawal test" in output, output
 
     start_tags = tuple(f"refs/tags/forge-{kind}/{branch}" for kind in ("start", "plan"))
-    # A published plan tag can survive from a previous clone.
+    # Starting directly from the approved plan does not need a plan tag.
+    # Add one to exercise withdrawal of a part that has both tags.
+    client_repo.git("update-ref", start_tags[1], f"story/{STORY}")
     client_repo.git("push", "-q", "origin", start_tags[1])
     for tag in start_tags:
         assert client_repo.git("rev-parse", "--verify", tag)

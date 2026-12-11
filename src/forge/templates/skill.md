@@ -39,8 +39,8 @@ Use plain `forge next` for current GitHub status.
 Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
 Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
 A part removed from the plan frees its files. `forge next` names its branch once.
-Add missing After entries first so the runner waits. `forge task withdraw <KEY>/<TASK>` saves the part and frees its files.
-If `forge next` names another coordinator, use one chat for the repo.
+Add missing After entries first so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
+If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 You can start ideas and continue work in Claude Code, Codex or Antigravity.
 
