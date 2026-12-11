@@ -1,0 +1,21 @@
+{
+  "base": "fc536a7ac4cd844a5ee2e4c588bdf5e15cf61bae",
+  "branch": "fix/on-busy-ci-machines-the-parked-repair-te",
+  "done_when": "The three reported cases pass repeatedly under load by waiting for observable runner outcomes while preserving the retry timing, branch release, manual stop, and branch and index checks.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_runner_recovers_by_itself.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T05:20:03.104339+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "On busy CI machines, the parked-repair test can run out of time waiting for the release, and the stop tests can reach their assertions before the runner has finished saving its results."
+}
