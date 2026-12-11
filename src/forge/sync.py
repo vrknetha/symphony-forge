@@ -945,7 +945,7 @@ def upgrade_review_models(text: str) -> tuple[str, list[str]]:
             name += ".codex"
         if entry.get("model") != "gpt-6.1-terra":
             continue
-        text = _set_review_value(text, data, entry, "model", "gpt-6.2-sol")
+        text = _set_review_value(text, data, entry, "model", "gpt-6.3-astra")
         text = _set_review_value(text, data, entry, "effort", "high")
         changed.append(name)
     return text, changed
@@ -995,18 +995,16 @@ def sync(args: argparse.Namespace) -> None:
     text = settings.read_bytes().decode("utf-8")
     item = repo.current_branch(top).removeprefix("fix/")
     migrated = []
-    if item.startswith(upgrade.PREFIX) and upgrade.made(
-            item, repo.read_state(item, top) or {}, cfg["version"]):
+    upgrading = item.startswith(upgrade.PREFIX) and upgrade.made(
+        item, repo.read_state(item, top) or {}, cfg["version"])
+    if upgrading:
         try:
             edited, migrated = upgrade_review_models(text)
         except ValueError as exc:
             repo.refuse(REFUSALS["cant_merge"], path="forge.toml", problem=str(exc))
         if migrated:
             settings.write_bytes(edited.encode("utf-8"))
-            text, cfg = edited, repo.config(top)
-            for name in migrated:
-                print(f"Set {name} to gpt-6.2-sol at high effort in forge.toml.", flush=True)
-    raw_config = tomllib.loads(text)
+            cfg = repo.config(top)
     if (cfg.get("reviews") == "codex" or cfg["tools"] == "both"
             or cfg["tools"] == "codex" and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
         if codex.sdk_problem():
@@ -1015,15 +1013,12 @@ def sync(args: argparse.Namespace) -> None:
             or cfg["tools"] == "claude" and shutil.which("codex")):
         if claude_sdk.sdk_problem():
             claude_sdk.install()
-    uses_codex_default = raw_config.get("tools", repo.DEFAULTS["tools"]) != "claude" and any(
-        not repo.models(raw_config, kind, "codex")
-        for kind in ("build", "fix", "lite", "explore", "design"))
-    if uses_codex_default or any(repo.models(raw_config, kind, "codex").get("model") == "gpt-6.1-sol"
-           for kind in raw_config.get("models", {})):
-        unchanged = "" if migrated else "Your model settings stay the same. "
-        print("New repos use gpt-6.2-sol for Codex work. " + unchanged +
-              "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
-              "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
+    if upgrading and tomllib.loads(repo.git("show", "HEAD:forge.toml", cwd=top)).get("version") != cfg["version"]:
+        migrated_note = " Forge changed the Terra review settings to Astra at high effort." if migrated else ""
+        print("New repos use GPT-6.3 Astra for Codex work." + migrated_note +
+              ' To switch your other Codex settings, set model = "gpt-6.3-astra" and '
+              'effort = "medium" in forge.toml. Use effort = "high" for reviews and plan reads.',
+              flush=True)
     guide = read(top / ".claude/skills/forge/SKILL.md")
     if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
         guide = read(top / release_notes.GUIDE)

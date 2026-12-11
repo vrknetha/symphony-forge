@@ -1,4 +1,4 @@
-"""Workers, fixes and design use GPT-6.2 Sol. New Codex reads use Sol medium and reviews use Sol high.
+"""New repos use Astra medium for Codex work and Astra high for reads and reviews.
 New Claude review settings use Sonnet high; existing repository settings remain unchanged.
 
 Sign-off defaults, the light prototype review and the SDK install are proven by their own tests:
@@ -11,19 +11,21 @@ from test_setup import _fresh_client
 
 STORY = "FIX-GPT-6-1-SOL-IS-OUT-AND-ABOUT-40-CHEAPER"
 NEW = "gpt-6.2-sol"
-REVIEW = {"model": NEW, "effort": "high"}
+ASTRA = "gpt-6.3-astra"
+REVIEW = {"model": ASTRA, "effort": "high"}
 FORGE_REVIEW = {"model": "gpt-6.1-terra", "effort": "max"}
 HELPERS = {"subagents": "gpt-6-luna", "subagent_effort": "max"}
 
 
-def test_1_forge_init_defaults_work_to_gpt_6_1_sol_and_pins_claude_reviews(repo, gh, tmp_path):
+def test_1_forge_init_defaults_work_to_astra_medium_and_pins_claude_reviews(repo, gh, tmp_path):
     client, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     models = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))["models"]
-    assert models["build"]["codex"] == models["fix"]["codex"] == {"model": NEW, "effort": "low"}
-    assert models["lite"]["codex"] == {"model": NEW, "effort": "low", **HELPERS}
-    assert models["grill"]["codex"] == {"model": NEW, "effort": "medium"}
-    assert models["design"]["codex"] == {"model": NEW, "effort": "high"}
+    assert models["build"]["codex"] == models["fix"]["codex"] == {"model": ASTRA, "effort": "medium"}
+    assert models["lite"]["codex"] == {"model": ASTRA, "effort": "medium", **HELPERS}
+    assert models["grill"]["codex"] == REVIEW
+    assert models["design"]["codex"] == {"model": ASTRA, "effort": "medium"}
+    assert models["explore"]["codex"] == {"model": "gpt-6.1-terra", "effort": "medium"}
     assert models["review"] == {"codex": REVIEW,
                                 "claude": {"model": "claude-sonnet-5-5", "effort": "high"}}
 
