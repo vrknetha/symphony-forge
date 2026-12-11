@@ -1,6 +1,13 @@
 {
   "base": "86d83332944cd50cf1f8b006e0ec3fc28a151faa",
   "branch": "fix/the-test-waits-for-the-marker-to-exist-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26546-662d-72c2-9615-b02493c3bcd8",
+    "head": null,
+    "start": "2135fdcbb1f3fcbf4981c5553150a8a120e4e329"
+  },
   "done_when": "Repeated term-fetch runs pass the existing retry and lock-release checks without a JSON decode error.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
