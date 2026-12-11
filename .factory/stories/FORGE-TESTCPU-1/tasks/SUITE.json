@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-TESTCPU-1-SUITE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T19:13:41.452796+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T20:48:38.492949+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "e9c020c15079c9e95f574e9d526b93fe83304e97",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
