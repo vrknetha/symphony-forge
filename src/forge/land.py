@@ -22,7 +22,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import mainred, round_notes
+from forge import land_outcome, mainred, round_notes
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -179,8 +179,13 @@ def land(args: argparse.Namespace) -> int:
     for option in ("tool", "note"):
         if (value := getattr(args, option, None)) is not None:
             words.append(f"--{option}={value}")
-    with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
-        return _land(args)
+    try:
+        with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
+            return _land(args)
+    except repo.Refused as error:
+        if len(args.item) == 1 and land_outcome.requested(args.item[0]):
+            land_outcome.refused(args.item[0], error, repo.root())
+        raise
 
 
 def _land(args: argparse.Namespace) -> int:
@@ -256,9 +261,15 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     conflict_retry = False
     review_retry = False
     released = False
+    report = land_outcome.requested(item) and not queued
     try:
-        if merge.queue_status(repo.root(), top, item):
+        if report and (task._merged(story.landed_ref(repo.root()), item, repo.root()) or _merged(top, branch)):
+            land_outcome.publish(item, "cleanup", "already_merged")
+            if _needs_merge_cleanup(top, item, state):
+                merge.merge(step)
             return 0
+        if merge.queue_status(repo.root(), top, item):
+            return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
@@ -274,7 +285,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                         break
                     except repo.Refused as error:
                         if _repair_conflict(step, top, error):
-                            return 0
+                            return land_outcome.publish(item, "wait", "progress")
                 state = repo.read_state(item, top) or state
                 mainred.save(top, item, state, None)
                 close._push_ready(top, branch)
@@ -284,13 +295,13 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 say(f"{item}: the fix {fix} was dropped or stopped; the branch goes back to its builder.")
             else:
                 say(f"{item} waits for {fix}: the default branch repair is still open.")
-                return 0
+                return land_outcome.publish(item, "wait", "repair", fix)
         # A session round carries its count until ready or a recorded choice.
         saved = state.get("land") or {}
         rounds = int(os.environ.pop("FORGE_LAND_ROUNDS", "0")) or (
             saved.get("rounds", 0) if state.get("status") != "ready" and saved.get("stop") == state.get("stop")
             else 0)
-        merged = _merged(top, branch)
+        merged = not report and _merged(top, branch)
         status = state.get("status", "started")
         start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--",
                          repo.state_path(item), cwd=top)
@@ -298,7 +309,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             _save_tool(top, item, state, tool)
             _problems(top, item)
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
-            return 0
+            return land_outcome.publish(item, "wait", "progress")
         head = repo.git("rev-parse", "HEAD", cwd=top)
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
@@ -317,7 +328,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             step.land_rounds = rounds
             step.tool = tool
             if _handed_out(step, top, announcement):
-                return 0
+                return land_outcome.publish(item, "wait", "progress")
             del step.tool
         else:
             _save_tool(top, item, state, tool)
@@ -330,7 +341,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             except repo.Refused as error:
                 if error.entry is close.REFUSALS["conflict"]:
                     if _repair_conflict(step, top, error):
-                        return 0
+                        return land_outcome.publish(item, "wait", "progress")
                     continue
                 if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
                     conflict_retry = True
@@ -351,7 +362,8 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 if red and _rerun(top, item, branch):
                     continue
                 if red and mainred.hold(top, item, failing):
-                    return 0
+                    repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
+                    return land_outcome.publish(item, "wait", "repair", repair)
                 what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
@@ -372,21 +384,19 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                                 f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
                 if _handed_out(step, top, announcement):
-                    return 0
+                    return land_outcome.publish(item, "wait", "progress")
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
             if stacked_on and not task._merged(
                     f"origin/{repo.default_branch(top)}", stacked_on, top):
-                return 0
+                return land_outcome.publish(item, "wait", "dependency", stacked_on)
             # Merged since close looked: close again, so its merged path reports and tidies.
             if not merged and _merged(top, branch):
                 merged = True
                 continue
             if merged:  # Forge's tidy-up, where the agent merges and the item was recorded ready
-                ready = repo.ready_path(item, top)
-                receipt = json.loads(ready.read_text(encoding="utf-8")) if ready.is_file() else {}
-                if receipt.get("review") != "clean" or receipt.get("tidied") or close.merger(top, state) != "agent":
-                    return 0
+                if not _needs_merge_cleanup(top, item, state):
+                    return land_outcome.publish(item, "merged", "verified")
             elif close.merger(top, state) != "agent":
                 url = json.loads(close._gh(top, "pr", "view", branch, "--json", "url"))["url"]
                 repo.git("fetch", "-q", "origin", repo.default_branch(top), cwd=top)
@@ -394,14 +404,17 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 if nightly:
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
-                return 0
+                return land_outcome.publish(item, "wait", "human", url)
             say(f"Merging {item}.")
             try:
-                return merge.merge(step)
+                code = merge.merge(step)
+                if report and (merged or _merged(repo.root(), branch)):
+                    return land_outcome.publish(item, "merged", "verified", code=code)
+                return land_outcome.publish(item, "wait", "queue", code=code)
             except repo.Refused as error:
                 if error.entry is close.REFUSALS["conflict"]:
                     if _repair_conflict(step, top, error):
-                        return 0
+                        return land_outcome.publish(item, "wait", "progress")
                     continue
                 if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
                     raise
@@ -422,6 +435,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             raise repo.Refused(problem, f"{next_step}, then forge land {item}",
                                NEEDS_CHOICE, error.entry) from None
         raise
+
+
+def _needs_merge_cleanup(top: Path, item: str, state: dict) -> bool:
+    ready = repo.ready_path(item, top)
+    receipt = json.loads(ready.read_text(encoding="utf-8")) if ready.is_file() else {}
+    return receipt.get("review") == "clean" and not receipt.get("tidied") and close.merger(top, state) == "agent"
 
 
 def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:

@@ -626,13 +626,10 @@ def _stop_message(top: Path, item: str, signature: str | None, log: list[str]) -
                 message = json.loads(line.removeprefix(prefix))
                 if isinstance(message, str):
                     return message
-    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, 1, [])}"
+    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, [])}"
 
 
-def _notice_step(top: Path, item: str, code: int, lines: list[str]) -> str:
-    last = next((line for line in reversed(lines) if line.strip()), "")
-    if code == 0 and last.startswith(f"{item} is ready; a human merges"):
-        return f"Next: merge {last.rsplit(': ', 1)[-1]}"
+def _notice_step(top: Path, item: str, lines: list[str]) -> str:
     for line in reversed(lines):
         if line.startswith("Next: "):
             return line
@@ -662,10 +659,6 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
 
         if reason := review.stop_question(tree, item, state).strip():
             return reason
-    if code == 0:
-        for line in lines:
-            if line.startswith(f"{item} is ready; a human merges"):
-                return line.strip()
     tail = lines
     for i in range(len(lines) - 1, -1, -1):
         if lines[i].strip().startswith(("Stopped:", "Stopped after ")):
@@ -708,12 +701,13 @@ def _notify(title: str, body: str) -> None:
                        stderr=subprocess.DEVNULL, check=False)
 
 
-def try_answer(top: Path, item: str) -> tuple[subprocess.Popen[bytes], Path] | None:
+def try_answer(top: Path, item: str, question_id: str) -> tuple[subprocess.Popen[bytes], Path] | None:
     """Start checking a builder question without holding up the runner."""
     from forge import runner
 
     with contextlib.suppress(Exception):
-        if codex.record(top, item).get("question") and not stopped(top, item):
+        saved = codex.record(top, item)
+        if question_id and saved.get("question_id") == question_id and saved.get("question") and not stopped(top, item):
             return runner._spawn(top, item, mode="answer")
     return None
 
@@ -795,7 +789,8 @@ def _answer(top: Path, item: str) -> bool:
         return False
 
 
-def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False) -> None:
+def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False,
+          message: str = "", next_step: str = "") -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
     from forge import runner
 
@@ -807,9 +802,9 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
         if (data["told"].get(item) == sig and not exhausted
                 and data.get("runner_stops", {}).get(item, {}).get("kind") != "routine"):
             return
-        body = _notice_body(top, item, code, lines)
+        body = message or _notice_body(top, item, code, lines)
         chat = body if any(line.startswith("Next: ") for line in body.splitlines()) else (
-            f"{body}\n{_notice_step(top, item, code, lines)}")
+            f"{body}\n{next_step or _notice_step(top, item, lines)}")
         # Publish the notice from this stop before the signature becomes visible to the chat.
         runner._log_append(top, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
