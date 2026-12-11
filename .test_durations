@@ -1461,7 +1461,6 @@
     "tests/test_known_issues_request_transport.py::test_1_board_history_request_survives_windows_batch_launchers[new-client]": 0.7074021250000442,
     "tests/test_land.py::test_1_one_command_builds_closes_and_waits[already_merged]": 0.42888166699958674,
     "tests/test_land.py::test_1_one_command_builds_closes_and_waits[failed_worker_stops_then_builds_again]": 1.4087561249989449,
-    "tests/test_land.py::test_1_one_command_builds_closes_and_waits[merge_conflict]": 0.9250685010001689,
     "tests/test_land.py::test_1_one_command_builds_closes_and_waits[merge_switch_refused]": 0.3328644159992109,
     "tests/test_land.py::test_1_one_command_builds_closes_and_waits[merged_after_close_returned]": 0.8081432929984658,
     "tests/test_land.py::test_1_one_command_builds_closes_and_waits[merged_while_close_looks]": 0.343289750000622,
