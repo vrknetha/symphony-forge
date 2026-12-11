@@ -13,11 +13,25 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e04ea1980b9c1bfdca65367172ca2ba08487325ea108b4283cfee287e8dcd165",
+    "changed": "3e60c99de090537cedccebb0bd8132d6cda1dea7d68d6e93e97806493d543ba8",
+    "commit": "071a284c694195c980b00c1e51a850bbaa6a2538",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1791d8eb-9c41-4414-a62a-db2c0c049d45",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "tests/test_runner_recovers_by_itself.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T05:20:03.104339+00:00",
@@ -27,6 +41,10 @@
       "at": "2026-12-11T05:20:36.533982+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T05:28:47.759339+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
