@@ -13,11 +13,39 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "10fa892591c80c49be16aa40a0be71169e659de15d7e33ac2adfa46185e298e1",
+    "changed": "b6f127ff5c55ee812ce3705d76f25f5e46b02771cc310440b953d6c46f4b59f7",
+    "commit": "73749572fadc2ee57b342827c0bf9d46d3ac8e78",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe pull request check in `.github/workflows/forge.yml` runs `tests/test_runner_recovers_by_itself.py::test_5_parked_repair_releases_a_branch_waiting_in_the_runner` once under `forge test --change`, so repeated runs under CI load can only be confirmed across subsequent CI and scheduled full-suite runs on `main` (as noted in the Proof list).\nCheck: Observe repeated `forge.yml` pull request and scheduled `Full test suite` runs on `main` confirming `tests/test_runner_recovers_by_itself.py::test_5_parked_repair_releases_a_branch_waiting_in_the_runner` passes without timing out or letting `forge land` run on the repair branch.\nOwner: Coordinator monitoring CI on main",
+        "file": "tests/test_runner_recovers_by_itself.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 81,
+        "priority": "P2",
+        "title": "After merge: Under repeated runs with CI load, the test observes the repair wait before stopping the repair and confirms branch release",
+        "work": 1
+      }
+    ],
+    "id": "f3dfca36-8487-4126-b803-97bd47bcbdab",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "tests/test_runner_recovers_by_itself.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T07:54:14.300157+00:00",
@@ -27,6 +55,10 @@
       "at": "2026-12-11T07:54:37.746287+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T08:02:53.128130+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
