@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-COMPANIONS-1-DELIVERY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T13:39:33.562863+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
