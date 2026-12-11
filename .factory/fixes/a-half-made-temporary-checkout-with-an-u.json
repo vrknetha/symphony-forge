@@ -16,14 +16,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6280f56e7e79e4b179d107188a20fa4ac7820704a06f64803780805c8eb425bf",
+    "branch_diff": "678412741b9544bc0d02f6bfba7e6f22684ea5d7033a58993e6cf88c94b86b96",
     "changed": "03e2b0702f02436bed72927b4178d5be680ec907a035bd12dc96213b544ddf69",
-    "commit": "eb7989f829e7fe6f10ee87c8fb7cb1236ab6afe8",
+    "commit": "e99b579fdbb693c6b7ac6400094a0e517650e440",
     "dismissals": [],
-    "family": "claude",
+    "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "8cf50ac7-edd7-4980-9554-42f50cf6bc4d",
+    "id": "6ded391b-f425-47d5-9e79-486a93d42fa7",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -34,7 +34,7 @@
     "tests/test_next_skips_deleted_worktrees.py",
     "tests/test_sync_reader_chats_in_symlinked_temp.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T11:42:58.817135+00:00",
@@ -53,6 +53,10 @@
       "at": "2026-12-11T03:15:07.729023+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T03:21:24.414848+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
