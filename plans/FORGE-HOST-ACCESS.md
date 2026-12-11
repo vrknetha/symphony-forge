@@ -1,14 +1,14 @@
 # Show what each Forge tool can access
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
-- People setting up Forge or switching tools can see which tool handles each kind of work and what files and networks it can reach.
+- People setting up Forge or switching tools can see which tool handles each kind of work and what files and networks it can reach. The Host access block appears in the terminal during `forge init` and `forge doctor`. (Source: the owner's story request, 11 Dec 2026.) Design: none (the new text fits into the existing setup and tool-switch steps).
 
 ## Why
 
-Forge checks whether selected tools are ready but leaves people to infer their access from labels such as read-only, which describe different limits across launch routes.
+Forge checks whether selected tools are ready. People have to infer access from labels such as read-only, which describe different limits depending on how Forge starts the tool. That makes it hard to tell whether a tool can read files outside the checkout or reach the network.
 
 ## Done when
 
@@ -19,49 +19,44 @@ Forge checks whether selected tools are ready but leaves people to infer their a
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Print one `Host access` block in `forge doctor` with a row each for Builds, Reviews, Cold reads and Asks.
+   Each row names the tool or conditional choices, how Forge runs it, where it can read and write, and the reach of shell, built-in web and connected tools.
+   Reuse existing routing with the current session, checkout settings and current item when available. Use `routing.routed` with an explicit last-fetched default ref for the report. Turns keep their usual fetch.
+   Explain split work, native and background routes, reviewer eligibility and backup, the need for a coordinator to start a cold read, saved readers, and ask model overrides where they affect the choice. Describe file and network reach on the machine that runs the tool, including remote placement when configured.
+   Prove the four rows and their routing with single-tool and mixed settings, a session-dependent choice, and an item override. With a readiness warning, show the configured route and preserve the existing verdict.
+2. Derive access from the options the launchers already select. Share the settings the scoped adapters use with the report. Use the pinned review helper and launcher checks as evidence for the other routes.
+   Native turns follow session and project permissions, including the full-access settings Forge ships for native Codex where applied. Distinguish Codex app server build and read sandboxes from Autoreview's pinned review profile. Distinguish Claude's SDK build permission bypass, SDK read mode with shell and file-writing tools disabled, and Autoreview's restricted checkout file tools and web search.
+   For Antigravity builds, use the full profile and its command guard. For Antigravity reviews, cold reads and asks, explain that Forge starts in a disposable checkout copy, readable files outside the copy can still be reached, and direct write tools, built-in web tools and tool servers are blocked. Allowed shell commands still have the host's network reach subject to the command guard. Say when access depends on host settings.
+   Prove the outside-read and web-versus-shell statements in doctor output and run the existing Antigravity read-access cases for launch behavior.
+3. Use one formatter to print the block once after successful fresh setup or adoption with `forge init`, using the settings just installed. A repo with existing settings gets it from the upgraded `forge doctor` before any guide sync. The report adds no fetch, sign-in probe, tool launch, settings write or repair. Extend the existing fresh-init and adoption tests for the output. Exercise doctor directly on an already configured client and compare its permission settings before and after.
+4. Under Laptop setup and after cloning in the shipped skill and in the setup and tool selection instructions in the settings reference, tell agents to relay the actual block from init or doctor at setup, and to run doctor and relay it after a tool change takes effect. New and adopted clients get the instructions at init. Existing clients get them through their normal upgrade sync. Run the existing guide sync check, inspect both synced copies for the instructions and rerun the report's permission settings check.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+### Part checks
+
+- **REPORT** (about 7 hand-edited production files, under 400 changed production lines and about 150 new test lines)
+  - Doctor lists all four roles and explains the current and conditional choices.
+  - The report gives the file and network limits of the selected launch routes, including Antigravity's reads outside the checkout and its web restrictions.
+  - Init and the upgraded doctor show the same report with the settings in effect.
+- **GUIDE** (2 hand-edited templates, with 4 tracked copies refreshed by sync)
+  - Both shipped guides tell agents to share the report at setup and tool changes. Running the report leaves permission settings as they were.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| REPORT | Show host access in Forge | The same Host access block in doctor and init | 1, 2, 3 | `src/forge/doctor.py`, `src/forge/init.py`, `src/forge/host_access.py`, `src/forge/routing.py`, `src/forge/agent_tools.py`, `src/forge/antigravity.py`, `src/forge/review_process.py`, `tests/test_host_access.py`, `tests/test_init_uses_signed_in_tools.py`, `tests/test_live_adopt.py`, `tests/test_upgrade_doctor.py` | Add `test_1_doctor_reports_host_routes` and `test_2_doctor_explains_antigravity_read_reach`. Extend `test_1_init_uses_signed_in_tools`, `test_4_a_repo_with_history_adopts_forge` and `test_2_doctor_reports_codex_sign_in_without_changing_existing_settings`. Keep `test_5_doctor_says_which_forge_version_it_compares_with` focused on its existing output. Run `tests/test_antigravity_read_access.py`. | — | yes | |
+| GUIDE | Explain when to share host access | The shipped setup and tool-change instructions | 4 | `src/forge/templates/skill.md`, `src/forge/templates/settings-reference.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/settings-reference.md`, `.codex/skills/forge/settings-reference.md` | Run `test_9_synced_guides_explain_tools_and_the_session_handoff` and `test_2_doctor_reports_codex_sign_in_without_changing_existing_settings`. Check the two instructions in each synced host's guides. | REPORT, FORGE-ASKCONTEXT-1/GUIDE, FORGE-PARTWITHDRAW-1/WITHDRAW | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- REPORT can start first. GUIDE waits for the report, the settings-reference edits in FORGE-ASKCONTEXT-1/GUIDE, and the skill edits in FORGE-PARTWITHDRAW-1/WITHDRAW. Refresh the tracked copies from the merged templates. The launch paths scoped to other started parts are evidence for this report.
+- Shared setup for the command checks comes from `tests/test_init_uses_signed_in_tools.py`, `tests/test_tools_reviews.py` and `tests/test_antigravity_read_access.py`. Keep launcher behavior covered by those existing cases. The report describes the access Forge can determine from the run it starts. Existing doctor checks and repairs still run as usual.
+- Each builder round runs `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
