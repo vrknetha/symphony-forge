@@ -28,6 +28,7 @@ STORY_TITLE = "Forge v1: a lean rebuild that both coordinators and workers can f
 BROWSER_SECONDS = 420
 
 SCRIPT = r"""
+import os
 import json, re, sys
 from playwright.sync_api import expect, sync_playwright
 url, expected = sys.argv[1], json.loads(sys.argv[2])
@@ -63,7 +64,8 @@ def reach(page, name, where):
     raise AssertionError((where, 'Tab never reached the region', name))
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         # The last two run at 110% zoom: larger text on any font must not push a region into the figures.
         for width, scheme, zoom in ((768, 'dark', 1), (1100, 'light', 1), (1150, 'dark', 1), (1280, 'light', 1), (1440, 'dark', 1),

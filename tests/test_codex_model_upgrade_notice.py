@@ -23,6 +23,7 @@ NOTICE = ("New repos use gpt-6.2-sol for Codex work. Your model settings stay th
 def test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings(up, tmp_path, codex_model):
     # Current-process tests cannot catch a notice that the newly installed
     # release never runs. The saved upgrade.py is verbatim from v1.2.45.
+    up.repo.enable_sdks()
     original = up.toml()
     if codex_model:
         original = original.replace('models.build = { model = "opus", effort = "high" }',

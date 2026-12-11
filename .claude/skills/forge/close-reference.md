@@ -67,8 +67,8 @@ count, so an upgrade fix needs no allowance. You may run `forge fix allow-large 
 yourself, without asking the human, when the fix corrects one kind of problem in every place it
 appears and changes no interface. Name that problem in the reason and record the allowance
 before editing beyond the limit. Anything else needs the human's allowance or a story.
-Run it when no round of that fix is running: Forge refuses it inside a worker's round, and a
-worker that meets the five-file refusal stops and reports it to you.
+If the commit hook refuses a sixth code file, record the allowance in the fix folder during the open round.
+The worker can then retry the commit with the same staged files.
 
 Use `forge start` or `forge fix start` to start an independent fix from any work folder.
 Either command starts the fix from the freshly fetched remote default branch.
@@ -130,8 +130,9 @@ any other file stops close for the worker to resolve. While waiting for checks, 
 if GitHub reports a conflicting pull request: GitHub runs no checks on it. Rerun close to bring
 in the default branch. Land retries close once itself, including a conflict during its merge check
 wait; if the merge needs a person, it stops with close's existing conflict next step.
-If GitHub refuses a pull request body update, close stops after one attempt, including during a
-history retry. Wait for a rate limit to reset, or fix the reported problem, then retry the command.
+If a network interruption hides the result of a pull request write, Forge reads GitHub before it
+retries. If GitHub accepted the write, Forge uses it. If the read fails, Forge shows the missing
+evidence and the command to resume. For other refusals, follow the action in the message.
 Close and CI rerun pytest files once only after a test-body timeout or loss of a test process.
 An assertion, setup, teardown or collection failure stops the run without a retry. After process loss,
 the retry includes unfinished tests. A second failure still stops the run. A failure without
@@ -181,8 +182,11 @@ The repo's workflow must support `workflow_dispatch`. Start its full run with `g
 That workflow must post `forge-full-suite` on the default branch commit after its run, with `state` set to `success` or `failure`:
 `gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=forge-full-suite -f "state=$state"`.
 Give the status job `permissions: {statuses: write}` and set `GH_TOKEN: ${{ github.token }}` in the posting step's `env`.
-In CI mode without this setting, `forge.yml` also runs `forge test --full` once a day on the default branch and supports
-`workflow_dispatch`. After the last product merge for a release or sign-off, start the full run
+In CI mode without this setting, `forge.yml` runs `forge test --full` at 03:00 UTC on the default branch and supports
+`workflow_dispatch`. At 03:30 UTC, Forge checks for that night's run and starts it if it is missing.
+The board shows the overdue run, the confirmed run link, or the step to take in GitHub Actions.
+New and adopted repos get this at setup. Existing repos get it on upgrade and sync.
+After the last product merge for a release or sign-off, start the full run
 at once with `gh workflow run forge.yml --ref <default>` when full-run proof is required.
 Prepare the release or sign-off notes while it runs, then follow that same run with
 `gh run watch <run-id> --exit-status`; do not wait for the nightly run or the tag push.
@@ -202,8 +206,9 @@ Earlier clients need no migration, and accepted sign-off records stay valid. Eve
 not wait for a full run.
 In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and release notes check.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
-A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
-Done when. Merging the repair requests one new full run on the default branch.
+Any Forge fix that merges while the latest full test result is a failure starts a
+new full run on the default branch. New repos get this at setup. Existing repos
+get it on upgrade and sync.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
 GitHub starts using the trusted review workflow after it reaches the default branch. It runs after the pull request
 workflow finishes, including after a maintainer approves a fork run. It reads the exact pull
@@ -360,6 +365,16 @@ Any change outside those records runs the suite on the pull request merged into 
 Cancelled runs, runs that failed to start and missing finished results also run the suite. Reuse
 requires each parent to include the current base; a parent pull request run must have tested that
 same base. A changed base or missing proof runs the suite again.
+
+For a new screen review in a CI-test client with the managed screenshot upload and required
+`tests` check, close publishes the review commit and waits for that workflow's tests before review.
+Each passing test group that writes render screenshots uploads `.forge/screens/*.png` as
+`forge-screens-<pr>-<head>-<base>-<attempt>-<group>`. The pull request event supplies the number,
+head and base. The workflow run supplies the attempt. A group that reuses previous test proof
+uploads nothing. Close uses screenshots from the successful test run and attempt for the pull
+request's current head and base. If those screenshots are missing or expired, review goes ahead.
+The final gate still requires all checks and review to pass.
+
 Other workflows can use the same rule. Init and `forge sync` ship `.forge/records-only`.
 After checkout, add this one step: `- {id: forge-records, uses: ./.forge/records-only}`.
 Give the job `contents: read` and `actions: read` permissions, and fetch the full history.
@@ -392,6 +407,10 @@ When `forge land` stops after its one fix round or on a check it cannot fix, jud
 them the same way: dismiss with evidence, or `forge work <item>`, then `forge land <item>` again.
 A failed CI job gets one retry per pushed head only for runner loss, cancellation or timeout.
 An assertion failure needs a repair. Forge's review check follows review recovery, never this retry.
-When GitHub has not started that
-re-run in time, land stops; run `forge land <item>` again, which closes again and runs a fix
-round if the check is still red.
+Close retries the selected reviewer after temporary capacity or connection failures. Unreadable
+review replies still control fallback and `review_backup`. If the selected reviewer's retries
+run out, the review stays pending.
+If GitHub takes time to start the retry, Forge waits for the same attempt on resume. If the last
+attempt also ends in a confirmed interruption, Forge waits for fresh checks on the same revision.
+Run `forge land <item>` or `forge close <item>` as shown. Forge reuses saved review and test results
+for the same revision and starts a fix round only when the evidence calls for a repair.

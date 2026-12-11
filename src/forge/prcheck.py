@@ -6,6 +6,7 @@ read through git and never run, imported or checked out.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -38,7 +39,24 @@ REFUSALS = {
 }
 CODE_LIMIT = 5
 WORKFLOW_PATH = ".github/workflows/forge.yml"
+CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
+CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
+CI_SETUP = """\
+name: Client CI setup
+description: Set up tools and run client checks
+runs:
+  using: composite
+  steps:
+  - run: ':'
+    shell: bash
+"""
+WORKFLOW_DIGEST = "# Generated workflow digest: "
 REVIEW_WORKFLOW_PATH = ".github/workflows/forge-review.yml"
+
+
+def workflow_digest(body: str) -> str:
+    return WORKFLOW_DIGEST + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
 WORKFLOW = """\
@@ -66,6 +84,7 @@ jobs:
       docs-only: ${{ steps.docs.outputs.docs-only }}
       docs-tests: ${{ steps.docs.outputs.docs-tests }}
       one-group: ${{ steps.docs.outputs.one-group }}
+      shared-inputs: ${{ steps.docs.outputs.shared-inputs }}
       reuse: ${{ steps.docs.outputs.reuse }}
       parent-conclusion: ${{ steps.docs.outputs.parent-conclusion }}
     steps:
@@ -87,17 +106,17 @@ jobs:
   tests:
     needs: docs-check
     if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
-    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
+    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.shared-inputs == 'true' && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
+        group: ${{ fromJSON(needs.docs-check.outputs.shared-inputs == 'true' && '<shared-group-list>' || needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
     runs-on: <test-runner>
     env:
       UV_FROZEN: '1'
       FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       FORGE_GROUP: ${{ matrix.group }}
-      FORGE_GROUPS: ${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
+      FORGE_GROUPS: ${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
 <containers><tests-timeout>    steps:
       - uses: actions/checkout@v7
         with:
@@ -122,9 +141,9 @@ jobs:
         run: python .forge/review-tests.py
       - if: steps.parent-tests.outputs.parent-conclusion == 'failure'
         run: exit 1
-<npm-cache><node><test-install>      - run: <test>
+<npm-cache><node><test-install><browser-packages>      - run: <test>
         if: steps.parent-tests.outputs.reuse != 'true'
-
+<screens-upload>
   tests-passed:
     # Skipped jobs can satisfy a required check. Use its name only on events that run it.
     needs: [docs-check, tests]
@@ -238,7 +257,7 @@ jobs:
           BASE_SHA: ${{ steps.pull.outputs.base }}
           HEAD_SHA: ${{ steps.pull.outputs.head }}
           HEAD_REF: ${{ steps.pull.outputs.branch }}
-        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log"
+        run: forge hook pr-check --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" 2> "$RUNNER_TEMP/forge-pr-check.log" || { result=$?; cat "$RUNNER_TEMP/forge-pr-check.log" >&2; exit "$result"; }
       - name: Report review status
         if: always() && steps.pull.outputs.number != ''
         env:
@@ -431,10 +450,10 @@ REPAIR_LAUNCH = """\
           FULL_WORKFLOW: "<dispatch-workflow>"
         run: |
           python -I - <<'PY'
-          import base64, json, os, re
+          import base64, json, os, re, shlex
           from pathlib import Path
           from urllib.error import HTTPError
-          from urllib.parse import unquote
+          from urllib.parse import unquote, urlencode
           from urllib.request import Request, urlopen
 
           env = os.environ
@@ -469,48 +488,43 @@ REPAIR_LAUNCH = """\
                   raise SystemExit(0)
               raise
           record = json.loads(base64.b64decode(blob["content"]))
-          # Match the text forge next saved, including its display-name cleanup.
-          def clean(value):
-              return " ".join(re.sub(r"[^A-Za-z0-9 .,:;/_=()-]", " ", value).split())
-
-          branch_text = clean(branch)
-          why = re.fullmatch(r"The (scheduled|manual) (.+) run fails on " + re.escape(branch_text),
-                             record.get("why", ""))
-          workflow = env["FULL_WORKFLOW"]
-          file = f"({clean(unquote(workflow))})"
           if record.get("kind") != "fix":
               raise SystemExit(0)
-          done = record.get("done_when", "")
-          suggested = (why and (why[2] == file or why[2].endswith(" " + file))
-                       and done.endswith(
-                           f" of the {why[1]} {why[2]} workflow pass again on the next {why[1]} run on {branch_text}"))
-          if not suggested:
-              # An author can cite the run directly. Check GitHub before starting another one.
-              server = env.get("GITHUB_SERVER_URL", "https://github.com")
-              run_link = re.escape(f"{server}/{env['GITHUB_REPOSITORY']}/actions/runs/")
-              reference = re.search(rf"(?:\\bGitHub run\\s+|{run_link})([0-9]+)\\b",
-                                    f"{record.get('why', '')}\\n{done}", re.IGNORECASE)
-              if not reference:
-                  raise SystemExit(0)
-              try:
-                  with urlopen(Request(f"{api}/actions/runs/{reference[1]}", headers=headers),
-                               timeout=30) as response:
-                      run = json.load(response)
-              except HTTPError as error:
-                  if error.code == 404:
-                      raise SystemExit(0)
-                  raise
-              target = unquote(workflow)
-              if (run.get("event") not in ("schedule", "workflow_dispatch")
-                      or run.get("conclusion") != "failure" or run.get("head_branch") != branch
-                      or target not in (str(run.get("workflow_id")),
-                                        str(run.get("path", "")).rsplit("/", 1)[-1])):
-                  raise SystemExit(0)
+          workflow = env["FULL_WORKFLOW"]
+          runs = []
+          for trigger in ("schedule", "workflow_dispatch"):
+              query = urlencode({"event": trigger, "branch": branch, "per_page": 20})
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/runs?{query}", headers=headers),
+                           timeout=30) as response:
+                  runs.extend(json.load(response)["workflow_runs"])
 
-          # One POST only. A rejected or uncertain response fails this job.
-          with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
-                               data=json.dumps({"ref": branch}).encode(), headers=headers), timeout=30):
-              print("GitHub accepted the request to start the full test suite.")
+          # Use the same result as the story merge gate, even during a rerun.
+          for run in sorted(runs, key=lambda run: run.get("created_at", ""), reverse=True):
+              conclusion = run.get("conclusion")
+              attempts = run.get("run_attempt")
+              for attempt in range(attempts - 1 if type(attempts) is int else 0, 0, -1):
+                  if conclusion in ("success", "failure"):
+                      break
+                  with urlopen(Request(f"{api}/actions/runs/{run['id']}/attempts/{attempt}",
+                                       headers=headers), timeout=30) as response:
+                      conclusion = json.load(response).get("conclusion")
+              if conclusion == "success":
+                  raise SystemExit(0)
+              if conclusion == "failure":
+                  break
+          else:
+              raise SystemExit(0)
+
+          try:
+              with urlopen(Request(f"{api}/actions/workflows/{workflow}/dispatches",
+                                   data=json.dumps({"ref": branch, "return_run_details": True}).encode(),
+                                   headers={**headers, "X-GitHub-Api-Version": "2022-11-28"}),
+                           timeout=30) as response:
+                  link = json.load(response)["html_url"]
+          except (OSError, ValueError, KeyError, TypeError) as error:
+              command = shlex.join(["gh", "workflow", "run", unquote(workflow), "--ref", branch])
+              raise SystemExit(f"Forge could not confirm the full test run. {error}\\nNext: {command}")
+          print(f"GitHub started the full test suite. {link}")
           PY
 """
 
@@ -583,9 +597,10 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             path.relative_to(top).as_posix() for path in top.rglob("pnpm-lock.yaml")]
         lockfile = next((name for name in listing if name.endswith("/pnpm-lock.yaml")), None)
     pnpm = (isinstance(manager, str) and manager.startswith("pnpm@")) or dev_manager or lockfile
-    node = ""
+    pnpm_setup = ""
     if pnpm:
-        node = "      - uses: pnpm/action-setup@v4\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
+        # v6 can bootstrap pnpm 12, which ships a native executable.
+        pnpm_setup = "      - uses: pnpm/action-setup@v6\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
         if not (isinstance(manager, str) and manager.startswith("pnpm@")):
             # The action reads packageManager itself; otherwise name a version: engines.pnpm, then
             # devEngines, then the lockfile's format (9.x is written by pnpm 9 and 10: take 10; 6 -> 8).
@@ -597,7 +612,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 head = sync.read(top / lockfile) if lockfile else ""
                 match = re.search(r"lockfileVersion: '?(\d+)", head or "")
                 version = {"5": "7", "6": "8", "9": "10"}.get(match.group(1) if match else "", "10")
-            node += f"        with:\n          version: {json.dumps(version)}\n"
+            pnpm_setup += f"        with:\n          version: {json.dumps(version)}\n"
+    node = ""
     if pnpm or (top / "package.json").is_file() or re.search(r"\b(?:npm|npx|pnpm|yarn|node)\b", cfg["test"]):
         node += ("      - uses: actions/setup-node@v7\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n")
@@ -622,7 +638,23 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     full_warning = quicktest.group_warning(top, {**cfg, "fast_test": ""})
     full_groups = (1 if full_warning else configured_groups if configured_groups is not None
                    else 6 if repo.pytest_split(top, cfg["test"]) else 1)
+    fixed = re.search(r"\{group\}/([1-9]\d*)\b", cfg["test"] or change_command)
+    shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    browser_ci = not source and (
+        any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
+            for name in ("@playwright/test", "playwright"))
+        or re.search(r"\bplaywright\b", cfg["test"] + "\n" + (cfg.get("fast_test") or ""))
+    )
+    browser_packages = """\
+      - name: Refresh Ubuntu package list for Playwright
+        if: runner.os == 'Linux'<reuse-condition>
+        shell: bash
+        run: |
+          if [[ -r /etc/os-release ]] && ( . /etc/os-release && [[ "$ID" == ubuntu ]] ); then
+            sudo apt-get update
+          fi
+""" if browser_ci else ""
     test = "forge test --change" if ci_tests else cfg["test"]
     dispatch_workflow = board_facts.full_workflow(cfg)
     full_run = repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
@@ -657,6 +689,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                    script.replace("'", "''") + "'")
         windows_test = f"{attempt}\nexit $LASTEXITCODE"
         test = windows_test if windows else plain_test
+    node += pnpm_setup
     full_node = node.replace("        if: steps.parent-tests.outputs.reuse != 'true'\n", "")
     npm_cache = ("      - uses: actions/cache@v4\n"
                  "        if: steps.parent-tests.outputs.reuse != 'true'\n"
@@ -700,6 +733,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "          python-version: '3.11'\n"
                   "      - uses: astral-sh/setup-uv@v6\n"
                   "<full-npm-cache><full-node>      - run: <full-install>\n"
+                  "<full-browser-packages>"
                   "      - run: forge test --full\n"
                   "<full-timings>"
                   "\n  full-suite-result:\n"
@@ -747,8 +781,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             'echo "::warning::' + full_warning + '"') + "\n", 1)
     template = WORKFLOW
     if (("{groups}" not in change_command and not repo.pytest_split(top, change_command))
-            or re.search(r"(?:\{group\}|--shard=\d+)/\d+",
-                         (cfg.get("fast_test") or "") + "\n" + cfg["test"])):
+            or re.search(r"(?:\{group\}|--shard=\d+)/\d+", change_command)):
         # A fixed shard count must keep every shard, even for a small change.
         template = template.replace("steps.docs.outputs.one-group", "'false'")
     # A separate test runner stays free until docs-check selects real test work.
@@ -762,7 +795,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             "      - run: echo 'The trusted Forge review follows this run.'\n"
             "<full-suite-job>"
         )
-    elif groups == 1 and test_runner == regular_runner:
+    elif groups == shared_groups == 1 and test_runner == regular_runner:
         start = template.index("  docs-check:\n")
         tests = template.index("  tests:\n", start)
         runner = template.index("    runs-on:", tests)
@@ -772,7 +805,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}\n"
                   + template[runner:end])
         single = single.replace("${{ matrix.group }}", "'1'").replace(
-            "${{ needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
+            "${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || "
+            "needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
         single = single.replace("    steps:\n", "    steps:\n<group-warning>", 1)
         for output in ("reuse", "parent-conclusion"):
             single = single.replace("${{ needs.docs-check.outputs." + output + " }}", "''")
@@ -791,8 +825,27 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests == 'true'\n"
                 "      - run: <test>\n"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
-    workflow = (template.replace("<full-triggers>", full_triggers)
+    selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
+    setup = "" if source else CI_SETUP_STEP
+    test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
+    template = template.replace("      - run: <test>\n",
+        "      - run: <test>\n        env:\n"
+        "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
+    workflow = (template.replace("<screens-upload>", """\
+      - name: Upload render screenshots
+        if: success() && github.event_name == 'pull_request' && steps.parent-tests.outputs.reuse != 'true' && hashFiles('.forge/screens/*.png') != ''
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: forge-screens-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}-${{ env.FORGE_GROUP }}
+          path: .forge/screens/*.png
+          include-hidden-files: true
+""" if not source else "")
+                .replace("<full-triggers>", full_triggers)
                 .replace("<full-suite-job>", full_suite)
+                .replace("<browser-packages>", test_setup + browser_packages.replace(
+                    "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
+                .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -840,8 +893,13 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                     'echo "::warning::' + warning + '"') + "\n" if warning else "")
                 .replace("<groups>", str(groups))
                 .replace("<group-list>", str(list(range(1, groups + 1))))
+                .replace("<shared-groups>", str(shared_groups))
+                .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
                 .replace("<runner>", json.dumps(regular_runner)))
+    if not source:
+        header, _, body = workflow.partition("\n")
+        workflow = f"{header}\n{workflow_digest(body)}\n{body}"
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
                    "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
@@ -857,6 +915,33 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
             ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
                 .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+
+
+def workflow_entries(text: str) -> dict:
+    # GitHub Actions uses YAML 1.2. Keep scalars as text instead of reading "on" as a boolean.
+    from yaml import BaseLoader, YAMLError, load
+
+    try:
+        return (load(text, Loader=BaseLoader) or {}).get("jobs", {})
+    except YAMLError as problem:
+        # The parser's error can include workflow contents.
+        raise ValueError("invalid workflow YAML") from problem
+
+
+def removed_entries(current: dict, replacement: dict, generated: dict) -> list[str]:
+    removed = []
+    for job_id, job in current.items():
+        if job_id not in replacement and job_id not in generated:
+            removed.append(job.get("name") or job_id)
+        old_steps = generated.get(job_id, {}).get("steps", [])
+        new_steps = replacement.get(job_id, {}).get("steps", [])
+        steps = job.get("steps", [])
+        for index, step in enumerate(steps, 1):
+            # Use the full step, so a client edit to a generated step also counts.
+            if steps[:index].count(step) > max(old_steps.count(step), new_steps.count(step)):
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                removed.append(f"{job_id} / {name}")
+    return removed
 
 
 def pr_check(args: argparse.Namespace) -> int:

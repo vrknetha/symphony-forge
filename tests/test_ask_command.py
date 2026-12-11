@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -51,15 +52,21 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     assert starts[0]["config"] == {**QUIET, "model": "gpt-6.2-sol", "model_reasoning_effort": "high"}
     assert turns[0]["sandboxPolicy"]["type"] == "readOnly"
     assert "Why is the sky blue?" in turns[0]["input"][0]["text"]
-    # --model beats [models.ask].
-    assert repo.forge("ask", "Q", "--model", "gpt-6.2-astra").returncode == 0
-    assert _sent(stub, "thread/start")[-1]["config"]["model"] == "gpt-6.2-astra"
+    first_conversation = _ask_record(repo)["conversation"]
+    # --model beats [models.ask], while the next Codex ask resumes the saved conversation.
+    followup = repo.forge("ask", "What about the other model?", "--model", "gpt-6.2-astra")
+    assert followup.returncode == 0, followup.stdout + followup.stderr
+    resumed = _sent(stub, "thread/resume")[-1]
+    assert resumed["threadId"] == first_conversation
+    assert resumed["config"]["model"] == "gpt-6.2-astra"
+    assert "Why is the sky blue?" not in _sent(stub, "turn/start")[-1]["input"][0]["text"]
 
     # A failed turn says why and gives a safe retry line (replacing the old raw-question echo).
     monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
-    failed = repo.forge("ask", "Q")
+    failed = repo.forge("ask", "Q", "--new")
     assert failed.returncode == 1 and failed.stderr.startswith("Codex ended the turn: failed")
-    assert "Next: run forge ask again with the same question\n" in failed.stderr
+    assert "Next: run forge ask again with the same question and --new\n" in failed.stderr
+    assert _ask_record(repo)["conversation"] == first_conversation
     monkeypatch.delenv("STUB_CODEX_STATUS")
 
     # With every place taken, a second ask waits its turn; both show in the lane views as asks.
@@ -93,8 +100,20 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     repo.write("forge.toml", default_config)
     asked = repo.forge("ask", "What changed?", "--model", "gpt-6.2-sol")
     assert asked.returncode == 0, asked.stdout + asked.stderr
-    assert "model_reasoning_effort" not in _sent(stub, "thread/start")[-1]["config"]
-    assert "effort" not in _sent(stub, "turn/start")[-1]
+    resumed = _sent(stub, "thread/resume")[-1]
+    assert resumed["threadId"] == first_conversation
+    assert "model_reasoning_effort" not in resumed["config"]
+    assert _sent(stub, "turn/start")[-1]["effort"] == "low"
+
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    for options, expected_effort in [((), "low"), (("--effort", "high"), "high")]:
+        asked = repo.forge("ask", "What else changed?", *options)
+        assert asked.returncode == 0, asked.stdout + asked.stderr
+        resumed = _sent(stub, "thread/resume")[-1]
+        assert resumed["threadId"] == first_conversation
+        assert resumed["config"]["model"] == "gpt-6-sol"
+        assert _sent(stub, "turn/start")[-1]["effort"] == expected_effort
 
 
 @pytest.mark.platform
@@ -105,9 +124,16 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
     repo.git("remote", "add", "origin", str(remote), cwd=client)
     gh.respond("api", stdout="{}")
     assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
-    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
+    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
         text = " ".join((client / rel).read_text("utf-8").split())
-        assert 'forge ask "<question>" [--model <model>]' in text, rel
+        assert "`forge ask` resumes the last chat in the same checkout and model family." in text, rel
+        assert "Use `--new` or switch model families to start fresh." in text, rel
+        assert "Each turn is read-only." in text, rel
+
+    install_claude(repo)
+    asked = repo.forge("ask", "What is this repo for?", "--model", "claude-haiku-5-5", "--new", cwd=client)
+    assert asked.returncode == 0, asked.stdout + asked.stderr
+    assert claude_calls(repo.bin / "claude-calls.jsonl")[-1]["prompt"] == "What is this repo for?"
 
 
 def _ask_logs(repo) -> list[str]:
@@ -115,6 +141,16 @@ def _ask_logs(repo) -> list[str]:
     if not logs.exists():
         return []
     return [p.read_text("utf-8", errors="replace") for p in sorted(logs.glob("work-ask-*.log"))]
+
+
+def _ask_record(repo) -> dict:
+    records = []
+    for path in (repo.path / ".git/forge/threads/ask").glob("*.json"):
+        saved = json.loads(path.read_text("utf-8"))
+        if set(saved) == {"family", "conversation"}:
+            records.append(saved)
+    assert len(records) == 1
+    return records[0]
 
 
 def _install_agy_with_autoreview(repo, monkeypatch):
@@ -170,8 +206,16 @@ def test_3_ask_routes_claude_and_gemini_and_records_answers(repo, monkeypatch, s
     assert asked.returncode == 0, asked.stdout + asked.stderr
     assert asked.stdout.strip() == "Claude final answer"
     assert "SDK worker output" not in asked.stdout
+    claude_first = _ask_record(repo)
+    assert claude_first["family"] == "claude"
+    claude_followup = repo.forge("ask", "What answer did you give?", "--model", "claude-haiku-5-5")
+    assert claude_followup.returncode == 0, claude_followup.stdout + claude_followup.stderr
     recorded = claude_calls(claude_log)
-    assert len(recorded) == 1
+    assert len(recorded) == 2
+    assert recorded[0]["prompt"] == "Explain this module"
+    assert recorded[1]["prompt"] == "What answer did you give?"
+    assert "Explain this module" not in recorded[1]["prompt"]
+    assert recorded[1]["options"]["resume"] == claude_first["conversation"]
     opts = recorded[0]["options"]
     assert opts["model"] == "claude-haiku-5-5"
     assert opts["permission_mode"] == "plan"
@@ -179,18 +223,52 @@ def test_3_ask_routes_claude_and_gemini_and_records_answers(repo, monkeypatch, s
     assert opts["disallowed_tools"] == ["Bash", "Edit", "Write", "NotebookEdit"]
     assert opts["strict_mcp_config"] is True
     assert opts["mcp_servers"] == {}
+    assert all(call["options"]["permission_mode"] == "plan" for call in recorded)
     assert any("Claude final answer" in text for text in _ask_logs(repo))
 
     agy_log = _install_agy_with_autoreview(repo, monkeypatch)
     monkeypatch.setenv("STUB_AGY_REVIEW", "Gemini final answer")
-    asked = repo.forge("ask", "Explain this module", "--model", "gemini-4-neon")
+    gemini_question = "Which color did you choose?"
+    asked = repo.forge("ask", "Choose a color", "--model", "gemini-4-neon")
     assert asked.returncode == 0, asked.stdout + asked.stderr
     assert "Gemini final answer" in asked.stdout
+    gemini_first = _ask_record(repo)
+    assert gemini_first["family"] == "antigravity"
+    gemini_followup = repo.forge("ask", gemini_question, "--model", "gemini-4-neon")
+    assert gemini_followup.returncode == 0, gemini_followup.stdout + gemini_followup.stderr
+    agy_entries = [json.loads(line) for line in agy_log.read_text("utf-8").splitlines()]
+    gemini_prompts = [entry for entry in agy_entries if entry.get("method") == "session/prompt"]
+    assert len(gemini_prompts) == 2
+    assert "Choose a color" in gemini_prompts[0]["params"]["prompt"][0]["text"]
+    assert gemini_question in gemini_prompts[1]["params"]["prompt"][0]["text"]
+    assert "Choose a color" not in gemini_prompts[1]["params"]["prompt"][0]["text"]
+    resumed = [entry["params"] for entry in agy_entries if entry.get("method") == "session/resume"]
+    assert resumed[-1]["sessionId"] == gemini_first["conversation"]
+    opened = [entry["params"] for entry in agy_entries if entry.get("method") == "session/new"]
+    assert resumed[-1]["cwd"] == opened[-1]["cwd"]
+    assert any("Gemini final answer" in text for text in _ask_logs(repo))
+
     agy_prompts = lambda: sum(  # noqa: E731
         1 for line in agy_log.read_text("utf-8").splitlines()
         if json.loads(line).get("method") == "session/prompt")
-    assert agy_prompts() == 1
-    assert any("Gemini final answer" in text for text in _ask_logs(repo))
+    assert agy_prompts() == 2
+
+    monkeypatch.setenv("STUB_AGY_FORGET", "1")
+    with monkeypatch.context() as empty:
+        empty.setenv("STUB_AGY_REVIEW", " ")
+        missing_answer = repo.forge("ask", "Recover without an answer", "--model", "gemini-4-neon")
+    assert missing_answer.returncode == 1, missing_answer.stdout + missing_answer.stderr
+    assert "Antigravity finished without answer text." in missing_answer.stderr
+    assert _ask_record(repo) == gemini_first
+
+    recovered = repo.forge("ask", "Recover a missing session", "--model", "gemini-4-neon")
+    assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+    replacement = _ask_record(repo)["conversation"]
+    assert replacement != gemini_first["conversation"]
+    monkeypatch.delenv("STUB_AGY_FORGET")
+    followup = repo.forge("ask", "Continue the replacement", "--model", "gemini-4-neon")
+    assert followup.returncode == 0, followup.stdout + followup.stderr
+    assert _sent(agy_log, "session/resume")[-1]["sessionId"] == replacement
 
     if os.name != "nt":
         machine_cores(repo, 2)  # one agent place
@@ -305,11 +383,11 @@ def test_5_default_family_asks_other_session_family(repo, monkeypatch, sdk_data)
 
 
 @pytest.mark.platform
-def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data):
+def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data, tmp_path):
     _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
     install_claude(repo, worker=True)
     claude_log = repo.bin / "claude-calls.jsonl"
-    _install_agy_with_autoreview(repo, monkeypatch)
+    agy_log = _install_agy_with_autoreview(repo, monkeypatch)
 
     tracked = repo.path / "README.md"
     tracked.write_text("edited tracked\n", encoding="utf-8")
@@ -322,21 +400,39 @@ def test_6_read_only_and_failures_across_families(repo, monkeypatch, sdk_data):
     monkeypatch.setenv("STUB_CLAUDE_UNSAFE_TOUCH", str(tracked))
     monkeypatch.setenv("STUB_AGY_DIRTY", "1")
     for model in ("gpt-6.2-sol", "claude-haiku-5-5", "gemini-4-neon"):
-        asked = repo.forge("ask", "Inspect only", "--model", model)
-        assert asked.returncode == 0, asked.stdout + asked.stderr
+        with monkeypatch.context() as route:
+            if model == "gemini-4-neon":
+                # The CLI can answer with neither private SDK installed.
+                route.setenv("XDG_DATA_HOME", str(tmp_path / "without-private-sdks"))
+            asked = repo.forge("ask", "Inspect only", "--model", model)
+            assert asked.returncode == 0, asked.stdout + asked.stderr
+            followup = repo.forge("ask", "Inspect the same checkout again", "--model", model)
+        assert followup.returncode == 0, followup.stdout + followup.stderr
         assert tracked.read_bytes() == b"edited tracked\n"
         assert untracked.read_bytes() == b"untracked\n"
         assert repo.git("status", "--porcelain") == before_status
     monkeypatch.delenv("STUB_CLAUDE_UNSAFE_TOUCH")
     monkeypatch.delenv("STUB_AGY_DIRTY")
-    assert _sent(stub, "thread/start")[-1]["sandbox"] == "read-only"
-    assert _sent(stub, "turn/start")[-1]["sandboxPolicy"]["type"] == "readOnly"
-    claude_opts = claude_calls(claude_log)[-1]["options"]
-    assert claude_opts["permission_mode"] == "plan"
-    assert claude_opts["setting_sources"] == []
-    assert claude_opts["strict_mcp_config"] is True
-    assert claude_opts["mcp_servers"] == {}
-    assert {"Bash", "Edit", "Write"}.issubset(set(claude_opts["disallowed_tools"]))
+    assert [call["sandbox"] for call in _sent(stub, "thread/start")
+            + _sent(stub, "thread/resume")] == ["read-only", "read-only"]
+    assert [call["sandboxPolicy"]["type"] for call in _sent(stub, "turn/start")] == [
+        "readOnly", "readOnly",
+    ]
+    claude_options = [call["options"] for call in claude_calls(claude_log)]
+    assert len(claude_options) == 2
+    for options in claude_options:
+        assert options["permission_mode"] == "plan"
+        assert options["setting_sources"] == []
+        assert options["strict_mcp_config"] is True
+        assert options["mcp_servers"] == {}
+        assert {"Bash", "Edit", "Write"}.issubset(set(options["disallowed_tools"]))
+    agy_entries = [json.loads(line) for line in agy_log.read_text("utf-8").splitlines()]
+    agy_launches = [entry for entry in agy_entries if "argv" in entry]
+    assert len([entry for entry in agy_entries if entry.get("method") == "session/prompt"]) == 2
+    assert len(agy_launches) == 2
+    for launch in agy_launches:
+        settings = json.loads((Path(launch["argv"][2]) / "antigravity-cli/settings.json").read_text("utf-8"))
+        assert "write_file(*)" in settings["permissions"]["deny"]
 
     secret_q = "Check `uname` and $(whoami)"
 
