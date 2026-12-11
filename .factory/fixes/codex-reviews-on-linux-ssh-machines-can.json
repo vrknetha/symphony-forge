@@ -1,6 +1,13 @@
 {
   "base": "4be91edf04278d13e1892743e0317e187edb3a0f",
   "branch": "fix/codex-reviews-on-linux-ssh-machines-can",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26580-9ac1-7bf3-acb0-71e14a025732",
+    "head": null,
+    "start": "d98e3a3fef816d040367068154021fbc770da395"
+  },
   "done_when": "After upgrading Forge, a Linux SSH review can read and cite an unchanged file inside the read-only sandbox, and close names the verified cause if the same launch failure recurs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
