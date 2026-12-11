@@ -30,14 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "75c3a1107218fb4fafc0bca0f02a050916520a2f20bce3fe55052778ac1a38c0",
+    "branch_diff": "dd726d3a85d621077dc9ca975fe594cbcd63b31e513aade50999b32ab7bb2fa8",
     "changed": "b884d87b13dc0bbd03cfa2baf8f77b2b1e59714542b653f62533bd17149c351c",
-    "commit": "402a2e46290231b433f1c1288e9f6155ae1f6e63",
+    "commit": "b7b026b7892e56822b40aa90f78cbf4967a3aeb1",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "4c73d770-f1b5-482c-9a76-e3682d0f4036",
+    "id": "870ec0cd-8a23-492e-8915-366b87313a3f",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -46,7 +46,7 @@
     "src/forge/close.py",
     "tests/test_close.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T05:49:21.124332+00:00",
@@ -97,6 +97,10 @@
       "at": "2026-12-11T04:15:26.149358+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T04:29:15.924097+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

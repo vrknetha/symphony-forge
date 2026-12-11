@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe CI run recorded one ready branch before the final merge entry where the test required both ready branches.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The CI run recorded one ready branch before the final merge entry where the test required both ready branches.",
+      "from": "worker",
+      "item": "a-dropped-connection-in-that-final-step",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/close.py\tFinal PR update now runs before Ready is written, so the PR never carries the shared Ready record or Size line",
       "kind": "edge",
       "path": "src/forge/close.py",
