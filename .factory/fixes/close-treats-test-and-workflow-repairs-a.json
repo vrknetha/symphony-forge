@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/close.py",
     "src/forge/review.py",
     "src/forge/time_records.py",
     "tests/test_close.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T11:55:11.645061+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T11:56:39.735263+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0ffa29c2f022f8169a71dddeb899c04a182a6fae",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Close treats test and workflow repairs as changes to the reviewed work, so it runs another full review even when the code that ships to users is unchanged."
+  "why": "Close treats test and workflow repairs as changes to the reviewed work, so it runs another full review even when the code that ships to users is unchanged.",
+  "worker": "codex"
 }
