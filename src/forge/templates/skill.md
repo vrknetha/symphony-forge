@@ -221,8 +221,13 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
-**The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
-On GitHub Actions, `forge test` streams the test output into the job log.
+**The CI checks.** They exist because pull requests need the same tests on a clean machine.
+Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
+CI streams test output, reports progress at most every five minutes and retries uv setup once.
+
+For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
+commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.
+Regular checks cover what the round cannot run safely or in time.
 
 ## GitHub merge protection
 
@@ -380,11 +385,11 @@ a separate process (the kit): the Claude Agent SDK or Codex app server. Codex bu
 server when `codex_fast` is off or absent. A one-tool repo waits for a coordinating session.
 Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the chat receives
 a helper's final message.
-With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
-Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
-stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
-their settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
-Unset Codex review settings use Autoreview's default model and effort.
+With both tools, Autoreview uses Codex for Claude and Antigravity builds.
+Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
+Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
+Codex plan reads default to `gpt-6.2-sol` at medium. New repos pin Sol high for Codex reviews.
+Pins stay. Codex reviews use Autoreview's default model and effort where unset.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,

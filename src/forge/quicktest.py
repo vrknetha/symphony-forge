@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -137,7 +139,8 @@ def _browser_step(part: str, scripts: dict[str, str]) -> bool:
     return False
 
 
-def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> list[tuple[str, str, str]]:
+def test_parts(top: Path, command: str, *, classify_browser: bool = True,
+               follow_directories: bool = False) -> list[tuple[str, str, str]]:
     """Classify the same runner and setup parts for advice and Python-only execution."""
     scripts = _scripts(top)
     parts = []
@@ -150,6 +153,11 @@ def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> lis
             words = shlex.split(part)
         except ValueError:
             return []
+        if follow_directories and words[:1] == ["cd"] and len(words) == 2:
+            top = top / words[1]
+            if not top.is_dir():
+                return []
+            scripts = _scripts(top)
         names = [word.replace("\\", "/").rsplit("/", 1)[-1] for word in words]
         runner_words = words
         passthrough = ""
@@ -174,6 +182,72 @@ def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> lis
             kind = "browser"
         parts.append((kind, part, passthrough))
     return parts
+
+
+def round_js_commands(top: Path, setup: list[str], kind: str, part: str,
+                      passthrough: str, base: str) -> tuple[str, str] | None:
+    """Build a list-only invocation without running the standalone setup steps."""
+    cwd = top
+    context = []
+    for step in setup:
+        words = shlex.split(step)
+        if words[:1] == ["cd"]:
+            if len(words) != 2 or not (cwd / words[1]).is_dir():
+                return None
+            cwd = (cwd / words[1]).resolve()
+        if words[:1] in (["cd"], ["export"], ["set"]):
+            context.append(step)
+    words = shlex.split(part)
+    script_index = 2 if words[1:2] in (["run"], ["run-script"]) else 1
+    manager = words[0]
+    scripts = _scripts(cwd)
+    if (manager in {"npm", "pnpm", "yarn", "bun"} and len(words) > script_index
+            and (script := words[script_index]) in scripts):
+        body = scripts[script]
+        if next(_operators(body), None) or "pre" + script in scripts or "post" + script in scripts:
+            return None
+        launcher = ["npm", "exec", "--yes=false", "--"] if manager == "npm" else [manager, "exec"]
+        words = launcher + shlex.split(body) + [word for word in words[script_index + 1:] if word != "--"]
+    elif words[:2] == ["npm", "exec"] and "--" not in words:
+        index = _npm_runner_index(words)
+        words.insert(index, "--")
+        quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+        part = quote(words)
+    runner = next((index for index, word in enumerate(words)
+                   if word.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".cmd") == kind), None)
+    if runner is None:
+        return None
+    if runner and words[0] not in LAUNCHERS:
+        return None
+    args = words[runner + 1:]
+    if any(word.split("=", 1)[0] in {"--onlyChanged", "-o", "--lastCommit", "--findRelatedTests",
+                                   "--watch", "--watchAll", "--related", "--listTests", "--json"} for word in args):
+        return None
+    flag = "--changed" if kind == "vitest" else "--changedSince"
+    selectors = [(word.split("=", 1)[0], word.partition("=")[2] or next(iter(args[i + 1:]), ""))
+                 for i, word in enumerate(args) if word.split("=", 1)[0] in {"--changed", "--changedSince"}]
+    if selectors and selectors != [(flag, base)]:
+        return None
+    quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    changed = ([] if selectors else [flag, base]) + ([] if "--passWithNoTests" in args else ["--passWithNoTests"])
+    discovery = words[:]
+    if kind == "vitest":
+        if discovery[runner + 1:runner + 2] == ["run"]:
+            discovery.pop(runner + 1)
+        discovery.insert(runner + 1, "list")
+        discover_args = ["--filesOnly", "--json"]
+        if "--run" not in args:
+            changed.append("--run")
+    else:
+        discover_args = ["--listTests", "--json"]
+        if "--ci" not in args:
+            changed.append("--ci")
+    if discovery[:1] == ["npx"] and "--no-install" not in discovery[:runner]:
+        discovery.insert(1, "--no-install")
+    elif discovery[:2] == ["npm", "exec"] and "--yes=false" not in discovery[:runner]:
+        discovery.insert(2, "--yes=false")
+    return " && ".join([*context, quote(discovery + changed + discover_args)]), (
+        part + passthrough + " " + quote(changed))
 
 
 def _combined_script(top: Path, command: str) -> str:

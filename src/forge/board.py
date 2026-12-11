@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, machine, native, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, machine, native, plan_scope, repo, review_skip, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -65,8 +65,7 @@ def board(args: Any) -> int:
             if args.json:
                 reads = pool.submit(_machine_prs, top), pool.submit(board_facts.prs, top)
                 local = pool.submit(local_history)
-            if (args.json or args.out) and repo.run(
-                    "git", "fetch", "-q", "--prune", "--tags", "origin", cwd=top).returncode:
+            if (args.json or args.out) and repo.fetch_tags(cwd=top, prune=True).returncode:
                 print("Could not refresh work from GitHub; showing the local git records.", file=sys.stderr)
             if args.json:
                 view = machine_board(top, reads=reads)
@@ -762,7 +761,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for tid, spec in specs.items():
             tid = tid.strip("` ")
             item = f"{key}/{tid}"
-            waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
+            waits = task.waits_for(item, plan_scope.after_parts(top, key, spec, specs, history))
             current = active_parts.get(item, {})
             task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))
