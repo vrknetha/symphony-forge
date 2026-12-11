@@ -855,7 +855,8 @@ Teammates see the change after they fetch.
 
 Read [Close and release checks](close-reference.md) before closing or landing.
 
-Close keeps the branch if the trial merge is clean and GitHub says it is current and has no conflicts.
+Close leaves the branch as it is when the trial merge is clean and GitHub reports neither a
+conflict nor a behind branch.
 
 ## Faster checks for an existing app
 
@@ -886,10 +887,10 @@ The approver's runner starts unassigned parts.
 
 ## Hotspots
 
-Start hotspot and full test fixes from `forge next` without asking. Each fix merge starts a run if
-the last full test result failed. The review log has the link or command.
-If a full run stops because the default branch moved, `forge next` reports it as out of date and
-starts a replacement if needed. Ready tasks can merge if the last test result permits it.
+Start hotspot and full test fixes from `forge next` without asking. If the last full test failed,
+each fix merge starts a run. The review log has the link or command.
+If the default branch moves and stops a full run, `forge next` reports it as out of date and
+requests a replacement if needed. The last test result still governs merges.
 See [hotspots](run-reference.md#hotspots).
 
 ## Check-back
