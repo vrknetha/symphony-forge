@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: Out-of-date full runs in forge.yml are misclassified because full-suite-result also fails\tthe-merge-gate-treats-an-out-of-date-ful",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 557,
+      "text": "Not done: Out-of-date full runs in forge.yml are misclassified because full-suite-result also fails",
+      "from": "blocking",
+      "item": "the-merge-gate-treats-an-out-of-date-ful",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: forge next dispatches a duplicate replacement when one is already queued or running\tthe-merge-gate-treats-an-out-of-date-ful",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 631,
+      "text": "Not done: forge next dispatches a duplicate replacement when one is already queued or running",
+      "from": "blocking",
+      "item": "the-merge-gate-treats-an-out-of-date-ful",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tCI timed out waiting for the runner to release the held branch after the repair stopped.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 80,
+      "text": "CI timed out waiting for the runner to release the held branch after the repair stopped.",
+      "from": "worker",
+      "item": "the-merge-gate-treats-an-out-of-date-ful",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_out_of_date_full_run.py\tTest: Done-when test omits full-suite-result from failed logs and skips uncached pending runs",
+      "kind": "edge",
+      "path": "tests/test_out_of_date_full_run.py",
+      "line": 18,
+      "text": "Test: Done-when test omits full-suite-result from failed logs and skips uncached pending runs",
+      "from": "review",
+      "item": "the-merge-gate-treats-an-out-of-date-ful",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
