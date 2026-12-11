@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI run recorded the repair stop but timed out waiting for the held branch to resume.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 55,
+      "text": "The CI run recorded the repair stop but timed out waiting for the held branch to resume.",
+      "from": "worker",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/review.py\tLinux Codex sandbox preflight fails against Forge's temp launcher",
       "kind": "edge",
       "path": "src/forge/review.py",
