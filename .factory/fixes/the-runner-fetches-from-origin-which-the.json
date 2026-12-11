@@ -1,0 +1,21 @@
+{
+  "base": "70bcf206045c341fa798d7a95c4d18ae797a8fe5",
+  "branch": "fix/the-runner-fetches-from-origin-which-the",
+  "done_when": "The test passes with Git restricted to the fixture\u2019s local origin and all existing recovery and manual-stop assertions intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_runner_recovers_by_itself.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T10:46:59.628862+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The runner fetches from origin, which the fixture sets to its temporary remote.git, and the test injects the first two 503 errors itself. The CI timeout remains unexplained. First, restrict the test\u2019s Git subprocesses to local file transport and check where recovery stalls."
+}
