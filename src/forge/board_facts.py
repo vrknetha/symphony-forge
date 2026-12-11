@@ -595,9 +595,8 @@ def nightly_full_run(top: Path, now: datetime) -> Item | None:
                 notice["detail"] = "The fallback check is still running."
         return notice
 
-    cache = "nightly-full-run-" + hashlib.sha256(
-        f"{workflow}\0{branch}".encode()).hexdigest()[:12]
-    return _cached(top, cache, fetch, seconds=60) or None
+    key = hashlib.sha256(f"{workflow}\0{branch}".encode()).hexdigest()[:12]
+    return _cached(top, f"nightly-full-run-{key}-cache", fetch, seconds=60) or None
 
 
 def full_run_repaired(top: Path, run: Item, why: str) -> bool:
