@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tAdding the comparison link to skill.md breaks the 63,000-byte template limit and the 40-line Tools limit",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 382,
+      "text": "Adding the comparison link to skill.md breaks the 63,000-byte template limit and the 40-line Tools limit",
+      "from": "review",
+      "item": "teams-lack-a-repeatable-way-to-compare-b",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

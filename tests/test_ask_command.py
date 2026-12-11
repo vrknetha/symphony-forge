@@ -126,8 +126,14 @@ def test_2_a_new_repos_guide_shows_ask(repo, gh, tmp_path):
     assert repo.forge("init", "--actions", "yes", cwd=client).returncode == 0
     for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
         text = " ".join((client / rel).read_text("utf-8").split())
-        assert "`forge ask` resumes the last [read-only chat]" in text, rel
-        assert "in the same checkout and model family. `--new` starts fresh." in text, rel
+        assert "`forge ask` resumes the last chat in the same checkout and model family." in text, rel
+        assert "Use `--new` or switch model families to start fresh." in text, rel
+        assert "Each turn is read-only." in text, rel
+
+    install_claude(repo)
+    asked = repo.forge("ask", "What is this repo for?", "--model", "claude-haiku-5-5", "--new", cwd=client)
+    assert asked.returncode == 0, asked.stdout + asked.stderr
+    assert claude_calls(repo.bin / "claude-calls.jsonl")[-1]["prompt"] == "What is this repo for?"
 
 
 def _ask_logs(repo) -> list[str]:
@@ -149,7 +155,7 @@ def _ask_record(repo) -> dict:
 
 def _install_agy_with_autoreview(repo, monkeypatch):
     log = install_agy(repo, monkeypatch)
-    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     return log
 
 
