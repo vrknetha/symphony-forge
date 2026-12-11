@@ -1083,6 +1083,11 @@
       "key": "FORGE-ROUNDTEST-1",
       "title": "Catch related test failures before builders hand back work",
       "order": 137
+    },
+    {
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "order": 137
     }
   ],
   "epics": [
