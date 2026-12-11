@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264e3-7982-7fc1-9d10-c55cdd136cfc",
+    "head": null,
+    "start": "a486b94b72447659b29a3b3400615946391b5cb2"
+  },
   "doc": "plans/FORGE-HOST-ACCESS.md",
   "human_touches": 0,
   "status": "planning",
