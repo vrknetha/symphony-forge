@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-COMPANIONS-1-DELIVERY",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T13:39:33.562863+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T18:20:48.557586+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5e92a6564604a57d928c77817f99b286dba0adda",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
