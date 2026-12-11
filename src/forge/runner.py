@@ -835,14 +835,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         start_retry = True
                     elif part in _part_work(top, {part: unstarted[part]}, local_names, unavailable)[0]:
                         quiet.add((top, part))
-                if start_retry:
-                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
-                else:
-                    repo_retries.pop(top, None)
-                    repo_attempts.pop(top, None)
-                    # A pass that skipped the fetch tells us nothing about recovery.
-                    if needs_fetch:
-                        stops.clear_failure(top, "repo_retry")
                 quiet.update((top, part) for part in ready - set(to_start))
                 if to_start:
                     local_items = _local_started(top)
@@ -860,7 +852,25 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     polling.pop(key, None)
-                merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                try:
+                    merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                except subprocess.CalledProcessError as exc:
+                    if exc.cmd[:2] != ["git", "fetch"]:
+                        raise
+                    detail = f"{exc.stderr or ''}{exc.stdout or ''}"
+                    if _DISK_FULL in detail:
+                        raise OSError(errno.ENOSPC, _DISK_FULL) from exc
+                    _log_append(top, f"[runner] git fetch failed: {detail}\n")
+                    schedule_repo_retry(top, now, "Forge could not fetch changes from the remote repository.")
+                    continue
+                if start_retry:
+                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
+                else:
+                    repo_retries.pop(top, None)
+                    repo_attempts.pop(top, None)
+                    # A pass that skipped the fetch tells us nothing about recovery.
+                    if needs_fetch or len(local_items) > 1:
+                        stops.clear_failure(top, "repo_retry")
                 # The land queue owns close work while it holds the repo lock.
                 merge_ready = {item for item, _, tree, _ in current_items
                                if item in merge_ready and (top, item) not in quiet
