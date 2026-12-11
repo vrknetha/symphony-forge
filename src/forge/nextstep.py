@@ -714,7 +714,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     main = story.landed_ref(top)
     busy = _started(main, top, history)
     waits = {row["id"]: waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]
-             if not _merged(main, dep if "/" in dep else f"{key}/{dep}", top)], row["scope"], busy)
+             if not _merged(main, dep, top)], row["scope"], busy)
              for row in doc["tasks"] if not states[row["id"]]}
     admission = {row["id"]: repo.command_fact(
         ("can start", f"{key}/{row['id']}", tuple(row["after"]), tuple(row["scope"]), main), top,
