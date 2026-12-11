@@ -130,7 +130,7 @@
     "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/init.py",
     "src/forge/repo.py",
@@ -164,13 +164,18 @@
     {
       "at": "2026-12-11T03:26:40.047824+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T03:27:02.954238+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "189541805d1ed2a600422c2e0a36732818db085c",
+    "close": "e9a6c8dd-361f-4ebd-b6e2-1df1d708a55d",
+    "head": "b5cdbe3618bba3197cf6e77aa15e7a30f56388ad",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge\u2019s defaults spend more on Claude code reviews, Claude design and frontend builds, and Codex plan cold reads than this week\u2019s token data supports.",
