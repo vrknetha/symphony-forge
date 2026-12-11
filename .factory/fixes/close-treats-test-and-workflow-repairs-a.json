@@ -1,6 +1,13 @@
 {
   "base": "f4ba68e73f64e4594b919fb6347cd111daa61341",
   "branch": "fix/close-treats-test-and-workflow-repairs-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264f6-af71-7f82-b485-116dc468f38d",
+    "head": null,
+    "start": "b077ec2f467a321d30c164b5ce8a62ddacba7a62"
+  },
   "done_when": "After a client upgrades, close reuses a clean review when a failed CI run is repaired using only test files, CI workflows, or other files known not to ship, reports the reuse in close output and the pull request\u2019s How it went block, and still waits for green checks on the repaired commit. Any repair that changes product code gets a full review. Document the rule in close-reference.md.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
