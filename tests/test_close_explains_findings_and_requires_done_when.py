@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM, ROOT
-from test_close import autoreview_for, blocked, body, env, finding  # noqa: F401
+from test_close import blocked, body, env, finding, with_legacy_autoreview  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_worker import calls, install_claude
 
@@ -116,10 +116,10 @@ def earlier_close(env, item):
     shutil.copy(fixture / "launcher.py", source / "forge/cli.py")
     shutil.copy(ROOT / "tests/fixtures/spotted-before-per-change.txt", source / "forge/spotted.py")
     command = env.tmp / "earlier-forge"
-    command.write_text(FORGE_SHIM.format(python=sys.executable, src=source.as_posix()), encoding="utf-8")
-    with autoreview_for(source):
-        return subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
-                              capture_output=True, text=True, timeout=60)
+    launcher = FORGE_SHIM.format(python=sys.executable, src=source.as_posix())
+    command.write_text(with_legacy_autoreview(launcher, source), encoding="utf-8")
+    return subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
+                          capture_output=True, text=True, timeout=60)
 
 
 def test_5_upgrade_reclassifies_saved_reviews_without_another_model_call(env):

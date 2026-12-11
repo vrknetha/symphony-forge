@@ -166,7 +166,7 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
                                   [merges[path][1] for path in done if path in merges],
                                   (record.get("approval") or {}).get("at", _start_at(record)))
             unstarted = next((part for part in pending if not part_refs[part]
-                              and all(repo.ITEM.fullmatch(dep) and repo.state_path(dep) in paths
+                              and all("/" in dep and repo.ITEM.fullmatch(dep) and repo.state_path(dep) in paths
                                       for dep in task.waits_for(
                                           f"{key}/{part}", plan_scope.after_parts(top, key, parts[part], parts, history)))), None)
             row["start"] = f"forge task start {key}/{unstarted}" if unstarted else ""

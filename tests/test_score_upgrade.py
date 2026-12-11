@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 
 from conftest import ROOT
-from test_close import CLEAN, GREEN, STORY_DOC, approve_story, autoreview_for, blocked, env  # noqa: F401 (env is a fixture)
+from test_close import (  # noqa: F401 (env is a fixture)
+    CLEAN, GREEN, STORY_DOC, approve_story, blocked, env, with_legacy_autoreview,
+)
 from test_score_bar import _client_on_this_release, _says
 from test_score_notes import _scored
 from test_story import DOC, new_story
@@ -24,21 +26,20 @@ STORY = "FORGE-SCORE-1"
 EARLIER = "v1.2.10"
 
 
-def _on_release(repo, tmp_path, release: str | None) -> Path:
-    """Point the forge command at an earlier release's source, or back at this checkout's."""
-    shim, here, old = repo.bin / "forge", repr(str(ROOT / "src")), tmp_path / EARLIER
-    if release and not old.exists():
-        archive = subprocess.run(["git", "-C", str(ROOT), "archive", release, "src", ".codex/skills",
-                                  ".claude/skills"],
-                                 capture_output=True, check=True).stdout
-        old.mkdir()
-        (tmp_path / "src.tar").write_bytes(archive)
-        with tarfile.open(tmp_path / "src.tar") as tar:
-            tar.extractall(old, filter="data")
-    there = repr(str(old / "src"))
-    text = shim.read_text("utf-8")
-    shim.write_text(text.replace(here, there) if release else text.replace(there, here), "utf-8")
-    return old / "src" if release else ROOT / "src"
+def _on_release(repo, tmp_path, release: str) -> str:
+    """Use an earlier release's Forge and helper, and return the current launcher for restoration."""
+    shim, old = repo.bin / "forge", tmp_path / release
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", release, "src", ".codex/skills",
+                              ".claude/skills"],
+                             capture_output=True, check=True).stdout
+    old.mkdir()
+    (tmp_path / "src.tar").write_bytes(archive)
+    with tarfile.open(tmp_path / "src.tar") as tar:
+        tar.extractall(old, filter="data")
+    current = shim.read_text("utf-8")
+    launcher = current.replace(repr(str(ROOT / "src")), repr(str(old / "src")))
+    shim.write_text(with_legacy_autoreview(launcher, old / "src"), "utf-8")
+    return current
 
 
 def _move_to(repo, tmp_path, config: str, version: str, branch: str) -> None:
@@ -68,7 +69,7 @@ def test_6_saved_unscored_notes_hold_until_scored_and_the_readme_explains_the_ba
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
         repo.git("add", "-A")
         repo.git("commit", "-qm", "Adopt an earlier release")
-        earlier = _on_release(repo, tmp_path, EARLIER)
+        current_launcher = _on_release(repo, tmp_path, EARLIER)
         assert repo.forge("--version").stdout.split()[-1].endswith(EARLIER[1:])
         _move_to(repo, tmp_path, config, EARLIER, "fix/earlier")
         env.checks(GREEN)
@@ -92,12 +93,11 @@ def test_6_saved_unscored_notes_hold_until_scored_and_the_readme_explains_the_ba
         assert repo.forge("read", "SHOP").returncode == 0
         env.reviews(blocked({"title": "Saved serious finding", "body": "Evidence", "priority": "P1",
                              "code_location": {"file_path": "app.py", "line": 1}}))
-        with autoreview_for(earlier):
-            saved = env.close(item)
+        saved = env.close(item)
         assert saved.returncode == 1, saved.stdout + saved.stderr
 
         # Upgrade to this release in the middle of both: the saved results still hold work.
-        _on_release(repo, tmp_path, None)
+        (repo.bin / "forge").write_text(current_launcher, "utf-8")
         _move_to(repo, tmp_path, config + 'models.grill.claude = { model = "opus", effort = "high" }\n',
                  current, "fix/upgrade")
         assert "finding 1" in repo.forge("next").stdout

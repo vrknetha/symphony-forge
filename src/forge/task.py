@@ -593,7 +593,6 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
-        waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in waiting]
         waiting = [dep for dep in waiting if not _merged(main, dep, top)]
         blockers = waits_for(item, waiting, scope, started)
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
@@ -680,10 +679,9 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
 
 def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
                top: Path | None = None) -> str:
-    """Where forge task start branches a task, so the task takes that branch's forge.toml: the
-    default branch once the story doc is there, or when the task comes after another story's
-    task, whose merged code is only there; else the story branch."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")) + row.get("after", []))
+    """Branch from the default once it has the story plan or the required work from another story."""
+    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
             or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
                 else show(main, f"plans/{key}.md") is not None)):
         return main
@@ -692,7 +690,10 @@ def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any]
 
 
 def _merged(main: str, item: str, top: Path | None = None) -> bool:
-    """An item's state reaches the default branch only with its merged pull request."""
+    """A story waits for every part. A part or fix waits for its state on the default branch."""
+    if "/" not in item and item.isupper():
+        parts = rows(sections(show(main, f"plans/{item}.md", top) or ""))
+        return bool(parts) and all(_merged(main, f"{item}/{part}", top) for part in parts)
     return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
@@ -739,11 +740,9 @@ def waits_for(part: str, after: list[str], scope: list[str] | None = None,
               busy: dict[str, list[str]] | None = None) -> list[str]:
     """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
     never waits for itself."""
-    key = part.split("/", 1)[0]
-    waits = [item if "/" in item else f"{key}/{item}" for item in after]
     blockers = [item for item, owned in (busy or {}).items()
                 if any(_overlap(a, b) for a in (scope or []) for b in owned)]
-    return [item for item in dict.fromkeys(waits + blockers) if item != part]
+    return [item for item in dict.fromkeys(after + blockers) if item != part]
 
 
 def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:
