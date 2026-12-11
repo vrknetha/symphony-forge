@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/withdraw.py\tWithdraw removes branch and worktree while forge close or forge land is waiting on CI checks\tFORGE-PARTWITHDRAW-1/WITHDRAW",
+      "kind": "bug",
+      "path": "src/forge/withdraw.py",
+      "line": 98,
+      "text": "Withdraw removes branch and worktree while forge close or forge land is waiting on CI checks",
+      "from": "blocking",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/withdraw.py\tFollow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+      "kind": "edge",
+      "path": "src/forge/withdraw.py",
+      "line": 17,
+      "text": "Follow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+      "from": "review",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

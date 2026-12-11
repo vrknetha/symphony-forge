@@ -8,8 +8,73 @@
     "start": "fccf181bc9877d791cb8e12e0241649f9e958e08"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "withdraw() in src/forge/withdraw.py",
+      "file": "src/forge/withdraw.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 98,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Withdraw removes branch and worktree while forge close or forge land is waiting on CI checks",
+      "work": 1
+    },
+    {
+      "area": "_stacked_parts() in src/forge/withdraw.py",
+      "file": "src/forge/withdraw.py",
+      "gain": 1,
+      "harm": 2,
+      "line": 17,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "58f38173d9dc89d8c665cb6b0ac809b0c82a89cf15790035d98c859c96ffea44",
+    "changed": "1f73b1f11efa64ff8a2d407b01dfb786c6f45695ee2ab8495699a619838969d5",
+    "commit": "11ddb8f79eb5feea5cdd46c1e6455819c3d5a261",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - the background runner starts a part and runs `forge land <part>`, which enters `forge close` and waits for GitHub CI checks; the owner runs `forge task withdraw <KEY>/<TASK>` without running `forge stop` first.\nAdds work: check `land.worktree_cleanup(root, item)` (and live `ci` waits) in `withdraw`'s held-run guard before modifying the part; F 2 x H 2 = 4; 2 x C = 2\n`src/forge/withdraw.py:95-99` checks only `machine.entries()` and the `Build` `.lock` file. During a GitHub CI wait (`src/forge/checks.py:169`)\u2014often the longest phase of `forge land` (`src/forge/runner.py:335`) and `forge close`\u2014the process holds neither a lane entry in `machine.entries()` nor a `Build` `.lock`; it holds `land.using_worktree(repo.root(), args.item)` (`src/forge/close.py:79`, `src/forge/land.py:214, 230, 748`) and a live `ci` run that `forge stop` stops (`src/forge/machine.py:816-835`). Withdrawing passes the guard, closes the pull request, deletes the remote branch/tags, and runs `git worktree remove --force` underneath the live `forge close`/`forge land` process (failing mid-withdrawal on Windows when the folder is open, or letting `stops.track_refusal` at `src/forge/close.py:81` record a refusal after `stops.lift` already ran). Reuse `land.worktree_cleanup(root, item)` (as `src/forge/doctor.py:335` and `src/forge/merge.py:491` do) so `withdraw` refuses with `Next: forge stop {item}` whenever `forge close` or `forge land` holds the worktree.",
+        "file": "src/forge/withdraw.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 98,
+        "priority": "P1",
+        "title": "Withdraw removes branch and worktree while forge close or forge land is waiting on CI checks",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 2\n`src/forge/withdraw.py:16-33` (`_stacked_parts`) scans only `refs/heads/task/` and `refs/remotes/origin/task/`, so it misses an open fix started with `forge fix start --parent task/<KEY>-<TASK>` (`src/forge/task.py:836-853`), which also records `stacked_on: \"<KEY>/<TASK>\"` and targets that task branch in its pull request. Extending `_stacked_parts` to also check unmerged, non-dropped `fix/` branches prevents orphaning a stacked fix's pull request.",
+        "file": "src/forge/withdraw.py",
+        "gain": 1,
+        "harm": 2,
+        "line": 17,
+        "priority": "P2",
+        "title": "Follow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+        "work": 1
+      }
+    ],
+    "id": "6d435092-5d0f-4386-b54e-02fc9e648815",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T11:51:05.223907+00:00",
@@ -19,6 +84,10 @@
       "at": "2026-12-11T07:08:59.962389+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:39:00.876938+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
