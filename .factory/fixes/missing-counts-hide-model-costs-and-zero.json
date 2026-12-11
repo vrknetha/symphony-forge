@@ -2,6 +2,13 @@
   "allow_large": "Owner (Ravi, in chat 11 Dec: 'Yes to both'): every model family records its own tokens, so the fix spans all of them",
   "base": "3d5f730c550645cab76d9aaa65bb19c9bb08ec0a",
   "branch": "fix/missing-counts-hide-model-costs-and-zero",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264cb-612a-7c61-80cb-4a708d24c3e4",
+    "head": null,
+    "start": "34bd6a50757a2aaa5465d6e6633ede2100ab0259"
+  },
   "done_when": "Every Claude, Codex and Antigravity build, review, cold read and ask run, including on Windows, ends with the reported input, cached input and output counts, with each unreported count explicitly marked unknown.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
