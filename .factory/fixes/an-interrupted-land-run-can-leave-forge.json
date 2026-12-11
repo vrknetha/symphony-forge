@@ -1,0 +1,22 @@
+{
+  "base": "fbf28374e1c6326e5fa40881c3c172a35c9d58c9",
+  "branch": "fix/an-interrupted-land-run-can-leave-forge",
+  "done_when": "After a land process is killed, the next work command with a note starts a build round with that note without anyone running forge stop.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/round_notes.py",
+    "tests/test_round_notes.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T01:58:07.678258+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "An interrupted land run can leave Forge telling the coordinator to wait for a process that has already ended."
+}
