@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-TESTCPU-1",
-      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "key": "FORGE-ROUNDTEST-1",
+      "title": "Catch related test failures before builders hand back work",
       "order": 137
     },
     {
@@ -985,9 +985,14 @@
       "order": 137
     },
     {
-      "key": "FORGE-SETUPAPPROVAL-1",
-      "title": "Set up Forge and approve plans from any supported agent",
-      "order": 137
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
+      "order": 138
+    },
+    {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
     },
     {
       "key": "FORGE-RUNVIEW-1",
@@ -1035,11 +1040,6 @@
       "order": 138
     },
     {
-      "key": "FORGE-CHECK-EVIDENCE-1",
-      "title": "Keep temporary failures from opening needless fix rounds",
-      "order": 138
-    },
-    {
       "key": "FORGE-ASKCONTEXT-1",
       "title": "Keep context across Forge questions",
       "order": 138
@@ -1055,19 +1055,14 @@
       "order": 138
     },
     {
-      "key": "FORGE-CATCHUP-1",
-      "title": "Stop repeating client CI on clean catch-up merges",
-      "order": 138
-    },
-    {
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
       "order": 137
     },
     {
-      "key": "FORGE-CIONLY-1",
-      "title": "Run client change tests once in CI",
-      "order": 139
+      "key": "FORGE-SETUPAPPROVAL-1",
+      "title": "Set up Forge and approve plans from any supported agent",
+      "order": 137
     },
     {
       "key": "FORGE-NOMISS-1",
@@ -1075,13 +1070,23 @@
       "order": 139
     },
     {
+      "key": "FORGE-CIONLY-1",
+      "title": "Run client change tests once in CI",
+      "order": 139
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
+      "order": 140
+    },
+    {
       "key": "FORGE-FULLRUNSTART-1",
       "title": "Start overdue nightly full tests automatically",
       "order": 139
     },
     {
-      "key": "FORGE-ROUNDTEST-1",
-      "title": "Catch related test failures before builders hand back work",
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
       "order": 137
     }
   ],
