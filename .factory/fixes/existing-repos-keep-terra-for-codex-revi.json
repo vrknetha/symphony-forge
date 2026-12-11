@@ -62,14 +62,14 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "forge.toml",
     "src/forge/review_skip.py",
     "src/forge/sync.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T11:51:42.186289+00:00",
@@ -83,13 +83,18 @@
     {
       "at": "2026-12-11T12:20:35.564854+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T12:53:50.028516+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "404e26b1c951a6e347b87484e8e97436ad52aa9e",
+    "close": "de4f6848-031e-4208-aa27-c41bd1bfa806",
+    "head": "5fe84ced02755441f7422f3932991c504a5d4541",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Existing repos keep Terra for Codex reviews after upgrade, and in the sampled week each review used about 1.6 million input tokens and took 5.6 minutes.",
