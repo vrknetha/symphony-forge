@@ -103,7 +103,17 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     resumed = _sent(stub, "thread/resume")[-1]
     assert resumed["threadId"] == first_conversation
     assert "model_reasoning_effort" not in resumed["config"]
-    assert "effort" not in _sent(stub, "turn/start")[-1]
+    assert _sent(stub, "turn/start")[-1]["effort"] == "low"
+
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    for options, expected_effort in [((), "low"), (("--effort", "high"), "high")]:
+        asked = repo.forge("ask", "What else changed?", *options)
+        assert asked.returncode == 0, asked.stdout + asked.stderr
+        resumed = _sent(stub, "thread/resume")[-1]
+        assert resumed["threadId"] == first_conversation
+        assert resumed["config"]["model"] == "gpt-6-sol"
+        assert _sent(stub, "turn/start")[-1]["effort"] == expected_effort
 
 
 @pytest.mark.platform

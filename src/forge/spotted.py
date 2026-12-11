@@ -188,6 +188,44 @@ def fix_text(path: str, texts: list[str]) -> tuple[str, str]:
     return f"Simplify {path}: problems keep turning up there", done
 
 
+def hotspot_lines(top: Path, ref: str, trees: dict[str, Path], cap: int | None = None) -> list[str]:
+    """Hotspots on the default branch, unless their fix already has a worktree. With a cap, the
+    session context names that many and points to forge next for the rest."""
+    try:
+        items = read(top, ref)
+        old = before_signoff(top, ref, offline=cap is not None) if items else set()
+        items = [entry for entry in items if entry["key"] not in old]
+    except Unreadable as problem:
+        return [f"{PATH} on the default branch can't be read, so no hotspots are "
+                f"listed: {problem}."]
+    if not items:
+        return []
+    files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
+    whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
+            for branch, path in trees.items()
+            if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
+    lines: list[list[str]] = []
+    for hotspot in hotspots(items, files):
+        path, count = hotspot["path"], hotspot["count"]
+        why, done = fix_text(path, hotspot["texts"])
+        if path not in files or why in whys:
+            continue
+        reason = (f"{count} noted problems are open there." if hotspot["reason"] == "open"
+                  else f"{count} changes had the same kind of serious review finding there.")
+        suffix = Path(path).suffix.lower()
+        kind = ("ui" if suffix in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
+                or suffix in {".ts", ".js"} and set(Path(path).parts) & {
+                    "web", "frontend", "components", "screens", "pages"}
+                else "backend" if suffix in {".py", ".ts", ".js", ".go", ".rs", ".java", ".rb",
+                                             ".sql", ".prisma"} else "mechanical")
+        lines.append([f"{path} keeps breaking: {reason}",
+                      f'Next: forge fix start "{why}" --done "{done}" --kind {kind}'])
+    if cap is None:
+        return [line for block in lines for line in block]
+    more = f"{len(lines) - cap} more files keep breaking. Run forge next for the list."
+    return [block[0] for block in lines[:cap]] + ([more] if len(lines) > cap else [])
+
+
 def names(done_when: str, path: str) -> bool:
     """A named file, without matching part of a longer path."""
     return re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(path) + r"(?![A-Za-z0-9_./-])",

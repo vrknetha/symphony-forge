@@ -174,7 +174,7 @@ def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[s
             hooks[(folder.resolve().relative_to(top.resolve()) / hook).as_posix()] = header + check + "".join(lines)
     return {
         **hooks,
-        "AGENTS.md": sync._agents(top),
+        "AGENTS.md": sync._agents(top, cfg),
         **({"CLAUDE.md": ""} if (top / "CLAUDE.md").exists() or (top / "CLAUDE.md").is_symlink()
            else {}),  # a dangling link counts too
         **{rel: sync._hooks(top, rel, events, ALLOW.get(rel, [])) for rel, events in HOSTS.items()},
