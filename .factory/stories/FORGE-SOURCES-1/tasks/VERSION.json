@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-SOURCES-1-VERSION",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T19:13:29.083914+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T20:47:53.138111+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "0642b3bc82637bb6b9984e25eea7b7954930dca9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
