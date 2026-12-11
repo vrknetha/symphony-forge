@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-TESTCPU-1-SUITE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T19:13:41.452796+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
