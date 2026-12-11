@@ -34,3 +34,7 @@ Plan choice cards may group questions.
 - Use no IDs, hashes or jargon in questions, pull request summaries or the board, except story keys shown small beside titles on the board.
 - For Forge faults, file a bug on Forge's GitHub with the Forge bug template's sections, fill every one and leave out the repo's code, names, paths and secrets.
 - Put shared review rules under `## Review rules` outside Forge's block. Review reads the default branch.
+
+### Change tests in CI
+
+- Leave the required change tests to pull request CI. You can run focused tests to debug a problem. Keep following the existing rules for lint and type checks.

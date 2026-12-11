@@ -15,6 +15,12 @@ queue test fails on their combined tree until the locator is fixed. Running test
 on a member head would miss the failure. The closest test is
 `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`, which proves event base
 selection, not a failing combination. Both execute the generated test command.
+
+Screenshot upload audit: The generated client workflow must pass the PR number,
+head, base, attempt and group to GitHub's artifact action and include the hidden PNG
+directory. A missing or misnamed input leaves review without evidence after green
+tests. Extend the fresh-client workflow test to inspect that GitHub input contract.
+Hosted upload is a separate check of GitHub execution. No production seam is needed.
 """
 from __future__ import annotations
 
@@ -104,6 +110,12 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in tests_job
     assert "if: github.event_name == 'pull_request'" in tests_job
     assert "&& 'tests' || 'Pull request tests inactive'" in tests_job
+    assert (
+        "name: forge-screens-${{ github.event.pull_request.number }}-"
+        "${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-"
+        "${{ github.run_attempt }}-${{ env.FORGE_GROUP }}"
+    ) in tests_job
+    assert "path: .forge/screens/*.png\n          include-hidden-files: true" in tests_job
 
     doctor = repo.forge("doctor", cwd=client)
     assert MISSING_TEST_STEP not in doctor.stdout

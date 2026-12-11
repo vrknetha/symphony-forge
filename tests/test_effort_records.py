@@ -79,7 +79,10 @@ def test_4_round_line_and_run_records_show_effort_and_round(
 @pytest.mark.platform
 def test_9_round_history_names_the_successful_design_fallback_effort(
         repo, gh, tmp_path, monkeypatch, sdk_data):
-    _round_client(repo, gh, tmp_path, monkeypatch, "split", task="PAGE", sdk_data=sdk_data)
+    _, folder, _ = _round_client(repo, gh, tmp_path, monkeypatch, "split", task="PAGE", sdk_data=sdk_data)
+    settings = folder / "forge.toml"
+    settings.write_text(settings.read_text("utf-8") +
+                        '\n[models.design.claude]\nmodel = "claude-sonnet-5-5"\neffort = "xhigh"\n', "utf-8")
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")

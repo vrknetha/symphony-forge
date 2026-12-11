@@ -290,10 +290,11 @@ def main() -> int:
                         emit(fresh=f"Codex couldn't resume its conversation: {reason}")
         if request.get("same_thread") and resumed is None:
             return 1
-        thread = resumed or codex.thread_start(**settings)
+        ephemeral = request.get("ephemeral", False)
+        thread = resumed or codex.thread_start(**settings, ephemeral=True if ephemeral else None)
         emit(thread=thread.id, continued=resumed is not None)
         RECORDED.acquire()
-        if resumed is None:
+        if resumed is None and not ephemeral:
             thread.set_name(request["name"])
         prompt = (request["prompt"] if resumed is not None else
                   request.get("fresh_prompt", request["prompt"]))
@@ -328,7 +329,7 @@ def main() -> int:
                     # The same final text as the SDK's TurnResult.final_response.
                     emit(status=payload.turn.status.value, error=error and error.message,
                          text=_final_assistant_response_from_items(items), usage=usage)
-            if attempt == 0:
+            if attempt == 0 and not ephemeral:
                 # Drain turn events before another request so live progress cannot wait on it.
                 try:
                     matches = set()

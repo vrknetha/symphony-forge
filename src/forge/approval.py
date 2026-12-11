@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, agychat, design, machine, owner_touches, repo, story
+from forge import __version__, agychat, design, machine, owner_touches, repo, story, task
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "
@@ -204,6 +204,17 @@ def author(top: Path, key: str) -> dict[str, str] | None:
     return repo.command_fact("board approval authors", top, read).get(repo.state_path(key))
 
 
+def runner_is_approver(top: Path, key: str, approval: dict[str, Any]) -> bool:
+    if login := approval.get("login"):
+        return (task.github_login(top) or "").casefold() == login.casefold()
+    if not approval or not (person := author(top, key)):
+        return False
+    # Earlier approvals have no GitHub login. Git already records who approved the plan.
+    identity = repo.run("git", "var", "GIT_AUTHOR_IDENT", cwd=top)
+    email = re.search(r"<([^<>]+)> \d+ [+-]\d+", identity.stdout)
+    return bool(email and email[1].casefold() == person["email"].casefold())
+
+
 def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
     """The story doc's section hash when the story waits for a first or renewed approval."""
     state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
@@ -332,6 +343,8 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
                 "runtime": runtime, "session": session, "event": event,
                 "round": rounds}
+    if login := task.github_login(path, warn=False):
+        approval["login"] = login
     state.update(status="approved", approval=approval)
     owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)

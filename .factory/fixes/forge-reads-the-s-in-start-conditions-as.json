@@ -1,0 +1,63 @@
+{
+  "base": "226b1922e3eff2d3f286a8513e8dceb1bffdd411",
+  "branch": "fix/forge-reads-the-s-in-start-conditions-as",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ebe-b8ec-7d43-9aa6-fb9f72f7988c",
+    "head": null,
+    "start": "79bb6a121bedd596f03db888b9810438c37d6cfb"
+  },
+  "done_when": "Forge rejects Start conditions with a message naming the plan, part and After cell, while each referring plan continues its cold read with a warning naming the dependency Forge could not read.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "952d580bc6898a68b1acff3128dc85ac361db84605117484f5179c2f4afbc3c5",
+    "changed": "7a36726d11d46dcb56006b867cbae8b0c5a12a9f370d57a332b590fff00021ae",
+    "commit": "64259cdf94d3f37213c06f70bf2f0fa08559bd5c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8139b460-5deb-4074-88c2-cf43ad80e741",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/nextstep.py",
+    "src/forge/plan_scope.py",
+    "src/forge/story.py",
+    "tests/test_after_another_story_task.py",
+    "tests/test_story.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T06:57:23.357223+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T06:58:05.183598+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T07:06:13.260063+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "430deb53b92e4aaeddecb131590ad1835a5e6bb5",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Forge reads the S in Start conditions as a part ID, then treats the malformed plan as if it contained none of the parts other plans refer to.",
+  "worker": "codex"
+}
