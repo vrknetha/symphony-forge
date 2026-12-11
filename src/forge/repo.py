@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -362,6 +363,21 @@ def git(*args: str, cwd: str | os.PathLike[str] | None = None,
     if done.returncode:
         raise subprocess.CalledProcessError(done.returncode, ["git", *args], done.stdout, done.stderr)
     return done.stdout.strip()
+
+
+def fetch_tags(
+    *, cwd: Path | None = None, prune: bool = False,
+    execute: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Update moved Forge tags with Git's usual protection for other tags."""
+    execute = execute or run
+    options = ("--prune",) if prune else ()
+    fetched = execute("git", "fetch", "-q", *options, "--tags", "origin", cwd=cwd)
+    if fetched.returncode != 1:
+        return fetched
+    # An explicit tag refspec with --prune would delete unpublished local claims.
+    refs = tuple(f"+refs/tags/{name}/*:refs/tags/{name}/*" for name in ("forge-start", "forge-plan"))
+    return execute("git", "fetch", "-q", "--no-prune", "--tags", "origin", *refs, cwd=cwd)
 
 
 def checkout_changes(top: Path, start: str) -> str:
