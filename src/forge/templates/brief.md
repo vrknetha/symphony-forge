@@ -433,6 +433,7 @@ Give a reason in the same comment for each of these directives:
 - Python `type: ignore`, `pyright: ignore`, `mypy: ignore-errors`, `noqa`, `ruff: noqa`,
   and `flake8: noqa`. Put `#` or `--` before the reason. A rule code alone is
   insufficient. For example, use `# noqa: F401  # The migration loader registers this model.`
+  Give each directive its own reason when you put more than one on a line.
 - ESLint, Oxlint, and Impeccable `disable`, `disable-line`, and `disable-next-line`
   directives, with the tool name as a prefix. Put `--` before the reason. Impeccable
   also accepts a colon before the reason.
@@ -440,7 +441,8 @@ Give a reason in the same comment for each of these directives:
 Keep module boundary checks on. ESLint and Oxlint must name the rules they turn off.
 Never turn off `@nx/enforce-module-boundaries`, `no-restricted-imports`,
 `no-restricted-modules`, `import/no-restricted-paths`, `import/no-internal-modules`,
-or a `boundaries/*` rule. These rules apply even when the comment has a reason.
+or a `boundaries/*` rule. The ban also covers prefixed forms of `no-restricted-imports`
+and `no-restricted-modules`. These rules apply even when the comment has a reason.
 Forge permits the exact copies of its own skill files that `forge sync` writes.
 
 ## Build simple

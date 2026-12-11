@@ -28,17 +28,20 @@ PYTHON_COMMENT = re.compile(r"""(?P<triple>'''|\"\"\")(?:\\.|(?!\1)[\s\S])*\1|""
 WEB_COMMENT = re.compile(
     QUOTED_TEXT + r"|//(?P<line>[^\n]*)|/\*(?P<block>[\s\S]*?)\*/"
     r"|<!--(?P<html>[\s\S]*?)-->")
-SUPPRESSION = re.compile(
-    r"(?P<marker>@ts-(?:ignore|expect-error|nocheck)|(?:type|pyright):\s*ignore"
-    r"|(?:ruff:\s*|flake8:\s*)?noqa|mypy:\s*ignore-errors"
-    r"|(?:eslint|oxlint|impeccable)-disable(?:-next-line|-line)?)(?![\w-])(?P<tail>.*)",
-    re.IGNORECASE,
+SUPPRESSION = (
+    r"(?P<marker>(?P<python>(?:type|pyright):\s*ignore|(?:ruff:\s*|flake8:\s*)?noqa|"
+    r"mypy:\s*ignore-errors)|@ts-(?:ignore|expect-error|nocheck)|"
+    r"(?:eslint|oxlint|impeccable)-disable(?:-next-line|-line)?)(?![\w-])"
 )
+PYTHON_SUPPRESSION = re.compile(r"(?:^|#)\s*" + SUPPRESSION, re.IGNORECASE)
+WEB_SUPPRESSION = re.compile("^" + SUPPRESSION, re.IGNORECASE)
 BOUNDARY_RULE = re.compile(
-    r"(?:^|[\s,\"'])(?:@nx/enforce-module-boundaries|no-restricted-imports|"
-    r"no-restricted-modules|import/no-(?:restricted-paths|internal-modules)|boundaries/[\w-]+)"
+    r"(?:^|[\s,\"'])(?:@nx/enforce-module-boundaries|"
+    r"(?:[@\w-]+/)*no-restricted-(?:imports|modules)|"
+    r"import/no-(?:restricted-paths|internal-modules)|boundaries/[\w-]+)"
     r"(?=$|[\s,\"'])")
-REASON_SEPARATOR = re.compile(r"(?:^|\s)(?:--|#)(?=\s|$)")
+REASON_SEPARATOR = re.compile(r"(?:^|\s)--(?=\s|$)")
+PYTHON_REASON_SEPARATOR = re.compile(REASON_SEPARATOR.pattern + r"|#")
 ANTIGRAVITY_SKILLS = ".agents/skills.json"
 ANTIGRAVITY_HOOKS = ".agents/hooks.json"
 
@@ -259,17 +262,14 @@ def pre_commit(args: argparse.Namespace) -> None:
             testlint.check(top, paths.stdout.split("\0"))
 
 
-def _suppression_problem(body: str) -> str | None:
-    directive = " ".join(line.strip().removeprefix("*").strip() for line in body.split("\n"))
-    match = SUPPRESSION.fullmatch(directive.strip())
-    if not match:
-        return None
-    marker, tail = match["marker"].lower(), match["tail"].strip()
-    separator = REASON_SEPARATOR.search(tail)
+def _suppression_problem(match: re.Match[str], tail: str) -> str | None:
+    marker, tail = match["marker"].lower(), tail.strip()
+    separators = PYTHON_REASON_SEPARATOR if match["python"] else REASON_SEPARATOR
+    separator = separators.search(tail)
     detail = tail[:separator.start()] if separator else tail
     reason = tail[separator.end():] if separator else ""
     if marker.startswith(("eslint-", "oxlint-")) and (
-        not detail.strip() or BOUNDARY_RULE.search(detail)
+        not any(char.isalnum() for char in detail) or BOUNDARY_RULE.search(detail)
     ):
         return "Keep module boundary checks on."
     if not separator and marker.startswith("@ts-"):
@@ -280,7 +280,9 @@ def _suppression_problem(body: str) -> str | None:
 
 
 def _added_suppression_problems(source: str, added: list[int], suffix: str) -> Iterator[tuple[int, str]]:
-    comments = PYTHON_COMMENT if suffix in PYTHON_SOURCE else WEB_COMMENT
+    python = suffix in PYTHON_SOURCE
+    comments = PYTHON_COMMENT if python else WEB_COMMENT
+    suppressions = PYTHON_SUPPRESSION if python else WEB_SUPPRESSION
     # Read the entire comment when an added line changes a multi-line rule list.
     offset, first = 0, 1
     for comment in comments.finditer(source):
@@ -291,9 +293,15 @@ def _added_suppression_problems(source: str, added: list[int], suffix: str) -> I
         first += source.count("\n", offset, comment.start())
         offset = comment.start()
         index = bisect_left(added, first)
-        if (index < len(added) and added[index] <= first + body.count("\n")
-                and (problem := _suppression_problem(body))):
-            yield added[index], problem
+        if index == len(added) or added[index] > first + body.count("\n"):
+            continue
+        directive = " ".join(line.strip().removeprefix("*").strip() for line in body.split("\n")).strip()
+        markers = list(suppressions.finditer(directive))
+        for pos, marker in enumerate(markers):
+            # A second Python directive starts a new waiver and needs its own reason.
+            end = markers[pos + 1].start() if pos + 1 < len(markers) else len(directive)
+            if problem := _suppression_problem(marker, directive[marker.end():end]):
+                yield added[index], problem
 
 
 def _check_suppressions(top: Path) -> None:
