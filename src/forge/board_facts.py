@@ -650,7 +650,8 @@ def failed_schedules(top: Path) -> list[Item]:
     # The full run is part of the name: a changed setting reads GitHub again, and an earlier release's list is not reused.
     named = hashlib.sha256(f"{workflow}\0{full or ''}".encode()).hexdigest()[:12]
     return [{**run, "full_run": bool(full) and run["file"] == full and run["event"] in ways}
-            for run in _cached(top, f"run-notices-{named}-cache", fetch, seconds=600) or []]
+            for run in _cached(top, f"run-notices-{named}-cache", fetch, seconds=600) or []
+            if "workflow" in run]
 
 
 def merged_prs(github: Item | None) -> list[Item]:

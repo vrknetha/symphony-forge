@@ -248,6 +248,9 @@ proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
 - Only you score. The coordinator and the worker never change a score, and notes in a proof list
   do not lower one.
 
+If you could not open the plan or repository files needed for the read, or opened no files,
+write only `Read incomplete: <what stopped you>`.
+
 Write only your findings, as a numbered list: each finding starts a line with its number (`1. `,
 `2. `, ...), states the finding in one line, then gives brief evidence on indented lines, starting
 with `Raise: <line>`, then ends with its score line, and no speculative suggestions. Use no other numbered lines. If there is
@@ -305,6 +308,9 @@ Check:
    For a part with one outcome, weigh the work and give advice when size alone is the concern.
 
 This includes the diff, the spec and Answers diffs, and known traps: $traps
+
+If you could not open the plan or repository files needed for the read, or opened no files,
+write only `Read incomplete: <what stopped you>`.
 
 Write only your new findings, as a numbered list starting at $next, in your first round's format.
 End each finding with its score line, scored as in your first round.
