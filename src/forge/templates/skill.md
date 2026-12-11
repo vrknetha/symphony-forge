@@ -662,12 +662,12 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
 The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
-The upgrade reports and replaces `gpt-6.1-terra` in Codex review settings with `gpt-6.2-sol` at high effort.
-This includes working-prototype reviews. Repos on `gpt-6.1-sol` or Forge's default Codex models get the
-`gpt-6.2-sol` notice. Use this Forge release or newer for that model: older SDKs reject it.
-Close checks the fix that `forge upgrade` made mechanically instead of asking a model when it changes only
-forge.toml's version and Terra review pins, and files exactly as that version's sync writes them
-(content and mode). Any other change, or an earlier review that still blocks, gets the normal model review.
+Upgrade reports and replaces `gpt-6.1-terra` with `gpt-6.2-sol` at high effort for normal and
+working-prototype Codex reviews. Repos on `gpt-6.1-sol` or default Codex models get the Sol notice.
+Use this release or newer for `gpt-6.2-sol`. Older SDKs reject it.
+Close checks upgrade fixes mechanically when only the version and Terra review pins change in
+`forge.toml` and other changes match sync output in content and mode. Other changes or open review
+blockers get model review.
 Use `forge upgrade <release>` directly, not `forge fix start`: upgrade creates its own fix.
 After an upgrade, forge upgrade and then forge next (once on each computer) list what changed in each
 release and the open known Forge issues. Tell the owner the changes that affect them in plain
