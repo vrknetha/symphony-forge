@@ -1,6 +1,13 @@
 {
   "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
   "branch": "fix/forge-still-defaults-new-codex-work-to-g",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a266dc-8b60-70c1-9f76-3cb8819b5f24",
+    "head": null,
+    "start": "71d01f5e6e0824e27707824c76fd605be13e05e2"
+  },
   "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
