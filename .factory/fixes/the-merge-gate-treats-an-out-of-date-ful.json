@@ -11,7 +11,7 @@
   "done_when": "A full run stopped solely because the default branch advanced is reported as out of date, triggers one replacement run on the latest default-branch commit, and leaves ready story tasks eligible to merge while the replacement runs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -142,7 +142,11 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "6e2f05ca940ae529665c226d"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "The merge gate treats an out-of-date full run as a test failure, holding ready story tasks even though no test failed and forge next offers no way to recover.",
   "worker": "codex"
 }
