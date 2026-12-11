@@ -24,17 +24,22 @@ from forge import machine, repo, routing, sync
 from forge import sdk_env as sdk
 from forge.process_control import GROUP as GROUP
 from forge.process_control import _alive as _alive
-from forge.process_control import _dropped_if_dead as _dropped_if_dead
 from forge.process_control import _group_alive as _group_alive
 from forge.process_control import _legacy_identity as _legacy_identity
-from forge.process_control import _one_at_a_time as _one_at_a_time
 from forge.process_control import _stop as _stop
 from forge.process_control import _stop_tree as _stop_tree
-from forge.process_control import _try_lock as _try_lock
-from forge.process_control import _unlock as _unlock
 from forge.process_control import identity as identity
 from forge.process_control import kill_driver_group
+from forge.repo import _item_file as _item_file
 from forge.sdk_env import READY as READY
+from forge.state.locks import _dropped_if_dead as _dropped_if_dead
+from forge.state.locks import _one_at_a_time as _one_at_a_time
+from forge.state.locks import _try_lock as _try_lock
+from forge.state.locks import _unlock as _unlock
+from forge.state.run_files import RECORD_REFUSAL
+from forge.state.run_files import append_turn as _append
+from forge.state.run_files import read_record as _json
+from forge.state.run_files import write_record as _record
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
@@ -118,8 +123,7 @@ REFUSALS = {
                 "one.", "wait for it to end in the Codex app, then forge {command} {item}"),
     "unread": ("Codex didn't say how the last turn of {item} ended, so Forge starts no second one; "
                "its log is {log}.", "forge {command} {item}"),
-    "record": ("Forge couldn't update {record} because another program kept it open.",
-               "close whatever reads {record}, then run the command again"),
+    "record": RECORD_REFUSAL,
 }
 # The token counts an end line carries, blank when Codex reports none.
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
@@ -810,48 +814,6 @@ def _event(said: dict[str, Any]) -> str:
         paths = ", ".join(change.get("path", "") for change in item.get("changes") or [])
         return f"Changed {paths} ({item.get('status')})"
     return ""
-
-
-def _append(path: Path, line: dict[str, Any]) -> None:
-    with path.open("a", encoding="utf-8") as out:
-        out.write(json.dumps(line) + "\n")
-
-
-def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
-    """The item's record (.json), lock (.lock) or turn log (.log), in git's folder that every
-    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>,
-    threads/story/<STORY>."""
-    # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
-    # a fix of one name never share a conversation.
-    folder = {"Grill": "read", "Ask": "ask", "Plan": "story"}.get(kind) or ("task" if "/" in item else "fix")
-    forge_dir = repo.forge_dir(checkout) if create else repo._common_path(checkout) / "forge"
-    path = forge_dir / "threads" / folder / f"{item}{suffix}"
-    if create:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def _json(path: Path) -> dict[str, Any]:
-    """A record or lock, or {} when it is missing or unreadable."""
-    try:
-        data = json.loads(sync.read(path) or "{}")
-    except (FileNotFoundError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _record(path: Path, **fields: Any) -> None:
-    """Add fields to the item's record through a temporary file and a rename, so it stays whole."""
-    tmp = path.with_suffix(".lock.tmp" if path.suffix == ".lock" else ".tmp")
-    tmp.write_text(json.dumps({**_json(path), **fields}, indent=2) + "\n", encoding="utf-8")
-    for wait in (0.05,) * 40 + (0,):  # Windows refuses the rename while a reader has the file open
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:
-            if not wait:  # nothing unwritten counts as recorded: refuse, and let the caller clean up
-                tmp.unlink(missing_ok=True)
-                repo.refuse(REFUSALS["record"], record=path)
-            time.sleep(wait)
 
 
 def _stop_leftover(record: Path) -> tuple[bool, int | None]:
