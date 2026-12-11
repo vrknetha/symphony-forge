@@ -54,7 +54,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -69,13 +69,20 @@
     {
       "at": "2026-12-11T01:34:37.851758+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T01:35:05.122373+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "07cd2965a4852f2390d7e3fd5eae3ad651d1ee18",
-    "keys": {},
-    "round": null
+    "close": "191a6acb-cd78-4c72-ba3f-b90710e0d698",
+    "head": "5f8dbdd0ebbebe10eb210a5c3fce55d35b35ebf3",
+    "keys": {
+      "the open P0 not done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load in tests/test_runner_moves_approved_work_to_merge.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
