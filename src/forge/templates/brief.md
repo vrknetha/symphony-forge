@@ -406,44 +406,27 @@ $checks
 <!-- if api-types-move -->
 ## Moving a Python app off committed API types
 
-A fix that moves an existing Python app off committed API types changes six files (`.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and the two removed generated files), one over a fix's five-code-file limit. The coordinator records `forge fix allow-large` for the fix before you start, so the limit does not apply to you: make all six changes in this fix, and do not skip a step, split the fix or stop at the limit.
+The coordinator records `forge fix allow-large` first. Change `.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and both generated files in one fix.
 
-When your fix moves an existing Python app off committing its API contract and types, do these steps:
-
-1. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`. This removes only these two files from git's index, whichever of them is still tracked, and keeps them on disk. It does not stop when one of them is already untracked. Do not clean the work tree and use no path pattern.
+1. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`. This removes only these paths from the index and keeps them on disk.
 2. Add both paths to `.gitignore`.
 3. Start the `typecheck` script in `package.json` with `corepack pnpm run api-types && `.
-4. If `scripts/test.mjs` picks parts, run `api-types` before any `tsc` call, and let a change under `apps/api/app/` select the web part too, as the new starter does.
-5. Remove the two paths from the scope of planned parts. Leave their `After` links as they are: parts that add a module still share other files, such as `apps/api/app/main.py`.
-6. Delete these two files on disk, by their two full paths and nothing else (a file that is not there needs nothing). This is safe: `api-types` writes both files from the API code every time, and nothing else is in them. Then run the repo's test command. It must pass and must make both files again. Forge's local test runs in this checkout, so this step is what proves that a fresh copy works.
+4. If `scripts/test.mjs` picks parts, run `api-types` before each `tsc` call. Let changes under `apps/api/app/` also select the web part, as in the starter.
+5. Remove the two paths from planned scopes. Keep the `After` links because parts that add modules share files such as `apps/api/app/main.py`.
+6. Delete the two generated files from disk by exact path, if present. The repo's test command must pass and regenerate both files to prove a fresh checkout works.
 
-A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
+For a modify/delete conflict when merging the default branch, repeat step 1 and run the branch's tests.
 
 <!-- end -->
 ## Comments that turn off checks
 
-The commit hook reports each violation with its file and line number. It checks lines
-you add to the staged version of Python, JavaScript, TypeScript, and web source files.
-New clients get this hook at setup. Existing clients get it when they upgrade Forge.
+The commit hook in new and upgraded clients reports each violation by file and line. It checks only staged additions to Python, JavaScript, TypeScript and other web source files. Give each directive its own reason in the same comment.
 
-Give a reason in the same comment for each of these directives:
+- For TypeScript `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, add the reason after the directive.
+- For Python `type: ignore`, `pyright: ignore`, `mypy: ignore-errors`, `noqa`, `ruff: noqa` and `flake8: noqa`, add the reason after `#` or `--`. A rule code alone does not count.
+- For ESLint, Oxlint and Impeccable, prefix `disable`, `disable-line` and `disable-next-line` with the tool name and put `--` before the reason. Impeccable also accepts `:`.
 
-- TypeScript `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck`. Put the reason after the
-  directive, as in `// @ts-expect-error: The library types omit this overload.`
-- Python `type: ignore`, `pyright: ignore`, `mypy: ignore-errors`, `noqa`, `ruff: noqa`,
-  and `flake8: noqa`. Put `#` or `--` before the reason. A rule code alone is
-  insufficient. For example, use `# noqa: F401  # The migration loader registers this model.`
-  Give each directive its own reason when you put more than one on a line.
-- ESLint, Oxlint, and Impeccable `disable`, `disable-line`, and `disable-next-line`
-  directives, with the tool name as a prefix. Put `--` before the reason. Impeccable
-  also accepts a colon before the reason.
-
-Keep module boundary checks on. ESLint and Oxlint must name the rules they turn off.
-Never turn off `@nx/enforce-module-boundaries`, `no-restricted-imports`,
-`no-restricted-modules`, `import/no-restricted-paths`, `import/no-internal-modules`,
-or a `boundaries/*` rule. The ban also covers prefixed forms of `no-restricted-imports`
-and `no-restricted-modules`. These rules apply even when the comment has a reason.
-Forge permits the exact copies of its own skill files that `forge sync` writes.
+ESLint and Oxlint must name rules. Never disable `@nx/enforce-module-boundaries`, `no-restricted-imports` or `no-restricted-modules` (including prefixed forms), `import/no-restricted-paths`, `import/no-internal-modules` or `boundaries/*`, even with a reason. Forge accepts exact copies of its synced skill files.
 
 ## Build simple
 

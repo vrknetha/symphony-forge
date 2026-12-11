@@ -241,6 +241,7 @@ def pre_commit(args: argparse.Namespace) -> None:
         if not task.settings_allowed(item, top, state):
             if not merging or git("diff", "--cached", "MERGE_HEAD", "--", "forge.toml", cwd=top):
                 refuse(REFUSALS["worker_settings"])
+    synced = set()
     if branch.startswith(("fix/", "forge/")):
         # Finishing a merge: the default branch's changes coming in don't count against the fix.
         # A merge may change the pin before this process can read its new settings.
@@ -250,8 +251,8 @@ def pre_commit(args: argparse.Namespace) -> None:
                     and os.environ.get("FORGE_PINNED_RUN") != release):
                 sys.exit(repo.run_release(release, sys.argv[1:], top))
         heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
-        _promote(item, state, repo.config(top), _base(state, *heads), "")
-    _check_suppressions(top)
+        synced = _promote(item, state, repo.config(top), _base(state, *heads), "")
+    _check_suppressions(top, synced)
     if not merging:
         paths = run("git", "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=AM",
                     "-z", "--", *repo.TEST_PATHS, cwd=top)
@@ -304,7 +305,7 @@ def _added_suppression_problems(source: str, added: list[int], suffix: str) -> I
                 yield added[index], problem
 
 
-def _check_suppressions(top: Path) -> None:
+def _check_suppressions(top: Path, synced: set[str]) -> None:
     diff = run("git", "-c", "core.quotePath=false", "diff", "--cached", "--find-renames",
                "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
                "--unified=0", "--inter-hunk-context=0", "--diff-filter=AMR", cwd=top)
@@ -327,6 +328,8 @@ def _check_suppressions(top: Path) -> None:
     staged = repo.blob_bytes(top, [f":{path}" for path in added])
     found = []
     for path, lines in added.items():
+        if path in synced and path.startswith((".claude/skills/", ".codex/skills/")):
+            continue
         spec = f":{path}"
         source = (staged[spec].decode("utf-8", errors="replace") if spec in staged
                   else git("cat-file", "blob", spec, cwd=top))
@@ -431,11 +434,11 @@ def fix_base(top: Path, state: dict[str, Any], base: str, *tips: str) -> str:
                "commit-tree", tree, "-p", start, "-p", fork, "-m", "Fix size baseline", cwd=top)
 
 
-def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, head: str) -> None:
+def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, head: str) -> set[str]:
     """Refuse a fix over the limit or touching an interface, unless the human allowed it.
-    head "" means the staged changes."""
+    Return files verified as sync output. head "" means the staged changes."""
     if state.get("allow_large"):
-        return
+        return set()
     diff = (base, head) if head else ("--cached", base)
     rows = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", *diff).split("\0")
     changed, hashes = [], {}
@@ -457,6 +460,7 @@ def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, he
     tests = git("diff", "--name-only", "--no-renames", "-z", *diff, "--", *repo.TEST_PATHS)
     generated = repo.generated_files(repo.root(), code, head)
     code = [path for path in code if path not in tests.split("\0") and path not in generated]
+    output = set()
     if len(code) > LIMIT:
         from forge import sync
 
@@ -465,6 +469,7 @@ def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, he
     if len(code) > LIMIT:
         refuse(REFUSALS["promote"], fix=fix,
                problem=f"changes {len(code)} code files, over the limit of {LIMIT}")
+    return output
 
 
 COMMANDS = [
