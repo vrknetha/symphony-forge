@@ -1,0 +1,31 @@
+{
+  "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
+  "branch": "fix/openai-is-rolling-out-gpt-6-3-astra-in-c",
+  "done_when": "A Forge Codex run completes on gpt-6.3-astra when selected in either forge.toml or forge.local.toml, and the release notes explain how new and upgrading clients can opt in while keeping their current defaults.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/codex.py",
+    "tests/conftest.py",
+    "tests/stubs/codex-app-server",
+    "tests/test_codex_model_upgrade_notice.py",
+    "tests/test_codex_resume.py",
+    "tests/test_codex_setup.py",
+    "tests/test_codex_smoke.py",
+    "tests/test_codex_worker.py",
+    "tests/test_proto_signoff.py",
+    "tests/test_readloop_rounds.py",
+    "tests/test_session_seed_isolation.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T20:15:10.970677+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "OpenAI is rolling out GPT-6.3 Astra in Codex, but Forge\u2019s pinned SDK has yet to be verified with that model. [OpenAI\u2019s release announcement](https://openai.com/index/introducing-gpt-6-3-astra/)"
+}
