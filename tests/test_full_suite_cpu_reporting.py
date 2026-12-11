@@ -1,7 +1,8 @@
-"""The full-suite job reports runner CPU time for Forge's own runs.
+"""The full-suite job reports runner CPU time in the step log and job summary.
 
 Test-audit gate: Incorrect tick fields, a missing failure report, a masked
 test failure or client reporting would break the generated workflow contract.
+Writing the measurement only to the summary hides it from log readers.
 The nightly group result test covers status aggregation, without measuring CPU.
 Run the real sync and full-test commands and the generated shell steps.
 Only the runner's CPU snapshots and clock rate need fixed inputs.
@@ -95,3 +96,4 @@ def test_1_reports_cpu_for_the_forge_source_full_suite(repo, gh, tmp_path, monke
                              capture_output=True, text=True, timeout=30)
         assert ran.returncode == 0, ran.stdout + ran.stderr
         assert "1.80 CPU seconds" in summary.read_text("utf-8").splitlines()
+        assert "1.80 CPU seconds" in ran.stdout.splitlines()

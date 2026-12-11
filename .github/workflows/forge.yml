@@ -200,7 +200,7 @@ jobs:
           end_ticks=$(awk '/^cpu / { printf "%.0f\n", $2 + $3 + $4 + $7 + $8 }' /proc/stat)
           ticks_per_second=$(getconf CLK_TCK)
           awk -v ticks="$((end_ticks - FORGE_START_CPU_TICKS))" -v hz="$ticks_per_second" \
-            'BEGIN { printf "%.2f CPU seconds\n", ticks / hz }' >> "$GITHUB_STEP_SUMMARY"
+            'BEGIN { printf "%.2f CPU seconds\n", ticks / hz }' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: success() && hashFiles('src/forge/function_map.py') != ''
         with:

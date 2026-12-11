@@ -726,7 +726,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
           end_ticks=$({active_ticks})
           ticks_per_second=$(getconf CLK_TCK)
           awk -v ticks="$((end_ticks - FORGE_START_CPU_TICKS))" -v hz="$ticks_per_second" \\
-            'BEGIN {{ printf "%.2f CPU seconds\\n", ticks / hz }}' >> "$GITHUB_STEP_SUMMARY"
+            'BEGIN {{ printf "%.2f CPU seconds\\n", ticks / hz }}' | tee -a "$GITHUB_STEP_SUMMARY"
 """
     full_suite = ("\n  full-suite:\n"
                   "    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'\n"
