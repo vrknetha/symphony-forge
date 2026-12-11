@@ -889,8 +889,8 @@ The approver's runner starts unassigned parts.
 
 Start hotspot and full test fixes from `forge next` without asking. If the last full test failed,
 each fix merge starts a run. The review log has the link or command.
-If the default branch moves and stops a full run, `forge next` reports it as out of date and
-requests a replacement if needed. The last test result still governs merges.
+If the default branch moves and stops a full run, `forge next` marks it out of date and
+replaces it if needed. The last test result governs merges.
 See [hotspots](run-reference.md#hotspots).
 
 ## Check-back
