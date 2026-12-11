@@ -2,7 +2,7 @@
 
 import pytest
 
-from test_close import blocked, body, env  # noqa: F401
+from test_close import autoreview_for, blocked, body, env  # noqa: F401
 from test_review_bar import _prepare_client, _set_main_setting
 from test_score_notes import _scored
 from test_score_upgrade import _move_to, _on_release
@@ -92,14 +92,15 @@ def test_5_close_rechecks_an_old_migration_floor_and_shows_saved_severity(env, t
     current = config.split('"')[1]
     old = "migrations/0001_preferences.sql"
     env.commit(env.repo.path, old, "-- Create preferences\n")
-    _on_release(env.repo, tmp_path, "v1.2.49")
+    earlier = _on_release(env.repo, tmp_path, "v1.2.49")
     _move_to(env.repo, tmp_path, config, "v1.2.49", "fix/earlier")
     env.repo.git("config", "core.hooksPath", (tmp_path / "fixture-hooks").as_posix())
     item, where = env.start_fix(steps=[])
     title = "The preference duration is stored wrongly"
     note = _scored("P1", title, f"Gain 4, Work 3, Harm 1\nThe old migration {old} stores it in seconds.")
     env.reviews(blocked(note))
-    before = env.close(item)
+    with autoreview_for(earlier):
+        before = env.close(item)
     assert before.returncode == 1 and "Harm 4 (floor: migration)" in before.stdout, before.stdout + before.stderr
     published = body(env.gh_calls("pr", "edit")[-1])
     assert f"P0 {title} (app.py)" in published.split("## How it went", 1)[1]

@@ -14,7 +14,7 @@ import pytest
 
 from conftest import ROOT, _install, machine_cores
 from test_codex_worker import sdk_data, _running  # noqa: F401
-from test_close import env  # noqa: F401
+from test_close import autoreview_for, env  # noqa: F401
 from test_story import worktree
 from test_fix_agent_runs_wait_in_line import (
     HOLDING_CLAUDE, HOLDING_AUTOREVIEW, _other_repo, _until,
@@ -151,13 +151,14 @@ def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_lin
     queued = [make_work(repo, name) for name in ("Fourth typo", "Fifth typo", "Sixth typo")]
     hold_agents(env)
     legacy = None
+    review_source = ROOT / "src"
     if cancel_between and os.name != "nt":
         # The supported base checker really launches an ungrouped reviewer.
-        source = legacy_forge_source(tmp_path)
+        review_source = legacy_forge_source(tmp_path)
         legacy = tmp_path / "base-forge"
         # Keep the same simulated six-core OS boundary for the older checker.
         legacy.write_text((repo.bin / "forge").read_text("utf-8").replace(
-            str(ROOT / "src"), str(source)), "utf-8")
+            str(ROOT / "src"), str(review_source)), "utf-8")
     # A dirty first turn forces a second model launch in the same work round.
     # Hold Git between launches: a per-launch reservation must not admit a waiter.
     for provider, indent, naming, marker, path_type in (
@@ -178,15 +179,16 @@ def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_lin
     started = lambda name: (repo.bin / f"started-{name}").exists()
     processes = []
     try:
-        for where, command, item, marker in (
-            (repo.path, "work", first, first_name),
-            (other.path, "read", "SHOP", read_name),
-            (repo.path, "close", closing, "review"),
-        ):
-            process, _ = start(where, tmp_path / str(len(processes)), repo, command, item,
-                               launcher=redirector if command == "work" else legacy if command == "close" else None)
-            processes.append(process)
-            _until(lambda: started(marker), f"{command} agent")
+        with autoreview_for(review_source):
+            for where, command, item, marker in (
+                (repo.path, "work", first, first_name),
+                (other.path, "read", "SHOP", read_name),
+                (repo.path, "close", closing, "review"),
+            ):
+                process, _ = start(where, tmp_path / str(len(processes)), repo, command, item,
+                                   launcher=redirector if command == "work" else legacy if command == "close" else None)
+                processes.append(process)
+                _until(lambda: started(marker), f"{command} agent")
         for place, (item, marker) in enumerate(queued, 1):
             process, output = start(repo.path, tmp_path / f"waiting-{place}", repo, "work", item)
             processes.append(process)

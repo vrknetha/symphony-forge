@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FORGE_SHIM, ROOT
-from test_close import CLEAN, GREEN, STORY_DOC, blocked, body, env, finding  # noqa: F401
+from test_close import CLEAN, GREEN, STORY_DOC, autoreview_for, blocked, body, env, finding  # noqa: F401
 from test_setup import _fresh_client
 from test_story import DESIGN_IMAGE
 
@@ -152,8 +152,9 @@ def test_3_default_branch_checker_accepts_new_and_reused_reviews(env, review_bef
     command.write_text(FORGE_SHIM.format(python=sys.executable, src=str(source)), encoding="utf-8")
 
     def base_forge(*args):
-        return subprocess.run([sys.executable, str(command), *args], cwd=env.repo.path,
-                              input="", capture_output=True, text=True, timeout=60)
+        with autoreview_for(source):
+            return subprocess.run([sys.executable, str(command), *args], cwd=env.repo.path,
+                                  input="", capture_output=True, text=True, timeout=60)
 
     close = (lambda item, *args: base_forge("close", item, *args)) if review_before_fix else env.close
     env.commit(env.repo.path, "NEWS.md", "Old news\n")

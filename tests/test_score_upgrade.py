@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from conftest import ROOT
-from test_close import CLEAN, GREEN, STORY_DOC, approve_story, blocked, env  # noqa: F401 (env is a fixture)
+from test_close import CLEAN, GREEN, STORY_DOC, approve_story, autoreview_for, blocked, env  # noqa: F401 (env is a fixture)
 from test_score_bar import _client_on_this_release, _says
 from test_score_notes import _scored
 from test_story import DOC, new_story
@@ -24,7 +24,7 @@ STORY = "FORGE-SCORE-1"
 EARLIER = "v1.2.10"
 
 
-def _on_release(repo, tmp_path, release: str | None) -> None:
+def _on_release(repo, tmp_path, release: str | None) -> Path:
     """Point the forge command at an earlier release's source, or back at this checkout's."""
     shim, here, old = repo.bin / "forge", repr(str(ROOT / "src")), tmp_path / EARLIER
     if release and not old.exists():
@@ -38,6 +38,7 @@ def _on_release(repo, tmp_path, release: str | None) -> None:
     there = repr(str(old / "src"))
     text = shim.read_text("utf-8")
     shim.write_text(text.replace(here, there) if release else text.replace(there, here), "utf-8")
+    return old / "src" if release else ROOT / "src"
 
 
 def _move_to(repo, tmp_path, config: str, version: str, branch: str) -> None:
@@ -67,7 +68,7 @@ def test_6_saved_unscored_notes_hold_until_scored_and_the_readme_explains_the_ba
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
         repo.git("add", "-A")
         repo.git("commit", "-qm", "Adopt an earlier release")
-        _on_release(repo, tmp_path, EARLIER)
+        earlier = _on_release(repo, tmp_path, EARLIER)
         assert repo.forge("--version").stdout.split()[-1].endswith(EARLIER[1:])
         _move_to(repo, tmp_path, config, EARLIER, "fix/earlier")
         env.checks(GREEN)
@@ -91,7 +92,8 @@ def test_6_saved_unscored_notes_hold_until_scored_and_the_readme_explains_the_ba
         assert repo.forge("read", "SHOP").returncode == 0
         env.reviews(blocked({"title": "Saved serious finding", "body": "Evidence", "priority": "P1",
                              "code_location": {"file_path": "app.py", "line": 1}}))
-        saved = env.close(item)
+        with autoreview_for(earlier):
+            saved = env.close(item)
         assert saved.returncode == 1, saved.stdout + saved.stderr
 
         # Upgrade to this release in the middle of both: the saved results still hold work.

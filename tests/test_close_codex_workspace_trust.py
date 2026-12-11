@@ -12,6 +12,7 @@ from test_close import ROOT, env  # noqa: F401
 STORY = "codex-0-175-0-splits-the-quoted-review-f"
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("parser_error", [False, True], ids=["review", "diagnosis"])
 def test_1_close_with_a_dotted_review_path(env, monkeypatch, parser_error):
     item, _ = env.start_fix()

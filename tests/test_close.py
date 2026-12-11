@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,25 @@ import conftest
 from test_story import DESIGN_IMAGE, DESIGN_TREE, READER, approved_constitution
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = re.search(r'AUTOREVIEW_PIN = "(\w+)"',
-                (ROOT / "src" / "forge" / "review.py").read_text("utf-8"))[1]
+
+
+def _review_pin(source: Path) -> str:
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', (source / "forge/review.py").read_text("utf-8"))[1]
+
+
+PIN = _review_pin(ROOT / "src")
+
+
+@contextmanager
+def autoreview_for(source: Path):
+    """Match the review stub's installed version to the Forge release running it."""
+    stamp = Path(os.environ["AUTOREVIEW"]).parents[1] / ".upstream-sha"
+    original = stamp.read_bytes()
+    stamp.write_text(_review_pin(source) + "\n", encoding="utf-8")
+    try:
+        yield
+    finally:
+        stamp.write_bytes(original)
 
 # The real codex behind the review launcher: records the folder it was started in, and its commit.
 CODEX_STUB = '''#!{python}
