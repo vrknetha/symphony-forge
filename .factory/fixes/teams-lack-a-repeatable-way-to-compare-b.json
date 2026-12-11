@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T11:23:20.393156+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T11:23:45.195680+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "40aea2361813c6c4be0e479f783806fc1334a15f",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Teams lack a repeatable way to compare builders or models on their own past work before changing a default."
+  "why": "Teams lack a repeatable way to compare builders or models on their own past work before changing a default.",
+  "worker": "codex"
 }
