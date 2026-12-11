@@ -221,8 +221,13 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
-**The CI checks.** GitHub runs the repo's checks on the pull request. Close and merge wait until queued or running checks finish. A red check ends the wait at once, even while other checks are queued or running, and goes back to the worker. Progress prints at most once every five minutes. The test time limit excludes time in the runner queue. They exist because the tests must run on a clean machine, the same way for every change. If uv installation fails, the generated workflow retries it once before the job fails.
-On GitHub Actions, `forge test` streams the test output into the job log.
+**The CI checks.** They exist because pull requests need the same tests on a clean machine.
+Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
+CI streams test output, reports progress at most every five minutes and retries uv setup once.
+
+For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
+commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.
+Regular checks cover what the round cannot run safely or in time.
 
 ## GitHub merge protection
 
