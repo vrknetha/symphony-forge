@@ -59,7 +59,7 @@ def test_1_withdraw_saves_local_work_then_removes_the_part(repo, gh, tmp_path):
         guide = client / host / "skills/forge/SKILL.md"
         assert "forge task withdraw" in guide.read_text(encoding="utf-8"), guide
 
-    make_approved_story(client_repo, doc=TWO_PART_PLAN, key=STORY)
+    make_approved_story(client_repo, doc=TWO_PART_PLAN, approved=TWO_PART_PLAN, key=STORY)
     branch = f"task/{STORY}-ONE"
     unstarted_branch = f"task/{STORY}-TWO"
     unstarted_path = client.parent / f"{client.name}-{STORY}-TWO"
@@ -204,25 +204,31 @@ def test_2_withdrawn_part_stops_blocking_other_parts(land, monkeypatch, claude_p
     land.gh.respond("pr", "list", stdout="[]")
     first_key, second_key = f"{STORY}-CLAIM-A", f"{STORY}-CLAIM-B"
     first_folder = _setup_two_part_story(land, key=first_key, plan=OVERLAP_ONE)
-    second_folder = _setup_two_part_story(land, key=second_key, plan=OVERLAP_ONE)
+    second_plan = OVERLAP_ONE.replace(
+        "- First part lands, then second part lands.",
+        "- The second story releases its shared file after its change lands.",
+    )
+    second_folder = _setup_two_part_story(land, key=second_key, plan=second_plan)
     land.commit(land.repo.path, "plans/roadmap.json", json.dumps({"items": [
         {"key": first_key, "title": "First overlapping story"},
         {"key": second_key, "title": "Second overlapping story"},
     ]}), "Keep both stories on the roadmap")
     land.repo.git("push", "-q", "origin", "main")
     _approve(land, first_folder, OVERLAP_ONE, claude_payload, monkeypatch)
-    _approve(land, second_folder, OVERLAP_ONE, claude_payload, monkeypatch)
+    _approve(land, second_folder, second_plan, claude_payload, monkeypatch)
 
     first = land.repo.forge("task", "start", f"{first_key}/ONE")
     assert first.returncode == 0, first.stdout + first.stderr
     blocked = land.repo.forge("task", "start", f"{second_key}/ONE")
     assert blocked.returncode == 1, blocked.stdout + blocked.stderr
-    assert f"{first_key}/ONE" in blocked.stderr
+    blocker = f"which {first_key}/ONE is changing and hasn't merged yet."
+    assert blocker in blocked.stderr
 
     withdrawn = land.repo.forge("task", "withdraw", f"{first_key}/ONE")
     assert withdrawn.returncode == 0, withdrawn.stdout + withdrawn.stderr
     shown = land.repo.forge("next")
     assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert blocker not in shown.stdout
     assert f"Next: forge task start {second_key}/ONE" in shown.stdout
     released = land.repo.forge("task", "start", f"{second_key}/ONE")
     assert released.returncode == 0, released.stdout + released.stderr
