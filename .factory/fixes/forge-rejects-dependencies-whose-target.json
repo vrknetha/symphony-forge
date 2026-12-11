@@ -92,7 +92,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/ideas.py",
     "src/forge/nextstep.py",
@@ -158,6 +158,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T11:53:58.401600+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -170,12 +175,12 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "04220e92-8622-44c6-80d6-8b1b496d5137",
-    "head": "34c611fca0b872766442bc8c9fef86d0175a2cdb",
+    "close": "f093a3b6-62a7-4f65-8159-ab567c6370f8",
+    "head": "68431bb89d83387308557efc0e187f8f1991dc7c",
     "keys": {
-      "the open P0 not done: forge accepts an after entry for a part or bare story key before the target plan is approved and waits for required merges in tests/test_pending_story_dependencies.py": 2
+      "the open P0 validate_after suppresses cold-read warnings for malformed pending dependency plans in src/forge/plan_scope.py": 1
     },
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "1d9b12ce2d44b485025ed798",
