@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26542-caf4-7901-b11f-9c1cec3ad161",
+    "head": null,
+    "start": "d9d32b706125813ddb25f71095bc41fd54572223"
+  },
   "doc": "plans/FORGE-DB-BOUNDARIES-1.md",
   "human_touches": 0,
   "status": "planning",
