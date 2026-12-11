@@ -84,7 +84,7 @@ def close(args: argparse.Namespace) -> int:
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
-    from forge import backfill, nextstep, records, review_retry, routing
+    from forge import backfill, land, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
     item = args.item
@@ -230,7 +230,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     try:
         _merge_default(top, item, branch, default, pr, cfg, refreshed=refreshed, publish=False)
     except repo.Refused as error:
-        if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]):
+        worker_can_repair = (error.entry is REFUSALS["conflict"] and getattr(args, "words", None) == "land"
+                             and land.conflict_base(top, item, default) is not None)
+        if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]) and not worker_can_repair:
             if not time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
                 repo.record_event(top, item, "owner wait start", reason="merge conflict")
             checks.push_after_checks(top, branch)
@@ -704,6 +706,11 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
     parent_branch = f"task/{parent.replace('/', '-')}" if parent else ""
     if "/" in item and parent and not task._merged(target, parent, top):
         return
+    if ((state.get("land") or {}).get("conflict")
+            and not repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode):
+        files = repo.git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0")
+        repo.refuse(REFUSALS["conflict"], item=item, default=default, branch=branch,
+                    files=", ".join(files.split("\0")) if files else "the unfinished merge")
     stacked_part = "/" in item and bool(parent) and task._merged(target, parent, top)
     if (stacked_part and not task.forge_merged(target, parent, top)
             and (pr or {}).get("baseRefName") == parent_branch):
