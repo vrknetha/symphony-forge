@@ -1,6 +1,13 @@
 {
   "base": "9891a51eb93bc6e2971ebe1a730ef3d8549b2dc9",
   "branch": "fix/teams-lack-a-repeatable-way-to-compare-b",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264d8-5008-7581-9745-b82df59ebf9d",
+    "head": null,
+    "start": "517539eaeb69d4080689aa84741c223b89b3f9ae"
+  },
   "done_when": "Following the recipe in skill.md and settings-reference.md, an agent gives both candidates the same original request in separate scratch copies of a merged fix\u2019s parent commit, runs the same acceptance test from the merged fix on both, and reports pass or fail, elapsed minutes, and reported tokens side by side, explaining that one case can catch regressions and a default needs several cases.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
