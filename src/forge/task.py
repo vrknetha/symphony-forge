@@ -503,8 +503,8 @@ def start(args: argparse.Namespace) -> None:
             story.check_read(key, checkout)
         digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
         story.gate(key, doc_rel, notes or "", digest, text)
-    tasks = {row["id"]: row for row in parsed["tasks"]}
-    if task not in tasks:
+    spec = next((row for row in parsed["tasks"] if row["id"] == task), None)
+    if spec is None:
         refuse(REFUSALS["no_task"], key=key, task=task)
     record = json.loads(show(source, repo.state_path(key)) or "{}")
     if record.get("status") == "dropped":
@@ -526,9 +526,7 @@ def start(args: argparse.Namespace) -> None:
         command = "land" if item in started and state.get("status") == "started" else "work"
         refuse(REFUSALS["started"], item=item, branch=branch, command=command,
                person=f" by {name}" if name else "")
-    spec = tasks[task]
-    waiting = waits_for(item, spec["after"])
-    waiting = [dep for dep in waiting if not _merged(main, dep)]
+    waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
     scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
     if refusal:
@@ -574,7 +572,7 @@ def start(args: argparse.Namespace) -> None:
         sys.exit(behind)  # the same one line forge next prints
     source = story.plan_ref(top, key)
 
-    assigned = developer(tasks[task]) or owner(text)
+    assigned = developer(spec) or owner(text)
     if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
         print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
     base = stacked or start_base(main, key, spec)
