@@ -41,7 +41,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/backfill.py",
     "src/forge/board.py",
@@ -50,7 +50,7 @@
     "src/forge/task.py",
     "tests/test_task.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T20:47:54.343182+00:00",
@@ -73,13 +73,18 @@
     {
       "at": "2026-12-10T22:02:56.435383+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T00:06:43.881374+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "dd5f6e5c-8ae4-4773-bdcc-c3f8283c7ea1",
-    "head": "bb38ec3735321d2878894cd7455e3173de3b886c",
+    "close": "142edf86-81e2-4f78-87d5-34cd13005d9d",
+    "head": "2811759ce66bbcefa9c10cfd62e837963e575d28",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "When a restarted story part moves a tag on GitHub, Git refuses to replace the stale tag on another laptop, so Forge fails to fetch until someone deletes the local tag by hand.",
