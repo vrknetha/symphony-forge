@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tNot done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load\tthe-default-branch-fails-these-tests-tes-21",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 573,
+      "text": "Not done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load",
+      "from": "blocking",
+      "item": "the-default-branch-fails-these-tests-tes-21",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe pull request check saw one merge where the runner test expected two.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The pull request check saw one merge where the runner test expected two.",
+      "from": "worker",
+      "item": "doctor-treats-a-committed-edit-to-a-ship",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-21"
+    }
+  ]
+}
