@@ -58,6 +58,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
+    settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
+    rule = "Leave the required change tests to pull request CI."
+    old_agents = "\n".join(line for line in upgrade.show("AGENTS.md", "main").splitlines()
+                           if rule not in line)
+    upgrade.on_main("AGENTS.md", old_agents + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
@@ -139,6 +144,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert rule in upgrade.show("AGENTS.md", f"fix/{name}")
         assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
             ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
         assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]

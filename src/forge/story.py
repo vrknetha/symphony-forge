@@ -53,6 +53,8 @@ REFUSALS = {
     "discarded": ("A file changed during the cold read of {doc}, so the read was discarded.",
                   "git status, then forge read {target}"),
     "reader_failed": ("The cold read of {doc} failed: {problem}", "forge read {target}"),
+    "reader_access": ("The cold read of {doc} is incomplete. {problem}",
+                      "select another reader family with reviews in forge.local.toml, then run forge read {target}"),
     "coordinator": ("Forge can't tell which app is coordinating, so it can't pick the other one "
                     "to read.", "run forge read {target} from Claude Code or Codex"),
     "no_read": ("{doc} has no cold read.", "forge read {target}"),
@@ -140,16 +142,16 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
     title = args.title or (why if fix else "")
     if not title:
         repo.refuse(REFUSALS["no_title"], key=key)
-    if not fix:
-        why = title
     repo.roadmap(top)  # Validate local input before starting from the default branch.
-    path = add_worktree(top, f"story/{key}", repo.default_branch(top))
+    base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
+            else repo.default_branch(top))
+    path = add_worktree(top, f"story/{key}", base)
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
     from forge.intake import save_first_plan
 
     save_first_plan(top, key, path, render(text.safe_substitute(
-        title=title, why=why, done=done, tasks=row, **design.handoff(path))))
+        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
     changed = [doc]
     if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
         changed += add_to_roadmap(path, [{"key": key, "title": title}])
@@ -243,7 +245,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     later = bool(record.get("read_hash"))
     if is_story:
         text = _text(doc)
-        parsed = _parsed(text, rel)
+        parsed = _parsed(text, rel, warn=lambda problem: print(f"Warning: {rel}: {problem}.", file=sys.stderr))
         approval = (repo.read_state(target, top) or {}).get("approval") or {}
         if approval.get("hash") != approval_hash(text):
             plan_scope.check(parsed["tasks"])
@@ -439,6 +441,18 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
+    access_failure = re.compile(
+        r"\b(?:Read incomplete\s*:|"
+        r"I (?:(?:opened|read) no files|(?:did not|didn['’]t) (?:open|read) any files|"
+        r"(?:could not|couldn['’]t|cannot|can['’]t|was unable to|was(?: not|n['’]t) able to) "
+        r"(?:open|read|access) (?:(?:the|any) )?(?:plan|repository|repo|files?)\b)|"
+        r"No (?:repository |repo )?files (?:were )?(?:opened|read)|"
+        r"sandbox failed to start\b)",
+        re.I,
+    )
+    for line in said.splitlines():
+        if access_failure.search(re.sub(r"[*_`]", "", line)):
+            repo.refuse(REFUSALS["reader_access"], doc=rel, target=target, problem=line.strip())
     if failed or not said:
         repo.refuse(REFUSALS["reader_failed"], doc=rel, target=target, problem=problem)
     if is_story:  # advice from this plan's own Scope cells, before any write; it cannot refuse the read
@@ -552,10 +566,11 @@ def sections(text: str) -> dict[str, str]:
 
 
 def parse(text: str, top: Path | None = None, ref: str | None = None,
-          history: dict[str, Any] | None = None, key: str | None = None) -> dict[str, Any]:
+          history: dict[str, Any] | None = None, key: str | None = None,
+          *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     """A story doc's Done-when items, their details and its task rows, once its shape is sound.
     With the checkout `top`, an After entry KEY/TASK must name a task in story KEY's plan, read
-    first at the commit `ref` when given.
+    first at the commit `ref` when given. Cold reads can warn when a dependency plan is unreadable.
 
     Raises ValueError naming what is malformed, and the task row when a row is wrong.
     """
@@ -598,18 +613,8 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
         if not scope:
             raise ValueError(f"Tasks row {task}: Scope is empty")
         tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,
-                       # the story's own KEY/TASK is TASK, so a self or loop through it is a cycle
-                       "after": [after.split("/", 1)[1] if key and after.startswith(f"{key}/") else after
-                                 for after in re.findall(r"[A-Z0-9][A-Z0-9-]*(?:/[A-Z0-9][A-Z0-9-]*)?", row["After"])]}
-    for task in tasks.values():
-        unknown = [after for after in task["after"] if "/" not in after and after not in tasks]
-        if unknown:
-            raise ValueError(f"Tasks row {task['id']}: After {unknown[0]} is not a task in this table")
-        for other in (after for after in task["after"] if "/" in after and top):
-            key, _, name = other.partition("/")
-            if name not in _task_ids(_plan(top, key, ref, history)):
-                raise ValueError(f"Tasks row {task['id']}: After {other} is not a task in the plan of {key}")
-    plan_scope.no_cycle(tasks)
+                       "after": plan_scope.after_ids(task, row["After"], key)}
+    plan_scope.validate_after(tasks, (lambda other: _plan(top, other, ref, history)) if top else None, warn)
     return {"done": done, "details": notes, "tasks": list(tasks.values())}
 
 
@@ -708,13 +713,6 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
                                f"git diff story/{key} origin/story/{key} -- plans/{key}.md")
         return merged.stdout
     return repo.command_fact(("merged plan", key, base, local, published), top, merge)
-
-
-def _task_ids(text: str) -> set[str]:
-    try:
-        return {task["id"] for task in parse(text)["tasks"]}
-    except ValueError:
-        return set()
 
 
 def details(text: str) -> dict[int, str]:
@@ -1107,9 +1105,9 @@ def agents_section(top: Path, heading: str) -> str:
     return sections(text).get(heading, "").strip()
 
 
-def _parsed(text: str, rel: str) -> dict[str, Any]:
+def _parsed(text: str, rel: str, *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     try:
-        return parse(text, repo.root(), key=Path(rel).stem)  # checks After entries that name another story's task
+        return parse(text, repo.root(), key=Path(rel).stem, warn=warn)
     except ValueError as exc:
         repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
 

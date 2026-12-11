@@ -1,0 +1,56 @@
+{
+  "base": "0f087ba8c0935addfce3775a71e0caac4a0d643e",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-20",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26095-ffeb-7771-b2da-fec35dc85807",
+    "head": null,
+    "start": "123cfd581dc837a7b71bbf84af96056e4957e290"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "980d67c663d4189b7f165bdf03d7c9115eb1473e519b7ffeda631367f6167d97",
+    "changed": "1233aa6a379411d3530dbca2e4f446ffb733103fe54e3840a6b04601b4195344",
+    "commit": "bfdb2dd05090def6c716fc1df939f29dc3990cb3",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1f5373aa-dbff-41c9-9ea2-b45a536d54ee",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T15:31:43.968542+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T15:32:50.537477+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:39:44.419100+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "605fec3220a759112755e99dd60223caad1e4216",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_owner_list_reaches_chats.py::test_9_owner_list_counts_other_stops_and_drops_a_merged_item",
+  "worker": "codex"
+}

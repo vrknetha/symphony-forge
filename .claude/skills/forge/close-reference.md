@@ -67,8 +67,8 @@ count, so an upgrade fix needs no allowance. You may run `forge fix allow-large 
 yourself, without asking the human, when the fix corrects one kind of problem in every place it
 appears and changes no interface. Name that problem in the reason and record the allowance
 before editing beyond the limit. Anything else needs the human's allowance or a story.
-Run it when no round of that fix is running: Forge refuses it inside a worker's round, and a
-worker that meets the five-file refusal stops and reports it to you.
+If the commit hook refuses a sixth code file, record the allowance in the fix folder during the open round.
+The worker can then retry the commit with the same staged files.
 
 Use `forge start` or `forge fix start` to start an independent fix from any work folder.
 Either command starts the fix from the freshly fetched remote default branch.
@@ -203,8 +203,9 @@ Earlier clients need no migration, and accepted sign-off records stay valid. Eve
 not wait for a full run.
 In Forge's own repository, follow the "Releasing Forge" section of `docs/guide.md` for the daily cut, Linux full run and release notes check.
 A failed scheduled or manual full run appears in `forge next` with its failed test names.
-A repair in your own words names the failed run as `GitHub run <number>` or its link in Why or
-Done when. Merging the repair requests one new full run on the default branch.
+Any Forge fix that merges while the latest full test result is a failure starts a
+new full run on the default branch. New repos get this at setup. Existing repos
+get it on upgrade and sync.
 The required `forge-pr-check` fails a pull request from a branch Forge did not start.
 GitHub starts using the trusted review workflow after it reaches the default branch. It runs after the pull request
 workflow finishes, including after a maintainer approves a fork run. It reads the exact pull
@@ -361,6 +362,16 @@ Any change outside those records runs the suite on the pull request merged into 
 Cancelled runs, runs that failed to start and missing finished results also run the suite. Reuse
 requires each parent to include the current base; a parent pull request run must have tested that
 same base. A changed base or missing proof runs the suite again.
+
+For a new screen review in a CI-test client with the managed screenshot upload and required
+`tests` check, close publishes the review commit and waits for that workflow's tests before review.
+Each passing test group that writes render screenshots uploads `.forge/screens/*.png` as
+`forge-screens-<pr>-<head>-<base>-<attempt>-<group>`. The pull request event supplies the number,
+head and base. The workflow run supplies the attempt. A group that reuses previous test proof
+uploads nothing. Close uses screenshots from the successful test run and attempt for the pull
+request's current head and base. If those screenshots are missing or expired, review goes ahead.
+The final gate still requires all checks and review to pass.
+
 Other workflows can use the same rule. Init and `forge sync` ship `.forge/records-only`.
 After checkout, add this one step: `- {id: forge-records, uses: ./.forge/records-only}`.
 Give the job `contents: read` and `actions: read` permissions, and fetch the full history.
