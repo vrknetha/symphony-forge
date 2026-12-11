@@ -8,8 +8,97 @@
     "start": "bc6c2ecacc06cf95aad9c94944a71593a91d18f1"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "land() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 185,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Pre-land refusals and git CalledProcessError failures publish no land outcome",
+      "work": 1
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 804,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dependency wait keeps the runner polling forever when the base item stops or drops",
+      "work": 1
+    },
+    {
+      "area": "_land_one() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 267,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Publishing cleanup before merge.merge() swallows post-merge cleanup refusals",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ebb5879eaed3dbc902c2a62c110f1f6bb2da3a4a93a8ccaca1facf6652c8bbea",
+    "changed": "e44ee8ba96d7d1b4ad19e9a3e16ef97bec588531ea2668f9ba566197d1210a0c",
+    "commit": "8addf2b95d42b339f8604aff5936123d397340d6",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nPublishing refusal outcomes only in `land.land()`'s `except repo.Refused` block (`src/forge/land.py:182-188`) drops explicit outcomes for both `subprocess.CalledProcessError` failures and refusals raised before `land.land()` runs, causing the runner to treat them as missing results.\n\nEvidence:\n- `src/forge/land.py:185` catches only `repo.Refused`, not `subprocess.CalledProcessError`. Transient `git fetch` errors such as HTTP 502/503/504 or exhausted network errors (`src/forge/land.py:278, 402`, `src/forge/merge.py:196, 359, 405, 485`, `src/forge/migration_warnings.py:22`, `src/forge/worker.py:112`) and non-transient `git` failures unwind past `land.land()` to `src/forge/cli.py:272-282` without writing a `.result` file. Instead of routing transient errors through `wait/network` (`retry_network` -> `stops.retry` and `exhausted=True`) or parking permanent git errors with their message, `src/forge/runner.py:618-625` falls into `schedule_item_retry` and eventually calls `stops.ended(..., message=\"Forge could not read the result for <item>...\")`, overriding the real refusal saved by `stops.track_refusal` (`src/forge/stops.py:116-123`).\n- `src/forge/cli.py:209` runs `repo.check_pin` before calling `land.land()` (`src/forge/cli.py:229`). Refusals from `require_finished_merge` (`src/forge/repo.py:774-775`, open git merge in the worktree), `land.checkout_pin` (`src/forge/land.py:133, 136, 139`: `item_locked`, `close.check_stop`, `runner_recovery.update_branch` dirty/conflict refusals), and `pin_elsewhere`/`pin` (`src/forge/repo.py:820, 831`) never enter `land.land()`, so they also produce `outcome is None`, retry three times, and report the generic missing-result message instead of locking/parking with the real refusal.\n\nCase: normal use - a background land child hits a `git fetch` HTTP 503/network failure, an open merge in the item's worktree, or a `check_pin`/`checkout_pin` refusal.",
+        "file": "src/forge/land.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 185,
+        "priority": "P1",
+        "title": "Pre-land refusals and git CalledProcessError failures publish no land outcome",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nA stacked item's `wait/dependency` outcome puts it in `polling` with an infinite deadline (`src/forge/runner.py:661-663`), and `src/forge/runner.py:804-806` only clears that entry when the base item merges, so the runner never exits or sends its summary when the base stops, parks, or is dropped.\n\nEvidence:\n- When `land` stops on an unmerged `stacked_on` base (`src/forge/land.py:389-392`), `src/forge/runner.py:663` records `polling[key] = {\"dependency\": outcome.detail, \"deadline\": float(\"inf\")}`.\n- Unlike `\"repair\"` immediately above (`src/forge/runner.py:801-803`, which calls `mainred.ended` in `src/forge/mainred.py:133-140` to detect stopped, parked, or dropped repair fixes), `src/forge/runner.py:804-806` checks only `task._merged(f\"origin/{default}\", dependency, top)`.\n- While `polling` remains non-empty, `waiting_merge` (`src/forge/runner.py:772`) sets `needs_fetch = True` (`src/forge/runner.py:787`) on every pass and `src/forge/runner.py:950` never exits or calls `stops.summary`. Previously, this case moved to `quiet` so the runner could finish once no active work remained.\n\nCase: normal use - a stacked fix or task waits on a base item that stops for the owner, is manually stopped, or is dropped.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 804,
+        "priority": "P1",
+        "title": "Dependency wait keeps the runner polling forever when the base item stops or drops",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\n`src/forge/land.py:267` publishes `(\"cleanup\", \"already_merged\")` before calling `merge.merge(step)` on line 269, so any refusal during post-merge cleanup (network outage, child PR retarget failure, or remote branch deletion failure) is silently ignored.\n\nEvidence:\n- `src/forge/land_outcome.py:44` creates the result file with `os.O_CREAT | os.O_EXCL` and ignores `OSError`, so the first `publish` call wins.\n- When an already-merged agent-merge item still needs post-merge cleanup (`_needs_merge_cleanup` at `src/forge/land.py:268`), `merge.merge(step)` runs child-PR retargeting (`src/forge/merge.py:425-460`) and remote branch deletion (`src/forge/merge.py:479-484`), which can refuse with `repo.REFUSALS[\"no_github\"]`, `merge.REFUSALS[\"retarget\"]`, or `merge.REFUSALS[\"remote_branch\"]`.\n- Because line 267 already wrote `cleanup`, `land_outcome.refused` (`src/forge/land.py:187`) cannot write `wait/network` or `owner/refusal`. `src/forge/runner.py:630-635` then consumes `cleanup` despite the non-zero exit code, lifts stops, schedules `tidy_finished`, and marks the item `quiet` without retrying `no_github` or telling the owner about failed retargeting or branch cleanup. Note that once `publish` moves after `merge.merge(step)`, `src/forge/runner.py:638` must also avoid turning a refusal from an already-merged cleanup (when `was_merged` was False before spawn) into `record_merge`.\n\nCase: normal use - an already-merged agent-merge item resumes post-merge cleanup and hits a `no_github`, `retarget`, or `remote_branch` refusal.",
+        "file": "src/forge/land.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 267,
+        "priority": "P1",
+        "title": "Publishing cleanup before merge.merge() swallows post-merge cleanup refusals",
+        "work": 1
+      }
+    ],
+    "id": "e940e5e1-9ee7-4ed2-a9d1-980386303e9e",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T11:50:34.440459+00:00",
@@ -19,6 +108,10 @@
       "at": "2026-12-11T06:58:11.226122+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:26:04.635120+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
