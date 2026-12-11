@@ -27,14 +27,14 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
     "src/forge/review_retry.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T14:26:13.881652+00:00",
@@ -48,13 +48,18 @@
     {
       "at": "2026-12-11T15:02:47.923331+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T15:46:39.438168+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "8538367ae0bb5cb54247587bfdbe6d567f13587f",
+    "close": "8532f5e8-918d-4f14-b8f7-0285b4a58b6d",
+    "head": "5f8be5bf41ec00b9d7f4889419002e29840a4972",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Codex reviews on Linux SSH machines can stop before reading unchanged files, and close can report an incomplete review without naming the cause.",
