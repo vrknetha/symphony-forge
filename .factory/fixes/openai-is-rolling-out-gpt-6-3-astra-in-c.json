@@ -11,7 +11,7 @@
   "done_when": "A Forge Codex run completes on gpt-6.3-astra when selected in either forge.toml or forge.local.toml, and the release notes explain how new and upgrading clients can opt in while keeping their current defaults.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -93,7 +93,7 @@
     "tests/test_readloop_rounds.py",
     "tests/test_session_seed_isolation.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T20:15:10.970677+00:00",
@@ -112,12 +112,23 @@
       "at": "2026-12-11T20:33:57.181625+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-11T20:43:26.562158+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-11T20:33:57.181625+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/codex.py",
-    "wait_id": "da7c29e3-9be6-4dbd-9ad2-a24626b95dab"
+    "reason": "Owner: Do it (one more round, fix both findings)",
+    "wait_id": "da7c29e3-9be6-4dbd-9ad2-a24626b95dab",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -125,7 +136,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "60ca9f79704df1eab57f87a0"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "OpenAI is rolling out GPT-6.3 Astra in Codex, but Forge\u2019s pinned SDK has yet to be verified with that model. [OpenAI\u2019s release announcement](https://openai.com/index/introducing-gpt-6-3-astra/)",
   "worker": "codex"
 }
