@@ -17,6 +17,10 @@
     {
       "at": "2026-12-11T12:25:33.350251+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-11T13:38:49.736807+00:00",
+      "step": "read"
     }
   ],
   "title": "See which recent merges used the most tokens",

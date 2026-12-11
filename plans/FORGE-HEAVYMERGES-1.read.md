@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-11T12:25:33.325406+00:00
-seconds: 522.372
-read_hash: 3e1b878fbd435aa797246263c1c9d2834733c7b3
-round: 1
-passed: no
-doc_seen: 3e1b878fbd435aa797246263c1c9d2834733c7b3
+read_at: 2026-12-11T13:38:49.710858+00:00
+seconds: 39.165
+read_hash: 0e7a108abc133a3dfbee09270b9c08559a1cfcea
+round: 2
+passed: yes
+doc_seen: 0e7a108abc133a3dfbee09270b9c08559a1cfcea
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: fdd086b3a41d82eb9dfb14abe513ab0d45e4ce3b
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -68,3 +68,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `plans/FORGE-HEAVYMERGES-1.md:32` requires `PANEL` to deduplicate pull requests across weekly slices, distinguish an empty panel, unavailable GitHub data (`github is None` at `src/forge/board_trends.py:80`) and partial results when a weekly search hits its 1,000-PR limit (`week["complete"]` at `src/forge/board_facts.py:415`), and keep pull request links reachable by keyboard at narrow widths.
    The test list in `plans/FORGE-HEAVYMERGES-1.md:30-32` has `test_3_insights_reuses_loaded_recent_merges` check only date boundary, merged state, board request count and absence of model calls, costs and per-person totals, and `tests/test_board_releases_insights.py:37` runs live Insights browser checks only at `1440x900`; if `insights.js` conflates offline GitHub with an empty panel, drops the partial-results notice, double-counts a duplicate PR, or loses keyboard focus on narrow widths, all four planned tests still pass.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
