@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T16:55:31.761981+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T16:56:41.562035+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ec088aa19241547554c0eabde394269136204bbd",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_board_half_screen_width.py::test_1_the_board_reads_at_half_a_screen[new]"
+  "why": "The default branch fails these tests: tests/test_board_half_screen_width.py::test_1_the_board_reads_at_half_a_screen[new]",
+  "worker": "codex"
 }
