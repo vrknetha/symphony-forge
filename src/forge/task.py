@@ -235,7 +235,7 @@ def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
 
 def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    git("fetch", "-q", "--prune", "--tags", "origin")
+    repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
 
 
