@@ -81,7 +81,7 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/antigravity.py",
     "src/forge/autoreview.py",
@@ -98,7 +98,7 @@
     "tests/test_tools_native_reads.py",
     "tests/test_tools_native_work.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.295415+00:00",
@@ -126,15 +126,18 @@
     {
       "at": "2026-12-11T21:26:21.125292+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T22:12:28.909727+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "a3fe5ee2-ba7f-45a7-86a0-5ed69dcc381a",
-    "head": "0681b56269aaee6e82b58bef7469a626286f76ad",
-    "keys": {
-      "the open P0 codex disconnect emits fake failed status and bypasses crash recovery in src/forge/codex_turn.py": 1
-    },
-    "round": 1
+    "close": "e5a3c692-8d03-4bd0-aa14-7da5348b6485",
+    "head": "de436fc583f728aca3b4b1251890a84738aa65a8",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "5d6adb2ca4c027d6b6a7ec2c",
