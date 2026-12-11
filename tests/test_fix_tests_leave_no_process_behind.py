@@ -17,9 +17,8 @@ pytestmark = pytest.mark.platform
 STORY = "forge-s-own-test-suite-leaves-stopped-co"
 TESTS = Path(__file__).resolve().parent
 
-# Three tests that leave a process they started: two stop it first (one passes, one fails after),
-# and one leaves it running.
-LEAKY = """import os, signal, subprocess, sys
+# The first repo case also builds the session seed, whose Git launches still require a scan.
+LEAK_PROCESS = """import os, signal, subprocess, sys
 
 def _left(name, stop=True):
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"],
@@ -28,8 +27,12 @@ def _left(name, stop=True):
         os.kill(proc.pid, signal.SIGSTOP)
     with open({pids!r}, "a") as pids:
         pids.write(f"{{name}} {{proc.pid}}\\n")
+"""
 
-def test_leaves_a_stopped_process():
+LEAKY = LEAK_PROCESS + """
+import pytest
+
+def test_leaves_a_stopped_process(repo):
     _left("passes")
 
 def test_fails_with_a_stopped_process():
@@ -38,19 +41,47 @@ def test_fails_with_a_stopped_process():
 
 def test_leaves_a_running_process():
     _left("runs", stop=False)
+
+@pytest.fixture
+def detach_during_teardown(repo):
+    yield
+    (repo.bin / "forge").write_text({detach!r}, encoding="utf-8")
+    assert repo.forge("--version", timeout=5).returncode == 0
+
+def test_foreground_command_detaches_child(detach_during_teardown):
+    pass
+
+def test_exempt_foreground(repo):
+    assert repo.forge("--version").returncode == 0
 """
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the check reads processes with ps, which Windows lacks")
 def test_1_a_test_that_leaves_a_process_fails_the_run_by_name(tmp_path):
     pids = tmp_path / "pids.txt"
+    base = tmp_path / "base"
     leaky = tmp_path / "leaky" / "test_leaky.py"
     leaky.parent.mkdir()
-    leaky.write_text(LEAKY.format(pids=str(pids)), encoding="utf-8")
+    launch = LEAK_PROCESS.format(pids=str(pids))
+    detach = launch + '\n_left("detached", stop=False)\n'
+    sweep = launch + '\n_left("sweep", stop=False)\n'
+    leaky.write_text(LEAKY.format(pids=str(pids), detach=detach), encoding="utf-8")
+    # A launch during collection belongs to no case. Mark it with the last case's scratch
+    # folder to prove the session sweep still finds leaks under a case that skips its scan.
+    (leaky.parent / "conftest.py").write_text(
+        f'import os, subprocess, sys\n\n'
+        f'def pytest_collection_finish(session):\n'
+        f'    subprocess.run([sys.executable, "-c", {sweep!r}],\n'
+        f'                   env={{**os.environ, "FORGE_TEST_ROOT": {str(base / "test_exempt_foreground0" / "repo")!r}}},\n'
+        f'                   check=True, timeout=5)\n',
+        encoding="utf-8",
+    )
     try:
         run = subprocess.run([sys.executable, "-m", "pytest", str(leaky), "-p", "conftest",
-                              "-p", "no:cacheprovider", "-q", "-o", "addopts="],
+                              "-p", "no:cacheprovider", "-q", "-o", "addopts=",
+                              "--basetemp", str(base)],
                              cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(TESTS),
+                                                "HOME": str(tmp_path / "home"),
                                                 "PYTEST_PROCESS_GRACE_SECONDS": "1"},
                              # These intentional leaks need no normal ten-second exit grace.
                              capture_output=True, text=True, timeout=20)
@@ -62,7 +93,11 @@ def test_1_a_test_that_leaves_a_process_fails_the_run_by_name(tmp_path):
         assert f"test_fails_with_a_stopped_process left processes running: {started['fails']} " in run.stdout
         assert "ERROR at teardown of test_leaves_a_running_process" in run.stdout, run.stdout
         assert f"test_leaves_a_running_process left processes running: {started['runs']} " in run.stdout
+        assert "ERROR at teardown of test_foreground_command_detaches_child" in run.stdout, run.stdout
+        assert f"test_foreground_command_detaches_child left processes running: {started['detached']} " in run.stdout
         assert "the test's own failure" in run.stdout
+        assert "ERROR at teardown of test_exempt_foreground" not in run.stdout, run.stdout
+        assert f"test_exempt_foreground0 left processes running: {started['sweep']} " in run.stdout, run.stdout
         assert not any(_up(int(pid)) for pid in started.values())
     finally:  # the outer check looks for this test's temp folder, which these children lack
         listed = pids.read_text("utf-8").split() if pids.exists() else []

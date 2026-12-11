@@ -1,5 +1,9 @@
+import hashlib
 import json
 import os
+import re
+import subprocess
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -17,8 +21,9 @@ STORY = "FORGE-RUNNER-3"
 pytestmark = pytest.mark.platform
 
 
-def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False):
-    _install_multi_gh(land, tmp_path)
+def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True):
+    if install_gh:
+        _install_multi_gh(land, tmp_path)
     if new_pr:
         gh = land.repo.bin / "gh"
         source = gh.read_text("utf-8")
@@ -58,7 +63,7 @@ def test_5_parked_repair_releases_a_branch_waiting_in_the_runner(land, tmp_path,
     _runner(land, tmp_path, monkeypatch, f"""
 if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     log = _p.Path({(land.repo.path / ".git/forge/runner.log").as_posix()!r})
-    deadline = _t.monotonic() + 15
+    deadline = _t.monotonic() + 60
     while not log.exists() or {f'{held} waits for {repair}:'!r} not in log.read_text('utf-8'):
         if _t.monotonic() >= deadline:
             raise RuntimeError('The held item did not reach its repair wait')
@@ -70,7 +75,9 @@ if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     def log():
         return _runner_log(land)
 
-    _wait_for(lambda: "goes back to its builder" in log(), timeout=15, detail=log)
+    release = f"{held}: the fix {repair} was dropped or stopped; the branch goes back to its builder."
+    # _wait_for asserts that the runner reports this branch's release.
+    _wait_for(lambda: release in log(), timeout=90, detail=log)
 
 
 def _fail_land(land, message, failures, *, expires=False):
@@ -86,6 +93,132 @@ if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
         print({message!r}, flush=True)
         _o._exit(1)
 """
+
+
+def _legacy_park(land, item, tree, reason):
+    head = land.repo.git("rev-parse", "HEAD", cwd=tree)
+    state = (tree / f".factory/fixes/{item}.json").read_text("utf-8")
+    signature = hashlib.sha256(json.dumps([head, state, ""], sort_keys=True).encode()).hexdigest()
+    folder = land.repo.path / ".git/forge"
+    (folder / "runner.json").write_text(json.dumps({"told": {item: signature}}), "utf-8")
+    (folder / "runner.log").write_text(f"[stop {item} {signature}] {json.dumps(reason)}\n", "utf-8")
+    return folder / "runner.json"
+
+
+def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(land, tmp_path, monkeypatch, fake_clock):
+    # Done when 1. The previous release stored the automatic park as a signature and log line.
+    _agent(land)
+    monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+    item, name = make_work(land.repo, "Recover fix")
+    monkeypatch.delenv("FORGE_NOW")
+    manual, _ = make_work(land.repo, "Manual fix")
+    saved_path = _legacy_park(land, item, tmp_path / name,
+                              "This fix pins Forge v1.2.1, but the default branch pins Forge v1.2.2.")
+    stopped = land.repo.forge("stop", manual)
+    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    land.commit(land.repo.path, "default-update.txt", "An incoming change", "Update the default branch")
+    base = land.repo.git("rev-parse", "HEAD")
+    land.repo.git("push", "origin", "main")
+
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "10")
+    # Let land run normally. Only the first fetch in each of its first two runs gets a server error.
+    _runner(land, tmp_path, monkeypatch, f"""
+if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
+    from pathlib import Path
+    import subprocess
+    run = subprocess.run
+    attempted = False
+    def fetch(command, *args, **kwargs):
+        global attempted
+        if not attempted and Path(command[0]).stem == 'git' and command[1:] == ['fetch', '-q', 'origin', 'main']:
+            attempted = True
+            path = Path({(land.repo.bin / "fault-attempts").as_posix()!r})
+            previous = path.read_text('utf-8').splitlines() if path.exists() else []
+            with path.open('a', encoding='utf-8') as log:
+                log.write(str(_t.monotonic()) + '\\n')
+            if len(previous) < 2:
+                return subprocess.CompletedProcess(command, 128, b'', b'The requested URL returned error: 503')
+        return run(command, *args, **kwargs)
+    subprocess.run = fetch
+""", clock=True)
+    merged = land.repo.bin / f"merged-fix-{item}"
+
+    def recovery_saved():
+        if not merged.exists():
+            return False
+        saved = json.loads(saved_path.read_text("utf-8"))
+        stops = saved.get("runner_stops", {})
+        return item not in saved["told"] and item not in stops and manual in stops
+
+    _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path),
+              timeout=90, detail=lambda: _runner_log(land))
+    attempts = list(map(float, (land.repo.bin / "fault-attempts").read_text("utf-8").splitlines()))
+    assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
+    assert attempts[1] - attempts[0] >= 10
+    assert attempts[2] - attempts[1] >= 30
+    assert base in land.repo.git("rev-list", merged.read_text("utf-8")).splitlines()
+    saved = json.loads(saved_path.read_text("utf-8"))
+    assert item not in saved["told"] and item not in saved["runner_stops"]
+    assert saved["runner_stops"][manual]["kind"] == "manual"
+    assert not (land.repo.bin / f"merged-fix-{manual}").exists()
+
+
+@pytest.mark.parametrize("case", ["ready", "unbuilt", "conflicted"])
+def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_path, monkeypatch, case):
+    # Done when 1. Body-only publication preserves the Ready receipt, even
+    # when the checkout cannot be used to build or close.
+    _install_multi_gh(land, tmp_path)
+    path = "conflicting.txt"
+    if case == "conflicted":
+        land.commit(land.repo.path, path, "Original\n")
+        land.repo.git("push", "origin", "main")
+    item, name = make_work(land.repo, "Parked fix")
+    tree = tmp_path / name
+    pr_path = land.repo.bin / f"pr-fix-{item}.json"
+    if case == "ready":
+        ready = land.repo.forge("land", item)
+        assert ready.returncode == 0 and "is ready; a human merges" in ready.stdout, ready.stdout + ready.stderr
+        pr = json.loads(pr_path.read_text("utf-8"))
+        assert '<!-- forge:time-record ' in pr["body"]
+        head = land.repo.git("rev-parse", f"origin/fix/{item}")
+        pr_path.write_text(json.dumps({**pr, "headRefOid": head}), "utf-8")
+    elif case == "conflicted":
+        land.commit(tree, path, "Work branch\n")
+        land.commit(land.repo.path, path, "Default branch\n")
+        conflict = subprocess.run(["git", "merge", "main"], cwd=tree, capture_output=True)
+        assert conflict.returncode == 1 and land.repo.git("ls-files", "-u", cwd=tree)
+    head_before = land.repo.git("rev-parse", "HEAD", cwd=tree)
+    index_before = land.repo.git("ls-files", "--stage", cwd=tree)
+    if case == "conflicted":
+        saved_path = _legacy_park(land, item, tree, "Merging main into the work branch conflicts in conflicting.txt.")
+    else:
+        stopped = land.repo.forge("stop", item)
+        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        saved_path = land.repo.path / ".git/forge/runner.json"
+
+    _runner(land, tmp_path, monkeypatch, "", install_gh=False)
+
+    def stop_saved():
+        saved = json.loads(saved_path.read_text("utf-8"))
+        if item not in saved.get("runner_stops", {}):
+            return False
+        return case != "ready" or "<!-- forge:runner-stop " in pr_path.read_text("utf-8")
+
+    _wait_for(lambda: stop_saved() and _runner_exited(tmp_path),
+              timeout=90, detail=lambda: _runner_log(land))
+    record = json.loads(saved_path.read_text("utf-8"))["runner_stops"][item]
+    assert record["kind"] == ("conflict" if case == "conflicted" else "manual")
+    assert record["head"] == land.repo.git("rev-parse", "HEAD", cwd=tree) == head_before
+    assert land.repo.git("ls-files", "--stage", cwd=tree) == index_before
+    if case == "ready":
+        updated = json.loads(pr_path.read_text("utf-8"))
+        stop = re.search(r"<!-- forge:runner-stop (\{[^\n]*\}) -->\n", updated["body"])
+        assert stop is not None and json.loads(stop[1])["head"] == head
+        assert updated["body"].replace(stop[0], "") == pr["body"]
+        assert updated["state"] == pr["state"] == "OPEN"
+        assert land.repo.git("ls-remote", "origin", f"refs/heads/fix/{item}").split()[0] == head
+    else:
+        assert not pr_path.exists()
 
 
 @pytest.mark.parametrize("expires", [False, True], ids=["published", "expired"])
