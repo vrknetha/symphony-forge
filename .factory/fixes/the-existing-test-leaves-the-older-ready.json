@@ -1,6 +1,13 @@
 {
   "base": "7a81cab0a4b8b592b3c324921cc7f8eb67e497ab",
   "branch": "fix/the-existing-test-leaves-the-older-ready",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a263cb-6ba8-7462-bdb5-3331736ea1b8",
+    "head": null,
+    "start": "70dff2efca036aec3ae72b1a80d6bde93614a2b6"
+  },
   "done_when": "The test pauses the older ready item during catch-up, forces another runner pass, and verifies that unready work starts only after the ready item finishes merging.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
