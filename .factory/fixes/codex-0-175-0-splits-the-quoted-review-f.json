@@ -46,7 +46,7 @@
       "gain": 4,
       "harm": 3,
       "line": 286,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -74,42 +74,16 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f7e283b16e35c9cf49f7dc5c1b8d0b44b2023ed6e60c451f5f386e487aead113",
-    "changed": "7224d8a57b5e44b86858c90b19d705ccc6d78232137364330a4e7357d735468f",
-    "commit": "d800fa6bddb69726cb82d8baf9f6d6b430af191c",
+    "branch_diff": "18e81e1bc99f798e1481504b135d090ea7759cddcb0da0bdb224e3ac080ed6c3",
+    "changed": "a1d9dc527da42a9abc7fe930f50d0055c96a798021cb9526d3d524f557803659",
+    "commit": "075ea38d9e526e3277d7611024e9902cab650285",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 3,
-      "2": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done\nCase: normal use - running forge close when Codex rejects a dotted review path with the -c/--config trust-setting parser error.\n\nMerge commit 50f4e93fe brought in src/forge/autoreview.py:208-210 and 236, where autoreview.capture() intercepts `Error: unknown configuration field `projects.*.[^`]+` for -c/--config.` on Codex runs and replaces the returned `last` string with `Codex rejected the review folder's trust setting because the folder path contains a dot`. When src/forge/review_retry.py:286-289 then checks `re.search(r\"unknown configuration field `projects\\.[^`]+` for -c/--config\", reason)`, `reason` no longer contains that raw text, so the refusal branch is never reached. Instead of failing once with the cause and advising `use a compatible Codex binary, then forge close <item>`, close retries Codex a second time and refuses at src/forge/review_retry.py:372-373 with `Autoreview did not finish a review twice in a row: Codex rejected the review folder's trust setting because the folder path contains a dot.` and `check Autoreview's output above, then forge close <item>`. This leaves the Done-when diagnosis clause unmet and causes tests/test_close_codex_workspace_trust.py::test_1_close_with_a_dotted_review_path[diagnosis] to fail at lines 54-55. Match autoreview.py's rewritten trust-setting failure in src/forge/review_retry.py:286-289 alongside the raw error pattern, and reconcile tests/test_ssh_review_unchanged_files.py:78-80 which currently asserts the twice-in-a-row refusal text.",
-        "file": "src/forge/review_retry.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 286,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: If the parser error still occurs, close names the cause and tells the user to use a compatible Codex binary and retry.",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running tests/test_close_codex_workspace_trust.py::test_1_close_with_a_dotted_review_path[review] after merging origin/main.\n\nIn tests/test_close_codex_workspace_trust.py:44-46, the fake codex stub fails unless the `projects=` TOML table contains a directory key with `\".\" in Path(path).name`. After merge 50f4e93fe, Forge's LAUNCHER in src/forge/review_process.py:59-62 rewrites `-c projects=...` from Autoreview's `autoreview-codex-workspace.<suffix>` folder to `Path(tree).resolve()`, where `tree` is `<TMPDIR>/forge-review-<random>/tree` (src/forge/review.py:909-912). Although `scratch = env.tmp / \"review.175\"` puts a dot in an ancestor directory of `tree`, `Path(path).name` is always `\"tree\"`, so `\".\" in Path(path).name` evaluates to `False` and the stub aborts with `The review path must be an untrusted key inside the projects table`. Check `\".\" in path` (or verify `\"review.175\" in Path(path).parts` and that the key matches the resolved `-C` directory) so the proof test verifies the rewritten dotted review tree path.",
-        "file": "tests/test_close_codex_workspace_trust.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 44,
-        "priority": "P1",
-        "title": "Gate: test_1_close_with_a_dotted_review_path[review] checks Path(path).name instead of the rewritten tree path",
-        "work": 1
-      }
-    ],
-    "id": "58237b9d-cec3-4906-a250-050e18246bfe",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0cef4ca3-6f40-413e-a18e-a3831aaa5f94",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
   "scope": [
@@ -118,7 +92,7 @@
     "src/forge/review_retry.py",
     "tests/test_close_codex_workspace_trust.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:37:08.582736+00:00",
@@ -164,6 +138,10 @@
       "at": "2026-12-11T18:41:50.647301+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T18:50:25.205105+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
