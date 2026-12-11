@@ -55,8 +55,8 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T11:23:20.393156+00:00",
@@ -70,13 +70,18 @@
     {
       "at": "2026-12-11T11:32:37.150399+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T12:12:29.697754+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "40aea2361813c6c4be0e479f783806fc1334a15f",
+    "close": "63879143-c7b7-4efb-a94f-bae453758372",
+    "head": "39d692b7af4559d64e5c33b5a50798c6fdc363ea",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Teams lack a repeatable way to compare builders or models on their own past work before changing a default.",
