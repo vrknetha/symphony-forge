@@ -1,6 +1,13 @@
 {
   "base": "d8061a3c2c1651e16315fa5585e5be610861de5b",
   "branch": "fix/forge-turns-open-p1-test-findings-into-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26538-fade-71e0-afbc-28190f0d6eff",
+    "head": null,
+    "start": "be56f4bbed57c7271ce87c6b418d9e21b82c178a"
+  },
   "done_when": "On new and upgraded client repos, an open P1 Test: finding at the review limit pauses the merge until the owner chooses one more round, split or accept, and pre-commit refuses a new skip, skipIf, xfail, test.skip or an environment-gated skip without a reason. Both rules are documented in close-reference.md and brief.md.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
