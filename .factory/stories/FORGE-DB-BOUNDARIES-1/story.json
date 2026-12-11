@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-DB-BOUNDARIES-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-11T13:07:18.604517+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Enforce module database boundaries at close",
+  "touch_tracking": true,
+  "touches": 0
+}

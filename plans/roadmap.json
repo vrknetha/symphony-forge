@@ -1078,6 +1078,11 @@
       "key": "FORGE-ROUNDTEST-1",
       "title": "Catch related test failures before builders hand back work",
       "order": 137
+    },
+    {
+      "key": "FORGE-DB-BOUNDARIES-1",
+      "title": "Enforce module database boundaries at close",
+      "order": 140
     }
   ],
   "epics": [
