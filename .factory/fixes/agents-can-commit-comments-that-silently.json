@@ -1,0 +1,22 @@
+{
+  "base": "d8061a3c2c1651e16315fa5585e5be610861de5b",
+  "branch": "fix/agents-can-commit-comments-that-silently",
+  "done_when": "In new and upgraded clients, the hook checks only staged added lines and reports the file and line for every listed suppression without a reason and every new module-boundary suppression even with a reason, using the rules documented in brief.md.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/githooks.py",
+    "tests/test_githooks.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T13:07:05.474585+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Agents can commit comments that silently turn off type, lint, and design checks, including rules that protect module boundaries."
+}
