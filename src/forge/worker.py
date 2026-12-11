@@ -184,9 +184,11 @@ def prepare(item: str, tool: str | None = None, *,
                     refuse_blocked_merge(top, item, command, merged.stderr)
                     merged.check_returncode()
                 # Round records cannot commit during an unfinished merge. The full brief retries it.
+                files = git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0").split("\0")
                 git("merge", "--abort", cwd=top)
                 first = (f"First, finish the merge of origin/{default}: run git merge origin/{default}, "
-                         "resolve conflicts, and commit it before other work.\n\n")
+                         "resolve conflicts, and commit it before other work.\n"
+                         f"Conflicting files: {', '.join(files)}\n\n")
         pending[item] = match, top, first, recovered
     return pending[item]
 
@@ -209,6 +211,7 @@ def _work(args: argparse.Namespace) -> bool:
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
     match, top, merge_first, recovered = prepare(item, selected, command=getattr(args, "words", "work"))
+    conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
     if repo.merge_open(top):
@@ -219,6 +222,15 @@ def _work(args: argparse.Namespace) -> bool:
         return False  # Land can close the completed build without spending another repair round.
     config = routing.routed(top, repo.config(top))  # the item's own forge.toml, but workers, tools and models from the default branch
     state = repo.read_state(item, top) or {}
+
+    def next_commit_nudge(previous: str = "", *, completed: bool = True) -> str:
+        if previous:
+            repo.require_finished_merge(top, item)
+        elif not conflict_base and completed and _dirty_after_restore(top, item, state):
+            print(NUDGING, flush=True)
+            return commit_nudge(top)
+        return ""
+
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
     asking = note is not None or codex.record(top, item).get("question") or time_records.pending_merge_wait(top, item)
@@ -358,8 +370,6 @@ def _work(args: argparse.Namespace) -> bool:
         stop = state.get("stop") or {}
         if note is None and stop.get("by") == "owner" and stop.get("worker_round") == state.get("round"):
             note = f"The owner chose {stop['choice']}: {stop['reason']}. Follow the owner's choice."
-        from forge import close  # close imports story, which imports this module
-
         close.stuck_round(top, item, state, config)
         if owner_choices.policy_pending(state):
             note = ((note + "\n") if note else "") + (
@@ -384,6 +394,9 @@ def _work(args: argparse.Namespace) -> bool:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
                                    round_number)
         prefix = merge_first + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else "")
+        if conflict_base and merge_first:
+            prefix += ("Use this round only to repair the merge. If the repair needs a product decision, "
+                       "leave the conflict for the owner and ask a Question.\n\n")
         brief = prefix + brief
         if fresh_brief:
             fresh_brief = prefix + fresh_brief
@@ -393,9 +406,12 @@ def _work(args: argparse.Namespace) -> bool:
             state["tool"] = selected
         state["round"] = round_number
         admission["round"] = round_number
-        if (is_native or remote) and getattr(args, "land_rounds", None) is not None:
-            state["land"] = {"rounds": args.land_rounds, "stop": state.get("stop")}  # a resumed land
-        message = f"{item} is {state['status']}"
+        if conflict_base or (is_native or remote) and getattr(args, "land_rounds", None) is not None:
+            state["land"] = {**(state.get("land") or {}), "rounds": getattr(args, "land_rounds", 0),
+                             "stop": state.get("stop")}
+        if conflict_base:
+            state["land"]["conflict"] = conflict_base
+        message = f"{item} is {state['status']}" if not conflict_base else f"Repair the merge for {item}"
         if note is not None:
             message += "\n\nCoordinator note:\n" + ((question + "\n") if question else "") + "Answer: " + note
         repo.commit_state(message, repo.write_state(item, state, top),
@@ -465,7 +481,7 @@ def _work(args: argparse.Namespace) -> bool:
                 except (repo.Refused, OSError) as error:
                     # Only both with split falls back; one tool, or the owner's chosen one, keeps its
                     # failed round.
-                    if (not design or config["tools"] != "both" or config["workers"] != "split" or
+                    if (conflict_base or not design or config["tools"] != "both" or config["workers"] != "split" or
                             state.get("tool") or
                             review_process.snapshot(top) != before):
                         raise
@@ -503,9 +519,7 @@ def _work(args: argparse.Namespace) -> bool:
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
-                    follow = commit_nudge(top) if _dirty_after_restore(top, item, state) else ""
-                    if follow:
-                        print(NUDGING, flush=True)
+                    follow = next_commit_nudge()
                     driver = agent_tools.tool(family)
                     options = (dict(chosen=chosen, kind=kind) if on_agy
                                else dict(models=claude, budget=budget))
@@ -517,12 +531,7 @@ def _work(args: argparse.Namespace) -> bool:
                         finally:
                             codex._record(codex._item_file(top, item, ".json", kind),
                                 **{family: {**saved, "head": git("rev-parse", "HEAD", cwd=top)}})
-                        if follow:
-                            follow = ""
-                            repo.require_finished_merge(top, item)
-                        elif _dirty_after_restore(top, item, state):
-                            print(NUDGING, flush=True)
-                            follow = commit_nudge(top)
+                        follow = next_commit_nudge(follow)
                     outcome = "completed"
                     return False
             name = f"{match['key']} · {subject}" if match["task"] else f"Fix · {subject}"
@@ -562,9 +571,7 @@ def _work(args: argparse.Namespace) -> bool:
                           else driver.start(top, item, brief, **options))
                 outcome = "completed" if result["status"] == "completed" else "failed"
                 final = (result.get("text") or "") if outcome == "completed" else None
-                follow = commit_nudge(top) if outcome == "completed" and _dirty_after_restore(top, item, state) else ""
-                if follow:
-                    print(NUDGING, flush=True)
+                follow = next_commit_nudge(completed=outcome == "completed")
                 while outcome == "completed" and (follow or (notes := round_notes.take(top, item, finish=True))):
                     again = driver.resume(top, item, follow or round_notes.text(notes),
                                           result["conversation"], kind=kind, name=name, fresh="",
@@ -574,12 +581,7 @@ def _work(args: argparse.Namespace) -> bool:
                         result, outcome = again, "failed"
                     else:
                         replies.append(again.get("text") or "")
-                    if follow:
-                        follow = ""
-                        repo.require_finished_merge(top, item)
-                    elif outcome == "completed" and _dirty_after_restore(top, item, state):
-                        print(NUDGING, flush=True)
-                        follow = commit_nudge(top)
+                    follow = next_commit_nudge(follow, completed=outcome == "completed")
         finally:
             round_notes.seal(top, item)
             if not remote and not repo.merge_open(top):

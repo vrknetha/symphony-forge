@@ -415,6 +415,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     from forge import mainred, planrun
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
+    running_ready: set[tuple[Path, str]] = set()
     answering: dict[tuple[Path, str], tuple[int, list[str]]] = {}
     quiet: set[tuple[Path, str]] = set()
     retries: dict[tuple[Path, str], float] = {}
@@ -579,6 +580,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             pass_needed.add(top)
             lines = _collect_output(top, item, out_path)
             running.pop(key)
+            running_ready.discard(key)
             if proc.returncode and schedule_resource_retry(key, proc.returncode, lines, now):
                 answering.pop(key, None)
                 continue
@@ -865,6 +867,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                and (top, item) not in polling and (top, item) not in retries
                                and not stops.stopped(top, item) and not stops.parked(top, item, tree)
                                and ((top, item) in running or _lock_free(top, "all"))}
+                # A catch-up merge can advance the branch before it updates the ready receipt.
+                merge_ready.update(item for root, item in running_ready if root == top)
                 for item, branch, tree, state in current_items:
                     key = (top, item)
                     disk_key = key
@@ -914,6 +918,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     retries.pop(key, None)
                     proc, out_path = _spawn(top, item, tree=tree)
                     running[key] = (proc, out_path, branch)
+                    if item in merge_ready:
+                        running_ready.add(key)
                     worked_repos.add(top)
                 for item, tree in plans.items():
                     key = (top, item)
