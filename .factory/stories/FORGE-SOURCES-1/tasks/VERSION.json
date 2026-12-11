@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-SOURCES-1-VERSION",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T19:13:29.083914+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
