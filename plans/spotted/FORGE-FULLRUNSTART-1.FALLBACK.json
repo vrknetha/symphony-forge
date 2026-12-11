@@ -10,6 +10,17 @@
       "item": "FORGE-FULLRUNSTART-1/FALLBACK",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_recovers_by_itself.py\tThe runner retry test timed out in CI after two simulated GitHub fetch failures.",
+      "kind": "edge",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 153,
+      "text": "The runner retry test timed out in CI after two simulated GitHub fetch failures.",
+      "from": "worker",
+      "item": "FORGE-FULLRUNSTART-1/FALLBACK",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
