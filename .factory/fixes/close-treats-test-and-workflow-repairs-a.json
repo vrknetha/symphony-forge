@@ -1,0 +1,24 @@
+{
+  "base": "f4ba68e73f64e4594b919fb6347cd111daa61341",
+  "branch": "fix/close-treats-test-and-workflow-repairs-a",
+  "done_when": "After a client upgrades, close reuses a clean review when a failed CI run is repaired using only test files, CI workflows, or other files known not to ship, reports the reuse in close output and the pull request\u2019s How it went block, and still waits for green checks on the repaired commit. Any repair that changes product code gets a full review. Document the rule in close-reference.md.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/review.py",
+    "src/forge/time_records.py",
+    "tests/test_close.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T11:55:11.645061+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Close treats test and workflow repairs as changes to the reviewed work, so it runs another full review even when the code that ships to users is unchanged."
+}
