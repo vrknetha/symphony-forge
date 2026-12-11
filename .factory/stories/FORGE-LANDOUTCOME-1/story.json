@@ -1,0 +1,43 @@
+{
+  "approval": {
+    "at": "2026-12-10T10:33:44.854139+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_014tN1XaRgNxk8Ju8p1rnfK7",
+    "hash": "21af66156c11ca0bf887aaa98b7e9338eaa904eea69c9958eda233ac8394b89c",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25db2-b2d7-7ee2-88da-70c38ecfc0bf",
+    "head": null,
+    "start": "3ff501d4e511bc1bb41afd61491e906e69701570"
+  },
+  "doc": "plans/FORGE-LANDOUTCOME-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T08:11:46.337609+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T08:46:25.344637+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-10T08:05:29.844657+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-10T10:33:47.747238+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Send routine stops back to the builder",
+  "touch_ids": [
+    "4dca72b109d42b73eb8d8d32"
+  ],
+  "touches": 1
+}

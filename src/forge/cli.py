@@ -278,6 +278,11 @@ def main(argv: list[str] | None = None) -> int:
             command = " ".join(map(str, error.cmd[:2]))
             detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
             refusal = repo.Refused(problem.format(command=command, problem=detail), step)
+        words = sys.argv[1:] if argv is None else argv
+        if len(words) == 2 and words[0] == "land":
+            from forge import land_outcome
+
+            land_outcome.refused(words[1], refusal)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback

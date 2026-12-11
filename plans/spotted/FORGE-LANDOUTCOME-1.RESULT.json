@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tPre-land refusals and git CalledProcessError failures publish no land outcome\tFORGE-LANDOUTCOME-1/RESULT",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 185,
+      "text": "Pre-land refusals and git CalledProcessError failures publish no land outcome",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/RESULT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tPublishing cleanup before merge.merge() swallows post-merge cleanup refusals\tFORGE-LANDOUTCOME-1/RESULT",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 267,
+      "text": "Publishing cleanup before merge.merge() swallows post-merge cleanup refusals",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/RESULT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tDependency wait keeps the runner polling forever when the base item stops or drops\tFORGE-LANDOUTCOME-1/RESULT",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 804,
+      "text": "Dependency wait keeps the runner polling forever when the base item stops or drops",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/RESULT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
