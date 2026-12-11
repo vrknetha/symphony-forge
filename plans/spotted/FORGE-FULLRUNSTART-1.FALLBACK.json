@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fullrun.py\tsync.synced() misses deleted fallback workflow on settings switches\tFORGE-FULLRUNSTART-1/FALLBACK",
+      "kind": "bug",
+      "path": "src/forge/fullrun.py",
+      "line": 25,
+      "text": "sync.synced() misses deleted fallback workflow on settings switches",
+      "from": "blocking",
+      "item": "FORGE-FULLRUNSTART-1/FALLBACK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
