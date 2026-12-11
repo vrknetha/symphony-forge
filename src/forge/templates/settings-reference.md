@@ -271,7 +271,44 @@ only `forge.toml`'s top-level `merge = "agent"` may change, with all other parse
 to the fix's merge base. Extra changes are refused without review. Tests and CI still run;
 every other item keeps its model review.
 
+## Compare builders on a past fix
+
+1. Choose a fix merged as one commit. Get the original request, including its acceptance
+   criteria, from the fix record. Find the acceptance test and its command in the merged
+   fix's Proof list. In a separate control copy, check that the merged test fails for the
+   original problem on the parent and passes on the merged commit. Pick another case if
+   you cannot reproduce those results. Keep the merged change and its test files out of
+   the builder inputs.
+2. From a trusted checkout, export two fresh copies of the merged commit's parent with
+   `git archive <merged-commit>^1`. Extract them into separate scratch directories outside
+   the checkout. Run each candidate in a fresh session with access to its own copy only,
+   without the source repository's history or the other candidate's work. Give both the
+   original request verbatim. Use the same environment, permissions and time limit. Record
+   the builder, model and effort for each run. When comparing models, keep the other
+   settings the same.
+3. Time each builder from request submission to completion or timeout. Once both sessions
+   end, put the exact acceptance test and its required fixtures from the merged commit in
+   each copy at their original paths, replacing any candidate versions. Run the same
+   command in each copy. Record a pass only when the acceptance test runs and passes.
+   For a fail, include the test failure or the reason the test could not run.
+4. Report the results side by side. Use elapsed minutes for the build, and take token
+   counts from the builder's usage report. Use the same token categories where the
+   reports provide them and write “unavailable” for a count the builder does not report.
+
+| Measure | Candidate A | Candidate B |
+| --- | --- | --- |
+| Builder, model and effort | | |
+| Acceptance test (pass or fail) | | |
+| Elapsed minutes | | |
+| Reported tokens | | |
+
+Name the fix and test command so another agent can repeat the comparison. One case can
+catch a regression. Run several cases that represent the team's work before changing a
+default. New repos get this guide at setup. Existing repos get it with upgrade or sync.
+
 ## Worker models and routing
+
+Before changing a default, [compare builders on a past fix](#compare-builders-on-a-past-fix).
 
 See [worker steering and session recovery](run-reference.md#steering-a-codex-worker) for questions, notes and resume errors.
 
@@ -313,8 +350,8 @@ names starting with `gemini` use Antigravity, and other names use Claude. Worker
 and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
 Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
-including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade and sync keep
-existing model settings unchanged.
+including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade reports and replaces
+`gpt-6.1-terra` with that same model and effort in those two review settings.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
