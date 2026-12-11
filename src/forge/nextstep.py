@@ -199,8 +199,8 @@ def next_step(args: Any) -> int:
 
 
 def startable(top: Path) -> list[str]:
-    """Parts offered by the same report as the context hook."""
-    return [line.split()[4] for line in _report(top)
+    """Parts the background runner can start."""
+    return [line.split()[4] for line in _report(top, automatic=True)
             if line.startswith("Next: forge task start ")]
 
 
@@ -212,9 +212,18 @@ def context_hook(args: Any, payload: dict[str, Any]) -> int:
     if line := stops.startup_line(top, payload):
         print(line)
     # Short and offline: no GitHub or per-worktree settings. The step line stays in forge next.
-    print("\n".join(_hotspots(top, {}, 3) + ideas.session_lines(top)
+    ref = story.landed_ref(top)
+    local = repo.default_branch(top)
+    if ref == local and repo.run("git", "rev-parse", "-q", "--verify",
+                                 f"refs/heads/{local}^{{commit}}", cwd=top).returncode:
+        print("No local or fetched copy of the default branch. "
+              "Skipped hotspot checks, the ideas summary and handover notes.")
+        if hint := contextsize.handoff_hint(top):
+            print(hint)
+        return 0
+    print("\n".join(spotted.hotspot_lines(top, ref, {}, 3) + ideas.session_lines(top)
                      + [contextsize.handoff_hint(top) or "Run forge next for the full picture."]))
-    _, heading, notes = (story.show(top, story.landed_ref(top), "docs/handover.md") or "").partition("## Decisions and lessons\n")
+    _, heading, notes = (story.show(top, ref, "docs/handover.md") or "").partition("## Decisions and lessons\n")
     if heading:
         print(heading + notes.split("\n## ", 1)[0].rstrip())
     return 0
@@ -254,7 +263,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
             facts: dict[str, Any] | None = None,
             story_lines_by_key: dict[str, list[str]] | None = None,
-            offered: dict[str, str] | None = None) -> list[str]:
+            offered: dict[str, str] | None = None, *, automatic: bool = False) -> list[str]:
     """The lines `forge next` prints."""
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
@@ -306,7 +315,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             continue
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
-        found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals, history, readiness, offered)
+        found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals,
+                              history, readiness, offered, automatic=automatic)
         if story_lines_by_key is not None:
             story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
@@ -421,7 +431,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         report.insert(ready[0][0], "Next: forge land " + " ".join(item for _, item, _ in ready))
     from forge import workqueue
 
-    return report + machine.capacity_lines() + workqueue.runner_advice(report, (facts or {}).get("queue")) + _hotspots(top, trees)
+    return (report + machine.capacity_lines() + workqueue.runner_advice(report, (facts or {}).get("queue"))
+            + spotted.hotspot_lines(top, story.landed_ref(top), trees))
 
 
 def _overlaps(top: Path, items: list[tuple[str, dict[str, Any]]],
@@ -468,45 +479,6 @@ def _failed_schedules(top: Path, runs: list[dict[str, Any]]) -> dict[str, list[s
                        *([f"Failing tests: {', '.join(run['tests'])}."] if run["tests"] else []),
                        f'Next: forge fix start "{why}" --done "{done}" --kind mechanical']
     return alerts
-
-
-def _hotspots(top: Path, trees: dict[str, Path], cap: int | None = None) -> list[str]:
-    """Hotspots on the default branch, unless their fix already has a worktree. With a cap, the
-    session context names that many and points to forge next for the rest."""
-    ref = story.landed_ref(top)
-    try:
-        items = spotted.read(top, ref)
-        old = spotted.before_signoff(top, ref, offline=cap is not None) if items else set()
-        items = [entry for entry in items if entry["key"] not in old]
-    except spotted.Unreadable as problem:
-        return [f"{spotted.PATH} on the default branch can't be read, so no hotspots are "
-                f"listed: {problem}."]
-    if not items:
-        return []
-    files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
-    whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
-            for branch, path in trees.items()
-            if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
-    lines: list[list[str]] = []
-    for hotspot in spotted.hotspots(items, files):
-        path, count = hotspot["path"], hotspot["count"]
-        why, done = spotted.fix_text(path, hotspot["texts"])
-        if path not in files or why in whys:
-            continue
-        reason = (f"{count} noted problems are open there." if hotspot["reason"] == "open"
-                  else f"{count} changes had the same kind of serious review finding there.")
-        suffix = Path(path).suffix.lower()
-        kind = ("ui" if suffix in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
-                or suffix in {".ts", ".js"} and set(Path(path).parts) & {
-                    "web", "frontend", "components", "screens", "pages"}
-                else "backend" if suffix in {".py", ".ts", ".js", ".go", ".rs", ".java", ".rb",
-                                             ".sql", ".prisma"} else "mechanical")
-        lines.append([f"{path} keeps breaking: {reason}",
-                      f'Next: forge fix start "{why}" --done "{done}" --kind {kind}'])
-    if cap is None:
-        return [line for block in lines for line in block]
-    more = f"{len(lines) - cap} more files keep breaking. Run forge next for the list."
-    return [block[0] for block in lines[:cap]] + ([more] if len(lines) > cap else [])
 
 
 def _needs_demo_address(top: Path) -> bool:
@@ -644,7 +616,8 @@ def _blocker(top: Path, key: str, ref: str, problem: str, readiness: dict[str, A
 def _story(top: Path, key: str, path: Path | None, text: str,
            title: str, trees: dict[str, Path], merged_prs: set[str], prs: dict[str, dict[str, Any]],
            refusals: dict[Path, str], history: dict[str, Any] | None = None,
-           readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None
+           readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None,
+           *, automatic: bool = False,
            ) -> tuple[list[str], list[dict[str, Any]]]:
     """A story's lines, and its tasks' states."""
     from forge import workqueue
@@ -752,9 +725,13 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     waiting = [line for _, error in admission.values() if error for line in str(error).splitlines()
                if not line.startswith("Next: forge task start ")]
     assignments = {row["id"]: developer(row) or owner(text) for row in doc["tasks"]}
-    if any(assignments[name] for name in ready) and (login := github_login(top)):
+    if automatic and any(not assignments[name] for name in ready):
+        if not approval.runner_is_approver(top, key, story.json_of(saved).get("approval") or {}):
+            ready = [name for name in ready if assignments[name]]
+    login = github_login(top) if any(assignments[name] for name in ready) else None
+    if login or automatic:
         ready = [name for name in ready
-                 if not assignments[name] or assignments[name].casefold() == login.casefold()]
+                 if not assignments[name] or assignments[name].casefold() == (login or "").casefold()]
         ready.sort(key=lambda name: not assignments[name])
     reread = _next_round(key, notes, doc_hash, title, required, text, path or top)
     if readiness is not None:
@@ -1168,23 +1145,29 @@ def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) ->
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """The worker beside a build step, chosen as forge work chooses it, with where its
-    settings came from, when a forge.local.toml sets any; "" otherwise."""
+    """Show the model source for an explicit Claude frontend choice or local settings."""
     cfg = _report_config(folder, refusals)
-    if "local" not in cfg:
+    tool = state.get("tool")
+    if "local" not in cfg and tool != "claude":
         return ""
     # Keep in step with forge work's choice of design and kind in worker.work.
     key, _, name = item.partition("/")
     design = (repo.user_facing(cfg, task.rows(task.sections((folder / "plans" / f"{key}.md").read_text(
         encoding="utf-8"))).get(name, {})) if name else
         state.get("fix_kind") == "ui")
-    later = (repo.worker(cfg, "build", design, state.get("tool"))[0] == "codex" or design) and bool(
+    claude_frontend = design and tool == "claude"
+    if not claude_frontend and "local" not in cfg:
+        return ""
+    later = (design or repo.worker(cfg, "build", design, tool)[0] == "codex") and bool(
         codex.record(folder, item).get("start") or state.get("status", "started") != "started")
+    if claude_frontend:
+        _, _, reason = repo.worker(cfg, "fix" if later else "build", design, tool)
+        return f"  # Claude builds it ({reason})"
     kind = "fix" if later else "build" if name else "lite"
     if not name and state.get("fix_kind"):
         kind = "build" if state["fix_kind"] == "backend" else "lite"
     sources = repo.setting_sources(cfg, kind, design)
-    return f"  # {repo.worker(cfg, kind, design, state.get('tool'))[0].title()} builds it ({sources})"
+    return f"  # {repo.worker(cfg, kind, design, tool)[0].title()} builds it ({sources})"
 
 
 def _prs(top: Path, state: str, fields: str) -> list[dict[str, Any]]:

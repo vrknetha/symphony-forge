@@ -190,8 +190,8 @@ the selected reader's SDK.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
-New repos pin Claude reviews to `claude-opus-5-5` at high effort. Existing repos keep their
-review entries. Forge uses the same Opus default when no Claude review entry applies.
+New repos pin Claude reviews to `claude-sonnet-5-5` at high effort. Existing repos keep their
+review entries. Forge uses `claude-sonnet-5-5` at high effort when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 for Antigravity's shell access and how Forge handles a blocked tool.
@@ -281,9 +281,10 @@ one item. Forge refuses an unavailable builder or a Claude or Codex choice exclu
 the effective `tools` setting before merging or saving the choice.
 Choosing Claude or Codex at task or fix start requires its SDK so the runner can build it.
 
-The chosen builder uses its existing model and effort settings. User-facing work uses
-`[models.design]`. Tasks and backend fixes use `[models.build]`, and other fixes use
-`[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
+An explicit `--tool claude` choice for frontend work uses the Claude entry in `[models.build]`
+for the first round and `[models.fix]` for later rounds. Forge prints the model source.
+Other user-facing work uses `[models.design]`. Tasks and backend fixes use `[models.build]`,
+and other fixes use `[models.lite]`. Codex task repairs through the SDK use `[models.fix.codex]`.
 Forge uses the family's default when no entry applies. After a failed non-design round,
 Forge can raise the effort to the family's highest level.
 
@@ -303,15 +304,17 @@ Every ask runs one read-only turn in an agent place and prints the answer.
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
-Gemini asks use high when no effort is set. Forge keeps any configured ask effort.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
+Gemini asks use high when neither the flag nor the chosen entry sets effort.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
 names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
-and explorers use their host's entry. Workers and Claude plan readers with no entry use Forge's defaults.
+and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
-New repos pin Codex reviews, including working-prototype reviews, and cold reads to
-`gpt-6.2-sol` at high effort. Upgrade and sync keep existing model settings unchanged.
+Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
+including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade and sync keep
+existing model settings unchanged.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -326,9 +329,9 @@ build has none. With neither pair, sync leaves the defaults unset. Hands-on Code
 that same pair when set, so their worker model does not override the subagent budget.
 
 Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
-Claude design, including frontend, keeps `xhigh` effort. Claude plan reads with no Claude grill
-entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
-`forge init` writes Sonnet at high for Claude plan reads and Opus at high for Claude reviews.
+Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort.
+Claude plan reads with no Claude grill entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
+`forge init` writes Sonnet at high for Claude plan reads and reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
@@ -348,13 +351,13 @@ ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
 and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
-`claude-opus-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
+`claude-sonnet-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
-Keep `[models.design.claude]` at Sonnet xhigh. Set `[models.grill.claude]` to Sonnet
-at high and `[models.review.claude]` to Opus at high.
+Set `[models.design.claude]`, `[models.grill.claude]` and `[models.review.claude]` to Sonnet
+at high, and `[models.grill.codex]` to `gpt-6.2-sol` at medium.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
@@ -408,3 +411,10 @@ The explorer defaults are `gpt-6.1-terra` at medium effort for Codex,
 `claude-haiku-5-5` at high effort for Claude, and `gemini-4-neon` at low effort
 for Antigravity. Forge uses the defaults for missing entries and keeps configured entries. Run `forge sync` after changing
 explore settings to update the native explorer roles.
+## Client CI setup
+
+Use `.github/actions/forge-setup/action.yml` for steps that run before CI tests.
+Forge creates the action at init with no setup steps. Upgrade or sync moves
+existing client setup steps from `forge.yml` when it creates the action.
+Forge leaves an existing setup file alone. If Forge cannot move a step safely,
+it names the step and stops. Put steps that need their own job in a separate workflow.
