@@ -39,7 +39,15 @@ def test_1_ubuntu_refreshes_packages_before_chromium_setup(repo, gh, tmp_path, s
 
     check_workflow()
     repo.git("checkout", "-b", "fix/upgrade-browser-ci", cwd=client)
-    workflow.write_text(workflow.read_text(encoding="utf-8").replace("sudo apt-get update", ":"), encoding="utf-8")
+    stale = re.sub(
+        r"(?ms)^      - name: Refresh Ubuntu package list for Playwright\n.*?(?=^      - |\Z)",
+        "",
+        workflow.read_text(encoding="utf-8"),
+    )
+    stale_jobs = _jobs(stale)
+    for job in ("tests", "full-suite"):
+        assert "sudo apt-get update" not in stale_jobs[job]
+    workflow.write_text(stale, encoding="utf-8")
     # Upgrade invokes the installed version's sync to regenerate this workflow.
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
