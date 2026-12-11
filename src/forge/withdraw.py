@@ -5,11 +5,12 @@ import argparse
 import json
 import os
 import subprocess
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from forge import antigravity, codex, machine, repo, stops, story, task
+from forge import antigravity, board, codex, land, machine, repo, stops, story, task
 from forge.close_remote import gh
 
 
@@ -72,6 +73,7 @@ def withdraw(args: argparse.Namespace) -> None:
     tags = [f"refs/tags/forge-{kind}/{branch}" for kind in ("start", "plan")]
     done = []
     step = "fetch origin"
+    guards = ExitStack()
     try:
         repo.git("fetch", "-q", "--prune", "origin", cwd=top)
         step = "check the part"
@@ -95,7 +97,11 @@ def withdraw(args: argparse.Namespace) -> None:
         held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
                    for entry in machine.entries())
         lock = codex._item_file(top, item, ".lock", "Build", create=False)
-        if held or lock.exists() and codex._alive(codex._json(lock)) is not False:
+        if (held or lock.exists() and codex._alive(codex._json(lock)) is not False
+                or not guards.enter_context(land.worktree_cleanup(root, item))
+                or any(run.get("kind") == "ci" and run.get("process")
+                       and codex._alive(run["process"]) is not False
+                       for run in board.active_runs(root, item))):
             raise repo.Refused(f"A Forge run on this machine holds {item}.", f"forge stop {item}")
         if remote and local and repo.run("git", "merge-base", "--is-ancestor", remote, local,
                                          cwd=top).returncode:
@@ -157,6 +163,8 @@ def withdraw(args: argparse.Namespace) -> None:
                   if isinstance(exc, subprocess.CalledProcessError) else str(exc).partition("\nNext: ")[0])
         progress = f"Forge {', '.join(done)}. " if done else "Work stays in place. "
         raise repo.Refused(f"{progress}Could not {step}. {detail}", retry) from exc
+    finally:
+        guards.close()
     print(f"Withdrew {item}.")
 
 

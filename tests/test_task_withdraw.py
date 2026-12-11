@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -73,6 +77,58 @@ def test_1_withdraw_saves_local_work_then_removes_the_part(repo, gh, tmp_path):
     assert started.returncode == 0, started.stdout + started.stderr
     part = _started_path(started, f"{STORY}/ONE")
     part_repo = client_repo.at(part)
+    # A real close holds the worktree lease while it talks to GitHub. Keep it in
+    # that command while withdrawal tries to remove the same worktree.
+    paused = client_repo.bin / "withdraw-close-paused"
+    release = client_repo.bin / "withdraw-release-close"
+    gh_stub = client_repo.bin / "gh"
+    marker = "args = sys.argv[1:]"
+    pause_close = f'''{marker}
+import os, time
+if os.environ.get("PAUSE_WITHDRAW_CLOSE") and args[:4] == ["pr", "list", "--head", {branch!r}]:
+    os.chdir(here)
+    (here / {paused.name!r}).touch()
+    release = here / {release.name!r}
+    deadline = time.monotonic() + 120
+    while not release.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    sys.exit("Released close for withdrawal test" if release.exists() else "Timed out waiting to release close")
+'''
+    original_gh = gh_stub.read_text(encoding="utf-8")
+    gh_stub.write_text(original_gh.replace(marker, pause_close, 1), encoding="utf-8")
+    close = subprocess.Popen(
+        [sys.executable, str(client_repo.bin / "forge"), "close", f"{STORY}/ONE"],
+        cwd=client,
+        env={**os.environ, "PAUSE_WITHDRAW_CLOSE": "1"},
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while close.poll() is None and not paused.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert paused.exists(), close.stdout.read() if close.poll() is not None else "close did not pause"
+        assert close.poll() is None
+        held_head = part_repo.git("rev-parse", "HEAD")
+        held_status = part_repo.git("status", "--porcelain", "--untracked-files=all")
+        held = client_repo.forge("task", "withdraw", f"{STORY}/ONE", cwd=client)
+        assert held.returncode == 1, held.stdout + held.stderr
+        assert f"A Forge run on this machine holds {STORY}/ONE." in held.stderr
+        assert f"forge stop {STORY}/ONE" in held.stderr
+        assert part.exists()
+        assert part_repo.git("branch", "--show-current") == branch
+        assert part_repo.git("rev-parse", "HEAD") == held_head
+        assert part_repo.git("status", "--porcelain", "--untracked-files=all") == held_status
+        assert _has_remote_branch(client_repo, branch)
+    finally:
+        release.touch()
+        try:
+            output, _ = close.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            close.kill()
+            close.communicate()
+            raise
+    assert "Released close for withdrawal test" in output, output
+
     start_tags = tuple(f"refs/tags/forge-{kind}/{branch}" for kind in ("start", "plan"))
     # A published plan tag can survive from a previous clone.
     client_repo.git("push", "-q", "origin", start_tags[1])
