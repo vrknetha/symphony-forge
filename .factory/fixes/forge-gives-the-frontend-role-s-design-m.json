@@ -1,0 +1,107 @@
+{
+  "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
+  "branch": "fix/forge-gives-the-frontend-role-s-design-m",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f90-07c9-7220-9d73-170e0260c960",
+    "head": null,
+    "start": "f52ec87b0b9a90d8c9b43210a931f5b3fa18f2bd"
+  },
+  "done_when": "With Claude explicitly selected for a frontend item, Forge launches build and fix rounds with their respective configured Claude model and effort unless the item has its own model, and reports where the model came from.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 375,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adding two lines to src/forge/templates/skill.md exceeds its 63,000-byte budget",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 372,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Trimming src/forge/templates/skill.md removes a contract phrase checked by test_tools_guide.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "57792a2a4a955b319efd6dc17553ff3ae5bb73c420d9e76af872866345941d69",
+    "changed": "4938224372b193a68b5ba4bc78ec2b3a6905bc54d9219d37ce19adae73b7e379",
+    "commit": "0cea2cc71075d94db9a71f738ee4676774e52066",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "32f46469-432a-44e8-a6b8-bb528e658219",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/nextstep.py",
+    "src/forge/repo.py",
+    "src/forge/worker.py",
+    "tests/test_design_route.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T10:44:19.343614+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T10:46:41.123819+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:22:17.442931+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T14:30:14.214417+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:37:12.406558+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:33:34.408460+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:37:33.403991+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "b83d4b0e-707a-4593-9ee5-9dd9963e60eb",
+    "head": "186863f86b91c33e30c7b88cd88cccd318a8396b",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "Forge gives the frontend role\u2019s design model precedence over the configured Claude build or fix model and makes the family choice sound like a model choice.",
+  "worker": "codex"
+}

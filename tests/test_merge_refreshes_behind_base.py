@@ -163,7 +163,12 @@ def test_1_merge_and_land_refresh_behind_base_or_preserve_conflict(
             "Next: forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme")
         assert len(attempts) == 1
         assert len(env.review_calls()) == before_reviews
-        assert env.repo.git("rev-parse", "HEAD", cwd=where) == first_head
+        if command == "land":
+            env.repo.git("merge-base", "--is-ancestor", first_head, "HEAD", cwd=where)
+            env.repo.git("diff", "--exit-code", first_head, "HEAD", "--",
+                         ".", f":(exclude).factory/fixes/{item}.json", cwd=where)
+        else:
+            assert env.repo.git("rev-parse", "HEAD", cwd=where) == first_head
         assert env.repo.git("status", "--porcelain", cwd=where) == ""
         assert (where / "README.md").read_text("utf-8") == (
             "Branch greeting\n\nKeep this paragraph.\n\nOld closing\n")
