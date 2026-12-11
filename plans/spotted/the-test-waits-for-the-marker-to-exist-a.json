@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_interrupted_work_reports_retry.py\tFollow-up: sibling STUB_CLAUDE_SDK_STARTED readers still parse on exists()",
+      "kind": "edge",
+      "path": "tests/test_interrupted_work_reports_retry.py",
+      "line": 86,
+      "text": "Follow-up: sibling STUB_CLAUDE_SDK_STARTED readers still parse on exists()",
+      "from": "review",
+      "item": "the-test-waits-for-the-marker-to-exist-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
