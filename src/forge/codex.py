@@ -39,7 +39,7 @@ from forge.sdk_env import READY as READY
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
-SDK_PIN = "0.171.0"
+SDK_PIN = "0.177.1"
 # Written last by the install, so a half-finished install never looks ready.
 # Loads the SDK and makes its client, which starts no server, to see it has the approval handler
 # Forge replaces. Then runs its bundled Codex program with --version (a missing program, a failing
