@@ -1,6 +1,13 @@
 {
   "base": "70bcf206045c341fa798d7a95c4d18ae797a8fe5",
   "branch": "fix/the-runner-fetches-from-origin-which-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264b6-efde-7ce2-a1b2-53e63886c35a",
+    "head": null,
+    "start": "86eaa7862ece2979131d72e64eaf817760cbcad0"
+  },
   "done_when": "The test passes with Git restricted to the fixture\u2019s local origin and all existing recovery and manual-stop assertions intact.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
