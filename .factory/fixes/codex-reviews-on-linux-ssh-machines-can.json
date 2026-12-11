@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/autoreview.py",
     "src/forge/review_process.py",
     "src/forge/review_retry.py",
     "tests/test_ssh_review_round.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T14:26:13.881652+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T14:27:25.650967+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8538367ae0bb5cb54247587bfdbe6d567f13587f",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Codex reviews on Linux SSH machines can stop before reading unchanged files, and close can report an incomplete review without naming the cause."
+  "why": "Codex reviews on Linux SSH machines can stop before reading unchanged files, and close can report an incomplete review without naming the cause.",
+  "worker": "codex"
 }
