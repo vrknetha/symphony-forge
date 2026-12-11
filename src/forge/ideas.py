@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, machine, releases, repo, stops, story, task, time_records
+from forge import board_facts, machine, plan_scope, releases, repo, stops, story, task, time_records
 
 STALE_DAYS = 3
 MERGED = "merged and waiting for a release"
@@ -115,7 +115,8 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
             states = ref_states.setdefault(landed if ref == landed else full_ref(ref), {})
             states[rel] = story.json_of(blobs.get(f"{ref}:{rel}"))
     ref_states[default_ref] = ref_states[landed]
-    history = {"docs": blobs, "tips": {full_ref(ref): tip for ref, tip in tips.items()}, "ref_states": ref_states}
+    history = {"docs": blobs, "tips": {full_ref(ref): tip for ref, tip in tips.items()},
+               "ref_states": ref_states, "worktrees": {}}
 
     result: list[dict[str, Any]] = []
     story_keys = set()
@@ -167,7 +168,7 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
             unstarted = next((part for part in pending if not part_refs[part]
                               and all(repo.ITEM.fullmatch(dep) and repo.state_path(dep) in paths
                                       for dep in task.waits_for(
-                                          f"{key}/{part}", task.cell_list(parts[part].get("After", ""))))), None)
+                                          f"{key}/{part}", plan_scope.after_parts(top, key, parts[part], parts, history)))), None)
             row["start"] = f"forge task start {key}/{unstarted}" if unstarted else ""
             if started:
                 row["start"] = f"forge land {key}/{started[0]}"
