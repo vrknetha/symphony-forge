@@ -21,7 +21,7 @@
       "gain": 4,
       "harm": 4,
       "line": 338,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -34,7 +34,7 @@
       "gain": 4,
       "harm": 3,
       "line": 574,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -70,64 +70,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3bc7f9e683c83bc84b6e2dd16e5316aaa46b6be5c95770f7b774d2bc56b6ad63",
-    "changed": "6215b930bf10e8fba655d8ce3f4dd247717bb442eb6c6613e245bf1cc3fa3e35",
-    "commit": "b7087e6b44aaafaea317c548f354ac83b6438301",
+    "branch_diff": "fd272b34c2320325f6ca6d60be5cfa24c66688522ea8c4e1a7449a57b0337474",
+    "changed": "bc2529639f41a4d0d8d86660939367ffcb84d71a8d7314bef5bd0edf31903a07",
+    "commit": "81614435bbcad4a28ba32ad897934d21521c3437",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - a Codex build turn loses its app-server stream after its first tool step (which already sent thread/tokenUsage/updated) and before TurnCompletedNotification, so the next forge work skips codex.recover() and can start a second concurrent turn.\n\nIn src/forge/codex_turn.py:336-339, the finally block emits `emit(status=\"failed\", ..., usage=usage)` whenever `usage` is non-empty and TurnCompletedNotification did not arrive. In src/forge/codex.py:778-793, receiving `\"status\" in said` appends a terminal end line with `\"status\": \"failed\"` to the item's turn log (`turns`), overwrites `head`, and sets `result[\"status\"] = \"failed\"` instead of `None`. This breaks three contracts: (1) on the next `forge work`, `codex.recover()` (src/forge/codex.py:462-478) sees `\"status\" in last` and returns without calling `thread/read`, so a turn still `inProgress` on Codex is never detected and a second turn can start on the same item; (2) `worker.py:607` and `ask.py:91` misreport that Codex reported failure instead of never reporting an end; (3) if `turn.stream()` exits on EOF without raising, lines 340-377 continue running `project/list` after already emitting `status=\"failed\"`. Record partial usage via a non-terminal event instead of fabricating a terminal `status`.",
-        "file": "src/forge/codex_turn.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 338,
-        "priority": "P1",
-        "title": "Codex disconnect emits fake failed status and bypasses crash recovery",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an Antigravity build whose shared profile lock is busy, a Codex run that fails before emitting a status line, or any run closed by event_log.read() after its owner process dies writes a run end without input_tokens, cached_input_tokens, or output_tokens.\n\nThe owner-approved Done-when line (\"Every Claude, Codex and Antigravity build, review, cold read and ask run, including on Windows, ends with the reported input, cached input and output counts, with each unreported count explicitly marked unknown.\") is unmet in three places:\n1. Antigravity build (`src/forge/worker.py:1061-1066` -> `src/forge/antigravity.py:558-575`): `ran.setdefault(key, None)` runs inside `_turn()` at `antigravity.py:574-575`, after `turn()` acquires `_profile_lock(again)` at line 562. If `_profile_lock` refuses (neither `worker.py` nor `antigravity.py` is owned by Move run files and shared locks), `worker._agy_turn`'s `run end` omits all three counts.\n2. Codex build, cold read and ask (`src/forge/codex.py:645-830`): `ran` never initializes the three token keys to `None`, so any run ending before a `status` line (driver/server start failure, trust/hook refusal, `thread/start` or `turn/start` error, or vanished server before usage) omits them.\n3. Runs recovered after owner exit (`src/forge/event_log.py:263-267`): synthesized `run end` events omit all three token keys.\n\nNew evidence not weighed by the adapter-only ruling: (a) the `worker._agy_turn` gap is outside `Move run files and shared locks`'s scope; (b) `Move run files and shared locks` (`plans/FORGE-LAYERS-1.md:49`) is a parallel refactor of existing files, not prerequisite new code, and working around `codex.py` caused the `codex_turn.py:338` recovery regression; (c) the Proof list itself records an unproved Done-when gap line, and only an owner decision can waive a fix's Done-when line.",
-        "file": "src/forge/antigravity.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 574,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Every model run ends with reported counts and each unreported count marked unknown",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - reverting the Claude review token parser change, dropping unknown counts on native builds, or omitting cached_input_tokens on Antigravity runs leaves the entire test suite passing while breaking the Done-when contract.\n\nThree changed paths lack effective proof:\n1. Claude review (`src/forge/autoreview.py:150-151`): no test exercises a Claude review with partial, output-only, or missing-cache usage. `test_1_claude_preserves_reported_zero_and_output_without_input` (`tests/test_model_run_token_counts.py:20-47`) only covers `worker`, `read`, and `ask`, while `tests/test_fix_reviews_and_reads_record_their_cost.py:50-51` and `tests/test_round_usage_totals.py:82` always supply all four Claude usage fields. Reverting `autoreview.py:151` from `claude_sdk.tokens(usage)` back to `repo.claude_tokens(usage)` passes every test while turning missing `cache_read_input_tokens` into `0` and dropping `output_tokens` when `input_tokens` is absent.\n2. Native build unknown counts (`src/forge/native.py:394-396, 532-533, 593-594`): `tests/test_tools_native_work.py:194-197` (in this fix's Scope) was not updated to check `input_tokens`, `cached_input_tokens`, and `output_tokens` on `ended`, so removing `**UNKNOWN_USAGE` from `native.py` passes every test.\n3. Antigravity key presence (`tests/test_antigravity_reported_token_counts.py:38, 41, 93`): these assertions use `end.get(key)` instead of `end[key]`, which evaluates to `None` even if `cached_input_tokens` is completely omitted from the `run end` event rather than explicitly written as `null`.",
-        "file": "src/forge/autoreview.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 151,
-        "priority": "P1",
-        "title": "Test: Claude review partial counts, native build unknown counts, and Antigravity key presence",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\n\n`src/forge/claude_sdk.py:25-46` adds `tokens`, `output`, and `record_run` wrappers that duplicate `repo.claude_tokens` and strip `usage` before forwarding to `repo.claude_output` (`src/forge/repo.py:479-517`), leaving the buggy `repo.claude_tokens` dead in `repo.py`. Once `Move run files and shared locks` finishes with `repo.py`, fix `claude_tokens` / `claude_output` in place and remove the extra pass-through layer in `claude_sdk.py`.",
-        "file": "src/forge/claude_sdk.py",
-        "gain": 2,
-        "harm": 1,
-        "line": 35,
-        "priority": "P2",
-        "title": "Simpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
-        "work": 1
-      }
-    ],
-    "id": "8a3eec58-1229-4954-8669-e974e76fe91e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "dafb207a-5fb0-49c1-a9c4-eb6816d03eb1",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
   "scope": [
@@ -146,7 +98,7 @@
     "tests/test_tools_native_reads.py",
     "tests/test_tools_native_work.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.295415+00:00",
@@ -170,6 +122,10 @@
       "at": "2026-12-11T20:47:33.879910+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T21:26:21.125292+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
