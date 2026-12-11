@@ -28,7 +28,7 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/board.py",
     "src/forge/codex.py",
@@ -40,7 +40,7 @@
     "src/forge/workqueue.py",
     "tests/test_after_another_story_task.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T08:18:28.963365+00:00",
@@ -72,13 +72,18 @@
     {
       "at": "2026-12-10T20:30:21.666920+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T00:38:28.162759+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "f997229f-c055-4fb8-8858-275073df20f0",
-    "head": "e4adfef352b6ad08bb631681640014800d9049ea",
+    "close": "2777621b-a299-4ba8-b1c7-ab00fa578513",
+    "head": "baa18812e0eaa5bd76921f38c8a9b0f98d90ae4e",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "262f12f6d33764611ba91bb2"
