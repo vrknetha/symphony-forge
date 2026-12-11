@@ -208,8 +208,8 @@ forge task feature jobs --one job --field 'name:text' --field 'description?:long
   task. Use After only when a task needs another task's code.
 - In After, use a local task ID, KEY/TASK for one task in another story (for example TURN-1/T4),
   or a bare story key (for example TURN-1) to wait for all tasks in that story. A local task ID
-  takes precedence if it matches a story key. `forge next` and `forge task start` hold the task
-  until the named work merges.
+  takes precedence if it matches a story key. You can name a story on the roadmap before its
+  plan is ready. `forge next` and `forge task start` hold the task until the named work merges.
 - End the Tasks section with its one `New moving parts:` line (see Build simple).
 - Risks names every one-way step: deleting data, a destructive migration, a new vendor.
 - Use the stack already in the repo. Ask the human only when options differ in cost, lock-in or

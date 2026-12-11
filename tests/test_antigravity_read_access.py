@@ -22,7 +22,7 @@ pytestmark = pytest.mark.platform
 def test_1_ask_and_explore_use_a_throwaway_git_copy(repo, tmp_path, monkeypatch):
     """Rule: Antigravity asks and idea sorts can read the repo and run shell commands safely."""
     log = install_agy(repo, monkeypatch)
-    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\nworkers = "antigravity"\n'
                '[models.explore.antigravity]\nmodel = "gemini-4-neon"\neffort = "low"\n')
@@ -108,7 +108,7 @@ def test_2_cold_reads_keep_git_history_and_refuse_destructive_commands(
         repo, tmp_path, monkeypatch, blocked):
     """Rule: Cold reads keep Git evidence, omit secrets and hooks, and fail unresolved refusals."""
     log = install_agy(repo, monkeypatch)
-    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+    monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\nreviews = "antigravity"\n'
                'models.grill.antigravity = {model = "gemini-4-neon", effort = "low"}\n')

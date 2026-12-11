@@ -18,8 +18,26 @@ import conftest
 from test_story import DESIGN_IMAGE, DESIGN_TREE, READER, approved_constitution
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = re.search(r'AUTOREVIEW_PIN = "(\w+)"',
-                (ROOT / "src" / "forge" / "review.py").read_text("utf-8"))[1]
+
+
+def review_pin(source: Path) -> str:
+    review = (source / "forge" / "review.py").read_text("utf-8")
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', review)[1]
+
+
+PIN = review_pin(ROOT / "src")
+
+
+def with_legacy_autoreview(launcher: str, source: Path) -> str:
+    """Give the older command its own installed stub, with the pin it requires."""
+    current = Path(os.environ["AUTOREVIEW"])
+    skill = source.parent / (source.name + "-autoreview")
+    helper = skill / "scripts" / "autoreview"
+    helper.parent.mkdir(parents=True)
+    shutil.copy(current, helper)
+    (skill / ".upstream-sha").write_text(review_pin(source) + "\n", "utf-8")
+    return launcher.replace("from forge.cli import main",
+                            f"os.environ['AUTOREVIEW'] = {str(helper)!r}\nfrom forge.cli import main", 1)
 
 # The real codex behind the review launcher: records the folder it was started in, and its commit.
 CODEX_STUB = '''#!{python}

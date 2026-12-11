@@ -633,6 +633,9 @@ def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, sho
     return lines
 
 
+CI_REVIEW_REUSED = "Close reused the clean review after a CI repair."
+
+
 def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "", *,
                preserve_ready: bool = False, ended_at: str | None = None,
                ready: dict[str, Any] | None = None) -> str:
@@ -714,6 +717,8 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     current = times + "\n\n" + "\n".join(r["line"] for r in view["rounds"]
                                             if str(r["round"]) not in retained_rounds)
     current += "\n\n" + "\n".join(_usage_lines(rows["events"], data.get("ready"), bool(summary)))
+    if any(e.get("event") == "review reused after CI repair" for e in rows["events"]):
+        current += "\n\n" + CI_REVIEW_REUSED
     if starts:
         current += "\n\nStarted: " + min(starts).isoformat()
     if data.get("ended_at"):

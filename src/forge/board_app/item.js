@@ -280,8 +280,21 @@ async function openDrawer(id, fallback = null) {
 }
 
 function fillDrawer(row) {
+  const { node, seen, whole } = drawer;
+  const children = drawerBody(withOlder(row, whole));
+  if (seen) {
+    const active = document.activeElement;
+    const key = node.contains(active) ? focusKey(active) : null;
+    const next = node.cloneNode(false);
+    next.append(...children);
+    // Keep controls such as Close attached while the history arrives.
+    Board.patch(node, next);
+    if (key && !active.isConnected) refocus(node, key);
+  } else {
+    replaceContent(node, ...children);
+    Board.keep(node);
+  }
   drawer.seen = JSON.stringify(row);
-  replaceContent(drawer.node, ...drawerBody(withOlder(row, drawer.whole)));
 }
 
 // Like the full page, the drawer reads a story's whole history once: the board's snapshot leaves out its older parts.
