@@ -283,6 +283,10 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                 ran.update(selected, **spent)
             if not reason:
                 break
+            if not signoff and engine == "codex" and re.search(
+                    r"unknown configuration field `projects\.[^`]+` for -c/--config", reason):
+                repo.refuse(("Codex could not read the review folder's trust setting.",
+                             "use a compatible Codex binary, then forge close {item}"), item=item)
             other = ""
             if (not signoff and not switched and not unreadable and "invalid body" not in reason
                     and not reason.startswith(antigravity.REVIEW_TOOL_REFUSED)

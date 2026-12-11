@@ -1,7 +1,7 @@
 # Pinned Autoreview boundary fixture
 
 `scripts/autoreview` is copied unchanged from
-https://github.com/openclaw/agent-skills/blob/ce14dcca09b3affb922ddcca11465619e67f5114/skills/autoreview/scripts/autoreview.
+https://github.com/openclaw/agent-skills/blob/cde3fcb2cbc032eeed269f975979f09ed023d8fe/skills/autoreview/scripts/autoreview.
 The upstream MIT license is in `LICENSE`.
 
 The review-tree regression runs this helper through `forge close`, with only
