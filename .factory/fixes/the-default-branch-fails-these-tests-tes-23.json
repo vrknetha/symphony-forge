@@ -1,6 +1,13 @@
 {
   "base": "04bef0733cf7b06ea760906061700e3d771b1b7e",
   "branch": "fix/the-default-branch-fails-these-tests-tes-23",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26609-1ef1-7223-9f17-47f717a34500",
+    "head": null,
+    "start": "ca94da8d4cb8b9f56c0f4d6226ba1aa89875c7bc"
+  },
   "done_when": "These tests pass on the default branch: tests/test_board_half_screen_width.py::test_1_the_board_reads_at_half_a_screen[new]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
