@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "forge.toml",
     "src/forge/review_skip.py",
     "src/forge/sync.py",
     "tests/test_upgrade_to_installed_release.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T11:51:42.186289+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T11:52:54.956981+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "404e26b1c951a6e347b87484e8e97436ad52aa9e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Existing repos keep Terra for Codex reviews after upgrade, and in the sampled week each review used about 1.6 million input tokens and took 5.6 minutes."
+  "why": "Existing repos keep Terra for Codex reviews after upgrade, and in the sampled week each review used about 1.6 million input tokens and took 5.6 minutes.",
+  "worker": "codex"
 }
