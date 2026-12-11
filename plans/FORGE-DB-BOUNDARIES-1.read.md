@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-11T14:20:30.570516+00:00
-seconds: 540.044
-read_hash: 9bdb85e026df746f396aa54e1285ec3de68c2601
-round: 1
-passed: no
-doc_seen: 9bdb85e026df746f396aa54e1285ec3de68c2601
+read_at: 2026-12-11T15:35:48.099453+00:00
+seconds: 50.757
+read_hash: 45938c3d17f608493ff41b4209f21acbbab5b93b
+round: 2
+passed: yes
+doc_seen: 45938c3d17f608493ff41b4209f21acbbab5b93b
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: cdeba75ce6e713d00ef32c921bd8722b424b4b39
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -53,4 +53,11 @@ Only a genuine trade-off goes to the human, as a question with options.
 3. Advisory: Trap: `psql -c` drops `SELECT` output before `ROLLBACK` in both starter helpers: item 4
    Raise: Plan gap
    Both starter `psql` helpers (`src/forge/templates/starter/apps/api/test/helpers.ts:73-81` and `src/forge/templates/starter-python/apps/api/tests/test_soft_delete.py:26-52`) run `psql ... -v ON_ERROR_STOP=1 -c <sql>`. Because `psql -c` sends a multi-statement string through `PQexec` and prints only the last statement's result, passing `BEGIN; ...; SELECT count(*) ...; ROLLBACK;` prints only `ROLLBACK` and discards the `SELECT` output. Because `FORGE_STARTER_LIVE` is unset in `.github/workflows/forge.yml` (live starter tests run nightly in `.github/workflows/starter-smoke.yml`), a broken `SELECT ...; ROLLBACK;` assertion would pass PR CI unless run live. Note in item 4 that the transaction check through `psql(sql)` should verify the catalog query count inside a `DO $$ ... $$` block before `ROLLBACK` (raising an exception on mismatch under `ON_ERROR_STOP=1`).
+   Gain 3, Work 1, Harm 2
+
+## Round 2
+
+4. Advisory: Revising the database-skill pointer in `src/forge/templates/brief.md` hits a second verbatim test or misses database-topic briefs
+   Raise: Plan gap
+   `src/forge/templates/brief.md` has two database-skill pointers: lines 601–603 inside `<!-- if database -->` are asserted verbatim by `tests/test_database_review.py:21-25` and `:61`, while line 613 inside `<!-- if database-reference -->` is only rendered when the `database` topic is inactive (`src/forge/worker.py:962-967`), so database, module, and query briefs omit it. In `DELIVERY`, either preserve lines 601–603 and place the concise close-check/waiver pointer elsewhere inside `<!-- if database -->` (within the 48,000-byte cap alongside line 613 if non-database briefs also need it), or include `tests/test_database_review.py` when checking the edit.
    Gain 3, Work 1, Harm 2
