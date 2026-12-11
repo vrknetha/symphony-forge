@@ -325,6 +325,10 @@ stops a hand-run close and says to run close again. An UNKNOWN answer keeps it w
 When close merges the latest default branch, an earlier clean review covers a clean merge;
 only conflict repairs and later worker edits need review. The usual tests run on the merged code.
 An unchanged branch diff keeps the last review and its dismissals, including `--dismiss` given in that close command.
+After a CI failure, close can reuse a clean review if the repair changes only test files,
+GitHub workflow files, or the root README, CONTRIBUTING or CHANGELOG Markdown files.
+Close reports the reuse in its output and in **How it went** in the pull request.
+The repaired commit still needs green checks. Changes to product code need a new review.
 Before reusing serious findings, close also checks the reviewed files and contract against the
 current head. A repair brought in from the default branch needs a new review, even if the branch
 diff stayed the same. Land uses the same check through close.
