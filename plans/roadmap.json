@@ -899,6 +899,11 @@
       "order": 78
     },
     {
+      "key": "FORGE-ROUNDTEST-1",
+      "title": "Catch related test failures before builders hand back work",
+      "order": 137
+    },
+    {
       "key": "FORGE-MERGEBASE-1",
       "title": "Test pull requests together before they merge",
       "order": 137
@@ -1055,14 +1060,14 @@
       "order": 137
     },
     {
-      "key": "FORGE-NOMISS-1",
-      "title": "Every unfinished Forge item stays visible and keeps moving",
-      "order": 139
-    },
-    {
       "key": "FORGE-SETUPAPPROVAL-1",
       "title": "Set up Forge and approve plans from any supported agent",
       "order": 137
+    },
+    {
+      "key": "FORGE-NOMISS-1",
+      "title": "Every unfinished Forge item stays visible and keeps moving",
+      "order": 139
     },
     {
       "key": "FORGE-CIONLY-1",
