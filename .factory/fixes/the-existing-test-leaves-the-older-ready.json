@@ -1,0 +1,22 @@
+{
+  "base": "7a81cab0a4b8b592b3c324921cc7f8eb67e497ab",
+  "branch": "fix/the-existing-test-leaves-the-older-ready",
+  "done_when": "The test pauses the older ready item during catch-up, forces another runner pass, and verifies that unready work starts only after the ready item finishes merging.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/runner.py",
+    "tests/test_runner_moves_approved_work_to_merge.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T06:29:27.147911+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The existing test leaves the older ready item idle, so it never checks whether the runner starts unready work while that item is catching up."
+}
