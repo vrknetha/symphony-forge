@@ -558,6 +558,8 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
            hashes: dict[str, str] | None = None) -> set[str]:
     """The paths whose content at head ("" for the index) is exactly what forge sync writes over
     the base commit's files with this config, so a fix's size doesn't count them."""
+    from forge import fullrun
+
     def entries(*args: str) -> dict[str, str]:
         raw = subprocess.run(["git", "--literal-pathspecs", *args], cwd=top,
                              capture_output=True, check=True).stdout
@@ -576,7 +578,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
     inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
-    inputs.update({prcheck.CI_SETUP_PATH}.intersection(paths))
+    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
