@@ -41,8 +41,8 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T01:20:00.219310+00:00",
@@ -86,6 +86,11 @@
     {
       "at": "2026-12-11T03:08:31.941681+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T04:22:33.111410+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -98,12 +103,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "c91128ff-993e-49df-8d8b-8006ab639f0e",
-    "head": "98b9d9b465f2a1f47a0a4dcee0701e30e2f9205e",
-    "keys": {
-      "the open P0 not done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load in tests/test_runner_moves_approved_work_to_merge.py": 2
-    },
-    "round": 2
+    "close": "810c76e0-0ddb-4894-8d8e-b5a037ebdc37",
+    "head": "9b0e953f408c775483736cfdf7fcb9244a9f05c7",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "3b1a60f7143119d56b4a67b2"
