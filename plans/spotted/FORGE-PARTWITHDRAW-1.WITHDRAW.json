@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_board_plan_stays_open.py\tThe board refresh test captures the Git error output without showing it when fetch fails in CI.",
+      "kind": "bug",
+      "path": "tests/test_board_plan_stays_open.py",
+      "line": 109,
+      "text": "The board refresh test captures the Git error output without showing it when fetch fails in CI.",
+      "from": "worker",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/templates/skill.md\tShortening skill.md line 43 breaks test_guide_loads_by_topic.py",
       "kind": "edge",
       "path": "src/forge/templates/skill.md",
