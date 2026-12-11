@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tIn pull request CI, the runner wait reached 90 seconds without a runner log in the case that dates a ready fix eight days earlier.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 641,
+      "text": "In pull request CI, the runner wait reached 90 seconds without a runner log in the case that dates a ready fix eight days earlier.",
+      "from": "worker",
+      "item": "a-half-made-temporary-checkout-with-an-u",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/codex.py\tA temporary chat checkout with a readable HEAD can retain its initializing lock after an interruption.",
       "kind": "edge",
       "path": "src/forge/codex.py",
