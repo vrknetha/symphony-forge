@@ -12,7 +12,7 @@
   "done_when": "Every Claude, Codex and Antigravity build, review, cold read and ask run, including on Windows, ends with the reported input, cached input and output counts, with each unreported count explicitly marked unknown.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -176,10 +176,11 @@
     "round": 1
   },
   "touch_ids": [
-    "5d6adb2ca4c027d6b6a7ec2c"
+    "5d6adb2ca4c027d6b6a7ec2c",
+    "63cb7145d62447f183014d99"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Missing counts hide model costs, and zero placeholders make unmeasured runs look free.",
   "worker": "codex"
 }
