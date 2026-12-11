@@ -409,3 +409,10 @@ The explorer defaults are `gpt-6.1-terra` at medium effort for Codex,
 `claude-haiku-5-5` at high effort for Claude, and `gemini-4-neon` at low effort
 for Antigravity. Forge uses the defaults for missing entries and keeps configured entries. Run `forge sync` after changing
 explore settings to update the native explorer roles.
+## Client CI setup
+
+Use `.github/actions/forge-setup/action.yml` for steps that run before CI tests.
+Forge creates the action at init with no setup steps. Upgrade or sync moves
+existing client setup steps from `forge.yml` when it creates the action.
+Forge leaves an existing setup file alone. If Forge cannot move a step safely,
+it names the step and stops. Put steps that need their own job in a separate workflow.
