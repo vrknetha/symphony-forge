@@ -55,14 +55,14 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/owner_choices.py",
     "src/forge/testlint.py",
     "tests/test_commits_refuse_always_true_checks.py",
     "tests/test_owner_decides_at_the_round_limit.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T13:07:51.925897+00:00",
@@ -76,13 +76,18 @@
     {
       "at": "2026-12-11T13:27:51.677794+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-11T14:06:52.466994+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0440519a2ce496e1cd8bfc403fe383f477b61c0d",
+    "close": "57a32d84-fc2b-4a6b-b2c3-696fec898e9d",
+    "head": "4c70ab20153fcf4e140418bb191fbd00d6fac36a",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge turns open P1 test findings into follow-ups at the review limit, and its pre-commit check lets new test skips through.",
