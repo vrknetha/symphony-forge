@@ -11,7 +11,7 @@
   "done_when": "Forge accepts an After entry for a part or a bare story key before the target plan is approved or on the default branch, and keeps the dependent part waiting until the named part or all parts of the named story merge.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -102,7 +102,7 @@
     "tests/test_after_another_story_task.py",
     "tests/test_machine_views_recent_finished_items.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:50:31.959999+00:00",
@@ -151,12 +151,23 @@
       "at": "2026-12-11T11:29:51.976239+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-11T11:52:45.819373+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-11T11:29:51.976239+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/plan_scope.py",
-    "wait_id": "b1bc4009-2353-49e3-ae19-020e4a115d55"
+    "reason": "Owner (Ravi, in chat 11 Dec: 'fix them too'): repair the broken malformed-plan warning and the two remaining pending cases",
+    "wait_id": "b1bc4009-2353-49e3-ae19-020e4a115d55",
+    "worker_round": 3
   },
   "stuck": {
     "close": "04220e92-8622-44c6-80d6-8b1b496d5137",
@@ -167,10 +178,11 @@
     "round": 2
   },
   "touch_ids": [
-    "1d9b12ce2d44b485025ed798"
+    "1d9b12ce2d44b485025ed798",
+    "d2f5d0275cb642ab8c727cbf"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge rejects dependencies whose target plans are still pending, so planners move them into Notes and dependent parts can start too early.",
   "worker": "codex"
 }
