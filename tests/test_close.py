@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _review_pin(source: Path) -> str:
-    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', (source / "forge/review.py").read_text("utf-8"))[1]
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', (source / "forge" / "review.py").read_text("utf-8"))[1]
 
 
 PIN = _review_pin(ROOT / "src")
