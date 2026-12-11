@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264e3-7982-7561-977b-ac9168d72495",
+    "head": null,
+    "start": "780352d485083e16ee53c9a347d3cd88d397925f"
+  },
   "doc": "plans/FORGE-HEAVYMERGES-1.md",
   "human_touches": 0,
   "status": "planning",
