@@ -889,8 +889,8 @@ The approver's runner starts unassigned parts.
 ## Hotspots
 
 Start the hotspot and full test fixes that `forge next` suggests without asking.
-After a full test repair merges, wait for a new result. The review workflow log shows
-the run link or the command to start the tests.
+If the latest full test result is a failure, each fix merge starts a new run.
+See the review log for the run link or command.
 See [hotspots and owner decisions](run-reference.md#hotspots).
 
 ## Check-back
