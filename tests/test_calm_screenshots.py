@@ -91,7 +91,7 @@ def test_6_close_shows_only_current_screenshots_to_each_review_engine(
         install_agy(repo, monkeypatch)
         original = Path(os.environ["AGY_BIN"])
         monkeypatch.setenv("AUTOREVIEW", str(
-            Path(__file__).parent / "fixtures/autoreview-ce14dcca/scripts/autoreview"))
+            Path(__file__).parent / "fixtures/autoreview-cde3fcb2/scripts/autoreview"))
         observation = tmp_path / "antigravity-screenshot.json"
         wrapper = repo.bin / "agy-screenshot-check"
         _antigravity_wrapper(wrapper, original, observation)
