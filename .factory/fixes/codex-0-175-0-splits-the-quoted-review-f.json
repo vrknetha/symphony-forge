@@ -43,14 +43,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f4cd1edd8240cefb8430a230ff79bbeeadb761c07be6cfd3fd3a778a9a50dba5",
-    "changed": "7ca438d871874b03462d2d93ca9069a9080e8fd6e510bcc06608c08ede7a8f33",
-    "commit": "ea7cf15da14b0587a029da3474af400fdb7d62f9",
+    "branch_diff": "2cb3b8e01b2207bd34c07f738d5d45cd05446f337ef8a9377201641572a85abc",
+    "changed": "65e18a18f8e6152576ced37b9ebe6b19d4237c41e1f2e5e5e0d8047bc57d9e1d",
+    "commit": "1da9d0a04e3031b245f90488ac561fc557390563",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "2829cf9a-3cda-46e2-80a0-eb7c6bdf7f7d",
+    "id": "66b5d819-9e33-4d56-af93-2ae22a8fe52d",
     "last_finding_number": 2,
     "status": "clean"
   },
@@ -61,7 +61,7 @@
     "src/forge/review_retry.py",
     "tests/test_close_codex_workspace_trust.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:37:08.582736+00:00",
@@ -89,6 +89,10 @@
       "at": "2026-12-11T16:01:13.661927+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T16:16:29.179668+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
