@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c8abb036dcc5911877ac25427f20bb8083c3b8a107a4d4e2c08a91151db05bf9",
-    "changed": "303a357eaed4c6f206b7d192f3d0ba0a7ed644e1c5db248b1a0c6e166a091f4b",
-    "commit": "1a5c819244682af8ebb3d7bedc1364c96bb7bafb",
+    "branch_diff": "7280fd094ce220d4d63c6d50ec07440cfb508ec1aad22c090ee68e393e0599a0",
+    "changed": "9963f47280d53e6936d4a07c9d984d64f9c3446e3924c510e11c08228a1b9568",
+    "commit": "777848c0910c8603e29f58e502a59bfcbc7c4548",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A developer or agent stages a Playwright `test.describe.skip(...)` suite, an uncalled `pytestmark = pytest.mark.skip` / `pytest.param(..., marks=pytest.mark.xfail)` marker, or a commented/multiline JS environment-gated `return` without a reason and commits it.\n\nThree standard skip forms bypass the new pre-commit check in `src/forge/testlint.py` without a reason:\n1. `src/forge/testlint.py:32`: `JS_CHECK` requires `(?<![\\w$.])` before `(?:test|it|describe)`, so Playwright's `test.describe.skip(...)` and `test.describe.skipIf(...)` fail the lookbehind on the `.` in `test.describe` and do not match `test.skip(`. Playwright (Forge's client browser test runner) has no standalone `describe`, so skipping a Playwright suite passes unchecked.\n2. `src/forge/testlint.py:132-138`: `_python` only checks non-`ast.Call` skip markers inside `decorator_list` and skips all other `ast.Attribute`/`ast.Name` nodes at line 138. Staging `pytestmark = pytest.mark.skip`, `pytestmark = [pytest.mark.xfail]`, or `pytest.param(..., marks=pytest.mark.skip)` / `marks=pytest.mark.xfail` (patterns used in this repo at `tests/test_aws_switch.py:17` and `tests/test_close_retries_failed_files.py:25`) passes without a reason.\n3. `src/forge/testlint.py:33-34`: `JS_CHECK`'s `gate` pattern uses `[^;{}\\n]*` inside `if (...)` and `(?:\\{\\s*)?return`, so a multiline `if (\\n  !process.env.LIVE\\n)` or any non-reason comment inside the block (`if (!process.env.LIVE) { // skip in CI\\n  return;\\n}`) fails to match and passes unchecked, unlike Python's AST check.",
-        "file": "src/forge/testlint.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 32,
-        "priority": "P1",
-        "title": "Pre-commit skip check misses Playwright test.describe.skip, uncalled pytestmark/param markers, and commented or multiline JS env gates",
-        "work": 2
-      }
-    ],
-    "id": "d1e9a578-7bc7-4cd0-b343-e4cb98834f06",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1d50b857-cb2b-4b7a-bba6-c8dddfaae518",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -62,7 +48,7 @@
     "tests/test_commits_refuse_always_true_checks.py",
     "tests/test_owner_decides_at_the_round_limit.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:07:51.925897+00:00",
@@ -81,6 +67,10 @@
       "at": "2026-12-11T14:06:52.466994+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T14:14:34.451909+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
