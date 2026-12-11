@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_interrupted_work_reports_retry.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T13:20:53.906642+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T13:23:50.680753+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8b5a74862d2383cb390d66f87200a0b4425cf7c9",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The test waits for the marker to exist and immediately parses it, which can catch the stub before it finishes writing the process ID."
+  "why": "The test waits for the marker to exist and immediately parses it, which can catch the stub before it finishes writing the process ID.",
+  "worker": "codex"
 }
