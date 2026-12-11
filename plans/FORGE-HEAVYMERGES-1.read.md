@@ -43,6 +43,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Pin a per-model row cap, model-group order, stage tie-break order, and how `pages.css` (or `tokens.css`) handles desktop height and scrolling for the three-panel Insights layout.
    Case: normal use - opening Insights on a desktop viewport in a repo with dozens or hundreds of merges in the past six weeks
    Gain 4, Work 1, Harm 2
+   Disposition: cut Limit each sorted group to 10 rows before sending the board data, specify the group and tie order, and remove fixed desktop height from Insights so all three panels have room.
 
 2. Blocking: GUIDE adds an unnecessary cross-story After link on `FORGE-PARTWITHDRAW-1/WITHDRAW` for a coordinator guide
    Raise: Plan gap
@@ -51,6 +52,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    `FORGE-PARTWITHDRAW-1/WITHDRAW` edits the removed-parts line around `src/forge/templates/skill.md:41` while `GUIDE` adds a row to the prompt table at `src/forge/templates/skill.md:92-110`; waiting on an unrelated story stalls `GUIDE` behind `FORGE-PARTWITHDRAW-1`. Drop `FORGE-PARTWITHDRAW-1/WITHDRAW` from `GUIDE`'s `After` cell, keeping only `PANEL`.
    Case: normal use - starting GUIDE after PANEL merges while FORGE-PARTWITHDRAW-1/WITHDRAW is still open
    Gain 4, Work 1, Harm 1
+   Disposition: cut Remove the wait for WITHDRAW because the two edits are independent and the shared guide is exempt from file overlap checks.
 
 3. Blocking: Trap: Insights page-wide copy regex and raw pull request titles: item 1
    Raise: Plan gap
@@ -59,6 +61,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Note both constraints in Done-when detail 1 so `PANEL` avoids those words in rendered Insights text and formats PR titles with `plain()`.
    Case: normal use - rendering the Heaviest merges panel on Insights with real merged pull request titles and running existing Insights browser tests
    Gain 4, Work 1, Harm 2
+   Disposition: cut Limit panel wording to the existing plain-language style and display titles in the shared plain format. The linked-title case now proves the restriction.
 
 4. Advisory: Unproven: item 3: panel status states, duplicate pull requests and narrow-width keyboard reachability
    Raise: Test
