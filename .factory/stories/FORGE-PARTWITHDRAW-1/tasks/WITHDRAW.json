@@ -51,33 +51,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8334764ae1459f607c0c662a2fadddee3c215437e0618322e92d1f3608d92627",
-    "changed": "18ea21b67ef3c125a0a310a0caec39b122cedb589d113cd02cae84d1fc0406b8",
-    "commit": "8e528950b95aa962e61715ac77af2a2ced4e4ddb",
+    "branch_diff": "cd3b97fa0122948cd84df0d2a008559eb4b43e88e59ea6325990906c6b9f33cb",
+    "changed": "f1f5a46f18ba26f9192d0d8af4de39ca2e5ac81453103eaf545ed7e729ac3740",
+    "commit": "2a3b0fa0164959a1fa42cdc9f7fe854b08850dda",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running forge init and the repository test suite (`tests/test_guide_loads_by_topic.py::test_1_init_ships_a_smaller_guide_with_topic_references`)\nShortening `src/forge/templates/skill.md:43` from `If \\`forge next\\` names another coordinator, use one chat to coordinate the repo.` to `If \\`forge next\\` names another coordinator, use one chat for the repo.` removes the exact substring `\"use one chat to coordinate the repo\"` that `tests/test_guide_loads_by_topic.py:31` asserts in the `SKILL.md` written by `forge init`. That phrase appears nowhere else in `src/forge/templates/skill.md` or `src/forge/release-notes/`, so `test_guide_loads_by_topic.py` will fail. Restore `use one chat to coordinate the repo` on line 43 and trim at least 4 bytes from lines 41-42 so `src/forge/templates/skill.md` stays within the 63,000-byte limit in `tests/test_prompt_template_byte_limits.py:8` (currently 62,994 bytes).",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 43,
-        "priority": "P1",
-        "title": "Shortening skill.md line 43 breaks test_guide_loads_by_topic.py",
-        "work": 1
-      }
-    ],
-    "id": "1cb17c2f-8dfe-42c0-86a2-39e480459a86",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e3ffd00e-0e10-40bd-bcf6-10b6450f1a1c",
     "last_finding_number": 3,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T11:51:05.223907+00:00",
@@ -119,6 +105,10 @@
       "at": "2026-12-11T20:24:54.505140+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:34:09.378103+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
