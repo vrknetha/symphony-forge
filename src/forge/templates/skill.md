@@ -380,13 +380,11 @@ a separate process (the kit): the Claude Agent SDK or Codex app server. Codex bu
 server when `codex_fast` is off or absent. A one-tool repo waits for a coordinating session.
 Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the chat receives
 a helper's final message.
-With both tools, Autoreview uses Codex to review Claude and Antigravity builds.
+With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex builds keep Codex review until Claude passes the recorded cases. A missing review tool
-stops the review. New repos set Codex reviews to Sol at high effort. Existing repos keep
-their settings. Claude code reviews default to `claude-sonnet-5-5` at high effort.
-Claude design builds default to `claude-sonnet-5-5` at high effort.
-Codex plan reads default to `gpt-6.2-sol` at medium effort.
-Unset Codex review settings use Autoreview's default model and effort.
+stops review. Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
+Codex plan reads default to `gpt-6.2-sol` at medium. New repos pin Sol high for Codex reviews.
+Existing settings stay. Unset Codex review values use Autoreview's defaults.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
 and continue the named subagent when told to. In a new session or if the chat is unreachable,
