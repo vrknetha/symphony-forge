@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/templates/skill.md\tShortening skill.md drops required contract phrase checked by test_tools_guide.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 387,
+      "text": "Shortening skill.md drops required contract phrase checked by test_tools_guide.py",
+      "from": "review",
+      "item": "forge-s-defaults-spend-more-on-claude-co",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_claude_opus_review_default.py\tGate: proof list omits a test for unconfigured Claude code reviews",
       "kind": "edge",
       "path": "tests/test_claude_opus_review_default.py",

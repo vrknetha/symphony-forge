@@ -65,19 +65,46 @@
       "security": false,
       "title": "Gate: proof list omits a test for unconfigured Claude code reviews",
       "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 387,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Shortening skill.md drops required contract phrase checked by test_tools_guide.py",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bf4bbf294af7feec37148dc3fa7bb37e2ac82d0194f5408a03ca45d2649f96b7",
-    "changed": "e47dba36f013e28f1a26028424de0e6f59fa700942d1476152a3fb0844c5a463",
-    "commit": "d375d4b4d344c6a6411767b3a5e67f4bc37968be",
+    "branch_diff": "821562bc6a3cfd6809382c178ce518847ec963f50ec487a77b030bc1198c74f3",
+    "changed": "af1b7cee9766102b379b777b64f298b6699c217239af0fef71e7527182e8ae54",
+    "commit": "d72ab48cc3b11d34d6059afcfeaf974da87e1ce1",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "21c3f4f6-834b-46b8-b7a6-c492b04327cc",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff fails in CI.\nIn commit d72ab48cc3b11d34d6059afcfeaf974da87e1ce1, src/forge/templates/skill.md:387 shortened `Unset Codex review settings use Autoreview's default model and effort.` to `Unset Codex review values use Autoreview's defaults.` to fit the 63,000-byte budget. However, tests/test_tools_guide.py:30-40 extracts the `## Tools` section of `SKILL.md` (synced from `src/forge/templates/skill.md`) and asserts that `\"default model and effort\"` appears in it (line 36 and line 40). That phrase no longer appears anywhere in `## Tools` (lines 371-410), so CI will fail. Because `src/forge/templates/skill.md` is currently 62,998 bytes (2 bytes below the 63,000-byte limit in tests/test_prompt_template_byte_limits.py:8), restore `\"default model and effort\"` at line 387 and trim at least 14 bytes elsewhere in `src/forge/templates/skill.md` while keeping `## Tools` within 40 lines.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 387,
+        "priority": "P1",
+        "title": "Shortening skill.md drops required contract phrase checked by test_tools_guide.py",
+        "work": 1
+      }
+    ],
+    "id": "21392f6b-d5e0-4176-ab5c-eecd5482835e",
+    "last_finding_number": 5,
     "status": "clean"
   },
   "round": 3,
@@ -100,7 +127,7 @@
     "tests/test_reviews_use_repository_tool.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.291400+00:00",
@@ -128,6 +155,10 @@
       "at": "2026-12-11T04:47:32.754866+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T04:54:04.136930+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
