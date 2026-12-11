@@ -49,6 +49,7 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           ".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md",
           ".claude/skills/remote-approval/SKILL.md", ".codex/hooks.json", ".codex/config.toml", ".codex/skills/forge/SKILL.md",
           ".claude/skills/forge/fde.md", ".codex/skills/forge/fde.md", ".github/workflows/forge.yml",
+          ".github/workflows/forge-nightly-fallback.yml",
           ".github/workflows/forge-review.yml",
           ".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md",
           ".github/actions/forge-setup/action.yml",

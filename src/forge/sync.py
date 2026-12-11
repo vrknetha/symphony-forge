@@ -558,6 +558,8 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
            hashes: dict[str, str] | None = None) -> set[str]:
     """The paths whose content at head ("" for the index) is exactly what forge sync writes over
     the base commit's files with this config, so a fix's size doesn't count them."""
+    from forge import fullrun
+
     def entries(*args: str) -> dict[str, str]:
         raw = subprocess.run(["git", "--literal-pathspecs", *args], cwd=top,
                              capture_output=True, check=True).stdout
@@ -576,7 +578,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
     inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
-    inputs.update({prcheck.CI_SETUP_PATH}.intersection(paths))
+    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -931,11 +933,80 @@ def install_merge_rules(top: Path) -> bool:
     return changed
 
 
+def upgrade_review_models(text: str) -> tuple[str, list[str]]:
+    """Migrate Terra review pins while keeping the rest of forge.toml intact."""
+    data = tomllib.loads(text)
+    changed = []
+    for kind in ("review", "light_review"):
+        entry = data.get("models", {}).get(kind, {})
+        name = f"models.{kind}"
+        if "codex" in entry:
+            entry = entry["codex"]
+            name += ".codex"
+        if entry.get("model") != "gpt-6.1-terra":
+            continue
+        text = _set_review_value(text, data, entry, "model", "gpt-6.2-sol")
+        text = _set_review_value(text, data, entry, "effort", "high")
+        changed.append(name)
+    return text, changed
+
+
+def _set_review_value(text: str, expected: dict, entry: dict, key: str, value: str) -> str:
+    if entry.get(key) == value:
+        return text
+    missing = key not in entry
+    entry[key] = value
+    field = "model" if missing else key
+    # Use TOML to check the full result. The same field can occur in another table,
+    # a comment or a multiline value, as well as in a dotted key or an inline table.
+    atom = r"""(?:[\w-]+|"(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*')"""
+    assignment = re.compile(
+        rf"""(?<![\w."'-])(?P<prefix>(?:{atom}[ \t]*\.[ \t]*)*)"""
+        rf"""(?:{field}|"{field}"|'{field}')[ \t]*=[ \t]*"""
+        r"""(?P<string>\"\"\"(?:\\[\s\S]|(?!\"\"\")[\s\S])*\"\"\""{0,2}|"""
+        r"""'''(?:(?!''')[\s\S])*''''{0,2}|"(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*')"""
+    )
+    for match in assignment.finditer(text):
+        start, end = match.span("string")
+        if missing:
+            field_text = f'{match["prefix"]}{key} = "{value}"'
+            newline = "\r\n" if "\r\n" in text else "\n"
+            candidates = (text[:end] + ", " + field_text + text[end:],
+                          text[:match.start()] + field_text + newline + text[match.start():])
+        else:
+            quote = text[start]
+            candidates = (text[:start] + f"{quote}{value}{quote}" + text[end:],)
+        for candidate in candidates:
+            try:
+                if tomllib.loads(candidate) == expected:
+                    return candidate
+            except tomllib.TOMLDecodeError:
+                continue
+    raise ValueError(f"Forge could not safely set the Codex review {key}")
+
+
 def sync(args: argparse.Namespace) -> None:
     from forge import claude_sdk, codex, quicktest, release_notes
     top = repo.root()
     cfg = repo.config(top)
-    raw_config = tomllib.loads((top / "forge.toml").read_text(encoding="utf-8"))
+    from forge import upgrade
+
+    settings = top / "forge.toml"
+    text = settings.read_bytes().decode("utf-8")
+    item = repo.current_branch(top).removeprefix("fix/")
+    migrated = []
+    if item.startswith(upgrade.PREFIX) and upgrade.made(
+            item, repo.read_state(item, top) or {}, cfg["version"]):
+        try:
+            edited, migrated = upgrade_review_models(text)
+        except ValueError as exc:
+            repo.refuse(REFUSALS["cant_merge"], path="forge.toml", problem=str(exc))
+        if migrated:
+            settings.write_bytes(edited.encode("utf-8"))
+            text, cfg = edited, repo.config(top)
+            for name in migrated:
+                print(f"Set {name} to gpt-6.2-sol at high effort in forge.toml.", flush=True)
+    raw_config = tomllib.loads(text)
     if (cfg.get("reviews") == "codex" or cfg["tools"] == "both"
             or cfg["tools"] == "codex" and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
         if codex.sdk_problem():
@@ -949,7 +1020,8 @@ def sync(args: argparse.Namespace) -> None:
         for kind in ("build", "fix", "lite", "explore", "design"))
     if uses_codex_default or any(repo.models(raw_config, kind, "codex").get("model") == "gpt-6.1-sol"
            for kind in raw_config.get("models", {})):
-        print("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
+        unchanged = "" if migrated else "Your model settings stay the same. "
+        print("New repos use gpt-6.2-sol for Codex work. " + unchanged +
               "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
               "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.", flush=True)
     guide = read(top / ".claude/skills/forge/SKILL.md")
