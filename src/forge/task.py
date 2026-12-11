@@ -203,15 +203,14 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
 
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
+    from forge import review_skip
+
     if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
             "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
         return
     head = git("show", "HEAD:forge.toml", cwd=top)
-    current = tomllib.loads(head)
-    incoming = tomllib.loads(git("show", f"origin/{default}:forge.toml", cwd=top))
-    current.pop("version", None)
-    incoming.pop("version", None)
-    if current == incoming:
+    text = git("show", f"origin/{default}:forge.toml", cwd=top)
+    if review_skip.generated_settings(item, state, text, head):
         return
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 

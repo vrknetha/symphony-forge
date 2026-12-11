@@ -350,8 +350,8 @@ names starting with `gemini` use Antigravity, and other names use Claude. Worker
 and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
 Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
 Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
-including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade and sync keep
-existing model settings unchanged.
+including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade reports and replaces
+`gpt-6.1-terra` with that same model and effort in those two review settings.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
