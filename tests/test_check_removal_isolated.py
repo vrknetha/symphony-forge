@@ -2,6 +2,8 @@
 
 Audit: named settings tests never remove checks. These real command cases
 protect refusal before review and admission with the removed check absent.
+The local switch closes without a proof commit, so sync's deletion must count
+as a generated change.
 Only external services are faked; no production test seam is needed.
 """
 import json
@@ -61,8 +63,14 @@ def test_1_close_isolates_removal_and_merge_waits_for_shared_checks(env, adopted
         changed = changed.replace('echo ok', 'echo changed')
     if case in ("test-place", "agent-rule-edit"):
         changed = changed.replace('test_place = "ci"', 'test_place = "local"')
-    item, where = env.start_fix({"app.py": "print('hello')\n"} if case == "main-check" else {"forge.toml": changed},
-                               done_when="forge.toml removes a required check")
+    done_when = "forge.toml removes a required check"
+    if case == "test-place":
+        item, where = env.start("tidy-readme", "fix/tidy-readme", ".factory/fixes/tidy-readme.json",
+                                {"kind": "fix", "done_when": done_when}, {})
+        env.commit(where, "forge.toml", changed, "Run full tests locally")
+    else:
+        item, where = env.start_fix({"app.py": "print('hello')\n"} if case == "main-check" else {"forge.toml": changed},
+                                   done_when=done_when)
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     if case == "test-place":
