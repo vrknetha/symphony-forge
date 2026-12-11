@@ -57,7 +57,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     repo.git("config", "core.hooksPath", "checkout-hooks", cwd=remote_shop)
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n')
     repo.git("push", "-q", "origin", "main")
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "agent-data"))
     (repo.bin / "claude_agent_sdk.py").unlink(missing_ok=True)

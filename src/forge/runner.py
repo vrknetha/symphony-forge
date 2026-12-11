@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, land, machine, merge, nextstep, repo, stops, story, task
-from forge import ideas
+from forge import ideas, plan_scope
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
 CURRENT_DAYS = 7
@@ -269,7 +269,7 @@ def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
         return set(), True
     elsewhere = {item for item in busy.keys() - local
                  if not stops.stopped(top, item) and not stops.parked(top, item)}
-    waits = {item: set(task.waits_for(item, task.cell_list(row.get("After", "")),
+    waits = {item: set(task.waits_for(item, plan_scope.after_parts(top, item.split("/", 1)[0], row),
                                      task.cell_list(row.get("Scope", "")), busy))
              for item, row in unstarted.items() if item not in unavailable}
     for blockers in waits.values():
@@ -835,14 +835,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         start_retry = True
                     elif part in _part_work(top, {part: unstarted[part]}, local_names, unavailable)[0]:
                         quiet.add((top, part))
-                if start_retry:
-                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
-                else:
-                    repo_retries.pop(top, None)
-                    repo_attempts.pop(top, None)
-                    # A pass that skipped the fetch tells us nothing about recovery.
-                    if needs_fetch:
-                        stops.clear_failure(top, "repo_retry")
                 quiet.update((top, part) for part in ready - set(to_start))
                 if to_start:
                     local_items = _local_started(top)
@@ -860,7 +852,25 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     polling.pop(key, None)
-                merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                try:
+                    merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                except subprocess.CalledProcessError as exc:
+                    if exc.cmd[:2] != ["git", "fetch"]:
+                        raise
+                    detail = f"{exc.stderr or ''}{exc.stdout or ''}"
+                    if _DISK_FULL in detail:
+                        raise OSError(errno.ENOSPC, _DISK_FULL) from exc
+                    _log_append(top, f"[runner] git fetch failed: {detail}\n")
+                    schedule_repo_retry(top, now, "Forge could not fetch changes from the remote repository.")
+                    continue
+                if start_retry:
+                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
+                else:
+                    repo_retries.pop(top, None)
+                    repo_attempts.pop(top, None)
+                    # A pass that skipped the fetch tells us nothing about recovery.
+                    if needs_fetch or len(local_items) > 1:
+                        stops.clear_failure(top, "repo_retry")
                 # The land queue owns close work while it holds the repo lock.
                 merge_ready = {item for item, _, tree, _ in current_items
                                if item in merge_ready and (top, item) not in quiet
