@@ -4,7 +4,9 @@
 
 ## What changes for you
 
-- People setting up Forge or switching tools can see which tool handles each kind of work and what files and networks it can reach. The Host access block appears in the terminal during `forge init` and `forge doctor`. (Source: the owner's story request, 11 Dec 2026.) Design: none (the new text fits into the existing setup and tool-switch steps).
+- People setting up Forge or switching tools can see which tool handles each kind of work and what files and networks it can reach. The Host access block appears in the terminal during `forge init` and `forge doctor`. (Source: the owner's story request, 11 Dec 2026.)
+
+Design: none (terminal text only, in the existing forge init and forge doctor output)
 
 ## Why
 
