@@ -1,0 +1,22 @@
+{
+  "base": "014a0ca4750d14cb1c86b2dc7ee4e9ab0bcd58ea",
+  "branch": "fix/the-commit-hook-refuses-the-sixth-code-f",
+  "done_when": "After the hook refuses the sixth file, the coordinator can record the allowance during the open round and the worker can commit the same staged changes.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/task.py",
+    "tests/test_worker_cannot_record_fix_allowance.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T01:39:11.707273+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The commit hook refuses the sixth code file, the allowance command refuses the coordinator while the round is open, and handback requires a commit."
+}
