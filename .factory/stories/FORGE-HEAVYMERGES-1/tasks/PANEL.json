@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-HEAVYMERGES-1-PANEL",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T17:07:04.158997+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T17:09:56.498050+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "59a19aa4e5ba93eb0eeecab3219185dc00c9c3e7",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
