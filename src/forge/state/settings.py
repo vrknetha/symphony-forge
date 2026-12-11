@@ -95,13 +95,16 @@ SUBAGENTS = ("subagents", "subagent_effort")
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
                    "codex": {"model": "gpt-6.2-sol", "effort": "low"},
                    "antigravity": {"model": "default", "effort": "low"}}
-DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
+DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
                    "codex": {"model": "gpt-6.2-sol", "effort": "high"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
+                  "codex": {"model": "gpt-6.2-sol", "effort": "medium"}}
+CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 
@@ -162,20 +165,34 @@ def _config_text(text: str) -> dict[str, Any]:
         refuse(REFUSALS["models"], problem=problem)
     config = {**DEFAULTS, **data}
     config["test_place"] = test_place(config)
+    # Native Codex loads the reader role from shared settings. Give sync the same default as forge read.
+    configured = config["models"]
+    config["models"] = {**configured, "grill": {"codex": GRILL_DEFAULTS["codex"], **configured.get("grill", {})}}
     return config
 
 
-def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
-    """One kind's entry for a family from forge.toml's [models] table: its own entry or a single
-    entry for that family. Explore and Claude plan reads have their own defaults."""
-    chosen = cfg.get("models", {}).get(kind) or {}
-    fallback = EXPLORE_DEFAULTS[family] if kind == "explore" else {}
+def _model_entry(chosen: dict[str, Any], family: str) -> dict[str, str]:
     if "model" not in chosen:
-        return chosen.get(family) or (CLAUDE_GRILL_DEFAULT
-                                     if kind == "grill" and family == "claude" else fallback)
+        return chosen.get(family) or {}
     model = chosen["model"]
     owner = "codex" if model.startswith("gpt") else "antigravity" if model.startswith("gemini") else "claude"
-    return chosen if owner == family else fallback
+    return chosen if owner == family else {}
+
+
+def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
+    """The configured model entry for this kind and family, or its built-in default."""
+    table = cfg.get("models", {})
+    entry = _model_entry(table.get(kind) or {}, family)
+    if family == "claude" and not entry.get("model"):
+        # A light review falls back to the normal review's model if the repo named one.
+        if kind == "review" or (kind == "light_review"
+                                and not _model_entry(table.get("review") or {}, family).get("model")):
+            return CLAUDE_REVIEW_DEFAULT
+    if kind == "explore":
+        return entry or EXPLORE_DEFAULTS[family]
+    if kind == "grill":
+        return entry or GRILL_DEFAULTS.get(family, {})
+    return entry
 
 
 def user_facing(cfg: dict[str, Any], row: dict[str, str]) -> bool:
