@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a26542-caf4-7901-b11f-9c1cec3ad161",
+    "conversation": "01a2659e-7fc7-79f3-b302-3578a0195809",
     "head": null,
-    "start": "d9d32b706125813ddb25f71095bc41fd54572223"
+    "start": "891beb7303b3ed84e17d2c9c149f7550e1c2e22b"
   },
   "doc": "plans/FORGE-DB-BOUNDARIES-1.md",
   "human_touches": 0,
