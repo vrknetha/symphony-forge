@@ -162,6 +162,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     timeout-minutes: 60
     steps:
+      - name: Sample runner CPU
+        shell: bash
+        run: |
+          start_ticks=$(awk '/^cpu / { printf "%.0f\n", $2 + $3 + $4 + $7 + $8 }' /proc/stat)
+          echo "FORGE_START_CPU_TICKS=$start_ticks" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -184,9 +189,18 @@ jobs:
           key: npm-jest-30.2.0-vitest-3.2.4
       - run: uv tool install .
       - run: forge test --full
+        id: full-test
         env:
           FORGE_MAP_OUTPUT: ${{ runner.temp }}/forge-function-traces
           PYTEST_ADDOPTS: ${{ github.event_name == 'schedule' && '--durations=0 --store-durations --clean-durations' || '--durations=0' }}
+      - name: Report runner CPU
+        if: success() || steps.full-test.outcome == 'failure'
+        shell: bash
+        run: |
+          end_ticks=$(awk '/^cpu / { printf "%.0f\n", $2 + $3 + $4 + $7 + $8 }' /proc/stat)
+          ticks_per_second=$(getconf CLK_TCK)
+          awk -v ticks="$((end_ticks - FORGE_START_CPU_TICKS))" -v hz="$ticks_per_second" \
+            'BEGIN { printf "%.2f CPU seconds\n", ticks / hz }' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: success() && hashFiles('src/forge/function_map.py') != ''
         with:
