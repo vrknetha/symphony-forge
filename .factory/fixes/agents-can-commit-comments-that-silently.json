@@ -69,14 +69,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "87a39d5133562274fd6cf07e9934582e4e94a37e3069d7a5fbc8011125e5091c",
+    "branch_diff": "fc8a364b4eb4324832e01b44143912bd81552b28d1b021a2e67d296dc70c9b9a",
     "changed": "1602742de6eec6ff0be0b316bcfe79da0c5ca1d32058d7ffebd67e6cedacb1bb",
-    "commit": "877a8466dd7adf3d1f3439b076e19d432f3c8652",
+    "commit": "f613b465bdc0f45d400a887f0b31f2f52ac81990",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "f1ae6dd7-0d03-4a70-9f3c-d9a73545d812",
+    "id": "b4f9a3c6-c7cd-4c0b-94ae-043eb283ee61",
     "last_finding_number": 4,
     "status": "clean"
   },
@@ -85,7 +85,7 @@
     "src/forge/githooks.py",
     "tests/test_githooks.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:07:05.474585+00:00",
@@ -131,6 +131,10 @@
       "at": "2026-12-11T17:49:55.318533+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T17:55:34.769096+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
