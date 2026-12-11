@@ -28,6 +28,7 @@ def test_1_close_with_a_dotted_review_path(env, monkeypatch, parser_error):
     report = {"findings": [], "review_completion": "complete",
               "overall_correctness": "patch is correct", "overall_explanation": "The patch works.",
               "overall_confidence": 0.9}
+    launches = scratch / "codex-launches.txt"
     _install(env.repo.bin, "codex", f'''#!{sys.executable}
 import json, sys, tomllib
 from pathlib import Path
@@ -37,6 +38,8 @@ if "--version" in args:
     raise SystemExit(0)
 sys.stdin.read()
 if {parser_error!r}:
+    with Path({launches.as_posix()!r}).open("a", encoding="utf-8") as log:
+        log.write("review\\n")
     print('Error: unknown configuration field `projects.*.175"` for -c/--config.', file=sys.stderr)
     raise SystemExit(1)
 settings = [value for flag, value in zip(args, args[1:]) if flag == "-c"]
@@ -51,8 +54,10 @@ Path(args[args.index("--output-last-message") + 1]).write_text(
     output = closed.stdout + closed.stderr
     if parser_error:
         assert closed.returncode != 0, output
-        assert "Codex could not read the review folder's trust setting" in output
-        assert f"use a compatible Codex binary, then forge close {item}" in output
+        assert ("Codex rejected the review folder's trust setting because the folder path contains a dot"
+                in output), output
+        assert f"use a compatible Codex binary, then forge close {item}" in output, output
+        assert launches.read_text(encoding="utf-8").splitlines() == ["review"], output
     else:
         assert closed.returncode == 0, output
         assert "Ready" in output, output
