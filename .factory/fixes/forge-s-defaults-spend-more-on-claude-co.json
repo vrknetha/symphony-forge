@@ -82,28 +82,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "821562bc6a3cfd6809382c178ce518847ec963f50ec487a77b030bc1198c74f3",
-    "changed": "af1b7cee9766102b379b777b64f298b6699c217239af0fef71e7527182e8ae54",
-    "commit": "d72ab48cc3b11d34d6059afcfeaf974da87e1ce1",
+    "branch_diff": "13b550c3cffcef784ca29588fc0ae3fcc35fdc6544342829a6b0fab261ec67c5",
+    "changed": "0457eed6deb2bd4d150ee324f440720f2b41617fd9c0df46be2b9b532607a695",
+    "commit": "8e4d7048d0d81dcaed7b451b2618000d3efbe845",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running tests/test_tools_guide.py::test_9_synced_guides_explain_tools_and_the_session_handoff fails in CI.\nIn commit d72ab48cc3b11d34d6059afcfeaf974da87e1ce1, src/forge/templates/skill.md:387 shortened `Unset Codex review settings use Autoreview's default model and effort.` to `Unset Codex review values use Autoreview's defaults.` to fit the 63,000-byte budget. However, tests/test_tools_guide.py:30-40 extracts the `## Tools` section of `SKILL.md` (synced from `src/forge/templates/skill.md`) and asserts that `\"default model and effort\"` appears in it (line 36 and line 40). That phrase no longer appears anywhere in `## Tools` (lines 371-410), so CI will fail. Because `src/forge/templates/skill.md` is currently 62,998 bytes (2 bytes below the 63,000-byte limit in tests/test_prompt_template_byte_limits.py:8), restore `\"default model and effort\"` at line 387 and trim at least 14 bytes elsewhere in `src/forge/templates/skill.md` while keeping `## Tools` within 40 lines.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 387,
-        "priority": "P1",
-        "title": "Shortening skill.md drops required contract phrase checked by test_tools_guide.py",
-        "work": 1
-      }
-    ],
-    "id": "21392f6b-d5e0-4176-ab5c-eecd5482835e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b2cb3403-24ea-4543-a5cb-ac7dbdfa2957",
     "last_finding_number": 5,
     "status": "clean"
   },
@@ -127,7 +113,7 @@
     "tests/test_reviews_use_repository_tool.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T03:12:10.291400+00:00",
@@ -164,6 +150,10 @@
       "at": "2026-12-11T05:24:25.710387+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T05:28:50.021508+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
