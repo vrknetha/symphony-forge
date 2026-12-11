@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/review.py\tLinux Codex sandbox preflight fails against Forge's temp launcher",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 36,
+      "text": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+      "from": "review",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close_codex_workspace_trust.py\tLinux Codex reviews fail the new sandbox preflight through Forge's temporary launcher",
+      "kind": "edge",
+      "path": "tests/test_close_codex_workspace_trust.py",
+      "line": 34,
+      "text": "Linux Codex reviews fail the new sandbox preflight through Forge's temporary launcher",
+      "from": "review",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

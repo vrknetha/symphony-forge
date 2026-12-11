@@ -13,6 +13,73 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 36,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+      "work": 2
+    },
+    {
+      "area": "test_1_close_with_a_dotted_review_path() in tests/test_close_codex_workspace_trust.py",
+      "file": "tests/test_close_codex_workspace_trust.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 34,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Linux Codex reviews fail the new sandbox preflight through Forge's temporary launcher",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6387ea576d090fa988e40bd10135acd2595670c0f6cdb1f4934943d171058c02",
+    "changed": "381424e81cbf9043c9782473e9aef37ec30a6d21e7e00cf2ffa7b95610c1cd3b",
+    "commit": "20951ee8b8071e10ff4c7363f45e46e4e5fa4ca3",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "chunk 1/2:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running forge close with Codex on Linux or on a Forge SSH Linux box.\nMoving AUTOREVIEW_PIN in src/forge/review.py:36 to cde3fcb2cbc032eeed269f975979f09ed023d8fe enables a Linux-only sandbox preflight in tests/fixtures/autoreview-cde3fcb2/scripts/autoreview:6097-6112 that runs `[codex_bin, \"sandbox\", \"--include-managed-config\", \"--permission-profile\", \"autoreview\", *codex_config_isolation_flags(...), \"-C\", workspace_dir, \"--\", codex_bin, \"--version\"]` under a strictly read-only filesystem policy (`:minimal=read`, `:workspace_roots=read`, lines 5444-5451 and 5487-5489). For every local and SSH-box Codex review (src/forge/review_retry.py:134-136,145-172 and src/forge/box_rounds.py:467-478), Forge passes its temporary launcher `<tmp>/bin/codex` (which runs `sys.executable` on `<tmp>/bin/codex_in_tree.py`) as `--codex-bin`. In src/forge/review_process.py:46-71, `LAUNCHER` rewrites `-C` to `{tree}` but leaves `-- <tmp>/bin/codex --version` unchanged, and unconditionally opens `<tmp>/spent/<ts>-<pid>.jsonl` with `log.open(\"ab\")` (lines 62-63). Inside Codex's read-only Linux sandbox, `<tmp>/bin` (sibling of `{tree}`) and user-home `uv` Python binaries are outside `:minimal` and `:workspace_roots`, and writing `<tmp>/spent/...jsonl` fails in the read-only sandbox. Real Codex reviews on Linux and Forge SSH boxes therefore abort with `Codex tool sandbox preflight failed`. Fake Codex stubs (e.g. tests/test_close_codex_workspace_trust.py:34-36) short-circuit on `\"--version\" in args` without checking `sandbox`, masking this in CI. Rewrite the inner launcher path after `--` to `real` for `codex sandbox` in `LAUNCHER` (and skip opening the `spent` log outside `exec`), and assert the real Codex path is passed after `--`.",
+        "file": "src/forge/review.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 36,
+        "priority": "P1",
+        "title": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+        "work": 2
+      },
+      {
+        "body": "chunk 2/2:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running forge close with Codex on Linux or a Forge Linux SSH box.\n\nUpdating Autoreview to cde3fcb2 adds a Linux preflight in `ensure_codex_isolation_supported` (`tests/fixtures/autoreview-cde3fcb2/scripts/autoreview:6097-6112`) that runs `[codex_bin, \"sandbox\", \"--include-managed-config\", \"--permission-profile\", \"autoreview\", *codex_config_isolation_flags(...), \"-C\", workspace_dir, \"--\", codex_bin, \"--version\"]` under a read-only filesystem profile (`\":minimal\"=\"read\", \":workspace_roots\"=\"read\"`).\n\nForge passes `--codex-bin <tmp>/bin/codex` (`src/forge/review_retry.py:134-136,159-172`; used both locally and on Linux SSH boxes in `src/forge/box_rounds.py:467-478`). `LAUNCHER` (`src/forge/review_process.py:46-71`) rewrites `-C` to `tree` but leaves `<tmp>/bin/codex` after `--` unchanged. Inside the read-only Linux sandbox, running `<tmp>/bin/codex --version` fails because `<tmp>/bin/codex` and `codex_in_tree.py` sit outside `:workspace_roots` and `:minimal` (as does a uv-venv `sys.executable`), and `codex_in_tree.py` unconditionally opens `<tmp>/spent/<ns>-<pid>.jsonl` in `\"ab\"` write mode (`src/forge/review_process.py:62-63`). Real Linux Codex reviews abort before starting with `Codex tool sandbox preflight failed`.\n\nThe Codex stub in `tests/test_close_codex_workspace_trust.py:34`\u2014and the updated stubs in `tests/test_close_keeps_review_tree_findings.py:45`, `tests/test_close_keeps_checkout_absolute_paths.py:59`, `tests/test_close_filters_outside_review_paths.py:35`, and `tests/test_close_ends_review_processes.py:145`\u2014hide this on Linux because `if \"--version\" in args:` exits 0 on the outer `codex sandbox ... -- <launcher> --version` call. Rewrite the launcher path after `--` to `real` in `LAUNCHER` for `codex sandbox`, and have the test check that `sandbox` targets the real Codex binary instead of Forge's temporary launcher.",
+        "file": "tests/test_close_codex_workspace_trust.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 34,
+        "priority": "P1",
+        "title": "Linux Codex reviews fail the new sandbox preflight through Forge's temporary launcher",
+        "work": 2
+      }
+    ],
+    "id": "0486080a-a64f-4f32-b5c5-fadd43014cac",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/autoreview.py",
@@ -20,7 +87,7 @@
     "src/forge/review_retry.py",
     "tests/test_close_codex_workspace_trust.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T13:37:08.582736+00:00",
@@ -30,6 +97,10 @@
       "at": "2026-12-11T13:45:31.170033+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T14:15:51.428439+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
