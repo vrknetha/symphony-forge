@@ -1,0 +1,24 @@
+{
+  "base": "f4ba68e73f64e4594b919fb6347cd111daa61341",
+  "branch": "fix/existing-repos-keep-terra-for-codex-revi",
+  "done_when": "Upgrading reports and replaces gpt-6.1-terra at any effort with gpt-6.2-sol at high effort in the normal and working-prototype Codex review entries where present, preserves all other model settings, and Forge\u2019s own config uses the same review model.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "forge.toml",
+    "src/forge/review_skip.py",
+    "src/forge/sync.py",
+    "tests/test_upgrade_to_installed_release.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-11T11:51:42.186289+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Existing repos keep Terra for Codex reviews after upgrade, and in the sampled week each review used about 1.6 million input tokens and took 5.6 minutes."
+}
