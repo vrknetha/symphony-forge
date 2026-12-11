@@ -79,7 +79,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/codex.py",
     "tests/conftest.py",
@@ -119,6 +119,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T20:43:42.551297+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -131,10 +136,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "ec55e0b2120a9e99c7002b440a054f7fffcebd5c",
+    "close": "950b8b2a-e253-4990-99c6-e9831db3734d",
+    "head": "6effce3a39bb842168410d65bda978abf9534a2b",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "60ca9f79704df1eab57f87a0"
