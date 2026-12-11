@@ -1,6 +1,13 @@
 {
   "base": "014a0ca4750d14cb1c86b2dc7ee4e9ab0bcd58ea",
   "branch": "fix/the-default-branch-fails-these-tests-tes-21",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a262b3-7108-7b83-92dd-e637027e166f",
+    "head": null,
+    "start": "11f2c1cd7dcd8221ce9d0f570e902f2af7455b22"
+  },
   "done_when": "These tests pass on the default branch: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
