@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/githooks.py",
     "tests/test_githooks.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-11T13:07:05.474585+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-11T13:07:27.872487+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "363ec15bc9e663e3b9870f914739c498bcd3e2b9",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Agents can commit comments that silently turn off type, lint, and design checks, including rules that protect module boundaries."
+  "why": "Agents can commit comments that silently turn off type, lint, and design checks, including rules that protect module boundaries.",
+  "worker": "codex"
 }
