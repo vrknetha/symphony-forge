@@ -692,13 +692,20 @@ def start_base(top: Path) -> str:
     return command_fact("start base", top, fetch)
 
 
+def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
+    from forge.state.run_files import item_file
+
+    folder = forge_dir(checkout) if create else _common_path(checkout) / "forge"
+    return item_file(folder, item, suffix, kind, create=create)
+
+
 def _starts_work(words: str, item: str, top: Path) -> bool:
     if words == "fix start":
         return not any(arg.partition("=")[0] == "--parent" for arg in sys.argv[3:])
     if words == "handback" and re.fullmatch(r"intake-[0-9a-f]{64}", item):
-        from forge import codex
+        from forge.state.run_files import read_record
 
-        pending = codex._json(codex._item_file(top, item, ".json", "Grill")).get("pending") or {}  # pyright: ignore[reportPrivateUsage]
+        pending = read_record(_item_file(top, item, ".json", "Grill")).get("pending") or {}
         return "intake" in pending.get("result", {})
     return words in ("story new", "start")
 
