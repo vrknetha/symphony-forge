@@ -15,6 +15,7 @@ from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_runner_wait_for_stop import _owner_stop
 from test_worker_runs_wait_for_machine_load import BUSY, stub_load
 
 STORY = "FORGE-RUNNER-3"
@@ -114,8 +115,7 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(land, tmp_path, mo
     manual, _ = make_work(land.repo, "Manual fix")
     saved_path = _legacy_park(land, item, tmp_path / name,
                               "This fix pins Forge v1.2.1, but the default branch pins Forge v1.2.2.")
-    stopped = land.repo.forge("stop", manual)
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(land.repo, manual)
     land.commit(land.repo.path, "default-update.txt", "An incoming change", "Update the default branch")
     base = land.repo.git("rev-parse", "HEAD")
     land.repo.git("push", "origin", "main")
@@ -192,8 +192,7 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
     if case == "conflicted":
         saved_path = _legacy_park(land, item, tree, "Merging main into the work branch conflicts in conflicting.txt.")
     else:
-        stopped = land.repo.forge("stop", item)
-        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        _owner_stop(land.repo, item)
         saved_path = land.repo.path / ".git/forge/runner.json"
 
     _runner(land, tmp_path, monkeypatch, "", install_gh=False)

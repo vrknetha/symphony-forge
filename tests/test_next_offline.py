@@ -5,6 +5,7 @@ import subprocess
 import pytest
 
 from test_setup import _fresh_client
+from test_runner_wait_for_stop import _owner_stop
 
 
 STORY = "FORGE-CLI-OFFLINE-1"
@@ -26,8 +27,7 @@ def test_2_offline_reports_saved_status_without_github_or_waking(client, gh, tmp
     started = client.forge("fix", "start", "Repair the page", "--done", "The page works",
                            "--kind", "mechanical", "--slug", "page")
     assert started.returncode == 0, started.stdout + started.stderr
-    stopped = client.forge("stop", "page")
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(client, "page")
     tree = client.path.with_name(f"{client.path.name}-fix-page")
 
     # Every gh call is recorded and fails. Git can use only local files.

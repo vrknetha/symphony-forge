@@ -44,7 +44,7 @@ def install_lock() -> Path:
 
 
 def active() -> dict[str, Any]:
-    """The live runner's identity and pause status, if it has started."""
+    """The live runner's identity, pause status and active polls."""
     info = _read_json(_state_dir() / "runner.json")
     return info if info.get("pid") and codex._alive(info) is not False else {}
 
@@ -444,6 +444,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     disk_top = Path.cwd()
     disk_key: tuple[Path, str] | None = None
 
+    def update_poll(key: tuple[Path, str], wait: dict[str, Any] | None) -> None:
+        if wait is not None:
+            polling[key] = wait
+        elif polling.pop(key, None) is None:
+            return
+        runner_info["polling"] = [[top.as_posix(), item] for top, item in polling]
+        _write_json(info_path, runner_info)
+
     def clear_item_retry(key: tuple[Path, str]) -> None:
         retries.pop(key, None)
         attempts.pop(key, None)
@@ -534,7 +542,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         key = (top, item)
         stops.lift(top, item)
         clear_item_retry(key)
-        polling.pop(key, None)
+        update_poll(key, None)
         quiet.discard(key)
         worked_repos.add(top)
         merged = merged_by_repo.setdefault(top, [])
@@ -610,13 +618,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                if line.startswith(prefix)), None)
                 if repair:
                     clear_item_retry(key)
-                    polling[key] = {"repair": repair, "deadline": float("inf")}
+                    update_poll(key, {"repair": repair, "deadline": float("inf")})
                 elif ready_line:
                     clear_item_retry(key)
                     if stops.recovery(top, item).get("kind") == "routine":
                         stops.lift(top, item, keep_stop=True)
-                    polling[key] = {"branch": branch, "delay": _POLL_INITIAL,
-                                    "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE}
+                    update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
+                                      "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE})
                     stops.ended(top, item, 0, lines)
                 else:
                     merged = _safe_merged(top, branch)
@@ -635,7 +643,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 needs_you = any("needs you" in line for line in lines)
                 if failed_run := _held(lines):
                     clear_item_retry(key)
-                    polling[key] = {"full_run": True, "deadline": float("inf")}
+                    update_poll(key, {"full_run": True, "deadline": float("inf")})
                     stops.failure(top, f"{failed_run} Forge is waiting for a passing run.",
                                   source="full_run", identity=failed_run)
                 elif lock_refused:
@@ -692,7 +700,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             disk_top, disk_key = top, key
             info = polling[key]
             if stops.stopped(top, item) or now >= info["deadline"]:
-                polling.pop(key, None)
+                update_poll(key, None)
                 clear_item_retry(key)
                 quiet.add(key)
                 pass_needed.add(top)
@@ -789,13 +797,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             record_merge(top, key[1])
                         elif (repair := polling[key].get("repair")) and mainred.ended(
                                 top, f"origin/{default}", repair):
-                            polling.pop(key)
+                            update_poll(key, None)
                         elif polling[key].get("full_run"):
                             held.append(key)
                     # One check per repo; a pass sends held parts back to their normal land run.
                     if held and not _still_red(top, held[0][1]):
                         for key in held:
-                            polling.pop(key)
+                            update_poll(key, None)
                             resumed.add(key)
                     current, unstarted = _current_parts(top, cutoff)
                     ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
@@ -859,7 +867,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             if k[0] == top and k not in active_keys]:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
-                    polling.pop(key, None)
+                    update_poll(key, None)
                 merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
                 # The land queue owns close work while it holds the repo lock.
                 merge_ready = {item for item, _, tree, _ in current_items
@@ -875,7 +883,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if task._merged(f"origin/{default}", item, top):
                         stops.lift(top, item)
                         clear_item_retry(key)
-                        polling.pop(key, None)
+                        update_poll(key, None)
                         continue
                     if key in running or key in quiet or key in polling:
                         continue
@@ -893,8 +901,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 record_merge(top, item)
                                 merge_happened = True
                             elif merged is False:
-                                polling[key] = {"branch": branch, "delay": _POLL_INITIAL,
-                                                "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE}
+                                update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
+                                                  "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE})
                             else:
                                 schedule_item_retry(key, 0, [], now)
                         continue
