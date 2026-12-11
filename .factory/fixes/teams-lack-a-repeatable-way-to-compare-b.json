@@ -30,33 +30,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "360259412b1ee57e0f6d008243b731cc516bca1c24bfcfe7ff583bafe3fc37b7",
-    "changed": "46d4aedca11778954de2c89e5c62af392bf7a101cda419d605f4006b496ec89d",
-    "commit": "1eb16ae4d6ac5276ea0cc76f4bef236e3fa44c21",
+    "branch_diff": "7360b95408661a426629fa811e80eefdd395f454a0161542a4f837fd78d5e08c",
+    "changed": "99d3ec2a71e35f6098b09d400bbf7b09ac90d720c9a252555d10cc42f1103ea1",
+    "commit": "aa56b5b4083a9007f80764b655b26ee380d6c635",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Every pull request runs the tests listed in .forge/always-tests.txt, so this branch fails CI on both guide-budget tests.\n\nAdding three lines (140 bytes) in `src/forge/templates/skill.md` at lines 382-384 pushes the template over two always-run size assertions in `.forge/always-tests.txt` (lines 2 and 5):\n1. `tests/test_prompt_template_byte_limits.py:8-14` (`test_1_routine_prompt_templates_fit_their_byte_limits`) enforces `skill.md <= 63,000` bytes. `src/forge/templates/skill.md` grew from 62,944 bytes at base `9891a51eb` to 63,084 bytes (+84 bytes over the limit).\n2. `tests/test_tools_guide.py:30-32` (`test_9_synced_guides_explain_tools_and_the_session_handoff`) enforces `len(tools.splitlines()) <= 40` for the `## Tools` section. Adding lines 382-384 grew `## Tools` (lines 377-417) from 38 lines to 41 lines (+1 line over the limit).\n\nInline or tighten the `## Tools` text so the section stays at 40 lines or fewer, and trim at least 84 bytes from `src/forge/templates/skill.md` without removing required contract phrases so the template fits within 63,000 bytes.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 382,
-        "priority": "P1",
-        "title": "Adding the comparison link to skill.md breaks the 63,000-byte template limit and the 40-line Tools limit",
-        "work": 1
-      }
-    ],
-    "id": "2165f1c0-91c9-4195-af33-6b009c5cf1e0",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9a0a16f4-0dc9-448b-a386-4f24a1dd3303",
     "last_finding_number": 1,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T11:23:20.393156+00:00",
@@ -75,6 +61,10 @@
       "at": "2026-12-11T12:12:29.697754+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-11T12:18:25.557998+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
