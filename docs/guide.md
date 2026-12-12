@@ -562,16 +562,16 @@ single entry counts for its model's family: a gpt model is Codex's, any other is
 build, fix or lite kind has no Claude entry, Forge uses `claude-sonnet-5-5` at low effort.
 Claude plan reads default to `claude-sonnet-5-5` at high effort, including when Claude is the only
 installed tool. Claude planner and architect roles use that plan-read entry; debugger,
-security and performance use Sonnet 5.5 at high effort. Codex build, fix and lite workers with
-no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design default.
+security and performance use Sonnet 5.5 at high effort. Codex build, fix, lite and design use
+`gpt-6.3-astra` at medium effort by default. Codex exploration uses `gpt-6.1-terra` at medium effort.
 Ask your agent to change these settings in a fix.
 
-`forge init` writes low effort for Codex and Claude build, fix and lite.
-Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
-including working-prototype reviews, to `gpt-6.2-sol` at high effort.
+`forge init` writes these Codex defaults and sets Claude build, fix and lite to low effort.
+Codex plan reads default to `gpt-6.3-astra` at high effort.
 Claude design, frontend builds and plan reads default to `claude-sonnet-5-5` at high effort.
 New repos pin Claude reviews to the same model and effort.
-Existing model and effort entries stay unchanged after upgrade and sync.
+On upgrade, Forge replaces Terra in Codex review entries with Astra at high effort.
+Forge keeps other configured models and efforts. To switch a role, set both its `model` and `effort`.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
 xhigh on Claude, keeping a higher configured effort. Optional failed checks and
@@ -594,7 +594,7 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
 Claude implementation entries. Set Sonnet at high in Claude design, grill and review, and
-`gpt-6.2-sol` at medium in Codex grill. A missing implementation entry
+`gpt-6.3-astra` at high in Codex grill. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -608,8 +608,8 @@ keeps its Codex review until Claude passes the recorded cases. A missing reviewe
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
-New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
-settings. With no Claude review entry, Forge uses `claude-sonnet-5-5` at high effort.
+New repos use Astra at high effort for Codex code reviews, including working-prototype reviews.
+With no Claude review entry, Forge uses `claude-sonnet-5-5` at high effort.
 Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
@@ -618,8 +618,8 @@ uses its selected tool's design entry: `[models.design.codex]` on Codex and
 `claude-sonnet-5-5` at high effort. With `tools = "both"` and `workers = "split"`, the
 fallback applies only to Claude design rounds run through its kit. If the `claude` command
 is missing, or Claude fails before changing the checkout,
-Forge uses `[models.design.codex]` instead: `gpt-6.2-sol` at high effort by default. Forge prints
-and logs the fallback reason. If Claude changed the checkout before failing, Forge reports the
+Forge uses `[models.design.codex]` instead. The default is `gpt-6.3-astra` at medium effort.
+Forge prints and logs the fallback reason. If Claude changed the checkout before failing, Forge reports the
 failure without a Codex retry. When Claude Code coordinates without the SDK, design work runs as
 its native `frontend` subagent; a failed native round gets no automatic Codex retry.
 With one tool selected, Forge reports the failure without a Codex retry.
